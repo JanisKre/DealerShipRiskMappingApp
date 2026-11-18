@@ -275,7 +275,7 @@ Die folgenden Empfehlungen machen den Plan ausführbar. Abweichungen lassen sich
 
 ## 10. Nachweise und Einstiegspunkte
 
-Die Codebefunde beziehen sich auf `169a48f` und die folgenden Dateien unter `<Repository>`:
+Die Codebefunde beziehen sich auf `169a48f` und die folgenden Dateien im Repository:
 
 - [Engine und Kandidatenauswahl](../desktop-app/src/main/services/boundary.service.ts)
 - [Fusionskern](../desktop-app/src/main/services/boundary/fusion.ts)
@@ -289,6 +289,6 @@ Die Codebefunde beziehen sich auf `169a48f` und die folgenden Dateien unter `<Re
 - [Karte und Editor](../desktop-app/src/renderer/src/components/map/BoundaryLayer.tsx)
 - [Benchmark-Runner](../desktop-app/src/main/services/boundary/boundary-benchmark.run.test.ts)
 - [Benchmark-Metriken](../desktop-app/src/main/services/boundary-benchmark.ts)
-- [Vorhandene Modelldokumentation](../docs/boundary-model.md)
+- [Vorhandene Modelldokumentation](boundary-model.md)
 
 Externe Referenzen wurden am 14. September 2026 für die Planung eingesehen. Sie belegen verfügbare Schnittstellen und Werkzeuge, nicht die Qualität einer noch nicht implementierten Autohauserkennung.
