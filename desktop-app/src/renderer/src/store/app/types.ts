@@ -10,6 +10,7 @@ import type {
   Session,
 } from "@shared/types";
 import { type PortfolioMergeResult } from "@shared/portfolio-merge";
+import type { WaybackImage } from "@shared/imagery-wayback";
 import type {
   ProtectionState,
   SiteAnswer,
@@ -166,6 +167,16 @@ export interface AppState {
   ) => Promise<void>;
   /** Re-runs vehicle detection and risk scoring using the current boundary. */
   updateDetectionForBoundary: (id: string) => Promise<void>;
+  /**
+   * Counts the vehicles again on the image the map shows: an archived Esri
+   * version, or the automatic choice (`null`). Replaces the stored count and
+   * rescores; a manual count and the counts over time are kept. Returns the
+   * model counts before and after, or null when the site changed meanwhile.
+   */
+  countVehiclesOnImage: (
+    id: string,
+    wayback: WaybackImage | null,
+  ) => Promise<{ from: number; to: number } | null>;
   /**
    * Saves a manual boundary edit and re-runs the car detection for it in one
    * step. The edit stays marked (and the error visible) if detection fails.

@@ -627,6 +627,7 @@ export function MapPage(): React.JSX.Element {
             imageryTimelineAvailable={imagery.timelineAvailable}
             countedImagery={imagery.countedCandidate}
             autoImagery={imagery.autoImagery}
+            recountImage={imagery.recountImage}
             narrowMap={narrowMap}
             onOpenChange={setLayersOpen}
           />

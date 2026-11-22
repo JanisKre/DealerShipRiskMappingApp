@@ -9,6 +9,15 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Count on the image the map shows.** When the map shows another image of
+  the selected site than the counted one (an archived Esri version or a
+  newer automatic choice), the layer panel offers "Count vehicles on this
+  image". The new count replaces the stored one and rescoring follows; a
+  manual count and the counts across image dates are kept, and a later
+  boundary recount stays on that image. The count is made at the finest
+  zoom that shows the image seen (a version can keep an older aerial at
+  z20). Images coarser than 0.25 m are counted with the detector's warning.
+  See `docs/imagery-sources.md`, "Counting on the image the map shows".
 - **As-if history.** A new dashboard tile applies the real storm days stored
   in the app (historic days from the DWD radar climatology, the radar
   archive, imports with a time) to today's portfolio: loss per year as a

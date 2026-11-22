@@ -1,4 +1,7 @@
 import { hasEalBasis } from "@shared/estimates";
+import { countedWaybackVersion } from "@shared/imagery-wayback";
+import { attachVehicleTimeline } from "@shared/vehicle-timeline";
+import type { DetectionResult } from "@shared/types";
 import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
 import { type AppState, type StoreSet } from "./types";
 import { DETECTION_BOUNDARY_ATTEMPTS, saveBoundaryDraft } from "./runtime";
@@ -13,6 +16,7 @@ export function boundaryActions(
   | "updateBoundary"
   | "updateBoundaryAndRescore"
   | "updateDetectionForBoundary"
+  | "countVehiclesOnImage"
   | "markReviewed"
   | "confirmBoundary"
   | "saveBoundaryEdit"
@@ -104,12 +108,15 @@ export function boundaryActions(
         // The boundary may be edited again while the detection runs; a count
         // for the outline it replaced must not be stored as the current one.
         let boundary = d.boundary;
+        // A count the user moved to an archived image stays on it.
+        const wayback = countedWaybackVersion(d.detection?.imagery);
         for (let attempt = 1; ; attempt++) {
           const detected = await window.api.detectVehicles(
             d.lat,
             d.lon,
             boundary,
             get().parameters,
+            wayback,
           );
           const before = get().dealerships.find((x) => x.id === id);
           if (!before?.boundary) return;
@@ -119,16 +126,7 @@ export function boundaryActions(
             continue;
           }
           // Manual counts are read now: they may have been set meanwhile.
-          const manual = before.detection;
-          const detection =
-            manual?.manualVehicleCount == null
-              ? detected
-              : {
-                  ...detected,
-                  manualVehicleCount: manual.manualVehicleCount,
-                  manualVehiclePoints: manual.manualVehiclePoints,
-                  manualVehicleRemovedPoints: manual.manualVehicleRemovedPoints,
-                };
+          const detection = withManualCount(detected, before.detection);
           const risk = await window.api.scoreRisk(
             d.lat,
             d.lon,
@@ -164,6 +162,57 @@ export function boundaryActions(
         set((s) => ({
           detectionUpdateErrors: { ...s.detectionUpdateErrors, [id]: message },
         }));
+      } finally {
+        set((s) => ({
+          detectionUpdateIds: s.detectionUpdateIds.filter(
+            (runningId) => runningId !== id,
+          ),
+        }));
+      }
+    },
+
+    countVehiclesOnImage: async (id, wayback) => {
+      const d = get().dealerships.find((x) => x.id === id);
+      if (!d?.detection || get().detectionUpdateIds.includes(id)) return null;
+      set((s) => ({
+        detectionUpdateIds: [...s.detectionUpdateIds, id],
+        detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
+      }));
+      try {
+        const detected = await window.api.detectVehicles(
+          d.lat,
+          d.lon,
+          d.boundary,
+          get().parameters,
+          wayback ?? undefined,
+        );
+        const before = get().dealerships.find((x) => x.id === id);
+        // A boundary edited meanwhile is recounted by its own save.
+        if (!before?.detection || before.boundary !== d.boundary) return null;
+        // Same lot, so the counts over time still hold.
+        const timeline = before.detection.timeline;
+        const kept = withManualCount(detected, before.detection);
+        const detection = timeline
+          ? attachVehicleTimeline(kept, timeline)
+          : kept;
+        const risk = await window.api.scoreRisk(
+          d.lat,
+          d.lon,
+          d.assetValue,
+          detection,
+          d.boundary,
+          get().parameters,
+          d.natCat,
+          d.hailZone,
+        );
+        const current = get().dealerships.find((x) => x.id === id);
+        if (!current || current.boundary !== d.boundary) return null;
+        get().upsertDealership({ ...current, detection, risk });
+        await get().saveSession();
+        return {
+          from: before.detection.vehicleCount,
+          to: detected.vehicleCount,
+        };
       } finally {
         set((s) => ({
           detectionUpdateIds: s.detectionUpdateIds.filter(
@@ -347,5 +396,19 @@ export function boundaryActions(
       if (latest) get().upsertDealership({ ...latest, risk });
       await saveBoundaryDraft(get);
     },
+  };
+}
+
+/** A new model count, keeping the reviewer's manual count and points. */
+function withManualCount(
+  detected: DetectionResult,
+  previous: DetectionResult | undefined,
+): DetectionResult {
+  if (previous?.manualVehicleCount == null) return detected;
+  return {
+    ...detected,
+    manualVehicleCount: previous.manualVehicleCount,
+    manualVehiclePoints: previous.manualVehiclePoints,
+    manualVehicleRemovedPoints: previous.manualVehicleRemovedPoints,
   };
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   Camera,
+  Car,
   ChevronDown,
   CloudHail,
   ChevronRight,
@@ -31,7 +32,10 @@ import {
   type ImageryTimeline,
 } from "@shared/imagery-wayback";
 import { imageryCandidateSummary } from "@renderer/lib/imageryFormat";
-import type { ImageryCandidate } from "@shared/imagery-sources";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  type ImageryCandidate,
+} from "@shared/imagery-sources";
 import {
   BASEMAPS,
   countActiveLayers,
@@ -40,6 +44,8 @@ import {
   type MapLayers,
 } from "@renderer/store/mapStore";
 import { HailSimSection } from "./HailSimSection";
+import type { RecountImage } from "./useMapImagery";
+import { notify } from "@renderer/lib/notify";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
 import {
@@ -175,6 +181,8 @@ export interface LayerPanelProps {
   countedImagery: ImageryCandidate | null;
   /** What automatic selection yields at the map centre (null while loading). */
   autoImagery: ImageryCandidate | null;
+  /** The shown image, when the selected site could be recounted on it. */
+  recountImage?: RecountImage | null;
   /**
    * The map is too narrow for the hail card and the open panel side by
    * side: the panel folds away when the card appears.
@@ -219,6 +227,7 @@ function ImageryVersionSelect({
   loading,
   countedImagery,
   autoImagery,
+  recountImage,
 }: Readonly<{
   timeline: ImageryTimeline | null;
   loading: boolean;
@@ -226,6 +235,7 @@ function ImageryVersionSelect({
   countedImagery: ImageryCandidate | null;
   /** What "Automatic" resolves to at the map centre (null while it is looked up). */
   autoImagery: ImageryCandidate | null;
+  recountImage?: RecountImage | null;
 }>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const pinned = useMapStore((s) => s.pinnedWayback);
@@ -387,6 +397,84 @@ function ImageryVersionSelect({
           {archiveStatus}
         </p>
       </div>
+      {recountImage && <CountOnShownImage target={recountImage} />}
+    </div>
+  );
+}
+
+/**
+ * Counts the selected site's vehicles on the image the map shows (an
+ * archived version or the automatic choice) and stores that count in place
+ * of the old one, so the dots sit on the cars of the image in view.
+ */
+function CountOnShownImage({
+  target,
+}: Readonly<{ target: RecountImage }>): React.JSX.Element {
+  const { t, i18n } = useTranslation();
+  const countOnImage = useAppStore((s) => s.countVehiclesOnImage);
+  const running = useAppStore((s) =>
+    s.detectionUpdateIds.includes(target.siteId),
+  );
+  const manualCount = useAppStore(
+    (s) =>
+      s.dealerships.find((d) => d.id === target.siteId)?.detection
+        ?.manualVehicleCount,
+  );
+  const detectionsShown = useMapStore((s) => s.layers.detections);
+  const toggleLayer = useMapStore((s) => s.toggleLayer);
+  const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
+
+  async function count(): Promise<void> {
+    try {
+      const result = await countOnImage(target.siteId, target.wayback);
+      if (!result) return;
+      // The new count belongs to the image in view: show its vehicles there.
+      if (!detectionsShown) toggleLayer("detections");
+      setUseCountedImage(true);
+      const resolutionM = target.candidate?.resolutionM;
+      const notes = [
+        // The detector is trained on 0.10–0.20 m orthophotos.
+        resolutionM != null && resolutionM > DETECTION_MAX_RESOLUTION_M
+          ? t("map.layerPanel.countOnImageCoarse", {
+              resolution: resolutionM.toLocaleString(i18n.language),
+              limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(i18n.language),
+            })
+          : null,
+        manualCount != null
+          ? t("map.layerPanel.countOnImageManualKept", { count: manualCount })
+          : null,
+      ].filter(Boolean);
+      notify.success(t("map.layerPanel.countOnImageDone", result), {
+        description: notes.length > 0 ? notes.join(" ") : undefined,
+      });
+    } catch (error) {
+      notify.error(t("map.layerPanel.countOnImageFailed"), { cause: error });
+    }
+  }
+
+  return (
+    <div>
+      <Button
+        variant="outline"
+        size="sm"
+        className={PANEL_ACTION_CLASS}
+        disabled={target.modelMissing || running}
+        onClick={() => void count()}
+      >
+        {running ? (
+          <Loader2 className="size-3 animate-spin" />
+        ) : (
+          <Car className="size-3" />
+        )}
+        {running
+          ? t("map.layerPanel.countOnImageRunning")
+          : t("map.layerPanel.countOnImageButton")}
+      </Button>
+      <p className={PANEL_HINT_CLASS}>
+        {target.modelMissing
+          ? t("dashboard.detailDialog.imageryHistory.countNeedsModel")
+          : t("map.layerPanel.countOnImageHint")}
+      </p>
     </div>
   );
 }
@@ -404,6 +492,7 @@ export function LayerPanel({
   imageryTimelineAvailable,
   countedImagery,
   autoImagery,
+  recountImage,
   narrowMap = false,
   onOpenChange,
 }: LayerPanelProps): React.JSX.Element {
@@ -540,6 +629,7 @@ export function LayerPanel({
                     loading={imageryTimelineLoading}
                     countedImagery={countedImagery}
                     autoImagery={autoImagery}
+                    recountImage={recountImage}
                   />
                 )}
               </div>

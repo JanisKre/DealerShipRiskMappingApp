@@ -12,16 +12,16 @@ Tests: `imagery-sources.test.ts`, `imagery-source.service.test.ts`,
 
 ## Sources
 
-| Source | Resolution | Capture date from | Coverage |
-| --- | --- | --- | --- |
-| Esri World Imagery | 0.3–0.5 m satellite, 0.1–0.2 m where Esri uses state orthophotos | Esri metadata layer for the zoom level (`World_Imagery/MapServer` layers 5–18, `SRC_DATE`) | worldwide |
-| State orthophotos (DOP) | 0.1–0.2 m | The state's own flight-date layer where one is registered (NW `nw_dop_utm_info`, BY `by_dop20_info`, SN `sn_dop_020_info`), else the BKG flight index `sgx.geodatenzentrum.de/wms_info`, layer `dop` (`bildflug`) | 15 states with an open, keyless service (all but Hamburg) |
+| Source                  | Resolution                                                       | Capture date from                                                                                                                                                                                                 | Coverage                                                  |
+| ----------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Esri World Imagery      | 0.3–0.5 m satellite, 0.1–0.2 m where Esri uses state orthophotos | Esri metadata layer for the zoom level (`World_Imagery/MapServer` layers 5–18, `SRC_DATE`)                                                                                                                        | worldwide                                                 |
+| State orthophotos (DOP) | 0.1–0.2 m                                                        | The state's own flight-date layer where one is registered (NW `nw_dop_utm_info`, BY `by_dop20_info`, SN `sn_dop_020_info`), else the BKG flight index `sgx.geodatenzentrum.de/wms_info`, layer `dop` (`bildflug`) | 15 states with an open, keyless service (all but Hamburg) |
 
 Esri is a mosaic: the same point can show a different scene, from a different
 date, at each zoom level. In October 2026, for example, Dresden showed a
 February 2025 GeoEye-1 scene at z12–19 and a 2020 Saxon orthophoto at z20,
 the zoom vehicle detection runs at. Dates are therefore always resolved for a
-specific point *and* zoom.
+specific point _and_ zoom.
 
 Sachsen-Anhalt has been served since November 2026
 (`ST_LVermGeo_DOP_WMS_OpenData`, layer `lsa_lvermgeo_dop20_2`, dl-de/by-2-0,
@@ -279,6 +279,35 @@ radius are missing from every count. Counts on 0.2 m orthophotos that Esri took
 over from the states are comparable to the main count; satellite scenes are
 excluded by the resolution limit. This is a screening estimate, not a stock
 audit.
+
+## Counting on the image the map shows
+
+When the map shows another image of the selected site than the one its
+vehicles were counted on (a pinned Wayback version, or a newer automatic
+choice), the layer panel offers "Count vehicles on this image" under the
+image version. The count replaces the stored one and the risk is
+recalculated; a manual count and the counts across image dates are kept.
+The site's imagery note then names the image with the reason "manually
+chosen Wayback version", and a later recount after a boundary edit stays on
+that image.
+
+Implementation: `recountVehicles` in `analyze.service.ts` with the optional
+`wayback` of `detect:vehicles` (release, publication date and the zoom it is
+seen at, never a URL); `waybackContextCapture` in
+`vehicle-timeline.service.ts`; the button in `LayerPanel.tsx`.
+
+- **Zoom**: one Wayback version can show different images per zoom. In
+  Dresden (November 2026) the 2026 version shows a 2026 satellite scene up to
+  z19 and still the 2020 city aerial at z20, and Esri files the same scene
+  under different releases per zoom. The image seen is therefore matched by
+  capture date and resolution, and the count is made at the finest zoom (up
+  to z20) that shows that image. A version older than the listed history is
+  counted at the zoom it is seen at, without a capture date.
+- **Resolution**: unlike the counts across image dates, a chosen image is
+  counted even when it is coarser than 0.25 m. The count then carries the
+  detector's limitation ("likely too low"), and the notice says so: on the
+  0.31 m scene in Dresden the model found 392 vehicles against 891 on the
+  0.2 m orthophoto.
 
 ## Licences and attribution
 

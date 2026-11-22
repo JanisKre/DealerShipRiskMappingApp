@@ -211,8 +211,8 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.osmDetails, ({ lat, lon, name, address }) =>
     getOsmDetails(lat, lon, name, address),
   );
-  handle(IPC.detectVehicles, ({ lat, lon, boundary, parameters }) =>
-    recountVehicles(lat, lon, boundary, parameters),
+  handle(IPC.detectVehicles, ({ lat, lon, boundary, parameters, wayback }) =>
+    recountVehicles(lat, lon, boundary, parameters, wayback),
   );
   handle(IPC.detectVehiclesTimeline, ({ lat, lon, boundary, parameters }) =>
     countVehiclesOverTime(lat, lon, boundary, parameters),

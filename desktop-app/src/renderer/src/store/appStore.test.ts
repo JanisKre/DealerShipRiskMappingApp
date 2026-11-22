@@ -1684,10 +1684,140 @@ describe("work that finishes after the portfolio changed", () => {
       7,
       second,
       expect.anything(),
+      undefined,
     );
     const state = useAppStore.getState();
     expect(state.dealerships[0].detection?.vehicleCount).toBe(12);
     expect(state.pendingBoundaryDetectionIds).toEqual([]);
+  });
+});
+
+describe("counting on the image the map shows", () => {
+  const version = { release: 22869, publishedAt: "2025-03-27" };
+  const pinnedImagery = {
+    mode: "auto",
+    reason: "pinned-version",
+    chosen: {
+      id: "wayback:22869:z20",
+      kind: "esri-wayback",
+      label: "Esri Wayback 2025-03-27",
+      capturedAt: "2024-06-01",
+      dateSource: "esri-wayback-metadata",
+      resolutionM: 0.15,
+      zoom: 20,
+      attribution: "",
+      wayback: version,
+    },
+    candidates: [],
+    toleranceDays: 183,
+    resolvedAt: "2026-11-22T00:00:00Z",
+  } as NonNullable<NonNullable<AnalyzedDealership["detection"]>["imagery"]>;
+  const boundary = {
+    source: "alkis",
+    polygon: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [7, 51],
+          [7.001, 51],
+          [7.001, 51.001],
+          [7, 51],
+        ],
+      ],
+    },
+    areaSqm: 5_000,
+    confidence: 0.8,
+  } as AnalyzedDealership["boundary"];
+  const timeline = {
+    counts: [
+      { candidateId: "a", capturedAt: "2024-06-01", vehicleCount: 30 },
+      { candidateId: "b", capturedAt: "2020-07-01", vehicleCount: 20 },
+    ],
+    median: 25,
+    min: 20,
+    max: 30,
+  };
+
+  it("replaces the count with the one on the chosen version, keeping the manual count and the counts over time", async () => {
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...firstInput,
+          boundary,
+          detection: {
+            vehicleCount: 12,
+            confidence: 0.5,
+            model: "test",
+            manualVehicleCount: 15,
+            timeline,
+          },
+        } as AnalyzedDealership,
+      ],
+    });
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 31,
+      confidence: 0.8,
+      model: "test",
+      imagery: pinnedImagery,
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 30 });
+    api.saveSession.mockResolvedValue(undefined);
+
+    const result = await useAppStore
+      .getState()
+      .countVehiclesOnImage("one", version);
+
+    expect(result).toEqual({ from: 12, to: 31 });
+    expect(api.detectVehicles).toHaveBeenLastCalledWith(
+      51,
+      7,
+      boundary,
+      expect.anything(),
+      version,
+    );
+    const state = useAppStore.getState();
+    const detection = state.dealerships[0].detection;
+    expect(detection).toMatchObject({
+      vehicleCount: 31,
+      manualVehicleCount: 15,
+      timeline,
+      imagery: { reason: "pinned-version" },
+    });
+    expect(state.dealerships[0].risk).toEqual({ overallScore: 30 });
+    expect(state.detectionUpdateIds).toEqual([]);
+  });
+
+  it("recounts a boundary edit on the version the count was moved to", async () => {
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...firstInput,
+          boundary,
+          detection: {
+            vehicleCount: 31,
+            confidence: 0.8,
+            model: "test",
+            imagery: pinnedImagery,
+          },
+        } as AnalyzedDealership,
+      ],
+    });
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 29,
+      confidence: 0.8,
+      model: "test",
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 30 });
+
+    await useAppStore.getState().updateDetectionForBoundary("one");
+
+    expect(api.detectVehicles).toHaveBeenLastCalledWith(
+      51,
+      7,
+      boundary,
+      expect.anything(),
+      { ...version, zoom: 20 },
+    );
   });
 });
 

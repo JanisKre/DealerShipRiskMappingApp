@@ -9,6 +9,7 @@ import {
   detectVehicles,
   detectVehiclesInContext,
   filterDetectionToBoundary,
+  isModelAvailable,
 } from "./detection.service";
 import {
   maskRoofDetections,
@@ -35,8 +36,12 @@ import {
   CONTEXT_CAPTURE_RADIUS_M,
   WIDE_CONTEXT_CAPTURE_RADIUS_M,
 } from "./tiles.service";
-import { timelineRadiusM } from "./vehicle-timeline.service";
+import {
+  timelineRadiusM,
+  waybackContextCapture,
+} from "./vehicle-timeline.service";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import type { WaybackImage } from "@shared/imagery-wayback";
 import type {
   BoundaryResult,
   BoundaryReviewFlag,
@@ -516,22 +521,31 @@ function vehicleCentres(detection: DetectionResult): LonLat[] | null {
  * of the same image) differed from the analysed one for the very same
  * outline; and like the analysis it never waits for public Overpass, which
  * made every save take a minute when the servers did not answer.
+ *
+ * With `wayback`, the count is made on that archived Esri version (the
+ * image the user picked on the map) instead of the automatic choice; this
+ * needs the detection model, since the area estimate cannot tell images
+ * apart.
  */
 export async function recountVehicles(
   lat: number,
   lon: number,
   boundary?: BoundaryResult,
   parameters?: RiskParameters,
+  wayback?: WaybackImage,
 ): Promise<DetectionResult> {
+  if (wayback && !isModelAvailable()) {
+    throw new Error(
+      "A vehicle detection model is required to count on a chosen image.",
+    );
+  }
   const osmDeadline =
     Date.now() + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
   void fetchOfficialBuildings(lat, lon);
-  const image = await aerialImageForContext(
-    lat,
-    lon,
-    undefined,
-    timelineRadiusM(lat, lon, boundary),
-  );
+  const radiusM = timelineRadiusM(lat, lon, boundary);
+  const image = wayback
+    ? await waybackContextCapture(wayback, lat, lon, radiusM)
+    : await aerialImageForContext(lat, lon, undefined, radiusM);
   const detected = await detectVehiclesInContext(image, parameters);
   const masked = await maskRoofDetections(
     detected,

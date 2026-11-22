@@ -73,12 +73,14 @@ const api = {
     lon: number,
     boundary?: IpcRequest["detect:vehicles"]["boundary"],
     parameters?: IpcRequest["detect:vehicles"]["parameters"],
+    wayback?: IpcRequest["detect:vehicles"]["wayback"],
   ): Promise<IpcResponse["detect:vehicles"]> =>
     ipcRenderer.invoke(IPC.detectVehicles, {
       lat,
       lon,
       boundary,
       parameters,
+      wayback,
     } satisfies IpcRequest["detect:vehicles"]),
 
   countVehiclesOverTime: (

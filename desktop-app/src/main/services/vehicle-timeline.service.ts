@@ -1,5 +1,15 @@
 import { DETECTION_ZOOM } from "@shared/constants";
-import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  IMAGERY_TOLERANCE_DAYS,
+  type ImageryCandidate,
+} from "@shared/imagery-sources";
+import {
+  isSameImage,
+  WAYBACK_ATTRIBUTION,
+  waybackCandidateForVersion,
+  type WaybackImage,
+} from "@shared/imagery-wayback";
 import type {
   BoundaryResult,
   RiskParameters,
@@ -18,6 +28,7 @@ import {
 } from "./detection.service";
 import { maskRoofDetections } from "./detection/roof-mask.service";
 import {
+  type AerialCapture,
   aerialImageForContextFrom,
   CONTEXT_CAPTURE_RADIUS_M,
   WIDE_CONTEXT_CAPTURE_RADIUS_M,
@@ -118,4 +129,81 @@ export async function countVehiclesOverTime(
   }
   // `eligible` is non-empty, so a summary always exists.
   return summarizeVehicleTimeline(counts)!;
+}
+
+/**
+ * The image an archived version shows at a point, at the finest zoom (up to
+ * the detection zoom) that shows the same image as the zoom it is seen at.
+ * One version shows different images per zoom: in Dresden the 2026 version
+ * still serves the 2020 city aerial at z20, while its 2026 satellite scene
+ * ends at z19. Esri files the same scene under different releases per zoom,
+ * so images are matched by capture date and resolution (`isSameImage`).
+ */
+export async function waybackImageAt(
+  version: WaybackImage,
+  lat: number,
+  lon: number,
+): Promise<ImageryCandidate | null> {
+  const viewZoom = Math.min(
+    DETECTION_ZOOM,
+    Math.max(0, Math.round(version.zoom ?? DETECTION_ZOOM)),
+  );
+  const seen = waybackCandidateForVersion(
+    (await waybackTimeline(lat, lon, viewZoom)).candidates,
+    version,
+  );
+  if (!seen) return null;
+  for (let z = DETECTION_ZOOM; z > viewZoom; z--) {
+    const finer = waybackCandidateForVersion(
+      (await waybackTimeline(lat, lon, z)).candidates,
+      version,
+    );
+    if (finer && isSameImage(finer, seen)) return finer;
+  }
+  return seen;
+}
+
+/**
+ * The context capture of one archived Esri version, chosen by the user (the
+ * image the map shows with that version pinned), with its provenance: the
+ * count says which image it was made on and that it was chosen by hand.
+ *
+ * Only the version and the zoom it is seen at come from the renderer; the
+ * tiles are Esri's Wayback tiles. Where the version list does not reach
+ * back to it, the version is counted all the same at the zoom it is seen
+ * at, without a capture date.
+ */
+export async function waybackContextCapture(
+  version: WaybackImage,
+  lat: number,
+  lon: number,
+  radiusM: number = CONTEXT_CAPTURE_RADIUS_M,
+): Promise<AerialCapture> {
+  const candidate: ImageryCandidate = (await waybackImageAt(
+    version,
+    lat,
+    lon,
+  )) ?? {
+    id: `wayback:${version.release}`,
+    kind: "esri-wayback",
+    label: `Esri Wayback ${version.publishedAt.slice(0, 10)}`,
+    capturedAt: null,
+    dateSource: "none",
+    resolutionM: null,
+    zoom: Math.min(DETECTION_ZOOM, version.zoom ?? DETECTION_ZOOM),
+    attribution: WAYBACK_ATTRIBUTION,
+    wayback: { release: version.release, publishedAt: version.publishedAt },
+  };
+  const image = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+  return {
+    ...image,
+    imagery: {
+      mode: "auto",
+      chosen: candidate,
+      reason: "pinned-version",
+      candidates: [candidate],
+      toleranceDays: IMAGERY_TOLERANCE_DAYS,
+      resolvedAt: new Date().toISOString(),
+    },
+  };
 }

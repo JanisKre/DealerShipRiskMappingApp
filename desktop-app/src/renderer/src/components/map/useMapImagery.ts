@@ -22,7 +22,9 @@ import {
 } from "@shared/imagery-sources";
 import {
   type ImageryTimeline,
+  isSameImage,
   WAYBACK_ATTRIBUTION,
+  type WaybackImage,
   waybackCandidateForVersion,
   waybackTileTemplate,
 } from "@shared/imagery-wayback";
@@ -50,6 +52,22 @@ export interface MapImagery {
   countedCandidate: ImageryCandidate | null;
   /** The automatic choice for the current view, once resolved. */
   autoImagery: ImageryCandidate | null;
+  /**
+   * The image the map shows, when the selected site's vehicles were counted
+   * on another one and could be counted on this one instead.
+   */
+  recountImage: RecountImage | null;
+}
+
+/** The shown image as a target for a new vehicle count. */
+export interface RecountImage {
+  siteId: string;
+  /** The pinned archived version as seen; null for the automatic choice. */
+  wayback: WaybackImage | null;
+  /** What it shows at the map centre, when known. */
+  candidate: ImageryCandidate | null;
+  /** The area estimate used without a model cannot tell images apart. */
+  modelMissing: boolean;
 }
 
 /**
@@ -202,6 +220,43 @@ export function useMapImagery({
   const countedOn = countedActive ? countedCandidate : null;
   const shownImagery = countedOn ? countedSelection : legendImagery;
 
+  // Offered while the map shows another image of the selected site than the
+  // one its vehicles were counted on (an archived version, or a newer
+  // automatic choice); with the counted image shown there is nothing to do.
+  const countedImage = selected?.detection?.imagery?.chosen;
+  const shownCandidate = pinnedWayback
+    ? pinnedCandidate
+    : imageryLoading
+      ? null
+      : (imagery?.chosen ?? null);
+  const recountImage: RecountImage | null =
+    basemap === "satellite" &&
+    !customActive &&
+    siteInView &&
+    selected?.detection != null &&
+    countedOn == null &&
+    (pinnedWayback != null || shownCandidate != null) &&
+    !(
+      shownCandidate &&
+      countedImage &&
+      isSameImage(shownCandidate, countedImage)
+    )
+      ? {
+          siteId: selected.id,
+          wayback: pinnedWayback && {
+            ...pinnedWayback,
+            // The zoom the image is seen at: a version can show another,
+            // older image at a finer zoom.
+            zoom: Math.min(
+              23,
+              Math.round(pinnedCandidate?.zoom ?? mapView?.zoom ?? 0),
+            ),
+          },
+          candidate: shownCandidate,
+          modelMissing: selected.detection.model === "stub-area-heuristic",
+        }
+      : null;
+
   // Tile URL for the active basemap. Satellite follows the per-location
   // imagery choice (own source, state orthophoto or Esri).
   // With vehicles shown for a selected site, the map shows the image the
@@ -256,5 +311,6 @@ export function useMapImagery({
     timelineAvailable: basemap === "satellite" && !customActive,
     countedCandidate,
     autoImagery: imageryLoading ? null : (imagery?.chosen ?? null),
+    recountImage,
   };
 }

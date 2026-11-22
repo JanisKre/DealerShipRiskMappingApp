@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ImageryCandidateSchema,
   type ImageryCandidate,
+  type ImagerySelection,
 } from "./imagery-sources";
 
 /**
@@ -202,6 +203,55 @@ export const PinnedWaybackSchema = z.object({
   publishedAt: z.string(),
 });
 export type PinnedWayback = z.infer<typeof PinnedWaybackSchema>;
+
+/**
+ * An archived version to count vehicles on, with the zoom it is seen at.
+ * One version can show different images per zoom: where Esri's z20 still
+ * holds an older aerial image, a newer satellite scene exists only up to
+ * z19. The count is made at the sharpest zoom that shows the image seen.
+ */
+export const WaybackImageSchema = PinnedWaybackSchema.extend({
+  zoom: z.number().int().min(0).max(23).optional(),
+});
+export type WaybackImage = z.infer<typeof WaybackImageSchema>;
+
+/**
+ * Whether two candidates show the same image. Esri's live mosaic and its
+ * archived versions are told apart by capture date and resolution (several
+ * versions repeat one image; an undated one matches nothing); other sources
+ * by id, flight year and date.
+ */
+export function isSameImage(a: ImageryCandidate, b: ImageryCandidate): boolean {
+  const esri = (c: ImageryCandidate): boolean =>
+    c.kind === "esri" || c.kind === "esri-wayback";
+  if (esri(a) || esri(b)) {
+    return (
+      esri(a) &&
+      esri(b) &&
+      a.capturedAt != null &&
+      a.capturedAt === b.capturedAt &&
+      a.resolutionM === b.resolutionM
+    );
+  }
+  return (
+    a.kind === b.kind &&
+    a.id === b.id &&
+    a.vintage === b.vintage &&
+    a.capturedAt === b.capturedAt
+  );
+}
+
+/**
+ * The archived version a count was made on when the user chose it, so a
+ * recount (after a boundary edit) stays on that image instead of going back
+ * to the automatic choice.
+ */
+export function countedWaybackVersion(
+  imagery: ImagerySelection | undefined,
+): WaybackImage | undefined {
+  const chosen = imagery?.reason === "pinned-version" ? imagery.chosen : null;
+  return chosen?.wayback ? { ...chosen.wayback, zoom: chosen.zoom } : undefined;
+}
 
 /**
  * The image a pinned version shows at the point a timeline was resolved

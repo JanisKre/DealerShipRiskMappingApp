@@ -60,7 +60,11 @@ import {
   ImagerySelectionSchema,
   ImageryViewRequestSchema,
 } from "./imagery-sources";
-import { ImageryTimelineSchema } from "./imagery-wayback";
+import {
+  ImageryTimelineSchema,
+  WaybackImageSchema,
+  type WaybackImage,
+} from "./imagery-wayback";
 import { RadarHailResultSchema } from "./radar-hail";
 import {
   HailEventCellSchema,
@@ -265,6 +269,13 @@ export interface DetectVehiclesRequest {
   lon: number;
   boundary?: BoundaryResult;
   parameters?: RiskParameters;
+  /**
+   * Count on this archived Esri version instead of the automatic choice
+   * (the image the map shows when a version is pinned). Only the version and
+   * the zoom it is seen at are sent; the main process resolves its tiles.
+   * Ignored by the timeline.
+   */
+  wayback?: WaybackImage;
 }
 
 // Explicitly typed and shared by two channels: inlining the boundary and
@@ -276,6 +287,7 @@ const DetectVehiclesRequestSchema: z.ZodType<DetectVehiclesRequest, unknown> =
     lon: z.number(),
     boundary: BoundaryResultSchema.optional(),
     parameters: RiskParametersSchema.optional(),
+    wayback: WaybackImageSchema.optional(),
   });
 
 /** Longest text the renderer may put on the clipboard (a long chat answer). */

@@ -33,6 +33,7 @@ vi.mock("./detection/roof-mask.service", () => ({
 import {
   countVehiclesOverTime,
   timelineRadiusM,
+  waybackContextCapture,
 } from "./vehicle-timeline.service";
 
 function candidate(
@@ -196,5 +197,100 @@ describe("timelineRadiusM", () => {
     } as unknown as BoundaryResult;
     expect(timelineRadiusM(52, 13, boundary)).toBe(190);
     expect(timelineRadiusM(52, 13)).toBe(125);
+  });
+});
+
+describe("waybackContextCapture", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.aerialImageForContextFrom.mockImplementation(
+      async (c: ImageryCandidate) => ({ release: c.wayback?.release }),
+    );
+  });
+
+  // As seen in Dresden (November 2026): the 2026 version serves its 2026
+  // satellite scene up to z19 (filed under other releases per zoom) and
+  // still the 2020 city aerial at z20.
+  function dresden(z: number): {
+    zoom: number;
+    truncated: boolean;
+    candidates: ImageryCandidate[];
+  } {
+    const shot = (
+      release: number,
+      publishedAt: string,
+      capturedAt: string,
+      resolutionM: number,
+      zoom: number,
+    ): ImageryCandidate => ({
+      ...candidate(release, capturedAt, resolutionM),
+      zoom,
+      wayback: { release, publishedAt },
+    });
+    const aerial = shot(10321, "2022-03-16", "2020-07-01", 0.2, 20);
+    const candidates =
+      z >= 20
+        ? [aerial]
+        : z === 19
+          ? [shot(3600, "2026-04-01", "2026-03-18", 0.31, 19), aerial]
+          : [shot(3692, "2026-11-18", "2026-03-18", 0.31, z)];
+    return { zoom: z, truncated: false, candidates };
+  }
+
+  it("counts the image seen at the finest zoom that shows it, not on an older image the version keeps there", async () => {
+    mocks.waybackTimeline.mockImplementation(async (_lat, _lon, z: number) =>
+      dresden(z),
+    );
+    const image = await waybackContextCapture(
+      { release: 3692, publishedAt: "2026-11-18", zoom: 16 },
+      51,
+      13.7,
+      190,
+    );
+    expect(mocks.aerialImageForContextFrom).toHaveBeenCalledWith(
+      expect.objectContaining({ zoom: 19, capturedAt: "2026-03-18" }),
+      51,
+      13.7,
+      190,
+    );
+    expect(image.imagery).toMatchObject({
+      reason: "pinned-version",
+      chosen: { capturedAt: "2026-03-18", resolutionM: 0.31, zoom: 19 },
+    });
+  });
+
+  it("stays at the detection zoom where the version shows the same image there", async () => {
+    mocks.waybackTimeline.mockImplementation(async (_lat, _lon, z: number) =>
+      dresden(z),
+    );
+    const image = await waybackContextCapture(
+      { release: 10321, publishedAt: "2022-03-16", zoom: 20 },
+      51,
+      13.7,
+    );
+    expect(image.imagery?.chosen).toMatchObject({
+      capturedAt: "2020-07-01",
+      zoom: 20,
+    });
+    expect(mocks.waybackTimeline).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a version the list does not reach at the zoom it is seen at, without inventing a date", async () => {
+    mocks.waybackTimeline.mockResolvedValue({
+      zoom: 19,
+      truncated: true,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    const image = await waybackContextCapture(
+      { release: 10, publishedAt: "2014-02-20", zoom: 19 },
+      51,
+      13.7,
+    );
+    expect(image.imagery?.chosen).toMatchObject({
+      kind: "esri-wayback",
+      capturedAt: null,
+      zoom: 19,
+      wayback: { release: 10, publishedAt: "2014-02-20" },
+    });
   });
 });

@@ -4,7 +4,9 @@ import type { ImageryCandidate } from "./imagery-sources";
 import {
   buildWaybackTilemapUrl,
   buildWaybackTileUrl,
+  countedWaybackVersion,
   ImageryTimelineSchema,
+  isSameImage,
   parseWaybackConfig,
   parseWaybackTilemap,
   safeWaybackMetadataUrl,
@@ -247,6 +249,70 @@ describe("waybackCandidateForVersion", () => {
         publishedAt: "2014-02-20",
       }),
     ).toBeNull();
+  });
+});
+
+/** An archived version showing an image taken on `capturedAt`. */
+function shot(release: number, capturedAt: string | null): ImageryCandidate {
+  return { ...candidate(release, "2026-01-01"), capturedAt };
+}
+
+describe("isSameImage", () => {
+  const live: ImageryCandidate = {
+    ...shot(63116, "2025-03-27"),
+    id: "esri:z19",
+    kind: "esri",
+    wayback: undefined,
+  };
+
+  it("matches Esri's live image and an archived version by date and resolution", () => {
+    const archived = shot(22869, "2025-03-27");
+    expect(
+      isSameImage(archived, { ...live, resolutionM: archived.resolutionM }),
+    ).toBe(true);
+    expect(isSameImage(shot(10321, "2022-03-16"), live)).toBe(false);
+    // An undated image matches nothing, not even itself.
+    expect(isSameImage(shot(1, null), shot(1, null))).toBe(false);
+  });
+
+  it("tells state orthophotos apart by flight year", () => {
+    const dop: ImageryCandidate = {
+      id: "dop:NW",
+      kind: "state-dop",
+      label: "DOP NRW",
+      capturedAt: "2024-05-01",
+      dateSource: "state-flight-index",
+      resolutionM: 0.1,
+      zoom: 20,
+      attribution: "",
+      state: "NW",
+    };
+    expect(isSameImage(dop, { ...dop })).toBe(true);
+    expect(
+      isSameImage(dop, { ...dop, vintage: 2021, capturedAt: "2021-05-01" }),
+    ).toBe(false);
+    expect(isSameImage(dop, live)).toBe(false);
+  });
+});
+
+describe("countedWaybackVersion", () => {
+  it("keeps only a version the user chose", () => {
+    const chosen = shot(22869, "2025-03-27");
+    const selection = {
+      mode: "auto" as const,
+      chosen,
+      candidates: [chosen],
+      toleranceDays: 183,
+      resolvedAt: "2026-11-22T00:00:00Z",
+    };
+    // With the zoom it was counted at, so a recount stays on that image.
+    expect(
+      countedWaybackVersion({ ...selection, reason: "pinned-version" }),
+    ).toEqual({ ...chosen.wayback, zoom: 19 });
+    expect(
+      countedWaybackVersion({ ...selection, reason: "newest" }),
+    ).toBeUndefined();
+    expect(countedWaybackVersion(undefined)).toBeUndefined();
   });
 });
 
