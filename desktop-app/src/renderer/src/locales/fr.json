@@ -2703,6 +2703,7 @@
     "probabilitiesHidden": "Les probabilités s'affichent une fois des seuils mesurés pour ce moteur (Paramètres → IA → Questions sur le site).",
     "notSetUp": "Aucun moteur n'est configuré pour les questions sur le site. Paramètres → IA → Questions sur le site.",
     "imageUnusable": "La photo aérienne ne permet pas de juger (nuages, neige, ombre ou flou) ; toutes les réponses sont « incertain ».",
+    "tooLarge": "Le modèle ne tient pas en mémoire : il lui faut {{need}} Gio, {{free}} Gio sont libres. Choisissez un modèle plus petit, par exemple Liquid AI d1 2B.",
     "disclaimer": "Observations sur le terrain. Elles ne modifient ni le nombre de véhicules, ni la limite, ni l'EAL grêle ; le modèle compte chaque véhicule du terrain comme exposé.",
     "run": {
       "button": "Questions sur le site pour tous",
@@ -2741,9 +2742,9 @@
       "ollamaModelHint": "Nom d'un modèle de décision installé, p. ex. d1:2b.",
       "otherInstalled": "Également installés : {{models}}",
       "modelNote": {
-        "small": "Petit et rapide, environ {{size}} Go, lit les images. Licence : {{licence}}.",
-        "balanced": "Moyen, environ {{size}} Go, lit les images. Licence : {{licence}}.",
-        "large": "Grand, environ {{size}} Go, lit les images ; demande beaucoup de mémoire. Licence : {{licence}}."
+        "small": "Petit et rapide, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}.",
+        "balanced": "Moyen, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}.",
+        "large": "Grand, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}."
       },
       "chosen": "choisi",
       "use": "Utiliser",

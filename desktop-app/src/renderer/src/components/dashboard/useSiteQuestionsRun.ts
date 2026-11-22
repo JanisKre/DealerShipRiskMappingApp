@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { notify } from "@renderer/lib/notify";
+import { localModelMemory } from "@shared/decision-engines";
+import { errorReason, notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import {
   ensureDecisionState,
@@ -71,9 +72,13 @@ export function useSiteQuestionsRun(): {
         notify.progress(progress(index + 1), { id: toastId });
       }
       if (answered === 0 && lastError) {
+        const memory = localModelMemory(errorReason(lastError));
         notify.error(t("siteQuestions.run.failed"), {
           id: toastId,
           cause: lastError,
+          ...(memory
+            ? { description: t("siteQuestions.tooLarge", memory) }
+            : {}),
         });
       } else {
         notify.success(

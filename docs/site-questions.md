@@ -60,9 +60,17 @@ chosen, else the local AI model.
   With Claude the fallback answers in words, without probabilities.
 - **Open source.** The settings offer three open-weight decision models that
   read images, downloaded into a local Ollama: Liquid AI `d1:2b` (a 3.9 GB
-  download, LFM Open License v1.0), Cloudflare `clef-flash` (9B, 10.6 GB,
-  Apache 2.0) and `clef` (27B, 20.2 GB, Apache 2.0). Only these names can be pulled from the app; any
-  other installed decision model can be entered by name. Self-hosted
+  download, LFM Open License v1.0), Cloudflare `clef-flash` (9B, 10.6 GB;
+  on a Mac Ollama fetches the 12.4 GB MLX build, Apache 2.0) and `clef`
+  (27B, 20.2 GB, Apache 2.0). The settings name the memory each needs:
+  8, 24 and 32 GB. On a Mac the graphics chip may use only about 70 % of
+  the memory, so `clef-flash` (11.5 GiB loaded) does not fit a 16 GB Mac;
+  Ollama refuses it, and the app says so in plain words. The GGUF build
+  `clef-flash:9b-q8_0` (10 GB) does load on 16 GB but spills to the CPU
+  (18 GB in use): a single test answer took a minute, and the first
+  location did not finish. On 16 GB, use `d1:2b`. Only these names can be
+  pulled from the app; any other installed decision model can be entered
+  by name. Self-hosted
   servers in the SystemOne format (SGLang with Clef, `laya-serve`) are set
   as a SystemOne server on `localhost`.
 - **Keys.** OpenAI uses the key of the AI settings. Google and SystemOne

@@ -6,6 +6,7 @@ import {
   LLM_NOT_CONFIGURED,
   isLlmSetupError,
 } from "@shared/llm-config";
+import { localModelMemory } from "@shared/decision-engines";
 import { errorReason } from "@renderer/lib/notify";
 import { Button } from "@renderer/components/ui/button";
 import { cn } from "@renderer/lib/utils";
@@ -84,9 +85,12 @@ export function LlmErrorMessage({
   }
   // The technical wrapper of a failed request ("Error invoking remote
   // method '…': Error: ") is for the log; the reason is what is shown.
+  const memory = localModelMemory(error);
   const reason = error.includes(LLM_EMPTY_ANSWER)
     ? t("ai.emptyAnswer")
-    : errorReason(error);
+    : memory
+      ? t("siteQuestions.tooLarge", memory)
+      : errorReason(error);
   return (
     <p role="alert" className={cn("text-xs text-destructive", className)}>
       {error.includes(LLM_EMPTY_ANSWER)

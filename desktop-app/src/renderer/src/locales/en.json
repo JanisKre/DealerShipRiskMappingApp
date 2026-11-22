@@ -2703,6 +2703,7 @@
     "probabilitiesHidden": "Probabilities are shown once measured thresholds exist for this engine (Settings → AI → Site questions).",
     "notSetUp": "No engine is set up for the site questions yet. Settings → AI → Site questions.",
     "imageUnusable": "The aerial image does not allow a judgement (clouds, snow, shadow or blur); every answer is \"unclear\".",
+    "tooLarge": "The model does not fit in memory: it needs {{need}} GiB, {{free}} GiB are free. Please choose a smaller model, such as Liquid AI d1 2B.",
     "disclaimer": "Observations about the lot. They change neither the vehicle count, the boundary nor the hail EAL; the model counts every vehicle on the lot as exposed.",
     "run": {
       "button": "Check site questions for all",
@@ -2741,9 +2742,9 @@
       "ollamaModelHint": "Name of an installed decision model, e.g. d1:2b.",
       "otherInstalled": "Also installed: {{models}}",
       "modelNote": {
-        "small": "Small and fast, about {{size}} GB, reads images. Licence: {{licence}}.",
-        "balanced": "Medium, about {{size}} GB, reads images. Licence: {{licence}}.",
-        "large": "Large, about {{size}} GB, reads images; needs a lot of memory. Licence: {{licence}}."
+        "small": "Small and fast, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}.",
+        "balanced": "Medium, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}.",
+        "large": "Large, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}."
       },
       "chosen": "chosen",
       "use": "Use",

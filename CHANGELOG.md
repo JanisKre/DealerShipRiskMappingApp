@@ -52,8 +52,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   against Ollama 0.40.17 with `d1:2b` on real aerial images (an opt-in test,
   `e2e/decision-live.spec.ts`). OpenAI, Google and TypeSafe are not yet
   checked live. The download sizes shown are the registry's (d1 about 4 GB,
-  Clef-flash 11 GB, Clef 20 GB), and an even 0.5 score is filed as
-  "unclear", not "yes". See `docs/site-questions.md`.
+  Clef-flash 12 GB on a Mac, Clef 20 GB), each with the memory it needs
+  (8, 24 and 32 GB); a model that does not fit is reported as such ("needs
+  11.5 GiB, 11.3 GiB free") instead of as a server error. An even 0.5 score
+  is filed as "unclear", not "yes". See `docs/site-questions.md`.
 - **The analysis as an MCP task.** The MCP server now also speaks protocol
   revision 2026-07-28 (no handshake: `server/discover`, the version with
   every request) next to the earlier ones. With "Allow operating the app"

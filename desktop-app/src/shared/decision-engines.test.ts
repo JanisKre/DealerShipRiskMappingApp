@@ -3,6 +3,7 @@ import {
   DecisionSettingsSchema,
   isLocalDecisionModel,
   isLocalEngine,
+  localModelMemory,
   resolveEngine,
   validateDecisionEndpoint,
   validateOllamaOrigin,
@@ -84,6 +85,16 @@ describe("decision engines", () => {
         systemoneBaseUrl: "https://api.typesafe.ai",
       }),
     ).toBe(false);
+  });
+
+  it("reads Ollama's refusal of a model too large for the memory", () => {
+    // As Ollama 0.40.17 answered for clef-flash on a 16 GB Mac.
+    expect(
+      localModelMemory(
+        'Decisions 500: {"error":"model requires 11.5 GiB but only 11.3 GiB are available (after 512.0 MiB overhead)"}',
+      ),
+    ).toEqual({ need: 11.5, free: 11.3 });
+    expect(localModelMemory("Decisions 500: model not found")).toBeNull();
   });
 
   it("offers only listed open models for download and rejects odd model names", () => {

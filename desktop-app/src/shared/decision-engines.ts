@@ -47,13 +47,18 @@ export const LOCAL_DECISION_MODELS = [
     label: "Liquid AI d1 2B",
     // Download sizes as the Ollama registry lists them (November 2026).
     sizeGb: 4,
+    // Memory the computer needs: on a Mac the graphics chip may use about
+    // 70 % of it, and Clef-flash took 11.5 GiB there (tested November 2026).
+    ramGb: 8,
     licence: "LFM Open License v1.0",
     note: "small",
   },
   {
     name: "clef-flash",
     label: "Cloudflare Clef-flash 9B",
-    sizeGb: 11,
+    // The Mac build (MLX, mxfp8) is 12.4 GB, the generic one 10.6 GB.
+    sizeGb: 12,
+    ramGb: 24,
     licence: "Apache 2.0",
     note: "balanced",
   },
@@ -61,11 +66,26 @@ export const LOCAL_DECISION_MODELS = [
     name: "clef",
     label: "Cloudflare Clef 27B",
     sizeGb: 20,
+    ramGb: 32,
     licence: "Apache 2.0",
     note: "large",
   },
 ] as const;
 export type LocalDecisionModel = (typeof LOCAL_DECISION_MODELS)[number];
+
+/**
+ * Reads Ollama's refusal of a model that does not fit in memory ("model
+ * requires 11.5 GiB but only 11.3 GiB are available"). On a Mac the limit
+ * is the share of memory macOS gives the graphics chip, about 70 %.
+ */
+export function localModelMemory(
+  text: string,
+): { need: number; free: number } | null {
+  const m = /requires ([\d.]+) GiB but only ([\d.]+) GiB are available/.exec(
+    text,
+  );
+  return m ? { need: Number(m[1]), free: Number(m[2]) } : null;
+}
 
 /** Only these library names may be pulled; anything else is refused. */
 export function isLocalDecisionModel(name: string): boolean {

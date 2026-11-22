@@ -10,6 +10,7 @@ import {
   OPENAI_DECISIONS_DEFAULT_MODEL,
   SYSTEMONE_DEFAULT_BASE_URL,
   SYSTEMONE_DEFAULT_MODEL,
+  localModelMemory,
   type DecisionEngineChoice,
   type DecisionSettings,
 } from "@shared/decision-engines";
@@ -246,6 +247,7 @@ function LocalModels({
                 <p className="text-xs text-muted-foreground">
                   {t(`siteQuestions.settings.modelNote.${m.note}`, {
                     size: m.sizeGb,
+                    ram: m.ramGb,
                     licence: m.licence,
                   })}
                 </p>
@@ -512,7 +514,12 @@ export function SiteQuestionsSettingsCard({
                 p: Math.round(result.probability * 100),
               })
           : t("siteQuestions.settings.testFailed", {
-              error: result.error ?? "",
+              error: (() => {
+                const memory = localModelMemory(result.error ?? "");
+                return memory
+                  ? t("siteQuestions.tooLarge", memory)
+                  : (result.error ?? "");
+              })(),
             }),
       );
     } finally {

@@ -2703,6 +2703,7 @@
     "probabilitiesHidden": "Wahrscheinlichkeiten werden erst gezeigt, wenn für diese Engine gemessene Schwellen vorliegen (Einstellungen → KI → Standort-Fragen).",
     "notSetUp": "Für die Standort-Fragen ist noch keine Engine eingerichtet. Einstellungen → KI → Standort-Fragen.",
     "imageUnusable": "Das Luftbild lässt keine Beurteilung zu (Wolken, Schnee, Schatten oder Unschärfe); alle Antworten sind „unklar“.",
+    "tooLarge": "Das Modell passt nicht in den Arbeitsspeicher: Es braucht {{need}} GiB, frei sind {{free}} GiB. Bitte ein kleineres Modell wählen, etwa Liquid AI d1 2B.",
     "disclaimer": "Beobachtungen zum Gelände. Sie ändern weder Fahrzeugzahl noch Grenze noch Hagel-EAL; das Modell zählt jedes Fahrzeug auf dem Gelände als exponiert.",
     "run": {
       "button": "Standort-Fragen für alle prüfen",
@@ -2741,9 +2742,9 @@
       "ollamaModelHint": "Name eines installierten Decision-Modells, z. B. d1:2b.",
       "otherInstalled": "Außerdem installiert: {{models}}",
       "modelNote": {
-        "small": "Klein und schnell, rund {{size}} GB, liest Bilder. Lizenz: {{licence}}.",
-        "balanced": "Mittelgroß, rund {{size}} GB, liest Bilder. Lizenz: {{licence}}.",
-        "large": "Groß, rund {{size}} GB, liest Bilder; braucht viel Arbeitsspeicher. Lizenz: {{licence}}."
+        "small": "Klein und schnell, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}.",
+        "balanced": "Mittelgroß, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}.",
+        "large": "Groß, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}."
       },
       "chosen": "gewählt",
       "use": "Verwenden",
