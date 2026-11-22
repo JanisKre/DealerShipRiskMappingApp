@@ -134,12 +134,18 @@ test("every request is in the record book and stayed on this computer", async ()
     const api = (window as unknown as { api: DrmApi }).api;
     return (await api.listAiLog(0)).entries;
   });
-  const decisions = entries.filter((e) => e.feature === "decisions:ollama");
+  // The feature is the IPC channel, the engine is the provider.
+  const decisions = entries.filter((e) => e.provider === "decisions:ollama");
   console.log(
     "LOG",
     decisions
-      .map((e) => `${e.status} ${e.durationMs}ms img=${e.imageCount}`)
+      .map(
+        (e) => `${e.feature} ${e.status} ${e.durationMs}ms img=${e.imageCount}`,
+      )
       .join("\n"),
+  );
+  expect(decisions.map((e) => e.feature)).toEqual(
+    expect.arrayContaining(["decisions:test", "decisions:answer"]),
   );
   expect(decisions.length).toBeGreaterThanOrEqual(1 + SITES.length);
   expect(decisions.every((e) => e.local)).toBe(true);
