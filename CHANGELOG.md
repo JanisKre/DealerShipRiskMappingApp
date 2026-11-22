@@ -48,8 +48,12 @@ the project follows [Semantic Versioning](https://semver.org/).
   questions that follow the answers, the answers in MCP `get_location`. The
   existing aerial image check also fills the checklist. Count, boundary and
   hail EAL are unchanged. The request formats follow the vendors' documents
-  and are tested against recorded shapes, not yet against the live
-  services. See `docs/site-questions.md`.
+  and are tested against recorded shapes; the Ollama format was also checked
+  against Ollama 0.40.17 with `d1:2b` on real aerial images (an opt-in test,
+  `e2e/decision-live.spec.ts`). OpenAI, Google and TypeSafe are not yet
+  checked live. The download sizes shown are the registry's (d1 about 4 GB,
+  Clef-flash 11 GB, Clef 20 GB), and an even 0.5 score is filed as
+  "unclear", not "yes". See `docs/site-questions.md`.
 - **The analysis as an MCP task.** The MCP server now also speaks protocol
   revision 2026-07-28 (no handshake: `server/discover`, the version with
   every request) next to the earlier ones. With "Allow operating the app"
@@ -151,7 +155,7 @@ the project follows [Semantic Versioning](https://semver.org/).
   effect on GitHub's macOS runners, so those checks skip there only and
   still run on Linux.
 - **Detection benchmark on the app's own pipeline.** `npm run
-  benchmark:detection` also stitches each site's validation tiles into one
+benchmark:detection` also stitches each site's validation tiles into one
   mosaic and counts it with the detector's window plan and NMS, against a
   ground truth that counts a seam-cut vehicle once; every MAE carries a
   seeded 90 % bootstrap interval. For the shipped model the error barely

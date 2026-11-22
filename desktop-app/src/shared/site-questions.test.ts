@@ -5,6 +5,7 @@ import {
   calibrate,
   clearAnswer,
   engineKey,
+  likelierYesNo,
   mergeAnswers,
   modelValue,
   protectionState,
@@ -183,6 +184,14 @@ describe("model runs", () => {
       probabilities: { most: 1, few: 0 },
       probabilityKind: "decision",
     });
+  });
+
+  it("takes an even score as no answer", () => {
+    // d1:2b answered a boundary question it could not judge with exactly 0.5.
+    expect(likelierYesNo({ yes: 0.5, no: 0.5 })).toBe("unclear");
+    expect(likelierYesNo({ yes: 0.51, no: 0.49 })).toBe("yes");
+    expect(likelierYesNo({ yes: 0.49, no: 0.51 })).toBe("no");
+    expect(likelierYesNo(undefined)).toBe("unclear");
   });
 
   it("files the aerial image check's findings as answers without probabilities", () => {

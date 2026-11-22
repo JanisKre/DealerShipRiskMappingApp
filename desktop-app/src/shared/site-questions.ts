@@ -415,8 +415,9 @@ export function toRun(input: {
 
 /** The value for yes/no probabilities: the more likely option. */
 export function likelierYesNo(p: Record<string, number> | undefined): string {
-  if (!p || p.yes == null) return "unclear";
-  return p.yes >= 0.5 ? "yes" : "no";
+  // An even score is no answer: d1 returns exactly 0.5 when it cannot tell.
+  if (!p || p.yes == null || p.yes === 0.5) return "unclear";
+  return p.yes > 0.5 ? "yes" : "no";
 }
 
 // --- Comparison with labelled locations -----------------------------------

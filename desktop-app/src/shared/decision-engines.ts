@@ -45,21 +45,22 @@ export const LOCAL_DECISION_MODELS = [
   {
     name: "d1:2b",
     label: "Liquid AI d1 2B",
-    sizeGb: 2,
+    // Download sizes as the Ollama registry lists them (November 2026).
+    sizeGb: 4,
     licence: "LFM Open License v1.0",
     note: "small",
   },
   {
     name: "clef-flash",
     label: "Cloudflare Clef-flash 9B",
-    sizeGb: 7,
+    sizeGb: 11,
     licence: "Apache 2.0",
     note: "balanced",
   },
   {
     name: "clef",
     label: "Cloudflare Clef 27B",
-    sizeGb: 19,
+    sizeGb: 20,
     licence: "Apache 2.0",
     note: "large",
   },

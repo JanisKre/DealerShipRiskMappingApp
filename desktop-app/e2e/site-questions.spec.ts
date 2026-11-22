@@ -164,7 +164,7 @@ test("a local open model is downloaded, chosen and tested without leaving the co
   await expect(card).toContainText("Liquid AI d1 2B");
   await expect(card).toContainText("Außerdem installiert: llama3.2:latest");
 
-  await card.getByRole("button", { name: /Laden \(~2 GB\)/ }).click();
+  await card.getByRole("button", { name: /Laden \(~4 GB\)/ }).click();
   await expect(card.getByText("gewählt")).toBeVisible();
   expect(requests.find((r) => r.path === "/api/pull")?.body).toMatchObject({
     model: "d1:2b",

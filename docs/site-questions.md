@@ -59,9 +59,9 @@ chosen, else the local AI model.
 - **Anthropic** has no decision endpoint on the pages read (November 2026).
   With Claude the fallback answers in words, without probabilities.
 - **Open source.** The settings offer three open-weight decision models that
-  read images, downloaded into a local Ollama: Liquid AI `d1:2b` (about
-  2 GB, LFM Open License v1.0), Cloudflare `clef-flash` (9B, Apache 2.0) and
-  `clef` (27B, Apache 2.0). Only these names can be pulled from the app; any
+  read images, downloaded into a local Ollama: Liquid AI `d1:2b` (a 3.9 GB
+  download, LFM Open License v1.0), Cloudflare `clef-flash` (9B, 10.6 GB,
+  Apache 2.0) and `clef` (27B, 20.2 GB, Apache 2.0). Only these names can be pulled from the app; any
   other installed decision model can be entered by name. Self-hosted
   servers in the SystemOne format (SGLang with Clef, `laya-serve`) are set
   as a SystemOne server on `localhost`.
@@ -76,7 +76,12 @@ chosen, else the local AI model.
 
 The request formats follow each vendor's documentation as read in November
 2026 (`src/main/services/decision.service.ts`). They are covered by tests
-against recorded shapes, **not yet checked against the live services**.
+against recorded shapes. The Ollama format was checked against Ollama
+0.40.17 with `d1:2b` on real aerial images: about 10–13 s per location on an
+Apple M4. Run it with `DRM_E2E_DECISION_MODEL=d1:2b npx playwright test
+e2e/decision-live.spec.ts`. On a Mac, keep the lid open and the power on:
+when the computer sleeps mid-answer, Ollama returns an error. OpenAI,
+Google and TypeSafe are **not yet checked against the live services**.
 
 ## Probabilities and thresholds
 
@@ -86,7 +91,9 @@ advise setting thresholds on one's own labelled examples. The app does that:
 
 - **Until something is measured**, a yes/no probability counts as "yes" from
   0.8 and as "no" up to 0.2; between the two it is "unclear". The
-  probability itself is not shown.
+  probability itself is not shown. The raw answer stored with it is the
+  likelier option, and "unclear" for an even 0.5, which `d1:2b` returns
+  when it cannot tell.
 - **"Comparison with your answers"** in the settings compares each engine's
   probabilities with the answers of the underwriter (or else the dealer) on
   the same questions in the open portfolio: number of comparisons, Brier
