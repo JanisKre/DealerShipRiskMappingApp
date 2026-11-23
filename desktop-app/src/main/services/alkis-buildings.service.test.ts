@@ -12,8 +12,10 @@ vi.mock("./cache.service", () => ({
 }));
 
 import {
+  BAVARIA_LOD2_STATE,
   classifyBuilding,
   fetchOfficialBuildings,
+  officialBuildingAttribution,
   parseOfficialBuildings,
   resetBuildingCircuits,
 } from "./alkis-buildings.service";
@@ -161,5 +163,23 @@ describe("fetchOfficialBuildings", () => {
     const result = await fetchOfficialBuildings(52.37, 4.9);
     expect(result).toEqual({ buildings: [], state: null, truncated: false });
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("officialBuildingAttribution", () => {
+  it("reuses the survey office's attribution from the parcel map", () => {
+    expect(officialBuildingAttribution("Hessen", 2026)).toBe(
+      "© HVBG Hessen (2026), dl-de/zero-2-0",
+    );
+    expect(officialBuildingAttribution("NRW", 2026)).toMatch(/2026/);
+  });
+
+  it("names Bayern's LoD2 model and Saarland by its source", () => {
+    expect(officialBuildingAttribution(BAVARIA_LOD2_STATE)).toMatch(
+      /Bayerische Vermessungsverwaltung.*CC BY 4\.0/,
+    );
+    expect(officialBuildingAttribution("Saarland", 2026)).toBe(
+      "ALKIS Saarland (2026)",
+    );
   });
 });

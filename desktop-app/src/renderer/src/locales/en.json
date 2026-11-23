@@ -1389,7 +1389,12 @@
         "high": "{{min}} % and above",
         "medium": "{{min}} to {{max}} %",
         "low": "below {{max}} %"
-      }
+      },
+      "buildings": "Buildings (roof mask)",
+      "buildingRoof": "Roof, detections removed",
+      "buildingParking": "Car park or parking deck, vehicles count",
+      "buildingRemoved_one": "The count of this location removed {{count}} detection on a roof.",
+      "buildingRemoved_other": "The count of this location removed {{count}} detections on roofs."
     },
     "locationsPanel": {
       "toggleAriaLabel": "Toggle locations list",
@@ -1538,7 +1543,10 @@
         "coarse": "It is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
         "undated": "Its capture date is unknown."
       },
-      "countOnImageConfirmUndo": "After counting, “Undo” in the message restores the previous count."
+      "countOnImageConfirmUndo": "After counting, “Undo” in the message restores the previous count.",
+      "buildingsLayerLabel": "Buildings (roof mask)",
+      "buildingsLayerHint": "Roofs around the selected location on which the vehicle count removes detections",
+      "buildingsLayerNeedsSelection": "Select a location to see its buildings"
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",
@@ -1610,6 +1618,32 @@
       "reanalyzeFailed": "“{{name}}” could not be re-analysed",
       "boundaryConfirmed": "Boundary of “{{name}}” confirmed",
       "clusterMaxZone": "highest hail zone {{zone}}"
+    },
+    "buildings": {
+      "loading": "Loading building outlines …",
+      "loadFailed": "The building layer could not be loaded",
+      "needsSelection": "Select a location to see its buildings.",
+      "none": "No building outlines found around this location.",
+      "summary_one": "{{count}} building drawn. Source: {{sources}}",
+      "summary_other": "{{count}} buildings drawn. Sources: {{sources}}",
+      "pendingSources": "Still loading: {{sources}}",
+      "stateService": "state service",
+      "officialMissing": "The official services did not answer, so the official outlines are missing.",
+      "osmMissing": "OpenStreetMap did not answer, so buildings mapped only there are missing.",
+      "truncated": "A service shortened its answer, so some buildings may be missing.",
+      "role": {
+        "roof": "Roof: detections here are not counted",
+        "parking": "Car park or parking deck: vehicles count",
+        "deck": "Densely packed roof, counted as a parking deck"
+      },
+      "source": {
+        "bkg": "basemap.de (BKG)",
+        "state": "State of {{state}}",
+        "osm": "OpenStreetMap"
+      },
+      "osmAttribution": "Buildings © OpenStreetMap contributors (ODbL)",
+      "vehiclesOnRoofs_one": "{{count}} counted vehicle lies on one of these roofs. A new count removes it.",
+      "vehiclesOnRoofs_other": "{{count}} counted vehicles lie on these roofs. A new count removes them."
     }
   },
   "ai": {

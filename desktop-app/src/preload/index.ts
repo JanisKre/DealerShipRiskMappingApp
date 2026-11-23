@@ -583,6 +583,17 @@ const api = {
 
   hailZoneOverlay: (): Promise<IpcResponse["hailZones:overlay"]> =>
     ipcRenderer.invoke(IPC.hailZoneOverlay),
+  buildingOverlay: (
+    request: IpcRequest["buildings:overlay"],
+  ): Promise<IpcResponse["buildings:overlay"]> =>
+    ipcRenderer.invoke(IPC.buildingOverlay, {
+      lat: request.lat,
+      lon: request.lon,
+      vehicles: request.vehicles,
+      have: request.have,
+      waitMs: request.waitMs,
+      radiusM: request.radiusM,
+    } satisfies IpcRequest["buildings:overlay"]),
   modelStatus: (): Promise<IpcResponse["model:status"]> =>
     ipcRenderer.invoke(IPC.modelStatus),
 

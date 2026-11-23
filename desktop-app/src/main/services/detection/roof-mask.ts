@@ -4,6 +4,7 @@ import {
   ringAreaSqm,
   type LonLat,
 } from "../boundary-geometry";
+import { ringBounds } from "../boundary/cascade-geometry";
 import type { OsmEvidence } from "../boundary/osm-overpass";
 import type { OfficialBuilding } from "../alkis-buildings.service";
 
@@ -88,19 +89,27 @@ export function officialRoofRings(
   buildings: OfficialBuilding[],
   evidence: OsmEvidence | null,
 ): RoofFootprint[] {
+  const isRoof = officialRoofTest(evidence);
+  return buildings
+    .filter(isRoof)
+    .map((b) => (b.holes?.length ? { ring: b.ring, holes: b.holes } : b.ring));
+}
+
+/** Whether the roof mask covers an official footprint (see above). */
+function officialRoofTest(
+  evidence: OsmEvidence | null,
+): (b: OfficialBuilding) => boolean {
   const osmParking = (evidence?.areas ?? [])
     .filter((area) => area.ring.length >= 4 && isOsmParkingArea(area.tags))
     .map((area) => area.ring);
-  return buildings
-    .filter((b) => {
-      if (b.parkingRoof) return false;
-      if (b.functionKnown) return true;
-      const c = centroid(b.ring);
-      return !osmParking.some(
-        (p) => ringContains(p, c) || ringContains(b.ring, centroid(p)),
-      );
-    })
-    .map((b) => (b.holes?.length ? { ring: b.ring, holes: b.holes } : b.ring));
+  return (b) => {
+    if (b.parkingRoof) return false;
+    if (b.functionKnown) return true;
+    const c = centroid(b.ring);
+    return !osmParking.some(
+      (p) => ringContains(p, c) || ringContains(b.ring, centroid(p)),
+    );
+  };
 }
 
 /** A roof outline, optionally with courtyards that are open ground. */
@@ -167,6 +176,180 @@ function roofOf(
 }
 
 /**
+ * The roof each point stands on (at least `insetM` inside), and the roofs
+ * packed densely enough to be parking decks. One rule for the mask and for
+ * the map overlay that explains it.
+ */
+function roofHits(
+  points: readonly (LonLat | null)[],
+  rings: IndexedRing[],
+  insetM: number,
+): { roofByPoint: (IndexedRing | undefined)[]; decks: Set<IndexedRing> } {
+  const roofByPoint = points.map((point) =>
+    point ? roofOf(point, rings, insetM) : undefined,
+  );
+  const perRoof = new Map<IndexedRing, number>();
+  for (const roof of roofByPoint) {
+    if (roof) perRoof.set(roof, (perRoof.get(roof) ?? 0) + 1);
+  }
+  const decks = new Set(
+    [...perRoof]
+      .filter(
+        ([roof, count]) =>
+          count >= DECK_MIN_VEHICLES &&
+          ringAreaSqm(roof.ring) / count <= DECK_MAX_SQM_PER_VEHICLE,
+      )
+      .map(([roof]) => roof),
+  );
+  return { roofByPoint, decks };
+}
+
+/**
+ * What a building is to the roof mask, for the map overlay:
+ * - `roof`: detections on it are removed,
+ * - `parking`: a car park by cadastral function or OSM tag, never masked,
+ * - `deck`: a roof the mask would cover, kept because the detections on it
+ *   are packed like a parking deck.
+ */
+export type RoofOverlayRole = "roof" | "parking" | "deck";
+
+export interface RoofOverlayBuilding {
+  ring: LonLat[];
+  holes?: LonLat[][];
+  /** OSM, the nationwide building tiles (BKG), or the state's own service. */
+  source: "osm" | "bkg" | "state";
+  role: RoofOverlayRole;
+  /** Building function as the cadastre names it, where known. */
+  label?: string;
+}
+
+export interface RoofOverlayResult {
+  buildings: RoofOverlayBuilding[];
+  /**
+   * Stored detections that lie on a masking roof (not a deck). The mask of
+   * their count did not have that footprint; a new count would remove them.
+   */
+  vehiclesOnRoofs: number;
+}
+
+/** `a` and `b` show the same building: the centre of either lies in the other. */
+function sameBuilding(a: LonLat[], b: LonLat[]): boolean {
+  const [aw, as, ae, an] = ringBounds(a);
+  const [bw, bs, be, bn] = ringBounds(b);
+  if (aw > be || ae < bw || as > bn || an < bs) return false;
+  return ringContains(b, centroid(a)) || ringContains(a, centroid(b));
+}
+
+/**
+ * One list of official footprints from the nationwide building tiles and
+ * the state's own service. The tiles come first: they cover every state and
+ * carry the building function. A state footprint is added only when the
+ * tiles do not show that building (the centre of either inside the other),
+ * which keeps what only the state service has: canopies and other
+ * structures, and buildings newer than the tile archive.
+ */
+export function mergeOfficialBuildings(
+  tiles: OfficialBuilding[],
+  state: OfficialBuilding[],
+): OfficialBuilding[] {
+  if (tiles.length === 0) return state;
+  const extra = state.filter(
+    (s) => !tiles.some((t) => sameBuilding(s.ring, t.ring)),
+  );
+  return [...tiles, ...extra];
+}
+
+/**
+ * The footprints the roof mask uses at a site, each with its role, for the
+ * map. Built from the same rules as `applyRoofMask`: OSM and official roofs
+ * in the same order, the same inset and the same deck rule over `vehicles`
+ * (the stored, already masked detections, so a removed roof holds none and
+ * a kept deck holds all of its own).
+ *
+ * Where OSM and the cadastre map one building, it is drawn once, with the
+ * official outline; it is a deck when either outline was read as one. A
+ * car park lying under a masking outline is not drawn as a car park: the
+ * mask removes the detections there all the same.
+ */
+export function roofOverlay(
+  evidence: OsmEvidence | null,
+  official: OfficialBuilding[],
+  vehicles: readonly LonLat[],
+  insetM = ROOF_INSET_M,
+): RoofOverlayResult {
+  const isRoof = officialRoofTest(evidence);
+  const osm = roofRings(evidence);
+  const cadastre = official.filter(isRoof);
+  // The same list, in the same order, as `applyRoofMask` hands to the mask.
+  const indexed = index([...osm, ...officialRoofRings(cadastre, null)]);
+  const { roofByPoint, decks } = roofHits(vehicles, indexed, insetM);
+  const vehiclesOnRoofs = roofByPoint.filter(
+    (roof) => roof != null && !decks.has(roof),
+  ).length;
+
+  const officialRoofs = cadastre.map((building, i) => ({
+    building,
+    deck: decks.has(indexed[osm.length + i]),
+  }));
+  const describe = (
+    b: OfficialBuilding,
+    role: RoofOverlayRole,
+  ): RoofOverlayBuilding => ({
+    ring: b.ring,
+    ...(b.holes?.length ? { holes: b.holes } : {}),
+    source: b.origin === "bkg" ? "bkg" : "state",
+    role,
+    ...(b.label ? { label: b.label } : {}),
+  });
+
+  const roofs: RoofOverlayBuilding[] = [];
+  osm.forEach((ring, i) => {
+    const deck = decks.has(indexed[i]);
+    const twin = officialRoofs.find((o) => sameBuilding(ring, o.building.ring));
+    if (twin) {
+      twin.deck ||= deck;
+      return;
+    }
+    roofs.push({ ring, source: "osm", role: deck ? "deck" : "roof" });
+  });
+  for (const o of officialRoofs) {
+    roofs.push(describe(o.building, o.deck ? "deck" : "roof"));
+  }
+
+  const masked = (ring: LonLat[]): boolean =>
+    indexed.some((r) => sameBuilding(ring, r.ring));
+  const officialParking = official.filter(
+    (b) => b.ring.length >= 4 && !isRoof(b) && !masked(b.ring),
+  );
+  const osmParking = (evidence?.areas ?? [])
+    .filter(
+      (area) =>
+        area.ring.length >= 4 &&
+        area.tags.building != null &&
+        area.tags.building !== "no" &&
+        isOsmParkingArea(area.tags),
+    )
+    .map((area) => area.ring)
+    .filter(
+      (ring) =>
+        !masked(ring) &&
+        !officialParking.some((o) => sameBuilding(ring, o.ring)),
+    );
+  return {
+    buildings: [
+      ...roofs,
+      ...officialParking.map((b) => describe(b, "parking")),
+      ...osmParking.map((ring): RoofOverlayBuilding => ({
+        ring,
+        source: "osm",
+        role: "parking",
+      })),
+    ],
+    vehiclesOnRoofs,
+  };
+}
+
+/**
  * Drops detections on building roofs and recounts. Returns the input
  * unchanged when there is nothing to mask, so provenance is never rewritten
  * for no reason.
@@ -180,23 +363,12 @@ export function excludeRoofDetections(
 ): DetectionResult {
   if (!detection.boxes || roofs.length === 0) return detection;
   const indexed = index(roofs);
-  const roofByBox = detection.boxes.map((box) =>
-    box.lon != null && box.lat != null
-      ? roofOf([box.lon, box.lat], indexed, insetM)
-      : undefined,
-  );
-  const perRoof = new Map<IndexedRing, number>();
-  for (const roof of roofByBox) {
-    if (roof) perRoof.set(roof, (perRoof.get(roof) ?? 0) + 1);
-  }
-  const decks = new Set(
-    [...perRoof]
-      .filter(
-        ([roof, count]) =>
-          count >= DECK_MIN_VEHICLES &&
-          ringAreaSqm(roof.ring) / count <= DECK_MAX_SQM_PER_VEHICLE,
-      )
-      .map(([roof]) => roof),
+  const { roofByPoint: roofByBox, decks } = roofHits(
+    detection.boxes.map((box) =>
+      box.lon != null && box.lat != null ? [box.lon, box.lat] : null,
+    ),
+    indexed,
+    insetM,
   );
   const kept: DetectionBox[] = [];
   let removed = 0;

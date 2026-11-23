@@ -1389,7 +1389,12 @@
         "high": "ab {{min}} %",
         "medium": "{{min}} bis {{max}} %",
         "low": "unter {{max}} %"
-      }
+      },
+      "buildings": "Gebäude (Dachmaske)",
+      "buildingRoof": "Dach, Treffer entfernt",
+      "buildingParking": "Parkbau oder Parkdeck, Fahrzeuge zählen",
+      "buildingRemoved_one": "Bei der Zählung dieses Standorts wurde {{count}} Treffer auf einem Dach entfernt.",
+      "buildingRemoved_other": "Bei der Zählung dieses Standorts wurden {{count}} Treffer auf Dächern entfernt."
     },
     "locationsPanel": {
       "toggleAriaLabel": "Standorte-Liste ein-/ausklappen",
@@ -1538,7 +1543,10 @@
         "coarse": "Es ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
         "undated": "Sein Aufnahmedatum ist unbekannt."
       },
-      "countOnImageConfirmUndo": "Nach dem Zählen lässt sich die vorherige Zählung über „Rückgängig“ in der Meldung wiederherstellen."
+      "countOnImageConfirmUndo": "Nach dem Zählen lässt sich die vorherige Zählung über „Rückgängig“ in der Meldung wiederherstellen.",
+      "buildingsLayerLabel": "Gebäude (Dachmaske)",
+      "buildingsLayerHint": "Dächer um den gewählten Standort, auf denen die Fahrzeugzählung Treffer entfernt",
+      "buildingsLayerNeedsSelection": "Wähle einen Standort, um seine Gebäude zu sehen"
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",
@@ -1610,6 +1618,32 @@
       "reanalyzeFailed": "„{{name}}“ konnte nicht neu analysiert werden",
       "boundaryConfirmed": "Grenze von „{{name}}“ bestätigt",
       "clusterMaxZone": "höchste Hagelzone {{zone}}"
+    },
+    "buildings": {
+      "loading": "Gebäudeumrisse werden geladen …",
+      "loadFailed": "Die Gebäude-Ebene konnte nicht geladen werden",
+      "needsSelection": "Wähle einen Standort, um seine Gebäude zu sehen.",
+      "none": "Um diesen Standort wurden keine Gebäudeumrisse gefunden.",
+      "summary_one": "{{count}} Gebäude gezeichnet. Quelle: {{sources}}",
+      "summary_other": "{{count}} Gebäude gezeichnet. Quellen: {{sources}}",
+      "pendingSources": "Wird noch nachgeladen: {{sources}}",
+      "stateService": "Landesdienst",
+      "officialMissing": "Die amtlichen Dienste haben nicht geantwortet, die amtlichen Umrisse fehlen.",
+      "osmMissing": "OpenStreetMap hat nicht geantwortet, dort zusätzlich erfasste Gebäude fehlen.",
+      "truncated": "Ein Dienst hat seine Antwort gekürzt, einzelne Gebäude können fehlen.",
+      "role": {
+        "roof": "Dach: Treffer hier werden nicht gezählt",
+        "parking": "Parkhaus oder Parkdeck: Fahrzeuge zählen",
+        "deck": "Dicht belegtes Dach, als Parkdeck gezählt"
+      },
+      "source": {
+        "bkg": "basemap.de (BKG)",
+        "state": "Land {{state}}",
+        "osm": "OpenStreetMap"
+      },
+      "osmAttribution": "Gebäude © OpenStreetMap-Mitwirkende (ODbL)",
+      "vehiclesOnRoofs_one": "{{count}} gezähltes Fahrzeug liegt auf einem dieser Dächer. Eine neue Zählung entfernt es.",
+      "vehiclesOnRoofs_other": "{{count}} gezählte Fahrzeuge liegen auf diesen Dächern. Eine neue Zählung entfernt sie."
     }
   },
   "ai": {

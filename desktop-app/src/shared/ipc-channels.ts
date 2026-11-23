@@ -130,6 +130,8 @@ export const IPC = {
 
   // Postcode outlines coloured by hail zone for the map overlay (downloaded once)
   hailZoneOverlay: "hailZones:overlay",
+  // Building footprints of the roof mask around the selected site
+  buildingOverlay: "buildings:overlay",
 
   // Vehicle detection model: status + install wizard download
   modelStatus: "model:status", // invoke -> { available: boolean }

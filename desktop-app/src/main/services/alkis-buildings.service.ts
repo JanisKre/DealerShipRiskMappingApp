@@ -1,3 +1,8 @@
+import {
+  cadastreAttribution,
+  STATE_CADASTRE_SERVICES,
+} from "@shared/cadastre-sources";
+import type { GermanState } from "@shared/imagery-sources";
 import { cacheGet, cacheSet, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
 import type { LonLat } from "./boundary-geometry";
@@ -152,6 +157,13 @@ export interface OfficialBuilding {
   parkingRoof: boolean;
   /** The schema records the building function (false for INSPIRE). */
   functionKnown: boolean;
+  /**
+   * Where the footprint comes from: the nationwide building tiles
+   * (bkg-buildings.service.ts) or, when absent, the state's own service.
+   */
+  origin?: "bkg";
+  /** Building function as the cadastre names it, where the source has it. */
+  label?: string;
 }
 
 export interface OfficialBuildingLookup {
@@ -351,3 +363,39 @@ async function lookup(
 
 /** Source name in provenance lines; carries the required attribution. */
 export const BAVARIA_LOD2_STATE = `Bayern (${LOD2_ATTRIBUTION})`;
+
+/** State code of each building service, for its map attribution. */
+const BUILDING_STATE_CODES: Record<string, GermanState> = {
+  NRW: "NW",
+  Thüringen: "TH",
+  "Rheinland-Pfalz": "RP",
+  Niedersachsen: "NI",
+  Hessen: "HE",
+  Bremen: "HB",
+  Berlin: "BE",
+  Sachsen: "SN",
+  "Mecklenburg-Vorpommern": "MV",
+  "Schleswig-Holstein": "SH",
+  "Sachsen-Anhalt": "ST",
+  Brandenburg: "BB",
+  Saarland: "SL",
+  "Baden-Württemberg": "BW",
+};
+
+/**
+ * Attribution to show with official footprints from `state` (as an
+ * `OfficialBuildingLookup` names it). The building services belong to the
+ * same survey offices as the parcel map, so their attribution is reused;
+ * Saarland has no entry there and is named by its source.
+ */
+export function officialBuildingAttribution(
+  state: string,
+  year: number = new Date().getFullYear(),
+): string {
+  if (state === BAVARIA_LOD2_STATE) return LOD2_ATTRIBUTION;
+  const code = BUILDING_STATE_CODES[state];
+  const service = code ? STATE_CADASTRE_SERVICES[code] : undefined;
+  return service
+    ? cadastreAttribution(service, year)
+    : `ALKIS ${state} (${year})`;
+}

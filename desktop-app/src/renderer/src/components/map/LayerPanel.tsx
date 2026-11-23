@@ -176,6 +176,7 @@ const OVERLAY_KEYS: readonly (keyof MapLayers)[] = [
   "nearbyInsured",
   "accumulationClusters",
   "hailZones",
+  "buildings",
 ];
 
 export interface LayerPanelProps {
@@ -854,6 +855,16 @@ export function LayerPanel({
                   label={t("map.layerPanel.hailZonesLayerLabel")}
                   checked={layers.hailZones}
                   onChange={() => toggleLayer("hailZones")}
+                />
+                <LayerToggle
+                  label={t("map.layerPanel.buildingsLayerLabel")}
+                  hint={t(
+                    layers.buildings && !selectedId
+                      ? "map.layerPanel.buildingsLayerNeedsSelection"
+                      : "map.layerPanel.buildingsLayerHint",
+                  )}
+                  checked={layers.buildings}
+                  onChange={() => toggleLayer("buildings")}
                 />
               </div>
             </Section>

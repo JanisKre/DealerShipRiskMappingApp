@@ -9,6 +9,24 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Roof mask: nationwide building tiles.** The roof mask of the vehicle
+  count now also reads the building layer of basemap.de Web Vektor (BKG,
+  CC BY 4.0): every state including Hamburg and Saarland, the building
+  function everywhere, 0.04–0.4 s per tile instead of 0.3–20 s per state
+  request. State services and OSM still add what only they have. Car parks
+  are now recognised in the states whose own service has no function. More
+  roofs are masked where the state service was late or missing, so a new
+  count of such a site can be lower; stored counts are unchanged. See
+  `docs/official-buildings.md`, "Nationwide building tiles".
+- **Buildings overlay (roof mask).** A new overlay in the layer panel draws
+  the building footprints the roof mask uses around the selected location:
+  filled roofs whose detections are removed, dashed car parks and parking
+  decks whose vehicles count, with the building function in the tooltip.
+  It covers the whole lot and appears at once (0.02–0.3 s); slower sources
+  join as they arrive. The legend gives the footprints and their sources,
+  what is still loading or did not answer, the detections the count removed
+  and how many stored detections lie on a roof drawn now. Display only, no
+  change to counts or risk. See `docs/official-buildings.md`, "Map overlay".
 - **Count on the image the map shows.** When the map shows another image of
   the selected site than the counted one (an archived Esri version or a
   newer automatic choice), the layer panel offers "Count vehicles on this

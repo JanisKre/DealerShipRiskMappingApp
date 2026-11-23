@@ -4,7 +4,9 @@ import { unprojectPoint, type LonLat } from "../boundary-geometry";
 import type { OsmEvidence } from "../boundary/osm-overpass";
 import {
   excludeRoofDetections,
+  mergeOfficialBuildings,
   officialRoofRings,
+  roofOverlay,
   roofRings,
 } from "./roof-mask";
 
@@ -261,5 +263,228 @@ describe("courtyards", () => {
       2,
     );
     expect(masked.vehicleCount).toBe(1);
+  });
+});
+
+describe("roof overlay", () => {
+  const office = rect(0, 0, 40, 20);
+  const deck = rect(100, 0, 140, 50);
+  const carPark = rect(200, 0, 240, 40);
+  const osm = (
+    ...areas: Array<{ ring: LonLat[]; tags: Record<string, string> }>
+  ): OsmEvidence => ({
+    areas: areas.map((a, i) => ({
+      kind: "building",
+      osmType: "way",
+      osmId: i + 1,
+      ...a,
+    })),
+    lines: [],
+    addressNodes: [],
+    namedPlaces: [],
+  });
+  const point = (p: [number, number]): LonLat => unprojectPoint(p, ORIGIN);
+  const onDeck: LonLat[] = [];
+  for (let x = 103; x < 140; x += 5) {
+    for (let y = 3; y < 50; y += 10) onDeck.push(point([x, y]));
+  }
+
+  it("marks masked roofs and car parks the way the mask treats them", () => {
+    const { buildings } = roofOverlay(
+      osm(
+        { ring: office, tags: { building: "retail" } },
+        { ring: carPark, tags: { building: "parking" } },
+      ),
+      [],
+      [],
+    );
+    expect(buildings.map((b) => [b.ring, b.role, b.source])).toEqual([
+      [office, "roof", "osm"],
+      [carPark, "parking", "osm"],
+    ]);
+  });
+
+  it("calls a densely packed roof a deck, judged on the stored detections", () => {
+    const roles = (vehicles: LonLat[]): string[] =>
+      roofOverlay(
+        osm(
+          { ring: office, tags: { building: "retail" } },
+          { ring: deck, tags: { building: "commercial" } },
+        ),
+        [],
+        vehicles,
+      ).buildings.map((b) => b.role);
+    expect(roles(onDeck)).toEqual(["roof", "deck"]);
+    // Below the deck rule's minimum the roof stays masked.
+    expect(roles(onDeck.slice(0, 5))).toEqual(["roof", "roof"]);
+  });
+
+  it("counts stored detections on masking roofs, not those on decks or in the yard", () => {
+    const { vehiclesOnRoofs } = roofOverlay(
+      osm(
+        { ring: office, tags: { building: "retail" } },
+        { ring: deck, tags: { building: "commercial" } },
+      ),
+      [],
+      [
+        ...onDeck,
+        point([10, 10]), // on the office roof
+        point([30, 10]), // on the office roof
+        point([20, 0.5]), // hugging the wall: inside the 2 m inset
+        point([20, -15]), // in the yard
+      ],
+    );
+    expect(vehiclesOnRoofs).toBe(2);
+  });
+
+  it("draws a building mapped by OSM and the cadastre once, with the official outline", () => {
+    const official = rect(-1, -1, 41, 21);
+    const { buildings } = roofOverlay(
+      osm({ ring: office, tags: { building: "retail" } }),
+      [{ ring: official, parkingRoof: false, functionKnown: true }],
+      [],
+    );
+    expect(buildings).toEqual([
+      { ring: official, source: "state", role: "roof" },
+    ]);
+  });
+
+  it("names the tiles as source and passes the building function on", () => {
+    const { buildings } = roofOverlay(
+      null,
+      [
+        {
+          ring: office,
+          parkingRoof: false,
+          functionKnown: true,
+          origin: "bkg",
+          label: "Betriebsgebäude",
+        },
+        {
+          ring: carPark,
+          parkingRoof: true,
+          functionKnown: true,
+          origin: "bkg",
+          label: "Parkhaus",
+        },
+      ],
+      [],
+    );
+    expect(buildings).toEqual([
+      { ring: office, source: "bkg", role: "roof", label: "Betriebsgebäude" },
+      { ring: carPark, source: "bkg", role: "parking", label: "Parkhaus" },
+    ]);
+  });
+
+  it("keeps a deck when only the OSM twin of the building collected the detections", () => {
+    const official = rect(99, -1, 141, 51);
+    const { buildings } = roofOverlay(
+      osm({ ring: deck, tags: { building: "commercial" } }),
+      [{ ring: official, parkingRoof: false, functionKnown: true }],
+      onDeck,
+    );
+    expect(buildings).toEqual([
+      { ring: official, source: "state", role: "deck" },
+    ]);
+  });
+
+  it("shows cadastral car parks as parking unless a masking outline covers them", () => {
+    const { buildings } = roofOverlay(
+      null,
+      [
+        { ring: office, parkingRoof: false, functionKnown: true },
+        { ring: carPark, parkingRoof: true, functionKnown: true },
+      ],
+      [],
+    );
+    expect(buildings.map((b) => b.role)).toEqual(["roof", "parking"]);
+
+    // OSM maps the same car park as a plain building: the mask removes the
+    // detections there, so it is shown as a roof.
+    const covered = roofOverlay(
+      osm({ ring: carPark, tags: { building: "yes" } }),
+      [{ ring: carPark, parkingRoof: true, functionKnown: true }],
+      [],
+    ).buildings;
+    expect(covered.map((b) => [b.role, b.source])).toEqual([["roof", "osm"]]);
+  });
+
+  it("keeps courtyards of official footprints", () => {
+    const hole = rect(10, 5, 30, 15);
+    const { buildings } = roofOverlay(
+      null,
+      [
+        {
+          ring: office,
+          holes: [hole],
+          parkingRoof: false,
+          functionKnown: true,
+        },
+      ],
+      [],
+    );
+    expect(buildings[0].holes).toEqual([hole]);
+  });
+
+  it("uses the same footprints and order as the mask: what it shows as roof is masked", () => {
+    const evidence = osm({ ring: office, tags: { building: "retail" } });
+    const official = [
+      {
+        ring: rect(300, 0, 340, 20),
+        parkingRoof: false,
+        functionKnown: true,
+        origin: "bkg" as const,
+      },
+      { ring: carPark, parkingRoof: true, functionKnown: true },
+    ];
+    const points: Array<[number, number]> = [
+      [10, 10], // OSM roof
+      [320, 10], // official roof
+      [220, 20], // car park
+      [20, -15], // yard
+    ];
+    const masked = excludeRoofDetections(detectionAt(points), [
+      ...roofRings(evidence),
+      ...officialRoofRings(official, evidence),
+    ]);
+    const overlay = roofOverlay(evidence, official, points.map(point));
+    // Before the mask, two of the four lie on roofs; the mask removes them.
+    expect(overlay.vehiclesOnRoofs).toBe(2);
+    expect(masked.vehicleCount).toBe(2);
+    expect(overlay.buildings.filter((b) => b.role === "roof")).toHaveLength(2);
+  });
+});
+
+describe("mergeOfficialBuildings", () => {
+  const hall = {
+    ring: rect(0, 0, 40, 20),
+    parkingRoof: false,
+    functionKnown: true,
+  };
+  const tileHall = {
+    ...hall,
+    ring: rect(0.3, -0.2, 40.2, 20.1),
+    origin: "bkg" as const,
+    label: "Halle",
+  };
+  const canopy = {
+    ring: rect(60, 0, 70, 30),
+    parkingRoof: false,
+    functionKnown: true,
+  };
+
+  it("keeps the tile footprint of a building both sources have", () => {
+    expect(mergeOfficialBuildings([tileHall], [hall])).toEqual([tileHall]);
+  });
+
+  it("adds what only the state service has, such as a canopy", () => {
+    expect(mergeOfficialBuildings([tileHall], [hall, canopy])).toEqual([
+      tileHall,
+      canopy,
+    ]);
+  });
+
+  it("is the state list alone when the tiles gave nothing", () => {
+    expect(mergeOfficialBuildings([], [hall, canopy])).toEqual([hall, canopy]);
   });
 });

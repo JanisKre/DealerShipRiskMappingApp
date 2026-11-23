@@ -1,13 +1,36 @@
 import type { DetectionResult } from "@shared/types";
 import {
+  BUILDING_OVERLAY_SOURCES,
+  MAX_BUILDING_OVERLAY_BUILDINGS,
+  type BuildingOverlay,
+  type BuildingOverlayRequest,
+  type BuildingOverlaySource,
+  type BuildingOverlaySourceStatus,
+} from "@shared/building-overlay";
+import {
+  BUILDING_SEARCH_RADIUS_M,
   fetchOfficialBuildings,
+  officialBuildingAttribution,
+  type OfficialBuilding,
   type OfficialBuildingLookup,
 } from "../alkis-buildings.service";
-import { osmEvidenceBy } from "../boundary/osm-evidence.service";
+import {
+  bkgAttribution,
+  boxAround,
+  fetchBkgBuildings,
+  prefetchBkgBuildings,
+  type BkgBuildingLookup,
+} from "../bkg-buildings.service";
+import {
+  osmEvidenceBy,
+  type OsmEvidenceLookup,
+} from "../boundary/osm-evidence.service";
 import type { OsmEvidence } from "../boundary/osm-overpass";
 import {
   excludeRoofDetections,
+  mergeOfficialBuildings,
   officialRoofRings,
+  roofOverlay,
   roofRings,
   ROOF_INSET_M,
 } from "./roof-mask";
@@ -26,18 +49,23 @@ const NO_BUILDINGS: OfficialBuildingLookup = {
  */
 export const OFFICIAL_BUILDINGS_WAIT_MS = 5_000;
 
-/** The official footprints, or none if they have not arrived by `deadline`. */
-export async function officialBuildingsBy(
-  lat: number,
-  lon: number,
+/**
+ * The building tiles are asked for this much beyond the detection image, so
+ * a roof at its very edge is in. A building touching the box comes whole.
+ */
+const TILE_BOX_MARGIN_M = 10;
+
+/** `request`'s answer, or undefined if it has not settled by `deadline`. */
+async function byDeadline<T>(
+  request: Promise<T>,
   deadline: number,
-): Promise<OfficialBuildingLookup> {
-  const request = fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS);
+): Promise<T | undefined> {
+  // `setTimeout(…, Infinity)` fires at once, so an open deadline needs no timer.
   if (!Number.isFinite(deadline)) return request;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<OfficialBuildingLookup>((resolve) => {
+  const timeout = new Promise<undefined>((resolve) => {
     timer = setTimeout(
-      () => resolve(NO_BUILDINGS),
+      () => resolve(undefined),
       Math.max(0, deadline - Date.now()),
     );
   });
@@ -49,6 +77,182 @@ export async function officialBuildingsBy(
   }
 }
 
+/** The official footprints, or none if they have not arrived by `deadline`. */
+export async function officialBuildingsBy(
+  lat: number,
+  lon: number,
+  deadline: number,
+): Promise<OfficialBuildingLookup> {
+  return (
+    (await byDeadline(
+      fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS),
+      deadline,
+    )) ?? NO_BUILDINGS
+  );
+}
+
+/** What each footprint source answered; undefined: not in by its deadline. */
+interface RoofSourceAnswers {
+  evidence: OsmEvidence | null;
+  osmStatus: OsmEvidenceLookup["status"];
+  tiles: BkgBuildingLookup | undefined;
+  state: OfficialBuildingLookup | undefined;
+}
+
+/**
+ * Asks the three footprint sources in parallel: OSM (the evidence request
+ * the boundary step also uses), the nationwide building tiles, and the
+ * state's own building service. Each is skipped if it has not answered by
+ * its deadline (epoch ms); its request carries on and fills the cache.
+ */
+async function roofSourcesBy(
+  lat: number,
+  lon: number,
+  osmDeadline: number,
+  buildingsDeadline: number,
+  radiusM: number,
+): Promise<RoofSourceAnswers> {
+  const [osm, tiles, state] = await Promise.all([
+    osmEvidenceBy(lat, lon, osmDeadline),
+    byDeadline(
+      fetchBkgBuildings(boxAround(lat, lon, radiusM + TILE_BOX_MARGIN_M)),
+      buildingsDeadline,
+    ),
+    byDeadline(
+      fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS),
+      buildingsDeadline,
+    ),
+  ]);
+  return { evidence: osm.evidence, osmStatus: osm.status, tiles, state };
+}
+
+/**
+ * The official footprints of both sources as one lookup: the tiles first,
+ * then what only the state service has (`mergeOfficialBuildings`). A capped
+ * state answer only matters while the tiles are incomplete.
+ */
+function officialFootprints({
+  tiles,
+  state,
+}: Pick<RoofSourceAnswers, "tiles" | "state">): OfficialBuildingLookup {
+  const fromTiles: OfficialBuilding[] = (tiles?.buildings ?? []).map((b) => ({
+    ring: b.ring,
+    ...(b.holes ? { holes: b.holes } : {}),
+    parkingRoof: b.parkingRoof,
+    functionKnown: b.functionKnown,
+    origin: "bkg",
+    ...(b.label ? { label: b.label } : {}),
+  }));
+  return {
+    buildings: mergeOfficialBuildings(fromTiles, state?.buildings ?? []),
+    state: state?.state ?? null,
+    truncated: (state?.truncated ?? false) && !tiles?.complete,
+  };
+}
+
+/** Start the footprint requests of a site; the roof mask joins them later. */
+export function prefetchRoofFootprints(
+  lat: number,
+  lon: number,
+  radiusM: number = BUILDING_SEARCH_RADIUS_M,
+): void {
+  void fetchOfficialBuildings(lat, lon);
+  prefetchBkgBuildings(boxAround(lat, lon, radiusM + TILE_BOX_MARGIN_M));
+}
+
+function sourceStatus(
+  answer: unknown,
+  answered: boolean,
+): BuildingOverlaySourceStatus {
+  return answer == null ? "pending" : answered ? "answered" : "missing";
+}
+
+/**
+ * The sources' answers for the map overlay. Unlike the mask, which takes
+ * what is in by a deadline, the overlay is asked repeatedly: this answers
+ * as soon as a source the caller does not have yet (`have`) has answered,
+ * or after `waitMs`, with everything that is in at that moment. So the
+ * first answer comes with the fastest source, and each later one adds a
+ * source without waiting for the slowest.
+ */
+async function overlaySources(
+  lat: number,
+  lon: number,
+  radiusM: number,
+  have: readonly BuildingOverlaySource[],
+  waitMs: number,
+): Promise<RoofSourceAnswers> {
+  const requests = {
+    tiles: fetchBkgBuildings(boxAround(lat, lon, radiusM)),
+    state: fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS),
+    osm: osmEvidenceBy(lat, lon),
+  };
+  const awaited = BUILDING_OVERLAY_SOURCES.filter((k) => !have.includes(k));
+  if (awaited.length > 0) {
+    await byDeadline(
+      Promise.race(awaited.map((k) => requests[k].catch(() => undefined))),
+      Date.now() + waitMs,
+    );
+  }
+  // Whatever has answered by now; a settled request wins a past deadline.
+  const now = Date.now();
+  const [tiles, state, osm] = await Promise.all([
+    byDeadline(requests.tiles, now),
+    byDeadline(requests.state, now),
+    byDeadline(requests.osm, now),
+  ]);
+  return {
+    evidence: osm?.evidence ?? null,
+    osmStatus: osm?.status ?? "pending",
+    tiles,
+    state,
+  };
+}
+
+/**
+ * The footprints the roof mask uses at a site, with their role, for the map
+ * overlay (`overlaySources` for when it answers). Sources that have not
+ * answered yet are reported as pending and left out; asking again joins
+ * their running requests. Parking decks are judged on the stored detections
+ * `vehicles` exactly as the mask does. Never throws: unreachable services
+ * yield fewer buildings, which the answer says per source.
+ */
+export async function buildingOverlayAt({
+  lat,
+  lon,
+  vehicles,
+  have,
+  waitMs,
+  radiusM,
+}: BuildingOverlayRequest): Promise<BuildingOverlay> {
+  const answers = await overlaySources(lat, lon, radiusM, have, waitMs);
+  const official = officialFootprints(answers);
+  const { buildings: all, vehiclesOnRoofs } = roofOverlay(
+    answers.evidence,
+    official.buildings,
+    vehicles,
+  );
+  const buildings = all.slice(0, MAX_BUILDING_OVERLAY_BUILDINGS);
+  return {
+    buildings,
+    sources: {
+      tiles: sourceStatus(answers.tiles, answers.tiles?.answered ?? false),
+      state: sourceStatus(answers.state, answers.state?.state != null),
+      osm: answers.osmStatus === "unreachable" ? "missing" : answers.osmStatus,
+    },
+    stateName: official.state,
+    attributions: [
+      ...(buildings.some((b) => b.source === "bkg") ? [bkgAttribution()] : []),
+      ...(official.state && buildings.some((b) => b.source === "state")
+        ? [officialBuildingAttribution(official.state)]
+        : []),
+    ],
+    vehiclesOnRoofs,
+    truncated: official.truncated || buildings.length < all.length,
+    radiusM,
+  };
+}
+
 /** The building footprints a roof mask uses at one site. */
 export interface RoofFootprintSources {
   evidence: OsmEvidence | null;
@@ -56,30 +260,35 @@ export interface RoofFootprintSources {
 }
 
 /**
- * The site's OSM buildings and, where the state publishes them, the official
- * ALKIS footprints, each skipped if it has not answered by its deadline
- * (epoch ms). Fetched once, they mask several images alike.
+ * The site's footprints for the roof mask: OSM buildings, the nationwide
+ * building tiles and, where the state publishes them, its own ALKIS
+ * footprints, each skipped if it has not answered by its deadline (epoch
+ * ms). `radiusM` is the half side of the detection image. Fetched once,
+ * they mask several images alike.
  */
 export async function roofFootprintsAt(
   lat: number,
   lon: number,
   osmDeadline: number = Infinity,
   buildingsDeadline: number = osmDeadline,
+  radiusM: number = BUILDING_SEARCH_RADIUS_M,
 ): Promise<RoofFootprintSources> {
-  const [{ evidence }, official] = await Promise.all([
-    osmEvidenceBy(lat, lon, osmDeadline),
-    officialBuildingsBy(lat, lon, buildingsDeadline),
-  ]);
-  return { evidence, official };
+  const answers = await roofSourcesBy(
+    lat,
+    lon,
+    osmDeadline,
+    buildingsDeadline,
+    radiusM,
+  );
+  return { evidence: answers.evidence, official: officialFootprints(answers) };
 }
 
 /**
- * Applies the roof mask with the site's OSM buildings and, where the state
- * publishes them, the official ALKIS footprints. OSM joins the one evidence
- * request the boundary step also uses; both sources are asked in parallel
- * and each is skipped if it has not answered by its deadline (epoch ms):
- * `osmDeadline` for OSM, `buildingsDeadline` for the official footprints.
- * Without any footprints the detection passes through unchanged.
+ * Applies the roof mask with the site's footprints (`roofFootprintsAt`). The
+ * sources are asked in parallel and each is skipped if it has not answered
+ * by its deadline (epoch ms): `osmDeadline` for OSM, `buildingsDeadline` for
+ * the official footprints. Without any footprints the detection passes
+ * through unchanged.
  */
 export async function maskRoofDetections(
   detection: DetectionResult,
@@ -105,9 +314,14 @@ export function applyRoofMask(
 ): DetectionResult {
   const osm = roofRings(evidence);
   const cadastre = officialRoofRings(official.buildings, evidence);
+  const fromTiles = official.buildings.some((b) => b.origin === "bkg");
+  const fromState = official.buildings.some((b) => b.origin !== "bkg");
   const sources = [
     ...(osm.length > 0 ? ["OSM buildings"] : []),
-    ...(cadastre.length > 0 ? [`ALKIS buildings ${official.state}`] : []),
+    ...(cadastre.length > 0 && fromTiles ? ["BKG buildings"] : []),
+    ...(cadastre.length > 0 && fromState
+      ? [`ALKIS buildings ${official.state}`]
+      : []),
   ];
   const sourceLabel = sources.join(" + ") || "OSM buildings";
   const excluded = excludeRoofDetections(

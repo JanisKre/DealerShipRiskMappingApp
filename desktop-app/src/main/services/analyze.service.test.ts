@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   detectVehiclesInContext: vi.fn(),
   detectVehicles: vi.fn(),
   maskRoofDetections: vi.fn(),
+  prefetchRoofFootprints: vi.fn(),
   geocodeCandidates: vi.fn(),
   officialHouseCoordinate: vi.fn(),
   aerialImageForContext: vi.fn(),
@@ -34,14 +35,11 @@ vi.mock("./detection.service", async (importOriginal) => {
 });
 vi.mock("./detection/roof-mask.service", () => ({
   maskRoofDetections: mocks.maskRoofDetections,
+  prefetchRoofFootprints: mocks.prefetchRoofFootprints,
   OFFICIAL_BUILDINGS_WAIT_MS: 5000,
 }));
 vi.mock("./house-coordinates.service", () => ({
   officialHouseCoordinate: mocks.officialHouseCoordinate,
-}));
-vi.mock("./alkis-buildings.service", () => ({
-  fetchOfficialBuildings: () =>
-    Promise.resolve({ buildings: [], state: null, truncated: false }),
 }));
 vi.mock("./geocoding.service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./geocoding.service")>();
@@ -285,6 +283,17 @@ describe("cascade v3 analysis steps", () => {
         pointRelation: "inside",
       },
     }) as unknown as BoundaryResult;
+
+  it("starts the footprint requests with the analysis, before detection", async () => {
+    await analyzeDealership(record);
+    expect(mocks.prefetchRoofFootprints).toHaveBeenCalledWith(
+      mocks.maskRoofDetections.mock.calls[0][1],
+      mocks.maskRoofDetections.mock.calls[0][2],
+    );
+    expect(
+      mocks.prefetchRoofFootprints.mock.invocationCallOrder[0],
+    ).toBeLessThan(mocks.maskRoofDetections.mock.invocationCallOrder[0]);
+  });
 
   it("gives roof mask and boundary the same bounded wait for official footprints", async () => {
     const before = Date.now();

@@ -22,6 +22,7 @@ import { useAppStore } from "@renderer/store/appStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import type { MapViewPoint } from "@renderer/lib/useImagerySelection";
 import { useMapStore } from "@renderer/store/mapStore";
+import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { AccumulationClusterLayer } from "./AccumulationClusterLayer";
 import { BoundaryLayer } from "./BoundaryLayer";
 import { CadastreLayer } from "./CadastreLayer";
@@ -31,6 +32,8 @@ import { HailstormScenarioLayer } from "./HailstormScenarioLayer";
 import { HailEventReplayLayer } from "./HailEventReplayLayer";
 import { HailEventCard } from "./HailEventCard";
 import { HailZoneLayer } from "./HailZoneLayer";
+import { BuildingLayer } from "./BuildingLayer";
+import { useBuildingOverlay } from "./useBuildingOverlay";
 import { LayerPanel } from "./LayerPanel";
 import { DeleteSelectedDialog } from "./DeleteSelectedDialog";
 import { MapLegend } from "./MapLegend";
@@ -125,6 +128,8 @@ export function MapPage(): React.JSX.Element {
   const setEditing = useMapStore((s) => s.setEditing);
   const setLayers = useMapStore((s) => s.setLayers);
   const detectionEditing = useMapStore((s) => s.detectionEditing);
+  // A storm being drawn takes the map clicks; overlays then let them through.
+  const hailMapMode = useHailReplayStore((s) => s.mapMode);
   const openDetailDialog = useMapStore((s) => s.openDetailDialog);
 
   const { capturing, exportMap } = useMapExport(t);
@@ -267,6 +272,8 @@ export function MapPage(): React.JSX.Element {
     () => withCoords.find((d) => d.id === selectedId) ?? null,
     [withCoords, selectedId],
   );
+
+  const buildings = useBuildingOverlay(selectedDealership, layers.buildings, t);
 
   const imagery = useMapImagery({
     t,
@@ -512,6 +519,12 @@ export function MapPage(): React.JSX.Element {
           />
         )}
         {layers.hailZones && <HailZoneLayer />}
+        {layers.buildings && (
+          <BuildingLayer
+            overlay={buildings.overlay}
+            interactive={!editing && !detectionEditing && hailMapMode == null}
+          />
+        )}
         {layers.accumulationClusters && (
           <AccumulationClusterLayer dealerships={visibleDealerships} />
         )}
@@ -629,6 +642,8 @@ export function MapPage(): React.JSX.Element {
           <MapLegend
             present={presence}
             showClusterNote={layers.accumulationClusters}
+            buildings={layers.buildings ? buildings : undefined}
+            roofMask={selectedDealership?.detection?.roofMask}
             imagery={imagery.shownImagery}
             showImagery={basemap === "satellite"}
           />

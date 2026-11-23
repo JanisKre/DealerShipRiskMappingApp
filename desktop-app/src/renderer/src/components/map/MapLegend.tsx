@@ -5,6 +5,9 @@ import { hailZoneColor } from "@renderer/lib/riskColor";
 import { cn } from "@renderer/lib/utils";
 import { boundarySourceLabel } from "@renderer/lib/boundarySource";
 import { sourceColor, sourceDashArray } from "./BoundaryLayer";
+import { BUILDING_OVERLAY_COLOR } from "./BuildingLayer";
+import type { BuildingOverlayState } from "./useBuildingOverlay";
+import { buildingSourceLines } from "@renderer/lib/buildingSources";
 import type { BoundarySource } from "@shared/types";
 import type { LegendPresence } from "@renderer/lib/legendPresence";
 import {
@@ -39,6 +42,8 @@ export function MapLegend({
   imagery,
   showImagery = false,
   showClusterNote = false,
+  buildings,
+  roofMask,
   present,
 }: Readonly<{
   /** Metadata at the map centre; null while the first lookup is pending. */
@@ -47,6 +52,10 @@ export function MapLegend({
   showImagery?: boolean;
   /** Accumulation clusters are shown: explain their opacity. */
   showClusterNote?: boolean;
+  /** The roof-mask building layer is on: its footprints and their sources. */
+  buildings?: BuildingOverlayState;
+  /** Roof mask of the selected site's count (absent: none or no site). */
+  roofMask?: { removed: number };
   /**
    * What the locations in view show. Entries they don't use are greyed out;
    * older boundary sources are listed only then. Undefined: nothing greyed.
@@ -177,6 +186,27 @@ export function MapLegend({
               />
             )}
           </LegendGroup>
+          {buildings && (
+            <LegendGroup title={t("map.legend.buildings")} single>
+              <LegendRow
+                color={BUILDING_OVERLAY_COLOR}
+                label={t("map.legend.buildingRoof")}
+                outline
+              />
+              <LegendRow
+                color={BUILDING_OVERLAY_COLOR}
+                label={t("map.legend.buildingParking")}
+                outline
+                dashed
+              />
+              <BuildingSources state={buildings} />
+              {roofMask && (
+                <div className="mt-1 text-muted-foreground">
+                  {t("map.legend.buildingRemoved", { count: roofMask.removed })}
+                </div>
+              )}
+            </LegendGroup>
+          )}
           {showImagery && (
             <div className="border-t pt-2">
               <ImageryDetails selection={imagery ?? null} />
@@ -184,6 +214,20 @@ export function MapLegend({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** How many footprints are drawn, from which sources, and what is missing. */
+function BuildingSources({
+  state,
+}: Readonly<{ state: BuildingOverlayState }>): React.JSX.Element {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-1 space-y-0.5 text-muted-foreground">
+      {buildingSourceLines(state, t).map((line) => (
+        <div key={line}>{line}</div>
+      ))}
     </div>
   );
 }

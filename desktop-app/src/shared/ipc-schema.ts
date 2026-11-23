@@ -6,6 +6,10 @@ import {
 } from "./review-plan";
 import { ScenarioDraftSchema } from "./scenario-draft";
 import {
+  BuildingOverlayRequestSchema,
+  BuildingOverlaySchema,
+} from "./building-overlay";
+import {
   CHAT_TOOL_MAX_LOCATIONS,
   CHAT_TOOL_RESULTS_MAX_CHARS,
   ChatToolCallSchema,
@@ -570,6 +574,7 @@ export const ipcRequest = {
   }),
   "model:status": z.void(),
   "hailZones:overlay": z.void(),
+  "buildings:overlay": BuildingOverlayRequestSchema,
   "dealerDirectory:status": z.void(),
   "dealerDirectory:update": z.void(),
   "update:status": z.void(),
@@ -764,6 +769,7 @@ export const ipcResponse = {
   "dealerDirectory:status": DealerDirectoryStatusSchema.nullable(),
   "dealerDirectory:update": DealerDirectoryUpdateSchema.nullable(),
   "hailZones:overlay": HailZoneOverlaySchema,
+  "buildings:overlay": BuildingOverlaySchema,
   "model:status": z.object({
     available: z.boolean(),
     /** Target folder where the install wizard places/expects the model. */

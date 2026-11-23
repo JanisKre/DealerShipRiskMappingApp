@@ -91,6 +91,7 @@ import { geocode } from "../services/geocoding.service";
 import { exportLocationReport } from "../services/location-report.service";
 import { rememberExport, showExportInFolder } from "../services/exported-files";
 import { getHailZoneOverlay } from "../services/hail-zone-overlay/overlay.service";
+import { buildingOverlayAt } from "../services/detection/roof-mask.service";
 import { getOsmDetails } from "../services/osmDetails.service";
 import { getHailHistory } from "../services/hail-history/hail-history.service";
 import { radarHailAt } from "../services/hail-history/radar-hail.service";
@@ -427,6 +428,7 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   }));
 
   handle(IPC.hailZoneOverlay, () => getHailZoneOverlay());
+  handle(IPC.buildingOverlay, (request) => buildingOverlayAt(request));
 
   handle(IPC.dealerDirectoryStatus, () => dealerDirectoryStatus());
   handle(IPC.dealerDirectoryUpdate, () => checkDealerDirectoryUpdate());
