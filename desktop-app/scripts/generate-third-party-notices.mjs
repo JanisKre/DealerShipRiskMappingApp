@@ -2,8 +2,7 @@
 /**
  * Writes the licence notices that ship with the packaged app:
  *
- * - `out/licenses/LICENSE`: the project's own licence (PolyForm
- *   Noncommercial 1.0.0).
+ * - `out/licenses/LICENSE`: the project's own licence (GNU AGPL, version 3).
  * - `out/licenses/THIRD_PARTY_NOTICES.txt`: name, version, SPDX licence and
  *   full licence text of every production dependency installed in
  *   node_modules. MIT, BSD and Apache-2.0 require these notices to travel
@@ -83,8 +82,9 @@ const header = `Dealership Risk Mapping — third-party notices
 This application includes the following open-source packages. Each is
 distributed under the licence named in its section; the full licence texts
 supplied by the packages follow. The application itself is licensed under
-PolyForm Noncommercial 1.0.0 (see LICENSE). Electron and Chromium notices ship separately
-as LICENSE.electron.txt and LICENSES.chromium.html.
+the GNU Affero General Public License, version 3 (see LICENSE); its source is
+at https://github.com/JanisKre/DealerShipRiskMappingApp. Electron and Chromium
+notices ship separately as LICENSE.electron.txt and LICENSES.chromium.html.
 
 Packages: ${entries.length}
 `;

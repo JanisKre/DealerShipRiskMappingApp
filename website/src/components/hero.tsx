@@ -39,7 +39,7 @@ const T: Localized<{
   steps: Record<Step, string>;
 }> = {
   en: {
-    badges: ["Source available · noncommercial", "macOS · Windows", "Work in progress"],
+    badges: ["Open source · AGPL-3.0", "macOS · Windows", "Work in progress"],
     titleStart: "Hail risk for every dealership lot,",
     titleEnd: "on your own machine.",
     intro:
@@ -59,7 +59,7 @@ const T: Localized<{
     },
   },
   de: {
-    badges: ["Quellcode offen · nicht kommerziell", "macOS · Windows", "In Entwicklung"],
+    badges: ["Open Source · AGPL-3.0", "macOS · Windows", "In Entwicklung"],
     titleStart: "Hagelrisiko für jedes Autohaus-Gelände,",
     titleEnd: "auf deinem eigenen Rechner.",
     intro:
@@ -79,7 +79,7 @@ const T: Localized<{
     },
   },
   fr: {
-    badges: ["Code source ouvert · non commercial", "macOS · Windows", "En développement"],
+    badges: ["Open source · AGPL-3.0", "macOS · Windows", "En développement"],
     titleStart: "Le risque de grêle de chaque concession,",
     titleEnd: "sur votre propre machine.",
     intro:

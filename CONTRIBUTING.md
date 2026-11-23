@@ -8,12 +8,13 @@ By participating in this project, you agree to abide by the
 
 ## Licence of contributions
 
-The project is licensed under
-[PolyForm Noncommercial 1.0.0](./LICENSE). By submitting a contribution
+The project is licensed under the
+[GNU Affero General Public License, version 3](./LICENSE) (AGPL-3.0-only). By
+submitting a contribution
 (code, documentation, data or other material), you confirm that you have the
 right to do so and you grant Janis Kretschmann a perpetual, worldwide,
 non-exclusive, royalty-free licence to use, change, sublicense and
-distribute it under PolyForm Noncommercial 1.0.0 and under any other terms,
+distribute it under AGPL-3.0 and under any other terms,
 including commercial licences. You keep the copyright in your contribution.
 
 ## Setup

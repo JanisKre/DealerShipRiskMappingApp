@@ -5,7 +5,7 @@
   "description": "Desktop app for physical risk assessment of car dealership portfolios",
   "main": "./out/main/index.cjs",
   "author": "Janis Kretschmann",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=22.0.0"
   },

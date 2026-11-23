@@ -1,10 +1,10 @@
 # Dealership Risk Mapping
 
 Desktop app for screening the hail risk of car dealership portfolios. It runs
-locally for a single user and is source-available.
+locally for a single user and is open source (AGPL-3.0).
 
 [![Release](https://img.shields.io/github/v/release/JanisKre/DealerShipRiskMappingApp?label=release&color=2563eb)](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-2563eb)](./LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-2563eb)](./LICENSE)
 
 [Homepage](https://janiskre.github.io/DealerShipRiskMappingApp/) |
 [Docs](https://janiskre.github.io/DealerShipRiskMappingApp/docs/) |
@@ -133,10 +133,15 @@ in [PRIVACY.md](./PRIVACY.md).
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](./LICENSE), Janis Kretschmann. You may use,
-change and share the app for any noncommercial purpose, including research,
-teaching and use by universities, charities and public institutions.
-Commercial use requires a separate licence from the author.
+Copyright (C) 2026 Janis Kretschmann.
+
+Dealership Risk Mapping is free software: you can redistribute it and/or
+modify it under the terms of the
+[GNU Affero General Public License, version 3](./LICENSE) (AGPL-3.0-only), as
+published by the Free Software Foundation. It is distributed in the hope that
+it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. If you pass on the app
+or a changed version, pass on its source under the same licence.
 
 Third-party components keep their own licences:
 

@@ -319,8 +319,8 @@ the smallest bias in the flat optimum (0.40–0.50).
 
 **Licences.** The model weights derive from Ultralytics (AGPL-3.0) and were
 pretrained on DOTA and fine-tuned with DLR 3K Munich tiles, both released for
-research (`training/README.md`, "Licences"). The app itself is PolyForm Noncommercial.
-Check these terms before any commercial use of the app or the model.
+research (`training/README.md`, "Licences"). The app itself is AGPL-3.0 as
+well. Check the training data's terms before any commercial use of the model.
 
 **Publishing a new model.** Train and evaluate it (`training/studio.py`
 does every step), measure it with `npm run benchmark:detection`, export it

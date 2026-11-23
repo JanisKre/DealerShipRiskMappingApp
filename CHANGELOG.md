@@ -169,6 +169,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Licence: AGPL-3.0.** The project is now licensed under the GNU Affero
+  General Public License, version 3 (AGPL-3.0-only) instead of PolyForm
+  Noncommercial 1.0.0. You may use, change and share the app for any purpose,
+  including commercial use; if you pass it on, changed or not, you pass on
+  the source under the same licence. This is the licence of the vehicle
+  detection model's weights (Ultralytics, AGPL-3.0), which release installers
+  bundle. Versions 0.5.0 and 0.6.0 were released under PolyForm Noncommercial
+  1.0.0. Data services and the model's training data keep their own terms.
 - **Hail history open on demand again.** In the detail dialog's "Risk" tab
   the hail history is a collapsible row: closed, it names the station whose
   record ends latest, its distance, period and mean hail days per year.

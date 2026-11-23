@@ -22,7 +22,7 @@ const T: Localized<{
 }> = {
   en: {
     tagline:
-      "Local hail-risk screening for car dealership portfolios. Free for noncommercial use under PolyForm Noncommercial 1.0.0.",
+      "Local hail-risk screening for car dealership portfolios. Open source under the GNU AGPL 3.0.",
     product: "Product",
     docs: "Docs",
     project: "Project",
@@ -41,7 +41,7 @@ const T: Localized<{
   },
   de: {
     tagline:
-      "Lokales Hagelrisiko-Screening für Autohaus-Portfolios. Kostenlos für nicht kommerzielle Nutzung unter PolyForm Noncommercial 1.0.0.",
+      "Lokales Hagelrisiko-Screening für Autohaus-Portfolios. Open Source unter der GNU AGPL 3.0.",
     product: "Produkt",
     docs: "Doku",
     project: "Projekt",
@@ -60,7 +60,7 @@ const T: Localized<{
   },
   fr: {
     tagline:
-      "Screening local du risque de grêle pour les portefeuilles de concessions automobiles. Gratuit pour un usage non commercial sous PolyForm Noncommercial 1.0.0.",
+      "Screening local du risque de grêle pour les portefeuilles de concessions automobiles. Logiciel libre sous licence GNU AGPL 3.0.",
     product: "Produit",
     docs: "Docs",
     project: "Projet",

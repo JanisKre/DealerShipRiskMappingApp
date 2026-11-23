@@ -520,7 +520,8 @@ audit. The burned-in attribution text of some state services
 ## Licences
 
 - **Ultralytics** code and weights are AGPL-3.0. This applies to the
-  existing model too. Check the terms before commercial distribution.
+  existing model too, and it is why the app itself is licensed under
+  AGPL-3.0.
 - **VisDrone** (default downloaded model), **DOTA** (pretrained weights) and
   **DLR 3K Munich** are released for research. Check their terms before
   commercial use or before bundling a model trained on them with a release.
