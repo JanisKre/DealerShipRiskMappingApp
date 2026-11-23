@@ -7,6 +7,8 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] – 2026-11-23
+
 ### Added
 
 - **Roof mask: nationwide building tiles.** The roof mask of the vehicle
@@ -1661,7 +1663,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.4.0
