@@ -44,9 +44,19 @@ something more specific, so "Autohaus Müller" also finds "Müller Automobile".
   word also matches the spellings the index may hold ("mueller" → "muller",
   "strasse" → "straße", "vw" → "volkswagen"). A named city limits the search
   to its area first and widens to all of Germany when nothing matches there.
-  Free places in the list are filled with likely typos (letter-trigram
-  similarity ≥ 0.6 on words of four letters or more). A query of only a kind
-  and a place lists that kind's nearest dealers.
+  Free places in the list are filled with likely typos: words of four
+  letters or more match by letter-trigram similarity (≥ 0.6), and from five
+  letters also by edit distance (one slip, two from eight letters; a swap of
+  neighbouring letters counts as one), against the whole word and against
+  its start, so "Zweriad", "Niederlasung" and "zweri" find "Zweirad" and
+  "Niederlassung". Shorter words ("BMW") are not guessed at but must still
+  start a name word, so "BMW Niederlasung" does not list every other make's
+  branch. The ranking scores typos the same way. A query of only a kind and
+  a place lists that kind's nearest dealers. With a name next to it, a kind
+  word is tried both ways: as the kind of dealer, then as a name word in
+  any category ("Orak Sport- und Gebrauchtwagen GmbH" is filed as a plain
+  car dealer). Without a place, a kind word alone is searched as a name
+  ("Gebrauchtwagenzentrum").
   Up to 20 directory hits go into the ranking. The words are joined with an
   explicit `AND`: FTS5 rejects a bracketed group of spellings next to another
   word without one, and until November 2026 that made every multi-word query
@@ -119,18 +129,23 @@ tag at the end of the address.
 records in all), searched offline with Photon switched off; a hit counts when
 the record is among the first eight suggestions.
 
-| Query | Before the fix | After |
-| --- | --- | --- |
-| Name + city | 82 % | 97 % |
-| City + name | 63 % | 97 % |
-| Street + house number + city | 57 % | 97 % |
-| Name + street | 27 % | 95 % |
-| Name alone | 69 % | 81 % |
-| One typo in the name + city | 22 % | 27 % |
+| Query | Before | `AND` fix | + typos, kind words |
+| --- | --- | --- | --- |
+| Name + city | 82 % | 97 % | 99 % |
+| City + name | 63 % | 97 % | 99 % |
+| Street + house number + city | 57 % | 97 % | 97 % |
+| Name + street | 27 % | 95 % | 97 % |
+| Name alone | 69 % | 81 % | 82 % |
+| Two letters swapped in the name + city | 22 % | 27 % | 91 % |
+| A word's middle only + city ("rsche" for Porsche) | 65 % | 79 % | 74 % |
 
-Typos (letter swaps such as "Zweriad") and category words inside a business
-name ("… Sport- und Gebrauchtwagen GmbH" is read as a used-car search) are
-still the main gaps.
+The typo test swaps two neighbouring letters in the first specific word of
+six letters or more. A word's middle alone now loses more often to a real
+word one letter away; nobody types that way, so the trade is kept. What is
+still missed: names that are only a brand ("Nissan", "Fiat" without a place;
+there are hundreds), names with several typos or a typo in the first two
+letters, and dealers whose directory name differs from what is typed
+("Auto und Service Münster").
 
 ## Limitations
 

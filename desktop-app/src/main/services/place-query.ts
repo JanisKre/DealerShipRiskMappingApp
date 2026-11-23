@@ -109,6 +109,12 @@ export interface ParsedPlaceQuery {
   addressIntent: boolean;
   /** Overture categories asked for ("Motorradhändler" → motorcycle dealers). */
   categories: string[];
+  /**
+   * The words that asked for them. With a name next to them they may also be
+   * part of it ("Orak Sport- und Gebrauchtwagen GmbH"), so the directory
+   * searches them as name words too.
+   */
+  categoryTokens: string[];
 }
 
 /**
@@ -120,6 +126,7 @@ export function parsePlaceQuery(query: string): ParsedPlaceQuery {
   const text = normalisePlaceQuery(query);
   const tokens = foldedTokens(text);
   const categories = new Set<string>();
+  const categoryTokens: string[] = [];
   const nameTokens: string[] = [];
   let postcode: string | null = null;
   let addressIntent = false;
@@ -135,6 +142,7 @@ export function parsePlaceQuery(query: string): ParsedPlaceQuery {
     const intent = categoriesFor(token);
     if (intent.length > 0) {
       for (const category of intent) categories.add(category);
+      categoryTokens.push(token);
       continue;
     }
     nameTokens.push(token);
@@ -146,6 +154,7 @@ export function parsePlaceQuery(query: string): ParsedPlaceQuery {
     postcode,
     addressIntent,
     categories: [...categories],
+    categoryTokens,
   };
 }
 
@@ -169,18 +178,80 @@ export function trigramSimilarity(a: Set<string>, b: Set<string>): number {
 /** Below this, two tokens are different words rather than a typo. */
 export const FUZZY_MIN_SIMILARITY = 0.6;
 
+/** Shorter query tokens are matched as typed: too many words are one letter apart. */
+const EDIT_MIN_LENGTH = 5;
+
+/**
+ * Optimal string alignment distance: insertions, deletions, substitutions
+ * and swaps of two neighbouring letters each cost one. Stops early and
+ * returns `max + 1` once the distance must exceed `max`.
+ */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = new Array<number>(b.length + 1).fill(0);
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let value = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + cost,
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        value = Math.min(value, before[j - 2] + 1);
+      }
+      current.push(value);
+      rowMin = Math.min(rowMin, value);
+    }
+    if (rowMin > max) return max + 1;
+    before = previous;
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/**
+ * Similarity of a likely typo by edit distance: one slip allowed from five
+ * letters, two from eight. Compared with the whole name token and with its
+ * start, so a word still being typed counts too ("zweri" → "Zweirad").
+ * Letter trigrams miss these: a swap such as "Zweriad" shares only three of
+ * seven trigrams with "Zweirad".
+ */
+export function editSimilarity(queryToken: string, nameToken: string): number {
+  if (queryToken.length < EDIT_MIN_LENGTH) return 0;
+  const max = queryToken.length >= 8 ? 2 : 1;
+  const distance = Math.min(
+    editDistance(queryToken, nameToken, max),
+    editDistance(queryToken, nameToken.slice(0, queryToken.length), max),
+  );
+  return distance > max ? 0 : 1 - distance / (queryToken.length + 1);
+}
+
 /**
  * How well one query token matches one name token: 1 for a prefix match or
- * an alias of the same brand, the trigram similarity for a likely typo of a
- * token of four letters or more, otherwise 0.
+ * an alias of the same brand; for a likely typo of a token of four letters
+ * or more the better of trigram and edit similarity; otherwise 0.
  */
 export function tokenMatch(queryToken: string, nameToken: string): number {
   if (nameToken.startsWith(queryToken)) return 1;
   if (brandAliases(queryToken).includes(nameToken)) return 1;
+  return typoSimilarity(queryToken, nameToken);
+}
+
+/** Trigram or edit similarity of a likely typo, 0 when it is another word. */
+export function typoSimilarity(
+  queryToken: string,
+  nameToken: string,
+  queryGrams: Set<string> = trigrams(queryToken),
+  nameGrams: Set<string> = trigrams(nameToken),
+): number {
   if (queryToken.length < 4) return 0;
-  const similarity = trigramSimilarity(
-    trigrams(queryToken),
-    trigrams(nameToken),
+  const similarity = Math.max(
+    trigramSimilarity(queryGrams, nameGrams),
+    editSimilarity(queryToken, nameToken),
   );
   return similarity >= FUZZY_MIN_SIMILARITY ? similarity : 0;
 }

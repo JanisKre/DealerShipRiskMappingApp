@@ -306,6 +306,17 @@ benchmark:detection` also stitches each site's validation tiles into one
 
 ### Fixed
 
+- **Location search tolerates typos and kind words in names.** Swapped,
+  missing or extra letters are recognised from five letters on, also in a
+  word still being typed ("Zweriad", "Niederlasung", "zweri"); on 400
+  directory records a swap in the name now finds the dealer in 91 % of the
+  searches (27 % before). Short words such as "BMW" must still match, so
+  "BMW Niederlasung München" no longer lists the Mercedes branch. A kind
+  word next to a name ("Orak Sport- und Gebrauchtwagen GmbH") is also
+  searched as part of the name instead of only as a category filter, which
+  dropped dealers filed under another category; a kind word alone without a
+  place ("Gebrauchtwagenzentrum") found nothing and is now searched as a
+  name.
 - **Location search found nothing for many multi-word queries.** The dealer
   directory query joined its words without `AND`, which SQLite FTS5 rejects
   as soon as one word has spelling variants (an umlaut, an ß, "Straße", VW,

@@ -8,11 +8,12 @@
  */
 import type { DealerRecord } from "./overture-dealers";
 import {
-  FUZZY_MIN_SIMILARITY,
   GENERIC_NAME_TOKENS,
+  brandAliases,
   distanceKm,
   foldedTokens,
   trigrams,
+  typoSimilarity,
 } from "../place-query";
 
 /** A place the query names, with the area a dealer must be in to count as "there". */
@@ -181,22 +182,28 @@ export class DirectoryIndex {
 
   /**
    * Records whose name tokens are likely typos of every specific query
-   * token. Generic words and tokens under four letters are not matched
-   * fuzzily: too many dealers share them.
+   * token. Generic words are left out; tokens under four letters are not
+   * matched fuzzily (too many dealers share them) but must still start a
+   * name word, so "BMW Niederlasung" no longer lists every Niederlassung.
    */
   fuzzySearch(
     queryTokens: readonly string[],
     accept: (record: DealerRecord) => boolean,
     limit: number,
   ): FuzzyHit[] {
-    const wanted = queryTokens.filter(
-      (token) => token.length >= 4 && !GENERIC_NAME_TOKENS.has(token),
+    const specific = queryTokens.filter(
+      (token) => !GENERIC_NAME_TOKENS.has(token),
     );
+    const wanted = specific.filter((token) => token.length >= 4);
     if (wanted.length === 0) return [];
     let scores: Map<number, number> | null = null;
-    for (const queryToken of wanted) {
+    for (const queryToken of specific) {
       const best = new Map<number, number>();
-      for (const [token, similarity] of this.similarTokens(queryToken)) {
+      const matches =
+        queryToken.length >= 4
+          ? this.similarTokens(queryToken)
+          : this.prefixTokens(queryToken);
+      for (const [token, similarity] of matches) {
         for (const index of this.recordsByToken.get(token) ?? []) {
           if ((best.get(index) ?? 0) < similarity) best.set(index, similarity);
         }
@@ -215,7 +222,7 @@ export class DirectoryIndex {
     return [...(scores ?? new Map<number, number>())]
       .map(([index, total]) => ({
         record: this.records[index],
-        similarity: total / wanted.length,
+        similarity: total / specific.length,
       }))
       .filter((hit) => accept(hit.record))
       .sort(
@@ -240,23 +247,36 @@ export class DirectoryIndex {
       .map(({ record }) => record);
   }
 
+  /** Name tokens a short query token starts, or a brand alias of it (exact). */
+  private prefixTokens(queryToken: string): Map<string, number> {
+    const aliases = brandAliases(queryToken);
+    const out = new Map<string, number>();
+    for (const token of this.recordsByToken.keys()) {
+      if (token.startsWith(queryToken) || aliases.includes(token)) {
+        out.set(token, 1);
+      }
+    }
+    return out;
+  }
+
   private similarTokens(queryToken: string): Map<string, number> {
     const grams = trigrams(queryToken);
-    const shared = new Map<string, number>();
+    // Candidates share at least one trigram; the swap "Zweriad" shares
+    // three with "Zweirad", too few for the trigram measure alone.
+    const candidates = new Set<string>();
     for (const gram of grams) {
       for (const token of this.tokensByGram.get(gram) ?? []) {
-        shared.set(token, (shared.get(token) ?? 0) + 1);
+        candidates.add(token);
       }
     }
     const out = new Map<string, number>();
-    for (const [token, count] of shared) {
+    for (const token of candidates) {
       const tokenGrams = this.gramsByToken.get(token);
       if (!tokenGrams) continue;
-      // Both trigram sets are distinct, so `count` is their intersection.
       const similarity = token.startsWith(queryToken)
         ? 1
-        : (2 * count) / (grams.size + tokenGrams.size);
-      if (similarity >= FUZZY_MIN_SIMILARITY) out.set(token, similarity);
+        : typoSimilarity(queryToken, token, grams, tokenGrams);
+      if (similarity > 0) out.set(token, similarity);
     }
     return out;
   }

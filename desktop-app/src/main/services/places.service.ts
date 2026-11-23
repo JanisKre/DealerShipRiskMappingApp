@@ -315,6 +315,7 @@ export async function placesAutocomplete(
   const directoryHits: PlaceCandidate[] = searchDealerDirectory({
     nameTokens,
     categories: parsed.categories,
+    categoryTokens: parsed.categoryTokens,
     locality,
     near,
     limit: DIRECTORY_LIMIT,

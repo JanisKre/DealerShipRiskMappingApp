@@ -64,6 +64,47 @@ const RECORDS: DealerRecord[] = [
   },
   {
     ...base,
+    id: "orak",
+    name: "Orak Sport- und Gebrauchtwagen GmbH",
+    street: "Markgröninger Straße 68",
+    postcode: "71679",
+    city: "Asperg",
+    lat: 48.9,
+    lon: 9.14,
+  },
+  {
+    ...base,
+    id: "zweirad",
+    name: "Zweirad Obst",
+    category: "motorcycle_dealer",
+    street: "Hauptstraße 4",
+    postcode: "01920",
+    city: "Ralbitz-Rosenthal",
+    lat: 51.29,
+    lon: 14.25,
+  },
+  {
+    ...base,
+    id: "bmw-nl",
+    name: "BMW Niederlassung München",
+    street: "Frankfurter Ring 35",
+    postcode: "80807",
+    city: "München",
+    lat: 48.18,
+    lon: 11.59,
+  },
+  {
+    ...base,
+    id: "mb-nl",
+    name: "Mercedes-Benz Niederlassung München",
+    street: "Arnulfstraße 61",
+    postcode: "80636",
+    city: "München",
+    lat: 48.14,
+    lon: 11.54,
+  },
+  {
+    ...base,
     id: "mueller",
     name: "Autohaus Müller",
     street: "Ringweg 3",
@@ -80,6 +121,7 @@ function search(query: string): string[] {
   return searchDealerDirectory({
     nameTokens,
     categories: parsed.categories,
+    categoryTokens: parsed.categoryTokens,
     locality,
     limit: 6,
   }).map((hit) => hit.id);
@@ -102,10 +144,30 @@ describe("dealer directory search on real SQLite", () => {
     ["Lenneper Strasse 166", "lenneper"],
     ["Autohaus Mueller Dresden", "mueller"],
     ["Müller Ringweg", "mueller"],
+    // A kind word that is part of the name, filed under another category.
+    ["Orak Sport- und Gebrauchtwagen GmbH Asperg", "orak"],
+    // Swapped letters, a missing letter, a word still being typed.
+    ["Zweriad Obst Ralbitz-Rosenthal", "zweirad"],
+    ["BMW Niederlasung München", "bmw-nl"],
+    ["Mint Clasics Münster", "mint"],
   ])("finds %s", (query, id) => {
     const errors = vi.spyOn(console, "error");
     expect(search(query)).toContain(id);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+});
+
+describe("typo search keeps short words", () => {
+  it("does not list another make's branch for a misspelt BMW branch", () => {
+    expect(search("BMW Niederlasung München")).not.toContain("mb-nl");
+  });
+
+  it("searches a kind word alone, without a place, as a name", () => {
+    expect(search("Gebrauchtwagen")).toContain("orak");
+  });
+
+  it("still lists dealers of the kind asked for without a name", () => {
+    expect(search("Motorrad Ralbitz-Rosenthal")).toEqual(["zweirad"]);
   });
 });

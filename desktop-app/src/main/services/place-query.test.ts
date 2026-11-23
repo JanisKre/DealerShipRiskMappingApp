@@ -3,6 +3,7 @@ import {
   foldText,
   parsePlaceQuery,
   textMatchScore,
+  editDistance,
   tokenMatch,
 } from "./place-query";
 
@@ -26,6 +27,7 @@ describe("parsePlaceQuery", () => {
       postcode: "01067",
       addressIntent: false,
       categories: [],
+      categoryTokens: [],
     });
   });
 
@@ -43,6 +45,12 @@ describe("parsePlaceQuery", () => {
       "used_auto_dealer",
     );
   });
+
+  it("keeps the kind words, which may also be part of a name", () => {
+    expect(
+      parsePlaceQuery("Orak Sport- und Gebrauchtwagen GmbH").categoryTokens,
+    ).toEqual(["gebrauchtwagen"]);
+  });
 });
 
 describe("tokenMatch", () => {
@@ -53,6 +61,33 @@ describe("tokenMatch", () => {
     expect(tokenMatch("mueller", "schmidt")).toBe(0);
     // Too short to guess a typo.
     expect(tokenMatch("bwm", "bmw")).toBe(0);
+  });
+
+  it("accepts swapped, missing and extra letters", () => {
+    expect(tokenMatch("zweriad", "zweirad")).toBeGreaterThan(0.6);
+    expect(tokenMatch("niederlasung", "niederlassung")).toBeGreaterThan(0.6);
+    expect(tokenMatch("luxruy", "luxury")).toBeGreaterThan(0.6);
+    // A word still being typed, with a slip in it.
+    expect(tokenMatch("zweri", "zweirad")).toBeGreaterThan(0.6);
+  });
+
+  it("keeps short words and different words apart", () => {
+    // One letter apart, but four letters are too few to call it a typo.
+    expect(tokenMatch("opal", "opel")).toBe(0);
+    expect(tokenMatch("schmidt", "schmitz")).toBe(0);
+    expect(tokenMatch("hoffmann", "kaufmann")).toBe(0);
+  });
+});
+
+describe("editDistance", () => {
+  it("counts a swap of neighbouring letters as one edit", () => {
+    expect(editDistance("zweriad", "zweirad", 2)).toBe(1);
+    expect(editDistance("abc", "abc", 1)).toBe(0);
+    expect(editDistance("kitten", "sitting", 3)).toBe(3);
+  });
+
+  it("stops above the limit", () => {
+    expect(editDistance("mueller", "schmidt", 1)).toBe(2);
   });
 });
 

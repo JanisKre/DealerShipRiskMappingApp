@@ -64,6 +64,13 @@ export interface DirectorySearch {
   nameTokens: readonly string[];
   /** Overture categories to keep; empty keeps all. */
   categories?: readonly string[];
+  /**
+   * The words that asked for `categories`. With a name next to them they
+   * are also searched as name words in every category, since they may be
+   * part of the name ("Orak Sport- und Gebrauchtwagen GmbH" is filed as
+   * a plain car dealer).
+   */
+  categoryTokens?: readonly string[];
   /** Place the query names; hits outside it are only a fallback. */
   locality?: QueryLocality | null;
   /** Map view, used when the query names no place. */
@@ -290,48 +297,80 @@ function toHit(record: DealerRecord): DirectoryHit {
  * Searches the directory: FTS prefix matches first (inside the named place,
  * else anywhere), then likely typos to fill the remaining slots. A query of
  * only a kind and a place ("Motorradhändler Dresden") lists the nearest
- * dealers of that kind.
+ * dealers of that kind. A kind word next to a name is tried both ways: as
+ * the kind of dealer, then as part of the name in any category.
  */
 export function searchDealerDirectory({
   nameTokens,
   categories = [],
+  categoryTokens = [],
   locality = null,
   near,
   limit = 6,
 }: DirectorySearch): DirectoryHit[] {
   try {
-    const accept = (record: DealerRecord): boolean =>
-      categories.length === 0 || categories.includes(record.category);
     const focus = locality ?? near;
-    const match = directoryMatchQuery(nameTokens);
-    if (!match) {
-      return locality
-        ? getDirectoryIndex().nearby(locality, accept, limit).map(toHit)
-        : [];
+    if (!directoryMatchQuery(nameTokens)) {
+      // Without a place a kind word alone may well be the name
+      // ("Gebrauchtwagenzentrum"); there is no area to list the kind in.
+      if (!locality) {
+        return searchPass(categoryTokens, [], null, focus, limit);
+      }
+      const accept = (record: DealerRecord): boolean =>
+        categories.length === 0 || categories.includes(record.category);
+      return getDirectoryIndex().nearby(locality, accept, limit).map(toHit);
     }
-    let rows = ftsRows(match, categories, locality);
-    if (rows.length === 0 && locality) rows = ftsRows(match, categories, null);
-    const hits = rankDirectoryRows(rows, focus, limit);
-    if (hits.length >= limit) return hits;
-
-    const seen = new Set(hits.map((hit) => hit.id));
-    const typos = getDirectoryIndex()
-      .fuzzySearch(nameTokens, (r) => accept(r) && !seen.has(r.id), limit * 4)
-      .map(({ record, similarity }) => ({
-        record,
-        score: focus
-          ? similarity - 0.3 * Math.log10(1 + distanceKm(focus, record) / 10)
-          : similarity,
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, limit - hits.length)
-      .map(({ record }) => toHit(record));
-    return [...hits, ...typos];
+    const hits = searchPass(nameTokens, categories, locality, focus, limit);
+    const named = nameTokens.some((token) => !GENERIC_NAME_TOKENS.has(token));
+    if (categories.length > 0 && categoryTokens.length > 0 && named) {
+      const seen = new Set(hits.map((hit) => hit.id));
+      const asName = searchPass(
+        [...nameTokens, ...categoryTokens],
+        [],
+        locality,
+        focus,
+        limit,
+      ).filter((hit) => !seen.has(hit.id));
+      hits.push(...asName.slice(0, limit - hits.length));
+    }
+    return hits;
   } catch (err) {
     // A malformed query must never break the live OSM search next to it.
     console.error("Dealer directory search failed:", err);
     return [];
   }
+}
+
+/** One FTS search, filled up with likely typos. */
+function searchPass(
+  nameTokens: readonly string[],
+  categories: readonly string[],
+  locality: QueryLocality | null,
+  focus: { lat: number; lon: number } | undefined,
+  limit: number,
+): DirectoryHit[] {
+  const match = directoryMatchQuery(nameTokens);
+  if (!match) return [];
+  const accept = (record: DealerRecord): boolean =>
+    categories.length === 0 || categories.includes(record.category);
+  let rows = ftsRows(match, categories, locality);
+  if (rows.length === 0 && locality) rows = ftsRows(match, categories, null);
+  const hits = rankDirectoryRows(rows, focus, limit);
+  if (hits.length >= limit) return hits;
+
+  const seen = new Set(hits.map((hit) => hit.id));
+  const typos = getDirectoryIndex()
+    .fuzzySearch(nameTokens, (r) => accept(r) && !seen.has(r.id), limit * 4)
+    .map(({ record, similarity }) => ({
+      record,
+      score: focus
+        ? similarity - 0.3 * Math.log10(1 + distanceKm(focus, record) / 10)
+        : similarity,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit - hits.length)
+    .map(({ record }) => toHit(record));
+  return [...hits, ...typos];
 }
 
 function storedUpdate(): Omit<DealerDirectoryUpdate, "updateAvailable"> | null {
