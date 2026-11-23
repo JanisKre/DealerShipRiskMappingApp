@@ -63,12 +63,14 @@ import {
   hasEalBasis,
 } from "./estimates";
 import { HailZoneBadge } from "./HailZoneBadge";
-import { matchesLocationSearch } from "./tableSearch";
 import { TileInfo } from "./TileInfo";
+import { matchesLocation } from "@renderer/lib/locationSearch";
 
 /**
  * Sorting and pagination. The search box filters the rows before they reach
- * the table: it searches name and address only (see `matchesLocationSearch`).
+ * the table, with the same rule as the map's location list (name, address,
+ * group, sales partner, sub-portfolio, notes; see `matchLocation`). The
+ * table keeps its column sort.
  */
 const features = tableFeatures({
   rowSortingFeature,
@@ -131,7 +133,7 @@ export function DealershipTable({
     [dealerships, parameters],
   );
   const searched = useMemo(
-    () => dealerships.filter((d) => matchesLocationSearch(d, filter)),
+    () => dealerships.filter((d) => matchesLocation(d, filter)),
     [dealerships, filter],
   );
 

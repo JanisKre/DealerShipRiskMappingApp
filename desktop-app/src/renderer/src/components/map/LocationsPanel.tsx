@@ -1,6 +1,7 @@
 import { useMapStore } from "@renderer/store/mapStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   CheckSquare,
   ChevronDown,
@@ -41,6 +42,12 @@ import {
   unlocatedInputs,
   useAppStore,
 } from "@renderer/store/appStore";
+import {
+  matchLocation,
+  matchSnippet,
+  matchesLocation,
+  type LocationSearchMatch,
+} from "@renderer/lib/locationSearch";
 import { allRowsSelected, frozenOrder } from "./mapSelection";
 import {
   FOCUS_RING,
@@ -71,15 +78,27 @@ const PAGE = 100;
 /** From this many locations on, search, sort and filter are offered. */
 const TOOLS_FROM = 10;
 
-/** Matches name or address, ignoring case and accents. */
-function matchesQuery(d: AnalyzedDealership, query: string): boolean {
-  const fold = (text: string): string =>
-    text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-  const q = fold(query.trim());
-  return !q || fold(`${d.name} ${d.address ?? ""}`).includes(q);
+/** Why a search lists a row whose name did not match (see `matchLocation`). */
+function matchHintText(
+  t: TFunction,
+  d: AnalyzedDealership,
+  match: LocationSearchMatch,
+  query: string,
+): string | undefined {
+  switch (match.field) {
+    case "name":
+      return undefined;
+    case "address":
+      return d.address;
+    case "notes":
+      return d.notes
+        ? `${t("map.locationsPanel.matchNote")}: ${matchSnippet(d.notes, query)}`
+        : undefined;
+    default: {
+      const value = d[match.field];
+      return value ? `${t(`ui.${match.field}`)}: ${value}` : undefined;
+    }
+  }
 }
 
 /**
@@ -147,6 +166,8 @@ export function LocationsPanel({
   const filtersActive = useAppStore((s) =>
     Object.values(s.filters).some((v) => v != null),
   );
+  const resetFilters = useAppStore((s) => s.resetFilters);
+  const searching = query.trim().length > 0;
   const filtered = useFilteredDealerships(dealerships);
   const tools = dealerships.length >= TOOLS_FROM;
   const mixedBusiness = useMemo(() => {
@@ -218,10 +239,22 @@ export function LocationsPanel({
   // distance to the subject). The selected row keeps its place: moving it to
   // the top while the scroll position stayed made it jump out of view.
   const frozenRef = useRef<{ key: string; ids: string[] } | null>(null);
+  const matches = useMemo(() => {
+    const out = new Map<string, LocationSearchMatch>();
+    if (!query.trim()) return out;
+    for (const d of filtered) {
+      const match = matchLocation(d, query);
+      if (match) out.set(d.id, match);
+    }
+    return out;
+  }, [filtered, query]);
   const rows = useMemo<Row[]>(() => {
-    const source = filtered.filter(
-      (d) => d.id === selectedId || matchesQuery(d, query),
-    );
+    const searchActive = query.trim().length > 0;
+    // While searching only matches are listed, also when the selected
+    // location is not one: it stayed as an unexplained extra row.
+    const source = searchActive
+      ? filtered.filter((d) => matches.has(d.id))
+      : filtered;
     const built = source.map<Row>((d) => {
       const isSubject = subject != null && d.id === subject.id;
       const distanceKm =
@@ -248,8 +281,15 @@ export function LocationsPanel({
         (b.d.id === subject?.id ? 0 : (b.distanceKm ?? Infinity)),
     };
     const order = sort === "nearby" && !subject ? "eal" : sort;
+    // While searching the best matches come first; the chosen order breaks
+    // ties.
+    const relevance = (row: Row): number =>
+      searchActive ? (matches.get(row.d.id)?.score ?? 0) : 0;
     const sorted = built.sort(
-      (a, b) => by[order](a, b) || a.d.name.localeCompare(b.d.name),
+      (a, b) =>
+        relevance(b) - relevance(a) ||
+        by[order](a, b) ||
+        a.d.name.localeCompare(b.d.name),
     );
     // While a batch runs, results would make rows jump (a site moves up as
     // soon as it has an EAL): keep the order and append new rows (UW-04).
@@ -268,13 +308,23 @@ export function LocationsPanel({
     return ids.map((id) => byId.get(id)).filter((r): r is Row => r != null);
   }, [
     filtered,
+    matches,
     subject,
-    selectedId,
     query,
     sort,
     batchRunning,
     accumulationRadiusKm,
   ]);
+
+  // Matches the portfolio filters hide: said under the search field, so a
+  // location the user knows is there does not seem to be missing.
+  const hiddenByFilters = useMemo(() => {
+    if (!searching || !filtersActive) return 0;
+    const shown = new Set(filtered.map((d) => d.id));
+    return dealerships.filter(
+      (d) => !shown.has(d.id) && matchesLocation(d, query),
+    ).length;
+  }, [searching, filtersActive, filtered, dealerships, query]);
 
   // The detail dialog pages through the locations in this order.
   const rowOrder = useMemo(() => rows.map((row) => row.d.id).join("|"), [rows]);
@@ -439,6 +489,17 @@ export function LocationsPanel({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter selects the best match, Escape clears the search.
+                    if (e.key === "Enter" && searching && rows.length > 0) {
+                      e.preventDefault();
+                      onSelect(rows[0].d.id);
+                    } else if (e.key === "Escape" && query) {
+                      e.preventDefault();
+                      setQuery("");
+                    }
+                  }}
+                  aria-keyshortcuts="Enter Escape"
                   placeholder={t("map.locationsPanel.search")}
                   aria-label={t("map.locationsPanel.search")}
                   className="h-8 pl-7 text-xs"
@@ -485,9 +546,33 @@ export function LocationsPanel({
                 )}
               </SelectContent>
             </Select>
-            {batchRunning && (
+            {batchRunning ? (
               <p className="text-[11px] text-muted-foreground">
                 {t("map.locationsPanel.sortPaused")}
+              </p>
+            ) : (
+              searching && (
+                <p className="text-[11px] text-muted-foreground">
+                  {t("map.locationsPanel.searchBestFirst")}
+                </p>
+              )
+            )}
+            {hiddenByFilters > 0 && (
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+                {t("map.locationsPanel.hiddenByFilters", {
+                  count: hiddenByFilters,
+                })}
+                {/* The open filter bar has its own reset button. */}
+                {!showFilters && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 text-[11px]"
+                    onClick={resetFilters}
+                  >
+                    {t("ui.resetFilters")}
+                  </Button>
+                )}
               </p>
             )}
             {showFilters && (
@@ -671,6 +756,16 @@ export function LocationsPanel({
                         selectMode={selectMode}
                         checked={selectedIds.has(row.d.id)}
                         onToggleCheck={toggleChecked}
+                        matchHint={
+                          searching && matches.has(row.d.id)
+                            ? matchHintText(
+                                t,
+                                row.d,
+                                matches.get(row.d.id)!,
+                                query,
+                              )
+                            : undefined
+                        }
                       />
                     ))}
                   </ul>

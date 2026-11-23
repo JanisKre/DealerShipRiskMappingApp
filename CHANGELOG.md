@@ -306,6 +306,18 @@ benchmark:detection` also stitches each site's validation tiles into one
 
 ### Fixed
 
+- **One search for the portfolio's own locations.** The map's location
+  list, the dashboard table and the Cmd/Ctrl+K palette now share one rule
+  (see `docs/location-search.md`). Every query word must occur somewhere, in
+  any order ("Müller Dresden" found nothing in the list before, which needed
+  one unbroken piece of text); "Mueller", "Muller" and "Strasse" find
+  "Müller" and "Straße"; one slip is forgiven in longer words. Group, sales
+  partner, sub-portfolio and notes are searched too. The list puts the best
+  matches first instead of keeping the EAL order, says why a row is listed
+  when it is not its name ("Notiz: …Carports…"), counts matches the
+  portfolio filters hide and offers to reset them, and takes Enter (select
+  the best match) and Escape (clear). While searching, the selected location
+  is no longer kept in the list when it does not match.
 - **Location search tolerates typos and kind words in names.** Swapped,
   missing or extra letters are recognised from five letters on, also in a
   word still being typed ("Zweriad", "Niederlasung", "zweri"); on 400

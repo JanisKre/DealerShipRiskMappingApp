@@ -147,6 +147,31 @@ there are hundreds), names with several typos or a typo in the first two
 letters, and dealers whose directory name differs from what is typed
 ("Auto und Service Münster").
 
+## Searching the portfolio's own locations
+
+The search field of the map's location list, the dashboard table and the
+Cmd/Ctrl+K palette use one rule (`renderer/src/lib/locationSearch.ts`). It
+runs in the renderer on the loaded portfolio; nothing is sent anywhere.
+
+- Every word of the query must occur somewhere, in any order: "Müller
+  Dresden" finds "Autohaus Müller, …, 01067 Dresden".
+- Searched are name, address, group, sales partner, sub-portfolio and
+  notes. Figures only match where they are written (postcode, house
+  number), never the vehicle count or a sum.
+- "Müller", "Mueller" and "Muller" are the same; "Straße", "Strasse" and
+  "Str." too. Words of five letters or more forgive one slip in name and
+  address (two from eight), with the same edit distance as the place search
+  (`shared/edit-distance.ts`).
+- The best matches come first: a word found in the name before one in the
+  address, the portfolio fields and, last, the notes; at the start of a word
+  before inside one; a name that starts with the query before all. The
+  chosen sort orders equal matches. The table keeps its column sort.
+- A row found by something other than its name says where ("Vertriebspartner:
+  Makler West", "Notiz: …Carports über dem Neuwagenlager…").
+- Matches hidden by the portfolio filters are counted under the field
+  ("Hidden by filters: 4"), with a link to reset them.
+- Enter selects the best match, Escape clears the search.
+
 ## Limitations
 
 - City recognition only knows places that have at least one Overture dealer,

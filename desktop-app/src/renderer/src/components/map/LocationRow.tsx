@@ -51,6 +51,7 @@ export function LocationRow({
   selectMode = false,
   checked = false,
   onToggleCheck,
+  matchHint,
 }: Readonly<{
   row: Row;
   selected: boolean;
@@ -65,6 +66,8 @@ export function LocationRow({
   selectMode?: boolean;
   checked?: boolean;
   onToggleCheck?: (id: string) => void;
+  /** Where a search found the row when not in its name (address, note…). */
+  matchHint?: string;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const { d, distanceKm, sameGroup, inRadius } = row;
@@ -105,6 +108,11 @@ export function LocationRow({
         <div className="min-w-0 flex-1">
           {/* Full width for the name; the figure sits on the second line. */}
           <div className="truncate font-medium">{d.name}</div>
+          {matchHint && (
+            <div className="line-clamp-2 text-xs break-words text-muted-foreground">
+              {matchHint}
+            </div>
+          )}
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
             {analyzing ? (
               <>

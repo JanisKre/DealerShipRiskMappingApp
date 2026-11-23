@@ -1433,7 +1433,7 @@
       "directoryHintLink": "Händlerverzeichnis laden",
       "distanceChip": "{{distance}} km entfernt",
       "countOf": "{{shown}} von {{total}}",
-      "search": "Suchen…",
+      "search": "Name, Ort, Gruppe, Notiz…",
       "filters": "Filter",
       "sortLabel": "Sortierung",
       "sort": {
@@ -1456,7 +1456,10 @@
       "unlocatedNotFound": "Adresse nicht gefunden",
       "unlocatedOther": "Analyse fehlgeschlagen",
       "unlocatedDiscard": "Zeile verwerfen",
-      "sortPaused": "Analyse läuft – Sortierung pausiert"
+      "sortPaused": "Analyse läuft – Sortierung pausiert",
+      "searchBestFirst": "Beste Treffer zuerst, dann nach gewählter Sortierung",
+      "hiddenByFilters": "Durch Filter ausgeblendet: {{count}}",
+      "matchNote": "Notiz"
     },
     "hailZones": {
       "loading": "Postleitzahl-Flächen werden geladen …",

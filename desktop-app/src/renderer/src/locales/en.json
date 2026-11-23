@@ -1433,7 +1433,7 @@
       "directoryHintLink": "Load the dealer directory",
       "distanceChip": "{{distance}} km away",
       "countOf": "{{shown}} of {{total}}",
-      "search": "Search…",
+      "search": "Name, town, group, note…",
       "filters": "Filters",
       "sortLabel": "Sort order",
       "sort": {
@@ -1456,7 +1456,10 @@
       "unlocatedNotFound": "address not found",
       "unlocatedOther": "analysis failed",
       "unlocatedDiscard": "Discard row",
-      "sortPaused": "Analysis running – sorting paused"
+      "sortPaused": "Analysis running – sorting paused",
+      "searchBestFirst": "Best matches first, then by the chosen order",
+      "hiddenByFilters": "Hidden by filters: {{count}}",
+      "matchNote": "Note"
     },
     "hailZones": {
       "loading": "Loading postcode outlines…",

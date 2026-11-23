@@ -195,6 +195,49 @@ test("the map list shows every location and opens its details", async () => {
   await expect(dialog).toBeHidden();
 });
 
+test("the map list search ranks, explains and takes the keyboard", async () => {
+  await page.getByRole("link", { name: "Karte" }).first().click();
+  const search = page.getByRole("searchbox", {
+    name: "Name, Ort, Gruppe, Notiz…",
+  });
+  const rows = page.locator("li[data-row-id]");
+  await expect(rows).toHaveCount(SITES.length);
+
+  // A sales partner is found, and the row says why it is listed.
+  await search.fill("Makler West");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Vertriebspartner: Makler West");
+
+  // Words in any order across name and address, and one slip forgiven.
+  await search.fill("01067 Autohaus");
+  await expect(rows).toHaveCount(2);
+  await search.fill("Dersden");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Dresden");
+
+  // Enter selects the best match, Escape clears the search.
+  await search.fill("Autohaus Leipzig 012");
+  await expect(rows.first()).toContainText("Autohaus Leipzig 012");
+  await search.press("Enter");
+  await expect(
+    rows.first().getByRole("button", { pressed: true }),
+  ).toContainText("Autohaus Leipzig 012");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(SITES.length);
+});
+
+test("the command palette searches locations with the same rule", async () => {
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox").fill("Makler West");
+  await expect(palette.getByRole("option")).toHaveCount(4);
+  await palette.getByRole("combobox").fill("Dersden");
+  await expect(palette.getByRole("option")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`pages with data have no serious WCAG 2.2 AA violations (${theme})`, async () => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });

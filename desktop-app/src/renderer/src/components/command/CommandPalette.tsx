@@ -1,5 +1,7 @@
 import { MapPin, Monitor, Moon, Sun } from "lucide-react";
-import { foldText } from "@shared/name-normalize";
+import { useMemo } from "react";
+import type { AnalyzedDealership } from "@shared/types";
+import { matchLocation } from "@renderer/lib/locationSearch";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -33,6 +35,24 @@ export function CommandPalette({
   const { setTheme } = useTheme();
   const dealerships = useAppStore((s) => s.dealerships);
   const select = useAppStore((s) => s.select);
+  const byValue = useMemo(
+    () => new Map(dealerships.map((d) => [locationValue(d), d])),
+    [dealerships],
+  );
+  // The locations follow the same search rule as the map list and the
+  // table; navigation and theme entries are matched by their label.
+  const filter = (
+    value: string,
+    search: string,
+    keywords?: string[],
+  ): number => {
+    const location = byValue.get(value);
+    const match = location
+      ? matchLocation(location, search)
+      : matchLocation({ name: value, address: keywords?.join(" ") }, search);
+    // cmdk hides 0; every match counts, the better one ranks higher.
+    return match ? 0.01 + match.score : 0;
+  };
 
   const run = (fn: () => void): void => {
     onOpenChange(false);
@@ -56,6 +76,7 @@ export function CommandPalette({
       onOpenChange={onOpenChange}
       title={t("command.title")}
       description={t("command.placeholder")}
+      filter={filter}
     >
       <CommandInput placeholder={t("command.placeholder")} />
       <CommandList>
@@ -92,10 +113,8 @@ export function CommandPalette({
               {dealerships.map((d) => (
                 <CommandItem
                   key={d.id}
-                  // The id keeps two sites with the same name apart.
-                  value={`${d.name} ${d.address ?? ""} ${d.id}`}
-                  // "koln" and "koeln" find "Köln".
-                  keywords={paletteKeywords(`${d.name} ${d.address ?? ""}`)}
+                  // Unique per site; the filter looks the site up by it.
+                  value={locationValue(d)}
                   onSelect={() =>
                     run(() => {
                       select(d.id);
@@ -120,8 +139,7 @@ export function CommandPalette({
   );
 }
 
-/** Spellings without accents and umlauts, for the palette search. */
-function paletteKeywords(text: string): string[] {
-  const plain = text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  return [plain, foldText(text)];
+/** The palette value of a location: unique, and the key the filter reads. */
+function locationValue(d: AnalyzedDealership): string {
+  return `location:${d.id}`;
 }

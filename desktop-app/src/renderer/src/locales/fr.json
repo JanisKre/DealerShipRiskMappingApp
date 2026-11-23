@@ -1433,7 +1433,7 @@
       "directoryHintLink": "Charger l’annuaire",
       "distanceChip": "à {{distance}} km",
       "countOf": "{{shown}} sur {{total}}",
-      "search": "Rechercher…",
+      "search": "Nom, ville, groupe, note…",
       "filters": "Filtres",
       "sortLabel": "Tri",
       "sort": {
@@ -1456,7 +1456,10 @@
       "unlocatedNotFound": "adresse introuvable",
       "unlocatedOther": "échec de l’analyse",
       "unlocatedDiscard": "Supprimer la ligne",
-      "sortPaused": "Analyse en cours – tri suspendu"
+      "sortPaused": "Analyse en cours – tri suspendu",
+      "searchBestFirst": "Meilleurs résultats d'abord, puis selon le tri choisi",
+      "hiddenByFilters": "Masqués par les filtres : {{count}}",
+      "matchNote": "Note"
     },
     "hailZones": {
       "loading": "Chargement des contours des codes postaux…",
