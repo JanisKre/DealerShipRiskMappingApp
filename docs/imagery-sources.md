@@ -222,10 +222,31 @@ Implementation: `desktop-app/src/shared/imagery-wayback.ts` (URLs, parsing),
   Analyses (vehicle counts over time, site check) always use the full
   lookup.
 - **Display**: a pinned version replaces the satellite basemap until the
-  user returns to "Automatic". It is not persisted across restarts. The
-  legend shows the capture date of the pinned version's image at the map
-  centre: the newest listed change that is not newer than the pinned
-  version.
+  user returns to "Automatic" or selects another site (a version picked for
+  one place shows an unrelated, often much older image at the next). It is
+  not persisted across restarts. The legend and the layer panel describe
+  the pinned version's own image at the map centre and zoom
+  (`waybackVersionImage`, IPC `imagery:waybackImage`: the tilemap's holder
+  release, then its metadata), so a version beyond the listed changes (one
+  picked in the image history) is still described with its capture date.
+- **List**: the layer panel lists the versions at the map centre newest
+  capture first. Esri's order is by publication, and a later version can
+  re-publish an older orthophoto (Dresden: a 2017 state aerial published
+  after a 2019 satellite scene). An undated version sorts by its
+  publication date. After a move to another place (about a kilometre or a
+  zoom level), the previous list is shown greyed out and cannot be picked
+  from until the new one arrives. Where the counted and the automatic image
+  are the same, there is one entry for both.
+- **Site history**: the image history in the location detail merges the
+  history at z20 and z19 (`waybackSiteHistory`). Where Esri serves a state
+  orthophoto at z20, its satellite scenes end at z19 (Dresden, November
+  2026: the 2020 city aerial at z20; the 2023–2026 scenes only at z19), so
+  z20 alone missed the newest images the map offers. The same image found
+  at both zooms is listed once, at the finer zoom.
+- **Vehicle dots**: dots belong to the image they were counted on. While
+  the map shows another image (a pinned version, or a newer automatic one
+  than the selected site's counted image), they are drawn at 30 % opacity
+  and the layer panel says from which image they are.
 - **Security**: tile, tilemap and metadata URLs are built from constants
   and validated integers. Metadata URLs from the configuration are only
   used on `https://metadata.maptiles.arcgis.com/arcgis/rest/services/<name>/MapServer`.
@@ -248,9 +269,9 @@ and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
 `detect:vehiclesTimeline`. Tests: `vehicle-timeline.service.test.ts`,
 `vehicle-timeline.test.ts`.
 
-- **Images**: the Wayback history at the detection zoom (z20, or z19 where
-  z20 is missing), newest first. Where only the newer versions have z20,
-  the walk continues through the older ones at z19 instead of ending. Only dated images with a resolution of
+- **Images**: the site history (z20 and z19 merged, see above), newest
+  capture first. Each image is captured at the zoom it was found at. Only
+  dated images with a resolution of
   0.25 m or finer (`DETECTION_MAX_RESOLUTION_M`) are counted, the same limit
   as the automatic selection uses. Each image is taken from its own Wayback
   version and counted exactly like the analysis counts on the current image:
@@ -259,6 +280,19 @@ and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
   the same model, and the current boundary as a filter afterwards. The counts
   are therefore comparable with the stored one. Without a model the app
   refuses, because the area heuristic would repeat one estimate.
+- **Same conditions per run**: the building footprints for the roof mask
+  (OSM and ALKIS) are fetched once per run and mask every image alike;
+  before, an OSM answer that arrived mid-run left the first images
+  unmasked. An image whose tiles partly failed, or whose capture fell back
+  to a coarser zoom because too many tiles failed, is captured once more
+  (the loaded tiles come from the cache). Each count records whether the
+  roof mask applied (`roofMask`), the share of tiles that loaded
+  (`tileCoverage`) and the capture zoom (`zoom`); the image history marks a
+  count with `*` and a tooltip where it is not comparable. In Berlin the
+  first run of a fresh session had counted 18/13/27 and later runs
+  16/11/22 on the same images; with these changes repeated runs agree.
+- **Not counted**: images beyond the four newest suitable ones, coarser
+  than 0.25 m or undated show "–" with the reason as a tooltip.
 - **Result**: `DetectionResult.timeline` holds every count with its capture
   date, resolution and Wayback version, plus median, minimum and maximum.
   A one-line summary goes into `evidence.limitations`, so reports and memos
@@ -303,6 +337,14 @@ seen at, never a URL); `waybackContextCapture` in
   capture date and resolution, and the count is made at the finest zoom (up
   to z20) that shows that image. A version older than the listed history is
   counted at the zoom it is seen at, without a capture date.
+- **Confirmation and undo**: an image more than half a year older than the
+  counted one, coarser than 0.25 m or undated is confirmed first, with the
+  reasons. The notice after the count gives the counts, the hail EAL before
+  and after, how many detections the roof mask removed (it uses today's
+  buildings, which on an older image can drop real vehicles; in Frankfurt
+  38 of 38 detections on a 2016 image) and an "Undo" that restores the
+  previous detection and risk unless the boundary changed since. A count
+  of 0 shows "0 vehicles" in the lists, not "no vehicle count".
 - **Resolution**: unlike the counts across image dates, a chosen image is
   counted even when it is coarser than 0.25 m. The count then carries the
   detector's limitation ("likely too low"), and the notice says so: on the

@@ -915,7 +915,7 @@
         "countBasis": "Zählgrundlage",
         "showOnMap": "Karte",
         "empty": "Für diesen Standort sind keine archivierten Esri-Bildstände verfügbar.",
-        "hint": "Nur Bildstände, in denen sich das Bild hier geändert hat (Zoomstufe {{zoom}}). Landes-Orthofotos sind nicht enthalten.",
+        "hint": "Nur Bildstände, in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Landes-Orthofotos sind nicht enthalten.",
         "truncated": "Ältere Bildstände sind ausgeblendet.",
         "vehicles": "Fahrzeuge",
         "countButton": "Fahrzeuge auf mehreren Bildständen zählen",
@@ -923,7 +923,18 @@
         "countFailed": "Zählung über mehrere Bildstände fehlgeschlagen",
         "countNeedsModel": "Erfordert die Fahrzeugerkennung (Erkennungsmodell).",
         "countSummary_one": "{{count}} Bildstand gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
-        "countSummary_other": "{{count}} Bildstände gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung."
+        "countSummary_other": "{{count}} Bildstände gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
+        "countsHint": "Gezählt werden die {{max}} neuesten Bilder mit höchstens {{limit}} m; bei „–“ steht der Grund im Tooltip. Die Zahlen stammen aus einem eigenen Durchlauf und können von der gespeicherten Zählung leicht abweichen.",
+        "notCounted": {
+          "undated": "Nicht gezählt: Aufnahmedatum unbekannt.",
+          "coarse": "Nicht gezählt: gröber als {{limit}} m.",
+          "older": "Nicht gezählt: Gezählt werden nur die {{max}} neuesten geeigneten Bilder."
+        },
+        "caveat": {
+          "noRoofMask": "Ohne Dachmaske gezählt (Gebäudedaten nicht erreichbar); Treffer auf Dächern sind mitgezählt.",
+          "incomplete": "Nur {{share}} % des Bildes geladen; Teile des Geländes waren leer.",
+          "coarserZoom": "Bild nur in Zoomstufe {{zoom}} geladen (zu viele Kacheln fehlten); die Zahl ist nicht mit den übrigen vergleichbar."
+        }
       },
       "businessExisting": "Bestandsgeschäft",
       "businessNew": "Neugeschäft",
@@ -1047,8 +1058,8 @@
       "kpiExposureDeclared": "angegebener Wert aus dem Import",
       "previewCurrent": "Aktuelle Grenze",
       "previewCompared": "Vorschlag im Vergleich",
-      "previewVehicles_one": "{{count}} gezähltes Fahrzeug",
-      "previewVehicles_other": "{{count}} gezählte Fahrzeuge",
+      "previewVehicles_one": "{{formatted}} gezähltes Fahrzeug",
+      "previewVehicles_other": "{{formatted}} gezählte Fahrzeuge",
       "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Konfidenz bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen."
     },
     "hailEal": "Hagel-EAL",
@@ -1291,7 +1302,11 @@
     },
     "noEal": {
       "badge": "keine Fahrzeugzahl",
-      "tooltip": "Ohne Fahrzeugzahl gibt es keine Hagel-EAL (keine 0 €). Fahrzeugerkennung einrichten oder die Fahrzeugzahl im Standort unter „Gelände & Fahrzeuge“ eintragen."
+      "tooltip": "Ohne Fahrzeugzahl gibt es keine Hagel-EAL (keine 0 €). Fahrzeugerkennung einrichten oder die Fahrzeugzahl im Standort unter „Gelände & Fahrzeuge“ eintragen.",
+      "zero": {
+        "badge": "0 Fahrzeuge",
+        "tooltip": "Auf dem Luftbild wurden keine Fahrzeuge gezählt; ohne Fahrzeuge gibt es keine Hagel-EAL. Prüfe das Bild (Ebenen → Bildstand) oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
+      }
     },
     "estimatedShare": "davon {{share}} % geschätzt",
     "completeness": {
@@ -1494,7 +1509,7 @@
       "countOnImageHint": "Zählt die Fahrzeuge des gewählten Standorts auf dem gezeigten Bild neu und ersetzt die gespeicherte Zählung; das Risiko wird neu berechnet.",
       "countOnImageDone": "Auf diesem Bild gezählt: {{to}} Fahrzeuge (vorher {{from}})",
       "countOnImageCoarse": "Das Bild ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
-      "countOnImageManualKept": "Deine manuelle Zählung ({{count}}) bleibt maßgeblich.",
+      "countOnImageManualKept": "Deine manuelle Zählung ({{formatted}}) bleibt maßgeblich.",
       "countOnImageFailed": "Zählung auf diesem Bild fehlgeschlagen",
       "imageryVersionShown": "Angezeigt:",
       "boundariesLayerOffHint": "Blende die Ebene „Grundstücksgrenzen“ ein, um Grenzen zu bearbeiten.",
@@ -1502,7 +1517,25 @@
       "detectionLayerOffHint": "Blende die Ebene „Fahrzeuge“ ein, um Fahrzeuge zu prüfen.",
       "editSectionTitle": "Bearbeiten",
       "nearbyInsuredLayerHint": "Versicherte Standorte im Umkreis des gewählten Standorts",
-      "accumulationClustersLayerHint": "Nah beieinander liegende Standorte, die dasselbe Unwetter treffen kann"
+      "accumulationClustersLayerHint": "Nah beieinander liegende Standorte, die dasselbe Unwetter treffen kann",
+      "imageryVersionAutoCounted": "Automatisch (Bild der Fahrzeugzählung)",
+      "imageryVersionStale": "Die Liste gilt noch für die vorige Kartenmitte; die Bildstände hier werden gesucht …",
+      "dotsOffImage": "Die Fahrzeugpunkte sind blass: Sie wurden auf einem anderen Bild gezählt ({{image}}) und liegen hier nicht unbedingt auf Fahrzeugen.",
+      "countOnImageEal": "Hagel-EAL: {{from}} → {{to}}.",
+      "countOnImageNoEal": "keine",
+      "countOnImageRoofs_one": "{{formatted}} Treffer lag auf einem Gebäudedach (heutige Gebäude) und wurde entfernt; auf einem älteren Bild kann das auch ein Fahrzeug sein.",
+      "countOnImageRoofs_other": "{{formatted}} Treffer lagen auf Gebäudedächern (heutige Gebäude) und wurden entfernt; auf einem älteren Bild können das auch Fahrzeuge sein.",
+      "countOnImageUndo": "Rückgängig",
+      "countOnImageUndone": "Vorherige Zählung wiederhergestellt",
+      "countOnImageUndoStale": "Nicht rückgängig gemacht: Die Grenze wurde inzwischen geändert und neu gezählt.",
+      "countOnImageConfirmTitle": "Auf diesem Bild zählen?",
+      "countOnImageConfirmIntro": "Die Zählung auf {{image}} ersetzt die gespeicherte und ändert die Hagel-EAL. Dieses Bild ist dafür weniger geeignet:",
+      "countOnImageConcern": {
+        "older": "Es ist älter als das Bild der jetzigen Zählung ({{counted}}); der Bestand von damals sagt wenig über heute.",
+        "coarse": "Es ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
+        "undated": "Sein Aufnahmedatum ist unbekannt."
+      },
+      "countOnImageConfirmUndo": "Nach dem Zählen lässt sich die vorherige Zählung über „Rückgängig“ in der Meldung wiederherstellen."
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",

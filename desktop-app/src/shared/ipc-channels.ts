@@ -124,6 +124,8 @@ export const IPC = {
   imageryTestCustom: "imagery:testCustom",
   // Dated Esri World Imagery Wayback versions at a point (history of the image)
   imageryTimeline: "imagery:timeline",
+  // The image one Wayback version shows at a point and zoom
+  imageryWaybackImage: "imagery:waybackImage",
   imageryPrefetch: "imagery:prefetch", // invoke -> null (fire and forget)
 
   // Postcode outlines coloured by hail zone for the map overlay (downloaded once)

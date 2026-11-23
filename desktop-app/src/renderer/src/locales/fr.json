@@ -915,7 +915,7 @@
         "countBasis": "Base du comptage",
         "showOnMap": "Carte",
         "empty": "Aucune version d'image Esri archivée n'est disponible pour ce site.",
-        "hint": "Uniquement les versions où l'image a changé ici (zoom {{zoom}}). Les orthophotos des Länder ne sont pas incluses.",
+        "hint": "Uniquement les versions où l'image a changé ici (zooms {{zoom}} et {{coarser}}). Les orthophotos des Länder ne sont pas incluses.",
         "truncated": "Les versions plus anciennes sont masquées.",
         "vehicles": "Véhicules",
         "countButton": "Compter les véhicules sur plusieurs versions d’image",
@@ -923,7 +923,18 @@
         "countFailed": "Le comptage sur plusieurs versions d’image a échoué",
         "countNeedsModel": "Nécessite la détection des véhicules (modèle de détection).",
         "countSummary_one": "{{count}} image comptée : médiane {{median}}, plage {{min}}–{{max}} véhicules. Indication seulement – l'exposition utilise le comptage actuel.",
-        "countSummary_other": "{{count}} images comptées : médiane {{median}}, plage {{min}}–{{max}} véhicules. Indication seulement – l'exposition utilise le comptage actuel."
+        "countSummary_other": "{{count}} images comptées : médiane {{median}}, plage {{min}}–{{max}} véhicules. Indication seulement – l'exposition utilise le comptage actuel.",
+        "countsHint": "Les {{max}} images les plus récentes d’au plus {{limit}} m sont comptées ; pour « – », l’infobulle donne la raison. Les nombres proviennent d’un passage distinct et peuvent différer légèrement du comptage enregistré.",
+        "notCounted": {
+          "undated": "Non compté : date de prise de vue inconnue.",
+          "coarse": "Non compté : plus grossière que {{limit}} m.",
+          "older": "Non compté : seules les {{max}} images adaptées les plus récentes sont comptées."
+        },
+        "caveat": {
+          "noRoofMask": "Compté sans masque de toits (données des bâtiments indisponibles) ; les détections sur les toits sont incluses.",
+          "incomplete": "Seuls {{share}} % de l’image ont été chargés ; des parties du terrain étaient vides.",
+          "coarserZoom": "Image chargée seulement au zoom {{zoom}} (trop de tuiles manquantes) ; le nombre n’est pas comparable aux autres."
+        }
       },
       "businessExisting": "Portefeuille existant",
       "businessNew": "Affaire nouvelle",
@@ -1047,8 +1058,8 @@
       "kpiExposureDeclared": "valeur déclarée à l’import",
       "previewCurrent": "Limite actuelle",
       "previewCompared": "Proposition comparée",
-      "previewVehicles_one": "{{count}} véhicule compté",
-      "previewVehicles_other": "{{count}} véhicules comptés",
+      "previewVehicles_one": "{{formatted}} véhicule compté",
+      "previewVehicles_other": "{{formatted}} véhicules comptés",
       "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survole une proposition pour la comparer sur l’image aérienne ci-dessus."
     },
     "hailEal": "EAL grêle",
@@ -1291,7 +1302,11 @@
     },
     "noEal": {
       "badge": "aucun nombre de véhicules",
-      "tooltip": "Sans nombre de véhicules, pas d’EAL grêle (pas 0 €). Configurez la détection des véhicules ou saisissez le nombre de véhicules sous « Site & véhicules »."
+      "tooltip": "Sans nombre de véhicules, pas d’EAL grêle (pas 0 €). Configurez la détection des véhicules ou saisissez le nombre de véhicules sous « Site & véhicules ».",
+      "zero": {
+        "badge": "0 véhicule",
+        "tooltip": "Aucun véhicule n’a été compté sur l’image aérienne ; sans véhicules, pas d’EAL grêle. Vérifiez l’image (Couches → Version de l’image) ou saisissez le nombre de véhicules sous « Site & véhicules »."
+      }
     },
     "estimatedShare": "dont {{share}} % estimés",
     "completeness": {
@@ -1494,7 +1509,7 @@
       "countOnImageHint": "Recompte les véhicules du site sélectionné sur l'image affichée et remplace le comptage enregistré ; le risque est recalculé.",
       "countOnImageDone": "Compté sur cette image : {{to}} véhicules (avant {{from}})",
       "countOnImageCoarse": "L'image est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
-      "countOnImageManualKept": "Votre comptage manuel ({{count}}) reste déterminant.",
+      "countOnImageManualKept": "Votre comptage manuel ({{formatted}}) reste déterminant.",
       "countOnImageFailed": "Échec du comptage sur cette image",
       "imageryVersionShown": "Affichée :",
       "boundariesLayerOffHint": "Affichez la couche « Limites de terrain » pour modifier les limites.",
@@ -1502,7 +1517,25 @@
       "detectionLayerOffHint": "Affichez la couche « Véhicules » pour vérifier les véhicules.",
       "editSectionTitle": "Modifier",
       "nearbyInsuredLayerHint": "Sites assurés autour du site sélectionné",
-      "accumulationClustersLayerHint": "Sites assez proches pour être touchés par un même orage"
+      "accumulationClustersLayerHint": "Sites assez proches pour être touchés par un même orage",
+      "imageryVersionAutoCounted": "Automatique (image du comptage)",
+      "imageryVersionStale": "La liste concerne encore le centre précédent de la carte ; recherche des versions ici …",
+      "dotsOffImage": "Les points des véhicules sont pâles : ils ont été comptés sur une autre image ({{image}}) et ne tombent pas forcément sur des véhicules ici.",
+      "countOnImageEal": "EAL grêle : {{from}} → {{to}}.",
+      "countOnImageNoEal": "aucune",
+      "countOnImageRoofs_one": "{{formatted}} détection se trouvait sur un toit (bâtiments actuels) et a été retirée ; sur une image plus ancienne, cela peut être un véhicule.",
+      "countOnImageRoofs_other": "{{formatted}} détections se trouvaient sur des toits (bâtiments actuels) et ont été retirées ; sur une image plus ancienne, cela peut être des véhicules.",
+      "countOnImageUndo": "Annuler",
+      "countOnImageUndone": "Comptage précédent rétabli",
+      "countOnImageUndoStale": "Non annulé : la limite a été modifiée et recomptée entre-temps.",
+      "countOnImageConfirmTitle": "Compter sur cette image ?",
+      "countOnImageConfirmIntro": "Le comptage sur {{image}} remplace celui enregistré et modifie l’EAL grêle. Cette image s’y prête moins bien :",
+      "countOnImageConcern": {
+        "older": "Elle est plus ancienne que l’image du comptage actuel ({{counted}}) ; le stock d’alors dit peu de choses d’aujourd’hui.",
+        "coarse": "Elle est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
+        "undated": "Sa date de prise de vue est inconnue."
+      },
+      "countOnImageConfirmUndo": "Après le comptage, « Annuler » dans le message rétablit le comptage précédent."
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",

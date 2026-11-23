@@ -7,6 +7,7 @@ import {
 } from "@shared/imagery-metadata";
 import { isAreaEstimatedDetection } from "@shared/risk-math";
 import { cn } from "@renderer/lib/utils";
+import { imageryDisplayName } from "@renderer/lib/imageryFormat";
 
 /**
  * Which image the vehicle count was made on (or, for an area estimate, which
@@ -53,7 +54,9 @@ export function DetectionImageryNote({
             ? t("dashboard.detailDialog.imageryOfLot")
             : t("dashboard.detailDialog.imageryCountedOn")}{" "}
         </span>
-        <span className="font-medium">{c.label}</span>
+        <span className="font-medium">
+          {imageryDisplayName(c, t, i18n.language)}
+        </span>
         {" · "}
         <span className={cn(stale && "text-warning-foreground")}>
           {date}

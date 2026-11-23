@@ -70,6 +70,12 @@ interface MapState {
    */
   pinnedWayback: PinnedWayback | null;
   /**
+   * The site the version was picked for (`null`: none selected). Selecting
+   * another site returns to the automatic image: a version chosen for one
+   * place shows an unrelated, often much older image at the next.
+   */
+  pinnedForSite: string | null;
+  /**
    * Show the image a selected site's vehicles were counted on instead of the
    * automatic choice (default). The imagery version list can switch it off.
    * Not persisted.
@@ -99,7 +105,9 @@ interface MapState {
   toggleLayer: (key: keyof MapLayers) => void;
   setBasemap: (basemap: Basemap) => void;
   setSatelliteOpacity: (v: number) => void;
-  setPinnedWayback: (v: PinnedWayback | null) => void;
+  setPinnedWayback: (v: PinnedWayback | null, siteId?: string | null) => void;
+  /** Back to the automatic image when `siteId` is not the pin's site. */
+  releasePinForSite: (siteId: string) => void;
   setUseCountedImage: (v: boolean) => void;
   setDetectionDisplay: (v: Partial<DetectionDisplay>) => void;
   setEditing: (v: boolean) => void;
@@ -191,6 +199,7 @@ export const useMapStore = create<MapState>()(
       basemap: "satellite",
       satelliteOpacity: 1,
       pinnedWayback: null,
+      pinnedForSite: null,
       useCountedImage: true,
       detectionDisplay: DEFAULT_DETECTION_DISPLAY,
       editing: false,
@@ -207,7 +216,21 @@ export const useMapStore = create<MapState>()(
         set((s) => ({ layers: { ...s.layers, [key]: !s.layers[key] } })),
       setBasemap: (basemap) => set({ basemap }),
       setSatelliteOpacity: (satelliteOpacity) => set({ satelliteOpacity }),
-      setPinnedWayback: (pinnedWayback) => set({ pinnedWayback }),
+      setPinnedWayback: (pinnedWayback, siteId = null) =>
+        set({
+          pinnedWayback,
+          pinnedForSite: pinnedWayback ? siteId : null,
+        }),
+      releasePinForSite: (siteId) =>
+        set((s) =>
+          s.pinnedWayback && s.pinnedForSite !== siteId
+            ? {
+                pinnedWayback: null,
+                pinnedForSite: null,
+                useCountedImage: true,
+              }
+            : {},
+        ),
       setUseCountedImage: (useCountedImage) => set({ useCountedImage }),
       setDetectionDisplay: (partial) =>
         set((s) => ({

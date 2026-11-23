@@ -18,6 +18,29 @@ the project follows [Semantic Versioning](https://semver.org/).
   zoom that shows the image seen (a version can keep an older aerial at
   z20). Images coarser than 0.25 m are counted with the detector's warning.
   See `docs/imagery-sources.md`, "Counting on the image the map shows".
+- **Switching image versions, reworked after a full test.** Tested on six
+  sites (Saxony, Bavaria, Berlin, Hesse, Baden-Württemberg, Salzburg; about
+  45 versions):
+  - Vehicle dots counted on another image than the one shown are drawn
+    faintly, and the layer panel names the image they come from.
+  - A pinned version is described by its own image at the map centre
+    (`imagery:waybackImage`), also beyond the listed versions; the image
+    history's "Map" button no longer leads to "Esri version of …" without a
+    date.
+  - Selecting another site returns to the automatic image; a list from the
+    previous place is greyed out until the new one arrives.
+  - The version list is ordered by capture date; counted and automatic
+    image share one entry when they are the same.
+  - Counting on an older, coarser or undated image asks first. The notice
+    gives the hail EAL before and after and the roof-mask removals, and can
+    undo the count. A count of 0 reads "0 vehicles", not "no vehicle count".
+  - The image history merges z20 and z19, so it lists the newest satellite
+    scenes the map offers (Dresden: 2023–2026 were missing).
+  - Counts across image dates use one roof-mask answer per run, retry
+    images with failed tiles or a zoom fallback, mark counts that are not
+    comparable, and give the reason for "–".
+  - Readable image names ("Dresden2020 · Esri version of 16.03.2022"),
+    thousands separators in counts.
 - **As-if history.** A new dashboard tile applies the real storm days stored
   in the app (historic days from the DWD radar climatology, the radar
   archive, imports with a time) to today's portfolio: loss per year as a

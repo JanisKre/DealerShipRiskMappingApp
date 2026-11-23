@@ -8,6 +8,7 @@ import {
   type MapViewPoint,
 } from "@renderer/lib/useImagerySelection";
 import { useImageryTimeline } from "@renderer/lib/useImageryTimeline";
+import { useWaybackVersionImage } from "@renderer/lib/useWaybackVersionImage";
 import { validateTileTemplate } from "@shared/tile-template";
 import { escapeHtml } from "@renderer/lib/escapeHtml";
 import {
@@ -46,6 +47,10 @@ export interface MapImagery {
   /** Wayback versions at the map centre; null where no choice makes sense. */
   timeline: ImageryTimeline | null;
   timelineLoading: boolean;
+  /** The listed versions still belong to another place (being replaced). */
+  timelineStale: boolean;
+  /** What the pinned version shows at the map centre, once known. */
+  pinnedImage: ImageryCandidate | null;
   /** False for other basemaps and where the own source is drawn. */
   timelineAvailable: boolean;
   /** The image the selected site's vehicles were counted on, if drawable. */
@@ -57,6 +62,19 @@ export interface MapImagery {
    * on another one and could be counted on this one instead.
    */
   recountImage: RecountImage | null;
+  /**
+   * Whose vehicle dots lie on another image than the one drawn: all sites
+   * while a version is pinned (but `except`, counted on that very image), or
+   * `only` the selected site when the automatic image is not its counted one.
+   * Null when the dots match the map.
+   */
+  offImageDetections: {
+    all: boolean;
+    except: string | null;
+    only: string | null;
+  } | null;
+  /** The selected site's counted image, while its dots are off the map image. */
+  selectedOffImage: ImageryCandidate | null;
 }
 
 /** The shown image as a target for a new vehicle count. */
@@ -64,8 +82,10 @@ export interface RecountImage {
   siteId: string;
   /** The pinned archived version as seen; null for the automatic choice. */
   wayback: WaybackImage | null;
-  /** What it shows at the map centre, when known. */
-  candidate: ImageryCandidate | null;
+  /** What it shows at the map centre. */
+  candidate: ImageryCandidate;
+  /** The image the stored count was made on, for the comparison. */
+  counted: ImageryCandidate | null;
   /** The area estimate used without a model cannot tell images apart. */
   modelMissing: boolean;
 }
@@ -144,22 +164,39 @@ export function useMapImagery({
     !customActive &&
     mapView != null &&
     mapView.zoom >= IMAGERY_MIN_SELECTION_ZOOM;
-  const { timeline: imageryTimeline, loading: imageryTimelineLoading } =
-    useImageryTimeline(mapView, timelineEnabled);
+  const {
+    timeline: imageryTimeline,
+    loading: imageryTimelineLoading,
+    stale: imageryTimelineStale,
+  } = useImageryTimeline(mapView, timelineEnabled);
+  // The pinned version's own image at the centre, whether or not the list
+  // (cut after a few versions) reaches back to it.
+  const { image: pinnedOwnImage, loading: pinnedOwnLoading } =
+    useWaybackVersionImage(
+      pinnedWayback,
+      mapView,
+      basemap === "satellite" && !customActive && pinnedWayback != null,
+    );
 
   // While a version is pinned, the legend describes that version's image at
   // the map centre instead of the automatic choice.
   // A timeline that still belongs to the previous view is not used: it would
   // show the capture date of another place.
+  const listedCandidate =
+    pinnedWayback &&
+    imageryTimeline &&
+    !imageryTimelineLoading &&
+    !imageryTimelineStale
+      ? waybackCandidateForVersion(imageryTimeline.candidates, pinnedWayback)
+      : null;
   const pinnedCandidate: ImageryCandidate | null = !pinnedWayback
     ? null
-    : ((imageryTimeline && !imageryTimelineLoading
-        ? waybackCandidateForVersion(imageryTimeline.candidates, pinnedWayback)
-        : null) ??
-      (imageryTimelineLoading
+    : (pinnedOwnImage ??
+      listedCandidate ??
+      (imageryTimelineLoading || pinnedOwnLoading
         ? null
-        : // Outside the resolved timeline (overview zoom, older than the
-          // listed versions): the version is known, its image date is not.
+        : // Nothing known about the image here (overview zoom, no imagery
+          // in that version): the version is known, its image date is not.
           {
             id: `wayback:${pinnedWayback.release}`,
             kind: "esri-wayback",
@@ -235,7 +272,9 @@ export function useMapImagery({
     siteInView &&
     selected?.detection != null &&
     countedOn == null &&
-    (pinnedWayback != null || shownCandidate != null) &&
+    // Offered once the shown image is known (the pinned version's own image
+    // can take a moment), so the button never counts on a guess.
+    shownCandidate != null &&
     !(
       shownCandidate &&
       countedImage &&
@@ -253,9 +292,35 @@ export function useMapImagery({
             ),
           },
           candidate: shownCandidate,
+          counted: countedImage ?? null,
           modelMissing: selected.detection.model === "stub-area-heuristic",
         }
       : null;
+
+  // Vehicle dots belong to the image they were counted on; over another
+  // image they sit on empty stalls and roofs, so the map draws them faintly.
+  let offImageDetections: MapImagery["offImageDetections"] = null;
+  let selectedOffImage: ImageryCandidate | null = null;
+  if (basemap === "satellite" && !customActive) {
+    if (pinnedWayback) {
+      const selectedMatches =
+        selected != null &&
+        siteInView &&
+        pinnedCandidate != null &&
+        countedImage != null &&
+        isSameImage(pinnedCandidate, countedImage);
+      offImageDetections = {
+        all: true,
+        except: selectedMatches ? selected.id : null,
+        only: null,
+      };
+      if (selected && siteInView && !selectedMatches)
+        selectedOffImage = countedImage ?? null;
+    } else if (recountImage) {
+      offImageDetections = { all: false, except: null, only: selected!.id };
+      selectedOffImage = countedImage ?? null;
+    }
+  }
 
   // Tile URL for the active basemap. Satellite follows the per-location
   // imagery choice (own source, state orthophoto or Esri).
@@ -308,9 +373,13 @@ export function useMapImagery({
     shownImagery,
     timeline: timelineEnabled ? imageryTimeline : null,
     timelineLoading: timelineEnabled && imageryTimelineLoading,
+    timelineStale: timelineEnabled && imageryTimelineStale,
+    pinnedImage: pinnedCandidate,
     timelineAvailable: basemap === "satellite" && !customActive,
     countedCandidate,
     autoImagery: imageryLoading ? null : (imagery?.chosen ?? null),
     recountImage,
+    offImageDetections,
+    selectedOffImage,
   };
 }

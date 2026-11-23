@@ -17,6 +17,7 @@ export function boundaryActions(
   | "updateBoundaryAndRescore"
   | "updateDetectionForBoundary"
   | "countVehiclesOnImage"
+  | "restoreVehicleCount"
   | "markReviewed"
   | "confirmBoundary"
   | "saveBoundaryEdit"
@@ -209,9 +210,18 @@ export function boundaryActions(
         if (!current || current.boundary !== d.boundary) return null;
         get().upsertDealership({ ...current, detection, risk });
         await get().saveSession();
+        const after = { ...current, detection, risk };
         return {
           from: before.detection.vehicleCount,
           to: detected.vehicleCount,
+          ealBefore: hasEalBasis(before) ? (before.risk?.eal ?? null) : null,
+          ealAfter: hasEalBasis(after) ? risk.eal : null,
+          roofRemoved: detected.roofMask?.removed ?? null,
+          previous: {
+            detection: before.detection,
+            risk: before.risk,
+            boundary: before.boundary,
+          },
         };
       } finally {
         set((s) => ({
@@ -220,6 +230,19 @@ export function boundaryActions(
           ),
         }));
       }
+    },
+
+    restoreVehicleCount: async (id, previous) => {
+      const current = get().dealerships.find((x) => x.id === id);
+      // A boundary changed since was recounted for that boundary.
+      if (!current || current.boundary !== previous.boundary) return false;
+      get().upsertDealership({
+        ...current,
+        detection: previous.detection,
+        risk: previous.risk,
+      });
+      await get().saveSession();
+      return true;
     },
 
     markReviewed: async (id) => {

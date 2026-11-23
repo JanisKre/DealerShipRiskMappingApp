@@ -2,6 +2,7 @@ import type {
   AnalyzedDealership,
   BoundaryEditState,
   BoundaryResult,
+  DetectionResult,
   DealershipInput,
   HailstormScenario,
   ImportReport,
@@ -18,6 +19,21 @@ import type {
 } from "@shared/site-questions";
 
 /** State and actions of the central renderer store (`appStore`). */
+
+/** The outcome of counting a site's vehicles on another image. */
+export interface VehicleRecount {
+  from: number;
+  to: number;
+  ealBefore: number | null;
+  ealAfter: number | null;
+  /** Detections the roof mask dropped on the new image (null: no mask). */
+  roofRemoved: number | null;
+  previous: {
+    detection: DetectionResult;
+    risk: AnalyzedDealership["risk"];
+    boundary: AnalyzedDealership["boundary"];
+  };
+}
 
 export interface AppState {
   sessionId: string | null;
@@ -171,12 +187,22 @@ export interface AppState {
    * Counts the vehicles again on the image the map shows: an archived Esri
    * version, or the automatic choice (`null`). Replaces the stored count and
    * rescores; a manual count and the counts over time are kept. Returns the
-   * model counts before and after, or null when the site changed meanwhile.
+   * model counts and hail EALs before and after (null EAL: none), how many
+   * detections the roof mask removed, and the previous state for an undo;
+   * null when the site changed meanwhile.
    */
   countVehiclesOnImage: (
     id: string,
     wayback: WaybackImage | null,
-  ) => Promise<{ from: number; to: number } | null>;
+  ) => Promise<VehicleRecount | null>;
+  /**
+   * Undoes `countVehiclesOnImage`: puts the previous detection and risk back,
+   * unless the boundary changed since. Returns whether it did.
+   */
+  restoreVehicleCount: (
+    id: string,
+    previous: VehicleRecount["previous"],
+  ) => Promise<boolean>;
   /**
    * Saves a manual boundary edit and re-runs the car detection for it in one
    * step. The edit stays marked (and the error visible) if detection fails.

@@ -547,13 +547,29 @@ const api = {
     lon: number,
     zoom: number,
     quick?: boolean,
+    site?: boolean,
   ): Promise<IpcResponse["imagery:timeline"]> =>
     ipcRenderer.invoke(IPC.imageryTimeline, {
       lat,
       lon,
       zoom,
       quick,
+      site,
     } satisfies IpcRequest["imagery:timeline"]),
+
+  /** The image one Wayback version shows at a point and zoom (null: none). */
+  waybackImage: (
+    lat: number,
+    lon: number,
+    zoom: number,
+    version: { release: number; publishedAt: string },
+  ): Promise<IpcResponse["imagery:waybackImage"]> =>
+    ipcRenderer.invoke(IPC.imageryWaybackImage, {
+      lat,
+      lon,
+      zoom,
+      version,
+    } satisfies IpcRequest["imagery:waybackImage"]),
 
   /** Loads the context image of a location into the tile cache, in the background. */
   prefetchImagery: (

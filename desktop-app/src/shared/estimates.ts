@@ -45,6 +45,22 @@ export function hasEalBasis(d: AnalyzedDealership): boolean {
   );
 }
 
+/**
+ * A location without EAL basis because the detector counted no vehicles
+ * (an image of an empty lot, or every detection dropped as on a roof), as
+ * opposed to one never counted. "No vehicle count" would be wrong there.
+ */
+export function countedNoVehicles(d: AnalyzedDealership): boolean {
+  const detection = d.detection;
+  return (
+    d.risk != null &&
+    !hasEalBasis(d) &&
+    detection != null &&
+    !isAreaEstimatedDetection(detection) &&
+    (detection.manualVehicleCount ?? detection.vehicleCount) === 0
+  );
+}
+
 /** How many analysed locations carry a hail EAL basis. */
 export function ealCoverage(dealerships: readonly AnalyzedDealership[]): {
   withBasis: number;

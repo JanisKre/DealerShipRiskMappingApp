@@ -145,7 +145,9 @@ import { selectImageryForView } from "../services/imagery-source.service";
 import { testCustomImagery } from "../services/custom-imagery.service";
 import {
   WAYBACK_QUICK_METADATA_MS,
+  waybackSiteHistory,
   waybackTimeline,
+  waybackVersionImage,
 } from "../services/wayback.service";
 import { countVehiclesOverTime } from "../services/vehicle-timeline.service";
 import {
@@ -404,14 +406,14 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     selectImageryForView(lat, lon, zoom),
   );
   handle(IPC.imageryTestCustom, ({ point }) => testCustomImagery(point));
-  handle(IPC.imageryTimeline, ({ lat, lon, zoom, quick }) =>
-    waybackTimeline(
-      lat,
-      lon,
-      zoom,
-      undefined,
-      quick ? WAYBACK_QUICK_METADATA_MS : undefined,
-    ),
+  handle(IPC.imageryTimeline, ({ lat, lon, zoom, quick, site }) => {
+    const within = quick ? WAYBACK_QUICK_METADATA_MS : undefined;
+    return site
+      ? waybackSiteHistory(lat, lon, within)
+      : waybackTimeline(lat, lon, zoom, undefined, within);
+  });
+  handle(IPC.imageryWaybackImage, ({ lat, lon, zoom, version }) =>
+    waybackVersionImage(version, lat, lon, zoom),
   );
   handle(IPC.imageryPrefetch, ({ lat, lon }) => {
     prefetchContextImagery(lat, lon);

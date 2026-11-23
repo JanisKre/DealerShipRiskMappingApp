@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { num } from "@renderer/lib/format";
 import type { AnalyzedDealership, BoundaryGeometry } from "@shared/types";
 import {
   resolveStateService,
@@ -263,6 +264,7 @@ export function BoundaryPreview({
             </span>
             {t("dashboard.detailDialog.previewVehicles", {
               count: points.length,
+              formatted: num(points.length),
             })}
           </span>
         )}

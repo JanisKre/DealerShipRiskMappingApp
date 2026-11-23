@@ -29,3 +29,49 @@ export function imageryCandidateSummary(
   if (c.esri?.collection) parts.push(c.esri.collection);
   return parts.join(" · ");
 }
+
+/**
+ * Where an image comes from, in words that do not repeat the summary: an
+ * archived Esri image by its version date ("Esri-Version vom 16.03.2022"),
+ * the live Esri basemap by name, anything else by its label. The stored
+ * labels ("Esri Wayback 2022-03-16 (Dresden2020)") carry an ISO date and the
+ * collection the summary already names.
+ */
+export function imagerySourceName(
+  c: ImageryCandidate,
+  t: TFunction,
+  language: string,
+): string {
+  if (c.kind === "esri-wayback" && c.wayback) {
+    return t("map.layerPanel.imageryVersionPublished", {
+      date: formatImageryDate(c.wayback.publishedAt.slice(0, 10), language),
+    });
+  }
+  if (c.kind === "esri") return "Esri World Imagery";
+  return c.label;
+}
+
+/**
+ * An image's name where it stands alone (legend, count note): the archived
+ * Esri image as "Dresden2020 · Esri-Version vom 16.03.2022", others by
+ * their label.
+ */
+export function imageryDisplayName(
+  c: ImageryCandidate,
+  t: TFunction,
+  language: string,
+): string {
+  if (c.kind !== "esri-wayback" || !c.wayback) return c.label;
+  return [c.esri?.collection, imagerySourceName(c, t, language)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Summary plus source: "07.04.2024 · 0,2 m · DOP20 Sachsen". */
+export function imageryFullSummary(
+  c: ImageryCandidate,
+  t: TFunction,
+  language: string,
+): string {
+  return `${imageryCandidateSummary(c, t, language)} · ${imagerySourceName(c, t, language)}`;
+}

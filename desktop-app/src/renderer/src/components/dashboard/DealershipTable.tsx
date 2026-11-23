@@ -56,7 +56,12 @@ import {
 import { eur, num } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 import { EstimateMark, NoEalBadge } from "./EstimateMark";
-import { ealSortValue, estimateReasons, hasEalBasis } from "./estimates";
+import {
+  countedNoVehicles,
+  ealSortValue,
+  estimateReasons,
+  hasEalBasis,
+} from "./estimates";
 import { HailZoneBadge } from "./HailZoneBadge";
 import { matchesLocationSearch } from "./tableSearch";
 import { TileInfo } from "./TileInfo";
@@ -214,7 +219,8 @@ export function DealershipTable({
           cell: (info) => {
             const d = info.row.original;
             if (!d.risk) return "–";
-            if (!hasEalBasis(d)) return <NoEalBadge />;
+            if (!hasEalBasis(d))
+              return <NoEalBadge zeroCounted={countedNoVehicles(d)} />;
             return <Estimated d={d}>{eur(d.risk.eal)}</Estimated>;
           },
         }),

@@ -43,8 +43,14 @@ export function EstimateMark({
  */
 export function NoEalBadge({
   className,
-}: Readonly<{ className?: string }>): React.JSX.Element {
+  zeroCounted = false,
+}: Readonly<{
+  className?: string;
+  /** The detector counted 0 vehicles (`countedNoVehicles`), not none at all. */
+  zeroCounted?: boolean;
+}>): React.JSX.Element {
   const { t } = useTranslation();
+  const key = zeroCounted ? "dashboard.noEal.zero" : "dashboard.noEal";
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
@@ -53,12 +59,12 @@ export function NoEalBadge({
             variant="outline"
             className={cn("font-normal text-muted-foreground", className)}
           >
-            {t("dashboard.noEal.badge")}
+            {t(`${key}.badge`)}
           </Badge>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">
-        {t("dashboard.noEal.tooltip")}
+        {t(`${key}.tooltip`)}
       </TooltipContent>
     </Tooltip>
   );

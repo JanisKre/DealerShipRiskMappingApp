@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   filterDetectionToBoundary: vi.fn(),
   aerialImageForContextFrom: vi.fn(),
   waybackTimeline: vi.fn(),
+  waybackSiteHistory: vi.fn(),
+  waybackVersionImage: vi.fn(),
+  applyRoofMask: vi.fn(),
+  roofFootprintsAt: vi.fn(),
 }));
 
 vi.mock("./detection.service", () => ({
@@ -24,10 +28,13 @@ vi.mock("./tiles.service", () => ({
 }));
 vi.mock("./wayback.service", () => ({
   waybackTimeline: mocks.waybackTimeline,
+  waybackSiteHistory: mocks.waybackSiteHistory,
+  waybackVersionImage: mocks.waybackVersionImage,
 }));
 // The roof mask needs OSM; without footprints it passes detections through.
 vi.mock("./detection/roof-mask.service", () => ({
-  maskRoofDetections: async (detection: unknown) => detection,
+  applyRoofMask: mocks.applyRoofMask,
+  roofFootprintsAt: mocks.roofFootprintsAt,
 }));
 
 import {
@@ -58,8 +65,15 @@ describe("countVehiclesOverTime", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isModelAvailable.mockReturnValue(true);
+    mocks.roofFootprintsAt.mockResolvedValue({ footprints: "site" });
+    mocks.applyRoofMask.mockImplementation((d: unknown) => d);
     mocks.aerialImageForContextFrom.mockImplementation(
-      async (c: ImageryCandidate) => ({ release: c.wayback?.release }),
+      async (c: ImageryCandidate) => ({
+        release: c.wayback?.release,
+        zoom: c.zoom,
+        validTileCount: 9,
+        tileCount: 9,
+      }),
     );
     const counts: Record<number, number> = { 63124: 40, 10320: 12, 5217: 31 };
     mocks.detectVehiclesInContext.mockImplementation(
@@ -70,7 +84,7 @@ describe("countVehiclesOverTime", () => {
   });
 
   it("counts only dated images sharp enough for the detector, newest first", async () => {
-    mocks.waybackTimeline.mockResolvedValue({
+    mocks.waybackSiteHistory.mockResolvedValue({
       zoom: 20,
       truncated: false,
       candidates: [
@@ -84,7 +98,8 @@ describe("countVehiclesOverTime", () => {
 
     const timeline = await countVehiclesOverTime(51, 13.7);
 
-    expect(mocks.waybackTimeline).toHaveBeenCalledWith(51, 13.7, 20);
+    // Every image of the site (detection zoom and one below).
+    expect(mocks.waybackSiteHistory).toHaveBeenCalledWith(51, 13.7);
     expect(timeline.counts.map((c) => [c.candidateId, c.vehicleCount])).toEqual(
       [
         ["wayback:63124:z20", 40],
@@ -96,7 +111,7 @@ describe("countVehiclesOverTime", () => {
   });
 
   it("stops at the maximum number of dates", async () => {
-    mocks.waybackTimeline.mockResolvedValue({
+    mocks.waybackSiteHistory.mockResolvedValue({
       zoom: 20,
       truncated: false,
       candidates: [
@@ -119,7 +134,7 @@ describe("countVehiclesOverTime", () => {
   });
 
   it("counts like the analysis: context capture, then the boundary as a filter", async () => {
-    mocks.waybackTimeline.mockResolvedValue({
+    mocks.waybackSiteHistory.mockResolvedValue({
       zoom: 20,
       truncated: false,
       candidates: [candidate(63124, "2024-06-01", 0.15)],
@@ -145,7 +160,7 @@ describe("countVehiclesOverTime", () => {
   });
 
   it("re-detects inside the boundary when the context result has no boxes", async () => {
-    mocks.waybackTimeline.mockResolvedValue({
+    mocks.waybackSiteHistory.mockResolvedValue({
       zoom: 20,
       truncated: false,
       candidates: [candidate(63124, "2024-06-01", 0.15)],
@@ -162,10 +177,10 @@ describe("countVehiclesOverTime", () => {
   it("refuses without a detection model or a sharp archived image", async () => {
     mocks.isModelAvailable.mockReturnValue(false);
     await expect(countVehiclesOverTime(51, 13.7)).rejects.toThrow(/model/);
-    expect(mocks.waybackTimeline).not.toHaveBeenCalled();
+    expect(mocks.waybackSiteHistory).not.toHaveBeenCalled();
 
     mocks.isModelAvailable.mockReturnValue(true);
-    mocks.waybackTimeline.mockResolvedValue({
+    mocks.waybackSiteHistory.mockResolvedValue({
       zoom: 19,
       truncated: false,
       candidates: [candidate(63124, "2024-06-01", 0.31)],
@@ -173,6 +188,90 @@ describe("countVehiclesOverTime", () => {
     await expect(countVehiclesOverTime(51, 13.7)).rejects.toThrow(
       /sharp enough/,
     );
+  });
+
+  it("masks every image of a run with the same footprints and says when there were none", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [
+        candidate(63124, "2024-06-01", 0.15),
+        candidate(10320, "2020-07-01", 0.2),
+      ],
+    });
+    mocks.applyRoofMask.mockImplementation((d: { vehicleCount: number }) =>
+      d.vehicleCount === 40
+        ? { ...d, roofMask: { sources: "OSM buildings", removed: 2 } }
+        : d,
+    );
+
+    const timeline = await countVehiclesOverTime(51, 13.7);
+
+    // Looked up once for the run, before the first image, and the same
+    // answer masks every image.
+    expect(mocks.roofFootprintsAt).toHaveBeenCalledTimes(1);
+    expect(mocks.roofFootprintsAt).toHaveBeenCalledWith(51, 13.7);
+    expect(mocks.roofFootprintsAt.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.detectVehiclesInContext.mock.invocationCallOrder[0],
+    );
+    expect(mocks.applyRoofMask.mock.calls.map((c) => c[1])).toEqual([
+      { footprints: "site" },
+      { footprints: "site" },
+    ]);
+    expect(timeline.counts.map((c) => c.roofMask)).toEqual([true, false]);
+  });
+
+  it("asks for missing tiles once more and records how much of the image loaded", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    mocks.aerialImageForContextFrom
+      .mockResolvedValueOnce({
+        release: 63124,
+        zoom: 20,
+        validTileCount: 6,
+        tileCount: 9,
+      })
+      .mockResolvedValueOnce({
+        release: 63124,
+        zoom: 20,
+        validTileCount: 8,
+        tileCount: 9,
+      });
+
+    const timeline = await countVehiclesOverTime(51, 13.7);
+
+    expect(mocks.aerialImageForContextFrom).toHaveBeenCalledTimes(2);
+    expect(timeline.counts[0].tileCoverage).toBeCloseTo(8 / 9);
+  });
+
+  it("asks again when the capture fell back to a coarser zoom, and records the zoom it got", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    // Too many tiles failed at z20 the first time: the capture is z19.
+    mocks.aerialImageForContextFrom
+      .mockResolvedValueOnce({
+        release: 63124,
+        zoom: 19,
+        validTileCount: 9,
+        tileCount: 9,
+      })
+      .mockResolvedValueOnce({
+        release: 63124,
+        zoom: 20,
+        validTileCount: 9,
+        tileCount: 9,
+      });
+
+    const timeline = await countVehiclesOverTime(51, 13.7);
+
+    expect(mocks.aerialImageForContextFrom).toHaveBeenCalledTimes(2);
+    expect(timeline.counts[0]).toMatchObject({ zoom: 20, tileCoverage: 1 });
   });
 });
 
@@ -203,6 +302,7 @@ describe("timelineRadiusM", () => {
 describe("waybackContextCapture", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.waybackVersionImage.mockResolvedValue(null);
     mocks.aerialImageForContextFrom.mockImplementation(
       async (c: ImageryCandidate) => ({ release: c.wayback?.release }),
     );
@@ -291,6 +391,35 @@ describe("waybackContextCapture", () => {
       capturedAt: null,
       zoom: 19,
       wayback: { release: 10, publishedAt: "2014-02-20" },
+    });
+  });
+
+  it("looks a version up on its own when the list does not reach it (picked in the image history)", async () => {
+    mocks.waybackTimeline.mockResolvedValue({
+      zoom: 19,
+      truncated: true,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    const own: ImageryCandidate = {
+      ...candidate(11, "2017-01-15", 0.2),
+      zoom: 19,
+      wayback: { release: 11, publishedAt: "2019-12-12" },
+    };
+    mocks.waybackVersionImage.mockResolvedValue(own);
+    const image = await waybackContextCapture(
+      { release: 11, publishedAt: "2019-12-12", zoom: 19 },
+      51,
+      13.7,
+    );
+    expect(mocks.waybackVersionImage).toHaveBeenCalledWith(
+      { release: 11, publishedAt: "2019-12-12", zoom: 19 },
+      51,
+      13.7,
+      19,
+    );
+    expect(image.imagery?.chosen).toMatchObject({
+      capturedAt: "2017-01-15",
+      zoom: 19,
     });
   });
 });

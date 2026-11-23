@@ -4,6 +4,7 @@ import {
   type OfficialBuildingLookup,
 } from "../alkis-buildings.service";
 import { osmEvidenceBy } from "../boundary/osm-evidence.service";
+import type { OsmEvidence } from "../boundary/osm-overpass";
 import {
   excludeRoofDetections,
   officialRoofRings,
@@ -48,6 +49,30 @@ export async function officialBuildingsBy(
   }
 }
 
+/** The building footprints a roof mask uses at one site. */
+export interface RoofFootprintSources {
+  evidence: OsmEvidence | null;
+  official: OfficialBuildingLookup;
+}
+
+/**
+ * The site's OSM buildings and, where the state publishes them, the official
+ * ALKIS footprints, each skipped if it has not answered by its deadline
+ * (epoch ms). Fetched once, they mask several images alike.
+ */
+export async function roofFootprintsAt(
+  lat: number,
+  lon: number,
+  osmDeadline: number = Infinity,
+  buildingsDeadline: number = osmDeadline,
+): Promise<RoofFootprintSources> {
+  const [{ evidence }, official] = await Promise.all([
+    osmEvidenceBy(lat, lon, osmDeadline),
+    officialBuildingsBy(lat, lon, buildingsDeadline),
+  ]);
+  return { evidence, official };
+}
+
 /**
  * Applies the roof mask with the site's OSM buildings and, where the state
  * publishes them, the official ALKIS footprints. OSM joins the one evidence
@@ -63,22 +88,47 @@ export async function maskRoofDetections(
   osmDeadline: number = Infinity,
   buildingsDeadline: number = osmDeadline,
 ): Promise<DetectionResult> {
-  const [{ evidence }, official] = await Promise.all([
-    osmEvidenceBy(lat, lon, osmDeadline),
-    officialBuildingsBy(lat, lon, buildingsDeadline),
-  ]);
+  return applyRoofMask(
+    detection,
+    await roofFootprintsAt(lat, lon, osmDeadline, buildingsDeadline),
+  );
+}
+
+/**
+ * The roof mask with footprints already at hand. A detection carries
+ * `roofMask` whenever there were footprints, so a count without a mask
+ * (footprint services down) can be told from one where nothing was removed.
+ */
+export function applyRoofMask(
+  detection: DetectionResult,
+  { evidence, official }: RoofFootprintSources,
+): DetectionResult {
   const osm = roofRings(evidence);
   const cadastre = officialRoofRings(official.buildings, evidence);
   const sources = [
     ...(osm.length > 0 ? ["OSM buildings"] : []),
     ...(cadastre.length > 0 ? [`ALKIS buildings ${official.state}`] : []),
   ];
-  const masked = excludeRoofDetections(
+  const sourceLabel = sources.join(" + ") || "OSM buildings";
+  const excluded = excludeRoofDetections(
     detection,
     [...osm, ...cadastre],
     ROOF_INSET_M,
-    sources.join(" + ") || "OSM buildings",
+    sourceLabel,
   );
+  const masked: DetectionResult =
+    sources.length > 0
+      ? {
+          ...excluded,
+          roofMask: {
+            sources: sourceLabel,
+            removed: Math.max(
+              0,
+              (detection.boxes?.length ?? 0) - (excluded.boxes?.length ?? 0),
+            ),
+          },
+        }
+      : excluded;
   // A capped footprint answer leaves roofs unmasked at the edge of the lot.
   if (official.truncated && masked.evidence) {
     return {

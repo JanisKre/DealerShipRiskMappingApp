@@ -53,18 +53,28 @@ function samePoint(a: ManualVehiclePoint, b: ManualVehiclePoint): boolean {
  * mode, clicks inside the selected boundary add points and point clicks remove
  * or restore them. Draft changes are intentionally kept separate until Save.
  */
+/** Dots counted on another image than the one shown: present, but faint. */
+const OFF_IMAGE_OPACITY = 0.3;
+
 export function DetectionOverlay({
   dealerships,
   selectedId,
   editable,
   draft,
   onDraftChange,
+  isOffImage,
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   selectedId: string | null;
   editable: boolean;
   draft: DetectionEditDraft | null;
   onDraftChange: (draft: DetectionEditDraft) => void;
+  /**
+   * Whether a site's dots were counted on another image than the one the
+   * map shows: they are drawn faintly there, since they land on empty
+   * stalls and roofs (a review always draws them in full).
+   */
+  isOffImage?: (id: string) => boolean;
 }>): React.JSX.Element {
   const display = useMapStore((s) => s.detectionDisplay);
   const selected = dealerships.find((d) => d.id === selectedId);
@@ -208,6 +218,8 @@ export function DetectionOverlay({
         const boxes = d.detection?.boxes ?? [];
         const footprints = display.shape === "dot" ? null : footprintsOf(boxes);
         const reviewing = d.id === selected?.id && activeDraft != null;
+        const faint = !reviewing && (isOffImage?.(d.id) ?? false);
+        const opacity = faint ? OFF_IMAGE_OPACITY : 1;
         return boxes.flatMap((b, i) => {
           if (b.lat == null || b.lon == null) return [];
           const center = { lat: b.lat, lon: b.lon };
@@ -228,9 +240,10 @@ export function DetectionOverlay({
                 pathOptions={{
                   color,
                   weight: 1.6,
+                  opacity,
                   fill: display.boxFill,
                   fillColor: color,
-                  fillOpacity: 0.12,
+                  fillOpacity: 0.12 * opacity,
                 }}
               />
             ),
@@ -240,7 +253,12 @@ export function DetectionOverlay({
                 center={[center.lat, center.lon]}
                 radius={radius}
                 interactive={!activeDraft}
-                pathOptions={{ color, weight: 1, fillOpacity: 0.8 }}
+                pathOptions={{
+                  color,
+                  weight: 1,
+                  opacity,
+                  fillOpacity: 0.8 * opacity,
+                }}
               />
             ),
           ];
@@ -248,24 +266,28 @@ export function DetectionOverlay({
       })}
 
       {selected &&
-        manualPoints.map((p, i) => (
-          <CircleMarker
-            key={`${selected.id}-manual-${i}`}
-            center={[p.lat, p.lon]}
-            radius={editable ? 4 : DOT_RADIUS[display.dotSize]}
-            interactive={!activeDraft}
-            pathOptions={{
-              // Added by hand: no model score, so never a confidence colour.
-              color: editable
-                ? "#16a34a"
-                : display.color === "green"
-                  ? DETECTION_COLORS.green
-                  : DETECTION_COLORS.blue,
-              weight: 1,
-              fillOpacity: 0.95,
-            }}
-          />
-        ))}
+        manualPoints.map((p, i) => {
+          const faint = !activeDraft && (isOffImage?.(selected.id) ?? false);
+          return (
+            <CircleMarker
+              key={`${selected.id}-manual-${i}`}
+              center={[p.lat, p.lon]}
+              radius={editable ? 4 : DOT_RADIUS[display.dotSize]}
+              interactive={!activeDraft}
+              pathOptions={{
+                // Added by hand: no model score, so never a confidence colour.
+                color: editable
+                  ? "#16a34a"
+                  : display.color === "green"
+                    ? DETECTION_COLORS.green
+                    : DETECTION_COLORS.blue,
+                weight: 1,
+                opacity: faint ? OFF_IMAGE_OPACITY : 1,
+                fillOpacity: 0.95 * (faint ? OFF_IMAGE_OPACITY : 1),
+              }}
+            />
+          );
+        })}
 
       {activeDraft &&
         selected &&

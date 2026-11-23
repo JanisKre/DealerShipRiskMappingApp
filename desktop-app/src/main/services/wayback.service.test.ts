@@ -14,7 +14,11 @@ vi.mock("./cache.service", () => ({
     fetcher(),
 }));
 
-import { waybackTimeline } from "./wayback.service";
+import {
+  waybackSiteHistory,
+  waybackTimeline,
+  waybackVersionImage,
+} from "./wayback.service";
 
 const META = (r: string): string =>
   `https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_${r}/MapServer`;
@@ -299,5 +303,76 @@ describe("waybackTimeline", () => {
   it("propagates a config outage so the renderer can show no timeline", async () => {
     mocks.fetchWithResilience.mockResolvedValue({ ok: false, status: 503 });
     await expect(waybackTimeline(51, 13, 19)).rejects.toThrow(/503/);
+  });
+});
+
+describe("waybackVersionImage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("describes the image a version shows, from the release that holds its tile", async () => {
+    mocks.fetchWithResilience.mockImplementation(route());
+
+    // 26334 re-publishes the image 22869 brought.
+    const image = await waybackVersionImage(
+      { release: 26334, publishedAt: "2026-08-05" },
+      51.0504,
+      13.7373,
+      19,
+    );
+
+    expect(image).toMatchObject({
+      kind: "esri-wayback",
+      capturedAt: "2024-06-11",
+      resolutionM: 0.31,
+      zoom: 19,
+      // The pinned version itself, so the map's choice finds it again.
+      wayback: { release: 26334, publishedAt: "2026-08-05" },
+    });
+    const identify = mocks.fetchWithResilience.mock.calls
+      .map((c) => String(c[0]))
+      .find((u) => u.includes("/identify?"));
+    expect(identify).toContain("Metadata_2025_r03");
+  });
+
+  it("is null for an unknown version or a zoom without imagery", async () => {
+    mocks.fetchWithResilience.mockImplementation(route({ emptyZooms: [20] }));
+
+    await expect(
+      waybackVersionImage(
+        { release: 99999, publishedAt: "2030-01-01" },
+        51.0504,
+        13.7373,
+        19,
+      ),
+    ).resolves.toBeNull();
+    await expect(
+      waybackVersionImage(
+        { release: 63116, publishedAt: "2026-09-24" },
+        51.0504,
+        13.7373,
+        20,
+      ),
+    ).resolves.toBeNull();
+  });
+});
+
+describe("waybackSiteHistory", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("merges the detection zoom and the one below, each image once", async () => {
+    mocks.fetchWithResilience.mockImplementation(route());
+
+    const history = await waybackSiteHistory(51.0504, 13.7373);
+
+    expect(history.zoom).toBe(20);
+    expect(history.candidates.map((c) => [c.capturedAt, c.zoom])).toEqual([
+      ["2026-03-19", 20],
+      ["2024-06-11", 20],
+      ["2020-07-01", 20],
+    ]);
   });
 });

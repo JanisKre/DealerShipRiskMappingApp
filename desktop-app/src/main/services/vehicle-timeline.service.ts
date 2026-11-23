@@ -26,14 +26,18 @@ import {
   filterDetectionToBoundary,
   isModelAvailable,
 } from "./detection.service";
-import { maskRoofDetections } from "./detection/roof-mask.service";
+import { applyRoofMask, roofFootprintsAt } from "./detection/roof-mask.service";
 import {
   type AerialCapture,
   aerialImageForContextFrom,
   CONTEXT_CAPTURE_RADIUS_M,
   WIDE_CONTEXT_CAPTURE_RADIUS_M,
 } from "./tiles.service";
-import { waybackTimeline } from "./wayback.service";
+import {
+  waybackSiteHistory,
+  waybackTimeline,
+  waybackVersionImage,
+} from "./wayback.service";
 
 /**
  * Counts the vehicles on a lot on several archived Esri images (Wayback),
@@ -89,7 +93,9 @@ export async function countVehiclesOverTime(
       "A vehicle detection model is required to compare image dates.",
     );
   }
-  const timeline = await waybackTimeline(lat, lon, DETECTION_ZOOM);
+  // The same images the image history lists, newest capture first: the
+  // detection zoom alone misses satellite scenes that end one zoom below.
+  const timeline = await waybackSiteHistory(lat, lon);
   const eligible = timeline.candidates
     .filter(
       (c) =>
@@ -104,20 +110,24 @@ export async function countVehiclesOverTime(
     );
   }
 
+  // The building footprints once for the run: every image is masked with
+  // the same answer, not with whichever arrived in time for it (an OSM
+  // answer landing mid-run left the first images unmasked).
+  const footprints = await roofFootprintsAt(lat, lon);
+
   // The same capture size the analysis used: a large lot that needed the
   // wide capture was cut off at 125 m on every archived image before.
   const radiusM = timelineRadiusM(lat, lon, boundary);
   const counts: VehicleTimelineCount[] = [];
   for (const candidate of eligible) {
-    const image = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+    const image = await completeCapture(candidate, lat, lon, radiusM);
     const raw = await detectVehiclesInContext(image, parameters);
-    const detection = await maskRoofDetections(
+    const detection = applyRoofMask(
       boundary
         ? (filterDetectionToBoundary(raw, boundary) ??
             (await detectVehicles(image, boundary, parameters)))
         : raw,
-      lat,
-      lon,
+      footprints,
     );
     counts.push({
       candidateId: candidate.id,
@@ -125,10 +135,40 @@ export async function countVehiclesOverTime(
       resolutionM: candidate.resolutionM,
       publishedAt: candidate.wayback?.publishedAt,
       vehicleCount: detection.vehicleCount,
+      roofMask: detection.roofMask != null,
+      tileCoverage:
+        image.tileCount > 0 ? image.validTileCount / image.tileCount : 1,
+      zoom: image.zoom,
     });
   }
   // `eligible` is non-empty, so a summary always exists.
   return summarizeVehicleTimeline(counts)!;
+}
+
+/**
+ * An archived image with every tile, where the archive allows: tiles that
+ * failed (rate limit, timeout) are asked once more, so one run does not count
+ * on a lot with blank patches where the next one sees cars.
+ */
+async function completeCapture(
+  candidate: ImageryCandidate,
+  lat: number,
+  lon: number,
+  radiusM: number,
+): Promise<AerialCapture> {
+  // With too many tiles missing the capture drops a zoom level (a coarser
+  // image of the same lot); asked again, the tiles that did load come from
+  // the cache and the rest get a second chance.
+  const zoom = Math.min(DETECTION_ZOOM, candidate.zoom);
+  const complete = (image: AerialCapture): boolean =>
+    image.zoom >= zoom && image.validTileCount >= image.tileCount;
+  const image = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+  if (complete(image)) return image;
+  const again = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+  const better =
+    again.zoom > image.zoom ||
+    (again.zoom === image.zoom && again.validTileCount > image.validTileCount);
+  return better ? again : image;
 }
 
 /**
@@ -148,16 +188,17 @@ export async function waybackImageAt(
     DETECTION_ZOOM,
     Math.max(0, Math.round(version.zoom ?? DETECTION_ZOOM)),
   );
-  const seen = waybackCandidateForVersion(
-    (await waybackTimeline(lat, lon, viewZoom)).candidates,
-    version,
-  );
-  if (!seen) return null;
-  for (let z = DETECTION_ZOOM; z > viewZoom; z--) {
-    const finer = waybackCandidateForVersion(
+  // The timeline is cut after a few versions; a version beyond it (picked in
+  // the image history) is looked up on its own.
+  const imageAt = async (z: number): Promise<ImageryCandidate | null> =>
+    waybackCandidateForVersion(
       (await waybackTimeline(lat, lon, z)).candidates,
       version,
-    );
+    ) ?? (await waybackVersionImage(version, lat, lon, z));
+  const seen = await imageAt(viewZoom);
+  if (!seen) return null;
+  for (let z = DETECTION_ZOOM; z > viewZoom; z--) {
+    const finer = await imageAt(z);
     if (finer && isSameImage(finer, seen)) return finer;
   }
   return seen;

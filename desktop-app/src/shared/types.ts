@@ -549,6 +549,18 @@ export const VehicleTimelineCountSchema = z.object({
   /** Wayback version the image was taken from. */
   publishedAt: z.string().optional(),
   vehicleCount: z.number().int().nonnegative(),
+  /**
+   * Whether building footprints were at hand to drop roof detections. Without
+   * them the count is not comparable with masked ones (absent: older counts).
+   */
+  roofMask: z.boolean().optional(),
+  /** Share of image tiles that loaded; below 1 part of the lot was blank. */
+  tileCoverage: z.number().min(0).max(1).optional(),
+  /**
+   * Zoom the image was captured at; below the image's own zoom the capture
+   * fell back to a coarser level (too many tiles failed).
+   */
+  zoom: z.number().int().optional(),
 });
 export type VehicleTimelineCount = z.infer<typeof VehicleTimelineCountSchema>;
 
@@ -585,6 +597,16 @@ export const DetectionResultSchema = z.object({
   imagery: ImagerySelectionSchema.optional(),
   /** Counts on earlier images of the lot, when requested. */
   timeline: VehicleTimelineSchema.optional(),
+  /**
+   * The roof mask applied to this count: footprint sources and how many
+   * detections it removed (absent: no footprints, or an older count).
+   */
+  roofMask: z
+    .object({
+      sources: z.string(),
+      removed: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type DetectionResult = z.infer<typeof DetectionResultSchema>;
 

@@ -61,11 +61,13 @@ import {
 import type { BoundaryResult, RiskParameters } from "./types";
 import { HF_REPO_ID_PATTERN, OLLAMA_HF_MODEL_PATTERN } from "./llm-config";
 import {
+  ImageryCandidateSchema,
   ImagerySelectionSchema,
   ImageryViewRequestSchema,
 } from "./imagery-sources";
 import {
   ImageryTimelineSchema,
+  PinnedWaybackSchema,
   WaybackImageSchema,
   type WaybackImage,
 } from "./imagery-wayback";
@@ -553,6 +555,14 @@ export const ipcRequest = {
   "imagery:timeline": ImageryViewRequestSchema.extend({
     /** Return the versions at once; capture dates may follow (pendingIds). */
     quick: z.boolean().optional(),
+    /**
+     * Every image of a site, at the detection zoom and one below (where
+     * Esri's satellite scenes end), by capture date (`waybackSiteHistory`).
+     */
+    site: z.boolean().optional(),
+  }),
+  "imagery:waybackImage": ImageryViewRequestSchema.extend({
+    version: PinnedWaybackSchema,
   }),
   "imagery:prefetch": z.object({
     lat: z.number().finite().min(-90).max(90),
@@ -749,6 +759,7 @@ export const ipcResponse = {
   "imagery:select": ImagerySelectionSchema,
   "imagery:testCustom": ImagerySourceTestSchema,
   "imagery:timeline": ImageryTimelineSchema,
+  "imagery:waybackImage": ImageryCandidateSchema.nullable(),
   "imagery:prefetch": z.null(),
   "dealerDirectory:status": DealerDirectoryStatusSchema.nullable(),
   "dealerDirectory:update": DealerDirectoryUpdateSchema.nullable(),

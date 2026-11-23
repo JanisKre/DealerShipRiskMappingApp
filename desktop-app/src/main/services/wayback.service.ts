@@ -9,14 +9,17 @@ import {
   lon2tile,
   type ImageryCandidate,
 } from "@shared/imagery-sources";
+import { DETECTION_ZOOM } from "@shared/constants";
 import {
   buildWaybackTilemapUrl,
+  mergeSiteTimelines,
   parseWaybackConfig,
   parseWaybackTilemap,
   WAYBACK_ATTRIBUTION,
   WAYBACK_CONFIG_URL,
   waybackMetadataLayerForZoom,
   type ImageryTimeline,
+  type PinnedWayback,
   type WaybackRelease,
 } from "@shared/imagery-wayback";
 import { cached, TTL } from "./cache.service";
@@ -265,4 +268,62 @@ export async function waybackTimeline(
     truncated,
     ...(pendingIds.length > 0 ? { pendingIds } : {}),
   };
+}
+
+/**
+ * Every image of a site for its image history and the counts over time: the
+ * timelines at the detection zoom and one below, merged (`mergeSiteTimelines`).
+ * Each image keeps the zoom it was found at, so it is counted at that zoom.
+ */
+export async function waybackSiteHistory(
+  lat: number,
+  lon: number,
+  metadataWithinMs?: number,
+): Promise<ImageryTimeline> {
+  const [fine, coarse] = await Promise.all([
+    waybackTimeline(
+      lat,
+      lon,
+      DETECTION_ZOOM,
+      WAYBACK_TIMELINE_LIMIT,
+      metadataWithinMs,
+    ),
+    waybackTimeline(
+      lat,
+      lon,
+      DETECTION_ZOOM - 1,
+      WAYBACK_TIMELINE_LIMIT,
+      metadataWithinMs,
+    ),
+  ]);
+  return mergeSiteTimelines(fine, coarse);
+}
+
+/**
+ * The image one version shows at a point and zoom, whether or not the
+ * timeline there lists it (the timeline is cut after a few versions, and a
+ * version picked in the image history may lie beyond it). The tilemap names
+ * the release that holds the tile; its metadata describes the image. Null
+ * when the version is unknown or has no imagery at that zoom.
+ */
+export async function waybackVersionImage(
+  version: PinnedWayback,
+  lat: number,
+  lon: number,
+  zoom: number,
+): Promise<ImageryCandidate | null> {
+  const releases = await getWaybackReleases();
+  const release = releases.find((r) => r.release === version.release);
+  if (!release) return null;
+  const z = Math.min(23, Math.max(0, Math.round(zoom)));
+  const map = await tilemapAt(
+    release.release,
+    z,
+    lat2tile(lat, z),
+    lon2tile(lon, z),
+  );
+  if (!map.hasTile) return null;
+  const holder = releases.find((r) => r.release === map.release) ?? release;
+  const meta = await waybackMetadata(holder, lat, lon, z);
+  return waybackCandidate(release, meta, z);
 }

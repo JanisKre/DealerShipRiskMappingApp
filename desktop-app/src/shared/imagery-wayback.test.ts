@@ -4,7 +4,9 @@ import type { ImageryCandidate } from "./imagery-sources";
 import {
   buildWaybackTilemapUrl,
   buildWaybackTileUrl,
+  byCaptureDate,
   countedWaybackVersion,
+  mergeSiteTimelines,
   ImageryTimelineSchema,
   isSameImage,
   parseWaybackConfig,
@@ -339,5 +341,78 @@ describe("imagery:timeline IPC", () => {
         truncated: false,
       }).success,
     ).toBe(true);
+  });
+});
+
+/** An archived image as Dresden showed it (November 2026). */
+function scene(
+  release: number,
+  publishedAt: string,
+  capturedAt: string | null,
+  resolutionM: number,
+  zoom: number,
+): ImageryCandidate {
+  return {
+    ...candidate(release, publishedAt),
+    id: `wayback:${release}:z${zoom}`,
+    capturedAt,
+    resolutionM,
+    zoom,
+  };
+}
+
+describe("byCaptureDate", () => {
+  it("orders by capture date, not by version, and an undated image by its version date", () => {
+    const ordered = byCaptureDate([
+      scene(10321, "2022-03-16", "2020-07-01", 0.2, 19),
+      scene(8000, "2020-03-23", "2017-01-15", 0.2, 19), // re-published aerial
+      scene(7000, "2020-01-08", "2019-04-07", 0.31, 19),
+      scene(5000, "2018-05-03", null, 0.5, 19),
+    ]);
+    expect(ordered.map((c) => c.capturedAt ?? c.wayback?.publishedAt)).toEqual([
+      "2020-07-01",
+      "2019-04-07",
+      "2018-05-03",
+      "2017-01-15",
+    ]);
+  });
+});
+
+describe("mergeSiteTimelines", () => {
+  // z20 still holds the 2020 city aerial; the satellite scenes end at z19.
+  const fine = {
+    zoom: 20,
+    truncated: false,
+    candidates: [
+      scene(10321, "2022-03-16", "2020-07-01", 0.2, 20),
+      scene(8000, "2019-12-12", "2017-01-15", 0.2, 20),
+    ],
+  };
+  const coarse = {
+    zoom: 19,
+    truncated: true,
+    candidates: [
+      scene(3692, "2026-09-24", "2026-03-18", 0.31, 19),
+      scene(2200, "2025-05-29", "2025-02-04", 0.46, 19),
+      scene(10321, "2022-03-16", "2020-07-01", 0.2, 19),
+      scene(9000, "2021-01-01", null, 0.2, 19), // metadata still pending
+    ],
+    pendingIds: ["wayback:9000:z19"],
+  };
+
+  it("adds the scenes only the coarser zoom has and keeps each image once, at the finer zoom", () => {
+    const merged = mergeSiteTimelines(fine, coarse);
+    expect(merged.candidates.map((c) => [c.capturedAt, c.zoom])).toEqual([
+      ["2026-03-18", 19],
+      ["2025-02-04", 19],
+      [null, 19],
+      ["2020-07-01", 20],
+      ["2017-01-15", 20],
+    ]);
+    expect(merged).toMatchObject({
+      zoom: 20,
+      truncated: true,
+      pendingIds: ["wayback:9000:z19"],
+    });
   });
 });

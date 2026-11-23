@@ -6,6 +6,7 @@ export {
   type EstimateReason,
   estimateReasons,
   hasEalBasis,
+  countedNoVehicles,
   ealCoverage,
   estimatedExposure,
   ealSortValue,

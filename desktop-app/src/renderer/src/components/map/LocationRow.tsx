@@ -5,7 +5,7 @@ import type { AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone } from "@shared/risk-math";
 import { Checkbox } from "@renderer/components/ui/checkbox";
 import { NoEalBadge } from "@renderer/components/dashboard/EstimateMark";
-import { hasEalBasis } from "@shared/estimates";
+import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import {
   Tooltip,
   TooltipContent,
@@ -120,7 +120,10 @@ export function LocationRow({
             ) : hasEalBasis(d) ? (
               t("map.locationsPanel.ealValue", { value: eur(d.risk.eal) })
             ) : (
-              <NoEalBadge className="px-1.5 py-0 text-[11px]" />
+              <NoEalBadge
+                className="px-1.5 py-0 text-[11px]"
+                zeroCounted={countedNoVehicles(d)}
+              />
             )}
           </div>
           <div className="mt-1 flex flex-wrap gap-1 empty:hidden">

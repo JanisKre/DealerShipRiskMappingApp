@@ -53,7 +53,7 @@ import {
   exposureSource,
   isAreaEstimatedDetection,
 } from "@shared/risk-math";
-import { hasEalBasis } from "@shared/estimates";
+import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import { NoEalBadge } from "./EstimateMark";
 import { DetectionImageryNote } from "./DetectionImageryNote";
 import { ImageryHistorySection } from "./ImageryHistorySection";
@@ -537,7 +537,10 @@ function DetailBody({
             label={t("dashboard.detailDialog.kpiHailEal")}
             value={
               d.risk && !ealBasis ? (
-                <NoEalBadge className="text-xs" />
+                <NoEalBadge
+                  className="text-xs"
+                  zeroCounted={countedNoVehicles(d)}
+                />
               ) : (
                 eur(d.risk?.eal)
               )

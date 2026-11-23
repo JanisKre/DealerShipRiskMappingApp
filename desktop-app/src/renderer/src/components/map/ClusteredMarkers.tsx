@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import L from "leaflet";
 import "leaflet.markercluster";
-import { hasEalBasis } from "@shared/estimates";
+import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import type { AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
 import { isHttpWebsiteUrl, websiteLabel } from "@shared/website";
@@ -93,7 +93,13 @@ function popupHtml(
       ? "—"
       : hasEalBasis(d)
         ? eur(d.risk.eal)
-        : escapeHtml(t("dashboard.noEal.badge"));
+        : escapeHtml(
+            t(
+              countedNoVehicles(d)
+                ? "dashboard.noEal.zero.badge"
+                : "dashboard.noEal.badge",
+            ),
+          );
   const vehicles = vehicleLabel(d, t);
   const zone = dealershipHailZone(d)?.zone;
   const color = zone != null ? hailZoneColor(zone) : "#6b7280";

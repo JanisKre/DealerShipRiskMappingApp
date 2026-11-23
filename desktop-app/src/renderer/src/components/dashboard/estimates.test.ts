@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership } from "@shared/types";
 import { AREA_ESTIMATE_DETECTOR } from "@shared/risk-math";
 import {
+  countedNoVehicles,
   ealCoverage,
   ealSortValue,
   estimateReasons,
@@ -155,5 +156,35 @@ describe("ealSortValue", () => {
       .sort((a, b) => ealSortValue(b) - ealSortValue(a))
       .map((d) => d.id);
     expect(order).toEqual(["c", "c0", "big", "small", "p"]);
+  });
+});
+
+describe("countedNoVehicles", () => {
+  const noBasis = {
+    eal: 0,
+    exposureEur: 0,
+    ealBreakdown: { hail: 0, total: 0, hailDetail: { vehicleSource: "none" } },
+  } as unknown as AnalyzedDealership["risk"];
+
+  it("is true where the detector counted 0 vehicles", () => {
+    expect(
+      countedNoVehicles(
+        site({
+          risk: noBasis,
+          detection: { vehicleCount: 0, confidence: 0, model: "yolo" },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false with vehicles, for an area estimate and before an analysis", () => {
+    expect(countedNoVehicles(site({}))).toBe(false);
+    expect(
+      countedNoVehicles(site({ risk: noBasis, detection: areaEstimate })),
+    ).toBe(false);
+    expect(countedNoVehicles(site({ risk: undefined }))).toBe(false);
+    expect(
+      countedNoVehicles(site({ risk: noBasis, detection: undefined })),
+    ).toBe(false);
   });
 });

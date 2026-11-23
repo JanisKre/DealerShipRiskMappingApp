@@ -6,7 +6,12 @@ import { notify } from "@renderer/lib/notify";
 import { Car, History, Loader2, MapPin } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { DETECTION_ZOOM } from "@shared/constants";
-import type { ImageryCandidate } from "@shared/imagery-sources";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  type ImageryCandidate,
+} from "@shared/imagery-sources";
+import type { VehicleTimelineCount } from "@shared/types";
+import { VEHICLE_TIMELINE_MAX_DATES } from "@shared/vehicle-timeline";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Skeleton } from "@renderer/components/ui/skeleton";
@@ -39,6 +44,59 @@ function isCountBasis(
 }
 
 /**
+ * One image's vehicle count in the history table: the number, with a mark
+ * when the count is not comparable (no roof mask, part of the image blank),
+ * or "–" with the reason the image was not counted.
+ */
+function VehicleCountCell({
+  count,
+  imageZoom,
+  notCounted,
+}: Readonly<{
+  count: VehicleTimelineCount | undefined;
+  /** The zoom the image is listed at (counted there when all went well). */
+  imageZoom: number;
+  notCounted: string;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  if (!count) {
+    return (
+      <span className="cursor-help text-muted-foreground" title={notCounted}>
+        –
+      </span>
+    );
+  }
+  const caveats = [
+    count.roofMask === false
+      ? t("dashboard.detailDialog.imageryHistory.caveat.noRoofMask")
+      : null,
+    count.zoom != null && count.zoom < Math.min(DETECTION_ZOOM, imageZoom)
+      ? t("dashboard.detailDialog.imageryHistory.caveat.coarserZoom", {
+          zoom: count.zoom,
+        })
+      : null,
+    count.tileCoverage != null && count.tileCoverage < 1
+      ? t("dashboard.detailDialog.imageryHistory.caveat.incomplete", {
+          share: Math.round(count.tileCoverage * 100),
+        })
+      : null,
+  ].filter((caveat): caveat is string => caveat != null);
+  return (
+    <span
+      className={caveats.length > 0 ? "cursor-help" : undefined}
+      title={caveats.join(" ") || undefined}
+    >
+      {num(count.vehicleCount)}
+      {caveats.length > 0 && (
+        <span className="ml-0.5 text-amber-600" aria-label={caveats.join(" ")}>
+          *
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * Dated versions of the Esri satellite image at a location (Esri World
  * Imagery Wayback), with a jump to the map showing that version.
  */
@@ -58,16 +116,32 @@ export function ImageryHistorySection({
     () => ({ lat: d.lat, lon: d.lon, zoom: DETECTION_ZOOM }),
     [d.lat, d.lon],
   );
-  // The versions first; their capture dates can take a while (Esri).
-  const { timeline, loading } = useImageryTimeline(point, true, true);
+  // The versions first; their capture dates can take a while (Esri). Every
+  // image of the site: the detection zoom and one below, where Esri's
+  // satellite scenes end (the map lists the same images).
+  const { timeline, loading } = useImageryTimeline(point, true, true, true);
   const waiting = new Set(timeline?.pendingIds);
   const basis = d.detection?.imagery?.chosen;
   const countVehicleTimeline = useAppStore((s) => s.countVehicleTimeline);
   const [counting, setCounting] = useState(false);
   const vehicleTimeline = d.detection?.timeline;
   const countByCandidate = new Map(
-    (vehicleTimeline?.counts ?? []).map((c) => [c.candidateId, c.vehicleCount]),
+    (vehicleTimeline?.counts ?? []).map((c) => [c.candidateId, c]),
   );
+  // Why an image has no count: the run counts the newest few images sharp
+  // enough for the detector.
+  const counted = vehicleTimeline != null;
+  const notCountedReason = (c: ImageryCandidate): string => {
+    if (!c.capturedAt)
+      return t("dashboard.detailDialog.imageryHistory.notCounted.undated");
+    if (c.resolutionM == null || c.resolutionM > DETECTION_MAX_RESOLUTION_M)
+      return t("dashboard.detailDialog.imageryHistory.notCounted.coarse", {
+        limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(i18n.language),
+      });
+    return t("dashboard.detailDialog.imageryHistory.notCounted.older", {
+      max: VEHICLE_TIMELINE_MAX_DATES,
+    });
+  };
   // The area heuristic used without a model cannot tell images apart.
   const canCount =
     d.detection != null && d.detection.model !== "stub-area-heuristic";
@@ -87,7 +161,7 @@ export function ImageryHistorySection({
 
   function showOnMap(c: ImageryCandidate): void {
     if (!c.wayback) return;
-    setPinnedWayback(c.wayback);
+    setPinnedWayback(c.wayback, d.id);
     setBasemap("satellite");
     select(d.id);
     onClose();
@@ -175,8 +249,12 @@ export function ImageryHistorySection({
                       : "–"}
                   </TableCell>
                   {vehicleTimeline && (
-                    <TableCell className="text-right font-mono">
-                      {countByCandidate.get(c.id) ?? "–"}
+                    <TableCell className="whitespace-nowrap text-right font-mono">
+                      <VehicleCountCell
+                        count={countByCandidate.get(c.id)}
+                        imageZoom={c.zoom}
+                        notCounted={counted ? notCountedReason(c) : ""}
+                      />
                     </TableCell>
                   )}
                   <TableCell>
@@ -228,9 +306,18 @@ export function ImageryHistorySection({
               </span>
             )}
           </div>
+          {vehicleTimeline && (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              {t("dashboard.detailDialog.imageryHistory.countsHint", {
+                max: VEHICLE_TIMELINE_MAX_DATES,
+                limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(i18n.language),
+              })}
+            </p>
+          )}
           <p className="text-[11px] leading-snug text-muted-foreground">
             {t("dashboard.detailDialog.imageryHistory.hint", {
               zoom: timeline.zoom,
+              coarser: timeline.zoom - 1,
             })}
             {timeline.truncated &&
               ` ${t("dashboard.detailDialog.imageryHistory.truncated")}`}

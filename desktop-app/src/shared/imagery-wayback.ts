@@ -268,3 +268,55 @@ export function waybackCandidateForVersion(
     ) ?? null
   );
 }
+
+/** When an image was taken, or at the latest (version date) when unknown. */
+function captureKey(c: ImageryCandidate): string {
+  return c.capturedAt ?? c.wayback?.publishedAt ?? "";
+}
+
+/**
+ * Images newest capture first. Esri lists versions by publication, and a
+ * later version can re-publish an older orthophoto (in Dresden a 2017
+ * aerial came out after a 2019 satellite scene). An undated image sorts by
+ * its version date, the latest it can have been taken.
+ */
+export function byCaptureDate(
+  candidates: readonly ImageryCandidate[],
+): ImageryCandidate[] {
+  return [...candidates].sort(
+    (a, b) =>
+      captureKey(b).localeCompare(captureKey(a)) ||
+      (b.wayback?.publishedAt ?? "").localeCompare(
+        a.wayback?.publishedAt ?? "",
+      ),
+  );
+}
+
+/**
+ * Every image of a site from two timelines: at the detection zoom and one
+ * below. Where Esri serves an orthophoto at z20, its satellite scenes end at
+ * z19 (Dresden: the 2020 city aerial at z20, the 2023–2026 scenes only at
+ * z19), so the finer timeline alone misses the newest images. The same image
+ * found at both zooms is kept once, at the finer zoom; the result is ordered
+ * by capture date.
+ */
+export function mergeSiteTimelines(
+  fine: ImageryTimeline,
+  coarse: ImageryTimeline,
+): ImageryTimeline {
+  const kept = [...fine.candidates];
+  for (const c of coarse.candidates) {
+    if (!kept.some((k) => k.id === c.id || isSameImage(k, c))) kept.push(c);
+  }
+  const keptIds = new Set(kept.map((c) => c.id));
+  const pendingIds = [
+    ...(fine.pendingIds ?? []),
+    ...(coarse.pendingIds ?? []),
+  ].filter((id) => keptIds.has(id));
+  return {
+    candidates: byCaptureDate(kept),
+    zoom: fine.zoom,
+    truncated: fine.truncated || coarse.truncated,
+    ...(pendingIds.length > 0 ? { pendingIds } : {}),
+  };
+}

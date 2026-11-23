@@ -1767,7 +1767,7 @@ describe("counting on the image the map shows", () => {
       .getState()
       .countVehiclesOnImage("one", version);
 
-    expect(result).toEqual({ from: 12, to: 31 });
+    expect(result).toMatchObject({ from: 12, to: 31, roofRemoved: null });
     expect(api.detectVehicles).toHaveBeenLastCalledWith(
       51,
       7,
@@ -1785,6 +1785,88 @@ describe("counting on the image the map shows", () => {
     });
     expect(state.dealerships[0].risk).toEqual({ overallScore: 30 });
     expect(state.detectionUpdateIds).toEqual([]);
+  });
+
+  it("reports the hail EAL change and the roof mask, and undoes the count", async () => {
+    const before = {
+      vehicleCount: 6,
+      confidence: 0.6,
+      model: "test",
+    };
+    const oldRisk = {
+      overallScore: 20,
+      eal: 125,
+      ealBreakdown: { hailDetail: { vehicleSource: "detected" } },
+    };
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...firstInput,
+          boundary,
+          detection: before,
+          risk: oldRisk,
+        } as unknown as AnalyzedDealership,
+      ],
+    });
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 0,
+      confidence: 0,
+      model: "test",
+      imagery: pinnedImagery,
+      roofMask: { sources: "ALKIS buildings HE", removed: 38 },
+    });
+    // No vehicles, no EAL basis.
+    api.scoreRisk.mockResolvedValue({
+      overallScore: 10,
+      eal: 0,
+      ealBreakdown: { hailDetail: { vehicleSource: "none" } },
+    });
+    api.saveSession.mockResolvedValue(undefined);
+
+    const result = await useAppStore
+      .getState()
+      .countVehiclesOnImage("one", version);
+
+    expect(result).toMatchObject({
+      from: 6,
+      to: 0,
+      ealBefore: 125,
+      ealAfter: null,
+      roofRemoved: 38,
+    });
+    expect(useAppStore.getState().dealerships[0].detection?.vehicleCount).toBe(
+      0,
+    );
+
+    const undone = await useAppStore
+      .getState()
+      .restoreVehicleCount("one", result!.previous);
+
+    expect(undone).toBe(true);
+    const restored = useAppStore.getState().dealerships[0];
+    expect(restored.detection).toEqual(before);
+    expect(restored.risk).toEqual(oldRisk);
+  });
+
+  it("does not undo a count once the boundary changed", async () => {
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...firstInput,
+          boundary: { ...boundary!, areaSqm: 9_000 },
+          detection: { vehicleCount: 3, confidence: 0.5, model: "test" },
+        } as AnalyzedDealership,
+      ],
+    });
+    const undone = await useAppStore.getState().restoreVehicleCount("one", {
+      detection: { vehicleCount: 6, confidence: 0.6, model: "test" },
+      risk: undefined,
+      boundary,
+    });
+    expect(undone).toBe(false);
+    expect(useAppStore.getState().dealerships[0].detection?.vehicleCount).toBe(
+      3,
+    );
   });
 
   it("recounts a boundary edit on the version the count was moved to", async () => {

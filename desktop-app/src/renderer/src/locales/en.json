@@ -915,7 +915,7 @@
         "countBasis": "Count basis",
         "showOnMap": "Map",
         "empty": "No archived Esri imagery versions are available for this location.",
-        "hint": "Only image versions in which the image changed here (zoom {{zoom}}). State orthophotos are not included.",
+        "hint": "Only image versions in which the image changed here (zoom {{zoom}} and {{coarser}}). State orthophotos are not included.",
         "truncated": "Older image versions are hidden.",
         "vehicles": "Vehicles",
         "countButton": "Count vehicles across image versions",
@@ -923,7 +923,18 @@
         "countFailed": "Counting across image versions failed",
         "countNeedsModel": "Requires vehicle detection (detection model).",
         "countSummary_one": "{{count}} image counted: median {{median}}, range {{min}}–{{max}} vehicles. Evidence only – the exposure uses the current count.",
-        "countSummary_other": "{{count}} images counted: median {{median}}, range {{min}}–{{max}} vehicles. Evidence only – the exposure uses the current count."
+        "countSummary_other": "{{count}} images counted: median {{median}}, range {{min}}–{{max}} vehicles. Evidence only – the exposure uses the current count.",
+        "countsHint": "The {{max}} newest images of at most {{limit}} m are counted; for “–” the tooltip gives the reason. The numbers come from a run of their own and may differ slightly from the stored count.",
+        "notCounted": {
+          "undated": "Not counted: capture date unknown.",
+          "coarse": "Not counted: coarser than {{limit}} m.",
+          "older": "Not counted: only the {{max}} newest suitable images are counted."
+        },
+        "caveat": {
+          "noRoofMask": "Counted without the roof mask (building data unavailable); detections on roofs are included.",
+          "incomplete": "Only {{share}} % of the image loaded; parts of the lot were blank.",
+          "coarserZoom": "Image loaded only at zoom {{zoom}} (too many tiles failed); the number is not comparable with the others."
+        }
       },
       "businessExisting": "Existing business",
       "businessNew": "New business",
@@ -1047,8 +1058,8 @@
       "kpiExposureDeclared": "declared value from the import",
       "previewCurrent": "Current boundary",
       "previewCompared": "Suggestion compared",
-      "previewVehicles_one": "{{count}} counted vehicle",
-      "previewVehicles_other": "{{count}} counted vehicles",
+      "previewVehicles_one": "{{formatted}} counted vehicle",
+      "previewVehicles_other": "{{formatted}} counted vehicles",
       "boundaryHigherConfidenceNote": "The pick follows the order of the sources (parcels at the address point with vehicles first), not the highest percentage. The confidence rates each suggestion on its own – point at a suggestion to compare it on the aerial image above."
     },
     "hailEal": "Hail EAL",
@@ -1291,7 +1302,11 @@
     },
     "noEal": {
       "badge": "no vehicle count",
-      "tooltip": "Without a vehicle count there is no hail EAL (not €0). Set up vehicle detection or enter the vehicle count under “Site & vehicles” for this location."
+      "tooltip": "Without a vehicle count there is no hail EAL (not €0). Set up vehicle detection or enter the vehicle count under “Site & vehicles” for this location.",
+      "zero": {
+        "badge": "0 vehicles",
+        "tooltip": "No vehicles were counted on the aerial image; without vehicles there is no hail EAL. Check the image (Layers → Image version) or enter the vehicle count under “Site & vehicles”."
+      }
     },
     "estimatedShare": "{{share}}% estimated",
     "completeness": {
@@ -1494,7 +1509,7 @@
       "countOnImageHint": "Counts the selected site's vehicles again on the image shown and replaces the stored count; the risk is recalculated.",
       "countOnImageDone": "Counted on this image: {{to}} vehicles (before {{from}})",
       "countOnImageCoarse": "The image is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
-      "countOnImageManualKept": "Your manual count ({{count}}) still applies.",
+      "countOnImageManualKept": "Your manual count ({{formatted}}) still applies.",
       "countOnImageFailed": "Counting on this image failed",
       "imageryVersionShown": "Shown:",
       "boundariesLayerOffHint": "Turn on the “Lot boundaries” layer to edit boundaries.",
@@ -1502,7 +1517,25 @@
       "detectionLayerOffHint": "Turn on the “Vehicles” layer to review vehicles.",
       "editSectionTitle": "Edit",
       "nearbyInsuredLayerHint": "Insured locations around the selected location",
-      "accumulationClustersLayerHint": "Locations close enough for one storm to hit them all"
+      "accumulationClustersLayerHint": "Locations close enough for one storm to hit them all",
+      "imageryVersionAutoCounted": "Automatic (vehicle count image)",
+      "imageryVersionStale": "The list still belongs to the previous map centre; looking up the versions here …",
+      "dotsOffImage": "The vehicle dots are faint: they were counted on another image ({{image}}) and need not sit on vehicles here.",
+      "countOnImageEal": "Hail EAL: {{from}} → {{to}}.",
+      "countOnImageNoEal": "none",
+      "countOnImageRoofs_one": "{{formatted}} detection lay on a building roof (today's buildings) and was removed; on an older image it may have been a vehicle.",
+      "countOnImageRoofs_other": "{{formatted}} detections lay on building roofs (today's buildings) and were removed; on an older image they may have been vehicles.",
+      "countOnImageUndo": "Undo",
+      "countOnImageUndone": "Previous count restored",
+      "countOnImageUndoStale": "Not undone: the boundary has since been changed and recounted.",
+      "countOnImageConfirmTitle": "Count on this image?",
+      "countOnImageConfirmIntro": "The count on {{image}} replaces the stored one and changes the hail EAL. This image is less suited for it:",
+      "countOnImageConcern": {
+        "older": "It is older than the image of the current count ({{counted}}); the stock back then says little about today.",
+        "coarse": "It is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
+        "undated": "Its capture date is unknown."
+      },
+      "countOnImageConfirmUndo": "After counting, “Undo” in the message restores the previous count."
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",

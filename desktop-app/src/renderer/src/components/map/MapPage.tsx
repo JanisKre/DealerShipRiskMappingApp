@@ -1,6 +1,12 @@
 import { useDismissedHint } from "@renderer/lib/dismissedHints";
 import { cn } from "@renderer/lib/utils";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import { MapContainer, TileLayer } from "./leaflet-react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
@@ -270,6 +276,19 @@ export function MapPage(): React.JSX.Element {
     selected: selectedDealership,
   });
   const detectionReview = useDetectionEditing(withCoords, selectedId);
+  // A version picked for one site would show an unrelated, often much older
+  // image at the next: selecting another site returns to the automatic image.
+  const releasePinForSite = useMapStore((s) => s.releasePinForSite);
+  useEffect(() => {
+    if (selectedId) releasePinForSite(selectedId);
+  }, [selectedId, releasePinForSite]);
+  const offImage = imagery.offImageDetections;
+  const isOffImage = useCallback(
+    (id: string): boolean =>
+      offImage != null &&
+      (offImage.all ? id !== offImage.except : id === offImage.only),
+    [offImage],
+  );
 
   /**
    * Edits the boundaries; from the review notice the map first fits the
@@ -517,6 +536,7 @@ export function MapPage(): React.JSX.Element {
                 : null
             }
             onDraftChange={detectionReview.setDraft}
+            isOffImage={isOffImage}
           />
         )}
 
@@ -624,6 +644,10 @@ export function MapPage(): React.JSX.Element {
             onCancelDetectionEdits={detectionReview.cancel}
             imageryTimeline={imagery.timeline}
             imageryTimelineLoading={imagery.timelineLoading}
+            imageryTimelineStale={imagery.timelineStale}
+            pinnedImage={imagery.pinnedImage}
+            shownImagery={imagery.shownImagery}
+            selectedOffImage={imagery.selectedOffImage}
             imageryTimelineAvailable={imagery.timelineAvailable}
             countedImagery={imagery.countedCandidate}
             autoImagery={imagery.autoImagery}

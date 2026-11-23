@@ -1,4 +1,4 @@
-import { isoDate } from "@renderer/lib/format";
+import { eur, isoDate } from "@renderer/lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -28,13 +28,26 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import {
-  waybackCandidateForVersion,
+  byCaptureDate,
+  isSameImage,
   type ImageryTimeline,
 } from "@shared/imagery-wayback";
-import { imageryCandidateSummary } from "@renderer/lib/imageryFormat";
+import {
+  imageryCandidateSummary,
+  imageryFullSummary,
+} from "@renderer/lib/imageryFormat";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/components/ui/dialog";
 import {
   DETECTION_MAX_RESOLUTION_M,
   type ImageryCandidate,
+  type ImagerySelection,
 } from "@shared/imagery-sources";
 import {
   BASEMAPS,
@@ -45,6 +58,7 @@ import {
 } from "@renderer/store/mapStore";
 import { HailSimSection } from "./HailSimSection";
 import type { RecountImage } from "./useMapImagery";
+import { recountConcerns } from "./recountConcerns";
 import { notify } from "@renderer/lib/notify";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
@@ -175,6 +189,14 @@ export interface LayerPanelProps {
   /** Wayback versions at the map centre; null below the selection zoom. */
   imageryTimeline: ImageryTimeline | null;
   imageryTimelineLoading: boolean;
+  /** The listed versions still describe another place. */
+  imageryTimelineStale?: boolean;
+  /** What the pinned version shows at the map centre, once known. */
+  pinnedImage?: ImageryCandidate | null;
+  /** The image the map shows (for the basemap badge). */
+  shownImagery?: ImagerySelection | null;
+  /** Counted image of the selected site while its dots lie on another image. */
+  selectedOffImage?: ImageryCandidate | null;
   /** False when the basemap is not satellite or a custom WMS replaces Esri. */
   imageryTimelineAvailable: boolean;
   /** Counted image of the selected site (null when none or out of view). */
@@ -220,42 +242,69 @@ function ImageryOption({
  * The control is never disabled and never swapped for a placeholder: the
  * archive list depends on the map centre and zoom and is looked up after
  * every pan, but "Automatic" is always a valid choice. While the archive is
- * looked up, the previous list stays and a spinner says so.
+ * looked up, the previous list stays; when it belongs to another place it
+ * is shown as such and cannot be picked from.
  */
 function ImageryVersionSelect({
   timeline,
   loading,
+  stale,
   countedImagery,
   autoImagery,
+  pinnedImage,
   recountImage,
+  selectedId,
+  selectedOffImage,
 }: Readonly<{
   timeline: ImageryTimeline | null;
   loading: boolean;
+  /** The listed versions describe another place (a new list is on its way). */
+  stale: boolean;
   /** Image a selected site's vehicles were counted on, when it can be drawn. */
   countedImagery: ImageryCandidate | null;
   /** What "Automatic" resolves to at the map centre (null while it is looked up). */
   autoImagery: ImageryCandidate | null;
+  /** What the pinned version shows at the map centre, once known. */
+  pinnedImage: ImageryCandidate | null;
   recountImage?: RecountImage | null;
+  selectedId: string | null;
+  /** Counted image of the selected site while its dots lie on another image. */
+  selectedOffImage: ImageryCandidate | null;
 }>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const pinned = useMapStore((s) => s.pinnedWayback);
   const setPinned = useMapStore((s) => s.setPinnedWayback);
   const useCountedImage = useMapStore((s) => s.useCountedImage);
   const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
+  const detectionsShown = useMapStore((s) => s.layers.detections);
   // The list always shows what the map really draws: a pinned version, else
   // the counted image of the selected site, else the automatic choice.
   const countedActive = countedImagery != null && useCountedImage;
   const summary = (c: ImageryCandidate): string =>
-    `${imageryCandidateSummary(c, t, i18n.language)} · ${c.label}`;
-  const candidates = (timeline?.candidates ?? []).filter((c) => c.wayback);
-  const pinnedCandidate = pinned
-    ? waybackCandidateForVersion(candidates, pinned)
-    : null;
+    imageryFullSummary(c, t, i18n.language);
+  const published = (c: ImageryCandidate): string =>
+    t("map.layerPanel.imageryVersionPublished", {
+      date: isoDate(c.wayback!.publishedAt),
+    });
+  // Newest capture first: Esri's version order puts a re-published 2017
+  // aerial before a 2019 satellite scene.
+  const candidates = byCaptureDate(
+    (timeline?.candidates ?? []).filter((c) => c.wayback),
+  );
+  const pinnedListed = pinned
+    ? candidates.find((c) => c.wayback?.release === pinned.release)
+    : undefined;
   const value = pinned
-    ? String(pinnedCandidate?.wayback?.release ?? pinned.release)
+    ? String(pinned.release)
     : countedActive
       ? COUNTED_IMAGERY
       : AUTO_IMAGERY;
+  // Counted and automatic image are often the same (a state orthophoto):
+  // one entry then, not two that read alike.
+  const countedIsAuto =
+    countedImagery != null &&
+    autoImagery != null &&
+    isSameImage(countedImagery, autoImagery);
 
   const autoDetail = autoImagery
     ? summary(autoImagery)
@@ -263,26 +312,33 @@ function ImageryVersionSelect({
   const current: { title: string; detail: string } = pinned
     ? {
         title: t("map.layerPanel.imageryVersionArchiveTitle"),
-        detail: pinnedCandidate
-          ? imageryCandidateSummary(pinnedCandidate, t, i18n.language)
-          : t("map.layerPanel.imageryVersionPublished", {
-              date: isoDate(pinned.publishedAt),
-            }),
+        detail: pinnedImage
+          ? imageryCandidateSummary(pinnedImage, t, i18n.language)
+          : t("map.layerPanel.imageryVersionResolving"),
       }
     : countedActive
       ? {
-          title: t("map.layerPanel.imageryVersionCountedTitle"),
+          title: countedIsAuto
+            ? t("map.layerPanel.imageryVersionAutoCounted")
+            : t("map.layerPanel.imageryVersionCountedTitle"),
           detail: summary(countedImagery),
         }
-      : { title: t("map.layerPanel.imageryVersionAuto"), detail: autoDetail };
+      : {
+          title: countedIsAuto
+            ? t("map.layerPanel.imageryVersionAutoCounted")
+            : t("map.layerPanel.imageryVersionAuto"),
+          detail: autoDetail,
+        };
 
-  const archiveStatus = !timeline
-    ? loading
-      ? t("map.layerPanel.imageryVersionLoading")
-      : t("map.layerPanel.imageryVersionZoomHint")
-    : candidates.length === 0
-      ? t("map.layerPanel.imageryVersionNone")
-      : t("map.layerPanel.imageryVersionHint", { count: candidates.length });
+  const archiveStatus = stale
+    ? t("map.layerPanel.imageryVersionStale")
+    : !timeline
+      ? loading
+        ? t("map.layerPanel.imageryVersionLoading")
+        : t("map.layerPanel.imageryVersionZoomHint")
+      : candidates.length === 0
+        ? t("map.layerPanel.imageryVersionNone")
+        : t("map.layerPanel.imageryVersionHint", { count: candidates.length });
 
   return (
     <div className="space-y-1.5">
@@ -322,7 +378,7 @@ function ImageryVersionSelect({
             return;
           }
           const c = candidates.find((x) => String(x.wayback?.release) === v);
-          if (c?.wayback) setPinned(c.wayback);
+          if (c?.wayback) setPinned(c.wayback, selectedId);
         }}
       >
         <SelectTrigger
@@ -334,7 +390,7 @@ function ImageryVersionSelect({
         </SelectTrigger>
         <SelectContent className="max-w-[min(24rem,90vw)] text-xs">
           <SelectGroup>
-            {countedImagery && (
+            {countedImagery && !countedIsAuto && (
               <SelectItem value={COUNTED_IMAGERY} className="text-xs">
                 <ImageryOption
                   title={t("map.layerPanel.imageryVersionCountedTitle")}
@@ -342,9 +398,19 @@ function ImageryVersionSelect({
                 />
               </SelectItem>
             )}
-            <SelectItem value={AUTO_IMAGERY} className="text-xs">
+            <SelectItem
+              // The one entry for both stands for what the map shows now.
+              value={
+                countedIsAuto && countedActive ? COUNTED_IMAGERY : AUTO_IMAGERY
+              }
+              className="text-xs"
+            >
               <ImageryOption
-                title={t("map.layerPanel.imageryVersionAuto")}
+                title={
+                  countedIsAuto
+                    ? t("map.layerPanel.imageryVersionAutoCounted")
+                    : t("map.layerPanel.imageryVersionAuto")
+                }
                 detail={autoDetail}
               />
             </SelectItem>
@@ -353,10 +419,16 @@ function ImageryVersionSelect({
             <SelectLabel>
               {t("map.layerPanel.imageryVersionArchiveGroup")}
             </SelectLabel>
-            {pinned && !pinnedCandidate && (
+            {pinned && !pinnedListed && (
+              // Picked in the image history, or beyond the list cut-off.
               <SelectItem value={String(pinned.release)} className="text-xs">
                 <ImageryOption
-                  title={t("map.layerPanel.imageryVersionPublished", {
+                  title={
+                    pinnedImage
+                      ? imageryCandidateSummary(pinnedImage, t, i18n.language)
+                      : t("map.layerPanel.imageryVersionResolving")
+                  }
+                  detail={t("map.layerPanel.imageryVersionPublished", {
                     date: isoDate(pinned.publishedAt),
                   })}
                 />
@@ -367,16 +439,15 @@ function ImageryVersionSelect({
                 key={c.id}
                 value={String(c.wayback!.release)}
                 className="text-xs"
+                disabled={stale}
               >
                 <ImageryOption
                   title={imageryCandidateSummary(c, t, i18n.language)}
-                  detail={t("map.layerPanel.imageryVersionPublished", {
-                    date: isoDate(c.wayback!.publishedAt),
-                  })}
+                  detail={published(c)}
                 />
               </SelectItem>
             ))}
-            {candidates.length === 0 && (
+            {(candidates.length === 0 || stale) && (
               <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
                 {archiveStatus}
               </p>
@@ -389,13 +460,20 @@ function ImageryVersionSelect({
           <dt className="shrink-0 text-muted-foreground">
             {t("map.layerPanel.imageryVersionShown")}
           </dt>
-          <dd className="min-w-0 truncate" title={current.detail}>
+          <dd className="min-w-0" title={current.detail}>
             {current.detail}
           </dd>
         </dl>
         <p className="text-[11px] leading-snug text-muted-foreground">
           {archiveStatus}
         </p>
+        {detectionsShown && selectedOffImage && (
+          <p className="text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+            {t("map.layerPanel.dotsOffImage", {
+              image: summary(selectedOffImage),
+            })}
+          </p>
+        )}
       </div>
       {recountImage && <CountOnShownImage target={recountImage} />}
     </div>
@@ -405,13 +483,15 @@ function ImageryVersionSelect({
 /**
  * Counts the selected site's vehicles on the image the map shows (an
  * archived version or the automatic choice) and stores that count in place
- * of the old one, so the dots sit on the cars of the image in view.
+ * of the old one, so the dots sit on the cars of the image in view. An
+ * older, coarser or undated image is confirmed first; the toast can undo.
  */
 function CountOnShownImage({
   target,
 }: Readonly<{ target: RecountImage }>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const countOnImage = useAppStore((s) => s.countVehiclesOnImage);
+  const restoreCount = useAppStore((s) => s.restoreVehicleCount);
   const running = useAppStore((s) =>
     s.detectionUpdateIds.includes(target.siteId),
   );
@@ -423,16 +503,28 @@ function CountOnShownImage({
   const detectionsShown = useMapStore((s) => s.layers.detections);
   const toggleLayer = useMapStore((s) => s.toggleLayer);
   const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
+  const [confirming, setConfirming] = useState(false);
+  const concerns = recountConcerns(target.candidate, target.counted);
+  const n = (value: number): string => value.toLocaleString(i18n.language);
+  const euro = (value: number | null): string =>
+    value == null ? t("map.layerPanel.countOnImageNoEal") : eur(value);
 
   async function count(): Promise<void> {
+    setConfirming(false);
     try {
       const result = await countOnImage(target.siteId, target.wayback);
       if (!result) return;
       // The new count belongs to the image in view: show its vehicles there.
       if (!detectionsShown) toggleLayer("detections");
       setUseCountedImage(true);
-      const resolutionM = target.candidate?.resolutionM;
+      const resolutionM = target.candidate.resolutionM;
       const notes = [
+        result.ealBefore !== result.ealAfter
+          ? t("map.layerPanel.countOnImageEal", {
+              from: euro(result.ealBefore),
+              to: euro(result.ealAfter),
+            })
+          : null,
         // The detector is trained on 0.10–0.20 m orthophotos.
         resolutionM != null && resolutionM > DETECTION_MAX_RESOLUTION_M
           ? t("map.layerPanel.countOnImageCoarse", {
@@ -440,13 +532,38 @@ function CountOnShownImage({
               limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(i18n.language),
             })
           : null,
+        result.roofRemoved
+          ? t("map.layerPanel.countOnImageRoofs", {
+              count: result.roofRemoved,
+              formatted: n(result.roofRemoved),
+            })
+          : null,
         manualCount != null
-          ? t("map.layerPanel.countOnImageManualKept", { count: manualCount })
+          ? t("map.layerPanel.countOnImageManualKept", {
+              count: manualCount,
+              formatted: n(manualCount),
+            })
           : null,
       ].filter(Boolean);
-      notify.success(t("map.layerPanel.countOnImageDone", result), {
-        description: notes.length > 0 ? notes.join(" ") : undefined,
-      });
+      notify.success(
+        t("map.layerPanel.countOnImageDone", {
+          from: n(result.from),
+          to: n(result.to),
+        }),
+        {
+          description: notes.length > 0 ? notes.join(" ") : undefined,
+          action: {
+            label: t("map.layerPanel.countOnImageUndo"),
+            onClick: () => {
+              void restoreCount(target.siteId, result.previous).then((done) =>
+                done
+                  ? notify.success(t("map.layerPanel.countOnImageUndone"))
+                  : notify.info(t("map.layerPanel.countOnImageUndoStale")),
+              );
+            },
+          },
+        },
+      );
     } catch (error) {
       notify.error(t("map.layerPanel.countOnImageFailed"), { cause: error });
     }
@@ -459,7 +576,9 @@ function CountOnShownImage({
         size="sm"
         className={PANEL_ACTION_CLASS}
         disabled={target.modelMissing || running}
-        onClick={() => void count()}
+        onClick={() =>
+          concerns.length > 0 ? setConfirming(true) : void count()
+        }
       >
         {running ? (
           <Loader2 className="size-3 animate-spin" />
@@ -475,6 +594,53 @@ function CountOnShownImage({
           ? t("dashboard.detailDialog.imageryHistory.countNeedsModel")
           : t("map.layerPanel.countOnImageHint")}
       </p>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("map.layerPanel.countOnImageConfirmTitle")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("map.layerPanel.countOnImageConfirmIntro", {
+                image: imageryCandidateSummary(
+                  target.candidate,
+                  t,
+                  i18n.language,
+                ),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {concerns.map((concern) => (
+              <li key={concern}>
+                {t(`map.layerPanel.countOnImageConcern.${concern}`, {
+                  counted: target.counted
+                    ? imageryFullSummary(target.counted, t, i18n.language)
+                    : "",
+                  resolution: target.candidate.resolutionM?.toLocaleString(
+                    i18n.language,
+                  ),
+                  limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(
+                    i18n.language,
+                  ),
+                })}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted-foreground">
+            {t("map.layerPanel.countOnImageConfirmUndo")}
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={() => void count()}>
+              <Car className="size-4" />
+              {t("map.layerPanel.countOnImageButton")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -489,6 +655,10 @@ export function LayerPanel({
   onCancelDetectionEdits,
   imageryTimeline,
   imageryTimelineLoading,
+  imageryTimelineStale = false,
+  pinnedImage = null,
+  shownImagery = null,
+  selectedOffImage = null,
   imageryTimelineAvailable,
   countedImagery,
   autoImagery,
@@ -542,19 +712,24 @@ export function LayerPanel({
   useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const bmLabels = basemapLabels(t);
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
-  // The year the pinned image was taken, not when Esri published the
-  // version (a 2022 version can show a 2020 orthophoto).
-  const pinnedCandidate =
-    pinnedWayback && imageryTimeline
-      ? waybackCandidateForVersion(imageryTimeline.candidates, pinnedWayback)
-      : null;
-  const pinnedYear = pinnedCandidate?.capturedAt?.slice(0, 4);
+  // The year the shown image was taken (for a pinned version, not when Esri
+  // published it: a 2022 version can show a 2020 orthophoto), so the closed
+  // section already says which image is on the map.
+  const shownYear =
+    basemap === "satellite" && imageryTimelineAvailable
+      ? (pinnedWayback
+          ? pinnedImage?.capturedAt
+          : shownImagery?.chosen.capturedAt
+        )?.slice(0, 4)
+      : undefined;
   const basemapBadge =
     basemap === "satellite" && pinnedWayback && imageryTimelineAvailable
-      ? pinnedYear
-        ? `${bmLabels[basemap]} · ${pinnedYear}`
+      ? shownYear
+        ? `${bmLabels[basemap]} · ${shownYear}`
         : `${bmLabels[basemap]} · ${t("map.layerPanel.imageryVersionPinnedBadge")}`
-      : bmLabels[basemap];
+      : shownYear
+        ? `${bmLabels[basemap]} · ${shownYear}`
+        : bmLabels[basemap];
 
   return (
     <div
@@ -627,9 +802,13 @@ export function LayerPanel({
                   <ImageryVersionSelect
                     timeline={imageryTimeline}
                     loading={imageryTimelineLoading}
+                    stale={imageryTimelineStale}
                     countedImagery={countedImagery}
                     autoImagery={autoImagery}
+                    pinnedImage={pinnedImage}
                     recountImage={recountImage}
+                    selectedId={selectedId}
+                    selectedOffImage={selectedOffImage}
                   />
                 )}
               </div>

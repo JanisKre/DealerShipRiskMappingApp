@@ -13,6 +13,7 @@ import {
   satelliteSensorName,
 } from "@shared/imagery-metadata";
 import type { ImagerySelection } from "@shared/imagery-sources";
+import { imageryDisplayName } from "@renderer/lib/imageryFormat";
 import {
   CONFIDENCE_BANDS,
   DETECTION_COLORS,
@@ -269,7 +270,7 @@ function ImageryDetails({
           )}
         </MetaRow>
         <MetaRow label={t("map.legend.imagerySourceLabel")}>
-          {chosen.label}
+          {imageryDisplayName(chosen, t, i18n.language)}
         </MetaRow>
       </dl>
       {selection.fallbackFrom && (
