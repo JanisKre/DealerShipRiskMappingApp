@@ -23,8 +23,11 @@ afterEach(() => {
 
 describe("redactSecrets", () => {
   it("masks provider keys, tokens and authorization headers", () => {
+    // Fake keys are assembled at runtime so secret scanners (GitHub, the
+    // gitleaks pre-commit hook) do not flag them as leaked credentials.
+    const projectKey = ["sk", "proj", "12345678"].join("-");
     const line = redactSecrets(
-      'key sk-ant-api03-abcdefghijkl, hf_ABCDEFGHIJKLMN, Authorization: Bearer eyJhbGciOi.payload x-api-key="sk-proj-12345678"',
+      `key sk-ant-api03-abcdefghijkl, hf_ABCDEFGHIJKLMN, Authorization: Bearer eyJhbGciOi.payload x-api-key="${projectKey}"`,
     );
     expect(line).not.toMatch(/abcdefghijkl|ABCDEFGHIJKLMN|eyJhbGciOi|12345678/);
     expect(line).toContain("[redacted");
@@ -40,7 +43,7 @@ describe("redactSecrets", () => {
   });
 
   it("masks Google and GitHub keys, also in a query string", () => {
-    const google = "AIzaSyA1b2C3d4E5f6G7h8I9j0KlMnOpQrStUvW";
+    const google = ["AIza", "SyA1b2C3d4E5f6G7h8I9j0KlMnOpQrStUvW"].join("");
     const line = redactSecrets(
       `failed: ${google} https://maps.example/q?key=plainsecret&z=3 ghp_${"a".repeat(36)}`,
     );

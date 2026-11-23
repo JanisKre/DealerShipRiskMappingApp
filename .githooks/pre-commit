@@ -1,0 +1,72 @@
+#!/bin/sh
+# Blocks a commit that would add an API key, token or private key.
+#
+# Activated by `npm ci` / `npm install` in desktop-app/ (the "prepare" script
+# sets core.hooksPath to .githooks). With gitleaks installed
+# (`brew install gitleaks`) the full gitleaks rule set runs on the staged
+# changes; without it a built-in check covers the common provider key formats.
+#
+# A confirmed false positive goes into .gitleaks.toml (allowlist), not past
+# the hook with --no-verify. A real key that was committed must be revoked at
+# the provider, even if the commit never left this machine.
+
+set -u
+
+fail() {
+  echo "" >&2
+  echo "pre-commit: commit blocked — $1" >&2
+  echo "Keep API keys in the app (OS keychain) or in your shell environment." >&2
+  echo "Unstage the file (git restore --staged <file>) and remove the key." >&2
+  exit 1
+}
+
+# 1. Secret files, even when force-added past .gitignore.
+staged_files=$(git diff --cached --name-only --diff-filter=ACMR)
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  case "${file##*/}" in
+    .env.example) ;;
+    .env | .env.* | *.pem | *.key | *.p12 | *.pfx | id_rsa | id_ed25519)
+      fail "'$file' looks like a secrets file." ;;
+  esac
+done <<EOF
+$staged_files
+EOF
+
+# 2. Key contents in the staged changes.
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
+    fail "gitleaks found a secret in the staged changes (see above)."
+  fi
+  exit 0
+fi
+
+echo "pre-commit: gitleaks not installed, using the built-in key check" >&2
+echo "            (install it for the full rule set: brew install gitleaks)" >&2
+
+pattern='sk-ant-[A-Za-z0-9_-]{20,}'
+pattern="$pattern|sk-(proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"
+pattern="$pattern|sk-[A-Za-z0-9]{40,}"
+pattern="$pattern|AIza[0-9A-Za-z_-]{35}"
+pattern="$pattern|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"
+pattern="$pattern|hf_[A-Za-z0-9]{30,}"
+pattern="$pattern|(AKIA|ASIA)[0-9A-Z]{16}"
+pattern="$pattern|xox[abprs]-[A-Za-z0-9-]{10,}"
+pattern="$pattern|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+
+found=0
+while IFS= read -r file; do
+  [ -n "$file" ] || continue
+  if git diff --cached --no-color -U0 -- "$file" |
+    grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -qE -- "$pattern"; then
+    echo "  possible key in: $file" >&2
+    found=1
+  fi
+done <<EOF
+$staged_files
+EOF
+if [ "$found" -ne 0 ]; then
+  fail "an added line looks like an API key or private key."
+fi
+
+exit 0

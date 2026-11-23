@@ -67,7 +67,18 @@ Example: `Add hail zone lookup to risk.service`.
 `node_modules/`, `out/`, `release/`, `dist/`, `*.log`, `.DS_Store`, local
 data (`data/`), and the ONNX model (`resources/models/*.onnx`) are excluded
 via `.gitignore`. **Never commit API keys or secrets** — the app manages
-these at runtime via `safeStorage`.
+these at runtime via `safeStorage`; for development, set them as shell
+environment variables (`GEMINI_API_KEY`, `LLM_API_KEY`, …). `.env` files and
+`*.pem`/`*.key` files are ignored.
+
+`npm ci` / `npm install` switches on the pre-commit hook in `.githooks/`
+(`git config core.hooksPath .githooks`). It blocks a commit that adds a key,
+a token or a secrets file. Install gitleaks for the full rule set
+(`brew install gitleaks`); without it the hook checks the common provider
+key formats. CI runs gitleaks over the whole history as well. A false
+positive goes into the allowlist in `.gitleaks.toml` with a reason, not past
+the hook with `--no-verify`. Fake keys in tests are assembled at runtime
+(`["AIza", "…"].join("")`) so that scanners do not flag them.
 
 ## Releasing
 

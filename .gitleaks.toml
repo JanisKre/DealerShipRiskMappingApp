@@ -1,0 +1,15 @@
+# Secret scanning with gitleaks: used by the pre-commit hook (.githooks/) and
+# the "secrets" job in .github/workflows/ci.yml. The default rule set stays
+# active; the allowlist below only covers proven false positives.
+title = "Dealership Risk Mapping"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Parameter field ids (key: \"capacityZone1Eur\" etc.) are form field names, not secrets"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = [
+  '''^key:\s*"(capacityZone\d+Eur|floodDamageHq\d+|hailFrequencyZone\d+)"$''',
+]

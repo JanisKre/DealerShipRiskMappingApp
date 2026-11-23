@@ -4,3 +4,13 @@
 # Node (Sicherheitsnetz; desktop-app/.gitignore ist maßgeblich)
 node_modules/
 coverage/
+
+# Secrets: API keys belong in the OS keychain (safeStorage) or the shell
+# environment, never in a file in the repository. Only the template is tracked.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx

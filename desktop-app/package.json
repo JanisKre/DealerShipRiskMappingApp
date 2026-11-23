@@ -34,6 +34,7 @@
     "benchmark:boundary:replay": "vitest run src/main/services/boundary/boundary-replay.run.test.ts",
     "benchmark:boundary:fit": "vitest run src/main/services/boundary/site-model-fit.run.test.ts --reporter=verbose",
     "notices": "node scripts/generate-third-party-notices.mjs",
+    "prepare": "node scripts/install-git-hooks.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

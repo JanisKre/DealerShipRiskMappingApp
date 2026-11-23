@@ -327,6 +327,14 @@ benchmark:detection` also stitches each site's validation tiles into one
 
 ### Security
 
+- **Secret scanning before every commit and in CI.** A pre-commit hook
+  (`.githooks/pre-commit`, switched on by `npm ci` / `npm install`) blocks
+  commits that add an API key, token or private key, and `.env`, `*.pem`
+  and `*.key` files. It runs gitleaks when installed and a built-in check
+  of the common provider key formats otherwise. The new `secrets` CI job
+  scans the whole history with a checksum-pinned gitleaks. `.gitignore`
+  now excludes `.env` files and key files. Contributors only: no change to
+  the app.
 - **The UI loads from `app://` instead of `file://`.** The renderer is served
   from the app's own scheme: only files below the built renderer folder can
   be read through it, and every answer carries the Content Security Policy

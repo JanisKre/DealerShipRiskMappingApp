@@ -130,6 +130,12 @@ Hardening of the packaged app and its supply chain:
   exports contain no portfolios (the log can name analysed locations)
 - CodeQL (GitHub default setup) and the OpenSSF Scorecard run on every
   push to `main` and weekly; GitHub Actions are pinned to commit SHAs
+- Keys stay out of the repository at three points: a pre-commit hook
+  (`.githooks/pre-commit`, gitleaks or a built-in key check), GitHub secret
+  scanning with push protection, and a gitleaks scan of the whole history
+  in CI (`.gitleaks.toml`). A key that reached a commit is revoked at the
+  provider and replaced; removing it from the history is not enough, since
+  public repositories are scanned for keys within minutes
 
 ## Known limitations
 
