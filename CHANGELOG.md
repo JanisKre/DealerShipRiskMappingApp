@@ -7,6 +7,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Release SBOM lists what the installer ships.** The CycloneDX SBOM of a
+  release now covers the production dependencies only, without dev tools
+  such as eslint and electron-builder. `npm sbom` had refused the full tree
+  because of intended minimatch overrides, which stopped the macOS build of
+  v0.7.0 before upload.
+
 ## [0.7.0] – 2026-11-23
 
 ### Added
