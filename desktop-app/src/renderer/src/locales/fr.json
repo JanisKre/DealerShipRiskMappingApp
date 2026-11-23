@@ -1481,7 +1481,7 @@
       "basemapOfficial": "Carte officielle (basemap.de)",
       "basemapTerrain": "Relief",
       "parcelsLayerLabel": "Parcelles cadastrales (ALKIS)",
-      "parcelsLayerHint": "Limites parcellaires officielles des Länder, visibles à partir du zoom 17. À titre indicatif, sans valeur juridique. Pas de service ouvert pour la Sarre.",
+      "parcelsLayerHint": "Visibles à partir du zoom 17. À titre indicatif, sans valeur juridique. Hors Sarre.",
       "boundariesLayerLabel": "Limites de terrain",
       "nearbyInsuredLayerLabel": "Voisins assurés",
       "accumulationClustersLayerLabel": "Clusters de cumul",
@@ -1545,8 +1545,11 @@
       },
       "countOnImageConfirmUndo": "Après le comptage, « Annuler » dans le message rétablit le comptage précédent.",
       "buildingsLayerLabel": "Bâtiments (masque des toits)",
-      "buildingsLayerHint": "Toits autour du site sélectionné sur lesquels le comptage retire des détections",
-      "buildingsLayerNeedsSelection": "Sélectionnez un site pour voir ses bâtiments"
+      "buildingsLayerHint": "Toits sur lesquels le comptage retire des détections",
+      "buildingsLayerNeedsSelection": "Sélectionnez un site pour voir ses bâtiments",
+      "overlayGroupAnalysis": "Analyse",
+      "overlayGroupRisk": "Risque et portefeuille",
+      "overlayGroupOfficial": "Cartes officielles"
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",

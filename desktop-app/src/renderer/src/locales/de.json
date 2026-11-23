@@ -1481,7 +1481,7 @@
       "basemapOfficial": "Amtliche Karte (basemap.de)",
       "basemapTerrain": "Gelände",
       "parcelsLayerLabel": "Flurstücke (ALKIS)",
-      "parcelsLayerHint": "Amtliche Flurstücksgrenzen der Länder, sichtbar ab Zoomstufe 17. Nur zur Orientierung, kein amtlicher Nachweis. Saarland ohne offenen Dienst.",
+      "parcelsLayerHint": "Ab Zoomstufe 17 sichtbar. Nur zur Orientierung, kein amtlicher Nachweis. Ohne Saarland.",
       "boundariesLayerLabel": "Grundstücksgrenzen",
       "nearbyInsuredLayerLabel": "Versicherte Nachbarn",
       "accumulationClustersLayerLabel": "Kumulationen",
@@ -1545,8 +1545,11 @@
       },
       "countOnImageConfirmUndo": "Nach dem Zählen lässt sich die vorherige Zählung über „Rückgängig“ in der Meldung wiederherstellen.",
       "buildingsLayerLabel": "Gebäude (Dachmaske)",
-      "buildingsLayerHint": "Dächer um den gewählten Standort, auf denen die Fahrzeugzählung Treffer entfernt",
-      "buildingsLayerNeedsSelection": "Wähle einen Standort, um seine Gebäude zu sehen"
+      "buildingsLayerHint": "Dächer, auf denen die Fahrzeugzählung Treffer entfernt",
+      "buildingsLayerNeedsSelection": "Wähle einen Standort, um seine Gebäude zu sehen",
+      "overlayGroupAnalysis": "Analyse",
+      "overlayGroupRisk": "Risiko & Portfolio",
+      "overlayGroupOfficial": "Amtliche Karten"
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",

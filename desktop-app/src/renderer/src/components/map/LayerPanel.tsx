@@ -140,18 +140,29 @@ function Section({
 function LayerToggle({
   label,
   hint,
+  notice,
   checked,
   onChange,
 }: Readonly<{
   label: string;
-  /** What the layer shows, for names that do not say it themselves. */
+  /**
+   * What the layer shows, for names that do not say it themselves. Shown
+   * under the name while the layer is on; while it is off, on hover only,
+   * so the list of overlays stays short.
+   */
   hint?: string;
+  /** Shown instead of the hint while the layer is on, e.g. what it needs. */
+  notice?: string;
   checked: boolean;
   onChange: () => void;
 }>): React.JSX.Element {
+  const line = checked ? (notice ?? hint) : undefined;
   return (
     // Long labels wrap in a narrow panel instead of being clipped.
-    <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
+    <label
+      className="flex cursor-pointer items-start gap-2 text-sm leading-snug"
+      title={checked ? undefined : hint}
+    >
       <Checkbox
         checked={checked}
         onCheckedChange={onChange}
@@ -159,9 +170,9 @@ function LayerToggle({
       />
       <span className="min-w-0">
         {label}
-        {hint && (
+        {line && (
           <span className="block text-[11px] leading-snug text-muted-foreground">
-            {hint}
+            {line}
           </span>
         )}
       </span>
@@ -169,14 +180,30 @@ function LayerToggle({
   );
 }
 
-/** Toggles in the "overlays" section (parcels sit with the basemap). */
+/** A titled group of toggles inside a panel section. */
+function ToggleGroup({
+  title,
+  children,
+}: Readonly<{ title: string; children: React.ReactNode }>): React.JSX.Element {
+  return (
+    <div role="group" aria-label={title} className="space-y-1.5">
+      <div className="text-[11px] font-medium text-muted-foreground">
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Toggles in the "overlays" section. */
 const OVERLAY_KEYS: readonly (keyof MapLayers)[] = [
   "boundaries",
   "detections",
-  "nearbyInsured",
-  "accumulationClusters",
-  "hailZones",
   "buildings",
+  "hailZones",
+  "accumulationClusters",
+  "nearbyInsured",
+  "parcels",
 ];
 
 export interface LayerPanelProps {
@@ -789,16 +816,6 @@ export function LayerPanel({
                     ))}
                   </SelectContent>
                 </Select>
-                <LayerToggle
-                  label={t("map.layerPanel.parcelsLayerLabel")}
-                  checked={layers.parcels}
-                  onChange={() => toggleLayer("parcels")}
-                />
-                {layers.parcels && (
-                  <p className={PANEL_HINT_CLASS}>
-                    {t("map.layerPanel.parcelsLayerHint")}
-                  </p>
-                )}
                 {imageryTimelineAvailable && (
                   <ImageryVersionSelect
                     timeline={imageryTimeline}
@@ -828,44 +845,60 @@ export function LayerPanel({
               }
               defaultOpen
             >
-              <div className="space-y-2">
-                <LayerToggle
-                  label={t("map.layerPanel.boundariesLayerLabel")}
-                  checked={layers.boundaries}
-                  onChange={() => toggleLayer("boundaries")}
-                />
-                <LayerToggle
-                  label={t("common.vehicles")}
-                  checked={layers.detections}
-                  onChange={() => toggleLayer("detections")}
-                />
-                <LayerToggle
-                  label={t("map.layerPanel.nearbyInsuredLayerLabel")}
-                  hint={t("map.layerPanel.nearbyInsuredLayerHint")}
-                  checked={layers.nearbyInsured}
-                  onChange={() => toggleLayer("nearbyInsured")}
-                />
-                <LayerToggle
-                  label={t("map.layerPanel.accumulationClustersLayerLabel")}
-                  hint={t("map.layerPanel.accumulationClustersLayerHint")}
-                  checked={layers.accumulationClusters}
-                  onChange={() => toggleLayer("accumulationClusters")}
-                />
-                <LayerToggle
-                  label={t("map.layerPanel.hailZonesLayerLabel")}
-                  checked={layers.hailZones}
-                  onChange={() => toggleLayer("hailZones")}
-                />
-                <LayerToggle
-                  label={t("map.layerPanel.buildingsLayerLabel")}
-                  hint={t(
-                    layers.buildings && !selectedId
-                      ? "map.layerPanel.buildingsLayerNeedsSelection"
-                      : "map.layerPanel.buildingsLayerHint",
-                  )}
-                  checked={layers.buildings}
-                  onChange={() => toggleLayer("buildings")}
-                />
+              <div className="space-y-3">
+                {/* What the analysis found at the locations. */}
+                <ToggleGroup title={t("map.layerPanel.overlayGroupAnalysis")}>
+                  <LayerToggle
+                    label={t("map.layerPanel.boundariesLayerLabel")}
+                    checked={layers.boundaries}
+                    onChange={() => toggleLayer("boundaries")}
+                  />
+                  <LayerToggle
+                    label={t("common.vehicles")}
+                    checked={layers.detections}
+                    onChange={() => toggleLayer("detections")}
+                  />
+                  <LayerToggle
+                    label={t("map.layerPanel.buildingsLayerLabel")}
+                    hint={t("map.layerPanel.buildingsLayerHint")}
+                    notice={
+                      selectedId
+                        ? undefined
+                        : t("map.layerPanel.buildingsLayerNeedsSelection")
+                    }
+                    checked={layers.buildings}
+                    onChange={() => toggleLayer("buildings")}
+                  />
+                </ToggleGroup>
+                {/* Hail exposure across the portfolio. */}
+                <ToggleGroup title={t("map.layerPanel.overlayGroupRisk")}>
+                  <LayerToggle
+                    label={t("map.layerPanel.hailZonesLayerLabel")}
+                    checked={layers.hailZones}
+                    onChange={() => toggleLayer("hailZones")}
+                  />
+                  <LayerToggle
+                    label={t("map.layerPanel.accumulationClustersLayerLabel")}
+                    hint={t("map.layerPanel.accumulationClustersLayerHint")}
+                    checked={layers.accumulationClusters}
+                    onChange={() => toggleLayer("accumulationClusters")}
+                  />
+                  <LayerToggle
+                    label={t("map.layerPanel.nearbyInsuredLayerLabel")}
+                    hint={t("map.layerPanel.nearbyInsuredLayerHint")}
+                    checked={layers.nearbyInsured}
+                    onChange={() => toggleLayer("nearbyInsured")}
+                  />
+                </ToggleGroup>
+                {/* Official reference maps, for orientation only. */}
+                <ToggleGroup title={t("map.layerPanel.overlayGroupOfficial")}>
+                  <LayerToggle
+                    label={t("map.layerPanel.parcelsLayerLabel")}
+                    hint={t("map.layerPanel.parcelsLayerHint")}
+                    checked={layers.parcels}
+                    onChange={() => toggleLayer("parcels")}
+                  />
+                </ToggleGroup>
               </div>
             </Section>
 

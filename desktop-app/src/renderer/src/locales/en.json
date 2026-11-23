@@ -1481,7 +1481,7 @@
       "basemapOfficial": "Official map (basemap.de)",
       "basemapTerrain": "Terrain",
       "parcelsLayerLabel": "Parcels (ALKIS)",
-      "parcelsLayerHint": "Official cadastral parcel lines from the German states, shown from zoom 17. For orientation only, not a legal boundary record. Saarland has no open service.",
+      "parcelsLayerHint": "Shown from zoom 17. For orientation only, not a legal record. Not in Saarland.",
       "boundariesLayerLabel": "Lot boundaries",
       "nearbyInsuredLayerLabel": "Insured Neighbors",
       "accumulationClustersLayerLabel": "Accumulation Clusters",
@@ -1545,8 +1545,11 @@
       },
       "countOnImageConfirmUndo": "After counting, “Undo” in the message restores the previous count.",
       "buildingsLayerLabel": "Buildings (roof mask)",
-      "buildingsLayerHint": "Roofs around the selected location on which the vehicle count removes detections",
-      "buildingsLayerNeedsSelection": "Select a location to see its buildings"
+      "buildingsLayerHint": "Roofs on which the vehicle count removes detections",
+      "buildingsLayerNeedsSelection": "Select a location to see its buildings",
+      "overlayGroupAnalysis": "Analysis",
+      "overlayGroupRisk": "Risk & portfolio",
+      "overlayGroupOfficial": "Official maps"
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",

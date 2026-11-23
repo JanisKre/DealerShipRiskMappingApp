@@ -169,6 +169,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Overlays grouped in the layer panel.** "Parcels (ALKIS)" moved from the
+  basemap section to the overlays, which are now grouped as Analysis
+  (boundaries, vehicles, buildings), Risk & portfolio (hail zones,
+  accumulations, insured neighbours) and Official maps (parcels). An
+  overlay's explanation shows under its name while it is on; while it is
+  off it appears on hover, so the list stays short.
+
 - **Licence: AGPL-3.0.** The project is now licensed under the GNU Affero
   General Public License, version 3 (AGPL-3.0-only) instead of PolyForm
   Noncommercial 1.0.0. You may use, change and share the app for any purpose,

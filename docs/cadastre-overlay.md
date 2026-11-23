@@ -1,7 +1,7 @@
 # Cadastral parcel overlay (Flurstücke)
 
 The map can draw official parcel (Flurstück) outlines over any basemap
-(layer panel → Basemap → "Parcels (ALKIS)"). Insurer tools such as ZÜRS Geo
+(layer panel → Overlays → Official maps → "Parcels (ALKIS)"). Insurer tools such as ZÜRS Geo
 show the same kind of layer, but they license ALKIS data. There is no open
 nationwide parcel map, so the app combines the open map services (WMS) of
 the individual states.
@@ -17,23 +17,23 @@ Each service was checked live: GetCapabilities lists the layer with
 EPSG:3857, and a 256 px GetMap tile over a city centre returned transparent
 PNG parcel outlines at zoom 17 and 18.
 
-| State | Service | Layer (style) | Licence |
-| --- | --- | --- | --- |
-| BW | LGL `WMS_LGL-BW_ALKIS_Basis_transparent` | `nora:ALKIS_Basis_transparent` | dl-de/by-2-0 |
-| BY | LDBV `od/wms/alkis/v1/parzellarkarte` | `by_alkis_parzellarkarte_umr_gelb` | CC BY 4.0 |
-| BE | `gdi.berlin.de/services/wms/alkis_flurstuecke` | `flurstuecke` | dl-de/zero-2-0 |
-| BB | `isk.geobasis-bb.de/ows/alkis_wms` | `adv_alkis_flurstuecke` (Gelb) | dl-de/by-2-0 |
-| HB | LGLN `alkishb_wms` | `ALKIS` (Gelb, outlines only) | CC BY 4.0 |
-| HH | `HH_WMS_INSPIRE_Flurstuecke` | `CP.CadastralParcel` | dl-de/by-2-0 |
-| HE | INSPIRE Hessen CP view service | `CP.CadastralParcel` | dl-de/zero-2-0 |
-| MV | `geodaten-mv.de/dienste/alkis_wms` | `adv_alkis_flurstuecke` (Gelb) | CC BY 4.0 |
-| NI | LGLN INSPIRE `alkis-vs-cp` | `CP.CadastralParcel` | CC BY 4.0 |
-| NW | `wms.nrw.de/geobasis/wms_nw_alkis` | `adv_alkis_flurstuecke` (Gelb) | dl-de/zero-2-0 |
-| RP | `geo5.service24.rlp.de/wms/liegenschaften_rp.fcgi` | `Flurstueck` | dl-de/by-2-0 |
-| SN | GeoSN `wms_geosn_flurstuecke` | `Flurstueck,Flurstuecksnummer` (`…_gelb`) | dl-de/by-2-0 |
-| ST | LVermGeo `ST_LVermGeo_ALKIS_WMS_AdV_konform_App` | `st_alkis_flurstuecke` (Gelb) | dl-de/by-2-0 |
-| SH | `SH_INSPIREVIEW_AI_CP_ALKIS` | `CP.CadastralParcel` | CC BY 4.0 |
-| TH | `geoproxy.geoportal-th.de/…/adv_alkis_wms_th` | `adv_alkis_flurstuecke` | CC BY 4.0 |
+| State | Service                                            | Layer (style)                             | Licence        |
+| ----- | -------------------------------------------------- | ----------------------------------------- | -------------- |
+| BW    | LGL `WMS_LGL-BW_ALKIS_Basis_transparent`           | `nora:ALKIS_Basis_transparent`            | dl-de/by-2-0   |
+| BY    | LDBV `od/wms/alkis/v1/parzellarkarte`              | `by_alkis_parzellarkarte_umr_gelb`        | CC BY 4.0      |
+| BE    | `gdi.berlin.de/services/wms/alkis_flurstuecke`     | `flurstuecke`                             | dl-de/zero-2-0 |
+| BB    | `isk.geobasis-bb.de/ows/alkis_wms`                 | `adv_alkis_flurstuecke` (Gelb)            | dl-de/by-2-0   |
+| HB    | LGLN `alkishb_wms`                                 | `ALKIS` (Gelb, outlines only)             | CC BY 4.0      |
+| HH    | `HH_WMS_INSPIRE_Flurstuecke`                       | `CP.CadastralParcel`                      | dl-de/by-2-0   |
+| HE    | INSPIRE Hessen CP view service                     | `CP.CadastralParcel`                      | dl-de/zero-2-0 |
+| MV    | `geodaten-mv.de/dienste/alkis_wms`                 | `adv_alkis_flurstuecke` (Gelb)            | CC BY 4.0      |
+| NI    | LGLN INSPIRE `alkis-vs-cp`                         | `CP.CadastralParcel`                      | CC BY 4.0      |
+| NW    | `wms.nrw.de/geobasis/wms_nw_alkis`                 | `adv_alkis_flurstuecke` (Gelb)            | dl-de/zero-2-0 |
+| RP    | `geo5.service24.rlp.de/wms/liegenschaften_rp.fcgi` | `Flurstueck`                              | dl-de/by-2-0   |
+| SN    | GeoSN `wms_geosn_flurstuecke`                      | `Flurstueck,Flurstuecksnummer` (`…_gelb`) | dl-de/by-2-0   |
+| ST    | LVermGeo `ST_LVermGeo_ALKIS_WMS_AdV_konform_App`   | `st_alkis_flurstuecke` (Gelb)             | dl-de/by-2-0   |
+| SH    | `SH_INSPIREVIEW_AI_CP_ALKIS`                       | `CP.CadastralParcel`                      | CC BY 4.0      |
+| TH    | `geoproxy.geoportal-th.de/…/adv_alkis_wms_th`      | `adv_alkis_flurstuecke`                   | CC BY 4.0      |
 
 Saarland has no open parcel WMS (the probed endpoints answered 404 or 400),
 so the overlay stays empty there.
