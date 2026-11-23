@@ -11,7 +11,6 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   List,
   MessageSquare,
-  Radar,
   Search,
   TriangleAlert,
   WifiOff,
@@ -21,6 +20,7 @@ import { eur, num } from "@renderer/lib/format";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { Badge } from "@renderer/components/ui/badge";
 import { WIDE_WINDOW_PX, useMapStore } from "@renderer/store/mapStore";
+import { AppLogo } from "@renderer/components/common/AppLogo";
 import { PageErrorBoundary } from "@renderer/components/common/PageErrorBoundary";
 import { CommandPalette } from "@renderer/components/command/CommandPalette";
 import {
@@ -308,9 +308,7 @@ export function AppShell(): React.JSX.Element {
       <Sidebar collapsible="icon">
         <SidebarHeader>
           <div className="flex items-center gap-2 px-1 py-1.5">
-            <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg">
-              <Radar className="size-4" />
-            </div>
+            <AppLogo />
             <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-semibold">
                 Dealership Risk

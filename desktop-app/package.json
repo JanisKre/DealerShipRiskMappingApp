@@ -35,6 +35,7 @@
     "benchmark:boundary:fit": "vitest run src/main/services/boundary/site-model-fit.run.test.ts --reporter=verbose",
     "notices": "node scripts/generate-third-party-notices.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -169,6 +169,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **New app icon.** Hail above a car's roof line on a dark tile replaces
+  the radar symbol: in the Dock, the installers, the sidebar and on the
+  website. `npm run icons` renders the PNG, ICO and ICNS files from
+  `resources/icon.svg`.
+
 - **Overlays grouped in the layer panel.** "Parcels (ALKIS)" moved from the
   basemap section to the overlays, which are now grouped as Analysis
   (boundaries, vehicles, buildings), Risk & portfolio (hail zones,
