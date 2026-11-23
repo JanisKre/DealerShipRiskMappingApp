@@ -17,7 +17,11 @@ import {
 } from "./import-fields";
 import { A2uiSurfaceSchema } from "./a2ui";
 import { AiLogDetailSchema, AiLogPageSchema } from "./ai-log";
-import { AgentGatewayStatusSchema } from "./agent-gateway";
+import {
+  AgentGatewayStatusSchema,
+  GATEWAY_SETUP_MAX_CHARS,
+  GATEWAY_TOKEN_PLACEHOLDER,
+} from "./agent-gateway";
 import { AgentCommandResultSchema } from "./agent-control";
 import { McpServerToolsSchema } from "./mcp-client";
 import { BoundaryOpinionSchema, SiteCheckResultSchema } from "./site-check";
@@ -573,6 +577,15 @@ export const ipcRequest = {
   "aiLog:export": z.void(),
   "gateway:status": z.void(),
   "gateway:rotateToken": z.void(),
+  "gateway:copySetup": z.object({
+    text: z
+      .string()
+      .min(1)
+      .max(GATEWAY_SETUP_MAX_CHARS)
+      .refine((text) => text.includes(GATEWAY_TOKEN_PLACEHOLDER), {
+        message: "setup text without the token placeholder",
+      }),
+  }),
   // The window's answer to a remote-control command. The renderer is
   // untrusted: the answer is validated before it leaves the app.
   "agent:commandResult": z.object({
@@ -760,6 +773,7 @@ export const ipcResponse = {
   "aiLog:export": z.object({ path: z.string().nullable() }),
   "gateway:status": AgentGatewayStatusSchema,
   "gateway:rotateToken": AgentGatewayStatusSchema,
+  "gateway:copySetup": z.object({ ok: z.boolean() }),
   "agent:commandResult": z.object({ ok: z.boolean() }),
   "mcp:serverTools": McpServerToolsSchema,
   "mcp:setServerToken": z.object({ ok: z.boolean() }),

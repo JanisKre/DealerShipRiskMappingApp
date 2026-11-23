@@ -31,7 +31,7 @@ import {
   type EngineAnswer,
   type SiteQuestionId,
 } from "@shared/site-questions";
-import type { BoundaryResult } from "@shared/types";
+import type { BoundaryResult, Settings } from "@shared/types";
 import { recordAiCall } from "./ai-log.service";
 import { fetchWithResilience } from "./http.service";
 import type { LlmImage } from "./llm-client";
@@ -345,6 +345,13 @@ export interface EngineTarget {
   timeoutMs: number;
 }
 
+/** The OpenAI endpoint: a proxy set for OpenAI in the AI settings is used here too. */
+function openAiDecisionsBase(settings: Settings): string {
+  return settings.llm?.provider === "openai" && settings.llm.baseUrl?.trim()
+    ? settings.llm.baseUrl.trim().replace(/\/+$/, "")
+    : OPENAI_DECISIONS_BASE_URL;
+}
+
 /** Endpoint, key and model of an engine; throws when it is not set up. */
 export function engineTarget(engine: DecisionEngine): EngineTarget {
   const settings = getSettings();
@@ -352,17 +359,14 @@ export function engineTarget(engine: DecisionEngine): EngineTarget {
   const json = { "Content-Type": "application/json" };
   switch (engine) {
     case "openai": {
-      const key = getLlmApiKey("openai");
+      const base = openAiDecisionsBase(settings);
+      // Bound to its origin: sent only where the key was saved for.
+      const key = getLlmApiKey("openai", base);
       if (!key) {
         throw new Error(
           `${LLM_NOT_CONFIGURED}: no OpenAI API key for the Decisions API`,
         );
       }
-      // A proxy set for OpenAI in the AI settings is used here too.
-      const base =
-        settings.llm?.provider === "openai" && settings.llm.baseUrl?.trim()
-          ? settings.llm.baseUrl.trim().replace(/\/+$/, "")
-          : OPENAI_DECISIONS_BASE_URL;
       return {
         engine,
         model: decisions?.openaiModel || OPENAI_DECISIONS_DEFAULT_MODEL,
@@ -449,7 +453,7 @@ export function currentEngine(): DecisionEngine {
   const engine = resolveEngine({
     decisions: settings.decisions,
     llmProvider: settings.llm?.model.trim() ? settings.llm.provider : null,
-    hasOpenAiKey: getLlmApiKey("openai") != null,
+    hasOpenAiKey: getLlmApiKey("openai", openAiDecisionsBase(settings)) != null,
   });
   if (!engine) {
     throw new Error(`${LLM_NOT_CONFIGURED}: no engine for the site questions`);

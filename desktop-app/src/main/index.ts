@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  Menu,
   net,
   shell,
   nativeImage,
@@ -23,8 +24,13 @@ import { warmUpDetector } from "./services/detection.service";
 import { pruneExpiredTiles } from "./services/tiles.service";
 import { configureCustomOverpass } from "./services/boundary/overpass-client";
 import { getSettings } from "./services/settings.service";
+import {
+  customTemplateHost,
+  isAllowedRendererImageUrl,
+} from "@shared/renderer-image-hosts";
 import { closeDb, getDb, reclaimDatabaseSpace } from "./db/database";
 import { closeCacheDb } from "./db/cache-database";
+import { restrictDataFiles } from "./db/file-mode";
 import { insertAiLogEntry } from "./db/ai-log.repo";
 import { configureAiLog } from "./services/ai-log.service";
 import {
@@ -191,6 +197,9 @@ function createWindow(): BrowserWindow {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      // Release builds have no developer tools: they would give whoever
+      // sits at the window (or a shortcut) a console in the app's origin.
+      devTools: !app.isPackaged,
     },
   });
 
@@ -237,6 +246,95 @@ function createWindow(): BrowserWindow {
   return mainWindow;
 }
 
+/**
+ * Menu of release builds: Electron's default menu offers "Toggle Developer
+ * Tools" and "Force Reload". This one keeps what the window needs, the
+ * macOS app menu, editing (copy and paste in text fields on macOS) and
+ * zoom, and nothing that opens the page's internals.
+ */
+function releaseMenu(): Menu {
+  const view: Electron.MenuItemConstructorOptions = {
+    label: "View",
+    submenu: [
+      { role: "resetZoom" },
+      { role: "zoomIn" },
+      { role: "zoomOut" },
+      { type: "separator" },
+      { role: "togglefullscreen" },
+    ],
+  };
+  return Menu.buildFromTemplate(
+    process.platform === "darwin"
+      ? [
+          { role: "appMenu" },
+          { role: "editMenu" },
+          view,
+          { role: "windowMenu" },
+        ]
+      : [{ role: "editMenu" }, view],
+  );
+}
+
+/** Hosts reported once each when a window request to them is blocked. */
+const blockedHosts = new Set<string>();
+let extraHostsCache: { at: number; hosts: string[] } | null = null;
+
+/** The custom tile server and, in dev runs, the dev server. */
+function extraWindowHosts(): string[] {
+  const now = Date.now();
+  if (extraHostsCache && now - extraHostsCache.at < 2_000)
+    return extraHostsCache.hosts;
+  const hosts: string[] = [];
+  try {
+    const custom = customTemplateHost(getSettings().wmsTileUrl);
+    if (custom) hosts.push(custom);
+  } catch {
+    // Unreadable settings: the fixed hosts only.
+  }
+  const dev = !app.isPackaged
+    ? process.env["ELECTRON_RENDERER_URL"]
+    : undefined;
+  if (dev) {
+    try {
+      hosts.push(new URL(dev).hostname.toLowerCase());
+    } catch {
+      // Not a URL: no dev server.
+    }
+  }
+  extraHostsCache = { at: now, hosts };
+  return hosts;
+}
+
+/**
+ * The window may fetch from its own origin only (CSP `connect-src`), but
+ * images from any https host, since the user can add an own tile server.
+ * Here every http(s) request a window makes is held against the hosts the
+ * app actually draws tiles from, so injected markup could not send data
+ * out as an image URL. Requests of the main and utility processes carry
+ * no web contents and pass untouched.
+ */
+function restrictWindowRequests(): void {
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ["http://*/*", "https://*/*"] },
+    (details, callback) => {
+      if (details.webContentsId == null) return callback({});
+      if (isAllowedRendererImageUrl(details.url, extraWindowHosts()))
+        return callback({});
+      let host = details.url;
+      try {
+        host = new URL(details.url).host;
+      } catch {
+        // Keep the raw URL for the log line.
+      }
+      if (!blockedHosts.has(host)) {
+        blockedHosts.add(host);
+        console.warn(`Blocked a window request to an unlisted host: ${host}`);
+      }
+      callback({ cancel: true });
+    },
+  );
+}
+
 let mainWindow: BrowserWindow | null = null;
 const STARTUP_CHECK_DELAY_MS = 15_000;
 /** After the window is up, so loading the model does not slow the first paint. */
@@ -258,6 +356,9 @@ app.whenReady().then(() => {
       callback(false);
     },
   );
+  restrictWindowRequests();
+
+  if (app.isPackaged) Menu.setApplicationMenu(releaseMenu());
 
   if (process.platform === "win32") {
     app.setAppUserModelId("io.github.janiskre.dealership-risk-mapping");
@@ -265,6 +366,11 @@ app.whenReady().then(() => {
   if (process.platform === "darwin" && !app.isPackaged) {
     app.dock?.setIcon(appIcon);
   }
+
+  // No page may embed a <webview> (a frame with its own preferences).
+  app.on("web-contents-created", (_, contents) => {
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+  });
 
   app.on("browser-window-created", (_, window) => {
     if (!app.isPackaged) {
@@ -289,6 +395,8 @@ app.whenReady().then(() => {
     app.exit(1);
     return;
   }
+  // Databases, backups and logs: readable by this user only.
+  restrictDataFiles(userDataDir);
   // AI record book: every provider request is written to the local database.
   configureAiLog(insertAiLogEntry, () => {
     try {

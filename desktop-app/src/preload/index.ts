@@ -680,6 +680,14 @@ const api = {
   rotateGatewayToken: (): Promise<IpcResponse["gateway:rotateToken"]> =>
     ipcRenderer.invoke(IPC.gatewayRotateToken),
   /**
+   * Copies `text` with GATEWAY_TOKEN_PLACEHOLDER replaced by the token;
+   * the window never sees the token itself.
+   */
+  copyGatewaySetup: (text: string): Promise<IpcResponse["gateway:copySetup"]> =>
+    ipcRenderer.invoke(IPC.gatewayCopySetup, {
+      text,
+    } satisfies IpcRequest["gateway:copySetup"]),
+  /**
    * Calls `onCommand` for every remote-control command the main process
    * validated and passed on (only while the user has remote control
    * switched on). The window answers with `agentCommandResult`. Returns

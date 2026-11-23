@@ -28,6 +28,7 @@ import {
   sourceName,
   type ExportLocale,
 } from "./export-content";
+import { safeFileName } from "./location-report.service";
 
 /**
  * Assigns each location its accumulation cluster ID (only clusters with ≥ 2
@@ -62,7 +63,7 @@ export async function exportPortfolioFile(
   const L = exportLabels(locale);
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: L.dialog.portfolioExport,
-    defaultPath: `${session.name || "portfolio"}.drm`,
+    defaultPath: `${safeFileName(session.name || "portfolio")}.drm`,
     filters: [{ name: L.dialog.portfolioFilter, extensions: ["drm", "json"] }],
   });
   if (canceled || !filePath) return null;
@@ -124,7 +125,7 @@ export async function exportReport(
   const { ext, name: filterName } = meta[format];
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: L.dialog.report,
-    defaultPath: `${session.name || "report"}.${ext}`,
+    defaultPath: `${safeFileName(session.name || "report")}.${ext}`,
     filters: [{ name: filterName, extensions: [ext] }],
   });
   if (canceled || !filePath) return null;
@@ -656,6 +657,14 @@ function csv(s: string, sep = ","): string {
 
 // --- Read-only HTML bundle (sharing without the app) -------------------------------
 
+/**
+ * The shared file is opened in a browser outside the app: no script, no
+ * request anywhere, only the inline styles and the embedded snapshot. Even
+ * text that slipped past escaping could then neither run nor phone home.
+ */
+export const READONLY_VIEW_CSP =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+
 /** HTML escaping for text content. */
 function esc(s: string): string {
   return s
@@ -697,7 +706,7 @@ export async function exportReadonlyView(
 
   const { canceled, filePath } = await dialog.showSaveDialog(win ?? undefined, {
     title: L.dialog.view,
-    defaultPath: `${session.name || "portfolio"}-view.html`,
+    defaultPath: `${safeFileName(session.name || "portfolio")}-view.html`,
     filters: [{ name: L.dialog.htmlFilter, extensions: ["html"] }],
   });
   if (canceled || !filePath) return null;
@@ -710,7 +719,7 @@ export async function exportReadonlyView(
   return filePath;
 }
 
-function buildReadonlyHtml(
+export function buildReadonlyHtml(
   session: Session,
   snapshotDataUri: string,
   locale: ExportLocale = "en",
@@ -803,6 +812,7 @@ function buildReadonlyHtml(
 <html lang="${locale}">
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="${READONLY_VIEW_CSP}" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(session.name || L.portfolio)} — ${esc(L.viewTitle)}</title>
 <style>

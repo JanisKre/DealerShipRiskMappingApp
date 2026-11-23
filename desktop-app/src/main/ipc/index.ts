@@ -1,4 +1,11 @@
-import { app, BrowserWindow, clipboard, ipcMain, session } from "electron";
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  session,
+} from "electron";
 import { join } from "path";
 import { z } from "zod";
 import { IPC } from "@shared/ipc-channels";
@@ -35,6 +42,7 @@ import { exportAiLog } from "../services/ai-log-export.service";
 import {
   agentGatewayStatus,
   answerAgentCommand,
+  copyGatewaySetup,
   rotateAgentGatewayToken,
   syncAgentGateway,
 } from "../services/agent-gateway/gateway.service";
@@ -99,10 +107,8 @@ import {
   suggestHistoricDays,
 } from "../services/hail-history/as-if-history.service";
 import { placesAutocomplete } from "../services/places.service";
-import {
-  parseCsvWithReport,
-  parseXlsxWithReport,
-} from "../services/csv.service";
+import { parseCsvWithReport } from "../services/csv.service";
+import { parseXlsxIsolated } from "../services/xlsx-import.service";
 import { resolveNatCat, testNatCatConnector } from "../services/natcat.service";
 import {
   classifyChatIntent,
@@ -162,6 +168,7 @@ import {
   saveDashboard,
 } from "../db/dashboards.repo";
 import { rendererFlushed } from "../close-flush";
+import { isAppRendererUrl } from "../app-protocol";
 
 /**
  * Registers all IPC handlers. Each handler validates its input at the
@@ -175,8 +182,23 @@ type Handler<K extends keyof typeof ipcRequest> = (
 type MainWindowProvider = () => BrowserWindow | null;
 let mainWindowProvider: MainWindowProvider = () => null;
 
-function isTrustedSender(event: { sender: Electron.WebContents }): boolean {
-  return BrowserWindow.fromWebContents(event.sender) === mainWindowProvider();
+/**
+ * A message counts only from the main window's top frame while it shows
+ * the app's own page: not from an embedded frame, and not after the
+ * window was somehow navigated elsewhere.
+ */
+function isTrustedSender(event: {
+  sender: Electron.WebContents;
+  senderFrame: Electron.WebFrameMain | null;
+}): boolean {
+  if (BrowserWindow.fromWebContents(event.sender) !== mainWindowProvider())
+    return false;
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame) return false;
+  const devUrl = app.isPackaged
+    ? undefined
+    : process.env["ELECTRON_RENDERER_URL"];
+  return isAppRendererUrl(frame.url, devUrl);
 }
 
 function handle<K extends keyof typeof ipcRequest>(
@@ -198,8 +220,9 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.parseCsv, ({ content, overrides }) =>
     parseCsvWithReport(content, overrides),
   );
+  // Read in a separate process: a crafted workbook cannot hang the app.
   handle(IPC.parseXlsx, ({ base64, overrides }) =>
-    parseXlsxWithReport(base64, overrides),
+    parseXlsxIsolated(base64, overrides),
   );
   handle(IPC.geocode, ({ query, name }) => geocode(query, name));
   handle(IPC.placesAutocomplete, ({ query, near }) =>
@@ -419,6 +442,9 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     path: await exportDiagnostics(mainWindowProvider()),
   }));
   handle(IPC.dataResetAll, async () => {
+    // The window is untrusted: the main process asks once more itself, in
+    // a native dialog the page cannot click or fake.
+    if (!(await confirmDataReset(mainWindowProvider()))) return { ok: false };
     // The files go on the next start, before anything opens them (see
     // data-reset.service.ts); Chromium's own storage is cleared right away.
     scheduleDataReset(app.getPath("userData"));
@@ -445,6 +471,7 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
 
   handle(IPC.gatewayStatus, () => agentGatewayStatus());
   handle(IPC.gatewayRotateToken, () => rotateAgentGatewayToken());
+  handle(IPC.gatewayCopySetup, ({ text }) => ({ ok: copyGatewaySetup(text) }));
   handle(IPC.agentCommandResult, ({ id, result }) => ({
     ok: answerAgentCommand(id, result),
   }));
@@ -509,6 +536,52 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   registerModelDownload();
   registerOllamaPull();
   registerDealerDirectoryRefresh();
+}
+
+const DATA_RESET_TEXT = {
+  de: {
+    message: "Alle lokalen Daten löschen?",
+    detail:
+      "Portfolios, Chats, Dashboards, Einstellungen, gespeicherte API-Schlüssel, Caches und Protokolle werden gelöscht, die App startet neu. Das lässt sich nicht rückgängig machen.",
+    buttons: ["Abbrechen", "Alles löschen"],
+  },
+  en: {
+    message: "Delete all local data?",
+    detail:
+      "Portfolios, chats, dashboards, settings, saved API keys, caches and logs are deleted and the app restarts. This cannot be undone.",
+    buttons: ["Cancel", "Delete everything"],
+  },
+  fr: {
+    message: "Supprimer toutes les données locales ?",
+    detail:
+      "Les portefeuilles, conversations, tableaux de bord, paramètres, clés API enregistrées, caches et journaux sont supprimés et l’application redémarre. Action irréversible.",
+    buttons: ["Annuler", "Tout supprimer"],
+  },
+} as const;
+
+/** Native confirmation of "delete all data"; Cancel is the default. */
+async function confirmDataReset(win: BrowserWindow | null): Promise<boolean> {
+  let language: keyof typeof DATA_RESET_TEXT = "en";
+  try {
+    const chosen = getSettings().language;
+    if (chosen === "de" || chosen === "fr") language = chosen;
+  } catch {
+    // Unreadable settings: ask in English.
+  }
+  const text = DATA_RESET_TEXT[language];
+  const options = {
+    type: "warning" as const,
+    message: text.message,
+    detail: text.detail,
+    buttons: [...text.buttons],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options);
+  return response === 1;
 }
 
 /**

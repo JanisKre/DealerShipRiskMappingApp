@@ -10,7 +10,8 @@ vi.mock("electron", () => ({
   utilityProcess: { fork: vi.fn() },
 }));
 
-import { mkdtempSync, writeFileSync } from "fs";
+import { createHash } from "crypto";
+import { mkdtempSync, utimesSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
@@ -29,6 +30,7 @@ import {
   filterDetectionToBoundary,
   georeferenceCorners,
   loadModelManifest,
+  modelMatchesManifest,
   MODEL_FILENAME,
   StubVehicleDetector,
   TRAINED_MODEL_FILENAME,
@@ -62,6 +64,34 @@ describe("loadModelManifest", () => {
 
     writeFileSync(modelPath.replace(".onnx", ".json"), "{ not json");
     expect(loadModelManifest(modelPath)).toBeNull();
+  });
+});
+
+describe("modelMatchesManifest", () => {
+  it("loads only the file its manifest names, re-checking after a change", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vehicle-model-hash-"));
+    const modelPath = join(dir, TRAINED_MODEL_FILENAME);
+    writeFileSync(modelPath, "onnx bytes");
+    const sha256 = createHash("sha256").update("onnx bytes").digest("hex");
+    const manifest = { ...LEGACY_VISDRONE_MANIFEST, sha256 };
+    expect(modelMatchesManifest(modelPath, manifest)).toBe(true);
+
+    // Swapped or truncated file, same manifest.
+    writeFileSync(modelPath, "other bytes!");
+    utimesSync(modelPath, new Date(), new Date(Date.now() + 5_000));
+    expect(modelMatchesManifest(modelPath, manifest)).toBe(false);
+    expect(modelMatchesManifest(join(dir, "missing.onnx"), manifest)).toBe(
+      false,
+    );
+  });
+
+  it("accepts a manifest without a checksum (legacy model), with a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(
+      modelMatchesManifest("/nowhere/model.onnx", LEGACY_VISDRONE_MANIFEST),
+    ).toBe(true);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

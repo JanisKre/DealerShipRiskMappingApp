@@ -28,6 +28,10 @@ export default defineConfig({
           'overture-dealers.worker': resolve(
             __dirname,
             'src/main/workers/overture-dealers.worker.ts'
+          ),
+          'xlsx-import.worker': resolve(
+            __dirname,
+            'src/main/workers/xlsx-import.worker.ts'
           )
         },
         output: { format: 'cjs', entryFileNames: '[name].cjs' }

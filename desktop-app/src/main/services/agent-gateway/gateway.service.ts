@@ -1,7 +1,8 @@
-import { app, type BrowserWindow } from "electron";
+import { app, clipboard, type BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import {
   DEFAULT_GATEWAY_SETTINGS,
+  GATEWAY_TOKEN_PLACEHOLDER,
   type AgentGatewaySettings,
   type AgentGatewayStatus,
 } from "@shared/agent-gateway";
@@ -12,6 +13,7 @@ import {
   ensureGatewayToken,
   getGatewayToken,
   getSettings,
+  hasGatewayToken,
 } from "../settings.service";
 import { WindowAppControl } from "./app-control";
 import { AnalysisTaskStore } from "./mcp-tasks";
@@ -120,9 +122,21 @@ export function agentGatewayStatus(): AgentGatewayStatus {
     running: server != null,
     port: server?.boundPort ?? configured().port,
     ...(lastError ? { error: lastError } : {}),
-    token: getGatewayToken(),
+    hasToken: hasGatewayToken(),
     requests: server?.requests ?? 0,
   };
+}
+
+/**
+ * Copies setup text from the window (a command, a config entry, the token
+ * alone) with the placeholder replaced by the token. The token goes from
+ * the keychain to the clipboard without passing through the window.
+ */
+export function copyGatewaySetup(text: string): boolean {
+  const token = getGatewayToken();
+  if (!token || !text.includes(GATEWAY_TOKEN_PLACEHOLDER)) return false;
+  clipboard.writeText(text.split(GATEWAY_TOKEN_PLACEHOLDER).join(token));
+  return true;
 }
 
 /** New token; running clients must be given the new one. */

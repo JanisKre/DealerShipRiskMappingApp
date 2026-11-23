@@ -10,6 +10,13 @@ import {
   validateDecisionEndpoint,
   validateOllamaOrigin,
 } from "@shared/decision-engines";
+import {
+  OFFICIAL_LLM_BASE_URLS,
+  isLoopbackUrl,
+  isSecureLlmBaseUrl,
+  llmEndpointOrigin,
+  urlOrigin,
+} from "@shared/llm-config";
 import { getDb } from "../db/database";
 
 /**
@@ -74,6 +81,11 @@ export function setSettings(partial: Partial<Settings>): Settings {
       throw new Error("Invalid AI base URL (http or https address expected)");
     if (url.username || url.password)
       throw new Error("Invalid AI base URL (must not contain credentials)");
+    // Key and portfolio data travel encrypted, except on this computer.
+    if (!isSecureLlmBaseUrl(url.toString()))
+      throw new Error(
+        "Invalid AI base URL (HTTPS required except on this computer)",
+      );
   }
   // The Overpass server is queried by the main process: same rule.
   // An empty value clears it (an undefined key would not survive IPC).
@@ -121,9 +133,13 @@ export function setSettings(partial: Partial<Settings>): Settings {
     partial = { ...partial, decisions };
   }
   // MCP servers are contacted by the main process: HTTPS, or HTTP on this
-  // computer only; ids must be unique.
+  // computer only; ids must be unique. Tools the user allowed belong to
+  // the address they were allowed for.
   if (partial.mcpServers !== undefined) {
     const ids = new Set<string>();
+    const before = new Map(
+      (getSettings().mcpServers ?? []).map((s) => [s.id, s]),
+    );
     partial = {
       ...partial,
       mcpServers: partial.mcpServers.map((server) => {
@@ -133,18 +149,47 @@ export function setSettings(partial: Partial<Settings>): Settings {
         }
         if (ids.has(server.id)) throw new Error("Duplicate MCP server id");
         ids.add(server.id);
-        return { ...server, url: check.url };
+        const old = before.get(server.id);
+        const moved = old != null && old.url !== check.url;
+        return {
+          ...server,
+          url: check.url,
+          ...(moved ? { allowedTools: [] } : {}),
+        };
       }),
     };
   }
-  const merged = { ...getSettings(), ...partial };
+  const previous = getSettings();
+  const merged = { ...previous, ...partial };
   const validated = SettingsSchema.parse(merged);
   getDb()
     .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
     .run(SETTINGS_KEY, JSON.stringify(validated));
+  forgetSecretsOfChangedEndpoints(previous, validated);
   // Recompute key presence: after a provider switch the merged flag still
   // describes the previous provider's key.
   return withKeyPresence(validated);
+}
+
+/**
+ * A token or key saved for one server must not travel to another: when a
+ * server's address changes, or the server is removed, its secret goes.
+ */
+function forgetSecretsOfChangedEndpoints(
+  previous: Settings,
+  next: Settings,
+): void {
+  const now = new Map((next.mcpServers ?? []).map((s) => [s.id, s.url]));
+  for (const server of previous.mcpServers ?? []) {
+    if (now.get(server.id) !== server.url) {
+      deleteSecret(mcpServerTokenKey(server.id));
+    }
+  }
+  const systemone = (s: Settings): string =>
+    s.decisions?.systemoneBaseUrl || SYSTEMONE_DEFAULT_BASE_URL;
+  if (systemone(previous) !== systemone(next)) {
+    deleteSecret(decisionKeyName("systemone"));
+  }
 }
 
 /**
@@ -153,7 +198,10 @@ export function setSettings(partial: Partial<Settings>): Settings {
  */
 function withKeyPresence(settings: Settings): Settings {
   if (settings.llm) {
-    settings.llm.hasApiKey = hasLlmApiKey(settings.llm.provider);
+    settings.llm.hasApiKey = hasLlmApiKey(
+      settings.llm.provider,
+      llmEndpointOrigin(settings.llm.provider, settings.llm.baseUrl),
+    );
   }
   for (const server of settings.mcpServers ?? []) {
     server.hasToken = hasSecret(mcpServerTokenKey(server.id));
@@ -182,23 +230,50 @@ function withKeyPresence(settings: Settings): Settings {
 
 // --- Secrets via safeStorage ---------------------------------------------
 
-function setSecret(key: string, value: string): void {
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error("safeStorage (OS keychain) not available");
+export const KEYCHAIN_MISSING = "safeStorage (OS keychain) not available";
+export const KEYCHAIN_WEAK =
+  "No OS keyring found (Linux): secrets would be stored with a fixed password. Install and unlock a keyring (GNOME Keyring, KWallet) and restart the app.";
+
+/**
+ * Whether secrets can be encrypted with a key the OS protects. On Linux
+ * without a keyring Electron falls back to `basic_text`, a fixed password
+ * built into Chromium: anyone with the database could decrypt the keys.
+ * `allowWeak` is for secrets the app generates itself and can replace
+ * (the local gateway token), never for keys the user brings.
+ */
+function assertKeychain(allowWeak = false): void {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error(KEYCHAIN_MISSING);
+  if (allowWeak || process.platform !== "linux") return;
+  const backend = safeStorage.getSelectedStorageBackend?.();
+  if (backend === "basic_text" || backend === "unknown") {
+    throw new Error(KEYCHAIN_WEAK);
   }
-  const enc = safeStorage.encryptString(value).toString("base64");
-  getDb()
-    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
-    .run(key, enc);
 }
 
-function getSecret(key: string): string | null {
+function setSecret(key: string, value: string, allowWeak = false): void {
+  assertKeychain(allowWeak);
+  const enc = safeStorage.encryptString(value).toString("base64");
+  setPlain(key, enc);
+}
+
+function setPlain(key: string, value: string): void {
+  getDb()
+    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
+    .run(key, value);
+}
+
+function getPlain(key: string): string | null {
   const row = getDb()
     .prepare("SELECT value FROM settings WHERE key = ?")
     .get(key) as { value: string } | undefined;
-  if (!row) return null;
+  return row?.value ?? null;
+}
+
+function getSecret(key: string): string | null {
+  const value = getPlain(key);
+  if (value == null) return null;
   try {
-    return safeStorage.decryptString(Buffer.from(row.value, "base64"));
+    return safeStorage.decryptString(Buffer.from(value, "base64"));
   } catch {
     return null;
   }
@@ -223,12 +298,19 @@ export function getGatewayToken(): string | null {
   return getSecret(GATEWAY_TOKEN_KEY);
 }
 
+/** Whether a gateway token exists, without decrypting it. */
+export function hasGatewayToken(): boolean {
+  return hasSecret(GATEWAY_TOKEN_KEY);
+}
+
 /** Creates the gateway token on first use; `rotate` replaces it. */
 export function ensureGatewayToken(rotate = false): string {
   const existing = rotate ? null : getGatewayToken();
   if (existing) return existing;
   const token = randomBytes(32).toString("base64url");
-  setSecret(GATEWAY_TOKEN_KEY, token);
+  // Generated here and replaceable with one click: a weak Linux keyring
+  // must not switch the local gateway off.
+  setSecret(GATEWAY_TOKEN_KEY, token, true);
   return token;
 }
 
@@ -286,35 +368,88 @@ function keyName(provider: LlmProvider): string {
   return `llm.apikey.${provider}`;
 }
 
+/** The origin a stored key was saved for (plain text, not a secret). */
+function keyOriginName(provider: LlmProvider): string {
+  return `llm.apikey.${provider}.origin`;
+}
+
+/** Where the provider's requests go with the current settings. */
+function currentLlmOrigin(provider: LlmProvider): string | null {
+  const llm = getSettings().llm;
+  return llmEndpointOrigin(
+    provider,
+    llm?.provider === provider ? llm.baseUrl : undefined,
+  );
+}
+
+/**
+ * Stores the key for the provider's current endpoint. It is sent only to
+ * that origin: a base URL changed later (by the user, an imported setting
+ * or a compromised window) does not receive it.
+ */
 export function setLlmApiKey(provider: LlmProvider, apiKey: string): void {
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error("safeStorage (OS keychain) not available");
-  }
-  const enc = safeStorage.encryptString(apiKey).toString("base64");
-  getDb()
-    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
-    .run(keyName(provider), enc);
+  setSecret(keyName(provider), apiKey);
+  const origin = currentLlmOrigin(provider);
+  if (origin) setPlain(keyOriginName(provider), origin);
+  else deleteSecret(keyOriginName(provider));
 }
 
-export function getLlmApiKey(provider: LlmProvider): string | null {
-  const row = getDb()
-    .prepare("SELECT value FROM settings WHERE key = ?")
-    .get(keyName(provider)) as { value: string } | undefined;
-  if (row) {
-    try {
-      return safeStorage.decryptString(Buffer.from(row.value, "base64"));
-    } catch {
-      // Falls back to the env fallback
-    }
-  }
-  return envApiKey(provider);
+/**
+ * The origin a stored key belongs to. Keys saved before keys were bound
+ * are bound on first use to the endpoint configured at that moment.
+ */
+function storedKeyOrigin(provider: LlmProvider): string | null {
+  const bound = getPlain(keyOriginName(provider));
+  if (bound) return bound;
+  const origin = currentLlmOrigin(provider);
+  // Only where an old key surely belonged: the vendor's endpoint or this
+  // computer. A key saved before keys were bound, under a base URL that
+  // was changed since, must not bind itself to the new server; it is
+  // entered once more instead.
+  if (!origin || !isTrustedUnboundOrigin(provider, origin)) return null;
+  setPlain(keyOriginName(provider), origin);
+  return origin;
 }
 
-function hasLlmApiKey(provider: LlmProvider): boolean {
-  const row = getDb()
-    .prepare("SELECT 1 as present FROM settings WHERE key = ?")
-    .get(keyName(provider)) as { present: number } | undefined;
-  return row != null || envApiKey(provider) != null;
+/** The provider's official endpoint, or an address on this computer. */
+function isTrustedUnboundOrigin(
+  provider: LlmProvider,
+  origin: string,
+): boolean {
+  if (isLoopbackUrl(origin)) return true;
+  return (
+    (provider === "openai" || provider === "claude") &&
+    origin === urlOrigin(OFFICIAL_LLM_BASE_URLS[provider])
+  );
+}
+
+/**
+ * The key for a request to `endpoint`: the stored key if it was saved for
+ * this origin, else an environment key that belongs there.
+ */
+export function getLlmApiKey(
+  provider: LlmProvider,
+  endpoint: string,
+): string | null {
+  const target = urlOrigin(endpoint);
+  if (!target) return null;
+  if (hasSecret(keyName(provider)) && storedKeyOrigin(provider) === target) {
+    const stored = getSecret(keyName(provider));
+    if (stored) return stored;
+    // Not decryptable: fall back to the environment.
+  }
+  return envApiKey(provider, target);
+}
+
+function hasLlmApiKey(provider: LlmProvider, origin: string | null): boolean {
+  if (!origin) return false;
+  if (hasSecret(keyName(provider))) {
+    const bound = getPlain(keyOriginName(provider));
+    if (bound === origin) return true;
+    // Not yet bound: bound to this endpoint on first use, if it may be.
+    if (bound == null && isTrustedUnboundOrigin(provider, origin)) return true;
+  }
+  return envApiKey(provider, origin) != null;
 }
 
 // One key per hazard API provider. The CatNet name predates the generic
@@ -334,62 +469,64 @@ export function setNatCatApiKey(
   apiKey: string,
 ): void {
   if (!apiKey.trim()) throw new Error("NatCat API key cannot be empty");
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error("safeStorage (OS keychain) not available");
-  }
-  const enc = safeStorage.encryptString(apiKey).toString("base64");
-  getDb()
-    .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
-    .run(natCatKeyName(provider), enc);
+  setSecret(natCatKeyName(provider), apiKey);
 }
 
 export function deleteNatCatApiKey(provider: NatCatApiProvider): void {
-  getDb()
-    .prepare("DELETE FROM settings WHERE key = ?")
-    .run(natCatKeyName(provider));
+  deleteSecret(natCatKeyName(provider));
 }
 
 export function getNatCatApiKey(provider: NatCatApiProvider): string | null {
-  const row = getDb()
-    .prepare("SELECT value FROM settings WHERE key = ?")
-    .get(natCatKeyName(provider)) as { value: string } | undefined;
-  if (row) {
-    try {
-      return safeStorage.decryptString(Buffer.from(row.value, "base64"));
-    } catch {
-      // Fall back to the environment for managed deployments.
-    }
-  }
-  return natCatEnvKey(provider);
+  return getSecret(natCatKeyName(provider)) ?? natCatEnvKey(provider);
 }
 
 function hasNatCatApiKey(provider: NatCatApiProvider): boolean {
-  const row = getDb()
-    .prepare("SELECT 1 as present FROM settings WHERE key = ?")
-    .get(natCatKeyName(provider)) as { present: number } | undefined;
-  return row != null || natCatEnvKey(provider) != null;
+  return hasSecret(natCatKeyName(provider)) || natCatEnvKey(provider) != null;
 }
 
 /**
- * Env fallback for the API key: if no key is stored in the keychain, it comes
- * from the environment. This lets auth run entirely via a (proxy) env token
- * without a key having to be entered in the UI. Order: generic `LLM_API_KEY`
- * first, then the provider-specific variables.
+ * Where the generic LLM_API_KEY may go: the address in LLM_BASE_URL when
+ * that is set, else a proxy on this computer or the provider's official
+ * endpoint. A remote proxy needs LLM_BASE_URL, so a base URL changed in
+ * the settings never receives the key.
  */
-function envApiKey(provider: LlmProvider): string | null {
+function genericKeyMayGo(provider: LlmProvider, origin: string): boolean {
+  const paired = urlOrigin(process.env.LLM_BASE_URL);
+  if (paired) return origin === paired;
+  return isTrustedUnboundOrigin(provider, origin);
+}
+
+/**
+ * Environment fallback for the API key, so auth can run entirely via a
+ * (proxy) env token. A vendor's variable is sent only where it belongs:
+ * to the vendor's official endpoint, or to the address its companion
+ * base-URL variable names (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`). The
+ * generic `LLM_API_KEY` goes where genericKeyMayGo allows.
+ */
+function envApiKey(provider: LlmProvider, origin: string): string | null {
   // Local runtimes never get a key: a cloud token must not be sent to
   // whatever listens on a local port.
   if (provider === "local") return null;
-  const candidates: Record<Exclude<LlmProvider, "local">, string[]> = {
-    openai: ["OPENAI_API_KEY"],
-    claude: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
-    // A custom URL is whatever the user typed: a vendor's key from the
-    // environment must never be sent there unasked. Only the generic
-    // LLM_API_KEY (meant for exactly this) or a key saved in the settings.
-    custom: [],
-  };
-  const names = ["LLM_API_KEY", ...candidates[provider]];
-  for (const name of names) {
+  const generic = process.env.LLM_API_KEY?.trim();
+  if (generic && genericKeyMayGo(provider, origin)) return generic;
+  // A custom URL is whatever the user typed: a vendor's key from the
+  // environment must never be sent there unasked.
+  if (provider === "custom") return null;
+  const vendor = {
+    openai: { keys: ["OPENAI_API_KEY"], baseUrl: "OPENAI_BASE_URL" },
+    claude: {
+      keys: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+      baseUrl: "ANTHROPIC_BASE_URL",
+    },
+  }[provider];
+  const allowed = new Set(
+    [
+      urlOrigin(OFFICIAL_LLM_BASE_URLS[provider]),
+      urlOrigin(process.env[vendor.baseUrl]),
+    ].filter((o): o is string => o != null),
+  );
+  if (!allowed.has(origin)) return null;
+  for (const name of vendor.keys) {
     const value = process.env[name]?.trim();
     if (value) return value;
   }

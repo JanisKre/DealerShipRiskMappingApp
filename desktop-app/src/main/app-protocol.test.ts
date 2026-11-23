@@ -7,11 +7,26 @@ vi.mock("electron", () => ({ protocol: {} }));
 import {
   APP_ENTRY_URL,
   contentTypeFor,
+  isAppRendererUrl,
   RENDERER_CSP,
   resolveAppPath,
 } from "./app-protocol";
 
 const root = resolve("/opt/app/out/renderer");
+
+describe("app renderer origin (IPC sender check)", () => {
+  it("accepts the bundle and, in dev, the dev server only", () => {
+    expect(isAppRendererUrl("app://bundle/index.html#/settings")).toBe(true);
+    expect(
+      isAppRendererUrl("http://localhost:5173/", "http://localhost:5173"),
+    ).toBe(true);
+    expect(isAppRendererUrl("http://localhost:5173/")).toBe(false);
+    expect(isAppRendererUrl("https://evil.example/")).toBe(false);
+    expect(isAppRendererUrl("app://other/index.html")).toBe(false);
+    expect(isAppRendererUrl("file:///etc/passwd")).toBe(false);
+    expect(isAppRendererUrl("not a url")).toBe(false);
+  });
+});
 
 describe("app:// paths", () => {
   it("maps the entry page and assets below the renderer folder", () => {

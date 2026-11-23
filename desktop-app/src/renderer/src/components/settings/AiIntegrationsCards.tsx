@@ -5,6 +5,7 @@ import { notify } from "@renderer/lib/notify";
 import type { Settings } from "@shared/types";
 import {
   DEFAULT_GATEWAY_SETTINGS,
+  GATEWAY_TOKEN_PLACEHOLDER,
   claudeCodeCommand,
   claudeDesktopConfig,
   gatewayBaseUrl,
@@ -37,6 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@renderer/components/ui/dialog";
+import { Checkbox } from "@renderer/components/ui/checkbox";
 import { Input } from "@renderer/components/ui/input";
 import { Switch } from "@renderer/components/ui/switch";
 import {
@@ -128,7 +130,20 @@ export function AgentGatewayCard({
   }
 
   const base = gatewayBaseUrl(status?.port ?? gateway.port);
-  const token = status?.token ?? "";
+  // The window never holds the token: text is built with a placeholder
+  // and the main process fills it in when it copies (gateway:copySetup).
+  const token = status?.hasToken ? GATEWAY_TOKEN_PLACEHOLDER : "";
+  const copySetup = (text: string): void =>
+    void window.api
+      .copyGatewaySetup(text)
+      .then(({ ok }) =>
+        ok
+          ? notify.success(t("agentGateway.copied"))
+          : notify.error(t("common.copyFailed")),
+      )
+      .catch((error: unknown) =>
+        notify.error(t("common.copyFailed"), { cause: error }),
+      );
   const activePort = status?.port ?? gateway.port;
   const claudeCommand = claudeCodeCommand(activePort, token);
   const snippets = [
@@ -230,9 +245,7 @@ export function AgentGatewayCard({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  void notify.copy(token, t("agentGateway.copied"))
-                }
+                onClick={() => copySetup(GATEWAY_TOKEN_PLACEHOLDER)}
               >
                 <Copy /> {t("agentGateway.copyToken")}
               </Button>
@@ -281,9 +294,7 @@ export function AgentGatewayCard({
                     variant="outline"
                     size="sm"
                     className="shrink-0"
-                    onClick={() =>
-                      void notify.copy(snippet.text, t("agentGateway.copied"))
-                    }
+                    onClick={() => copySetup(snippet.text)}
                   >
                     <Copy /> {t("aiInsight.copy")}
                   </Button>
@@ -371,6 +382,24 @@ export function McpServersCard({
     }
   }
 
+  async function setAllowed(
+    server: McpServerConfig,
+    tool: string,
+    allow: boolean,
+  ): Promise<void> {
+    const current = server.allowedTools ?? [];
+    const allowedTools = allow
+      ? [...new Set([...current, tool])]
+      : current.filter((name) => name !== tool);
+    try {
+      await save(
+        servers.map((s) => (s.id === server.id ? { ...s, allowedTools } : s)),
+      );
+    } catch (error) {
+      notify.failed(error, t("common.saveFailed"));
+    }
+  }
+
   async function remove(id: string): Promise<void> {
     try {
       await window.api.setMcpServerToken(id, "");
@@ -395,6 +424,7 @@ export function McpServersCard({
         {servers.map((server) => {
           const listed = tools[server.id];
           const readOnly = listed?.tools.filter((tool) => tool.readOnly) ?? [];
+          const allowed = server.allowedTools ?? [];
           return (
             <div key={server.id} className="space-y-2 rounded-md border p-3">
               <div className="flex items-center justify-between gap-3">
@@ -469,15 +499,49 @@ export function McpServersCard({
                     : t("mcpServers.tokenRemove")}
                 </Button>
               </div>
-              {listed && (
+              {listed ? (
+                <div className="space-y-1.5">
+                  <p className="text-xs text-muted-foreground">
+                    {t("mcpServers.tools", {
+                      server: listed.serverName,
+                      total: listed.tools.length,
+                      usable: readOnly.length,
+                    })}
+                  </p>
+                  {/* The read-only mark is the server's claim; the user decides. */}
+                  {readOnly.map((tool) => (
+                    <label
+                      key={tool.name}
+                      className="flex items-start gap-2 text-xs"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={allowed.includes(tool.name)}
+                        aria-label={t("mcpServers.allowTool", {
+                          tool: tool.name,
+                        })}
+                        onCheckedChange={(checked) =>
+                          void setAllowed(server, tool.name, checked === true)
+                        }
+                      />
+                      <span className="min-w-0">
+                        <span className="font-mono">{tool.name}</span>
+                        {tool.description && (
+                          <span className="block truncate text-muted-foreground">
+                            {tool.description}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
                 <p className="text-xs text-muted-foreground">
-                  {t("mcpServers.tools", {
-                    server: listed.serverName,
-                    total: listed.tools.length,
-                    usable: readOnly.length,
-                  })}
-                  {readOnly.length > 0 &&
-                    ` ${readOnly.map((tool) => tool.name).join(", ")}`}
+                  {allowed.length > 0
+                    ? t("mcpServers.allowedSummary", {
+                        tools: allowed.join(", "),
+                      })
+                    : t("mcpServers.noneAllowed")}
                 </p>
               )}
             </div>

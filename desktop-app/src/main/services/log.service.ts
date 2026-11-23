@@ -29,6 +29,17 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   // Anthropic / OpenAI style keys and Hugging Face tokens.
   [/\bsk-(?:ant-)?[A-Za-z0-9_-]{8,}/g, "[redacted-key]"],
   [/\bhf_[A-Za-z0-9]{8,}/g, "[redacted-key]"],
+  // Google API keys (Gemini, Maps) and GitHub tokens.
+  [/\bAIza[0-9A-Za-z_-]{30,}/g, "[redacted-key]"],
+  [
+    /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g,
+    "[redacted-key]",
+  ],
+  // A key passed in a query string (`?key=…`, `&api_key=…`, `access_token=…`).
+  [
+    /([?&](?:key|api[_-]?key|access[_-]?token|token|sig)=)[^&#\s"']+/gi,
+    "$1[redacted]",
+  ],
   // Authorization headers.
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, "$1 [redacted]"],
   // Header or JSON fields that carry a credential.
@@ -67,14 +78,14 @@ export class FileLogger {
       format(...args),
     )}\n`;
     try {
-      mkdirSync(this.dir, { recursive: true });
+      mkdirSync(this.dir, { recursive: true, mode: 0o700 });
       if (
         existsSync(this.path) &&
         statSync(this.path).size + Buffer.byteLength(line) > this.maxBytes
       ) {
         renameSync(this.path, this.rotatedPath);
       }
-      appendFileSync(this.path, line, "utf-8");
+      appendFileSync(this.path, line, { encoding: "utf-8", mode: 0o600 });
     } catch {
       // Logging must never take the app down (full disk, removed folder).
     }

@@ -39,7 +39,7 @@ import {
   locationEvidence,
   portfolioSummary,
 } from "./portfolio-facts";
-import { AgentGatewayServer } from "./server";
+import { AgentGatewayServer, RunLimiter } from "./server";
 
 function site(
   id: string,
@@ -1431,5 +1431,26 @@ describe("texts for connecting Claude", () => {
     expect(shown).not.toContain("s3cret");
     expect(shown).toContain("Bearer ••••••••");
     expect(maskToken("abc", "")).toBe("abc");
+  });
+});
+
+describe("AG-UI run limit", () => {
+  it("allows a few runs at once and per window, then asks to wait", () => {
+    let now = 0;
+    const limiter = new RunLimiter(2, 3, 60_000, () => now);
+    const a = limiter.acquire();
+    const b = limiter.acquire();
+    expect("release" in a && "release" in b).toBe(true);
+    expect(limiter.acquire()).toEqual({ retryAfterS: 5 });
+    if ("release" in a) a.release();
+    const c = limiter.acquire();
+    expect("release" in c).toBe(true);
+    if ("release" in b) b.release();
+    if ("release" in c) c.release();
+    // Three starts in the window: the fourth waits for the oldest to age out.
+    now = 20_000;
+    expect(limiter.acquire()).toEqual({ retryAfterS: 40 });
+    now = 60_000;
+    expect("release" in limiter.acquire()).toBe(true);
   });
 });

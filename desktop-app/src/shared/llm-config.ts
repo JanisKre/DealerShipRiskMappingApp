@@ -1,4 +1,4 @@
-import type { LlmSettings } from "./types";
+import type { LlmProvider, LlmSettings } from "./types";
 
 /**
  * Stable prefix of the error the main process throws when an AI feature is
@@ -43,6 +43,52 @@ export function isLoopbackUrl(rawUrl: string): boolean {
   return (
     host === "localhost" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host)
   );
+}
+
+/** Default endpoints of the cloud providers (no base URL set). */
+export const OFFICIAL_LLM_BASE_URLS = {
+  openai: "https://api.openai.com/v1",
+  claude: "https://api.anthropic.com",
+} as const;
+
+/** The origin of an http(s) URL, or null. */
+export function urlOrigin(rawUrl: string | undefined): string | null {
+  if (!rawUrl?.trim()) return null;
+  try {
+    const url = new URL(rawUrl.trim());
+    return ["http:", "https:"].includes(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The origin a provider's requests go to: the base URL when one is set,
+ * else the provider's official endpoint. Null for a custom provider
+ * without a base URL. API keys are bound to this origin, so changing the
+ * base URL never sends a key saved for another server.
+ */
+export function llmEndpointOrigin(
+  provider: LlmProvider,
+  baseUrl: string | undefined,
+): string | null {
+  if (baseUrl?.trim()) return urlOrigin(baseUrl);
+  if (provider === "openai" || provider === "claude")
+    return urlOrigin(OFFICIAL_LLM_BASE_URLS[provider]);
+  return null;
+}
+
+/**
+ * An AI endpoint may be plain HTTP only on this computer: elsewhere the
+ * key and the portfolio data would cross the network unencrypted.
+ */
+export function isSecureLlmBaseUrl(rawUrl: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === "https:" || isLoopbackUrl(rawUrl);
+  } catch {
+    return false;
+  }
 }
 
 /**

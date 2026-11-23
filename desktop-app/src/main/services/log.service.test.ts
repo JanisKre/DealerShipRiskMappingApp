@@ -39,6 +39,17 @@ describe("redactSecrets", () => {
     );
   });
 
+  it("masks Google and GitHub keys, also in a query string", () => {
+    const google = "AIzaSyA1b2C3d4E5f6G7h8I9j0KlMnOpQrStUvW";
+    const line = redactSecrets(
+      `failed: ${google} https://maps.example/q?key=plainsecret&z=3 ghp_${"a".repeat(36)}`,
+    );
+    expect(line).not.toContain(google);
+    expect(line).not.toContain("plainsecret");
+    expect(line).not.toContain("a".repeat(36));
+    expect(line).toContain("?key=[redacted]&z=3");
+  });
+
   it("leaves ordinary text alone", () => {
     const text = "Analysed 12 locations in 3.2 s (hail zone 2)";
     expect(redactSecrets(text)).toBe(text);

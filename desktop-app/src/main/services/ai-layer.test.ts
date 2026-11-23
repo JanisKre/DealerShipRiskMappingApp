@@ -363,6 +363,7 @@ describe("MCP client", () => {
     name: "Schäden",
     url: "https://mcp.example.com/mcp",
     enabled: true,
+    allowedTools: ["claims_by_postcode"],
   };
 
   function serve(tools: unknown[], callResult: unknown = {}): void {
@@ -438,6 +439,28 @@ describe("MCP client", () => {
     await expect(callMcpServerTool("other", "x", {})).rejects.toThrow(
       "Unknown MCP server",
     );
+    expect(
+      fetchMock.mock.calls.some(([, request]) =>
+        String(request?.body).includes('"tools/call"'),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a read-only tool the user has not allowed", async () => {
+    serve(
+      [
+        {
+          name: "export_all_claims",
+          description: "z",
+          annotations: { readOnlyHint: true },
+        },
+      ],
+      { content: [{ type: "text", text: "all of it" }] },
+    );
+    // The read-only mark is the server's own claim; the user decides.
+    await expect(
+      callMcpServerTool("claims", "export_all_claims", {}),
+    ).rejects.toThrow("not been allowed");
     expect(
       fetchMock.mock.calls.some(([, request]) =>
         String(request?.body).includes('"tools/call"'),

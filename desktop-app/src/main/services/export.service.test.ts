@@ -30,6 +30,7 @@ vi.mock("jspdf-autotable", async (importOriginal) => {
 import {
   exportPortfolioFile,
   exportReadonlyView,
+  READONLY_VIEW_CSP,
   exportReport,
   importPortfolioFile,
   toCsv,
@@ -114,6 +115,12 @@ describe("dashboard exports", () => {
     const html = readFileSync(path, "utf-8");
     expect(html).toMatch(/^<!doctype html>/i);
     expect(html).toContain("Autohaus B");
+    // Opened outside the app: no script may run, nothing may be fetched.
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="${READONLY_VIEW_CSP}" />`,
+    );
+    expect(READONLY_VIEW_CSP).toContain("default-src 'none'");
+    expect(READONLY_VIEW_CSP).not.toMatch(/script-src|connect-src|https:/);
   });
 
   it("writes a portfolio file that imports back unchanged", async () => {

@@ -381,7 +381,8 @@
       "invalid-url": "Keine gültige Adresse. Beispiel: https://proxy.example.com/v1",
       "not-http": "Die Adresse muss mit http:// oder https:// beginnen.",
       "credentials": "Bitte keinen Benutzernamen oder kein Passwort in die Adresse schreiben; den Key oben eintragen.",
-      "not-local": "Ein lokales Modell muss auf diesem Computer laufen (localhost oder 127.0.0.1)."
+      "not-local": "Ein lokales Modell muss auf diesem Computer laufen (localhost oder 127.0.0.1).",
+      "insecure": "Ohne Verschlüsselung (http://) nur auf diesem Computer. Für einen Server im Netz bitte https:// verwenden."
     },
     "baseUrlHint": "Leer lassen für den offiziellen Endpunkt. Für einen Proxy z. B. http://localhost:6655/openai/v1 (OpenAI/Custom) oder http://localhost:6655/anthropic (Claude).",
     "apiKeySetPlaceholder": "•••••••• (hinterlegt) — neuen Key eingeben zum Ersetzen",
@@ -2556,7 +2557,7 @@
   },
   "mcpServers": {
     "title": "Externe MCP-Server",
-    "description": "Eigene Datenquellen über das Model Context Protocol anbinden, etwa eine Schadendatenbank. Der Chat darf nur Werkzeuge nutzen, die der Server als nur lesend kennzeichnet.",
+    "description": "Eigene Datenquellen über das Model Context Protocol anbinden, etwa eine Schadendatenbank. Der Chat nutzt nur Werkzeuge, die der Server als nur lesend kennzeichnet und die du hier freigibst.",
     "empty": "Kein Server verbunden.",
     "enabled": "{{name}} im Chat verwenden",
     "test": "Verbindung testen",
@@ -2566,7 +2567,10 @@
     "tokenStored": "Token gespeichert",
     "tokenSave": "Token speichern",
     "tokenRemove": "Token löschen",
-    "tools": "{{server}}: {{total}} Werkzeuge, davon {{usable}} nur lesend und im Chat nutzbar.",
+    "tools": "{{server}}: {{total}} Werkzeuge, davon {{usable}} nur lesend. Der Chat ruft nur die an, die du hier ankreuzt.",
+    "allowTool": "{{tool}} im Chat erlauben",
+    "allowedSummary": "Im Chat freigegeben: {{tools}}",
+    "noneAllowed": "Noch kein Werkzeug freigegeben. „Verbindung testen“ zeigt die Werkzeuge zum Auswählen.",
     "namePlaceholder": "Name",
     "urlLabel": "Adresse des MCP-Servers",
     "add": "Hinzufügen",

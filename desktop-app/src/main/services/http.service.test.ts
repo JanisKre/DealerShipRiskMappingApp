@@ -3,6 +3,8 @@ import {
   electronNetTransport,
   fetchWithResilience,
   parseRetryAfter,
+  readBodyLimited,
+  readTextLimited,
   setHttpTransport,
   setUserAgent,
 } from "./http.service";
@@ -206,5 +208,62 @@ describe("Electron network transport", () => {
     await fetchWithResilience("https://example.test");
 
     expect(nodeFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("requests that carry a key", () => {
+  it.each([
+    [{ Authorization: "Bearer k" }],
+    [{ "x-api-key": "k" }],
+    [new Headers({ "X-Goog-Api-Key": "k" })],
+    [[["authorization", "Bearer k"]] as [string, string][]],
+  ])("refuse redirects so the key cannot follow one (%#)", async (headers) => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("ok"));
+    await fetchWithResilience("https://api.example.test", { headers });
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe("error");
+  });
+
+  it("leave other requests and an explicit choice alone", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("ok"));
+    await fetchWithResilience("https://tiles.example.test/1/1/1");
+    await fetchWithResilience("https://api.example.test", {
+      headers: { Authorization: "Bearer k" },
+      redirect: "manual",
+    });
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1]?.redirect).toBe("manual");
+  });
+});
+
+describe("readBodyLimited", () => {
+  it("returns a body within the limit", async () => {
+    const body = await readBodyLimited(new Response("hello"), 10);
+    expect(body.toString()).toBe("hello");
+    expect(await readTextLimited(new Response("hällo"), 10)).toBe("hällo");
+  });
+
+  it("refuses a declared oversize body before reading it", async () => {
+    const response = new Response("x".repeat(20), {
+      headers: { "content-length": "999999" },
+    });
+    await expect(readBodyLimited(response, 100)).rejects.toThrow(/too large/);
+  });
+
+  it("stops a body that grows past the limit while it streams", async () => {
+    let pulls = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls++;
+        controller.enqueue(new Uint8Array(1024));
+      },
+    });
+    await expect(readBodyLimited(new Response(endless), 4096)).rejects.toThrow(
+      /too large/,
+    );
+    expect(pulls).toBeLessThan(10);
   });
 });

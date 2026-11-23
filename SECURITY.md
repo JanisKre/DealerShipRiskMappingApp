@@ -34,14 +34,61 @@ Relevant security properties already in place:
 - The renderer reaches Node **only** through channels explicitly exposed by
   the preload script (`window.api`)
 - All IPC payloads are validated at the boundary with Zod
-- IPC requests are accepted only from the app's trusted `BrowserWindow`
+- IPC requests are accepted only from the top frame of the app's trusted
+  `BrowserWindow` while it shows the app's own `app://bundle` page
 - Renderer navigation and external links are restricted to approved origins
 - Session permission requests are denied by default
 - A restrictive Content Security Policy blocks object embeds, framing, and
   non-self scripts
 - LLM provider API keys are stored via Electron's `safeStorage` (OS-keychain
   encrypted) — never written to disk in plaintext, never exposed to the
-  renderer
+  renderer. On Linux without a keyring (Electron's `basic_text` fallback,
+  a fixed password) the app refuses to store keys and tokens the user enters
+- A stored AI key is bound to the origin it was saved for and is sent
+  nowhere else: changing the base URL does not hand it to the new server.
+  Vendor keys from the environment go only to the vendor's endpoint (or the
+  one its `*_BASE_URL` variable names); the generic `LLM_API_KEY` goes to
+  the address in `LLM_BASE_URL`, else only to a proxy on this computer or
+  the provider's official endpoint. A key saved before keys were bound is
+  bound on first use only to the official endpoint or this computer;
+  under any other base URL it has to be entered once more AI, MCP and decision endpoints must
+  use HTTPS unless they run on this computer
+- MCP server tokens and the self-hosted SystemOne key are deleted when the
+  server's address changes or the server is removed. The chat calls a
+  connected server's tool only if the server marks it read-only **and**
+  the user ticked it in the settings
+- Requests that carry a key or token (`Authorization`, `x-api-key`,
+  `x-goog-api-key`) refuse redirects, so a redirect cannot forward the key
+  to another host. Responses of user-configured servers (MCP, own tile
+  server) are size-limited while they stream
+- The agent gateway token never reaches the window: the settings card
+  copies setup text with a placeholder that the main process fills in
+- Images: the window's CSP allows `img-src https:` (for a user's own tile
+  server), but the main process lets window requests through only to the
+  basemap, state orthophoto/cadastre and Wayback hosts and the configured
+  tile server (`src/shared/renderer-image-hosts.ts`)
+- Imported spreadsheets are read in a separate `utilityProcess` with a
+  memory cap and a timeout
+- The user's own tile server is never contacted on this computer, on
+  link-local addresses (incl. the cloud metadata service) or reserved
+  ranges, follows no redirect and is size-limited; company intranets stay
+  allowed. Every capture tile is size-limited
+- The vehicle model is checked against the SHA-256 in its manifest before
+  it is loaded, not only when it is downloaded; a file that fails is
+  skipped
+- Untrusted text in AI prompts (portfolio data, imported columns, dealer
+  replies, MCP tool descriptions, lookup results) cannot close or open the
+  fences that mark it as data (`src/shared/prompt-fence.ts`)
+- AG-UI runs over the gateway are limited (two at once, 30 per ten
+  minutes), so a client with the token cannot run up the AI bill
+- Databases, their backups and the logs are owner-only (`0600`/`0700`);
+  export file names are cleaned before they reach the save dialog
+- "Delete all data" is confirmed once more in a native dialog of the main
+  process
+- Release builds have no developer tools and a minimal menu (no "Toggle
+  Developer Tools", no "Force Reload"); no page may attach a `<webview>`
+- The shareable read-only HTML export carries its own CSP: no script, no
+  network request
 - The local model provider only accepts loopback URLs (`localhost`,
   `127.0.0.0/8`, `[::1]`) and never sends an API key, so a cloud token cannot
   reach whatever listens on a local port. Ollama pulls accept only
@@ -78,10 +125,34 @@ Hardening of the packaged app and its supply chain:
   `latest.yml` before installing it; the builds are not code-signed yet, so
   there is no publisher check. Unsigned macOS builds cannot update
   themselves and only link to the release page
-- The local log file masks API keys, tokens and URL credentials; diagnostics
+- The local log file masks API keys (incl. Google `AIza…` and GitHub
+  tokens), tokens, URL credentials and keys in query strings; diagnostics
   exports contain no portfolios (the log can name analysed locations)
 - CodeQL (GitHub default setup) and the OpenSSF Scorecard run on every
   push to `main` and weekly; GitHub Actions are pinned to commit SHAs
+
+## Known limitations
+
+- **Builds are not code-signed.** The Windows updater checks the installer
+  against the SHA-512 in the same GitHub release, so whoever controls the
+  maintainer's GitHub account (or the release workflow) can ship an update.
+  Until Windows code signing and macOS notarization are in place, that
+  account needs a phishing-resistant second factor (passkey or security
+  key); release tags can only be created by admins ("Protect release tags"
+  ruleset), and every release carries checksums, an SBOM and a
+  build-provenance attestation (`gh attestation verify <file> --repo
+JanisKre/DealerShipRiskMappingApp`). Once a certificate exists, set
+  `win.signtoolOptions.publisherName` in `electron-builder.json` so
+  electron-updater also checks the publisher.
+- The local database is not encrypted beyond the OS keychain secrets; it
+  holds portfolios and, while the AI record book is on, full AI prompts.
+  Full-disk encryption (FileVault, BitLocker) protects it at rest.
+
+- The local helper servers of the training pipeline (`training/studio.py`,
+  `training/review.py`) are guarded against web pages (Host/Origin checks,
+  a per-start token for changes), not against other programs running as
+  the same user: those can already read and change the training data and
+  the app's model folder directly.
 
 Reports about missing multi-user auth, rate limiting, or similar are out of
 scope by design — this is not a hosted, multi-tenant service.

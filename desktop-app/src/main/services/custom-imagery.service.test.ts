@@ -23,7 +23,12 @@ vi.mock("./cache.service", () => ({
 }));
 
 vi.mock("./settings.service", () => ({ getSettings: mocks.getSettings }));
-vi.mock("./http.service", () => ({
+// The tile server's name resolves to a public address (custom-tile-fetch.ts).
+vi.mock("node:dns/promises", () => ({
+  lookup: async () => [{ address: "93.184.216.34", family: 4 }],
+}));
+vi.mock("./http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./http.service")>()),
   fetchWithResilience: mocks.fetchWithResilience,
 }));
 
@@ -86,6 +91,23 @@ describe("testCustomImagery", () => {
       zoom: TEST_ZOOM,
     });
     expect(result.preview).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("stops reading a tile that never ends instead of filling the memory", async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1024 * 1024;
+        controller.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    mocks.fetchWithResilience.mockResolvedValue(
+      new Response(endless, { headers: { "content-type": "image/png" } }),
+    );
+    const result = await testCustomImagery();
+    expect(result).toMatchObject({ ok: false, code: "unreachable" });
+    expect(result.detail).toMatch(/too large/);
+    expect(sent).toBeLessThan(10 * 1024 * 1024);
   });
 
   it("uses the fixed sample point without one", async () => {

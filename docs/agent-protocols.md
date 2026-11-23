@@ -24,7 +24,9 @@ One HTTP server in the main process (`src/main/services/agent-gateway/`).
 - **Token.** Every route except the public agent card needs
   `Authorization: Bearer <token>`. The token is created the first time the
   gateway is enabled, stored in the OS keychain (`safeStorage`) and can be
-  replaced in the settings.
+  replaced in the settings. It never reaches the app window: the settings
+  card builds its texts with a placeholder, and the main process fills in
+  the token when it copies them to the clipboard (`gateway:copySetup`).
 - **Browser protection.** A web page can make a browser send requests to a
   local port. The gateway therefore rejects requests whose `Host` is not this
   computer and port (DNS rebinding) and requests with a non-local `Origin`,
@@ -92,7 +94,9 @@ with the token filled in (hidden on screen): a prompt to paste into Claude
 Code, which then runs the command itself and shows a first summary; the
 command above; and an entry for Claude Desktop's configuration file. Claude
 Desktop only starts local programs (stdio), so that entry runs the
-`mcp-remote` bridge through `npx` (needs Node.js) pointed at the same URL,
+`mcp-remote` bridge through `npx` (needs Node.js), pinned to one version
+(`MCP_REMOTE_PACKAGE`) so a newly published release never receives the
+token unreviewed, pointed at the same URL,
 with the header passed in an environment variable. The Claude Desktop entry
 has not been tested against Claude Desktop.
 
@@ -194,16 +198,23 @@ language model is involved.
 assistant turns are taken from the client; the system prompt is the app's
 own portfolio chat prompt. `forwardedProps.portfolioId` picks a portfolio.
 The run uses the AI provider configured in the app and is recorded in the AI
-record book as `gateway:ag-ui`.
+record book as `gateway:ag-ui`. At most two runs at once and 30 per ten minutes
+(they cost the user's AI quota); more get `429` with `Retry-After`.
 
 ## External MCP servers (client)
 
 - Streamable HTTP only: HTTPS, or HTTP on this computer. The app starts no
   local programs.
-- A bearer token per server is stored in the OS keychain.
-- Before a chat answer, the planner may pick at most two tools. Only tools
-  the server annotates `readOnlyHint: true` are offered and called; the
-  check is repeated in the main process before every call.
+- A bearer token per server is stored in the OS keychain. It is deleted
+  when the server is removed or its address changes, so it never travels
+  to another server.
+- Before a chat answer, the planner may pick at most two tools. A tool is
+  offered and called only if the server annotates it `readOnlyHint: true`
+  **and** the user ticked it in the settings ("Test connection" lists the
+  tools): the annotation is the server's own claim. The allowance is
+  cleared when the address changes; both checks are repeated in the main
+  process before every call.
+- Responses are read up to 2 MB while they stream; a larger one is refused.
 - The arguments of a call (taken from the user's question) go to that
   server. Its answer is untrusted text: it is passed to the chat model
   fenced as data and labelled as an external source.

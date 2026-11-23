@@ -171,6 +171,8 @@ export const IPC = {
   // Local agent gateway (MCP server + MCP App, A2A, AG-UI); off by default
   gatewayStatus: "gateway:status",
   gatewayRotateToken: "gateway:rotateToken",
+  // Copies setup text with the token filled in; the token stays in main.
+  gatewayCopySetup: "gateway:copySetup",
   // Remote control through the gateway's MCP server (off by default): the
   // main process sends a validated command (`agent:command`, main ->
   // renderer); the window carries it out and answers over

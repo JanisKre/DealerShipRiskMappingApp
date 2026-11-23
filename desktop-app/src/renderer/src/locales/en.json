@@ -381,7 +381,8 @@
       "invalid-url": "Not a valid address. Example: https://proxy.example.com/v1",
       "not-http": "The address must start with http:// or https://.",
       "credentials": "Don’t put a user name or password in the address; enter the key above.",
-      "not-local": "A local model must run on this computer (localhost or 127.0.0.1)."
+      "not-local": "A local model must run on this computer (localhost or 127.0.0.1).",
+      "insecure": "Unencrypted addresses (http://) only on this computer. Use https:// for a server on the network."
     },
     "baseUrlHint": "Leave empty for the official endpoint. For a proxy use e.g. http://localhost:6655/openai/v1 (OpenAI/Custom) or http://localhost:6655/anthropic (Claude).",
     "apiKeySetPlaceholder": "•••••••• (stored) — enter a new key to replace",
@@ -2556,7 +2557,7 @@
   },
   "mcpServers": {
     "title": "External MCP servers",
-    "description": "Connect your own data sources over the Model Context Protocol, such as a claims database. The chat may only use tools the server marks as read-only.",
+    "description": "Connect your own data sources over the Model Context Protocol, such as a claims database. The chat only uses tools the server marks as read-only and that you allow here.",
     "empty": "No server connected.",
     "enabled": "Use {{name}} in the chat",
     "test": "Test connection",
@@ -2566,7 +2567,10 @@
     "tokenStored": "Token stored",
     "tokenSave": "Save token",
     "tokenRemove": "Delete token",
-    "tools": "{{server}}: {{total}} tools, {{usable}} of them read-only and usable in the chat.",
+    "tools": "{{server}}: {{total}} tools, {{usable}} of them read-only. The chat calls only the ones you tick here.",
+    "allowTool": "Allow {{tool}} in the chat",
+    "allowedSummary": "Allowed in the chat: {{tools}}",
+    "noneAllowed": "No tool allowed yet. “Test connection” lists the tools to choose from.",
     "namePlaceholder": "Name",
     "urlLabel": "MCP server address",
     "add": "Add",

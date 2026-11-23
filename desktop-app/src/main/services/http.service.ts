@@ -254,7 +254,7 @@ export async function fetchWithResilience(
     try {
       const response = await fetchOnce(
         input,
-        withUserAgent(init),
+        withUserAgent(withCredentialRedirectPolicy(init)),
         options.timeoutMs,
         options.bodyIdleTimeoutMs,
       );
@@ -295,6 +295,76 @@ export async function fetchWithResilience(
   throw lastError instanceof Error
     ? lastError
     : new HttpRequestError("HTTP request failed");
+}
+
+/**
+ * The body of `response`, read up to `maxBytes`. A larger body (declared
+ * or actually sent) ends the request with an error instead of filling the
+ * memory: `res.text()` and `res.arrayBuffer()` read everything a server
+ * chooses to send before any check can run.
+ */
+export async function readBodyLimited(
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new HttpRequestError(`Response too large (over ${maxBytes} bytes)`);
+  }
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new HttpRequestError(`Response too large (over ${maxBytes} bytes)`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** `readBodyLimited` as UTF-8 text. */
+export async function readTextLimited(
+  response: Response,
+  maxBytes: number,
+): Promise<string> {
+  return (await readBodyLimited(response, maxBytes)).toString("utf8");
+}
+
+/** Headers that carry a credential: such a request never follows a redirect. */
+const CREDENTIAL_HEADERS = [
+  "authorization",
+  "x-api-key",
+  "x-goog-api-key",
+  "api-key",
+  "proxy-authorization",
+];
+
+function headerNames(headers: RequestInit["headers"]): string[] {
+  if (!headers) return [];
+  if (headers instanceof Headers) return [...headers.keys()];
+  if (Array.isArray(headers))
+    return headers.map(([name]) => name.toLowerCase());
+  return Object.keys(headers).map((name) => name.toLowerCase());
+}
+
+/**
+ * A request with a key or token refuses redirects unless the caller chose
+ * otherwise: a redirect to another host would hand that host the key
+ * (Chromium keeps custom headers such as `x-api-key` across hosts).
+ */
+function withCredentialRedirectPolicy(init: RequestInit): RequestInit {
+  if (init.redirect !== undefined) return init;
+  const names = headerNames(init.headers);
+  return names.some((name) => CREDENTIAL_HEADERS.includes(name))
+    ? { ...init, redirect: "error" }
+    : init;
 }
 
 /** Pause for a host that answered 429/403 (when it sends no Retry-After). */

@@ -4,7 +4,7 @@ import { lat2tile, lon2tile, type OwnSourceGap } from "@shared/imagery-sources";
 import type { ImagerySourceTest } from "@shared/ipc-schema";
 import { isUsableTileTemplate } from "@shared/tile-template";
 import { cached, cacheKeyFragment } from "./cache.service";
-import { fetchWithResilience } from "./http.service";
+import { CUSTOM_TILE_MAX_BYTES, fetchCustomTile } from "./custom-tile-fetch";
 import { getSettings } from "./settings.service";
 
 /**
@@ -21,7 +21,7 @@ export const TEST_ZOOM = 18;
 /** Sample point without a portfolio: Berlin, Pariser Platz. */
 export const TEST_POINT = { lat: 52.5163, lon: 13.3777 };
 /** A tile is a few hundred kB at most; anything larger is not one. */
-const MAX_TILE_BYTES = 5 * 1024 * 1024;
+const MAX_TILE_BYTES = CUSTOM_TILE_MAX_BYTES;
 /** Channel spread (0–255) below which a tile counts as one flat colour. */
 const BLANK_STDEV = 2;
 
@@ -60,10 +60,11 @@ async function probeTile(
   let contentType: string;
   try {
     // One attempt: a retry hides a flaky source and keeps the user waiting.
-    const res = await fetchWithResilience(url, {}, { retries: 0, timeoutMs });
+    // Checked address, no redirect, capped body (custom-tile-fetch.ts).
+    const res = await fetchCustomTile(url, { retries: 0, timeoutMs });
     if (!res.ok) return { code: "http-error", status: res.status };
-    contentType = res.headers.get("content-type") ?? "";
-    bytes = Buffer.from(await res.arrayBuffer());
+    contentType = res.contentType;
+    bytes = res.bytes;
   } catch (error) {
     return { code: "unreachable", detail: detailOf(error) };
   }

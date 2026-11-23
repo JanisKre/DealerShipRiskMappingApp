@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateTileTemplate } from "@shared/tile-template";
-import { TILE_TEMPLATE_OPTIONS } from "./basemapTiles";
+import { isAllowedRendererImageUrl } from "@shared/renderer-image-hosts";
+import { TILE_TEMPLATE_OPTIONS, TILE_URLS } from "./basemapTiles";
 
 /**
  * Leaflet's `L.Util.template`: a placeholder without a value throws, which
@@ -34,5 +35,14 @@ describe("TILE_TEMPLATE_OPTIONS", () => {
     // `{time}` stays empty, as in the main process for the current image.
     expect(url).toContain("TIME=&BBOX=");
     expect(url).toMatch(/BBOX=-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+&T=3\/1\/2$/);
+  });
+});
+
+describe("basemap tile servers", () => {
+  it("are all on the window's image host list (main process filter)", () => {
+    for (const template of Object.values(TILE_URLS)) {
+      const url = template.replace("{s}", "a").replace(/\{[^}]+\}/g, "1");
+      expect(isAllowedRendererImageUrl(url), url).toBe(true);
+    }
   });
 });

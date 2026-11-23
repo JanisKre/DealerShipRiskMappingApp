@@ -19,7 +19,7 @@ import {
 
 export const WAYBACK_CONFIG_URL =
   "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json";
-const WAYBACK_HOST = "wayback.maptiles.arcgis.com";
+export const WAYBACK_HOST = "wayback.maptiles.arcgis.com";
 const WAYBACK_TILE_BASE = `https://${WAYBACK_HOST}/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile`;
 const WAYBACK_TILEMAP_BASE = `https://${WAYBACK_HOST}/arcgis/rest/services/World_Imagery/MapServer/tilemap`;
 const WAYBACK_METADATA_HOST = "metadata.maptiles.arcgis.com";

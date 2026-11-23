@@ -1,6 +1,7 @@
 import { basename, join } from "path";
 import { app, utilityProcess, type UtilityProcess } from "electron";
-import { existsSync, readFileSync } from "fs";
+import { createHash } from "crypto";
+import { existsSync, readFileSync, statSync } from "fs";
 import { cpus } from "os";
 import sharp from "sharp";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
@@ -125,7 +126,52 @@ interface ResolvedModel {
   manifest: VehicleModelManifest;
 }
 
-function resolveModel(): ResolvedModel | null {
+/** Files already checked against their manifest, by path, size and mtime. */
+const verifiedModels = new Map<string, boolean>();
+
+/**
+ * Whether the ONNX file is the one its manifest describes. Checked before a
+ * model is loaded, not only when it is downloaded: a file swapped or cut
+ * short in userData/models would otherwise reach onnxruntime's parser.
+ * Hashed once per file version (about 100 MB, a fraction of a second).
+ */
+export function modelMatchesManifest(
+  modelPath: string,
+  manifest: VehicleModelManifest,
+): boolean {
+  if (!manifest.sha256) {
+    console.warn(
+      `Model ${basename(modelPath)} has no checksum in its manifest; loaded unverified.`,
+    );
+    return true;
+  }
+  let key: string;
+  try {
+    const stat = statSync(modelPath);
+    key = `${modelPath}:${stat.size}:${stat.mtimeMs}`;
+  } catch {
+    return false;
+  }
+  const known = verifiedModels.get(key);
+  if (known !== undefined) return known;
+  let ok: boolean;
+  try {
+    ok =
+      createHash("sha256").update(readFileSync(modelPath)).digest("hex") ===
+      manifest.sha256;
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    console.error(
+      `Model ${modelPath} does not match the checksum in its manifest; not loaded.`,
+    );
+  }
+  verifiedModels.set(key, ok);
+  return ok;
+}
+
+function resolveModel(verify = false): ResolvedModel | null {
   // userData/models first: that's where the installation wizard and
   // `training/export.py --install` place models. Then packaged
   // extraResources (resources/models) and the repo-local dev copy.
@@ -140,7 +186,11 @@ function resolveModel(): ResolvedModel | null {
       const path = join(dir, filename);
       if (!existsSync(path)) continue;
       const manifest = loadModelManifest(path);
-      if (manifest) return { path, manifest };
+      if (!manifest) continue;
+      // A file that fails its checksum is skipped; the next candidate
+      // (the bundled model) is used instead.
+      if (verify && !modelMatchesManifest(path, manifest)) continue;
+      return { path, manifest };
     }
   }
   return null;
@@ -660,7 +710,7 @@ export class StubVehicleDetector implements VehicleDetector {
 
 /** Automatically selects the ONNX detector if the model is present, otherwise the stub. */
 function createDetector(): VehicleDetector {
-  const model = resolveModel();
+  const model = resolveModel(true);
   if (model) {
     try {
       return new OnnxYoloDetector(model.path, model.manifest);

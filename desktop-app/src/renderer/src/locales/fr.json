@@ -381,7 +381,8 @@
       "invalid-url": "Adresse non valide. Exemple : https://proxy.example.com/v1",
       "not-http": "L’adresse doit commencer par http:// ou https://.",
       "credentials": "N’indiquez ni nom d’utilisateur ni mot de passe dans l’adresse ; saisissez la clé ci-dessus.",
-      "not-local": "Un modèle local doit tourner sur cet ordinateur (localhost ou 127.0.0.1)."
+      "not-local": "Un modèle local doit tourner sur cet ordinateur (localhost ou 127.0.0.1).",
+      "insecure": "Adresse non chiffrée (http://) uniquement sur cet ordinateur. Utilisez https:// pour un serveur du réseau."
     },
     "baseUrlHint": "Laisser vide pour le point de terminaison officiel. Pour un proxy, p. ex. http://localhost:6655/openai/v1 (OpenAI/Custom) ou http://localhost:6655/anthropic (Claude).",
     "apiKeySetPlaceholder": "•••••••• (enregistrée) — saisir une nouvelle clé pour la remplacer",
@@ -2556,7 +2557,7 @@
   },
   "mcpServers": {
     "title": "Serveurs MCP externes",
-    "description": "Reliez vos propres sources de données via le Model Context Protocol, par exemple une base de sinistres. Le chat n'utilise que les outils que le serveur déclare en lecture seule.",
+    "description": "Connectez vos propres sources de données via le Model Context Protocol, par exemple une base de sinistres. Le chat n’utilise que les outils que le serveur marque en lecture seule et que vous autorisez ici.",
     "empty": "Aucun serveur connecté.",
     "enabled": "Utiliser {{name}} dans le chat",
     "test": "Tester la connexion",
@@ -2566,7 +2567,10 @@
     "tokenStored": "Jeton enregistré",
     "tokenSave": "Enregistrer le jeton",
     "tokenRemove": "Supprimer le jeton",
-    "tools": "{{server}} : {{total}} outils, dont {{usable}} en lecture seule et utilisables dans le chat.",
+    "tools": "{{server}} : {{total}} outils, dont {{usable}} en lecture seule. Le chat n’appelle que ceux que vous cochez ici.",
+    "allowTool": "Autoriser {{tool}} dans le chat",
+    "allowedSummary": "Autorisés dans le chat : {{tools}}",
+    "noneAllowed": "Aucun outil autorisé pour l’instant. « Tester la connexion » affiche les outils à choisir.",
     "namePlaceholder": "Nom",
     "urlLabel": "Adresse du serveur MCP",
     "add": "Ajouter",

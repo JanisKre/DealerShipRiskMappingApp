@@ -15,7 +15,11 @@ import {
   trimCacheToSize,
 } from "./cache.service";
 import { reclaimCacheSpace } from "../db/cache-database";
-import { fetchWithResilience } from "./http.service";
+import { fetchCustomTile } from "./custom-tile-fetch";
+import { fetchWithResilience, readBodyLimited } from "./http.service";
+
+/** Larger than any real tile; a bigger answer is refused while it streams. */
+const TILE_MAX_BYTES = 8 * 1024 * 1024;
 import {
   ESRI_TILE_SOURCE,
   selectImageryForDetection,
@@ -121,9 +125,17 @@ async function loadTileRgb(
 
   if (!bytes) {
     try {
-      const res = await fetchWithResilience(source.url(z, y, x, time), {});
-      if (res.ok) {
-        bytes = Buffer.from(await res.arrayBuffer());
+      const url = source.url(z, y, x, time);
+      let fetched: Buffer | null = null;
+      if (source.userConfigured) {
+        const res = await fetchCustomTile(url);
+        if (res.ok) fetched = res.bytes;
+      } else {
+        const res = await fetchWithResilience(url, {});
+        if (res.ok) fetched = await readBodyLimited(res, TILE_MAX_BYTES);
+      }
+      if (fetched) {
+        bytes = fetched;
         tileCacheSet(
           cacheKey,
           bytes,

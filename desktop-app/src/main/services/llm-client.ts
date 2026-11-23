@@ -2,7 +2,9 @@ import type { ChatMessage, LlmProvider } from "@shared/types";
 import {
   DEFAULT_LOCAL_BASE_URL,
   LLM_NOT_CONFIGURED,
+  OFFICIAL_LLM_BASE_URLS,
   isLoopbackUrl,
+  isSecureLlmBaseUrl,
 } from "@shared/llm-config";
 import { getLlmApiKey, getSettings } from "./settings.service";
 import { fetchWithResilience } from "./http.service";
@@ -160,6 +162,15 @@ function normalizeBaseUrl(rawUrl: string, label: string): string {
   return url.toString().replace(/\/+$/, "");
 }
 
+/** A cloud endpoint: key and portfolio data travel encrypted, except locally. */
+function secureBaseUrl(rawUrl: string, label: string): string {
+  const url = normalizeBaseUrl(rawUrl, label);
+  if (!isSecureLlmBaseUrl(url)) {
+    throw new Error(`${label} must use HTTPS unless it is on this computer`);
+  }
+  return url;
+}
+
 /**
  * Resolves endpoint, key and model from the saved settings. `requireModel:
  * false` is for listing the available models before one is chosen.
@@ -192,47 +203,30 @@ export function resolveProvider({
     return { provider, model, baseUrl, timeoutMs: LOCAL_TIMEOUT_MS };
   }
 
+  // The endpoint first: a stored key is bound to the origin it was saved
+  // for and is sent nowhere else (settings.service.ts).
+  const baseUrl =
+    provider === "custom"
+      ? baseUrlSetting
+        ? secureBaseUrl(baseUrlSetting, "Custom provider base URL")
+        : null
+      : secureBaseUrl(
+          baseUrlSetting || OFFICIAL_LLM_BASE_URLS[provider],
+          provider === "claude" ? "Claude base URL" : "OpenAI base URL",
+        );
+  if (!baseUrl) {
+    throw new Error(
+      `${LLM_NOT_CONFIGURED}: no base URL configured for the custom provider`,
+    );
+  }
   // API key is optional for a custom base URL (local proxies may not require
   // auth); the official endpoints always need one. Fail before the request so
   // the renderer can route the user to the AI settings instead of showing 401.
-  const apiKey = getLlmApiKey(provider) ?? undefined;
+  const apiKey = getLlmApiKey(provider, baseUrl) ?? undefined;
   if (provider !== "custom" && !baseUrlSetting && !apiKey) {
     throw new Error(`${LLM_NOT_CONFIGURED}: no API key configured`);
   }
-
-  if (provider === "claude") {
-    return {
-      provider,
-      model,
-      baseUrl: normalizeBaseUrl(
-        baseUrlSetting || "https://api.anthropic.com",
-        "Claude base URL",
-      ),
-      apiKey,
-    };
-  }
-  if (provider === "custom") {
-    if (!baseUrlSetting)
-      throw new Error(
-        `${LLM_NOT_CONFIGURED}: no base URL configured for the custom provider`,
-      );
-    return {
-      provider,
-      model,
-      baseUrl: normalizeBaseUrl(baseUrlSetting, "Custom provider base URL"),
-      apiKey,
-    };
-  }
-  // openai (and all OpenAI-compatible defaults)
-  return {
-    provider,
-    model,
-    baseUrl: normalizeBaseUrl(
-      baseUrlSetting || "https://api.openai.com/v1",
-      "OpenAI base URL",
-    ),
-    apiKey,
-  };
+  return { provider, model, baseUrl, apiKey };
 }
 
 // --- Full response (non-streaming) -----------------------------------------

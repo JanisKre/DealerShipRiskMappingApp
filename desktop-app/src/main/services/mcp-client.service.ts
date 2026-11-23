@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   MCP_CLIENT_RESULT_MAX_CHARS,
   cleanRemoteTools,
+  isToolAllowed,
   toolResultText,
   validateMcpServerUrl,
   type McpRemoteTool,
@@ -9,7 +10,8 @@ import {
   type McpServerTools,
   type McpToolCallResult,
 } from "@shared/mcp-client";
-import { fetchWithResilience } from "./http.service";
+import { fenced } from "@shared/prompt-fence";
+import { fetchWithResilience, readTextLimited } from "./http.service";
 import { completeJson } from "./llm-agents.service";
 import { getMcpServerToken, getSettings } from "./settings.service";
 
@@ -22,8 +24,8 @@ import { getMcpServerToken, getSettings } from "./settings.service";
 
 const CLIENT_PROTOCOL_VERSION = "2025-06-18";
 const REQUEST_TIMEOUT_MS = 20_000;
-/** Bytes read from one response. */
-const RESPONSE_MAX_CHARS = 2_000_000;
+/** Bytes read from one response; a larger one is refused while it streams. */
+const RESPONSE_MAX_BYTES = 2_000_000;
 
 interface Connection {
   url: string;
@@ -102,7 +104,7 @@ async function request(
   if (!res.ok) throw new Error(`MCP server answered ${res.status}`);
   const sessionId = res.headers.get("mcp-session-id");
   if (sessionId) connection.sessionId = sessionId.slice(0, 500);
-  const body = (await res.text()).slice(0, RESPONSE_MAX_CHARS);
+  const body = await readTextLimited(res, RESPONSE_MAX_BYTES);
   const response = readRpcResponse(
     body,
     res.headers.get("content-type") ?? "",
@@ -174,8 +176,10 @@ export async function listMcpServerTools(
 }
 
 /**
- * Calls one tool. Refused unless the server lists the tool as read-only:
- * the app never triggers an action on someone else's system.
+ * Calls one tool. Refused unless the server lists the tool as read-only
+ * and the user allowed it by name: the read-only mark is only the
+ * server's claim, and the app never triggers an action on someone else's
+ * system that the user did not approve.
  */
 export async function callMcpServerTool(
   serverId: string,
@@ -190,6 +194,9 @@ export async function callMcpServerTool(
   if (!tool) throw new Error("The MCP server does not offer this tool");
   if (!tool.readOnly) {
     throw new Error("Only tools marked read-only by the server are called");
+  }
+  if (!isToolAllowed(server, tool)) {
+    throw new Error("This tool has not been allowed in the settings");
   }
   return toolResultText(
     await request(connection, "tools/call", {
@@ -232,7 +239,7 @@ export interface McpChatLookup {
 }
 
 /**
- * Lets the planner pick read-only tools of the enabled servers for a chat
+ * Lets the planner pick allowed read-only tools of the enabled servers for a chat
  * question and runs them. Any failure means "no external lookup": the chat
  * answers without it.
  */
@@ -245,7 +252,7 @@ export async function mcpChatLookup(question: string): Promise<McpChatLookup> {
     try {
       const { tools } = await listMcpServerTools(server.id);
       for (const tool of tools)
-        if (tool.readOnly) offered.push({ server, tool });
+        if (isToolAllowed(server, tool)) offered.push({ server, tool });
     } catch (error) {
       console.warn(`MCP server "${server.name}" is not reachable:`, error);
     }
@@ -264,7 +271,7 @@ export async function mcpChatLookup(question: string): Promise<McpChatLookup> {
         { role: "system", content: mcpPlanSystemPrompt() },
         {
           role: "user",
-          content: `<tools>\n${catalog}\n</tools>\n<question>${question}</question>`,
+          content: `${fenced("tools", catalog)}\n${fenced("question", question)}`,
         },
       ],
       PlanSchema,

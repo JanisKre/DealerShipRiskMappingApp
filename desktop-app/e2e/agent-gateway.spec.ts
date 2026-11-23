@@ -129,7 +129,13 @@ test.beforeAll(async () => {
   expect(status.error).toBeUndefined();
   expect(status.running).toBe(true);
   expect(status.port).toBe(PORT);
-  token = status.token ?? "";
+  // The window learns only that a token exists; the main process copies
+  // it to the clipboard on request.
+  expect(status).not.toHaveProperty("token");
+  expect(status.hasToken).toBe(true);
+  const copied = await api((a) => a.copyGatewaySetup("{{gateway-token}}"));
+  expect(copied.ok).toBe(true);
+  token = await launched.app.evaluate(({ clipboard }) => clipboard.readText());
   expect(token.length).toBeGreaterThan(20);
 });
 
@@ -243,7 +249,7 @@ test("the settings offer a prompt, a command and a Claude Desktop entry to copy"
   expect(shown[1]).toContain(
     `claude mcp add --transport http dealership-risk ${BASE}/mcp`,
   );
-  expect(shown[2]).toContain('"mcp-remote"');
+  expect(shown[2]).toContain('"mcp-remote@');
   // The token is hidden on screen in all three.
   expect(shown.join("\n")).not.toContain(token);
   expect(shown[1]).toContain("Bearer ••••••••");

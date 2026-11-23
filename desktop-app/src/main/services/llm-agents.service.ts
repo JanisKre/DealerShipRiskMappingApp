@@ -1,3 +1,4 @@
+import { fenced } from "@shared/prompt-fence";
 import type { z } from "zod";
 import type { ChatMessage } from "@shared/types";
 import {
@@ -96,7 +97,7 @@ export function explainStream(
 ): AsyncGenerator<string, void, unknown> {
   const messages: ChatMessage[] = [
     { role: "system", content: explainSystemPrompt(topic) },
-    { role: "user", content: `<facts>\n${facts}\n</facts>` },
+    { role: "user", content: fenced("facts", facts) },
   ];
   return chatCompleteStream(messages, signal, EXPLAIN_MAX_TOKENS);
 }
@@ -174,7 +175,7 @@ export async function proposeReviewOrder(
       { role: "system", content: reviewPlanSystemPrompt() },
       {
         role: "user",
-        content: `<queue>\n${JSON.stringify(items)}\n</queue>`,
+        content: fenced("queue", JSON.stringify(items)),
       },
     ],
     ReviewPlanAnswerSchema,
@@ -213,7 +214,7 @@ export async function suggestColumnMapping(
       { role: "system", content: columnMappingSystemPrompt() },
       {
         role: "user",
-        content: `<columns>\n${JSON.stringify(columns)}\n</columns>`,
+        content: fenced("columns", JSON.stringify(columns)),
       },
     ],
     ColumnMappingAnswerSchema,
@@ -256,7 +257,7 @@ export async function planChatTools(
         { role: "system", content: chatToolsSystemPrompt() },
         {
           role: "user",
-          content: `<locations>\n${list}\n</locations>\n<question>${question}</question>`,
+          content: `${fenced("locations", list)}\n${fenced("question", question)}`,
         },
       ],
       ChatToolPlanAnswerSchema,
@@ -297,7 +298,7 @@ export async function draftScenario(
       { role: "system", content: scenarioSystemPrompt() },
       {
         role: "user",
-        content: `<description>${description}</description>`,
+        content: fenced("description", description),
       },
     ],
     ScenarioDraftAnswerSchema,
@@ -337,7 +338,7 @@ export async function writeEvidenceMemo(
       { role: "system", content: evidenceMemoSystemPrompt() },
       {
         role: "user",
-        content: `<facts>\n${memoFactsText(dealership, facts, parameters)}\n</facts>`,
+        content: fenced("facts", memoFactsText(dealership, facts, parameters)),
       },
     ],
     EvidenceMemoAnswerSchema,
@@ -376,9 +377,10 @@ export async function extractQuestionnaireAnswers(
       { role: "system", content: questionnaireAnswersSystemPrompt() },
       {
         role: "user",
-        content: `<questions>\n${questions
-          .map((q) => `${q.id}: ${q.text}`)
-          .join("\n")}\n</questions>\n<reply>\n${text}\n</reply>`,
+        content: `${fenced(
+          "questions",
+          questions.map((q) => `${q.id}: ${q.text}`).join("\n"),
+        )}\n${fenced("reply", text)}`,
       },
     ],
     QuestionnaireAnswersAnswerSchema,

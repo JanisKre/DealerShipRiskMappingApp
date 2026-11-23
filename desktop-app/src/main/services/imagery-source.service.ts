@@ -373,6 +373,11 @@ export interface TileSource {
   /** Part of the tile cache key; must change whenever the imagery would. */
   cacheId: string;
   url: (z: number, y: number, x: number, time?: string) => string;
+  /**
+   * The user typed this server into the settings: fetched with the
+   * address check, without redirects and capped (custom-tile-fetch.ts).
+   */
+  userConfigured?: true;
 }
 
 export const ESRI_TILE_SOURCE: TileSource = {
@@ -408,6 +413,7 @@ export function tileSourceForCandidate(
       cacheId: `wms:${cacheKeyFragment(template)}`,
       url: (z, y, x, time) =>
         buildTileUrl("wms", z, y, x, { wmsTemplate: template, time }),
+      userConfigured: true,
     };
   }
   return ESRI_TILE_SOURCE;

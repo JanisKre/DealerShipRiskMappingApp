@@ -44,8 +44,12 @@ export const AgentGatewayStatusSchema = z.object({
   port: z.number().int(),
   /** Why the server is not running although it is enabled (port in use …). */
   error: z.string().max(300).optional(),
-  /** Bearer token clients must send; null until the gateway was enabled once. */
-  token: z.string().nullable(),
+  /**
+   * Whether a bearer token exists. The token itself never reaches the
+   * window: setup text is copied with a placeholder that the main process
+   * fills in (`gateway:copySetup`).
+   */
+  hasToken: z.boolean(),
   /** Requests answered since the server started. */
   requests: z.number().int().nonnegative(),
 });
@@ -130,6 +134,22 @@ export function bearerToken(header: string | undefined): string | null {
 
 // --- Connecting Claude -------------------------------------------------------
 
+/**
+ * Stands for the token in setup text built by the window; the main process
+ * replaces it when it copies the text to the clipboard.
+ */
+export const GATEWAY_TOKEN_PLACEHOLDER = "{{gateway-token}}";
+
+/** Longest setup text the window may ask to copy. */
+export const GATEWAY_SETUP_MAX_CHARS = 8_000;
+
+/**
+ * The bridge Claude Desktop runs through npx, pinned: an unpinned
+ * `npx -y mcp-remote` would run whatever version was published last,
+ * with the gateway token in its environment.
+ */
+export const MCP_REMOTE_PACKAGE = "mcp-remote@0.16.5";
+
 /** Name under which the app is registered as an MCP server in a host. */
 export const MCP_HOST_SERVER_NAME = "dealership-risk";
 
@@ -152,7 +172,7 @@ export function claudeDesktopConfig(port: number, token: string): string {
           command: "npx",
           args: [
             "-y",
-            "mcp-remote",
+            MCP_REMOTE_PACKAGE,
             `${gatewayBaseUrl(port)}/mcp`,
             "--header",
             "Authorization:${AUTH_HEADER}",

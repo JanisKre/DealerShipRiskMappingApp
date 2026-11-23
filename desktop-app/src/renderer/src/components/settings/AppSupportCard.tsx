@@ -96,8 +96,9 @@ export function AppSupportCard({
   async function resetAllData(): Promise<void> {
     setResetting(true);
     try {
-      await window.api.resetAllData();
-      // The app restarts; nothing else to do here.
+      const { ok } = await window.api.resetAllData();
+      // Confirmed: the app restarts. Cancelled in the native dialog: stay.
+      if (!ok) setResetting(false);
     } catch (error) {
       setResetting(false);
       notify.failed(error);

@@ -11,8 +11,18 @@ describe("validateLlmBaseUrl", () => {
       ok: true,
       url: "https://proxy.example/v1",
     });
-    expect(validateLlmBaseUrl("http://10.0.0.5:8080/v1", "custom").ok).toBe(
-      true,
+    expect(
+      validateLlmBaseUrl("http://localhost:6655/openai/v1", "openai").ok,
+    ).toBe(true);
+  });
+
+  it("refuses plain HTTP to another computer (key and data in clear text)", () => {
+    expect(validateLlmBaseUrl("http://10.0.0.5:8080/v1", "custom")).toEqual({
+      ok: false,
+      problem: "insecure",
+    });
+    expect(validateLlmBaseUrl("http://proxy.example/v1", "openai").ok).toBe(
+      false,
     );
   });
 

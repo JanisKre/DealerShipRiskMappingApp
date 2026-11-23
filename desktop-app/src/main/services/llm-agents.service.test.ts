@@ -206,7 +206,7 @@ describe("scenario draft", () => {
       name: "Superzelle A8",
     });
     expect(sentMessages(0)[1].content).toBe(
-      "<description>Superzelle München–Augsburg, 8 km</description>",
+      "<description>\nSuperzelle München–Augsburg, 8 km\n</description>",
     );
   });
 

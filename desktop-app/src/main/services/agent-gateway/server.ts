@@ -16,6 +16,7 @@ import { A2A_CARD_PATH, A2aAgent, buildAgentCard } from "./a2a";
 import type { AppControl } from "./app-control";
 import {
   RunAgentInputSchema,
+  type RunAgentInput,
   agUiRun,
   chatMessagesFromAgUi,
   encodeAgUiEvent,
@@ -36,6 +37,54 @@ import type { ChatMessage } from "@shared/types";
  */
 
 export const GATEWAY_MAX_BODY_BYTES = 1_000_000;
+
+/**
+ * AG-UI runs use the AI provider configured in the app, at the user's cost.
+ * A client with the token (or a runaway agent loop) gets at most this many
+ * at once and per window, then 429 with Retry-After.
+ */
+export const AG_UI_MAX_CONCURRENT_RUNS = 2;
+export const AG_UI_MAX_RUNS_PER_WINDOW = 30;
+export const AG_UI_RUN_WINDOW_MS = 10 * 60 * 1000;
+
+/** Concurrency and a sliding window over run starts. */
+export class RunLimiter {
+  private active = 0;
+  private readonly starts: number[] = [];
+
+  constructor(
+    private readonly maxConcurrent = AG_UI_MAX_CONCURRENT_RUNS,
+    private readonly maxPerWindow = AG_UI_MAX_RUNS_PER_WINDOW,
+    private readonly windowMs = AG_UI_RUN_WINDOW_MS,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** A release function, or the seconds to wait before trying again. */
+  acquire(): { release: () => void } | { retryAfterS: number } {
+    const t = this.now();
+    while (this.starts.length > 0 && t - this.starts[0] >= this.windowMs)
+      this.starts.shift();
+    if (this.active >= this.maxConcurrent) return { retryAfterS: 5 };
+    if (this.starts.length >= this.maxPerWindow) {
+      return {
+        retryAfterS: Math.max(
+          1,
+          Math.ceil((this.starts[0] + this.windowMs - t) / 1000),
+        ),
+      };
+    }
+    this.active += 1;
+    this.starts.push(t);
+    let released = false;
+    return {
+      release: () => {
+        if (released) return;
+        released = true;
+        this.active -= 1;
+      },
+    };
+  }
+}
 
 export interface GatewayDeps {
   data: GatewayData;
@@ -112,6 +161,7 @@ export class AgentGatewayServer {
   private requestCount = 0;
   private readonly a2a: A2aAgent;
   private readonly tasks: AnalysisTaskStore;
+  private readonly agUiRuns = new RunLimiter();
 
   constructor(
     private readonly settings: AgentGatewaySettings,
@@ -282,7 +332,27 @@ export class AgentGatewayServer {
     if (!parsed.success) {
       return sendJson(res, 400, { error: "invalid RunAgentInput" }, cors);
     }
-    const input = parsed.data;
+    const slot = this.agUiRuns.acquire();
+    if ("retryAfterS" in slot) {
+      return sendJson(
+        res,
+        429,
+        { error: "too many AI runs" },
+        { ...cors, "Retry-After": String(slot.retryAfterS) },
+      );
+    }
+    try {
+      await this.streamAgUi(parsed.data, res, cors);
+    } finally {
+      slot.release();
+    }
+  }
+
+  private async streamAgUi(
+    input: RunAgentInput,
+    res: ServerResponse,
+    cors: Record<string, string>,
+  ): Promise<void> {
     const session = resolvePortfolio(
       this.deps.data,
       input.forwardedProps?.portfolioId,

@@ -15,6 +15,28 @@ export const APP_HOST = "bundle";
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 export const APP_ENTRY_URL = `${APP_ORIGIN}/index.html`;
 
+/**
+ * Whether a page URL belongs to the app's own renderer: `app://bundle`,
+ * or in an unpackaged dev run the dev server named by
+ * ELECTRON_RENDERER_URL. Anything else (a page the window was navigated
+ * to, an embedded frame) must not reach the IPC handlers.
+ */
+export function isAppRendererUrl(
+  rawUrl: string,
+  devRendererUrl?: string,
+): boolean {
+  try {
+    const url = new URL(rawUrl);
+    // `origin` is "null" for a custom scheme: compare scheme and host.
+    if (url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST) return true;
+    return (
+      devRendererUrl != null && url.origin === new URL(devRendererUrl).origin
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Same policy as the meta tag in index.html, which still covers dev runs. */
 export const RENDERER_CSP = [
   "default-src 'self'",

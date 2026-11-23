@@ -4,14 +4,26 @@ import { isLoopbackUrl } from "./llm-config";
 /**
  * External MCP servers the user connects (Streamable HTTP only; the app
  * starts no local programs). The app lists a server's tools and, when the
- * user asks in the chat, may call tools the server marks read-only. Results
- * are untrusted data, fenced like every other lookup.
+ * user asks in the chat, may call a tool only if the server marks it
+ * read-only and the user allowed it by name: the read-only mark is the
+ * server's own claim, the allowance is the user's. Results are untrusted
+ * data, fenced like every other lookup.
  */
 
 export const MCP_CLIENT_MAX_SERVERS = 8;
 export const MCP_CLIENT_MAX_TOOLS = 50;
 /** Characters of one tool result passed on. */
 export const MCP_CLIENT_RESULT_MAX_CHARS = 8_000;
+/** Names a remote tool may have. */
+export const MCP_TOOL_NAME_PATTERN = /^[\w.\-/]{1,128}$/;
+
+/** Whether the chat may call this tool of this server. */
+export function isToolAllowed(
+  server: Pick<McpServerConfig, "allowedTools">,
+  tool: Pick<McpRemoteTool, "name" | "readOnly">,
+): boolean {
+  return tool.readOnly && (server.allowedTools ?? []).includes(tool.name);
+}
 
 export const McpServerConfigSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -20,6 +32,14 @@ export const McpServerConfigSchema = z.object({
   enabled: z.boolean().default(true),
   /** A bearer token is stored in the OS keychain, never here. */
   hasToken: z.boolean().optional(),
+  /**
+   * Tools the user allowed the chat to call. Cleared when the address
+   * changes; a tool is still refused unless the server marks it read-only.
+   */
+  allowedTools: z
+    .array(z.string().regex(MCP_TOOL_NAME_PATTERN))
+    .max(MCP_CLIENT_MAX_TOOLS)
+    .optional(),
 });
 export type McpServerConfig = z.infer<typeof McpServerConfigSchema>;
 
@@ -77,7 +97,7 @@ export function cleanRemoteTools(raw: unknown): McpRemoteTool[] {
   for (const entry of list) {
     if (typeof entry !== "object" || entry === null) continue;
     const t = entry as Record<string, unknown>;
-    if (typeof t.name !== "string" || !/^[\w.\-/]{1,128}$/.test(t.name))
+    if (typeof t.name !== "string" || !MCP_TOOL_NAME_PATTERN.test(t.name))
       continue;
     const annotations = (t.annotations ?? {}) as Record<string, unknown>;
     tools.push({

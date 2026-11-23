@@ -47,19 +47,34 @@ export async function parseXlsx(base64: string): Promise<DealershipInput[]> {
   return (await parseXlsxWithReport(base64)).rows;
 }
 
-/** XLSX import with the same diagnostics as CSV/TSV. */
+/** Reads a workbook into the rows of its best sheet (see readXlsxMatrix). */
+export type XlsxMatrixReader = (xlsx: Buffer) => Promise<string[][] | null>;
+
+/**
+ * XLSX import with the same diagnostics as CSV/TSV. The app reads the
+ * workbook in a separate process (`xlsx-import.service.ts`); `readMatrix`
+ * defaults to reading it here, for tests and the worker itself.
+ */
 export async function parseXlsxWithReport(
   base64: string,
   overrides?: ColumnOverrides,
+  readMatrix: XlsxMatrixReader = readXlsxMatrix,
 ): Promise<ImportResult> {
+  const matrix = await readMatrix(Buffer.from(base64, "base64"));
+  if (!matrix) return emptyResult("xlsx");
+  return rowsFromMatrix(matrix, "xlsx", overrides);
+}
+
+/**
+ * The cell texts of the workbook's sheet with the clearest header (a
+ * "Notes" sheet may come first), rows at their sheet row numbers, blank
+ * ones included; null for a workbook without sheets.
+ */
+export async function readXlsxMatrix(xlsx: Buffer): Promise<string[][] | null> {
   const wb = new ExcelJS.Workbook();
   // exceljs typings expect an older Buffer type → cast at the boundary.
   // Files with namespace-prefixed XML (Open XML SDK) are rewritten first.
-  await wb.xlsx.load(
-    normalizeXlsx(Buffer.from(base64, "base64")) as unknown as ArrayBuffer,
-  );
-  // The sheet with the clearest header wins (a "Notes" sheet may come
-  // first); rows keep their sheet row numbers, blank ones included.
+  await wb.xlsx.load(normalizeXlsx(xlsx) as unknown as ArrayBuffer);
   let best: { matrix: string[][]; score: number } | null = null;
   for (const ws of wb.worksheets) {
     const matrix: string[][] = [];
@@ -76,9 +91,7 @@ export async function parseXlsxWithReport(
     const score = headerScore(matrix);
     if (!best || score > best.score) best = { matrix, score };
   }
-  if (!best) return emptyResult("xlsx");
-  const matrix = best.matrix;
-  return rowsFromMatrix(matrix, "xlsx", overrides);
+  return best?.matrix ?? null;
 }
 
 /**
