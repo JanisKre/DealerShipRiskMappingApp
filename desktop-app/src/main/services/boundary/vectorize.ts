@@ -373,7 +373,7 @@ export interface MultiComponentVectorizeResult {
 /**
  * Vectorizes several already-isolated masks (e.g. the primary grown site plus
  * a separately-confirmed component such as a storage yard across the road,
- * docs/boundary-improvement-plan.de.md P3/P4) into one `Polygon` or, when more
+ * docs/boundary-improvement-plan.md P3/P4) into one `Polygon` or, when more
  * than one mask yields a ring, a `MultiPolygon`.
  *
  * Each mask is regularized against its own dominant axis rather than a shared

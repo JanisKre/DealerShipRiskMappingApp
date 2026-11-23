@@ -6,18 +6,18 @@ dist
 .DS_Store
 data
 
-# ONNX-Modell (99 MB) – nicht versioniert, lokal ablegen (siehe README)
+# ONNX model (99 MB): not versioned, keep it locally (see README)
 resources/models/*.onnx
 resources/models/*.json
 resources/models/*.download
 *.tsbuildinfo
 
-# Lokales Build-/Venv-Verzeichnis für das ONNX-Modell
+# Local build/venv directory for the ONNX model
 .model-build/
 
-# Benchmark-Ground-Truth aus manuellen Boundary-Korrekturen: enthält
-# kundenabgeleitete Geometrien und darf nie eingecheckt werden.
-# (Das Exportskript verweigert Pfade im Worktree — dies ist das zweite Netz.)
+# Benchmark ground truth from manual boundary corrections: contains
+# customer-derived geometries and must never be committed.
+# (The export script refuses paths inside the worktree; this is the second net.)
 *.local.json
 test-results
 playwright-report

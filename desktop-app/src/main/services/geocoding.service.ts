@@ -5,8 +5,8 @@ import { haversineMeters } from "@shared/dedupe";
 import { houseNumberOf, isPoBox, postcodeOf } from "@shared/address-parts";
 
 /**
- * Geocoding via Nominatim — im Main-Process direkt aufrufbar (kein CORS).
- * Ergebnisse werden persistent gecacht. Nominatim verlangt einen User-Agent.
+ * Geocoding via Nominatim, called directly from the main process (no CORS).
+ * Results are cached persistently. Nominatim requires a User-Agent.
  */
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 // The app-wide User-Agent (name, version, project URL) is set by http.service.

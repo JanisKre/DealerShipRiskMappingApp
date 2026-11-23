@@ -793,7 +793,7 @@ export async function detectVehicles(
 
 /**
  * Detects every vehicle in `image` without clipping to any boundary
- * (docs/boundary-improvement-plan.de.md P5: run detection on the wider
+ * (docs/boundary-improvement-plan.md P5: run detection on the wider
  * context *before* the final boundary is chosen, so a too-tight boundary
  * cannot hide vehicles the imagery already shows). Reuse the result with
  * `filterDetectionToBoundary` once a boundary is settled, rather than

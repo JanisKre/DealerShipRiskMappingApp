@@ -26,7 +26,7 @@ import { BoundaryPreview } from "./BoundaryPreview";
 
 /**
  * Drops every extra `MultiPolygon` part except the largest, producing a
- * plain `Polygon` (docs/boundary-improvement-plan.de.md P6 — a reviewer
+ * plain `Polygon` (docs/boundary-improvement-plan.md P6 — a reviewer
  * rejecting a separately-confirmed component, P3, should not have to
  * redraw the whole site by hand).
  */

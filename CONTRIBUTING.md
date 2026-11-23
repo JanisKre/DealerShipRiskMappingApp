@@ -83,7 +83,7 @@ the hook with `--no-verify`. Fake keys in tests are assembled at runtime
 ## Releasing
 
 Pushing a tag matching `v*.*.*` triggers
-[`.github/workflows/release.yml`](../.github/workflows/release.yml), which
+[`.github/workflows/release.yml`](.github/workflows/release.yml), which
 runs typecheck/lint/test/coverage/build/smoke/audit, then builds and publishes
 unsigned macOS (dmg, arm64 + x64) and Windows (nsis) installers. Each release
 also includes SHA-256 checksums, a CycloneDX SBOM of the shipped (production)
@@ -95,6 +95,6 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-The release download buttons in the root [README](../README.md) link to
+The release download buttons in the root [README](README.md) link to
 fixed filenames (`releases/latest/download/...`), so they always point to
 whatever the most recent release published — no manual link updates needed.

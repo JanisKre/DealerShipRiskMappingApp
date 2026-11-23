@@ -6,8 +6,8 @@ import { join } from "path";
 import { getCacheDb } from "./cache-database";
 
 /**
- * Lokale SQLite-DB im userData-Pfad. Single-File, kein Server.
- * Tabellen werden über versionierte, transaktionale Migrationen erstellt.
+ * Local SQLite database in the userData path. A single file, no server.
+ * Tables are created by versioned, transactional migrations.
  */
 let db: Database.Database | null = null;
 const SCHEMA_VERSION = 6;

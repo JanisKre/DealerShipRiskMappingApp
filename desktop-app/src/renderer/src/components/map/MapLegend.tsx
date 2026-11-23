@@ -34,9 +34,9 @@ const CURRENT_SOURCES: BoundarySource[] = [
 ];
 
 /**
- * Karten-Legende: Hagelzonen-Skala, Grenzquellen, Fahrzeugklassen und die
- * Metadaten des Satellitenbilds mit den wichtigsten Angaben auf der ersten
- * Ebene und weiteren Details hinter einer zweiten Aufklappstufe.
+ * Map legend: hail zone scale, boundary sources, vehicle classes and the
+ * satellite image metadata, with the key facts on the first level and
+ * further details behind a second expandable level.
  */
 export function MapLegend({
   imagery,

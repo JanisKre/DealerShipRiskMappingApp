@@ -3,7 +3,7 @@ import { houseNumberOf, postcodeOf } from "@shared/address-parts";
 import type { ParcelFeature } from "../alkis.service";
 
 /**
- * Site-membership signals (docs/boundary-improvement-plan.de.md, P3).
+ * Site-membership signals (docs/boundary-improvement-plan.md, P3).
  *
  * Geometric adjacency, physical connection, cadastral structure and
  * operational membership are four different relationships — a shared parcel

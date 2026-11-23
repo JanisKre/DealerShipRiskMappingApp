@@ -144,7 +144,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Border-Default + dünne, token-gefärbte Scrollbars (aus joule übernommen).
+/* Default border + thin, token-coloured scrollbars (taken from joule).
    In @layer base: unlayered, this rule beat every Tailwind border-colour
    utility (border-primary, border-amber-500/30, …), so all borders were grey. */
 /* "Reduce motion" (WCAG 2.3.3): animations and transitions end immediately,

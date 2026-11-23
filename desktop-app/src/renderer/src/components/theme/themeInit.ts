@@ -1,5 +1,5 @@
-// Wendet das gespeicherte Theme synchron beim Modul-Load an (vor dem ersten
-// Render), damit es keinen Hell/Dunkel-Flash gibt. Quelle: localStorage['drm-theme'].
+// Applies the stored theme synchronously when the module loads (before the
+// first render), so there is no light/dark flash. Source: localStorage['drm-theme'].
 const stored = localStorage.getItem("drm-theme");
 const theme =
   stored === "light" || stored === "dark" || stored === "system"

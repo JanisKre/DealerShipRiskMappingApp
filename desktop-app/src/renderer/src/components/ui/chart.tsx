@@ -3,9 +3,9 @@ import * as RechartsPrimitive from "recharts";
 import { cn } from "@renderer/lib/utils";
 
 /**
- * Schlanker Chart-Wrapper (recharts v2). `ChartContainer` stellt einen
- * ResponsiveContainer bereit und injiziert je Serie eine CSS-Variable
- * `--color-<key>`, sodass Tooltips/Legende dieselben Farben nutzen.
+ * Slim chart wrapper (recharts v2). `ChartContainer` provides a
+ * ResponsiveContainer and injects one CSS variable `--color-<key>` per
+ * series, so tooltips and legend use the same colours.
  */
 
 export interface ChartConfig {

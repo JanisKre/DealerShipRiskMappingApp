@@ -337,7 +337,7 @@ const NEIGHBOURS_4: ReadonlyArray<readonly [number, number]> = [
 /**
  * Share of a mask's outline that runs along a physical barrier cell (fence,
  * road, railway, waterway) rather than simply being where the evidence
- * stopped (docs/boundary-improvement-plan.de.md, P4 — `barrierSupport` must
+ * stopped (docs/boundary-improvement-plan.md, P4 — `barrierSupport` must
  * measure the actually-supported perimeter, not stand in for layer count).
  *
  * Every mask cell's outward-facing side (a neighbour that is not part of the

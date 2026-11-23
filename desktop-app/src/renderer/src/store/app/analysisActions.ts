@@ -50,7 +50,7 @@ export function analysisActions(
           };
         }
         // A manually-confirmed boundary must survive re-analysis
-        // (docs/boundary-improvement-plan.de.md P7): re-running detection is
+        // (docs/boundary-improvement-plan.md P7): re-running detection is
         // useful, but it must never silently discard a human's correction —
         // neither an edited outline nor a suggestion the reviewer confirmed.
         // Vehicles and risk are recomputed against the *preserved* boundary

@@ -16,7 +16,7 @@ function systemPrefersDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-/** Setzt/entfernt die `.dark`-Klasse und liefert das effektiv aktive Theme. */
+/** Sets/removes the `.dark` class and returns the theme actually in effect. */
 function applyTheme(theme: Theme): "light" | "dark" {
   const resolved =
     theme === "system" ? (systemPrefersDark() ? "dark" : "light") : theme;
@@ -32,9 +32,9 @@ function readStoredTheme(): Theme {
 }
 
 /**
- * Leichtgewichtiger Theme-Provider (kein next-themes). Quelle der Wahrheit ist
- * `localStorage['drm-theme']`; ein Inline-Script in index.html setzt die Klasse
- * bereits vor dem ersten Paint (kein Flash). `system` folgt der OS-Einstellung.
+ * Lightweight theme provider (no next-themes). The source of truth is
+ * `localStorage['drm-theme']`; an inline script in index.html sets the class
+ * before the first paint (no flash). `system` follows the OS setting.
  */
 export function ThemeProvider({
   children,

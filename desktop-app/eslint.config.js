@@ -9,9 +9,9 @@ module.exports = tseslint.config(
     files: ["src/renderer/**/*.{ts,tsx}", "src/studio/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
-      // Nur die klassischen Hook-Regeln — v7 bündelt in "recommended" zusätzlich
-      // die React-Compiler-Regeln (Purity, set-state-in-effect, …), die auch auf
-      // generierte shadcn/ui-Dateien und etablierte Effect-Patterns anschlagen.
+      // Only the classic hook rules: v7 also bundles the React Compiler rules
+      // (purity, set-state-in-effect, …) into "recommended", and those fire on
+      // generated shadcn/ui files and on established effect patterns.
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
     },
@@ -40,9 +40,9 @@ module.exports = tseslint.config(
   {
     files: ["src/main/**/*.ts", "src/shared/**/*.ts"],
     rules: {
-      // Im CJS-Bundle des Main-Prozesses wird ein Default-Import von
-      // @turf/area zu require(...) — dem Modulobjekt statt der Funktion
-      // ("area is not a function"). Unit-Tests (ESM) sehen das nicht.
+      // In the main process's CJS bundle a default import of @turf/area
+      // becomes require(...), the module object instead of the function
+      // ("area is not a function"). Unit tests (ESM) do not see this.
       "no-restricted-syntax": [
         "error",
         {
@@ -56,7 +56,7 @@ module.exports = tseslint.config(
   },
   {
     rules: {
-      // Präfix-Konvention für bewusst ungenutzte Parameter/Variablen (z. B. Callback-Signaturen).
+      // Prefix convention for deliberately unused parameters/variables (e.g. callback signatures).
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },

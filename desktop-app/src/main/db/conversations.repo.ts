@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { ChatMessage, Conversation } from "@shared/types";
 import { getDb } from "../db/database";
 
-/** Konversations-Persistenz in SQLite. Nachrichten werden als JSON-Blob abgelegt. */
+/** Conversation persistence in SQLite. Messages are stored as a JSON blob. */
 
 export function listConversations(): Array<{
   id: string;

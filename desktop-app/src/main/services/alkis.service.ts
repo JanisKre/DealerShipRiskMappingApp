@@ -105,7 +105,7 @@ export const DEGRADED_CADASTRE_TTL_MS = 24 * 60 * 60 * 1000;
  * Directive). For these states, the chain automatically falls back to
  * OSM/Overture or the synthetic circle — not an error case, just no official
  * source (yet). Per the plan's own instruction not to carry forward a stale
- * negative finding unquestioned (docs/boundary-improvement-plan.de.md P8),
+ * negative finding unquestioned (docs/boundary-improvement-plan.md P8),
  * these are due for the same live retest that found Hessen and
  * Baden-Württemberg, not a permanent verdict.
  *

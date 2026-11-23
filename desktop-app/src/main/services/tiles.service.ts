@@ -283,7 +283,7 @@ export function prefetchContextImagery(lat: number, lon: number): void {
 /**
  * Captures around the geocoded point with a fixed, boundary-independent
  * radius — deliberately not sized from a detected boundary
- * (docs/boundary-improvement-plan.de.md P5). Vehicle detection run on this
+ * (docs/boundary-improvement-plan.md P5). Vehicle detection run on this
  * image sees the full context; a too-tight boundary can then be caught by
  * vehicles it would otherwise have hidden from the model entirely.
  */

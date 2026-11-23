@@ -1,7 +1,7 @@
 # macOS
 .DS_Store
 
-# Node (Sicherheitsnetz; desktop-app/.gitignore ist maßgeblich)
+# Node (safety net; desktop-app/.gitignore is authoritative)
 node_modules/
 coverage/
 
