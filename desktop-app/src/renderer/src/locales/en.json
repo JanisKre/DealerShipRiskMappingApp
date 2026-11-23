@@ -1924,7 +1924,8 @@
     "updateLink": "Update",
     "approximate": "Approximate position – no street known, the point may lie off the site",
     "onlineUnavailable": "Online search (Photon) is unavailable right now – showing matches from the local dealer directory and portfolios only.",
-    "onlineUnavailableNoLocal": "Online search (Photon) is unavailable right now and there is no local match. Try again in a few minutes."
+    "onlineUnavailableNoLocal": "Online search (Photon) is unavailable right now and there is no local match. Try again in a few minutes.",
+    "showMore": "Show {{count}} more matches ({{rest}} left)"
   },
   "chat": {
     "copy": "Copy answer",

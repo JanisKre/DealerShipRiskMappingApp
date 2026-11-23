@@ -10,8 +10,8 @@ import { Link } from "react-router-dom";
 import { useDealerDirectoryStore } from "@renderer/store/dealerDirectoryStore";
 import {
   PlaceApproximateNote,
+  PlaceLabel,
   PlacePortfolioBadge,
-  PlaceSourceTag,
 } from "./PlaceSourceTag";
 import type { PlaceSuggestion } from "@shared/ipc-schema";
 import {
@@ -19,6 +19,12 @@ import {
   nameForPlace,
   parseCoordinatePair,
 } from "@renderer/lib/placeName";
+import {
+  INITIAL_CURSOR,
+  SUGGESTION_PAGE,
+  moveSuggestionCursor,
+  showMoreSuggestions,
+} from "@renderer/lib/suggestionCursor";
 import { FOCUS_RING_INSET } from "./LocationRow";
 
 /** The search field that adds a location by name or address. */
@@ -43,12 +49,14 @@ export function AddLocationField({
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   /** Query the current suggestions (or the "no matches" note) belong to. */
   const [answeredFor, setAnsweredFor] = useState<string | null>(null);
-  const [active, setActive] = useState(0);
+  const [cursor, setCursor] = useState(INITIAL_CURSOR);
+  const active = Math.min(cursor.active, Math.max(0, suggestions.length - 1));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   /** Photon unreachable for the current answer: local suggestions only. */
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const directoryStatus = useDealerDirectoryStore((s) => s.status);
   const directoryUpdate = useDealerDirectoryStore((s) => s.update);
   const loadDirectoryStatus = useDealerDirectoryStore((s) => s.loadStatus);
@@ -79,7 +87,7 @@ export function AddLocationField({
       setSuggestions([{ label: coordinateLabel(point), ...point }]);
       setOnlineUnavailable(false);
       setError(false);
-      setActive(0);
+      setCursor(INITIAL_CURSOR);
       setAnsweredFor(trimmed);
       return;
     }
@@ -95,7 +103,7 @@ export function AddLocationField({
         if (!cancelled) {
           setSuggestions(result.suggestions);
           setOnlineUnavailable(result.onlineUnavailable);
-          setActive(0);
+          setCursor(INITIAL_CURSOR);
           setAnsweredFor(trimmed);
         }
       } catch (e) {
@@ -117,6 +125,13 @@ export function AddLocationField({
       clearTimeout(timer);
     };
   }, [trimmed]);
+
+  // The highlighted suggestion stays in view while the arrow keys move.
+  useEffect(() => {
+    listRef.current
+      ?.querySelector(`[data-index="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, cursor.visible]);
 
   function pick(s: Suggestion): void {
     const typedPoint = parseCoordinatePair(trimmed) != null;
@@ -151,13 +166,13 @@ export function AddLocationField({
       onDone();
     } else if (e.key === "ArrowDown" && suggestions.length > 0) {
       e.preventDefault();
-      setActive((i) => (i + 1) % suggestions.length);
+      setCursor((c) => moveSuggestionCursor(c, suggestions.length, 1));
     } else if (e.key === "ArrowUp" && suggestions.length > 0) {
       e.preventDefault();
-      setActive((i) => (i - 1 + suggestions.length) % suggestions.length);
+      setCursor((c) => moveSuggestionCursor(c, suggestions.length, -1));
     } else if (e.key === "Enter" && suggestions.length > 0) {
       e.preventDefault();
-      pick(suggestions[Math.min(active, suggestions.length - 1)]);
+      pick(suggestions[active]);
     }
   }
 
@@ -228,9 +243,12 @@ export function AddLocationField({
         </p>
       )}
       {suggestions.length > 0 && (
-        <ul className="mt-1 max-h-48 overflow-auto rounded-md border bg-popover py-1">
-          {suggestions.map((s, i) => (
-            <li key={`${s.lat},${s.lon},${i}`}>
+        <ul
+          ref={listRef}
+          className="mt-1 max-h-80 overflow-auto rounded-md border bg-popover py-1"
+        >
+          {suggestions.slice(0, cursor.visible).map((s, i) => (
+            <li key={`${s.lat},${s.lon},${i}`} data-index={i}>
               <button
                 type="button"
                 className={cn(
@@ -239,18 +257,45 @@ export function AddLocationField({
                   i === active && "bg-accent",
                 )}
                 onClick={() => pick(s)}
-                onMouseEnter={() => setActive(i)}
+                onMouseEnter={() => setCursor((c) => ({ ...c, active: i }))}
               >
                 <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <span className="flex min-w-0 flex-col">
-                  <span>{s.label}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <PlaceLabel
+                    label={s.label}
+                    source={s.source}
+                    sources={s.sources}
+                  />
                   <PlacePortfolioBadge portfolio={s.portfolio} />
                   <PlaceApproximateNote approximate={s.approximate} />
                 </span>
-                <PlaceSourceTag source={s.source} sources={s.sources} />
               </button>
             </li>
           ))}
+          {suggestions.length > cursor.visible && (
+            <li>
+              <button
+                type="button"
+                className={cn(
+                  "w-full border-t px-2.5 pt-2 pb-1 text-left text-xs font-medium text-primary hover:bg-accent/60",
+                  FOCUS_RING_INSET,
+                )}
+                onClick={() => {
+                  setCursor(showMoreSuggestions);
+                  // Back to the field: the arrow keys and Enter work there.
+                  inputRef.current?.focus();
+                }}
+              >
+                {t("places.showMore", {
+                  count: Math.min(
+                    SUGGESTION_PAGE,
+                    suggestions.length - cursor.visible,
+                  ),
+                  rest: suggestions.length - cursor.visible,
+                })}
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

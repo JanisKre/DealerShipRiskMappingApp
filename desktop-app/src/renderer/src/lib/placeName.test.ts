@@ -3,6 +3,7 @@ import {
   coordinateLabel,
   nameForPlace,
   parseCoordinatePair,
+  splitPlaceLabel,
 } from "./placeName";
 
 const DRESDEN_BRANCH = {
@@ -123,5 +124,32 @@ describe("parseCoordinatePair", () => {
     const label = coordinateLabel({ lat: 51.0504, lon: 13.7373 });
     expect(label).toBe("51.05040 / 13.73730");
     expect(nameForPlace({ label, lat: 51.0504, lon: 13.7373 }, [])).toBe(label);
+  });
+});
+
+describe("splitPlaceLabel", () => {
+  it("puts the place first and the address below, without the country", () => {
+    expect(
+      splitPlaceLabel(
+        "BMW Niederlassung München, Frankfurter Ring 35, 80807 München, Bayern, Deutschland",
+      ),
+    ).toEqual({
+      title: "BMW Niederlassung München",
+      detail: "Frankfurter Ring 35, 80807 München, Bayern",
+    });
+  });
+
+  it("keeps a label without commas as the title", () => {
+    expect(splitPlaceLabel("51.05040 / 13.73730")).toEqual({
+      title: "51.05040 / 13.73730",
+      detail: "",
+    });
+  });
+
+  it("keeps the country when it is all the address there is", () => {
+    expect(splitPlaceLabel("Dresden, Deutschland")).toEqual({
+      title: "Dresden",
+      detail: "Deutschland",
+    });
   });
 });

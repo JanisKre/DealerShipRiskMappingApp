@@ -144,6 +144,11 @@ export function tokenVariants(token: string): string[] {
  * in name, brand, street, postcode or city ("autohaus muster" finds "Autohaus
  * Mustermann"). Generic words ("Autohaus") are only required when nothing else is
  * typed, so "Autohaus Müller" also finds "Müller Automobile".
+ *
+ * The words are joined with an explicit AND: FTS5 rejects a bracketed group
+ * next to another term without one (`"a"* ("b"* OR "c"*)` is a syntax error),
+ * and the search then returned nothing for every multi-word query with an
+ * umlaut, an ß or a brand alias.
  */
 export function directoryMatchQuery(tokens: readonly string[]): string | null {
   const clean = tokens
@@ -157,7 +162,7 @@ export function directoryMatchQuery(tokens: readonly string[]): string | null {
       const variants = tokenVariants(token).map((v) => `"${v}"*`);
       return variants.length === 1 ? variants[0] : `(${variants.join(" OR ")})`;
     })
-    .join(" ");
+    .join(" AND ");
 }
 
 export function directoryLabel(record: DealerRecord): string {

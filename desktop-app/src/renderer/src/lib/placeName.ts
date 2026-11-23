@@ -138,3 +138,25 @@ export function parseCoordinatePair(
 export function coordinateLabel(point: { lat: number; lon: number }): string {
   return `${point.lat.toFixed(5)} / ${point.lon.toFixed(5)}`;
 }
+
+/**
+ * A suggestion label as two lines for the narrow search lists: the place
+ * ("Autohaus Muster") and the rest of the address, without the trailing
+ * "Deutschland" every German hit carries. In the 300 px dock the full label
+ * wrapped over four or five lines, so only three hits fit the list.
+ */
+export function splitPlaceLabel(label: string): {
+  title: string;
+  detail: string;
+} {
+  const segments = label
+    .split(",")
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+  if (segments.length > 2 && /^(deutschland|germany)$/iu.test(segments.at(-1)!))
+    segments.pop();
+  return {
+    title: segments[0] ?? label.trim(),
+    detail: segments.slice(1).join(", "),
+  };
+}

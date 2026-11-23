@@ -1924,7 +1924,8 @@
     "updateLink": "Mettre à jour",
     "approximate": "Position approximative – aucune adresse connue, le point peut être hors du site",
     "onlineUnavailable": "Recherche en ligne (Photon) indisponible pour le moment – seuls les résultats de l’annuaire local des concessionnaires et des portefeuilles sont affichés.",
-    "onlineUnavailableNoLocal": "Recherche en ligne (Photon) indisponible pour le moment et aucun résultat local. Réessayez dans quelques minutes."
+    "onlineUnavailableNoLocal": "Recherche en ligne (Photon) indisponible pour le moment et aucun résultat local. Réessayez dans quelques minutes.",
+    "showMore": "Afficher {{count}} résultats de plus (encore {{rest}})"
   },
   "chat": {
     "copy": "Copier la réponse",

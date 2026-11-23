@@ -55,7 +55,11 @@ const PHOTON_URL = "https://photon.komoot.io/api";
 const DEFAULT_BIAS = { lat: 51.16, lon: 10.45, zoom: 6 };
 const PHOTON_LIMIT = 8;
 const PHOTON_DEALER_LIMIT = 5;
-const DIRECTORY_LIMIT = 6;
+/**
+ * Local, so more is free: six cut "Autohaus Köln" (238 dealers) off after the
+ * sixth. Photon stays at its limits above, it is a shared public service.
+ */
+const DIRECTORY_LIMIT = 20;
 /** Type-ahead must stay snappy; a slow Photon is treated as unavailable. */
 const PHOTON_TIMEOUT_MS = 6_000;
 /** How long a Photon answer is reused for the same query and bias. */

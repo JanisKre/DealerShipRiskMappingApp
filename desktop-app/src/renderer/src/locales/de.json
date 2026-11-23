@@ -1924,7 +1924,8 @@
     "updateLink": "Aktualisieren",
     "approximate": "Lage ungenau – keine Adresse bekannt, Punkt kann neben dem Betrieb liegen",
     "onlineUnavailable": "Online-Suche (Photon) gerade nicht erreichbar – nur Treffer aus dem lokalen Händlerverzeichnis und den Portfolios.",
-    "onlineUnavailableNoLocal": "Online-Suche (Photon) gerade nicht erreichbar, und lokal gibt es keinen Treffer. In ein paar Minuten erneut versuchen."
+    "onlineUnavailableNoLocal": "Online-Suche (Photon) gerade nicht erreichbar, und lokal gibt es keinen Treffer. In ein paar Minuten erneut versuchen.",
+    "showMore": "{{count}} weitere Treffer anzeigen (noch {{rest}})"
   },
   "chat": {
     "copy": "Antwort kopieren",

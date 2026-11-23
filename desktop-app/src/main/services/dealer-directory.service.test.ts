@@ -64,7 +64,7 @@ describe("directoryMatchQuery", () => {
 
   it("strips FTS syntax characters instead of passing them through", () => {
     expect(directoryMatchQuery(foldedTokens('Auto" OR name:*'))).toBe(
-      '"or"* "name"*',
+      '"or"* AND "name"*',
     );
     expect(directoryMatchQuery(['x"y'])).toBe('"xy"*');
     expect(directoryMatchQuery(foldedTokens("  ,;  "))).toBe(null);

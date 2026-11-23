@@ -17,12 +17,19 @@ import {
 } from "@renderer/components/ui/toggle-group";
 import { classifyInput } from "@renderer/lib/classifyInput";
 import { cn } from "@renderer/lib/utils";
+import {
+  INITIAL_CURSOR,
+  SUGGESTION_PAGE,
+  moveSuggestionCursor,
+  showMoreSuggestions,
+} from "@renderer/lib/suggestionCursor";
 import { searchBias } from "@renderer/lib/searchBias";
 import {
   PlaceApproximateNote,
+  PlaceLabel,
   PlacePortfolioBadge,
-  PlaceSourceTag,
 } from "@renderer/components/map/PlaceSourceTag";
+import { FOCUS_RING_INSET } from "@renderer/components/map/LocationRow";
 import { useDealerDirectoryStore } from "@renderer/store/dealerDirectoryStore";
 import type { PlaceSuggestion } from "@shared/ipc-schema";
 
@@ -121,6 +128,8 @@ export function Omnibox({
       : (enabledModes[0] ?? "chat");
   });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [cursor, setCursor] = useState(INITIAL_CURSOR);
+  const active = Math.min(cursor.active, Math.max(0, suggestions.length - 1));
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +137,7 @@ export function Omnibox({
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (!draft) return;
@@ -176,6 +186,7 @@ export function Omnibox({
         );
         if (!cancelled) {
           setSuggestions(result.suggestions);
+          setCursor(INITIAL_CURSOR);
           setOnlineUnavailable(result.onlineUnavailable);
           setOpen(true);
         }
@@ -209,6 +220,13 @@ export function Omnibox({
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  // The highlighted suggestion stays in view while the arrow keys move.
+  useEffect(() => {
+    listRef.current
+      ?.querySelector(`[data-index="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, cursor.visible]);
+
   function pick(s: Suggestion): void {
     onPickAddress({ label: s.label, lat: s.lat, lon: s.lon });
     setValue("");
@@ -219,7 +237,7 @@ export function Omnibox({
   /** Primary action per mode: adopt an address or send a chat question. */
   function submit(): void {
     if (isAddress) {
-      if (suggestions.length > 0) pick(suggestions[0]);
+      if (suggestions.length > 0) pick(suggestions[active]);
       return;
     }
     if (!trimmed) return;
@@ -230,6 +248,18 @@ export function Omnibox({
     if (e.key === "Enter") {
       e.preventDefault();
       submit();
+    } else if (
+      isAddress &&
+      open &&
+      suggestions.length > 0 &&
+      (e.key === "ArrowDown" || e.key === "ArrowUp")
+    ) {
+      e.preventDefault();
+      const direction = e.key === "ArrowDown" ? 1 : -1;
+      setCursor((c) => moveSuggestionCursor(c, suggestions.length, direction));
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
     }
   }
 
@@ -262,27 +292,56 @@ export function Omnibox({
     );
   } else {
     dropdownBody = (
-      <ul className="max-h-64 overflow-auto py-1">
-        {suggestions.map((s, i) => (
-          <li key={`${s.lat},${s.lon},${i}`}>
+      <ul ref={listRef} className="max-h-96 overflow-auto py-1">
+        {suggestions.slice(0, cursor.visible).map((s, i) => (
+          <li key={`${s.lat},${s.lon},${i}`} data-index={i}>
             <button
               type="button"
               className={cn(
                 "flex w-full items-start gap-2 px-3 py-2 text-left text-sm",
                 "hover:bg-accent hover:text-accent-foreground",
+                i === active && "bg-accent text-accent-foreground",
               )}
               onClick={() => pick(s)}
+              onMouseEnter={() => setCursor((c) => ({ ...c, active: i }))}
             >
               <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="flex min-w-0 flex-col">
-                <span>{s.label}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <PlaceLabel
+                  label={s.label}
+                  source={s.source}
+                  sources={s.sources}
+                />
                 <PlacePortfolioBadge portfolio={s.portfolio} />
                 <PlaceApproximateNote approximate={s.approximate} />
               </span>
-              <PlaceSourceTag source={s.source} sources={s.sources} />
             </button>
           </li>
         ))}
+        {suggestions.length > cursor.visible && (
+          <li>
+            <button
+              type="button"
+              className={cn(
+                "w-full border-t px-3 pt-2 pb-1 text-left text-xs font-medium text-primary hover:bg-accent/60",
+                FOCUS_RING_INSET,
+              )}
+              onClick={() => {
+                setCursor(showMoreSuggestions);
+                // Back to the field: the arrow keys and Enter work there.
+                inputRef.current?.focus();
+              }}
+            >
+              {t("places.showMore", {
+                count: Math.min(
+                  SUGGESTION_PAGE,
+                  suggestions.length - cursor.visible,
+                ),
+                rest: suggestions.length - cursor.visible,
+              })}
+            </button>
+          </li>
+        )}
       </ul>
     );
   }

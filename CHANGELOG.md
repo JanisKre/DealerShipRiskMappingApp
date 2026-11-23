@@ -306,6 +306,24 @@ benchmark:detection` also stitches each site's validation tiles into one
 
 ### Fixed
 
+- **Location search found nothing for many multi-word queries.** The dealer
+  directory query joined its words without `AND`, which SQLite FTS5 rejects
+  as soon as one word has spelling variants (an umlaut, an ß, "Straße", VW,
+  Mercedes). The error was caught and the directory part came back empty, so
+  "Lenneper Straße 166 Remscheid" or "Mercedes-Benz Herbrand Krefeld" found
+  nothing. On 400 directory records, name + city now finds 97 % (82 %
+  before), street + city 97 % (57 %), name + street 95 % (27 %). A new test
+  runs the search against real SQLite; the existing ones mocked it.
+- **More search results, without the long scroll.** The search returns up
+  to 24 places (8 before; up to 20 from the local directory instead of 6).
+  The start-page field and "Add location" show eight and offer the rest with
+  "Show 8 more matches"; their lists are taller. The start-page field now
+  also takes the arrow keys, Enter picks the highlighted suggestion instead
+  of always the first, and Escape closes the list. Each suggestion shows the
+  place on one line and the address smaller below (without "Deutschland"),
+  with the source tag at its end; in the 300 px dock a suggestion took four
+  to five lines and only two or three fitted, now about four do.
+
 - **Source of the postcode hail zones named correctly.** The table comes
   from the project's own zoning model (comprehensive-cover classes 1–6, as
   of 2024, 8,183 postcodes), not from the GDV. The screening's name in

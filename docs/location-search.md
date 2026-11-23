@@ -47,6 +47,11 @@ something more specific, so "Autohaus Müller" also finds "Müller Automobile".
   Free places in the list are filled with likely typos (letter-trigram
   similarity ≥ 0.6 on words of four letters or more). A query of only a kind
   and a place lists that kind's nearest dealers.
+  Up to 20 directory hits go into the ranking. The words are joined with an
+  explicit `AND`: FTS5 rejects a bracketed group of spellings next to another
+  word without one, and until November 2026 that made every multi-word query
+  with an umlaut, an ß or a brand alias return no directory hits at all.
+  `dealer-directory.fts.test.ts` runs these queries against real SQLite.
 
 ## 3. Merge
 
@@ -97,6 +102,35 @@ been downloaded, the app asks Overture's STAC catalog for the newest release
 answer. A newer release is announced in Settings and under the search
 results; the ~500 MB download itself only starts when the user clicks
 "Refresh". Offline, the last known answer is kept.
+
+## Result list
+
+The search returns up to 24 ranked places. Both fields (start page and "Add
+location") show the first eight and offer the rest eight at a time ("Show 8
+more matches"). The arrow keys move the highlight and open the next page when
+moving past the last shown suggestion; Enter picks the highlighted one,
+Escape closes the list. A suggestion shows the place on its first line and
+the address below it (the trailing "Deutschland" left out), with the source
+tag at the end of the address.
+
+## Recall check (November 2026)
+
+400 records of the local directory (every n-th with street and city, 40,970
+records in all), searched offline with Photon switched off; a hit counts when
+the record is among the first eight suggestions.
+
+| Query | Before the fix | After |
+| --- | --- | --- |
+| Name + city | 82 % | 97 % |
+| City + name | 63 % | 97 % |
+| Street + house number + city | 57 % | 97 % |
+| Name + street | 27 % | 95 % |
+| Name alone | 69 % | 81 % |
+| One typo in the name + city | 22 % | 27 % |
+
+Typos (letter swaps such as "Zweriad") and category words inside a business
+name ("… Sport- und Gebrauchtwagen GmbH" is read as a used-car search) are
+still the main gaps.
 
 ## Limitations
 

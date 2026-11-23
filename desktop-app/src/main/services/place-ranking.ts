@@ -93,7 +93,11 @@ export const RANK_WEIGHTS = {
   approximate: 1,
 } as const;
 
-const MAX_RESULTS = 8;
+/**
+ * Enough for "BMW München" (35 directory dealers) to page through; the
+ * fields show the first eight and offer the rest with "show more".
+ */
+const MAX_RESULTS = 24;
 /** Two hits closer than this with the same label are the same place. */
 const DUPLICATE_DISTANCE_M = 75;
 /**

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Badge } from "@renderer/components/ui/badge";
 import { portfolioName } from "@renderer/lib/portfolioName";
+import { splitPlaceLabel } from "@renderer/lib/placeName";
 import type { PlaceSuggestion } from "@shared/ipc-schema";
 
 const SOURCE_LABEL = { osm: "OSM", overture: "Overture" } as const;
@@ -18,7 +19,7 @@ export function PlaceSourceTag({
   const shown = sources?.length ? sources : source ? [source] : [];
   if (shown.length === 0) return null;
   return (
-    <span className="ml-auto shrink-0 self-center rounded bg-muted px-1 py-px text-[10px] font-medium text-muted-foreground">
+    <span className="inline-block rounded bg-muted px-1 py-px align-middle text-[10px] font-medium whitespace-nowrap text-muted-foreground">
       {shown.map((s) => SOURCE_LABEL[s]).join(" + ")}
     </span>
   );
@@ -69,5 +70,30 @@ export function PlaceApproximateNote({
     <span className="mt-0.5 text-xs text-muted-foreground">
       {t("places.approximate")}
     </span>
+  );
+}
+
+/**
+ * The place on the first line, its address smaller below with the source
+ * tag at its end (see `splitPlaceLabel`). The tag used to sit in a column of
+ * its own, which left the label a third of the 300 px dock.
+ */
+export function PlaceLabel({
+  label,
+  source,
+  sources,
+}: Readonly<
+  Pick<PlaceSuggestion, "label" | "source" | "sources">
+>): React.JSX.Element {
+  const { title, detail } = splitPlaceLabel(label);
+  return (
+    <>
+      <span className="font-medium break-words">{title}</span>
+      <span className="text-xs break-words text-muted-foreground">
+        {detail}
+        {detail && " "}
+        <PlaceSourceTag source={source} sources={sources} />
+      </span>
+    </>
   );
 }
