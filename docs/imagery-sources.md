@@ -331,7 +331,16 @@ threshold.
 - **Same conditions per run**: the building footprints for the roof mask
   (OSM and ALKIS) are fetched once per run and mask every image alike;
   before, an OSM answer that arrived mid-run left the first images
-  unmasked. An image whose tiles partly failed, or whose capture fell back
+  unmasked. They are asked with the analysis's deadlines (OSM only where
+  cached unless an own Overpass server is set, the official footprints
+  for 5 s) at the start of the run, in parallel with the image history.
+  Until 25 November 2026 the run waited for OSM without a deadline, which
+  cost about a minute per site while the public Overpass servers were
+  busy. Measured that day: a site with six images took 12 s with its
+  tiles cached (73 s before), a large lot with eight images 184 s with
+  none cached, of which about 18 s per image were the 400 tiles of the
+  capture. The counts on the sites measured before and after were the
+  same. An image whose tiles partly failed, or whose capture fell back
   to a coarser zoom because too many tiles failed, is captured once more
   (the loaded tiles come from the cache). Each count records whether the
   roof mask applied (`roofMask`), the share of tiles that loaded
@@ -356,9 +365,7 @@ threshold.
   per threshold as well, because the roof mask keeps a roof whose
   detections are packed like a parking deck, and how many there are depends
   on the threshold. On a site with six images (25 November 2026) the sweep
-  took about 2 s per image, the same as a single count; of the 73 s the
-  run took, about 60 s were the wait for the building footprints before
-  the first image.
+  took about 2 s per image, the same as a single count.
 - **Trend view**: the image history draws the counts over time
   (`StockTrendChart.tsx`): a dot per image, and a line through each image,
   or through the median or mean per calendar year or per two years

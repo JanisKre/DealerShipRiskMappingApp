@@ -27,7 +27,12 @@ import {
   filterDetectionToBoundary,
   isModelAvailable,
 } from "./detection.service";
-import { applyRoofMask, roofFootprintsAt } from "./detection/roof-mask.service";
+import {
+  applyRoofMask,
+  OFFICIAL_BUILDINGS_WAIT_MS,
+  roofFootprintsAt,
+} from "./detection/roof-mask.service";
+import { osmWaitDeadline } from "./boundary/overpass-client";
 import {
   type AerialCapture,
   aerialImageForContextFrom,
@@ -102,6 +107,22 @@ export async function countVehiclesOverTime(
       "A vehicle detection model is required to compare image dates.",
     );
   }
+  // The building footprints once for the run: every image is masked with
+  // the same answer, not with whichever arrived in time for it (an OSM
+  // answer landing mid-run left the first images unmasked). With the
+  // analysis's deadlines: OSM only where cached (public Overpass is mostly
+  // at capacity), the official footprints for a few seconds. Waiting for
+  // Overpass without a deadline cost about a minute per site. Asked now,
+  // so the official services answer while the history is looked up.
+  const footprintsReady = roofFootprintsAt(
+    lat,
+    lon,
+    osmWaitDeadline(),
+    Date.now() + OFFICIAL_BUILDINGS_WAIT_MS,
+  );
+  // Awaited below; a run that ends before (no sharp image) must not leave
+  // a failed footprint request unhandled.
+  footprintsReady.catch(() => undefined);
   // The same images the image history lists, newest capture first: the
   // detection zoom alone misses satellite scenes that end one zoom below.
   const timeline = await waybackSiteHistory(lat, lon);
@@ -119,10 +140,7 @@ export async function countVehiclesOverTime(
     );
   }
 
-  // The building footprints once for the run: every image is masked with
-  // the same answer, not with whichever arrived in time for it (an OSM
-  // answer landing mid-run left the first images unmasked).
-  const footprints = await roofFootprintsAt(lat, lon);
+  const footprints = await footprintsReady;
 
   // The same capture size the analysis used: a large lot that needed the
   // wide capture was cut off at 125 m on every archived image before.

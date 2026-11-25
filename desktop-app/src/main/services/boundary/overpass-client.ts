@@ -49,6 +49,22 @@ export function hasCustomOverpass(): boolean {
   return customEndpoint != null;
 }
 
+/**
+ * How long one analysis waits for OpenStreetMap. With only the public
+ * Overpass servers: not at all — they are mostly at capacity, and the
+ * boundary does not depend on OSM; cached OSM is used and the request fills
+ * the cache in the background. With an own server (settings), which answers
+ * in well under a second, the analysis waits briefly so roof mask, website
+ * and the cached-OSM stage get fresh data.
+ */
+export const OSM_WAIT_MS = 0;
+export const OSM_WAIT_OWN_SERVER_MS = 3_000;
+
+/** The moment (epoch ms) a request started now stops waiting for OSM. */
+export function osmWaitDeadline(now: number = Date.now()): number {
+  return now + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
+}
+
 function endpoints(): string[] {
   return customEndpoint
     ? [customEndpoint, ...OVERPASS_ENDPOINTS]

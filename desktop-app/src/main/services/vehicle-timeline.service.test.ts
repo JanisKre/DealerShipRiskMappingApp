@@ -35,6 +35,7 @@ vi.mock("./wayback.service", () => ({
 vi.mock("./detection/roof-mask.service", () => ({
   applyRoofMask: mocks.applyRoofMask,
   roofFootprintsAt: mocks.roofFootprintsAt,
+  OFFICIAL_BUILDINGS_WAIT_MS: 5000,
 }));
 
 import {
@@ -119,6 +120,28 @@ describe("countVehiclesOverTime", () => {
     // The same vehicles at 0.20 and 0.22: masked once for both.
     expect(mocks.applyRoofMask).toHaveBeenCalledTimes(3);
     expect(mocks.detectVehiclesSweepInContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the footprints only as long as the analysis does", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    const before = Date.now();
+
+    await countVehiclesOverTime(51, 13.7);
+
+    // OSM only where cached (public Overpass), the official sources 5 s:
+    // without a deadline a busy Overpass cost about a minute per site.
+    expect(mocks.roofFootprintsAt).toHaveBeenCalledTimes(1);
+    const [lat, lon, osmDeadline, buildingsDeadline] =
+      mocks.roofFootprintsAt.mock.calls[0];
+    expect([lat, lon]).toEqual([51, 13.7]);
+    expect(osmDeadline).toBeGreaterThanOrEqual(before);
+    expect(osmDeadline).toBeLessThanOrEqual(Date.now());
+    expect(buildingsDeadline).toBeLessThanOrEqual(Date.now() + 5000);
+    expect(buildingsDeadline).toBeGreaterThan(Date.now());
   });
 
   it("stores no sweep for a detector that counts at one threshold only", async () => {
@@ -262,7 +285,12 @@ describe("countVehiclesOverTime", () => {
     // Looked up once for the run, before the first image, and the same
     // answer masks every image.
     expect(mocks.roofFootprintsAt).toHaveBeenCalledTimes(1);
-    expect(mocks.roofFootprintsAt).toHaveBeenCalledWith(51, 13.7);
+    expect(mocks.roofFootprintsAt).toHaveBeenCalledWith(
+      51,
+      13.7,
+      expect.any(Number),
+      expect.any(Number),
+    );
     expect(mocks.roofFootprintsAt.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.detectVehiclesSweepInContext.mock.invocationCallOrder[0],
     );

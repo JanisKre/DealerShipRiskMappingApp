@@ -3,7 +3,11 @@ import { hailZoneToRiskTier } from "@shared/risk-math";
 import { lookupHailZone } from "@shared/hail-zones";
 import { detectBoundary } from "./boundary.service";
 import { osmEvidenceBy } from "./boundary/osm-evidence.service";
-import { hasCustomOverpass } from "./boundary/overpass-client";
+import {
+  OSM_WAIT_MS,
+  OSM_WAIT_OWN_SERVER_MS,
+  osmWaitDeadline,
+} from "./boundary/overpass-client";
 import {
   attachImageryProvenance,
   detectVehicles,
@@ -102,16 +106,8 @@ export function extractPostalCode(
   return any ? any[1] : null;
 }
 
-/**
- * How long one analysis waits for OpenStreetMap. With only the public
- * Overpass servers: not at all — they are mostly at capacity, and the
- * boundary does not depend on OSM; cached OSM is used and the request fills
- * the cache in the background. With an own server (settings), which answers
- * in well under a second, the analysis waits briefly so roof mask, website
- * and the cached-OSM stage get fresh data.
- */
-export const OSM_WAIT_MS = 0;
-export const OSM_WAIT_OWN_SERVER_MS = 3_000;
+// Re-exported for the tests and callers that read the analysis's OSM wait.
+export { OSM_WAIT_MS, OSM_WAIT_OWN_SERVER_MS };
 
 /** Step durations of one analysis, logged so slow sites can be diagnosed. */
 class StepTimer {
@@ -273,8 +269,7 @@ export async function analyzeDealership(
     (await cachedHailZoneAt(siteLat, siteLon).catch(() => null))?.zone ??
     null;
 
-  const osmDeadline =
-    Date.now() + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
+  const osmDeadline = osmWaitDeadline();
   // Started now so the official footprints are usually in by the time the
   // roof mask runs after imagery and detection; the mask joins this request.
   prefetchRoofFootprints(siteLat, siteLon);
@@ -545,8 +540,7 @@ export async function recountVehicles(
       "A vehicle detection model is required to count on a chosen image.",
     );
   }
-  const osmDeadline =
-    Date.now() + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
+  const osmDeadline = osmWaitDeadline();
   prefetchRoofFootprints(lat, lon);
   const radiusM = timelineRadiusM(lat, lon, boundary);
   const image = wayback
@@ -592,8 +586,7 @@ export async function sweepVehiclesOnImage(
       "A vehicle detection model is required to compare thresholds.",
     );
   }
-  const osmDeadline =
-    Date.now() + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
+  const osmDeadline = osmWaitDeadline();
   prefetchRoofFootprints(lat, lon);
   const radiusM = timelineRadiusM(lat, lon, boundary);
   const image = wayback

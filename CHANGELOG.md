@@ -46,6 +46,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Stock over time no longer waits a minute per location.** The count
+  across image dates asked OpenStreetMap for the roof mask without a time
+  limit; with the public Overpass servers busy that took about a minute per
+  location before the first image. It now uses the analysis's limits (OSM
+  where cached, official footprints for 5 s): a location with six images
+  took 12 s instead of 73 s with its imagery cached. A large lot whose
+  images are not cached yet still takes about 20 s per image for the tiles.
+
 - **Settings in plain language.** Every option says what it changes for the
   user, with jargon only in brackets (de, en, fr). The AI tab is called
   "AI (optional)", and MCP servers and the agent gateway sit under "For IT
