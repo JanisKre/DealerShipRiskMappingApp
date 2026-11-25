@@ -266,6 +266,50 @@ describe("officialHouseCoordinate", () => {
     expect(mocks.cache.size).toBe(0);
   });
 
+  it("does not wait for a neighbouring state's service that hangs", async () => {
+    // Petershagen (NRW) lies in the rough box of Niedersachsen too, whose
+    // service is asked as well and never answers here.
+    mocks.fetch.mockImplementation((url: string) =>
+      url.includes("niedersachsen.de")
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(
+            ok(
+              url.includes("RESOURCEID")
+                ? collection(streetName("ThoroughfareName_1", "Dingbreite"))
+                : collection(
+                    snAddress(
+                      52.3782,
+                      9.0026,
+                      "6",
+                      "ThoroughfareName_1",
+                    ).replace("01237_Dresden", "32469_Petershagen"),
+                  ),
+            ),
+          ),
+    );
+    expect(
+      await officialHouseCoordinate("Dingbreite 6, 32469 Petershagen", {
+        lat: 52.3753,
+        lon: 8.9992,
+      }),
+    ).toEqual({ lat: 52.3782, lon: 9.0026, state: "NRW" });
+  });
+
+  it("does not cache a missing match while one candidate state fails", async () => {
+    mocks.fetch.mockImplementation((url: string) =>
+      url.includes("niedersachsen.de")
+        ? Promise.reject(new Error("timeout"))
+        : Promise.resolve(ok(collection())),
+    );
+    expect(
+      await officialHouseCoordinate("Dingbreite 6, 32469 Petershagen", {
+        lat: 52.3753,
+        lon: 8.9992,
+      }),
+    ).toBeNull();
+    expect(mocks.cache.size).toBe(0);
+  });
+
   it("asks nothing where no state publishes house coordinates (Munich)", async () => {
     expect(
       await officialHouseCoordinate("Marienplatz 8, 80331 München", {

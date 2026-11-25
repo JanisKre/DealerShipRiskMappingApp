@@ -85,6 +85,19 @@ the project follows [Semantic Versioning](https://semver.org/).
   address is read from the parcels the editor already shows; a new lookup
   around the address took up to 106 s (Petershagen, NRW) or came back empty
   while Niedersachsen's service was down (Stolzenau).
+- **Address search no longer spins for minutes near a state border.**
+  Adding "Dingbreite 6" to a dealership at "Dingbreite 5" in Petershagen
+  (NRW) kept the search loading for about 105 s, on every try. The rough
+  state rectangles overlap there, the cadastre and address services of
+  Niedersachsen were asked first, and they were down: six timeouts of 15 s
+  for the parcels and one for the house coordinate before NRW was asked.
+  The candidate states are now asked at once and the state that holds the
+  point answers without waiting for the others: 1.3 s for the same search.
+  The same lookup serves the analysis and a tap on a parcel beyond the
+  loaded area, so they no longer wait on a dead neighbouring service
+  either, and right at a border the parcels of the state that holds the
+  point now win over a neighbour's. See
+  `docs/boundary-model.md`, "Points near a state border".
 - **One save prompt instead of one per edited location.** Unsaved boundary
   edits share one prompt with "Show next"; the prompts no longer pile up
   over the map. A framed lot stays clear of the notices and the open layer

@@ -1,5 +1,6 @@
 import { haversineMeters } from "@shared/dedupe";
 import { cached, TTL } from "./cache.service";
+import { firstAccepted } from "./first-answer";
 import { fetchWithResilience } from "./http.service";
 import { statesForPoint } from "./alkis.service";
 
@@ -399,23 +400,33 @@ export async function officialHouseCoordinate(
   const key = `house-coordinate:v1:${address.toLowerCase().trim()}:${near.lat.toFixed(3)},${near.lon.toFixed(3)}`;
   try {
     return await cached(key, TTL.cadastre, async () => {
-      let failed = false;
-      // Boxes of neighbouring states overlap: ask each candidate in turn.
-      for (const state of candidateStates(near.lat, near.lon)) {
-        const endpoint = ADDRESS_ENDPOINTS[state];
-        if (!endpoint) continue;
-        try {
+      // Boxes of neighbouring states overlap: every candidate is asked at
+      // once and the one that knows the address answers. Asked in turn, a
+      // neighbour's service that was down held up the right one for its
+      // whole timeout.
+      const states = candidateStates(near.lat, near.lon).filter(
+        (state) => ADDRESS_ENDPOINTS[state],
+      );
+      const answer = await firstAccepted(
+        states.map(async (state): Promise<HouseCoordinate | null> => {
           const match = matchAddress(
             parsed,
-            await candidatesFrom(endpoint, parsed, near.lat, near.lon),
+            await candidatesFrom(
+              ADDRESS_ENDPOINTS[state],
+              parsed,
+              near.lat,
+              near.lon,
+            ),
           );
-          if (match) return { lat: match.lat, lon: match.lon, state };
-        } catch {
-          failed = true;
-        }
-      }
+          return match ? { lat: match.lat, lon: match.lon, state } : null;
+        }),
+        (match): match is HouseCoordinate => match != null,
+      );
+      if (!("outcomes" in answer)) return answer.accepted;
       // Only a clean "no match" is worth remembering.
-      if (failed) throw new Error("address service unavailable");
+      if (answer.outcomes.some((outcome) => outcome.status === "rejected")) {
+        throw new Error("address service unavailable");
+      }
       return null;
     });
   } catch {

@@ -79,10 +79,14 @@ the main process (`ipc-schema.ts`).
    location (`PARCEL_SEARCH_RADIUS_M`, 250 m, the set the editor shows and
    the cache holds) when the point lies within 150 m of the location and on
    one of them (`SITE_PARCELS_REACH_M`), else the parcels within 100 m of
-   the point. Asking the state's service for a new box around every
-   address took a minute and more where it was slow (Niedersachsen, NRW,
-   November 2026) and came back empty where it was down, although the
-   editor showed the parcels. The parcels whose
+   the point. The first needs no request and works while the service is
+   down. The second asks every candidate state at once
+   (`docs/boundary-model.md`, "Points near a state border"): asked in
+   turn, Niedersachsen's services, down in November 2026, held up each new
+   lookup in neighbouring NRW for 90 s, and the house coordinate for
+   another 15 s ("Dingbreite 6", 400 m along the street from "Dingbreite
+   5" in Petershagen, kept the search button spinning for 105 s). The
+   parcels whose
    cadastre address has the same street and house number are taken
    (`sharesAddress`, the matching the cascade uses). Where the cadastre
    publishes no addresses (Bayern, Berlin, Bremen), the parcel at the point

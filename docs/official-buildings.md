@@ -213,7 +213,10 @@ to the requested one. INSPIRE addresses link their street; the names of the
 linked streets are fetched by feature id (ten per request). A candidate
 matches when number with suffix, normalised street name ("Str." = "Straße",
 umlauts folded) and, where both sides have one, postcode agree. If matches
-lie more than 30 m apart, nothing is chosen.
+lie more than 30 m apart, nothing is chosen. Where the rough rectangles of
+two states overlap, both address services are asked at once and the first
+match answers (`first-answer.ts`); asked in turn, a neighbour's service that
+was down delayed every address by its 15 s timeout.
 
 The dealership's own POI (a vehicle-trade POI carrying its name) is kept
 even when a house coordinate exists: it marks the lot, the house coordinate

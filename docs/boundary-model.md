@@ -1614,6 +1614,45 @@ Paging: NRW honours `startIndex`; Niedersachsen answers every page with the
 first (probed 13 November 2026), so capped answers there are completed with
 the smaller fallback query.
 
+### Points near a state border
+
+The state of a point is picked offline from rough rectangles
+(`statesForPoint`), which overlap on purpose: a point near a border has two
+or three candidate services. Since 25 November 2026 `fetchParcelsNear` asks
+the candidates at once (`first-answer.ts`) and applies one rule:
+
+1. The state whose parcels contain the point answers, as soon as its
+   service does. The other requests run on and fill the cache.
+2. If no state's parcels contain the point, the first candidate in the
+   order of `statesForPoint` that has parcels answers, once all candidates
+   have answered or failed.
+
+The result does not depend on which service is faster. Before, the
+candidates were asked in turn and the first with any parcel in the box won.
+That had two faults. A neighbouring state's service that was down held up
+the right one for its timeouts and retries on both of its endpoints:
+Petershagen (NRW) lies in the rectangle of Niedersachsen, whose two
+services timed out on 25 November 2026; every new lookup there took 90 s
+(2 endpoints × 3 attempts × 15 s) before NRW was asked, which answers in
+about 0.5 s. And right at a border, the earlier state's parcels across the
+border won over the state that holds the point.
+
+Measured on the reported case, cold cache, Niedersachsen down: the parcels
+around "Dingbreite 5, Petershagen" in 0.7 s, the lookup of the further
+address "Dingbreite 6" (house coordinate plus parcels) in 1.3 s; before,
+about 105 s. Of 22 cached cadastre answers of the reporting portfolio, 14
+contain their point and 8 are empty (a neighbouring state's answer at four
+points, both candidates' at two points in Bayern); none has parcels without
+the point, the case of rule 2.
+
+Limitations: a point in an overlap now costs one request per candidate
+state even when the first would have answered, and rule 2 waits for every
+candidate, also a dead one, until the circuit breaker opens. A dead service
+of the point's own state still takes its full timeouts before the lookup
+reports "unavailable". The official house coordinate
+(`house-coordinates.service.ts`) asks its candidate states the same way:
+the first exact match of street, number and postcode answers.
+
 ## Verified negative results
 
 Recorded so they are not rediscovered. Both were probed live on 14 Sep 2026.

@@ -3,6 +3,7 @@ import { cacheGet, cacheSet, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
 import { checkRing } from "./boundary-geometry";
 import { createCircuitBreaker } from "./boundary/circuit-breaker";
+import { firstAccepted } from "./first-answer";
 import { toUtm } from "./utm";
 import { withBwAttributesStatus } from "./bw-parcel-attributes";
 import { splitParcelsByLandUse, type LandUseSection } from "./parcel-sections";
@@ -305,7 +306,19 @@ export async function landUseSectionsFor(
   return landUseSectionsNear(endpoint, lat, lon, radiusM);
 }
 
-/** All cadastral parcels near a point, for multi-parcel site assembly. */
+/**
+ * All cadastral parcels near a point, for multi-parcel site assembly.
+ *
+ * The rough state extents overlap, so a point near a state border has
+ * several candidate services. They are asked at once (`firstAccepted`): the
+ * state whose parcels contain the point answers as soon as it arrives. Asked
+ * in turn, a neighbouring state's service that was down held up the right
+ * one for its timeouts and retries on both of its endpoints (90 s in
+ * Petershagen, NRW, while Niedersachsen was down). When no state's parcels
+ * contain the point, the first state in the order of `statesForPoint` that
+ * has parcels answers, once all have; the result does not depend on which
+ * service was faster.
+ */
 export async function fetchParcelsNear(
   lat: number,
   lon: number,
@@ -323,138 +336,197 @@ export async function fetchParcelsNear(
     };
   }
 
-  let answeredAtLeastOnce = false;
-  for (const state of candidateStates) {
-    const endpoint = ALKIS_ENDPOINTS[state];
-    if (!endpoint || breaker.isOpen(state)) continue;
+  const states = candidateStates.filter(
+    (state) => ALKIS_ENDPOINTS[state] && !breaker.isOpen(state),
+  );
+  // What the cache holds first: no request when it has the point's parcel.
+  const cachedAnswers = states.map((state) =>
+    cachedStateParcels(state, lat, lon, radiusM),
+  );
+  const cachedHit = cachedAnswers.find((hit) => hit?.containsAnchor);
+  if (cachedHit) return cachedHit;
 
-    // Four decimals (~11 m) on purpose: neighbouring locations in the same
-    // business park then share one cached cadastre response.
-    const key = `alkis:v6:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
-    const hit = cacheGet<ParcelLookup>(key);
-    if (hit) {
-      answeredAtLeastOnce = true;
-      if (hit.parcels.length > 0) {
-        // The cache key rounds to ~11 m, so a real anchor up to that far from
-        // the one that populated this entry can sit on the other side of a
-        // parcel line. The parcel geometry is safe to reuse; whether *this*
-        // point falls inside it is not.
-        return {
-          ...hit,
-          containsAnchor: parcelContainsPoint(hit.parcels, lat, lon),
-        };
-      }
-      continue;
-    }
+  const answer = await firstAccepted(
+    states.map((state, index) => {
+      const hit = cachedAnswers[index];
+      return hit
+        ? Promise.resolve<ParcelLookup | "error">(hit)
+        : fetchStateParcels(state, lat, lon, radiusM);
+    }),
+    (lookup): lookup is ParcelLookup =>
+      lookup !== "error" && lookup.containsAnchor,
+  );
+  if (!("outcomes" in answer)) return answer.accepted;
 
-    // Started with the parcels: the same host, another layer.
-    const sectionsPromise = endpoint.landUseSections
-      ? landUseSectionsNear(endpoint, lat, lon, radiusM).catch(
-          () => "error" as const,
-        )
-      : null;
-    let source = endpoint;
-    let fetched = await fetchParcelRings(source, lat, lon, radiusM);
-    if (fetched === "error" && endpoint.fallback) {
-      source = endpoint.fallback;
-      fetched = await fetchParcelRings(source, lat, lon, radiusM);
-    }
-    if (fetched === "error") {
-      breaker.recordFailure(state);
-      // A transient service error is not a statement about this location.
-      // Writing it through `cached()` would persist "no parcels here" for a
-      // month, long after the service recovered.
-      continue;
-    }
-    breaker.recordSuccess(state);
-    answeredAtLeastOnce = true;
-
-    const { truncated, attributes } = fetched;
-    let { rings } = fetched;
-    let completeRadiusM = truncated ? 0 : radiusM;
-    if (truncated && radiusM > PARCEL_FALLBACK_RADIUS_M) {
-      // The neighbourhood of the point matters most; a smaller box fits.
-      const near = await fetchParcelRings(
-        source,
-        lat,
-        lon,
-        PARCEL_FALLBACK_RADIUS_M,
-      );
-      if (near !== "error") {
-        rings = mergeRings(rings, near.rings);
-        for (const [id, value] of near.attributes) attributes.set(id, value);
-        if (!near.truncated) completeRadiusM = PARCEL_FALLBACK_RADIUS_M;
-      }
-    }
-
-    let parcels: ParcelFeature[] = [];
-    for (const ring of rings) {
-      const check = checkRing(ring, {
-        minAreaSqm: 25,
-        maxAreaSqm: 2_000_000,
-      });
-      if (!check.valid) continue;
-      parcels.push({
-        ring,
-        areaSqm: check.areaSqm,
-        state,
-        ...attributes.get(ringKey(ring)),
-      });
-    }
-    // BW publishes address and land use as separate layers.
-    let attributesFailed = false;
-    if (state === "Baden-Württemberg") {
-      const enriched = await withBwAttributesStatus(parcels, lat, lon, radiusM);
-      parcels = enriched.parcels;
-      attributesFailed = enriched.layerFailed;
-    }
-    // Land-use sections cut open land off a parcel along the cadastre's
-    // lines (cascade v15); without them the parcels stay whole.
-    let landUseSections: ParcelLookup["landUseSections"];
-    if (sectionsPromise) {
-      const sections = await sectionsPromise;
-      if (sections === "error") {
-        landUseSections = "failed";
-        attributesFailed = true;
-      } else {
-        landUseSections = "read";
-        parcels = splitParcelsByLandUse(parcels, sections).parcels;
-      }
-    }
-    const result: ParcelLookup = {
-      parcels,
-      state,
-      truncated,
-      completeRadiusM,
-      reachable: true,
-      containsAnchor: parcelContainsPoint(parcels, lat, lon),
-      status:
-        parcels.length === 0
-          ? "successEmpty"
-          : truncated
-            ? "partial"
-            : "success",
-      ...(landUseSections ? { landUseSections } : {}),
-    };
-    // A degraded answer (INSPIRE fallback without address and land use, a
-    // capped answer, a failed BW attribute layer) is kept for a day only:
-    // the full answer must replace it once the service recovers, not a
-    // month later.
-    const degraded = source !== endpoint || truncated || attributesFailed;
-    cacheSet(key, result, degraded ? DEGRADED_CADASTRE_TTL_MS : TTL.cadastre);
-
-    if (result.parcels.length > 0) return result;
-    // Service answered but holds nothing here — try the next candidate state
-    // (the bounding boxes overlap on purpose) before giving up.
-  }
+  const answered = answer.outcomes.flatMap((outcome) =>
+    outcome.status === "fulfilled" && outcome.value !== "error"
+      ? [outcome.value]
+      : [],
+  );
+  // No state holds the point's parcel: the first with parcels around it,
+  // else the next candidate's answer (the boxes overlap on purpose).
+  const withParcels = answered.find((lookup) => lookup.parcels.length > 0);
+  if (withParcels) return withParcels;
   return {
     parcels: [],
     state: null,
     truncated: false,
-    reachable: answeredAtLeastOnce,
+    reachable: answered.length > 0,
     containsAnchor: false,
-    status: answeredAtLeastOnce ? "successEmpty" : "transientFailure",
+    status: answered.length > 0 ? "successEmpty" : "transientFailure",
   };
+}
+
+// Four decimals (~11 m) on purpose: neighbouring locations in the same
+// business park then share one cached cadastre response.
+function parcelCacheKey(
+  state: string,
+  lat: number,
+  lon: number,
+  radiusM: number,
+): string {
+  return `alkis:v6:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
+}
+
+/** One state's cached answer for the point, null when it must be asked. */
+function cachedStateParcels(
+  state: string,
+  lat: number,
+  lon: number,
+  radiusM: number,
+): ParcelLookup | null {
+  const hit = cacheGet<ParcelLookup>(parcelCacheKey(state, lat, lon, radiusM));
+  if (!hit) return null;
+  // The cache key rounds to ~11 m, so a real anchor up to that far from
+  // the one that populated this entry can sit on the other side of a
+  // parcel line. The parcel geometry is safe to reuse; whether *this*
+  // point falls inside it is not.
+  return {
+    ...hit,
+    containsAnchor: parcelContainsPoint(hit.parcels, lat, lon),
+  };
+}
+
+/**
+ * One state's parcels around the point, read from its service and cached;
+ * "error" when the service and its fallback fail. Never rejects.
+ */
+async function fetchStateParcels(
+  state: string,
+  lat: number,
+  lon: number,
+  radiusM: number,
+): Promise<ParcelLookup | "error"> {
+  try {
+    return await readStateParcels(state, lat, lon, radiusM);
+  } catch {
+    breaker.recordFailure(state);
+    return "error";
+  }
+}
+
+async function readStateParcels(
+  state: string,
+  lat: number,
+  lon: number,
+  radiusM: number,
+): Promise<ParcelLookup | "error"> {
+  const endpoint = ALKIS_ENDPOINTS[state];
+  // Started with the parcels: the same host, another layer.
+  const sectionsPromise = endpoint.landUseSections
+    ? landUseSectionsNear(endpoint, lat, lon, radiusM).catch(
+        () => "error" as const,
+      )
+    : null;
+  let source = endpoint;
+  let fetched = await fetchParcelRings(source, lat, lon, radiusM);
+  if (fetched === "error" && endpoint.fallback) {
+    source = endpoint.fallback;
+    fetched = await fetchParcelRings(source, lat, lon, radiusM);
+  }
+  if (fetched === "error") {
+    breaker.recordFailure(state);
+    // A transient service error is not a statement about this location.
+    // Writing it through `cached()` would persist "no parcels here" for a
+    // month, long after the service recovered.
+    return "error";
+  }
+  breaker.recordSuccess(state);
+
+  const { truncated, attributes } = fetched;
+  let { rings } = fetched;
+  let completeRadiusM = truncated ? 0 : radiusM;
+  if (truncated && radiusM > PARCEL_FALLBACK_RADIUS_M) {
+    // The neighbourhood of the point matters most; a smaller box fits.
+    const near = await fetchParcelRings(
+      source,
+      lat,
+      lon,
+      PARCEL_FALLBACK_RADIUS_M,
+    );
+    if (near !== "error") {
+      rings = mergeRings(rings, near.rings);
+      for (const [id, value] of near.attributes) attributes.set(id, value);
+      if (!near.truncated) completeRadiusM = PARCEL_FALLBACK_RADIUS_M;
+    }
+  }
+
+  let parcels: ParcelFeature[] = [];
+  for (const ring of rings) {
+    const check = checkRing(ring, {
+      minAreaSqm: 25,
+      maxAreaSqm: 2_000_000,
+    });
+    if (!check.valid) continue;
+    parcels.push({
+      ring,
+      areaSqm: check.areaSqm,
+      state,
+      ...attributes.get(ringKey(ring)),
+    });
+  }
+  // BW publishes address and land use as separate layers.
+  let attributesFailed = false;
+  if (state === "Baden-Württemberg") {
+    const enriched = await withBwAttributesStatus(parcels, lat, lon, radiusM);
+    parcels = enriched.parcels;
+    attributesFailed = enriched.layerFailed;
+  }
+  // Land-use sections cut open land off a parcel along the cadastre's
+  // lines (cascade v15); without them the parcels stay whole.
+  let landUseSections: ParcelLookup["landUseSections"];
+  if (sectionsPromise) {
+    const sections = await sectionsPromise;
+    if (sections === "error") {
+      landUseSections = "failed";
+      attributesFailed = true;
+    } else {
+      landUseSections = "read";
+      parcels = splitParcelsByLandUse(parcels, sections).parcels;
+    }
+  }
+  const result: ParcelLookup = {
+    parcels,
+    state,
+    truncated,
+    completeRadiusM,
+    reachable: true,
+    containsAnchor: parcelContainsPoint(parcels, lat, lon),
+    status:
+      parcels.length === 0 ? "successEmpty" : truncated ? "partial" : "success",
+    ...(landUseSections ? { landUseSections } : {}),
+  };
+  // A degraded answer (INSPIRE fallback without address and land use, a
+  // capped answer, a failed BW attribute layer) is kept for a day only:
+  // the full answer must replace it once the service recovers, not a
+  // month later.
+  const degraded = source !== endpoint || truncated || attributesFailed;
+  cacheSet(
+    parcelCacheKey(state, lat, lon, radiusM),
+    result,
+    degraded ? DEGRADED_CADASTRE_TTL_MS : TTL.cadastre,
+  );
+  return result;
 }
 
 /**

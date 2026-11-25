@@ -198,10 +198,11 @@ export const SITE_PARCELS_REACH_M =
 /**
  * The parcels around an address point: the site's parcels when the point
  * lies on one of them, else a lookup around the point itself. A further
- * address of a dealership lies on the same block, so the first answer is
- * almost always there; asking the service again for a box around the point
- * took a minute and more where it was slow, and came back empty where it
- * was down, although the editor showed the parcels.
+ * address of a dealership often lies on the same block, so the first answer
+ * needs no request and is there while the service is down. An address
+ * further along the street ("Dingbreite 6", 400 m from "Dingbreite 5") is
+ * looked up at its own point; `fetchParcelsNear` asks the candidate states
+ * at once there, so a neighbouring state's dead service does not hold it up.
  */
 async function parcelsAtAddress(
   point: { lat: number; lon: number },
