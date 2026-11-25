@@ -985,7 +985,8 @@
         "osmDealerArea": "OSM dealer area",
         "synthetic": "Estimated boundary (circle)",
         "parcelPlusVehicles_one": "Parcel at the point + {{count}} neighbouring parcel",
-        "parcelPlusVehicles_other": "Parcel at the point + {{count}} neighbouring parcels"
+        "parcelPlusVehicles_other": "Parcel at the point + {{count}} neighbouring parcels",
+        "manualParcels": "Parcels picked by hand"
       },
       "boundaryAdopted": "“{{label}}” applied; the vehicles were recounted",
       "boundaryRestore": "Original boundary",
@@ -1621,6 +1622,41 @@
       "reanalyzeFailed": "“{{name}}” could not be re-analysed",
       "boundaryConfirmed": "Boundary of “{{name}}” confirmed",
       "clusterMaxZone": "highest hail zone {{zone}}"
+    },
+    "boundaryTools": {
+      "toolLabel": "Editing tool",
+      "parcels": "Parcels",
+      "address": "Address",
+      "points": "Points",
+      "selectSite": "Select a location to tap its parcels or add an address.",
+      "parcelsLoading": "Loading parcels …",
+      "parcelsHint": "Tap a parcel to add it to the boundary or take it out. Ctrl+Z (⌘Z on a Mac) undoes the last step.",
+      "parcelsPartial": "The cadastre did not return every parcel here; a tap further out loads more.",
+      "parcelsTraced": "In Bavaria the parcels are traced from the parcel map, accurate to about half a metre.",
+      "parcelsUnavailable": "The parcels could not be loaded. Drag the corner points instead.",
+      "parcelsEmpty": "The cadastre has no parcels here. Drag the corner points instead.",
+      "noParcelHere": "There is no parcel at this spot.",
+      "lastParcel": "The last parcel stays: a boundary needs at least one area.",
+      "streetParcelAdded": "Street parcel added. Check that it really belongs to the site.",
+      "addressHint": "Enter another address of the location, for example “Kirchstraße 4”. Postcode and town are taken from the location.",
+      "addressLabel": "Another address",
+      "addressPlaceholder": "Street and house number",
+      "addressSearch": "Search",
+      "addressFound_one": "{{address}}: 1 parcel · {{area}} m²",
+      "addressFound_other": "{{address}}: {{count}} parcels · {{area}} m²",
+      "addressByPoint": "(Parcel at the address point; the cadastre lists no addresses here.)",
+      "addressAlreadyInside": "The parcels of {{address}} are already inside the boundary.",
+      "addressAdd": "Add",
+      "addressDiscard": "Discard",
+      "addressAdded_one": "{{address}} added (1 parcel).",
+      "addressAdded_other": "{{address}} added ({{count}} parcels).",
+      "addressFailed": "Address search failed",
+      "addressStatus": {
+        "invalid": "Please enter a street and house number.",
+        "notFound": "{{address}} was not found near the location.",
+        "noParcels": "The cadastre has no matching parcel for {{address}}.",
+        "unavailable": "The cadastre cannot be reached right now. Please try again later."
+      }
     },
     "buildings": {
       "loading": "Loading building outlines …",

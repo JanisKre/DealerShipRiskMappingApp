@@ -96,6 +96,28 @@ const api = {
       parameters,
     } satisfies IpcRequest["detect:vehiclesTimeline"]),
 
+  parcelsAround: (
+    lat: number,
+    lon: number,
+  ): Promise<IpcResponse["parcels:around"]> =>
+    ipcRenderer.invoke(IPC.parcelsAround, {
+      lat,
+      lon,
+    } satisfies IpcRequest["parcels:around"]),
+
+  parcelsForAddress: (
+    address: string,
+    lat: number,
+    lon: number,
+    siteAddress?: string,
+  ): Promise<IpcResponse["parcels:forAddress"]> =>
+    ipcRenderer.invoke(IPC.parcelsForAddress, {
+      address,
+      lat,
+      lon,
+      ...(siteAddress ? { siteAddress } : {}),
+    } satisfies IpcRequest["parcels:forAddress"]),
+
   getOsmDetails: (
     lat: number,
     lon: number,

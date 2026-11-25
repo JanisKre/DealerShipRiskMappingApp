@@ -27,6 +27,7 @@ export function candidateLabel(
     "alkis-parcel": "dashboard.detailDialog.candidate.parcel",
     "osm-dealer-area": "dashboard.detailDialog.candidate.osmDealerArea",
     synthetic: "dashboard.detailDialog.candidate.synthetic",
+    "manual-parcels": "dashboard.detailDialog.candidate.manualParcels",
   };
   const k = candidate.provider ? key[candidate.provider] : undefined;
   if (!k) {

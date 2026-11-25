@@ -15,6 +15,9 @@ export const IPC = {
 
   // Boundary
   detectBoundary: "boundary:detect",
+  // Boundary editor: parcels to tap in and out, parcels of a further address
+  parcelsAround: "parcels:around",
+  parcelsForAddress: "parcels:forAddress",
 
   // Additional OSM info for a location (website, phone, opening hours, ...)
   osmDetails: "osm:details",

@@ -407,37 +407,6 @@ export function PausedReviewNotice(): React.JSX.Element | null {
   );
 }
 
-/** Boundary editing is on and nothing was changed yet: how to finish. */
-export function BoundaryEditingNotice(): React.JSX.Element | null {
-  const { t } = useTranslation();
-  const editing = useMapStore((s) => s.editing);
-  const setEditing = useMapStore((s) => s.setEditing);
-  const editCount = useAppStore((s) => s.boundaryEditIds.length);
-  if (!editing || editCount > 0) return null;
-  return (
-    <Alert
-      floating
-      variant="info"
-      icon={Pencil}
-      className={MAP_NOTICE}
-      aside={
-        <Button
-          type="button"
-          size="xs"
-          className="shrink-0"
-          onClick={() => setEditing(false)}
-        >
-          <Check className="size-3" />
-          {t("map.page.editingDone")}
-        </Button>
-      }
-    >
-      <AlertTitle>{t("map.page.editingTitle")}</AlertTitle>
-      <AlertDescription>{t("map.page.editingHint")}</AlertDescription>
-    </Alert>
-  );
-}
-
 /** Boundaries that need a check: confirm, correct, or step to the next. */
 export function BoundaryReviewHint({
   count,

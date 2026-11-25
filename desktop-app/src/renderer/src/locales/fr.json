@@ -985,7 +985,8 @@
         "osmDealerArea": "Zone concession OSM",
         "synthetic": "Limite estimée (cercle)",
         "parcelPlusVehicles_one": "Parcelle au point + {{count}} parcelle voisine",
-        "parcelPlusVehicles_other": "Parcelle au point + {{count}} parcelles voisines"
+        "parcelPlusVehicles_other": "Parcelle au point + {{count}} parcelles voisines",
+        "manualParcels": "Parcelles choisies à la main"
       },
       "boundaryAdopted": "« {{label}} » appliqué ; les véhicules ont été recomptés",
       "boundaryRestore": "Limite d’origine",
@@ -1621,6 +1622,41 @@
       "reanalyzeFailed": "« {{name}} » n’a pas pu être réanalysé",
       "boundaryConfirmed": "Limite de « {{name}} » confirmée",
       "clusterMaxZone": "zone de grêle maximale {{zone}}"
+    },
+    "boundaryTools": {
+      "toolLabel": "Outil d’édition",
+      "parcels": "Parcelles",
+      "address": "Adresse",
+      "points": "Points",
+      "selectSite": "Sélectionnez un site pour toucher ses parcelles ou ajouter une adresse.",
+      "parcelsLoading": "Chargement des parcelles …",
+      "parcelsHint": "Touchez une parcelle pour l’ajouter au contour ou l’en retirer. Ctrl+Z (⌘Z sur Mac) annule la dernière étape.",
+      "parcelsPartial": "Le cadastre n’a pas renvoyé toutes les parcelles ici ; un clic plus loin charge les suivantes.",
+      "parcelsTraced": "En Bavière, les parcelles sont tracées d’après le plan parcellaire, à environ un demi-mètre près.",
+      "parcelsUnavailable": "Les parcelles n’ont pas pu être chargées. Faites plutôt glisser les sommets.",
+      "parcelsEmpty": "Le cadastre ne fournit aucune parcelle ici. Faites plutôt glisser les sommets.",
+      "noParcelHere": "Il n’y a pas de parcelle à cet endroit.",
+      "lastParcel": "La dernière parcelle reste : un contour a besoin d’au moins une surface.",
+      "streetParcelAdded": "Parcelle de voirie ajoutée. Vérifiez qu’elle fait vraiment partie du site.",
+      "addressHint": "Saisissez une autre adresse du site, par exemple « Kirchstraße 4 ». Le code postal et la ville sont repris du site.",
+      "addressLabel": "Autre adresse",
+      "addressPlaceholder": "Rue et numéro",
+      "addressSearch": "Rechercher",
+      "addressFound_one": "{{address}} : 1 parcelle · {{area}} m²",
+      "addressFound_other": "{{address}} : {{count}} parcelles · {{area}} m²",
+      "addressByPoint": "(Parcelle au point de l’adresse ; le cadastre n’indique pas d’adresses ici.)",
+      "addressAlreadyInside": "Les parcelles de {{address}} sont déjà dans le contour.",
+      "addressAdd": "Ajouter",
+      "addressDiscard": "Ignorer",
+      "addressAdded_one": "{{address}} ajoutée (1 parcelle).",
+      "addressAdded_other": "{{address}} ajoutée ({{count}} parcelles).",
+      "addressFailed": "La recherche d’adresse a échoué",
+      "addressStatus": {
+        "invalid": "Veuillez indiquer une rue et un numéro.",
+        "notFound": "{{address}} est introuvable à proximité du site.",
+        "noParcels": "Le cadastre n’a aucune parcelle correspondante pour {{address}}.",
+        "unavailable": "Le cadastre est momentanément injoignable. Réessayez plus tard."
+      }
     },
     "buildings": {
       "loading": "Chargement des contours de bâtiments …",

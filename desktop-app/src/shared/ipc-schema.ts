@@ -32,6 +32,7 @@ import { BoundaryOpinionSchema, SiteCheckResultSchema } from "./site-check";
 import { DecisionEngineSchema, DecisionRunSchema } from "./site-questions";
 import { isLocalDecisionModel } from "./decision-engines";
 import { EvidenceMemoSchema } from "./evidence-memo";
+import { AddressParcelsSchema, ParcelsAroundSchema } from "./parcel-picker";
 import {
   QuestionnaireAnswerSchema,
   REPLY_MAX_CHARS,
@@ -371,6 +372,18 @@ export const ipcRequest = {
     // session parameters through.
     parameters: RiskParametersSchema.optional(),
   }),
+  "parcels:around": z.object({
+    lat: LatitudeSchema,
+    lon: LongitudeSchema,
+  }),
+  "parcels:forAddress": z.object({
+    /** As typed, e.g. "Kirchstraße 4"; the site's town completes it. */
+    address: z.string().trim().min(3).max(200),
+    lat: LatitudeSchema,
+    lon: LongitudeSchema,
+    /** The site's own address, for its postcode and town. */
+    siteAddress: z.string().max(500).optional(),
+  }),
   "osm:details": z.object({
     lat: LatitudeSchema,
     lon: LongitudeSchema,
@@ -673,6 +686,8 @@ export const ipcResponse = {
     onlineUnavailable: z.boolean(),
   }),
   "boundary:detect": BoundaryResultSchema,
+  "parcels:around": ParcelsAroundSchema,
+  "parcels:forAddress": AddressParcelsSchema,
   "osm:details": OsmDetailsSchema,
   "hail:history": HailHistorySchema,
   "hail:radar": RadarHailResultSchema,

@@ -93,6 +93,10 @@ import { rememberExport, showExportInFolder } from "../services/exported-files";
 import { getHailZoneOverlay } from "../services/hail-zone-overlay/overlay.service";
 import { buildingOverlayAt } from "../services/detection/roof-mask.service";
 import { getOsmDetails } from "../services/osmDetails.service";
+import {
+  parcelsAround,
+  parcelsForAddress,
+} from "../services/parcel-picker.service";
 import { getHailHistory } from "../services/hail-history/hail-history.service";
 import { radarHailAt } from "../services/hail-history/radar-hail.service";
 import {
@@ -233,6 +237,14 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   );
   handle(IPC.detectBoundary, ({ lat, lon, name, address, parameters }) =>
     detectBoundary(lat, lon, name, address, parameters),
+  );
+  handle(IPC.parcelsAround, ({ lat, lon }) => parcelsAround(lat, lon));
+  handle(IPC.parcelsForAddress, ({ address, lat, lon, siteAddress }) =>
+    parcelsForAddress(address, {
+      lat,
+      lon,
+      ...(siteAddress ? { address: siteAddress } : {}),
+    }),
   );
   handle(IPC.osmDetails, ({ lat, lon, name, address }) =>
     getOsmDetails(lat, lon, name, address),

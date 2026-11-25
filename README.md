@@ -36,7 +36,9 @@ vehicles on aerial imagery and scores the hail exposure.
   them.
 - Lot boundaries come from cadastral parcels (ALKIS), the outline of the
   detected vehicles, OpenStreetMap or a fallback shape. Each boundary has a
-  confidence and review reasons and can be corrected by hand.
+  confidence and review reasons and can be corrected by hand: tap parcels
+  in or out, add a further address of the site, or drag the corner points
+  ([docs/boundary-editing.md](docs/boundary-editing.md)).
 - Vehicles are counted with a YOLO model on aerial tiles.
 - The hail score is based on the app's own postcode hail zones, a licensed
   provider or an Open-Meteo CAPE proxy. The app also estimates the expected annual loss and

@@ -1,13 +1,13 @@
 import { memo, useEffect, useMemo } from "react";
 import { Polygon, useMap } from "./leaflet-react";
 import type { Layer, LeafletEventHandlerFnMap } from "leaflet";
-import area from "@turf/area";
 import type {
   AnalyzedDealership,
   BoundaryGeometry,
   BoundaryResult,
   BoundarySource,
 } from "@shared/types";
+import { manualBoundary } from "@shared/parcel-picker";
 import { useAppStore } from "@renderer/store/appStore";
 
 /** Color per boundary source. */
@@ -129,7 +129,7 @@ const BoundaryPolygon = memo(function BoundaryPolygon({
           const layer = e.layer ?? e.target;
           if (!layer) return;
           const updated = readGeometry(layer as EditableLayer);
-          if (updated) void onEdit(id, rebuildBoundary(boundary, updated));
+          if (updated) void onEdit(id, manualBoundary(boundary, updated));
         },
       }) as LeafletEventHandlerFnMap,
     [id, boundary, onEdit],
@@ -210,42 +210,6 @@ function readGeometry(layer: EditableLayer): BoundaryGeometry | null {
   return parts.every((part): part is [number, number][][] => part !== null)
     ? { type: "MultiPolygon", coordinates: parts }
     : null;
-}
-
-/** Builds a new BoundaryResult with source='manual' + updated area. */
-function rebuildBoundary(
-  prev: BoundaryResult,
-  polygon: BoundaryGeometry,
-): BoundaryResult {
-  let areaSqm = prev.areaSqm;
-  try {
-    areaSqm = area(polygon as never);
-  } catch {
-    // Area stays unchanged on error
-  }
-  return {
-    ...prev,
-    source: "manual",
-    role: "operationalLot",
-    provider: "manual",
-    // The outline is the user's now: the label ("parcel at the point + 4
-    // neighbouring parcels") and the evidence of the automatic result
-    // described another shape with a confidence of its own.
-    label: undefined,
-    evidence: undefined,
-    polygon,
-    areaSqm,
-    confidence: 1,
-    reviewRequired: false,
-    quality: {
-      geometryValid: true,
-      pointRelation: "unknown",
-      sourceAgreement: 1,
-      areaPlausibility: 1,
-      boundaryFit: 1,
-      reasons: [],
-    },
-  };
 }
 
 export { sourceColor, sourceDashArray };

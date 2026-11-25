@@ -63,7 +63,6 @@ import { MarkerContextMenu, type ContextMenuState } from "./MarkerContextMenu";
 import {
   AnalysisErrorNotice,
   AnalysisProgressNotice,
-  BoundaryEditingNotice,
   BoundaryEditNotices,
   BoundaryReviewHint,
   DetectionModelHint,
@@ -73,6 +72,9 @@ import {
   ResumeAnalysisNotice,
 } from "./MapNotices";
 import { useDetectionEditing } from "./useDetectionEditing";
+import { BoundaryEditingNotice } from "./BoundaryEditTools";
+import { ParcelPickerLayer } from "./ParcelPickerLayer";
+import { useParcelPickerStore } from "./parcelPickerStore";
 import { useMapExport } from "./useMapExport";
 import { useMapImagery } from "./useMapImagery";
 
@@ -126,6 +128,8 @@ export function MapPage(): React.JSX.Element {
   const basemap = useMapStore((s) => s.basemap);
   const editing = useMapStore((s) => s.editing);
   const setEditing = useMapStore((s) => s.setEditing);
+  // Parcels and address are picked by tapping; only the points tool drags.
+  const boundaryTool = useParcelPickerStore((s) => s.tool);
   const setLayers = useMapStore((s) => s.setLayers);
   const detectionEditing = useMapStore((s) => s.detectionEditing);
   // A storm being drawn takes the map clicks; overlays then let them through.
@@ -536,7 +540,17 @@ export function MapPage(): React.JSX.Element {
           />
         )}
         {layers.boundaries && (
-          <BoundaryLayer dealerships={visibleDealerships} editable={editing} />
+          <BoundaryLayer
+            dealerships={visibleDealerships}
+            editable={editing && boundaryTool === "points"}
+          />
+        )}
+        {layers.boundaries && (
+          <ParcelPickerLayer
+            site={selectedDealership ?? null}
+            active={editing && boundaryTool !== "points"}
+            overImagery={basemap === "satellite"}
+          />
         )}
         {layers.detections && (
           <DetectionOverlay
@@ -601,7 +615,13 @@ export function MapPage(): React.JSX.Element {
         {resumeNotice}
 
         <PausedReviewNotice />
-        <BoundaryEditingNotice />
+        <BoundaryEditingNotice
+          site={selectedDealership ?? null}
+          onFrame={(geometry) => {
+            const bounds = geometryBounds(geometry);
+            if (bounds) setFitRequest({ bounds });
+          }}
+        />
 
         {passiveHints[hintPosition]}
         {passiveHints.length > 1 && (

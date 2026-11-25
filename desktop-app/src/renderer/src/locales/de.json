@@ -985,7 +985,8 @@
         "osmDealerArea": "OSM-Händlerfläche",
         "synthetic": "Geschätzte Grenze (Kreis)",
         "parcelPlusVehicles_one": "Flurstück am Punkt + {{count}} Nachbarflurstück",
-        "parcelPlusVehicles_other": "Flurstück am Punkt + {{count}} Nachbarflurstücke"
+        "parcelPlusVehicles_other": "Flurstück am Punkt + {{count}} Nachbarflurstücke",
+        "manualParcels": "Flurstücke von Hand gewählt"
       },
       "boundaryAdopted": "„{{label}}“ übernommen; die Fahrzeuge wurden neu gezählt",
       "boundaryRestore": "Ursprüngliche Grenze",
@@ -1621,6 +1622,41 @@
       "reanalyzeFailed": "„{{name}}“ konnte nicht neu analysiert werden",
       "boundaryConfirmed": "Grenze von „{{name}}“ bestätigt",
       "clusterMaxZone": "höchste Hagelzone {{zone}}"
+    },
+    "boundaryTools": {
+      "toolLabel": "Bearbeitungswerkzeug",
+      "parcels": "Flurstücke",
+      "address": "Adresse",
+      "points": "Punkte",
+      "selectSite": "Wähle einen Standort aus, um seine Flurstücke anzutippen oder eine Adresse hinzuzufügen.",
+      "parcelsLoading": "Flurstücke werden geladen …",
+      "parcelsHint": "Tippe ein Flurstück an: Es kommt zur Grenze dazu oder wird herausgenommen. Strg+Z (auf dem Mac ⌘Z) macht den letzten Schritt rückgängig.",
+      "parcelsPartial": "Das Kataster hat hier nicht alle Flurstücke geliefert; ein Tipp weiter außen lädt sie nach.",
+      "parcelsTraced": "In Bayern sind die Flurstücke aus der Flurkarte nachgezeichnet, auf etwa einen halben Meter genau.",
+      "parcelsUnavailable": "Die Flurstücke konnten nicht geladen werden. Ziehe stattdessen die Eckpunkte.",
+      "parcelsEmpty": "Hier liefert das Kataster keine Flurstücke. Ziehe stattdessen die Eckpunkte.",
+      "noParcelHere": "An dieser Stelle gibt es kein Flurstück.",
+      "lastParcel": "Das letzte Flurstück bleibt: Eine Grenze braucht mindestens eine Fläche.",
+      "streetParcelAdded": "Straßenflurstück hinzugefügt. Prüfe, ob es wirklich zum Gelände gehört.",
+      "addressHint": "Gib eine weitere Adresse des Standorts ein, zum Beispiel „Kirchstraße 4“. Postleitzahl und Ort kommen vom Standort.",
+      "addressLabel": "Weitere Adresse",
+      "addressPlaceholder": "Straße und Hausnummer",
+      "addressSearch": "Suchen",
+      "addressFound_one": "{{address}}: 1 Flurstück · {{area}} m²",
+      "addressFound_other": "{{address}}: {{count}} Flurstücke · {{area}} m²",
+      "addressByPoint": "(Flurstück am Adresspunkt; das Kataster nennt hier keine Adressen.)",
+      "addressAlreadyInside": "Die Flurstücke von {{address}} liegen schon in der Grenze.",
+      "addressAdd": "Hinzufügen",
+      "addressDiscard": "Verwerfen",
+      "addressAdded_one": "{{address}} hinzugefügt (1 Flurstück).",
+      "addressAdded_other": "{{address}} hinzugefügt ({{count}} Flurstücke).",
+      "addressFailed": "Adresssuche fehlgeschlagen",
+      "addressStatus": {
+        "invalid": "Bitte Straße und Hausnummer angeben.",
+        "notFound": "{{address}} wurde in der Nähe des Standorts nicht gefunden.",
+        "noParcels": "Für {{address}} hat das Kataster kein passendes Flurstück.",
+        "unavailable": "Das Kataster ist gerade nicht erreichbar. Versuche es später noch einmal."
+      }
     },
     "buildings": {
       "loading": "Gebäudeumrisse werden geladen …",
