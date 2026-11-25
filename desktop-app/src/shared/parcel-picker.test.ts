@@ -9,7 +9,9 @@ import {
   MANUAL_PARCELS_PROVIDER,
   mergeParcels,
   parcelAtPoint,
+  parcelKey,
   removeParcel,
+  tapUndoesLastTap,
   toggleParcel,
   withoutSlivers,
   type PickerParcel,
@@ -143,6 +145,32 @@ describe("addParcels / removeParcel", () => {
       expect(cleaned.coordinates).toHaveLength(1);
   });
 
+  it("adds a narrow strip parcel tapped on its own", () => {
+    // Two steps long, 0.05 steps (about half a metre) wide, apart from the
+    // lot: it used to be dropped as a sliver, so the tap changed nothing.
+    const strip = parcel(0, 3, 2, 0.05);
+    const result = toggleParcel(lot, strip);
+    expect(result.action).toBe("added");
+    if (result.action !== "added") return;
+    expect(result.geometry.type).toBe("MultiPolygon");
+    expect(areaOf(result.geometry)).toBeCloseTo(areaOf(lot) + strip.areaSqm, 0);
+  });
+
+  it("takes a narrow strip parcel out of the middle as a hole", () => {
+    const block: Polygon = {
+      type: "Polygon",
+      coordinates: [rect(0, 0, 3, 3)],
+    };
+    const strip = parcel(1, 1.5, 1, 0.05);
+    const result = toggleParcel(block, strip);
+    expect(result.action).toBe("removed");
+    if (result.action !== "removed") return;
+    expect(areaOf(result.geometry)).toBeCloseTo(
+      areaOf(block) - strip.areaSqm,
+      0,
+    );
+  });
+
   it("drops the sliver a slightly shifted shared line leaves", () => {
     const shifted = parcel(0, 0, 2, 1);
     shifted.ring = shifted.ring.map(([lon, lat]) => [lon + 1e-9, lat]);
@@ -202,5 +230,43 @@ describe("manualBoundary", () => {
     expect(drawn.evidence).toBeUndefined();
     const picked = manualBoundary(drawn, lot, { origin: "cadastre" });
     expect(picked.provider).toBe("manual");
+  });
+});
+
+describe("tapUndoesLastTap", () => {
+  const neighbour = parcel(2, 0);
+  const added = toggleParcel(lot, neighbour);
+  if (added.action !== "added") throw new Error("not added");
+  const last = {
+    siteId: "a",
+    parcelKey: parcelKey(neighbour),
+    geometry: added.geometry,
+  };
+
+  it("steps back when the same parcel is tapped on the outline it made", () => {
+    expect(tapUndoesLastTap(last, "a", neighbour, added.geometry)).toBe(true);
+  });
+
+  it("toggles as usual once anything else changed", () => {
+    expect(tapUndoesLastTap(last, "b", neighbour, added.geometry)).toBe(false);
+    expect(tapUndoesLastTap(last, "a", parcel(3, 0), added.geometry)).toBe(
+      false,
+    );
+    // Another edit (a dragged corner, an undo) made a new outline.
+    expect(
+      tapUndoesLastTap(last, "a", neighbour, structuredClone(added.geometry)),
+    ).toBe(false);
+    expect(tapUndoesLastTap(null, "a", neighbour, added.geometry)).toBe(false);
+  });
+
+  it("is needed where the outline already covered part of the parcel", () => {
+    // A third of the parcel lies inside the lot: adding and then
+    // subtracting it would lose that third.
+    const overlapping = parcel(1, 0, 3, 1);
+    const once = toggleParcel(lot, overlapping);
+    if (once.action !== "added") throw new Error("not added");
+    const twice = toggleParcel(once.geometry, overlapping);
+    if (twice.action !== "removed") throw new Error("not removed");
+    expect(areaOf(twice.geometry)).toBeLessThan(areaOf(lot) * 0.9);
   });
 });

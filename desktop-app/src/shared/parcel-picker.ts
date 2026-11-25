@@ -138,26 +138,49 @@ function ringPerimeter(ring: Ring): number {
   return total;
 }
 
-/** Large and wide enough to be a real part or hole, not a sliver. */
-function substantial(ring: Ring | undefined): boolean {
+/**
+ * Large and wide enough to be a real part or hole, not a sliver. A narrow
+ * ring is still real when it is (mostly) one of the parcels just picked: a
+ * strip parcel half a metre wide, tapped on its own, is a part of the
+ * outline (or, taken out, a hole in it), not an artefact of the operation.
+ * Without this the tap reported "added" and changed nothing.
+ */
+function substantial(
+  ring: Ring | undefined,
+  picked: readonly Pick<PickerParcel, "ring">[],
+): boolean {
   if (!ring) return false;
   const sqm = ringArea(ring);
   if (sqm < SLIVER_SQM) return false;
   const perimeter = ringPerimeter(ring);
-  return perimeter <= 0 || (2 * sqm) / perimeter >= SLIVER_WIDTH_M;
+  if (perimeter <= 0 || (2 * sqm) / perimeter >= SLIVER_WIDTH_M) return true;
+  return picked.some((parcel) => {
+    const overlap = intersect(
+      featureCollection([polygon([ring]), parcelFeature(parcel)]),
+    );
+    return overlap != null && area(overlap) >= sqm * PICKED_SHARE;
+  });
 }
+
+/** Share of a narrow ring inside a picked parcel from which it is that parcel. */
+const PICKED_SHARE = 0.5;
 
 /**
  * The geometry without slivers, as a Polygon when one part is left, or
- * null when nothing is.
+ * null when nothing is. `picked` are the parcels of the operation that
+ * produced it: rings that are those parcels are kept however narrow.
  */
 export function withoutSlivers(
   geometry: GeoPolygon | GeoMultiPolygon | null | undefined,
+  picked: readonly Pick<PickerParcel, "ring">[] = [],
 ): BoundaryGeometry | null {
   if (!geometry) return null;
   const parts = polygonParts(geometry as BoundaryGeometry)
-    .filter((rings) => substantial(rings[0]))
-    .map((rings) => [rings[0], ...rings.slice(1).filter(substantial)]);
+    .filter((rings) => substantial(rings[0], picked))
+    .map((rings) => [
+      rings[0],
+      ...rings.slice(1).filter((hole) => substantial(hole, picked)),
+    ]);
   if (parts.length === 0) return null;
   return parts.length === 1
     ? { type: "Polygon", coordinates: parts[0] }
@@ -200,7 +223,7 @@ export function addParcels(
   const merged = union(
     featureCollection([toFeature(geometry), ...parcels.map(parcelFeature)]),
   );
-  return withoutSlivers(merged?.geometry) ?? geometry;
+  return withoutSlivers(merged?.geometry, parcels) ?? geometry;
 }
 
 /** The outline without the parcel, or null when nothing would be left. */
@@ -211,7 +234,33 @@ export function removeParcel(
   const rest = difference(
     featureCollection([toFeature(geometry), parcelFeature(parcel)]),
   );
-  return withoutSlivers(rest?.geometry);
+  return withoutSlivers(rest?.geometry, [parcel]);
+}
+
+/**
+ * True when a tap on `parcel` should step back the tap before it: the same
+ * parcel was the last one added or taken out at this site, and the outline
+ * is still the one that tap produced (same object, so nothing else changed
+ * it since). Toggling again is not the same: subtracting an added parcel
+ * also takes away the part of it the outline covered before, and adding a
+ * removed one back does not restore what the removal cut off with it.
+ */
+export function tapUndoesLastTap(
+  last: {
+    siteId: string;
+    parcelKey: string;
+    geometry: BoundaryGeometry;
+  } | null,
+  siteId: string,
+  parcel: Pick<PickerParcel, "ring">,
+  current: BoundaryGeometry,
+): boolean {
+  return (
+    last != null &&
+    last.siteId === siteId &&
+    last.geometry === current &&
+    last.parcelKey === parcelKey(parcel)
+  );
 }
 
 export type ParcelToggle =
@@ -238,15 +287,19 @@ export function toggleParcel(
   return { action: "added", geometry: addParcels(geometry, [parcel]) };
 }
 
+/** Identity of a parcel: its ring, to about a centimetre. */
+export function parcelKey(parcel: Pick<PickerParcel, "ring">): string {
+  return parcel.ring
+    .map(([lon, lat]) => `${lon.toFixed(7)},${lat.toFixed(7)}`)
+    .join(";");
+}
+
 /** Parcels of `incoming` not yet in `known` (same ring), appended to it. */
 export function mergeParcels<P extends Pick<PickerParcel, "ring">>(
   known: readonly P[],
   incoming: readonly P[],
 ): P[] {
-  const key = (parcel: P): string =>
-    parcel.ring
-      .map(([lon, lat]) => `${lon.toFixed(7)},${lat.toFixed(7)}`)
-      .join(";");
+  const key = parcelKey;
   const seen = new Set(known.map(key));
   const merged = [...known];
   for (const parcel of incoming) {

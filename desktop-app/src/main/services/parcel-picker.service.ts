@@ -187,6 +187,43 @@ async function locate(
 }
 
 /**
+ * Address points up to this far from the site are read from the parcels
+ * around the site (`PARCEL_SEARCH_RADIUS_M`), which the editor loaded
+ * already and the cache holds; the margin keeps the address's own parcels
+ * inside that box.
+ */
+export const SITE_PARCELS_REACH_M =
+  PARCEL_SEARCH_RADIUS_M - PARCEL_FALLBACK_RADIUS_M;
+
+/**
+ * The parcels around an address point: the site's parcels when the point
+ * lies on one of them, else a lookup around the point itself. A further
+ * address of a dealership lies on the same block, so the first answer is
+ * almost always there; asking the service again for a box around the point
+ * took a minute and more where it was slow, and came back empty where it
+ * was down, although the editor showed the parcels.
+ */
+async function parcelsAtAddress(
+  point: { lat: number; lon: number },
+  site: { lat: number; lon: number },
+  deps: AddressDeps,
+): Promise<Lookup> {
+  if (
+    haversineMeters(site.lat, site.lon, point.lat, point.lon) <=
+    SITE_PARCELS_REACH_M
+  ) {
+    const around = await lookupParcels(
+      site.lat,
+      site.lon,
+      PARCEL_SEARCH_RADIUS_M,
+      deps,
+    );
+    if (parcelAtPoint(around.parcels, [point.lon, point.lat])) return around;
+  }
+  return lookupParcels(point.lat, point.lon, PARCEL_FALLBACK_RADIUS_M, deps);
+}
+
+/**
  * The parcels of a further address of a site: every parcel whose cadastre
  * address carries the same street and house number, else (no addresses in
  * the cadastre, as in Bayern, Berlin and Bremen) the parcel at the address
@@ -206,12 +243,7 @@ export async function parcelsForAddress(
   const located = await locate(query, site, deps);
   if (!located) return { status: "notFound", query, parcels: [] };
   const point = { lat: located.lat, lon: located.lon };
-  const lookup = await lookupParcels(
-    point.lat,
-    point.lon,
-    PARCEL_FALLBACK_RADIUS_M,
-    deps,
-  );
+  const lookup = await parcelsAtAddress(point, site, deps);
   const base = {
     query,
     point,

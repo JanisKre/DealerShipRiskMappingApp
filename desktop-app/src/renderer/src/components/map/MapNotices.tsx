@@ -31,6 +31,7 @@ import { HintButton } from "@renderer/components/ui/hint-button";
 import { Progress } from "@renderer/components/ui/progress";
 import { unanalyzedInputs, useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
+import { boundaryEditFocus } from "@renderer/lib/boundaryUndo";
 import type { DetectionEditDraft } from "./DetectionOverlay";
 
 /**
@@ -110,10 +111,18 @@ export function DetectionReviewNotice({
   );
 }
 
-/** One prompt per edited boundary: save (and recount), undo, revert. */
-export function BoundaryEditNotices(): React.JSX.Element {
+/**
+ * The prompt for an edited boundary: save (and recount), undo, revert. One
+ * prompt only, for the selected location or else the latest edit
+ * (`boundaryEditFocus`); further unsaved edits are counted in it, with a
+ * button that selects the next, so editing several sites does not stack a
+ * prompt per site over the map.
+ */
+export function BoundaryEditNotices(): React.JSX.Element | null {
   const { t } = useTranslation();
   const dealerships = useAppStore((s) => s.dealerships);
+  const selectedId = useAppStore((s) => s.selectedId);
+  const select = useAppStore((s) => s.select);
   const boundaryEditIds = useAppStore((s) => s.boundaryEditIds);
   const boundaryHistory = useAppStore((s) => s.boundaryHistory);
   const detectionUpdateIds = useAppStore((s) => s.detectionUpdateIds);
@@ -121,73 +130,81 @@ export function BoundaryEditNotices(): React.JSX.Element {
   const saveBoundaryEdit = useAppStore((s) => s.saveBoundaryEdit);
   const undoBoundaryEdit = useAppStore((s) => s.undoBoundaryEdit);
   const revertBoundaryToDefault = useAppStore((s) => s.revertBoundaryToDefault);
+  const present = boundaryEditIds.filter((id) =>
+    dealerships.some((d) => d.id === id),
+  );
+  const focus = boundaryEditFocus(selectedId, present);
+  if (!focus) return null;
+  const { id, others, next } = focus;
+  const dealership = dealerships.find((d) => d.id === id)!;
+  const hasHistory = (boundaryHistory[id]?.length ?? 0) > 0;
+  const hasDefault = dealership.boundaryBeforeManualEdit != null;
+  const busy = detectionUpdateIds.includes(id);
   return (
-    <>
-      {boundaryEditIds.map((id) => {
-        const dealership = dealerships.find((d) => d.id === id);
-        if (!dealership) return null;
-        const hasHistory = (boundaryHistory[id]?.length ?? 0) > 0;
-        const hasDefault = dealership.boundaryBeforeManualEdit != null;
-        const busy = detectionUpdateIds.includes(id);
-        return (
-          <Alert
-            key={`edit-${id}`}
-            floating
-            variant="info"
-            icon={Save}
-            className={MAP_NOTICE}
+    <Alert floating variant="info" icon={Save} className={MAP_NOTICE}>
+      <AlertTitle className="line-clamp-2 break-words">
+        {t("map.page.boundaryEditedPrompt", {
+          name: dealership.name,
+        })}
+      </AlertTitle>
+      <AlertActions>
+        <Button
+          type="button"
+          size="xs"
+          onClick={() => void saveBoundaryEdit(id)}
+          disabled={busy}
+        >
+          {busy ? (
+            <Loader2 className="size-3 animate-spin" />
+          ) : (
+            <Save className="size-3" />
+          )}
+          {t("map.page.saveBoundaryEdit")}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => void undoBoundaryEdit(id)}
+          disabled={!hasHistory || busy}
+          title={t("map.page.undoBoundaryEditShortcut")}
+          aria-keyshortcuts="Control+Z Meta+Z"
+        >
+          <Undo2 className="size-3" />
+          {t("map.page.undoBoundaryEdit")}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => void revertBoundaryToDefault(id)}
+          disabled={!hasDefault || busy}
+        >
+          <RotateCcw className="size-3" />
+          {t("map.page.revertBoundaryDefault")}
+        </Button>
+      </AlertActions>
+      {detectionUpdateErrors[id] && (
+        <p role="alert" className="text-xs text-destructive">
+          {detectionUpdateErrors[id]}
+        </p>
+      )}
+      {next && (
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>{t("map.page.boundaryEditsMore", { count: others })}</span>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            className="shrink-0"
+            onClick={() => select(next)}
           >
-            <AlertTitle className="line-clamp-2 break-words">
-              {t("map.page.boundaryEditedPrompt", {
-                name: dealership.name,
-              })}
-            </AlertTitle>
-            <AlertActions>
-              <Button
-                type="button"
-                size="xs"
-                onClick={() => void saveBoundaryEdit(id)}
-                disabled={busy}
-              >
-                {busy ? (
-                  <Loader2 className="size-3 animate-spin" />
-                ) : (
-                  <Save className="size-3" />
-                )}
-                {t("map.page.saveBoundaryEdit")}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={() => void undoBoundaryEdit(id)}
-                disabled={!hasHistory || busy}
-                title={t("map.page.undoBoundaryEditShortcut")}
-                aria-keyshortcuts="Control+Z Meta+Z"
-              >
-                <Undo2 className="size-3" />
-                {t("map.page.undoBoundaryEdit")}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() => void revertBoundaryToDefault(id)}
-                disabled={!hasDefault || busy}
-              >
-                <RotateCcw className="size-3" />
-                {t("map.page.revertBoundaryDefault")}
-              </Button>
-            </AlertActions>
-            {detectionUpdateErrors[id] && (
-              <p role="alert" className="text-xs text-destructive">
-                {detectionUpdateErrors[id]}
-              </p>
-            )}
-          </Alert>
-        );
-      })}
-    </>
+            {t("map.page.boundaryEditsNext")}
+            <ArrowRight className="size-3" />
+          </Button>
+        </div>
+      )}
+    </Alert>
   );
 }
 

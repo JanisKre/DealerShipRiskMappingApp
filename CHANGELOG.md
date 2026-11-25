@@ -65,6 +65,24 @@ the project follows [Semantic Versioning](https://semver.org/).
   because of intended minimatch overrides, which stopped the macOS build of
   v0.7.0 before upload.
 
+### Fixed
+
+- **Boundary editing: parcels and further addresses.** A tap on a narrow
+  strip parcel (under 1 m wide on average) reported "added" and changed
+  nothing, and such a parcel could not be taken out of an outline either:
+  the sliver filter dropped it. A second tap on the parcel just added or
+  taken out now steps back exactly, also where the outline covered part of
+  it before. The parcel under the pointer shows green or red for what a tap
+  would do, and taps only act with the Parcels tool, no longer with Address.
+- **Address lookup no longer waits on the state's service.** A further
+  address is read from the parcels the editor already shows; a new lookup
+  around the address took up to 106 s (Petershagen, NRW) or came back empty
+  while Niedersachsen's service was down (Stolzenau).
+- **One save prompt instead of one per edited location.** Unsaved boundary
+  edits share one prompt with "Show next"; the prompts no longer pile up
+  over the map. A framed lot stays clear of the notices and the open layer
+  panel, and the layer panel no longer hides the editing notice's "Done".
+
 ## [0.7.0] – 2026-11-23
 
 ### Added

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { BoundaryGeometry } from "@shared/types";
 import {
   mergeParcels,
   type AddressParcels,
@@ -15,6 +16,12 @@ import {
  */
 export type BoundaryTool = "points" | "parcels" | "address";
 
+export interface LastTap {
+  siteId: string;
+  parcelKey: string;
+  geometry: BoundaryGeometry;
+}
+
 export type ParcelLoadStatus =
   "idle" | "loading" | "success" | "partial" | "empty" | "unavailable";
 
@@ -26,6 +33,13 @@ interface ParcelPickerState {
   status: ParcelLoadStatus;
   origin?: PickerParcelOrigin;
   parcels: PickerParcel[];
+  /**
+   * The parcel the last tap added or took out, with the outline that tap
+   * produced: a second tap on it while the outline is still that one steps
+   * back exactly (`tapUndoesLastTap`).
+   */
+  lastTap: LastTap | null;
+  setLastTap: (lastTap: LastTap | null) => void;
   /** An address lookup waiting to be added or discarded. */
   preview: { siteId: string; result: AddressParcels } | null;
   /** Loads the parcels around a site, once per site. */
@@ -43,6 +57,7 @@ const INITIAL = {
   origin: undefined,
   parcels: [] as PickerParcel[],
   preview: null,
+  lastTap: null as LastTap | null,
 };
 
 export const useParcelPickerStore = create<ParcelPickerState>((set, get) => ({
@@ -82,5 +97,6 @@ export const useParcelPickerStore = create<ParcelPickerState>((set, get) => ({
   addKnown: (parcels) =>
     set((s) => ({ parcels: mergeParcels(s.parcels, parcels) })),
   setPreview: (preview) => set({ preview }),
+  setLastTap: (lastTap) => set({ lastTap }),
   reset: () => set(INITIAL),
 }));

@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LeafletMouseEvent } from "leaflet";
 import { useTranslation } from "react-i18next";
 import type { AnalyzedDealership } from "@shared/types";
 import {
+  coveredShare,
   manualBoundary,
+  PARCEL_INSIDE_SHARE,
   parcelAtPoint,
+  parcelKey,
+  tapUndoesLastTap,
   toggleParcel,
   type PickerParcel,
 } from "@shared/parcel-picker";
@@ -24,6 +28,19 @@ const PARCEL_STYLE = {
 };
 /** Over streets and terrain the yellow vanishes on light colours. */
 const PARCEL_STYLE_MAP = { ...PARCEL_STYLE, color: "#e11d48" };
+/** The parcel under the pointer: green when a tap adds it, red when it takes it out. */
+const HOVER_ADD_STYLE = {
+  color: "#16a34a",
+  weight: 2.5,
+  opacity: 1,
+  fillColor: "#22c55e",
+  fillOpacity: 0.3,
+};
+const HOVER_REMOVE_STYLE = {
+  ...HOVER_ADD_STYLE,
+  color: "#dc2626",
+  fillColor: "#ef4444",
+};
 /** Parcels of a looked-up address, before they are added. */
 const PREVIEW_STYLE = {
   color: "#16a34a",
@@ -41,19 +58,24 @@ function toLatLngs(parcels: readonly PickerParcel[]): [number, number][][][] {
 
 /**
  * The parcels around the selected site while its boundary is edited with
- * the parcel or address tool. A tap on the map adds the parcel under it to
- * the site's outline or takes it out (`toggleParcel`); a tap beyond the
- * loaded parcels loads the ones around that point first. The lines are not
- * interactive themselves: the tap is read off the map, so it also works
- * through the outline drawn above.
+ * the parcel or address tool. With the parcel tool (`tappable`) a tap on
+ * the map adds the parcel under it to the site's outline or takes it out
+ * (`toggleParcel`), and the parcel under the pointer is highlighted in the
+ * colour of what a tap would do; a tap beyond the loaded parcels loads the
+ * ones around that point first. The lines are not interactive themselves:
+ * the tap is read off the map, so it also works through the outline drawn
+ * above. With the address tool the map only shows the parcels and the
+ * preview; a click there changes nothing.
  */
 export function ParcelPickerLayer({
   site,
   active,
+  tappable,
   overImagery,
 }: Readonly<{
   site: AnalyzedDealership | null;
   active: boolean;
+  tappable: boolean;
   overImagery: boolean;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
@@ -70,12 +92,39 @@ export function ParcelPickerLayer({
   }, [active, siteId, lat, lon, loadSite]);
 
   const map = useMap();
+  const taps = active && tappable && siteId != null;
   // One tap at a time: a tap beyond the loaded parcels waits for the lookup.
   const busy = useRef(false);
+  // The parcel under the pointer, read once per frame.
+  const [hovered, setHovered] = useState<PickerParcel | null>(null);
+  const pointer = useRef<{ frame: number; at: [number, number] | null }>({
+    frame: 0,
+    at: null,
+  });
   const handlers = useMemo(
     () => ({
+      mousemove: (event: LeafletMouseEvent) => {
+        if (!taps) return;
+        const target = event.originalEvent?.target;
+        pointer.current.at = onGround(target, map.getContainer())
+          ? [event.latlng.lng, event.latlng.lat]
+          : null;
+        if (pointer.current.frame) return;
+        pointer.current.frame = requestAnimationFrame(() => {
+          pointer.current.frame = 0;
+          const at = pointer.current.at;
+          const under = at
+            ? parcelAtPoint(useParcelPickerStore.getState().parcels, at)
+            : null;
+          setHovered((current) => (current === under ? current : under));
+        });
+      },
+      mouseout: () => {
+        pointer.current.at = null;
+        setHovered(null);
+      },
       click: (event: LeafletMouseEvent) => {
-        if (!active || siteId == null || busy.current) return;
+        if (!taps || siteId == null || busy.current) return;
         // A storm being drawn takes the map clicks.
         if (useHailReplayStore.getState().mapMode) return;
         // Only a tap on the ground: not one on a control or a notice that
@@ -89,22 +138,40 @@ export function ParcelPickerLayer({
         );
       },
     }),
-    [active, siteId, t, map],
+    [taps, siteId, t, map],
   );
   useMapEvents(handlers);
   // The pointer says that a tap does something here.
   useEffect(() => {
-    if (!active || siteId == null) return undefined;
+    if (!taps) return undefined;
     const container = map.getContainer();
     container.style.cursor = "pointer";
     // A double click would toggle the parcel twice before zooming.
     const doubleClickZoom = map.doubleClickZoom.enabled();
     map.doubleClickZoom.disable();
+    const state = pointer.current;
     return () => {
       container.style.cursor = "";
       if (doubleClickZoom) map.doubleClickZoom.enable();
+      cancelAnimationFrame(state.frame);
+      state.frame = 0;
+      setHovered(null);
     };
-  }, [active, siteId, map]);
+  }, [taps, map]);
+
+  // What a tap on the hovered parcel would do, against the outline as it is.
+  const outline = site?.boundary?.polygon;
+  const hoverRemoves = useMemo(
+    () =>
+      hovered != null &&
+      outline != null &&
+      coveredShare(hovered, outline) >= PARCEL_INSIDE_SHARE,
+    [hovered, outline],
+  );
+  const hoveredPositions = useMemo(
+    () => (hovered ? toLatLngs([hovered]) : []),
+    [hovered],
+  );
 
   const positions = useMemo(() => toLatLngs(parcels), [parcels]);
   const previewPositions = useMemo(
@@ -121,6 +188,13 @@ export function ParcelPickerLayer({
         <Polygon
           positions={positions as never}
           pathOptions={overImagery ? PARCEL_STYLE : PARCEL_STYLE_MAP}
+          interactive={false}
+        />
+      )}
+      {taps && hoveredPositions.length > 0 && (
+        <Polygon
+          positions={hoveredPositions as never}
+          pathOptions={hoverRemoves ? HOVER_REMOVE_STYLE : HOVER_ADD_STYLE}
           interactive={false}
         />
       )}
@@ -172,6 +246,13 @@ async function tapParcel(
   const app = useAppStore.getState();
   const site = app.dealerships.find((d) => d.id === siteId);
   if (!site?.boundary) return;
+  const store = useParcelPickerStore.getState();
+  // A second tap on the parcel just added or taken out steps back exactly.
+  if (tapUndoesLastTap(store.lastTap, siteId, parcel, site.boundary.polygon)) {
+    store.setLastTap(null);
+    void app.undoBoundaryEdit(siteId);
+    return;
+  }
   const result = toggleParcel(site.boundary.polygon, parcel);
   if (result.action === "lastParcel") {
     notify.info(t("map.boundaryTools.lastParcel"));
@@ -180,12 +261,17 @@ async function tapParcel(
   if (result.action === "added" && parcel.street) {
     notify.warning(t("map.boundaryTools.streetParcelAdded"));
   }
+  store.setLastTap({
+    siteId,
+    parcelKey: parcelKey(parcel),
+    geometry: result.geometry,
+  });
   // Not awaited: the outline is in place at once, only the risk rescoring
   // that follows takes a moment, and the next tap need not wait for it.
   void app.updateBoundaryAndRescore(
     siteId,
     manualBoundary(site.boundary, result.geometry, {
-      origin: useParcelPickerStore.getState().origin,
+      origin: store.origin,
     }),
   );
 }

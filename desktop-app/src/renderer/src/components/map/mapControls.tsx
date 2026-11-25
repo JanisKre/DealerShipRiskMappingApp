@@ -70,14 +70,32 @@ export function GeomanLanguage(): null {
 /** Fits the map to the requested bounds whenever a new request comes in. */
 export function FitBounds({
   request,
-}: Readonly<{ request: FitRequest | null }>): null {
+  overlays,
+}: Readonly<{
+  request: FitRequest | null;
+  /**
+   * What covers the map at the moment of the fit: the height of the notice
+   * stack at the top and the width of the open panel at the right. The
+   * editing notice alone is taller than a fixed margin, and it hid the
+   * upper part of the lot being edited.
+   */
+  overlays?: () => { top: number; right: number };
+}>): null {
   const map = useMap();
+  const readOverlays = useEffectEvent(() => overlays?.());
   useEffect(() => {
     if (!request) return;
-    // Extra room at the top, where the notices stack over the map.
+    const covered = readOverlays();
+    const size = map.getSize();
+    // Keep at least a third of the map for the lot, however much covers it.
+    const top = Math.min(Math.max(160, (covered?.top ?? 0) + 24), size.y * 0.6);
+    const right = Math.min(
+      Math.max(48, (covered?.right ?? 0) + 24),
+      size.x * 0.6,
+    );
     map.fitBounds(request.bounds, {
-      paddingTopLeft: [48, 160],
-      paddingBottomRight: [48, 48],
+      paddingTopLeft: [48, top],
+      paddingBottomRight: [right, 48],
       maxZoom: 19,
     });
   }, [map, request]);

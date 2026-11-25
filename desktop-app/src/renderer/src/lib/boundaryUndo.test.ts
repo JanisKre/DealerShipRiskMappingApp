@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BoundaryResult } from "@shared/types";
-import { isUndoShortcut, undoShortcutTarget } from "./boundaryUndo";
+import {
+  boundaryEditFocus,
+  isUndoShortcut,
+  undoShortcutTarget,
+} from "./boundaryUndo";
 
 const step = { source: "manual", areaSqm: 1, confidence: 1 } as BoundaryResult;
 
@@ -21,6 +25,45 @@ describe("undoShortcutTarget", () => {
   it("does nothing without an undo step", () => {
     expect(undoShortcutTarget("a", ["a"], { a: [] })).toBeNull();
     expect(undoShortcutTarget(null, [], {})).toBeNull();
+  });
+});
+
+describe("boundaryEditFocus", () => {
+  it("prompts for the selected location when it has an unsaved edit", () => {
+    expect(boundaryEditFocus("b", ["a", "b", "c"])).toEqual({
+      id: "b",
+      others: 2,
+      next: "c",
+    });
+  });
+
+  it("falls back to the most recent edit and counts the rest", () => {
+    expect(boundaryEditFocus("x", ["a", "b", "c"])).toEqual({
+      id: "c",
+      others: 2,
+      next: "a",
+    });
+    expect(boundaryEditFocus(null, ["a"])).toEqual({
+      id: "a",
+      others: 0,
+      next: null,
+    });
+  });
+
+  it("steps through every unsaved edit, not back and forth", () => {
+    const ids = ["a", "b", "c"];
+    const seen: string[] = [];
+    let selected: string | null = null;
+    for (let i = 0; i < 3; i++) {
+      const focus = boundaryEditFocus(selected, ids)!;
+      seen.push(focus.id);
+      selected = focus.next;
+    }
+    expect(new Set(seen)).toEqual(new Set(ids));
+  });
+
+  it("prompts for nothing without an unsaved edit", () => {
+    expect(boundaryEditFocus("a", [])).toBeNull();
   });
 });
 

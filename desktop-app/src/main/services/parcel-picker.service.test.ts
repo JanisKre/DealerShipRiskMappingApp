@@ -201,6 +201,41 @@ describe("parcelsForAddress", () => {
     );
   });
 
+  it("reads the parcels the editor loaded around the site", async () => {
+    const d = deps();
+    await parcelsForAddress("Kirchstraße 4", site, d);
+    // Not a new box around the address point: that took a minute and more
+    // where the state's service was slow.
+    expect(d.fetchParcels).toHaveBeenCalledTimes(1);
+    expect(d.fetchParcels).toHaveBeenCalledWith(site.lat, site.lon, 250);
+  });
+
+  it("looks around the address point when the site's parcels miss it", async () => {
+    const fetchParcels = vi.fn(async (_lat: number, lon: number) =>
+      lon === site.lon
+        ? lookup([plot(0, 0, { address: "Kirchstraße 3" })])
+        : lookup([plot(1, 0, { address: "Kirchstraße 4" })]),
+    );
+    const d = deps({ fetchParcels });
+    const result = await parcelsForAddress("Kirchstraße 4", site, d);
+    expect(result.status).toBe("found");
+    expect(fetchParcels).toHaveBeenLastCalledWith(50.0002, 8.0007, 100);
+  });
+
+  it("looks around an address point farther from the site directly", async () => {
+    // About 500 m east: beyond the site's parcels.
+    const d = deps({
+      houseCoordinate: vi.fn(async () => ({
+        lat: 50.0002,
+        lon: 8.0072,
+        state: "NRW",
+      })),
+    });
+    await parcelsForAddress("Kirchstraße 4", site, d);
+    expect(d.fetchParcels).toHaveBeenCalledTimes(1);
+    expect(d.fetchParcels).toHaveBeenCalledWith(50.0002, 8.0072, 100);
+  });
+
   it("says when the cadastre is unreachable", async () => {
     const d = deps({
       fetchParcels: vi.fn(async () => lookup([], "transientFailure")),

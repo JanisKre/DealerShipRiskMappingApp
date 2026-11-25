@@ -18,9 +18,37 @@ tools can be mixed in any
 order: a tap always unites the parcel with, or subtracts it from, the outline
 as it is, including an outline whose corners were dragged.
 
+With Parcels, the parcel under the pointer is filled green when a tap would
+add it and red when a tap would take it out, so the thin parcel lines need
+not be traced by eye. Only the Parcels tool reacts to taps: with Address
+the map shows the parcels and the preview, and a click there changes
+nothing.
+
+A second tap on the parcel just added or taken out steps back exactly
+(`tapUndoesLastTap`), as long as nothing else changed the outline in
+between: it restores the outline before the first tap instead of toggling
+again. Toggling again is not the same where the outline already covered
+part of the parcel: subtracting the whole parcel would take that part with
+it.
+
 Every step goes through `updateBoundaryAndRescore` like a dragged corner:
 it is one entry in the undo history (Ctrl+Z / ⌘Z), the risk is rescored at
 once, and the vehicles are recounted when the edit is saved.
+
+## Saving
+
+An edited outline is saved with "Save & update car detection" in one
+prompt below the editing notice. The prompt is for the selected location
+when it has an unsaved edit, otherwise for the latest one
+(`boundaryEditFocus`). Further unsaved edits are counted in it, and "Show
+next" selects them in turn; earlier, every edited location kept a prompt of
+its own, and after a few sites they covered the map.
+
+When the map frames the lot (editing starts, another location is selected,
+an address preview), it keeps the lot clear of what covers the map: the
+notice stack at the top, measured at that moment, and the layer panel when
+it is open. The notices keep left of the open layer panel, which used to
+hide the editing notice's "Done".
 
 ## Where the parcels come from
 
@@ -47,7 +75,14 @@ the main process (`ipc-schema.ts`).
    A geocoder hit whose label lacks the house number is rejected too: for
    a number it does not know, the geocoder answers with the street, on the
    carriageway, and the user should read "not found", not "no parcel".
-3. The parcels within 100 m of that point are read. The parcels whose
+3. The parcels around the address point are read: the ones around the
+   location (`PARCEL_SEARCH_RADIUS_M`, 250 m, the set the editor shows and
+   the cache holds) when the point lies within 150 m of the location and on
+   one of them (`SITE_PARCELS_REACH_M`), else the parcels within 100 m of
+   the point. Asking the state's service for a new box around every
+   address took a minute and more where it was slow (Niedersachsen, NRW,
+   November 2026) and came back empty where it was down, although the
+   editor showed the parcels. The parcels whose
    cadastre address has the same street and house number are taken
    (`sharesAddress`, the matching the cascade uses). Where the cadastre
    publishes no addresses (Bayern, Berlin, Bremen), the parcel at the point
@@ -75,7 +110,10 @@ it that way.
   differently, and in Bayern the traced parcels leave the width of the drawn
   line between neighbours. Parts and holes under 1 m², or narrower than
   1 m on average, left by a union or a difference are dropped, so no seam
-  stays along the old line.
+  stays along the old line. A narrow part or hole that is (mostly) the
+  parcel just picked is kept: a strip parcel half a metre wide, tapped on
+  its own, used to be dropped as a sliver, so the tap reported "added" and
+  changed nothing.
 - Only taps on the map itself count: a click on the zoom buttons or a notice
   never toggles the parcel underneath. Double-click zoom is off while
   Parcels or Address is active, because a double click would toggle the
@@ -85,5 +123,7 @@ it that way.
 - A further address is stored in the boundary's evidence only. It is not
   passed to a later automatic run; the manual outline itself is kept.
 
-Tests: `shared/parcel-picker.test.ts` (geometry, stored boundary) and
-`main/services/parcel-picker.service.test.ts` (lookup, address matching).
+Tests: `shared/parcel-picker.test.ts` (geometry, narrow parcels, second
+tap, stored boundary), `main/services/parcel-picker.service.test.ts`
+(lookup, address matching, which parcels an address reads) and
+`renderer/src/lib/boundaryUndo.test.ts` (which edit the save prompt shows).

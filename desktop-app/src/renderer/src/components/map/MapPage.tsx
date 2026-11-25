@@ -5,6 +5,7 @@ import {
   useEffect,
   useEffectEvent,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { MapContainer, TileLayer } from "./leaflet-react";
@@ -116,6 +117,19 @@ export function MapPage(): React.JSX.Element {
     return () => observer.disconnect();
   }, [mapArea]);
   const [layersOpen, setLayersOpen] = useState(false);
+  // What covers the map when a lot is framed: the notice stack at the top
+  // and, when open, the layer panel at the right.
+  const noticesRef = useRef<HTMLDivElement>(null);
+  const layerPanelRef = useRef<HTMLDivElement>(null);
+  const mapOverlays = useCallback((): { top: number; right: number } => {
+    const area = mapArea?.getBoundingClientRect();
+    const notices = noticesRef.current?.getBoundingClientRect();
+    const panel = layerPanelRef.current?.getBoundingClientRect();
+    return {
+      top: area && notices ? notices.bottom - area.top : 0,
+      right: area && panel && layersOpen ? area.right - panel.left : 0,
+    };
+  }, [mapArea, layersOpen]);
   const detectionUpdateIds = useAppStore((s) => s.detectionUpdateIds);
   const boundaryEditIds = useAppStore((s) => s.boundaryEditIds);
   const boundaryHistory = useAppStore((s) => s.boundaryHistory);
@@ -540,7 +554,7 @@ export function MapPage(): React.JSX.Element {
         />
         <MapResizer />
         <GeomanLanguage />
-        <FitBounds request={fitRequest} />
+        <FitBounds request={fitRequest} overlays={mapOverlays} />
         <MapViewReporter onChange={setMapView} onBounds={setViewBounds} />
         <ZoomControl />
 
@@ -577,6 +591,7 @@ export function MapPage(): React.JSX.Element {
           <ParcelPickerLayer
             site={selectedDealership ?? null}
             active={editing && boundaryTool !== "points"}
+            tappable={boundaryTool === "parcels"}
             overImagery={basemap === "satellite"}
           />
         )}
@@ -627,8 +642,16 @@ export function MapPage(): React.JSX.Element {
       </MapContainer>
 
       {/* Status banner top center: analysis progress + data quality hints,
-          stacked; at most about half the map high, scrolling beyond that. */}
-      <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex max-h-[55%] flex-col items-center gap-2 overflow-y-auto px-14 pb-2 [&>*]:pointer-events-auto [&>*]:shrink-0">
+          stacked; at most about half the map high, scrolling beyond that.
+          While the layer panel is open they keep left of it: it opens
+          upwards over the same area and hid the editing notice's "Done". */}
+      <div
+        ref={noticesRef}
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-3 z-[1000] flex max-h-[55%] flex-col items-center gap-2 overflow-y-auto px-14 pb-2 [&>*]:pointer-events-auto [&>*]:shrink-0",
+          layersOpen && "pr-[17rem]",
+        )}
+      >
         {detectionEditing &&
           detectionReview.draft &&
           detectionReview.reviewed && (
@@ -637,13 +660,8 @@ export function MapPage(): React.JSX.Element {
               draft={detectionReview.draft}
             />
           )}
-        <BoundaryEditNotices />
-        <AnalysisProgressNotice />
-
-        {errorNotice}
-        {resumeNotice}
-
-        <PausedReviewNotice />
+        {/* The tools first: the save prompt that the first edit brings
+            would otherwise push them down under the pointer. */}
         <BoundaryEditingNotice
           site={selectedDealership ?? null}
           onFrame={(geometry) => {
@@ -651,6 +669,13 @@ export function MapPage(): React.JSX.Element {
             if (bounds) setFitRequest({ bounds });
           }}
         />
+        <BoundaryEditNotices />
+        <AnalysisProgressNotice />
+
+        {errorNotice}
+        {resumeNotice}
+
+        <PausedReviewNotice />
 
         {passiveHints[hintPosition]}
         {passiveHints.length > 1 && (
@@ -697,7 +722,10 @@ export function MapPage(): React.JSX.Element {
             showImagery={basemap === "satellite"}
           />
         </div>
-        <div className="flex max-h-full min-h-0 w-60 min-w-0 shrink flex-col justify-end">
+        <div
+          ref={layerPanelRef}
+          className="flex max-h-full min-h-0 w-60 min-w-0 shrink flex-col justify-end"
+        >
           <LayerPanel
             capturing={capturing}
             onExport={exportMap}
