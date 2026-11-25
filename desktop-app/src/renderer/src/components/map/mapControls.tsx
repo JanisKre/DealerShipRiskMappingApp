@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
+import L from "leaflet";
 import { useMap, useMapEvents } from "./leaflet-react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
@@ -91,8 +92,18 @@ export interface FitRequest {
 export function ZoomControl(): React.JSX.Element {
   const { t } = useTranslation();
   const map = useMap();
+  // The buttons sit inside the map container: without this a click on them
+  // also reached the map, where a boundary or vehicle edit took it as a tap
+  // on the ground underneath.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current) L.DomEvent.disableClickPropagation(ref.current);
+  }, []);
   return (
-    <div className="absolute left-3 top-3 z-[1000] flex flex-col overflow-hidden rounded-md border bg-card shadow-lg">
+    <div
+      ref={ref}
+      className="absolute left-3 top-3 z-[1000] flex flex-col overflow-hidden rounded-md border bg-card shadow-lg"
+    >
       <HintButton
         type="button"
         variant="ghost"

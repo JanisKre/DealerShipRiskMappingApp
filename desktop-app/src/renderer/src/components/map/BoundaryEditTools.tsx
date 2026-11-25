@@ -40,8 +40,9 @@ const MAP_NOTICE = "max-w-[28rem]";
 
 /**
  * Boundary editing is on: the three ways to change an outline
- * (docs/boundary-editing.md) and "Done". Parcels and address act on the
- * selected site; the corners of every visible outline can be dragged.
+ * (docs/boundary-editing.md) and "Done". Points, the default, drags the
+ * corners of every visible outline; parcels and address act on the
+ * selected site.
  */
 export function BoundaryEditingNotice({
   site,
@@ -61,6 +62,10 @@ export function BoundaryEditingNotice({
   const pickerSite = useParcelPickerStore((s) => s.siteId);
   const setPreview = useParcelPickerStore((s) => s.setPreview);
 
+  // Every edit starts with the corner points, the familiar tool.
+  useEffect(() => {
+    if (editing) setTool("points");
+  }, [editing, setTool]);
   // A lookup belongs to the edit it was made in.
   useEffect(() => {
     if (!editing || tool !== "address") setPreview(null);
@@ -99,6 +104,10 @@ export function BoundaryEditingNotice({
           if (value) setTool(value as BoundaryTool);
         }}
       >
+        <ToggleGroupItem value="points" className="gap-1 text-xs">
+          <Spline className="size-3.5" />
+          {t("map.boundaryTools.points")}
+        </ToggleGroupItem>
         <ToggleGroupItem value="parcels" className="gap-1 text-xs">
           <LandPlot className="size-3.5" />
           {t("map.boundaryTools.parcels")}
@@ -106,10 +115,6 @@ export function BoundaryEditingNotice({
         <ToggleGroupItem value="address" className="gap-1 text-xs">
           <MapPin className="size-3.5" />
           {t("map.boundaryTools.address")}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="points" className="gap-1 text-xs">
-          <Spline className="size-3.5" />
-          {t("map.boundaryTools.points")}
         </ToggleGroupItem>
       </ToggleGroup>
       <AlertDescription className="mt-1.5">

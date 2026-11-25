@@ -2,17 +2,19 @@
 
 A boundary is edited on the map (layer panel → Edit → "Edit boundaries", the
 review notice's "Correct", or the detail dialog's "Edit on map"). The notice
-at the top of the map then offers three tools. Parcels and Address act on
-the selected location; Points acts on every visible outline.
+at the top of the map then offers three tools. Points acts on every
+visible outline; Parcels and Address act on the selected location.
 
 | Tool        | What a user does                                      | What happens                                                                                                               |
 | ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Points**  | Drags corner points (Geoman)                          | Free correction, for anything the cadastre gets wrong. This is the only tool that shows vertex handles.                    |
 | **Parcels** | Taps a parcel on the map                              | A parcel that lies at least half inside the outline is taken out, any other is added whole. A second tap undoes the first. |
 | **Address** | Types a further address of the site ("Kirchstraße 4") | The parcels of that address are drawn dashed green as a preview; "Add" merges them into the outline.                       |
-| **Points**  | Drags corner points (Geoman)                          | Free correction, for anything the cadastre gets wrong. This is the only tool that shows vertex handles.                    |
 
-Parcels is the default. Where no parcels can be loaded (no open cadastre,
-service down) the editor switches to Points. The tools can be mixed in any
+Every edit starts with Points, the familiar tool; Parcels and Address
+follow in that order. Where no parcels can be loaded (no open cadastre,
+service down) the Parcels tool says so and points back to Points. The
+tools can be mixed in any
 order: a tap always unites the parcel with, or subtracts it from, the outline
 as it is, including an outline whose corners were dragged.
 
@@ -70,8 +72,14 @@ it that way.
 - A capped cadastre answer (dense towns) may lack parcels; the editor says
   so, and a tap further out loads more.
 - Neighbouring parcels share their lines, but services round coordinates
-  differently. Parts and holes under 1 m² left by a union or a difference
-  are dropped.
+  differently, and in Bayern the traced parcels leave the width of the drawn
+  line between neighbours. Parts and holes under 1 m², or narrower than
+  1 m on average, left by a union or a difference are dropped, so no seam
+  stays along the old line.
+- Only taps on the map itself count: a click on the zoom buttons or a notice
+  never toggles the parcel underneath. Double-click zoom is off while
+  Parcels or Address is active, because a double click would toggle the
+  parcel twice; zoom with the buttons or the wheel.
 - Adding a road parcel by tap is allowed, with a warning: a site can span a
   private access road, but the cascade never takes one on its own.
 - A further address is stored in the boundary's evidence only. It is not

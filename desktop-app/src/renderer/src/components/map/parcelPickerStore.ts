@@ -7,13 +7,13 @@ import {
 } from "@shared/parcel-picker";
 
 /**
- * How a boundary is edited (docs/boundary-editing.md):
+ * How a boundary is edited (docs/boundary-editing.md), in the order offered:
+ * - points: drag the corners (Geoman), the default;
  * - parcels: tap a parcel to add it to the selected site's outline or take
  *   it out;
- * - address: add the parcels of a further address of the site;
- * - points: drag the corners (Geoman), for anything the cadastre gets wrong.
+ * - address: add the parcels of a further address of the site.
  */
-export type BoundaryTool = "parcels" | "address" | "points";
+export type BoundaryTool = "points" | "parcels" | "address";
 
 export type ParcelLoadStatus =
   "idle" | "loading" | "success" | "partial" | "empty" | "unavailable";
@@ -46,7 +46,7 @@ const INITIAL = {
 };
 
 export const useParcelPickerStore = create<ParcelPickerState>((set, get) => ({
-  tool: "parcels",
+  tool: "points",
   setTool: (tool) => set({ tool }),
   ...INITIAL,
 
@@ -62,10 +62,6 @@ export const useParcelPickerStore = create<ParcelPickerState>((set, get) => ({
         origin: result.origin,
         parcels: result.parcels,
       });
-      // Without parcels the corners are the only tool there is.
-      if (result.parcels.length === 0 && get().tool !== "points") {
-        set({ tool: "points" });
-      }
     } catch (error) {
       console.error("Loading parcels for the boundary editor failed:", error);
       if (get().siteId === site.id) set({ status: "unavailable" });

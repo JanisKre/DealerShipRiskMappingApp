@@ -99,6 +99,15 @@ export const PARCEL_INSIDE_SHARE = 0.5;
  */
 const SLIVER_SQM = 1;
 
+/**
+ * Parts and holes narrower than this on average (2 × area / perimeter) are
+ * dropped too. In Bayern the parcels are traced from a map image, so two
+ * neighbours leave the width of the drawn line between them: their union
+ * kept a seam of holes several square metres large but only centimetres
+ * wide along the old line.
+ */
+const SLIVER_WIDTH_M = 1;
+
 type AnyPolygon = Feature<GeoPolygon | GeoMultiPolygon>;
 
 function toFeature(geometry: BoundaryGeometry): AnyPolygon {
@@ -115,6 +124,29 @@ function ringArea(ring: Ring): number {
   return Math.abs(area(polygon([ring])));
 }
 
+/** Ring length in metres (equirectangular; enough for a sliver test). */
+function ringPerimeter(ring: Ring): number {
+  let total = 0;
+  for (let i = 1; i < ring.length; i += 1) {
+    const [lon0, lat0] = ring[i - 1];
+    const [lon1, lat1] = ring[i];
+    const dx =
+      (lon1 - lon0) * 111_320 * Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180);
+    const dy = (lat1 - lat0) * 110_540;
+    total += Math.hypot(dx, dy);
+  }
+  return total;
+}
+
+/** Large and wide enough to be a real part or hole, not a sliver. */
+function substantial(ring: Ring | undefined): boolean {
+  if (!ring) return false;
+  const sqm = ringArea(ring);
+  if (sqm < SLIVER_SQM) return false;
+  const perimeter = ringPerimeter(ring);
+  return perimeter <= 0 || (2 * sqm) / perimeter >= SLIVER_WIDTH_M;
+}
+
 /**
  * The geometry without slivers, as a Polygon when one part is left, or
  * null when nothing is.
@@ -124,11 +156,8 @@ export function withoutSlivers(
 ): BoundaryGeometry | null {
   if (!geometry) return null;
   const parts = polygonParts(geometry as BoundaryGeometry)
-    .filter((rings) => rings[0] && ringArea(rings[0]) >= SLIVER_SQM)
-    .map((rings) => [
-      rings[0],
-      ...rings.slice(1).filter((hole) => ringArea(hole) >= SLIVER_SQM),
-    ]);
+    .filter((rings) => substantial(rings[0]))
+    .map((rings) => [rings[0], ...rings.slice(1).filter(substantial)]);
   if (parts.length === 0) return null;
   return parts.length === 1
     ? { type: "Polygon", coordinates: parts[0] }

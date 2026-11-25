@@ -11,6 +11,7 @@ import {
   parcelAtPoint,
   removeParcel,
   toggleParcel,
+  withoutSlivers,
   type PickerParcel,
 } from "./parcel-picker";
 
@@ -121,6 +122,25 @@ describe("addParcels / removeParcel", () => {
     const rest = removeParcel(block, parcel(1, 1));
     expect(rest?.type).toBe("Polygon");
     if (rest?.type === "Polygon") expect(rest.coordinates).toHaveLength(2);
+  });
+
+  it("drops a seam of thin holes between traced neighbours", () => {
+    // A 3 × 1 step outline with a hole 2 steps long and 0.3 m high.
+    const outer = rect(0, 0, 3, 1);
+    const seam: [number, number][] = [
+      [8 + 0.5e-4, 50 + 0.5e-4],
+      [8 + 0.5e-4, 50 + 0.5e-4 + 2.7e-6],
+      [8 + 2.5e-4, 50 + 0.5e-4 + 2.7e-6],
+      [8 + 2.5e-4, 50 + 0.5e-4],
+      [8 + 0.5e-4, 50 + 0.5e-4],
+    ];
+    const cleaned = withoutSlivers({
+      type: "Polygon",
+      coordinates: [outer, seam],
+    });
+    expect(cleaned?.type).toBe("Polygon");
+    if (cleaned?.type === "Polygon")
+      expect(cleaned.coordinates).toHaveLength(1);
   });
 
   it("drops the sliver a slightly shifted shared line leaves", () => {

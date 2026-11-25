@@ -11,7 +11,7 @@ import {
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
-import { Polygon, useMapEvents } from "./leaflet-react";
+import { Polygon, useMap, useMapEvents } from "./leaflet-react";
 import { useParcelPickerStore } from "./parcelPickerStore";
 
 /** Parcel lines of the editor: thin, so the outline being edited stays on top. */
@@ -69,6 +69,7 @@ export function ParcelPickerLayer({
     void loadSite({ id: siteId, lat, lon });
   }, [active, siteId, lat, lon, loadSite]);
 
+  const map = useMap();
   // One tap at a time: a tap beyond the loaded parcels waits for the lookup.
   const busy = useRef(false);
   const handlers = useMemo(
@@ -77,6 +78,9 @@ export function ParcelPickerLayer({
         if (!active || siteId == null || busy.current) return;
         // A storm being drawn takes the map clicks.
         if (useHailReplayStore.getState().mapMode) return;
+        // Only a tap on the ground: not one on a control or a notice that
+        // sits inside the map container and let the click through.
+        if (!onGround(event.originalEvent?.target, map.getContainer())) return;
         busy.current = true;
         void tapParcel(siteId, [event.latlng.lng, event.latlng.lat], t).finally(
           () => {
@@ -85,16 +89,20 @@ export function ParcelPickerLayer({
         );
       },
     }),
-    [active, siteId, t],
+    [active, siteId, t, map],
   );
-  const map = useMapEvents(handlers);
+  useMapEvents(handlers);
   // The pointer says that a tap does something here.
   useEffect(() => {
     if (!active || siteId == null) return undefined;
     const container = map.getContainer();
     container.style.cursor = "pointer";
+    // A double click would toggle the parcel twice before zooming.
+    const doubleClickZoom = map.doubleClickZoom.enabled();
+    map.doubleClickZoom.disable();
     return () => {
       container.style.cursor = "";
+      if (doubleClickZoom) map.doubleClickZoom.enable();
     };
   }, [active, siteId, map]);
 
@@ -125,6 +133,19 @@ export function ParcelPickerLayer({
       )}
     </>
   );
+}
+
+/**
+ * True for a click on the ground: the map container itself (tiles take no
+ * pointer events) or a layer in its map pane, not a control or notice that
+ * sits inside the container.
+ */
+function onGround(
+  target: EventTarget | null | undefined,
+  container: HTMLElement,
+): boolean {
+  if (!(target instanceof Element)) return false;
+  return target === container || target.closest(".leaflet-map-pane") != null;
 }
 
 /** Adds the parcel at `at` to the site's outline or takes it out. */
