@@ -1,8 +1,8 @@
 # Agent protocols
 
 The app speaks four agent protocols. All of them are optional, switched off
-until the user enables them under **Settings → AI → For IT and
-integration** (folded away until one of them is in use), and none is needed
+until the user enables them under **Settings → AI** (the MCP and agent
+gateway cards, folded like every card there), and none is needed
 for any feature of the app.
 
 | Protocol                                | Role of the app                                                               | Where                                                            | Needs an AI provider |
@@ -10,7 +10,7 @@ for any feature of the app.
 | MCP (Model Context Protocol), server    | Other assistants read the portfolio through four read-only tools              | Agent gateway, `/mcp`                                            | No                   |
 | MCP, remote control                     | With its own switch: six more tools that operate the app window               | Agent gateway, `/mcp`                                            | No                   |
 | MCP Apps (`io.modelcontextprotocol/ui`) | The `portfolio_summary` tool brings its own view, rendered in the host's chat | Agent gateway, resource `ui://dealership-risk/portfolio-summary` | No                   |
-| MCP, client                             | The chat may call read-only tools of servers the user connected               | Settings → AI → For IT and integration → MCP                     | Yes (the chat)       |
+| MCP, client                             | The chat may call read-only tools of servers the user connected               | Settings → AI → MCP card                                         | Yes (the chat)       |
 | A2A (Agent2Agent 1.0)                   | Other agents discover the app through an agent card and send it messages      | Agent gateway, `/.well-known/agent-card.json`, `/a2a`            | No                   |
 | AG-UI                                   | The portfolio chat as an event stream for a custom front end                  | Agent gateway, `/ag-ui`                                          | Yes                  |
 

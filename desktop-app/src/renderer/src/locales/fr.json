@@ -735,10 +735,7 @@
       }
     },
     "llmDescription": "Un modèle de langage (LLM, comme ceux derrière ChatGPT ou Claude) explique les résultats, rédige des notes et des messages et répond aux questions dans le chat. Le nombre de véhicules, les zones de grêle et l’EAL sont toujours calculés par l’application ; sans IA, seuls ces compléments manquent.",
-    "integrations": {
-      "title": "Pour l’informatique et l’intégration",
-      "hint": "Relier d’autres programmes à l’application : vos propres sources de données dans le chat et l’accès pour des outils IA comme Claude. Inutile pour le travail quotidien."
-    },
+    "llmSummary": "IA pour les explications, les mémos et le chat. Facultatif.",
     "info": {
       "what": "De quoi s’agit-il ?",
       "when": "Quand le modifier ?",
@@ -2772,7 +2769,8 @@
     "clearDescription": "Toutes les requêtes et réponses enregistrées sont supprimées. Cette action est irréversible.",
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · images : {{images}}",
     "request": "Requête",
-    "response": "Réponse"
+    "response": "Réponse",
+    "summary": "Chaque requête envoyée à un fournisseur d’IA, enregistrée uniquement sur cet ordinateur."
   },
   "mcpServers": {
     "title": "Vos sources de données dans le chat (MCP)",
@@ -2799,7 +2797,8 @@
       "credentials": "Les identifiants n'ont pas leur place dans l'adresse ; utilisez le champ du jeton.",
       "insecure": "Le http:// non chiffré n'est autorisé que pour les serveurs sur cet ordinateur."
     },
-    "privacy": "Pour une question du chat, l'IA choisit les outils adaptés ; leurs arguments sont envoyés au serveur. L'application ne vérifie pas ce que le serveur renvoie et le signale dans le chat comme source externe."
+    "privacy": "Pour une question du chat, l'IA choisit les outils adaptés ; leurs arguments sont envoyés au serveur. L'application ne vérifie pas ce que le serveur renvoie et le signale dans le chat comme source externe.",
+    "summary": "Relier vos propres sources de données au chat."
   },
   "agentGateway": {
     "title": "Accès pour d'autres outils d'IA",
@@ -2844,7 +2843,8 @@
         "title": "Entrée pour Claude Desktop",
         "hint": "À coller dans Claude Desktop sous Paramètres → Développeur → Modifier la configuration, puis redémarrer Claude. Nécessite Node.js ; le pont « mcp-remote » est téléchargé au premier démarrage."
       }
-    }
+    },
+    "summary": "Permettre à d’autres programmes d’IA sur cet ordinateur d’accéder au portefeuille."
   },
   "agentControl": {
     "source": "Déclenché via MCP par un outil d'IA connecté",
@@ -3001,7 +3001,8 @@
       "adoptThresholds": "Adopter les seuils",
       "resetThresholds": "Réinitialiser",
       "measuredInUse": "Des seuils mesurés sont adoptés et servent à l'affichage.",
-      "thresholdsSaved": "Seuils enregistrés"
+      "thresholdsSaved": "Seuils enregistrés",
+      "summary": "Un modèle d’image pré-remplit les questions sur le site à partir de l’image aérienne. Facultatif."
     }
   }
 }

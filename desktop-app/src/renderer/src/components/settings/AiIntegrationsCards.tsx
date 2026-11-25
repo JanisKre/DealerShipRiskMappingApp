@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { FoldableSettingsCard } from "./FoldableSettingsCard";
 import { useTranslation } from "react-i18next";
 import { Copy, FileDown, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
@@ -22,13 +23,6 @@ import {
 import type { AiLogDetail, AiLogPage } from "@shared/ai-log";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -157,169 +151,167 @@ export function AgentGatewayCard({
   ] as const;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <span className="flex items-center gap-1.5">
-            {t("agentGateway.title")}
-            <SettingInfo
-              topic="agentGateway"
-              label={t("agentGateway.title")}
-              doc="settings#agent-gateway"
-            />
-          </span>
-          {gateway.enabled && status && (
-            <Badge variant={status.running ? "default" : "destructive"}>
-              {status.running
-                ? t("agentGateway.running", { port: status.port })
-                : t("agentGateway.stopped")}
-            </Badge>
-          )}
-        </CardTitle>
-        <CardDescription>{t("agentGateway.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="divide-y">
-          <SwitchRow
-            label={t("agentGateway.enable")}
-            hint={t("agentGateway.enableHint")}
-            checked={gateway.enabled}
-            onChange={(enabled) => save({ enabled })}
+    <FoldableSettingsCard
+      title={t("agentGateway.title")}
+      titleExtra={
+        <SettingInfo
+          topic="agentGateway"
+          label={t("agentGateway.title")}
+          doc="settings#agent-gateway"
+        />
+      }
+      badge={
+        gateway.enabled &&
+        status && (
+          <Badge variant={status.running ? "default" : "destructive"}>
+            {status.running
+              ? t("agentGateway.running", { port: status.port })
+              : t("agentGateway.stopped")}
+          </Badge>
+        )
+      }
+      summary={t("agentGateway.summary")}
+      description={t("agentGateway.description")}
+      contentClassName="space-y-4"
+    >
+      <div className="divide-y">
+        <SwitchRow
+          label={t("agentGateway.enable")}
+          hint={t("agentGateway.enableHint")}
+          checked={gateway.enabled}
+          onChange={(enabled) => save({ enabled })}
+        />
+        <SwitchRow
+          label={t("agentGateway.mcp")}
+          hint={t("agentGateway.mcpHint")}
+          checked={gateway.mcp}
+          disabled={!gateway.enabled}
+          onChange={(mcp) => save({ mcp })}
+        />
+        <SwitchRow
+          label={t("agentGateway.control")}
+          hint={t("agentGateway.controlHint")}
+          checked={gateway.control}
+          disabled={!gateway.enabled || !gateway.mcp}
+          onChange={(control) => save({ control })}
+        />
+        <SwitchRow
+          label={t("agentGateway.a2a")}
+          hint={t("agentGateway.a2aHint")}
+          checked={gateway.a2a}
+          disabled={!gateway.enabled}
+          onChange={(a2a) => save({ a2a })}
+        />
+        <SwitchRow
+          label={t("agentGateway.agUi")}
+          hint={t("agentGateway.agUiHint")}
+          checked={gateway.agUi}
+          disabled={!gateway.enabled}
+          onChange={(agUi) => save({ agUi })}
+        />
+        <div className="flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{t("agentGateway.port")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("agentGateway.portHint")}
+            </p>
+          </div>
+          <Input
+            className="w-28"
+            inputMode="numeric"
+            value={port}
+            aria-label={t("agentGateway.port")}
+            onChange={(e) => setPort(e.target.value)}
+            onBlur={savePort}
           />
-          <SwitchRow
-            label={t("agentGateway.mcp")}
-            hint={t("agentGateway.mcpHint")}
-            checked={gateway.mcp}
-            disabled={!gateway.enabled}
-            onChange={(mcp) => save({ mcp })}
-          />
-          <SwitchRow
-            label={t("agentGateway.control")}
-            hint={t("agentGateway.controlHint")}
-            checked={gateway.control}
-            disabled={!gateway.enabled || !gateway.mcp}
-            onChange={(control) => save({ control })}
-          />
-          <SwitchRow
-            label={t("agentGateway.a2a")}
-            hint={t("agentGateway.a2aHint")}
-            checked={gateway.a2a}
-            disabled={!gateway.enabled}
-            onChange={(a2a) => save({ a2a })}
-          />
-          <SwitchRow
-            label={t("agentGateway.agUi")}
-            hint={t("agentGateway.agUiHint")}
-            checked={gateway.agUi}
-            disabled={!gateway.enabled}
-            onChange={(agUi) => save({ agUi })}
-          />
-          <div className="flex items-center justify-between gap-4 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{t("agentGateway.port")}</p>
-              <p className="text-xs text-muted-foreground">
-                {t("agentGateway.portHint")}
-              </p>
-            </div>
-            <Input
-              className="w-28"
-              inputMode="numeric"
-              value={port}
-              aria-label={t("agentGateway.port")}
-              onChange={(e) => setPort(e.target.value)}
-              onBlur={savePort}
-            />
+        </div>
+      </div>
+
+      {gateway.enabled && status?.error && (
+        <p className="text-sm text-destructive">
+          {t("agentGateway.startFailed", { error: status.error })}
+        </p>
+      )}
+
+      {gateway.enabled && status?.running && token && (
+        <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
+          <p className="font-medium">{t("agentGateway.connect")}</p>
+          <ul className="space-y-1 font-mono">
+            {gateway.mcp && <li>MCP: {base}/mcp</li>}
+            {gateway.a2a && <li>A2A: {base}/.well-known/agent-card.json</li>}
+            {gateway.agUi && <li>AG-UI: {base}/ag-ui</li>}
+          </ul>
+          <p className="text-muted-foreground">{t("agentGateway.tokenHint")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => copySetup(GATEWAY_TOKEN_PLACEHOLDER)}
+            >
+              <Copy /> {t("agentGateway.copyToken")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                void window.api
+                  .rotateGatewayToken()
+                  .then((next) => {
+                    setStatus(next);
+                    notify.success(t("agentGateway.tokenRotated"), {
+                      description: t("agentGateway.tokenRotatedHint"),
+                    });
+                  })
+                  .catch((error: unknown) => notify.failed(error))
+              }
+            >
+              <RefreshCw /> {t("agentGateway.rotateToken")}
+            </Button>
           </div>
         </div>
-
-        {gateway.enabled && status?.error && (
-          <p className="text-sm text-destructive">
-            {t("agentGateway.startFailed", { error: status.error })}
-          </p>
-        )}
-
-        {gateway.enabled && status?.running && token && (
-          <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
-            <p className="font-medium">{t("agentGateway.connect")}</p>
-            <ul className="space-y-1 font-mono">
-              {gateway.mcp && <li>MCP: {base}/mcp</li>}
-              {gateway.a2a && <li>A2A: {base}/.well-known/agent-card.json</li>}
-              {gateway.agUi && <li>AG-UI: {base}/ag-ui</li>}
-            </ul>
-            <p className="text-muted-foreground">
-              {t("agentGateway.tokenHint")}
+      )}
+      {gateway.enabled && gateway.mcp && status?.running && token && (
+        <div className="space-y-3">
+          <div>
+            <p className="text-sm font-medium">
+              {t("agentGateway.claude.title")}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => copySetup(GATEWAY_TOKEN_PLACEHOLDER)}
-              >
-                <Copy /> {t("agentGateway.copyToken")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  void window.api
-                    .rotateGatewayToken()
-                    .then((next) => {
-                      setStatus(next);
-                      notify.success(t("agentGateway.tokenRotated"), {
-                        description: t("agentGateway.tokenRotatedHint"),
-                      });
-                    })
-                    .catch((error: unknown) => notify.failed(error))
-                }
-              >
-                <RefreshCw /> {t("agentGateway.rotateToken")}
-              </Button>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("agentGateway.claude.description")}
+            </p>
           </div>
-        )}
-        {gateway.enabled && gateway.mcp && status?.running && token && (
-          <div className="space-y-3">
-            <div>
-              <p className="text-sm font-medium">
-                {t("agentGateway.claude.title")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("agentGateway.claude.description")}
-              </p>
-            </div>
-            {snippets.map((snippet) => (
-              <div key={snippet.key} className="space-y-1.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">
-                      {t(`agentGateway.claude.${snippet.key}.title`)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t(`agentGateway.claude.${snippet.key}.hint`)}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => copySetup(snippet.text)}
-                  >
-                    <Copy /> {t("aiInsight.copy")}
-                  </Button>
+          {snippets.map((snippet) => (
+            <div key={snippet.key} className="space-y-1.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    {t(`agentGateway.claude.${snippet.key}.title`)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(`agentGateway.claude.${snippet.key}.hint`)}
+                  </p>
                 </div>
-                {/* Shown with the token hidden; the copy carries it. */}
-                <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]">
-                  {maskToken(snippet.text, token)}
-                </pre>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => copySetup(snippet.text)}
+                >
+                  <Copy /> {t("aiInsight.copy")}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {t("agentGateway.privacy")}
-        </p>
-      </CardContent>
-    </Card>
+              {/* Shown with the token hidden; the copy carries it. */}
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]">
+                {maskToken(snippet.text, token)}
+              </pre>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t("agentGateway.privacy")}
+      </p>
+    </FoldableSettingsCard>
   );
 }
 
@@ -418,187 +410,180 @@ export function McpServersCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">
-          {t("mcpServers.title")}
-          <SettingInfo
-            topic="mcp"
-            label={t("mcpServers.title")}
-            doc="settings#mcp"
-          />
-        </CardTitle>
-        <CardDescription>{t("mcpServers.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {servers.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t("mcpServers.empty")}
-          </p>
-        )}
-        {servers.map((server) => {
-          const listed = tools[server.id];
-          const readOnly = listed?.tools.filter((tool) => tool.readOnly) ?? [];
-          const allowed = server.allowedTools ?? [];
-          return (
-            <div key={server.id} className="space-y-2 rounded-md border p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{server.name}</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {server.url}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Switch
-                    checked={server.enabled}
-                    aria-label={t("mcpServers.enabled", { name: server.name })}
-                    onCheckedChange={(enabled) =>
-                      void save(
-                        servers.map((s) =>
-                          s.id === server.id ? { ...s, enabled } : s,
-                        ),
-                      )
-                    }
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={testing !== null}
-                    onClick={() => void test(server.id)}
-                  >
-                    {testing === server.id && (
-                      <Loader2 className="animate-spin" />
-                    )}
-                    {t("mcpServers.test")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("mcpServers.remove", { name: server.name })}
-                    onClick={() => void remove(server.id)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
+    <FoldableSettingsCard
+      title={t("mcpServers.title")}
+      titleExtra={
+        <SettingInfo
+          topic="mcp"
+          label={t("mcpServers.title")}
+          doc="settings#mcp"
+        />
+      }
+      summary={t("mcpServers.summary")}
+      description={t("mcpServers.description")}
+      contentClassName="space-y-4"
+    >
+      {servers.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("mcpServers.empty")}</p>
+      )}
+      {servers.map((server) => {
+        const listed = tools[server.id];
+        const readOnly = listed?.tools.filter((tool) => tool.readOnly) ?? [];
+        const allowed = server.allowedTools ?? [];
+        return (
+          <div key={server.id} className="space-y-2 rounded-md border p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{server.name}</p>
+                <p className="truncate font-mono text-xs text-muted-foreground">
+                  {server.url}
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  className="h-8"
-                  value={tokens[server.id] ?? ""}
-                  placeholder={
-                    server.hasToken
-                      ? t("mcpServers.tokenStored")
-                      : t("mcpServers.tokenPlaceholder")
-                  }
-                  aria-label={t("mcpServers.tokenPlaceholder")}
-                  onChange={(e) =>
-                    setTokens((current) => ({
-                      ...current,
-                      [server.id]: e.target.value,
-                    }))
+              <div className="flex shrink-0 items-center gap-2">
+                <Switch
+                  checked={server.enabled}
+                  aria-label={t("mcpServers.enabled", { name: server.name })}
+                  onCheckedChange={(enabled) =>
+                    void save(
+                      servers.map((s) =>
+                        s.id === server.id ? { ...s, enabled } : s,
+                      ),
+                    )
                   }
                 />
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={
-                    !(tokens[server.id] ?? "").trim() && !server.hasToken
-                  }
-                  onClick={() => void saveToken(server.id)}
+                  disabled={testing !== null}
+                  onClick={() => void test(server.id)}
                 >
-                  {(tokens[server.id] ?? "").trim() || !server.hasToken
-                    ? t("mcpServers.tokenSave")
-                    : t("mcpServers.tokenRemove")}
+                  {testing === server.id && (
+                    <Loader2 className="animate-spin" />
+                  )}
+                  {t("mcpServers.test")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("mcpServers.remove", { name: server.name })}
+                  onClick={() => void remove(server.id)}
+                >
+                  <Trash2 />
                 </Button>
               </div>
-              {listed ? (
-                <div className="space-y-1.5">
-                  <p className="text-xs text-muted-foreground">
-                    {t("mcpServers.tools", {
-                      server: listed.serverName,
-                      total: listed.tools.length,
-                      usable: readOnly.length,
-                    })}
-                  </p>
-                  {/* The read-only mark is the server's claim; the user decides. */}
-                  {readOnly.map((tool) => (
-                    <label
-                      key={tool.name}
-                      className="flex items-start gap-2 text-xs"
-                    >
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={allowed.includes(tool.name)}
-                        aria-label={t("mcpServers.allowTool", {
-                          tool: tool.name,
-                        })}
-                        onCheckedChange={(checked) =>
-                          void setAllowed(server, tool.name, checked === true)
-                        }
-                      />
-                      <span className="min-w-0">
-                        <span className="font-mono">{tool.name}</span>
-                        {tool.description && (
-                          <span className="block truncate text-muted-foreground">
-                            {tool.description}
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {allowed.length > 0
-                    ? t("mcpServers.allowedSummary", {
-                        tools: allowed.join(", "),
-                      })
-                    : t("mcpServers.noneAllowed")}
-                </p>
-              )}
             </div>
-          );
-        })}
-
-        {servers.length < MCP_CLIENT_MAX_SERVERS && (
-          <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-            <Input
-              value={name}
-              maxLength={60}
-              placeholder={t("mcpServers.namePlaceholder")}
-              aria-label={t("mcpServers.namePlaceholder")}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <Input
-              value={url}
-              maxLength={500}
-              placeholder="https://…/mcp"
-              aria-label={t("mcpServers.urlLabel")}
-              aria-invalid={urlCheck != null && !urlCheck.ok}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <Button
-              variant="outline"
-              disabled={!name.trim() || !urlCheck?.ok}
-              onClick={() => void add()}
-            >
-              <Plus /> {t("mcpServers.add")}
-            </Button>
-            {urlCheck && !urlCheck.ok && (
-              <p className="text-xs text-destructive sm:col-span-3">
-                {t(`mcpServers.urlProblem.${urlCheck.problem}`)}
+            <div className="flex items-center gap-2">
+              <Input
+                type="password"
+                autoComplete="off"
+                className="h-8"
+                value={tokens[server.id] ?? ""}
+                placeholder={
+                  server.hasToken
+                    ? t("mcpServers.tokenStored")
+                    : t("mcpServers.tokenPlaceholder")
+                }
+                aria-label={t("mcpServers.tokenPlaceholder")}
+                onChange={(e) =>
+                  setTokens((current) => ({
+                    ...current,
+                    [server.id]: e.target.value,
+                  }))
+                }
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!(tokens[server.id] ?? "").trim() && !server.hasToken}
+                onClick={() => void saveToken(server.id)}
+              >
+                {(tokens[server.id] ?? "").trim() || !server.hasToken
+                  ? t("mcpServers.tokenSave")
+                  : t("mcpServers.tokenRemove")}
+              </Button>
+            </div>
+            {listed ? (
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  {t("mcpServers.tools", {
+                    server: listed.serverName,
+                    total: listed.tools.length,
+                    usable: readOnly.length,
+                  })}
+                </p>
+                {/* The read-only mark is the server's claim; the user decides. */}
+                {readOnly.map((tool) => (
+                  <label
+                    key={tool.name}
+                    className="flex items-start gap-2 text-xs"
+                  >
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={allowed.includes(tool.name)}
+                      aria-label={t("mcpServers.allowTool", {
+                        tool: tool.name,
+                      })}
+                      onCheckedChange={(checked) =>
+                        void setAllowed(server, tool.name, checked === true)
+                      }
+                    />
+                    <span className="min-w-0">
+                      <span className="font-mono">{tool.name}</span>
+                      {tool.description && (
+                        <span className="block truncate text-muted-foreground">
+                          {tool.description}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {allowed.length > 0
+                  ? t("mcpServers.allowedSummary", {
+                      tools: allowed.join(", "),
+                    })
+                  : t("mcpServers.noneAllowed")}
               </p>
             )}
           </div>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {t("mcpServers.privacy")}
-        </p>
-      </CardContent>
-    </Card>
+        );
+      })}
+
+      {servers.length < MCP_CLIENT_MAX_SERVERS && (
+        <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+          <Input
+            value={name}
+            maxLength={60}
+            placeholder={t("mcpServers.namePlaceholder")}
+            aria-label={t("mcpServers.namePlaceholder")}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Input
+            value={url}
+            maxLength={500}
+            placeholder="https://…/mcp"
+            aria-label={t("mcpServers.urlLabel")}
+            aria-invalid={urlCheck != null && !urlCheck.ok}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <Button
+            variant="outline"
+            disabled={!name.trim() || !urlCheck?.ok}
+            onClick={() => void add()}
+          >
+            <Plus /> {t("mcpServers.add")}
+          </Button>
+          {urlCheck && !urlCheck.ok && (
+            <p className="text-xs text-destructive sm:col-span-3">
+              {t(`mcpServers.urlProblem.${urlCheck.problem}`)}
+            </p>
+          )}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">{t("mcpServers.privacy")}</p>
+    </FoldableSettingsCard>
   );
 }
 
@@ -648,115 +633,114 @@ export function AiLogCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("aiLog.title")}</CardTitle>
-        <CardDescription>{t("aiLog.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <SwitchRow
-          label={t("aiLog.enable")}
-          hint={t("aiLog.enableHint")}
-          checked={enabled}
-          onChange={(aiLogEnabled) => void onUpdate({ aiLogEnabled })}
-        />
-        {page && page.entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("aiLog.empty")}</p>
-        ) : (
-          page && (
-            <div className="max-h-80 overflow-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("aiLog.col.time")}</TableHead>
-                    <TableHead>{t("aiLog.col.feature")}</TableHead>
-                    <TableHead>{t("aiLog.col.model")}</TableHead>
-                    <TableHead>{t("aiLog.col.destination")}</TableHead>
-                    <TableHead>{t("aiLog.col.status")}</TableHead>
+    <FoldableSettingsCard
+      title={t("aiLog.title")}
+      summary={t("aiLog.summary")}
+      description={t("aiLog.description")}
+      contentClassName="space-y-4"
+    >
+      <SwitchRow
+        label={t("aiLog.enable")}
+        hint={t("aiLog.enableHint")}
+        checked={enabled}
+        onChange={(aiLogEnabled) => void onUpdate({ aiLogEnabled })}
+      />
+      {page && page.entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("aiLog.empty")}</p>
+      ) : (
+        page && (
+          <div className="max-h-80 overflow-auto rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("aiLog.col.time")}</TableHead>
+                  <TableHead>{t("aiLog.col.feature")}</TableHead>
+                  <TableHead>{t("aiLog.col.model")}</TableHead>
+                  <TableHead>{t("aiLog.col.destination")}</TableHead>
+                  <TableHead>{t("aiLog.col.status")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.entries.map((entry) => (
+                  <TableRow
+                    key={entry.id}
+                    tabIndex={0}
+                    className="cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    onClick={() =>
+                      void window.api.getAiLogEntry(entry.id).then(setDetail)
+                    }
+                    onKeyDown={(e) => {
+                      // Enter and Space open the entry, as for a button.
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      void window.api.getAiLogEntry(entry.id).then(setDetail);
+                    }}
+                  >
+                    <TableCell className="whitespace-nowrap text-xs">
+                      {time.format(new Date(entry.at))}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {entry.feature}
+                    </TableCell>
+                    <TableCell className="max-w-40 truncate text-xs">
+                      {entry.model}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {entry.local ? (
+                        <Badge variant="secondary">{t("aiLog.local")}</Badge>
+                      ) : (
+                        entry.endpointHost
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <Badge
+                        variant={
+                          entry.status === "ok"
+                            ? "outline"
+                            : entry.status === "error"
+                              ? "destructive"
+                              : "secondary"
+                        }
+                      >
+                        {t(`aiLog.status.${entry.status}`)}
+                      </Badge>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {page.entries.map((entry) => (
-                    <TableRow
-                      key={entry.id}
-                      tabIndex={0}
-                      className="cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      onClick={() =>
-                        void window.api.getAiLogEntry(entry.id).then(setDetail)
-                      }
-                      onKeyDown={(e) => {
-                        // Enter and Space open the entry, as for a button.
-                        if (e.key !== "Enter" && e.key !== " ") return;
-                        e.preventDefault();
-                        void window.api.getAiLogEntry(entry.id).then(setDetail);
-                      }}
-                    >
-                      <TableCell className="whitespace-nowrap text-xs">
-                        {time.format(new Date(entry.at))}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {entry.feature}
-                      </TableCell>
-                      <TableCell className="max-w-40 truncate text-xs">
-                        {entry.model}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {entry.local ? (
-                          <Badge variant="secondary">{t("aiLog.local")}</Badge>
-                        ) : (
-                          entry.endpointHost
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <Badge
-                          variant={
-                            entry.status === "ok"
-                              ? "outline"
-                              : entry.status === "error"
-                                ? "destructive"
-                                : "secondary"
-                          }
-                        >
-                          {t(`aiLog.status.${entry.status}`)}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )
-        )}
-        {page && page.total > page.entries.length && (
-          <p className="text-xs text-muted-foreground">
-            {t("aiLog.more", {
-              shown: page.entries.length,
-              total: page.total,
-            })}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={load}>
-            <RefreshCw /> {t("aiLog.refresh")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!page || page.total === 0}
-            onClick={() => void exportLog()}
-          >
-            <FileDown /> {t("aiLog.export")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!page || page.total === 0}
-            onClick={() => setConfirmClear(true)}
-          >
-            <Trash2 /> {t("aiLog.clear")}
-          </Button>
-        </div>
-      </CardContent>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )
+      )}
+      {page && page.total > page.entries.length && (
+        <p className="text-xs text-muted-foreground">
+          {t("aiLog.more", {
+            shown: page.entries.length,
+            total: page.total,
+          })}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={load}>
+          <RefreshCw /> {t("aiLog.refresh")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!page || page.total === 0}
+          onClick={() => void exportLog()}
+        >
+          <FileDown /> {t("aiLog.export")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!page || page.total === 0}
+          onClick={() => setConfirmClear(true)}
+        >
+          <Trash2 /> {t("aiLog.clear")}
+        </Button>
+      </div>
 
       <Dialog
         open={detail !== null}
@@ -817,6 +801,6 @@ export function AiLogCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </FoldableSettingsCard>
   );
 }

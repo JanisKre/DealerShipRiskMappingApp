@@ -735,10 +735,7 @@
       }
     },
     "llmDescription": "A language model (LLM, like the ones behind ChatGPT or Claude) explains results, writes memos and messages and answers questions in the chat. Vehicle counts, hail zones and EAL are always computed by the app itself; without AI only these extras are missing.",
-    "integrations": {
-      "title": "For IT and integration",
-      "hint": "Connect other programs to the app: your own data sources in the chat and access for AI tools such as Claude. Not needed for everyday work."
-    },
+    "llmSummary": "AI for explanations, memos and the chat. Optional.",
     "info": {
       "what": "What is it?",
       "when": "When to change it?",
@@ -2772,7 +2769,8 @@
     "clearDescription": "All stored requests and answers are deleted. This cannot be undone.",
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · images: {{images}}",
     "request": "Request",
-    "response": "Answer"
+    "response": "Answer",
+    "summary": "Every request sent to an AI provider, stored on this computer only."
   },
   "mcpServers": {
     "title": "Your own data sources in the chat (MCP)",
@@ -2799,7 +2797,8 @@
       "credentials": "Credentials do not belong in the address; use the token field.",
       "insecure": "Unencrypted http:// is only allowed for servers on this computer."
     },
-    "privacy": "For a chat question the AI picks fitting tools; their arguments go to the server. The app does not check what the server returns and marks it in the chat as an external source."
+    "privacy": "For a chat question the AI picks fitting tools; their arguments go to the server. The app does not check what the server returns and marks it in the chat as an external source.",
+    "summary": "Connect your own data sources to the chat."
   },
   "agentGateway": {
     "title": "Access for other AI tools",
@@ -2844,7 +2843,8 @@
         "title": "Entry for Claude Desktop",
         "hint": "Paste in Claude Desktop under Settings → Developer → Edit Config and restart Claude. Needs Node.js; the “mcp-remote” bridge is downloaded on first start."
       }
-    }
+    },
+    "summary": "Let other AI programs on this computer access the portfolio."
   },
   "agentControl": {
     "source": "Triggered over MCP by a connected AI tool",
@@ -3001,7 +3001,8 @@
       "adoptThresholds": "Adopt thresholds",
       "resetThresholds": "Reset",
       "measuredInUse": "Measured thresholds are adopted and used for display.",
-      "thresholdsSaved": "Thresholds saved"
+      "thresholdsSaved": "Thresholds saved",
+      "summary": "An image model pre-answers site questions on the aerial image. Optional."
     }
   }
 }

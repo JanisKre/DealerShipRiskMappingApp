@@ -735,10 +735,7 @@
       }
     },
     "llmDescription": "Ein Sprachmodell (LLM, wie hinter ChatGPT oder Claude) erklärt Ergebnisse, schreibt Memos und Nachrichten und beantwortet Fragen im Chat. Fahrzeugzahlen, Hagelzonen und EAL rechnet immer die App selbst; ohne KI fehlen nur diese Zusätze.",
-    "integrations": {
-      "title": "Für IT und Integration",
-      "hint": "Andere Programme an die App anbinden: eigene Datenquellen im Chat und Zugriff für KI-Werkzeuge wie Claude. Für die tägliche Arbeit nicht nötig."
-    },
+    "llmSummary": "KI für Erklärungen, Memos und den Chat. Optional.",
     "info": {
       "what": "Was ist das?",
       "when": "Wann ändern?",
@@ -2772,7 +2769,8 @@
     "clearDescription": "Alle gespeicherten Anfragen und Antworten werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · Bilder: {{images}}",
     "request": "Anfrage",
-    "response": "Antwort"
+    "response": "Antwort",
+    "summary": "Jede Anfrage an einen KI-Anbieter, gespeichert nur auf diesem Computer."
   },
   "mcpServers": {
     "title": "Eigene Datenquellen im Chat (MCP)",
@@ -2799,7 +2797,8 @@
       "credentials": "Zugangsdaten gehören nicht in die Adresse; nutze das Token-Feld.",
       "insecure": "Unverschlüsseltes http:// ist nur für Server auf diesem Computer erlaubt."
     },
-    "privacy": "Bei einer Chat-Frage wählt die KI passende Werkzeuge aus; deren Argumente gehen an den Server. Was der Server zurückgibt, prüft die App nicht und kennzeichnet es im Chat als externe Quelle."
+    "privacy": "Bei einer Chat-Frage wählt die KI passende Werkzeuge aus; deren Argumente gehen an den Server. Was der Server zurückgibt, prüft die App nicht und kennzeichnet es im Chat als externe Quelle.",
+    "summary": "Eigene Datenquellen an den Chat anbinden."
   },
   "agentGateway": {
     "title": "Zugriff für andere KI-Werkzeuge",
@@ -2844,7 +2843,8 @@
         "title": "Eintrag für Claude Desktop",
         "hint": "In Claude Desktop unter Einstellungen → Entwickler → Konfiguration bearbeiten einfügen und Claude neu starten. Braucht Node.js; die Brücke „mcp-remote“ wird beim ersten Start geladen."
       }
-    }
+    },
+    "summary": "Andere KI-Programme auf diesem Computer auf das Portfolio zugreifen lassen."
   },
   "agentControl": {
     "source": "Ausgelöst über MCP von einem verbundenen KI-Werkzeug",
@@ -3001,7 +3001,8 @@
       "adoptThresholds": "Schwellen übernehmen",
       "resetThresholds": "Zurücksetzen",
       "measuredInUse": "Gemessene Schwellen sind übernommen und gelten für die Anzeige.",
-      "thresholdsSaved": "Schwellen gespeichert"
+      "thresholdsSaved": "Schwellen gespeichert",
+      "summary": "Ein Bildmodell beantwortet Standort-Fragen am Luftbild vor. Optional."
     }
   }
 }

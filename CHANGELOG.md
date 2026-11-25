@@ -46,6 +46,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **AI settings without the "For IT and integration" group.** All five
+  cards of the AI tab (language model, site questions, AI record book, MCP
+  data sources, agent gateway) now sit on one level and start folded, with
+  their status badge and a one-line summary; a click opens a card. The
+  language model card opens by itself when you arrive from the AI setup
+  prompt.
+
 - **Stock over time no longer waits a minute per location.** The count
   across image dates asked OpenStreetMap for the roof mask without a time
   limit; with the public Overpass servers busy that took about a minute per

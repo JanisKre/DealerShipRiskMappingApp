@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { FoldableSettingsCard } from "./FoldableSettingsCard";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import {
@@ -29,13 +30,6 @@ import type { LlmProvider, LlmSettings, Settings } from "@shared/types";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import { Input } from "@renderer/components/ui/input";
 import {
   Select,
@@ -108,6 +102,10 @@ export function LlmSettingsCard({
   ref?: React.Ref<HTMLDivElement>;
 }>): React.JSX.Element {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(highlight);
+  useEffect(() => {
+    if (highlight) setOpen(true);
+  }, [highlight]);
   const llm = settings.llm;
   const provider = llm?.provider ?? "openai";
   const model = llm?.model ?? "";
@@ -302,302 +300,300 @@ export function LlmSettingsCard({
   const apiKeyId = useId();
 
   return (
-    <Card
+    <FoldableSettingsCard
       ref={ref}
-      className={cn(
-        "scroll-mt-8",
-        highlight && !ready && "ring-2 ring-primary",
-      )}
+      className={cn(highlight && !ready && "ring-2 ring-primary")}
+      // Open when the user came from the AI setup prompt.
+      open={open}
+      onOpenChange={setOpen}
+      title={t("settings.llmProvider")}
+      titleExtra={
+        <SettingInfo
+          topic="llm"
+          label={t("settings.llmProvider")}
+          doc="settings#ai-assistant"
+        />
+      }
+      badge={
+        <Badge variant={ready ? "secondary" : "outline"}>
+          {t(ready ? "settings.llmReady" : "settings.llmNotReady")}
+        </Badge>
+      }
+      summary={t("settings.llmSummary")}
+      description={t("settings.llmDescription")}
+      contentClassName="space-y-6"
     >
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-1.5 text-base">
-            {t("settings.llmProvider")}
-            <SettingInfo
-              topic="llm"
-              label={t("settings.llmProvider")}
-              doc="settings#ai-assistant"
-            />
-          </CardTitle>
-          <Badge variant={ready ? "secondary" : "outline"}>
-            {t(ready ? "settings.llmReady" : "settings.llmNotReady")}
-          </Badge>
-        </div>
-        <CardDescription>{t("settings.llmDescription")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* 1 — Provider */}
-        <Step number={1} title={t("settings.steps.provider")}>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {PROVIDERS.map(({ id, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={provider === id}
-                onClick={() => {
-                  // Endpoint and model belong to the previous provider.
-                  if (id !== provider)
-                    void saveLlm({ provider: id, baseUrl: "", model: "" });
-                }}
-                className={cn(
-                  "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  provider === id && "border-primary bg-primary/5",
-                )}
-              >
-                <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {t(`settings.providers.${id}.title`)}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {t(`settings.providers.${id}.description`)}
-                  </span>
+      {/* 1 — Provider */}
+      <Step number={1} title={t("settings.steps.provider")}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {PROVIDERS.map(({ id, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={provider === id}
+              onClick={() => {
+                // Endpoint and model belong to the previous provider.
+                if (id !== provider)
+                  void saveLlm({ provider: id, baseUrl: "", model: "" });
+              }}
+              className={cn(
+                "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                provider === id && "border-primary bg-primary/5",
+              )}
+            >
+              <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">
+                  {t(`settings.providers.${id}.title`)}
                 </span>
-              </button>
-            ))}
-          </div>
-        </Step>
+                <span className="block text-xs text-muted-foreground">
+                  {t(`settings.providers.${id}.description`)}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Step>
 
-        {/* 2 — Access */}
-        <Step number={2} title={t("settings.steps.access")}>
-          {provider === "local" ? (
-            <LocalRuntimePicker
-              status={localStatus}
-              detecting={detecting}
-              selected={runtime}
-              onDetect={() => void detectLocal()}
-              onSelect={(r) =>
-                void saveLlm({ baseUrl: LOCAL_RUNTIMES[r].baseUrl, model: "" })
-              }
-            />
-          ) : (
-            <>
-              {provider === "custom" && (
-                <BaseUrlField
-                  value={baseUrl}
-                  placeholder={DEFAULT_BASE_URLS.custom}
-                  hint={t("settings.customBaseUrlHint")}
-                  error={
-                    baseUrlCheck.ok
-                      ? null
-                      : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
+      {/* 2 — Access */}
+      <Step number={2} title={t("settings.steps.access")}>
+        {provider === "local" ? (
+          <LocalRuntimePicker
+            status={localStatus}
+            detecting={detecting}
+            selected={runtime}
+            onDetect={() => void detectLocal()}
+            onSelect={(r) =>
+              void saveLlm({ baseUrl: LOCAL_RUNTIMES[r].baseUrl, model: "" })
+            }
+          />
+        ) : (
+          <>
+            {provider === "custom" && (
+              <BaseUrlField
+                value={baseUrl}
+                placeholder={DEFAULT_BASE_URLS.custom}
+                hint={t("settings.customBaseUrlHint")}
+                error={
+                  baseUrlCheck.ok
+                    ? null
+                    : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
+                }
+                onChange={setBaseUrl}
+                onCommit={commitBaseUrl}
+              />
+            )}
+            <div className="space-y-1">
+              <label htmlFor={apiKeyId} className="text-sm font-medium">
+                {t("settings.apiKey")}
+                {provider === "custom" && (
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    ({t("settings.optional")})
+                  </span>
+                )}
+              </label>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveApiKey();
+                }}
+              >
+                <Input
+                  id={apiKeyId}
+                  className="min-w-0 flex-1"
+                  type="password"
+                  value={apiKey}
+                  placeholder={
+                    llm?.hasApiKey && !accessRejected
+                      ? t("settings.apiKeySetPlaceholder")
+                      : t("settings.apiKeyUnsetPlaceholder")
                   }
-                  onChange={setBaseUrl}
-                  onCommit={commitBaseUrl}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  className="shrink-0"
+                  disabled={!apiKey.trim()}
+                >
+                  {t("common.save")}
+                </Button>
+              </form>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.apiKeyHint")}
+              </p>
+            </div>
+          </>
+        )}
+
+        {provider !== "custom" && (
+          <div className="space-y-2">
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto gap-1 px-0 text-xs text-muted-foreground hover:text-foreground"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((v) => !v)}
+            >
+              {showAdvanced ? (
+                <ChevronDown className="size-3.5" />
+              ) : (
+                <ChevronRight className="size-3.5" />
+              )}
+              {t("settings.advanced")}
+            </Button>
+            {showAdvanced && (
+              <BaseUrlField
+                value={baseUrl}
+                placeholder={DEFAULT_BASE_URLS[provider]}
+                hint={t(
+                  provider === "local"
+                    ? "settings.local.baseUrlHint"
+                    : "settings.baseUrlHint",
+                )}
+                error={
+                  baseUrlCheck.ok
+                    ? null
+                    : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
+                }
+                onChange={setBaseUrl}
+                onCommit={commitBaseUrl}
+              />
+            )}
+          </div>
+        )}
+      </Step>
+
+      {/* 3 — Model */}
+      <Step number={3} title={t("settings.steps.model")}>
+        {!listable ? (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              provider === "custom"
+                ? "settings.models.needBaseUrl"
+                : "settings.models.needKey",
+            )}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              {showDropdown ? (
+                <Select
+                  value={model || undefined}
+                  onValueChange={(id) => void selectModel(id)}
+                >
+                  <SelectTrigger className="min-w-0 flex-1">
+                    <SelectValue
+                      placeholder={t("settings.models.pick", {
+                        count: options.length,
+                      })}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.label ? `${m.label} (${m.id})` : m.id}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  className="min-w-0 flex-1"
+                  value={manualModel}
+                  disabled={modelsLoading}
+                  placeholder={
+                    modelsLoading
+                      ? t("settings.models.loading")
+                      : t(`settings.models.manualPlaceholderFor.${provider}`)
+                  }
+                  onChange={(e) => setManualModel(e.target.value)}
+                  onBlur={() => {
+                    if (manualModel.trim() && manualModel !== model)
+                      void selectModel(manualModel.trim());
+                  }}
                 />
               )}
-              <div className="space-y-1">
-                <label htmlFor={apiKeyId} className="text-sm font-medium">
-                  {t("settings.apiKey")}
-                  {provider === "custom" && (
-                    <span className="font-normal text-muted-foreground">
-                      {" "}
-                      ({t("settings.optional")})
-                    </span>
-                  )}
-                </label>
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void saveApiKey();
-                  }}
-                >
-                  <Input
-                    id={apiKeyId}
-                    className="min-w-0 flex-1"
-                    type="password"
-                    value={apiKey}
-                    placeholder={
-                      llm?.hasApiKey && !accessRejected
-                        ? t("settings.apiKeySetPlaceholder")
-                        : t("settings.apiKeyUnsetPlaceholder")
-                    }
-                    onChange={(e) => setApiKey(e.target.value)}
-                  />
-                  <Button
-                    type="submit"
-                    className="shrink-0"
-                    disabled={!apiKey.trim()}
-                  >
-                    {t("common.save")}
-                  </Button>
-                </form>
-                <p className="text-xs text-muted-foreground">
-                  {t("settings.apiKeyHint")}
-                </p>
-              </div>
-            </>
-          )}
+              <HintButton
+                variant="outline"
+                size="icon"
+                className="shrink-0"
+                onClick={() => void loadModels()}
+                disabled={modelsLoading}
+                aria-label={t("settings.models.reload")}
+              >
+                {modelsLoading ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <RefreshCw />
+                )}
+              </HintButton>
+            </div>
 
-          {provider !== "custom" && (
-            <div className="space-y-2">
+            {models?.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  provider === "local"
+                    ? "settings.models.noneLocal"
+                    : "settings.models.none",
+                )}
+              </p>
+            )}
+            {modelsHint && (
+              <p className="text-xs text-muted-foreground">{modelsHint}</p>
+            )}
+            {modelsError && !localRuntimeMissing && (
+              <p className="text-xs text-destructive">
+                {t("settings.models.failed", { error: modelsError })}
+              </p>
+            )}
+            {models && models.length > 0 && (
               <Button
                 variant="link"
                 size="sm"
-                className="h-auto gap-1 px-0 text-xs text-muted-foreground hover:text-foreground"
-                aria-expanded={showAdvanced}
-                onClick={() => setShowAdvanced((v) => !v)}
+                className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => setManualEntry((v) => !v)}
               >
-                {showAdvanced ? (
-                  <ChevronDown className="size-3.5" />
-                ) : (
-                  <ChevronRight className="size-3.5" />
+                {t(
+                  manualEntry
+                    ? "settings.models.backToList"
+                    : "settings.models.enterManually",
                 )}
-                {t("settings.advanced")}
               </Button>
-              {showAdvanced && (
-                <BaseUrlField
-                  value={baseUrl}
-                  placeholder={DEFAULT_BASE_URLS[provider]}
-                  hint={t(
-                    provider === "local"
-                      ? "settings.local.baseUrlHint"
-                      : "settings.baseUrlHint",
-                  )}
-                  error={
-                    baseUrlCheck.ok
-                      ? null
-                      : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
-                  }
-                  onChange={setBaseUrl}
-                  onCommit={commitBaseUrl}
-                />
-              )}
-            </div>
-          )}
-        </Step>
-
-        {/* 3 — Model */}
-        <Step number={3} title={t("settings.steps.model")}>
-          {!listable ? (
-            <p className="text-sm text-muted-foreground">
-              {t(
-                provider === "custom"
-                  ? "settings.models.needBaseUrl"
-                  : "settings.models.needKey",
-              )}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                {showDropdown ? (
-                  <Select
-                    value={model || undefined}
-                    onValueChange={(id) => void selectModel(id)}
-                  >
-                    <SelectTrigger className="min-w-0 flex-1">
-                      <SelectValue
-                        placeholder={t("settings.models.pick", {
-                          count: options.length,
-                        })}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {options.map((m) => (
-                        <SelectItem key={m.id} value={m.id}>
-                          {m.label ? `${m.label} (${m.id})` : m.id}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <Input
-                    className="min-w-0 flex-1"
-                    value={manualModel}
-                    disabled={modelsLoading}
-                    placeholder={
-                      modelsLoading
-                        ? t("settings.models.loading")
-                        : t(`settings.models.manualPlaceholderFor.${provider}`)
-                    }
-                    onChange={(e) => setManualModel(e.target.value)}
-                    onBlur={() => {
-                      if (manualModel.trim() && manualModel !== model)
-                        void selectModel(manualModel.trim());
-                    }}
-                  />
-                )}
-                <HintButton
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0"
-                  onClick={() => void loadModels()}
-                  disabled={modelsLoading}
-                  aria-label={t("settings.models.reload")}
-                >
-                  {modelsLoading ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <RefreshCw />
-                  )}
-                </HintButton>
-              </div>
-
-              {models?.length === 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {t(
-                    provider === "local"
-                      ? "settings.models.noneLocal"
-                      : "settings.models.none",
-                  )}
-                </p>
-              )}
-              {modelsHint && (
-                <p className="text-xs text-muted-foreground">{modelsHint}</p>
-              )}
-              {modelsError && !localRuntimeMissing && (
-                <p className="text-xs text-destructive">
-                  {t("settings.models.failed", { error: modelsError })}
-                </p>
-              )}
-              {models && models.length > 0 && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setManualEntry((v) => !v)}
-                >
-                  {t(
-                    manualEntry
-                      ? "settings.models.backToList"
-                      : "settings.models.enterManually",
-                  )}
-                </Button>
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void testConnection()}
-              disabled={testing || !model}
-            >
-              {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
-              {t("settings.test.button")}
-            </Button>
-            {testing && provider === "local" && (
-              <span className="text-xs text-muted-foreground">
-                {t("settings.test.localSlow")}
-              </span>
             )}
           </div>
-          {testResult && <ConnectionTestResult result={testResult} />}
-        </Step>
-
-        {provider === "local" && (
-          <HuggingFaceModelBrowser
-            canInstall={runtime !== "lmstudio" && runtime !== "llamacpp"}
-            onInstalled={(name) => {
-              void loadModels();
-              void selectModel(name);
-            }}
-          />
         )}
-      </CardContent>
-    </Card>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void testConnection()}
+            disabled={testing || !model}
+          >
+            {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
+            {t("settings.test.button")}
+          </Button>
+          {testing && provider === "local" && (
+            <span className="text-xs text-muted-foreground">
+              {t("settings.test.localSlow")}
+            </span>
+          )}
+        </div>
+        {testResult && <ConnectionTestResult result={testResult} />}
+      </Step>
+
+      {provider === "local" && (
+        <HuggingFaceModelBrowser
+          canInstall={runtime !== "lmstudio" && runtime !== "llamacpp"}
+          onInstalled={(name) => {
+            void loadModels();
+            void selectModel(name);
+          }}
+        />
+      )}
+    </FoldableSettingsCard>
   );
 }
 

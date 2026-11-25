@@ -84,15 +84,15 @@ const SETTINGS: Section[] = [
     title: { en: "Your own data sources in the chat (MCP)", de: "Eigene Datenquellen im Chat (MCP)", fr: "Vos sources de données dans le chat (MCP)" },
     body: {
       en: [
-        "For IT; folded away under “For IT and integration”. MCP (Model Context Protocol) is an open standard through which AI assistants use tools and data of other programs. If your IT runs an MCP server, for example in front of a claims database, the chat can look things up there.",
+        "For IT; on the AI tab, folded like every card there. MCP (Model Context Protocol) is an open standard through which AI assistants use tools and data of other programs. If your IT runs an MCP server, for example in front of a claims database, the chat can look things up there.",
         "The chat only uses tools the server marks as read-only and that you tick. It needs an AI provider. The app does not check what the server returns and marks it in the chat as an external source.",
       ],
       de: [
-        "Für die IT; eingeklappt unter „Für IT und Integration“. MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Betreibt eure IT einen MCP-Server, etwa vor einer Schadendatenbank, kann der Chat dort nachschlagen.",
+        "Für die IT; im Reiter KI, eingeklappt wie alle Karten dort. MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Betreibt eure IT einen MCP-Server, etwa vor einer Schadendatenbank, kann der Chat dort nachschlagen.",
         "Der Chat nutzt nur Werkzeuge, die der Server als nur lesend kennzeichnet und die du ankreuzt. Er braucht einen KI-Anbieter. Was der Server zurückgibt, prüft die App nicht und kennzeichnet es im Chat als externe Quelle.",
       ],
       fr: [
-        "Pour le service informatique ; replié sous « Pour l’informatique et l’intégration ». MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. Si votre service informatique exploite un serveur MCP, par exemple devant une base de sinistres, le chat peut y faire des recherches.",
+        "Pour le service informatique ; dans l’onglet IA, replié comme toutes les cartes. MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. Si votre service informatique exploite un serveur MCP, par exemple devant une base de sinistres, le chat peut y faire des recherches.",
         "Le chat n’utilise que les outils que le serveur marque en lecture seule et que vous cochez. Il a besoin d’un fournisseur d’IA. L’application ne vérifie pas ce que renvoie le serveur et l’indique dans le chat comme source externe.",
       ],
     },
@@ -102,15 +102,15 @@ const SETTINGS: Section[] = [
     title: { en: "Access for other AI tools", de: "Zugriff für andere KI-Werkzeuge", fr: "Accès pour d’autres outils IA" },
     body: {
       en: [
-        "For IT; also under “For IT and integration”, and off by default. The opposite direction to MCP servers: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop or Claude Code, can read the portfolio and, with a second switch, operate the app (open a portfolio, show a location, start an analysis). Every action appears in the app.",
+        "For IT; also on the AI tab, and off by default. The opposite direction to MCP servers: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop or Claude Code, can read the portfolio and, with a second switch, operate the app (open a portfolio, show a location, start an analysis). Every action appears in the app.",
         "Only programs on this computer that hold the token (a kind of password for programs) get in. They receive names, postcode and town, hail zone, vehicle counts, EAL, exposure and sources; never notes, street addresses, coordinates or lot boundaries. The connected program may send this data to its own AI model.",
       ],
       de: [
-        "Für die IT; ebenfalls unter „Für IT und Integration“ und ab Werk ausgeschaltet. Die Gegenrichtung zu MCP-Servern: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder Claude Code, können das Portfolio lesen und mit einem zweiten Schalter die App bedienen (Portfolio öffnen, Standort zeigen, Analyse starten). Jede Aktion erscheint in der App.",
+        "Für die IT; ebenfalls im Reiter KI und ab Werk ausgeschaltet. Die Gegenrichtung zu MCP-Servern: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder Claude Code, können das Portfolio lesen und mit einem zweiten Schalter die App bedienen (Portfolio öffnen, Standort zeigen, Analyse starten). Jede Aktion erscheint in der App.",
         "Zugriff haben nur Programme auf diesem Computer, die das Token kennen (eine Art Passwort für Programme). Sie erhalten Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellen; nie Notizen, Straßenadressen, Koordinaten oder Grundstücksgrenzen. Das verbundene Programm kann diese Daten an sein eigenes KI-Modell senden.",
       ],
       fr: [
-        "Pour le service informatique ; également sous « Pour l’informatique et l’intégration » et désactivé par défaut. Le sens inverse des serveurs MCP : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou Claude Code, peuvent lire le portefeuille et, avec un second interrupteur, piloter l’application (ouvrir un portefeuille, afficher un site, lancer une analyse). Chaque action apparaît dans l’application.",
+        "Pour le service informatique ; également dans l’onglet IA et désactivé par défaut. Le sens inverse des serveurs MCP : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou Claude Code, peuvent lire le portefeuille et, avec un second interrupteur, piloter l’application (ouvrir un portefeuille, afficher un site, lancer une analyse). Chaque action apparaît dans l’application.",
         "Seuls les programmes de cet ordinateur qui connaissent le jeton (une sorte de mot de passe pour programmes) y accèdent. Ils reçoivent noms, code postal et ville, zone de grêle, nombre de véhicules, EAL, exposition et sources ; jamais les notes, adresses, coordonnées ni limites de terrain. Le programme connecté peut envoyer ces données à son propre modèle d’IA.",
       ],
     },

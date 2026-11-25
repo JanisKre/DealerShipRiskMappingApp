@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 import { validateOverpassUrl } from "@shared/overpass-url";
 import { useSearchParams } from "react-router-dom";
 import {
-  ChevronDown,
-  ChevronRight,
   Database,
   Loader2,
   Monitor,
@@ -115,11 +113,6 @@ export function SettingsPage(): React.JSX.Element {
   const overpassCheck =
     overpassUrl.trim() === "" ? null : validateOverpassUrl(overpassUrl);
 
-  // null: not toggled yet, so it follows whether an integration is in use.
-  const [integrationsOpen, setIntegrationsOpen] = useState<boolean | null>(
-    null,
-  );
-
   const settingsLoaded = settings !== null;
   useEffect(() => {
     if (focusAi && settingsLoaded)
@@ -142,11 +135,6 @@ export function SettingsPage(): React.JSX.Element {
       </div>
     );
   }
-
-  const showIntegrations =
-    integrationsOpen ??
-    (Boolean(settings.agentGateway?.enabled) ||
-      (settings.mcpServers?.length ?? 0) > 0);
 
   function notifySaved(): void {
     // i18n.t, not the render's `t`: after a language switch this render
@@ -266,35 +254,8 @@ export function SettingsPage(): React.JSX.Element {
           />
           <SiteQuestionsSettingsCard settings={settings} onUpdate={update} />
           <AiLogCard settings={settings} onUpdate={update} />
-          {/* Integrations are for IT, not for everyday underwriting: folded
-              away unless one of them is already in use. */}
-          <section className="space-y-4">
-            <div>
-              <Button
-                variant="link"
-                size="sm"
-                className="h-auto gap-1 px-0 text-sm font-medium text-foreground"
-                aria-expanded={showIntegrations}
-                onClick={() => setIntegrationsOpen(!showIntegrations)}
-              >
-                {showIntegrations ? (
-                  <ChevronDown className="size-4" />
-                ) : (
-                  <ChevronRight className="size-4" />
-                )}
-                {t("settings.integrations.title")}
-              </Button>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.integrations.hint")}
-              </p>
-            </div>
-            {showIntegrations && (
-              <>
-                <McpServersCard settings={settings} onUpdate={update} />
-                <AgentGatewayCard settings={settings} onUpdate={update} />
-              </>
-            )}
-          </section>
+          <McpServersCard settings={settings} onUpdate={update} />
+          <AgentGatewayCard settings={settings} onUpdate={update} />
         </TabsContent>
 
         <TabsContent value="data" className="mt-6 space-y-6">

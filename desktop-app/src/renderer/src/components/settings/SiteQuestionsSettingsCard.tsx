@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { FoldableSettingsCard } from "./FoldableSettingsCard";
 import { useTranslation } from "react-i18next";
 import { Download, Loader2, PlugZap } from "lucide-react";
 import type { Settings } from "@shared/types";
@@ -23,13 +24,6 @@ import {
 import type { OllamaPullChunk } from "@shared/ipc-schema";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import { Input } from "@renderer/components/ui/input";
 import {
   Select,
@@ -529,153 +523,150 @@ export function SiteQuestionsSettingsCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">
-          {t("siteQuestions.settings.title")}
-          <SettingInfo
-            topic="siteQuestions"
-            label={t("siteQuestions.settings.title")}
-            doc="settings#site-questions"
-          />
-        </CardTitle>
-        <CardDescription>
-          {t("siteQuestions.settings.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">
-            {t("siteQuestions.settings.engine")}
-          </span>
-          <Select
-            value={choice}
-            onValueChange={(v) =>
-              void update({ engine: v as DecisionEngineChoice })
-            }
-          >
-            <SelectTrigger className="w-full max-w-md">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DECISION_ENGINE_CHOICES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {t(`siteQuestions.choice.${c}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-        <p className="text-xs text-muted-foreground">
-          {resolved
-            ? t(
-                local
-                  ? "siteQuestions.settings.answersLocal"
-                  : "siteQuestions.settings.answersRemote",
-                {
-                  engine: t(`siteQuestions.engine.${resolved}`),
-                  model: resolvedModel,
-                },
-              )
-            : t("siteQuestions.settings.noEngine")}
-        </p>
+    <FoldableSettingsCard
+      title={t("siteQuestions.settings.title")}
+      titleExtra={
+        <SettingInfo
+          topic="siteQuestions"
+          label={t("siteQuestions.settings.title")}
+          doc="settings#site-questions"
+        />
+      }
+      summary={t("siteQuestions.settings.summary")}
+      description={t("siteQuestions.settings.description")}
+      contentClassName="space-y-4"
+    >
+      <label className="block space-y-1">
+        <span className="text-sm font-medium">
+          {t("siteQuestions.settings.engine")}
+        </span>
+        <Select
+          value={choice}
+          onValueChange={(v) =>
+            void update({ engine: v as DecisionEngineChoice })
+          }
+        >
+          <SelectTrigger className="w-full max-w-md">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {DECISION_ENGINE_CHOICES.map((c) => (
+              <SelectItem key={c} value={c}>
+                {t(`siteQuestions.choice.${c}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {resolved
+          ? t(
+              local
+                ? "siteQuestions.settings.answersLocal"
+                : "siteQuestions.settings.answersRemote",
+              {
+                engine: t(`siteQuestions.engine.${resolved}`),
+                model: resolvedModel,
+              },
+            )
+          : t("siteQuestions.settings.noEngine")}
+      </p>
 
-        {engine === "openai" && (
+      {engine === "openai" && (
+        <TextSetting
+          label={t("siteQuestions.settings.model")}
+          hint={t("siteQuestions.settings.openaiHint")}
+          value={decisions?.openaiModel}
+          placeholder={OPENAI_DECISIONS_DEFAULT_MODEL}
+          onSave={(openaiModel) => update({ openaiModel })}
+        />
+      )}
+      {engine === "google" && (
+        <>
           <TextSetting
             label={t("siteQuestions.settings.model")}
-            hint={t("siteQuestions.settings.openaiHint")}
-            value={decisions?.openaiModel}
-            placeholder={OPENAI_DECISIONS_DEFAULT_MODEL}
-            onSave={(openaiModel) => update({ openaiModel })}
+            hint={t("siteQuestions.settings.googleHint")}
+            value={decisions?.googleModel}
+            placeholder={GOOGLE_DECISIONS_DEFAULT_MODEL}
+            onSave={(googleModel) => update({ googleModel })}
           />
-        )}
-        {engine === "google" && (
-          <>
-            <TextSetting
-              label={t("siteQuestions.settings.model")}
-              hint={t("siteQuestions.settings.googleHint")}
-              value={decisions?.googleModel}
-              placeholder={GOOGLE_DECISIONS_DEFAULT_MODEL}
-              onSave={(googleModel) => update({ googleModel })}
-            />
-            <KeySetting
-              kind="google"
-              present={decisions?.hasGoogleKey}
-              onSaved={() => update({})}
-            />
-          </>
-        )}
-        {engine === "systemone" && (
-          <>
-            <TextSetting
-              label={t("siteQuestions.settings.serverUrl")}
-              hint={t("siteQuestions.settings.systemoneHint")}
-              value={decisions?.systemoneBaseUrl}
-              placeholder={SYSTEMONE_DEFAULT_BASE_URL}
-              onSave={(systemoneBaseUrl) =>
-                update({ systemoneBaseUrl }).catch((error: unknown) =>
-                  notify.failed(error, t("common.saveFailed")),
-                )
-              }
-            />
-            <TextSetting
-              label={t("siteQuestions.settings.model")}
-              value={decisions?.systemoneModel}
-              placeholder={SYSTEMONE_DEFAULT_MODEL}
-              onSave={(systemoneModel) => update({ systemoneModel })}
-            />
-            <KeySetting
-              kind="systemone"
-              present={decisions?.hasSystemoneKey}
-              onSaved={() => update({})}
-            />
-          </>
-        )}
-        {engine === "ollama" && (
-          <LocalModels
-            decisions={decisions}
-            onUpdate={(patch) =>
-              update(patch).catch((error: unknown) =>
+          <KeySetting
+            kind="google"
+            present={decisions?.hasGoogleKey}
+            onSaved={() => update({})}
+          />
+        </>
+      )}
+      {engine === "systemone" && (
+        <>
+          <TextSetting
+            label={t("siteQuestions.settings.serverUrl")}
+            hint={t("siteQuestions.settings.systemoneHint")}
+            value={decisions?.systemoneBaseUrl}
+            placeholder={SYSTEMONE_DEFAULT_BASE_URL}
+            onSave={(systemoneBaseUrl) =>
+              update({ systemoneBaseUrl }).catch((error: unknown) =>
                 notify.failed(error, t("common.saveFailed")),
               )
             }
           />
-        )}
-        {engine === "llm" && (
-          <p className="text-xs text-muted-foreground">
-            {t("siteQuestions.settings.llmHint")}
-          </p>
-        )}
-        {choice === "auto" && engine !== "ollama" && (
-          <p className="text-xs text-muted-foreground">
-            {t("siteQuestions.settings.openSourceHint")}
-          </p>
-        )}
-
-        {engine && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={testing}
-              onClick={() => void runTest()}
-            >
-              {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
-              {t("siteQuestions.settings.test")}
-            </Button>
-            {test && <span className="text-xs">{test}</span>}
-          </div>
-        )}
-
-        <Calibration
-          thresholds={decisions?.thresholds}
-          onSave={(thresholds) =>
-            update({ thresholds }).then(() =>
-              notify.success(t("siteQuestions.settings.thresholdsSaved")),
+          <TextSetting
+            label={t("siteQuestions.settings.model")}
+            value={decisions?.systemoneModel}
+            placeholder={SYSTEMONE_DEFAULT_MODEL}
+            onSave={(systemoneModel) => update({ systemoneModel })}
+          />
+          <KeySetting
+            kind="systemone"
+            present={decisions?.hasSystemoneKey}
+            onSaved={() => update({})}
+          />
+        </>
+      )}
+      {engine === "ollama" && (
+        <LocalModels
+          decisions={decisions}
+          onUpdate={(patch) =>
+            update(patch).catch((error: unknown) =>
+              notify.failed(error, t("common.saveFailed")),
             )
           }
         />
-      </CardContent>
-    </Card>
+      )}
+      {engine === "llm" && (
+        <p className="text-xs text-muted-foreground">
+          {t("siteQuestions.settings.llmHint")}
+        </p>
+      )}
+      {choice === "auto" && engine !== "ollama" && (
+        <p className="text-xs text-muted-foreground">
+          {t("siteQuestions.settings.openSourceHint")}
+        </p>
+      )}
+
+      {engine && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={testing}
+            onClick={() => void runTest()}
+          >
+            {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
+            {t("siteQuestions.settings.test")}
+          </Button>
+          {test && <span className="text-xs">{test}</span>}
+        </div>
+      )}
+
+      <Calibration
+        thresholds={decisions?.thresholds}
+        onSave={(thresholds) =>
+          update({ thresholds }).then(() =>
+            notify.success(t("siteQuestions.settings.thresholdsSaved")),
+          )
+        }
+      />
+    </FoldableSettingsCard>
   );
 }

@@ -161,6 +161,13 @@ test("a local open model is downloaded, chosen and tested without leaving the co
     })
     .first();
   await expect(card).toBeVisible();
+  // Every card of the AI tab starts folded, with a one-line summary.
+  const toggle = card.getByRole("button", {
+    name: "Standort-Fragen am Luftbild",
+    exact: true,
+  });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   await expect(card).toContainText("Liquid AI d1 2B");
   await expect(card).toContainText("Außerdem installiert: llama3.2:latest");
 
