@@ -157,7 +157,7 @@ test("a local open model is downloaded, chosen and tested without leaving the co
   await page.getByRole("tab", { name: /KI/ }).click();
   const card = page
     .locator("[data-slot=card]", {
-      hasText: "Standort-Fragen (Decision-Modelle)",
+      hasText: "Standort-Fragen am Luftbild",
     })
     .first();
   await expect(card).toBeVisible();

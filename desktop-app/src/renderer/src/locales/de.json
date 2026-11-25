@@ -374,9 +374,9 @@
     "language": "Sprache",
     "llmProvider": "KI-Assistent",
     "model": "Modell",
-    "apiKey": "API-Key",
-    "apiKeyHint": "Über safeStorage im OS-Keychain abgelegt — nie im Klartext.",
-    "baseUrl": "Endpunkt (Base-URL)",
+    "apiKey": "Zugangsschlüssel (API-Key)",
+    "apiKeyHint": "Den Schlüssel erstellst du in deinem Konto beim Anbieter. Die App speichert ihn verschlüsselt im Schlüsselbund des Betriebssystems.",
+    "baseUrl": "Adresse (Base-URL)",
     "baseUrlErrors": {
       "invalid-url": "Keine gültige Adresse. Beispiel: https://proxy.example.com/v1",
       "not-http": "Die Adresse muss mit http:// oder https:// beginnen.",
@@ -384,16 +384,16 @@
       "not-local": "Ein lokales Modell muss auf diesem Computer laufen (localhost oder 127.0.0.1).",
       "insecure": "Ohne Verschlüsselung (http://) nur auf diesem Computer. Für einen Server im Netz bitte https:// verwenden."
     },
-    "baseUrlHint": "Leer lassen für den offiziellen Endpunkt. Für einen Proxy z. B. http://localhost:6655/openai/v1 (OpenAI/Custom) oder http://localhost:6655/anthropic (Claude).",
-    "apiKeySetPlaceholder": "•••••••• (hinterlegt) — neuen Key eingeben zum Ersetzen",
-    "apiKeyUnsetPlaceholder": "Wird verschlüsselt gespeichert (OS-Keychain)",
+    "baseUrlHint": "Leer lassen, dann gilt die offizielle Adresse des Anbieters. Nur ändern, wenn die IT einen Proxy vorgibt, z. B. http://localhost:6655/openai/v1 (OpenAI/Eigener Server) oder http://localhost:6655/anthropic (Claude).",
+    "apiKeySetPlaceholder": "•••••••• (gespeichert) – zum Ersetzen neuen Schlüssel einfügen",
+    "apiKeyUnsetPlaceholder": "Schlüssel hier einfügen",
     "natCat": {
       "title": "Hagel-Datenquelle",
       "statusDefault": "Standard: Screening",
       "statusLicensed": "Lizenzdaten aktiv",
       "reset": "Auf Standard zurücksetzen",
       "resetHint": "Hagel wieder mit dem Screening bewerten (eigene PLZ-Hagelzonen, Open-Meteo). Angebundene Anbieter bleiben gespeichert.",
-      "intro": "Lege fest, woher der Hagel-Score kommt. Ohne Auswahl gilt das Screening: eigene Hagelzone nach Postleitzahl, sonst eine Open-Meteo-Wetterschätzung. Die App bewertet ausschließlich Hagel.",
+      "intro": "Woher der Hagel-Score kommt. Standard ist das Screening: die eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten (Open-Meteo). Lizenzierte Daten eines Anbieters lassen sich unten anbinden. Die App bewertet ausschließlich Hagel.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – Standard",
       "notConnected": "nicht angebunden",
@@ -406,7 +406,7 @@
       },
       "catalog": {
         "title": "Anbieter",
-        "description": "Gängige Datenquellen für Hagel. Kommerzielle Anbieter werden über einen HTTPS-Endpunkt im Hazard-API-Format der App angebunden (Vertrag und ggf. Übersetzungsdienst beim Anbieter erforderlich). Verwendet wird nur der Hagelwert. Angaben zur Abdeckung laut Herstellern, Stand Oktober 2026.",
+        "description": "Gängige Hagel-Datenquellen. Ein kommerzieller Anbieter braucht einen Vertrag; angebunden wird er von der IT über eine Schnittstelle im Format der App (Hazard-API), ggf. mit einem Übersetzungsdienst. Verwendet wird nur der Hagelwert. Abdeckung laut Herstellern, Stand Oktober 2026.",
         "customName": "Eigene Hazard-API",
         "website": "Website des Anbieters",
         "license": {
@@ -447,17 +447,17 @@
     },
     "satelliteSource": {
       "title": "Luftbildquelle",
-      "description": "Luftbilder für die Kartenansicht und die Fahrzeugerkennung. Beide nutzen dieselbe Quelle; sie wird mit jeder Erkennung gespeichert.",
+      "description": "Luftbilder für die Karte und die Fahrzeugzählung. Je schärfer das Bild, desto genauer zählt die App die Fahrzeuge. Die verwendete Quelle wird mit jeder Zählung gespeichert.",
       "autoOption": "Automatisch (empfohlen)",
-      "autoShort": "Beste verfügbare Quelle je Standort",
+      "autoShort": "Schärfstes aktuelles Bild je Standort",
       "esriOption": "Esri World Imagery",
-      "esriShort": "Nur Esri verwenden",
+      "esriShort": "Überall dasselbe Satellitenbild, meist gröber",
       "customOption": "Eigene Quelle",
-      "customShort": "Eigener Kacheldienst, sonst automatisch",
+      "customShort": "Eigener Bilddienst, sonst automatisch",
       "modeHint": {
-        "auto": "Wählt pro Standort die neueste Quelle: Esri World Imagery oder das amtliche Orthophoto des Bundeslandes ({{count}} Länder mit offenem Dienst). Ist ein schärferes Bild weniger als ein halbes Jahr älter, gewinnt das schärfere.",
-        "esri": "Verwendet überall Esri World Imagery, auch dort, wo ein amtliches Orthophoto neuer oder schärfer ist.",
-        "wms": "Verwendet die eigene Quelle überall dort, wo sie ein Bild liefert. Wo nicht, gilt die automatische Auswahl (Esri oder amtliches Orthophoto); das steht dann in der Legende und bei der Zählung."
+        "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Die Fahrzeugzählung braucht 25 cm oder feiner; auf gröberen Bildern zählt sie zu wenig. Grundsätzlich gewinnt das neueste Bild; ein schärferes, das höchstens ein halbes Jahr älter ist, geht vor.",
+        "esri": "Nimmt überall das Satellitenbild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. Wo es nur 30–50 cm pro Pixel hat, zählt die Fahrzeugerkennung zu wenig.",
+        "wms": "Nimmt den eigenen Bilddienst überall, wo er ein Bild liefert, sonst die automatische Auswahl. Welche Quelle galt, steht in der Legende und bei jeder Zählung."
       },
       "sources": {
         "title": "Quellen",
@@ -466,12 +466,12 @@
           "unused": "Nicht verwendet",
           "fallback": "Ersatz"
         },
-        "esriNote": "Weltweit. Satellitenbilder mit 0,3–0,5 m, stellenweise Orthophotos mit 0,1–0,2 m. Aufnahmedatum aus den Metadaten von Esri.",
-        "stateName": "Amtliche Orthophotos der Bundesländer",
-        "stateNote": "{{count}} Bundesländer mit offenem Dienst, 0,1–0,2 m. Aufnahmedatum aus dem Bildflugverzeichnis des Landes oder des BKG. Hamburg bleibt bei Esri.",
+        "esriNote": "Weltweit. Meist Satellitenbilder mit 30–50 cm pro Pixel, stellenweise Luftbilder mit 10–20 cm. Aufnahmedatum aus den Metadaten von Esri.",
+        "stateName": "Amtliche Luftbilder der Bundesländer (Orthophotos)",
+        "stateNote": "{{count}} Bundesländer mit offenem Dienst, 10–20 cm pro Pixel. Aufnahmedatum aus dem Bildflugverzeichnis des Landes oder des BKG. Hamburg bleibt bei Esri.",
         "stateList": "Länder ({{count}})",
-        "customName": "Eigene Quelle (WMS/XYZ)",
-        "customNote": "Ein eigener Kacheldienst, etwa ein lizenzierter Anbieter oder ein Dienst, der hier fehlt. Aufnahmedatum und Auflösung kann die App nicht abfragen.",
+        "customName": "Eigener Bilddienst (WMS/XYZ)",
+        "customNote": "Für die IT: ein lizenzierter Bilddienst oder einer, der hier fehlt. Aufnahmedatum und Auflösung kann die App bei ihm nicht abfragen.",
         "customInactive": "Angebunden, aber nicht in Verwendung. Zum Verwenden oben „Eigene Quelle“ wählen."
       },
       "form": {
@@ -517,7 +517,7 @@
     "llmReady": "Eingerichtet",
     "llmNotReady": "Nicht eingerichtet",
     "local": {
-      "description": "Die App sucht automatisch nach laufenden Laufzeiten auf diesem Rechner. Portfoliodaten verlassen das Gerät nicht.",
+      "description": "Die App sucht auf diesem Computer nach einem laufenden Programm für lokale Modelle (Ollama, LM Studio, llama.cpp). Portfoliodaten verlassen das Gerät nicht.",
       "checking": "Wird geprüft …",
       "running_one": "Läuft · {{count}} Modell",
       "running_other": "Läuft · {{count}} Modelle",
@@ -587,27 +587,27 @@
     "providers": {
       "openai": {
         "title": "OpenAI",
-        "description": "GPT-Modelle über die OpenAI-API – API-Key nötig."
+        "description": "GPT-Modelle von OpenAI. Braucht einen Zugangsschlüssel aus dem OpenAI-Konto (Kosten je Nutzung); Anfragen gehen an OpenAI."
       },
       "claude": {
         "title": "Anthropic Claude",
-        "description": "Claude-Modelle über die Anthropic-API – API-Key nötig."
+        "description": "Claude-Modelle von Anthropic. Braucht einen Zugangsschlüssel aus dem Anthropic-Konto (Kosten je Nutzung); Anfragen gehen an Anthropic."
       },
       "local": {
         "title": "Lokales Modell",
-        "description": "Läuft auf diesem Rechner (Ollama, LM Studio, llama.cpp) – kein Key, Daten bleiben lokal."
+        "description": "Läuft auf diesem Computer, etwa mit Ollama. Kein Schlüssel, keine Kosten, die Daten bleiben hier. Antwortet langsamer und braucht genug Arbeitsspeicher."
       },
       "custom": {
-        "title": "Eigener Endpunkt",
-        "description": "Jeder OpenAI-kompatible Server: Base-URL und ggf. Key eingeben."
+        "title": "Eigener Server",
+        "description": "Für die IT: ein Firmenserver oder Proxy im OpenAI-Format. Adresse und ggf. Schlüssel kommen von der IT."
       }
     },
     "customBaseUrlHint": "OpenAI-kompatible Adresse, meist auf /v1 endend. Danach werden die verfügbaren Modelle automatisch geladen.",
     "optional": "optional",
-    "advanced": "Erweitert: eigene Base-URL / Proxy",
+    "advanced": "Erweitert: Firmen-Proxy oder eigene Adresse",
     "detectionModel": {
       "title": "Fahrzeugerkennung",
-      "description": "Lokales Erkennungsmodell, das Fahrzeuge im Luftbild zählt. Ohne Erkennungsmodell wird die Fahrzeugzahl aus der Grundstücksfläche geschätzt und als Schätzung markiert.",
+      "description": "Ein Erkennungsmodell, das auf diesem Computer die Fahrzeuge im Luftbild zählt. Ohne es schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und markiert sie als Schätzung.",
       "badgeInstalled": "Installiert",
       "badgeMissing": "Nicht installiert",
       "installed": "Das Erkennungsmodell ist installiert; neue Analysen zählen die Fahrzeuge im Luftbild. Bereits geschätzte Standorte werden beim erneuten Analysieren gezählt.",
@@ -617,7 +617,7 @@
     },
     "dealerDirectory": {
       "title": "Händlerverzeichnis (Overture Maps)",
-      "description": "Ergänzt die Standortsuche um rund 44.000 Auto-, Motorrad-, Lkw- und Wohnmobilhändler in Deutschland aus Overture Maps (u. a. Meta, Microsoft, Foursquare), die in OpenStreetMap oft fehlen. Einmaliger Download von ca. 500 MB, dauert einige Minuten; lokal gespeichert werden nur die Händler.",
+      "description": "Ergänzt die Standortsuche um rund 44.000 Auto-, Motorrad-, Lkw- und Wohnmobilhändler in Deutschland aus Overture Maps (u. a. Meta, Microsoft, Foursquare), die in OpenStreetMap oft fehlen. Lohnt sich, wenn die Suche Händler nicht findet. Einmaliger Download von ca. 500 MB, dauert einige Minuten; lokal gespeichert werden nur die Händler.",
       "notLoaded": "Noch nicht geladen – die Suche nutzt nur OpenStreetMap.",
       "loaded": "{{total}} Händler geladen · Overture-Release {{release}} · Stand {{date}}",
       "download": "Händlerverzeichnis herunterladen",
@@ -636,7 +636,7 @@
     "osmSource": {
       "title": "OpenStreetMap-Daten",
       "urlLabel": "Eigener Overpass-Server (optional)",
-      "statusPublic": "Leer: Die App nutzt die öffentlichen Overpass-Server. Diese sind oft ausgelastet; OSM-Daten kommen dann nur aus dem Cache.",
+      "statusPublic": "Leer lassen: Die App nutzt die öffentlichen Overpass-Server. Sind sie ausgelastet, nutzt sie nur Daten, die sie schon gespeichert hat.",
       "statusOwn": "Die App fragt zuerst diesen Server und nur bei einem Ausfall die öffentlichen. Mit einem lokalen Server werden Dachmaske, Website-Suche und OSM-Händlerflächen bei jeder Analyse genutzt.",
       "errors": {
         "empty": "Bitte eine Adresse eingeben.",
@@ -646,14 +646,14 @@
         "credentials": "Zugangsdaten in der Adresse sind nicht erlaubt.",
         "query-or-fragment": "Bitte nur die Server-Adresse ohne „?“ oder „#“ angeben."
       },
-      "description": "Gebäude, Flächen und Händler-Einträge aus OpenStreetMap.",
+      "description": "Gebäude, Grundstücksflächen und Händler-Einträge aus OpenStreetMap, der freien Weltkarte. Die App fragt sie über öffentliche Server ab; ein eigener Server ist nur für die IT interessant.",
       "badgePublic": "Öffentliche Server",
       "badgeOwn": "Eigener Server"
     },
-    "subtitle": "App-weite Einstellungen – gelten für alle Portfolios auf diesem Rechner.",
+    "subtitle": "Gelten für alle Portfolios auf diesem Computer. Ohne Änderung arbeitet die App mit den empfohlenen Voreinstellungen.",
     "tabs": {
       "general": "Allgemein",
-      "ai": "KI-Assistent",
+      "ai": "KI (optional)",
       "data": "Datenquellen"
     },
     "general": {
@@ -676,7 +676,7 @@
       "colors": {
         "blue": "Blau",
         "green": "Grün",
-        "confidence": "Nach Konfidenz"
+        "confidence": "Nach Sicherheit"
       },
       "dotSize": "Punktgröße",
       "dotSizeHint": "Nur bei der Darstellung als Punkt.",
@@ -689,11 +689,11 @@
       "boxFillHint": "Leicht eingefärbte Fläche in der Box, sonst nur der Rand.",
       "onlySelected": "Nur beim ausgewählten Standort",
       "onlySelectedHint": "Fahrzeuge benachbarter Standorte ausblenden, auch beim Hineinzoomen.",
-      "note": "Nur Anzeige: Fahrzeugzahl und EAL bleiben gleich. Ältere Erkennungen zeigen achsenparallele Boxen; nach einer neuen Erkennung sind sie gedreht wie die Fahrzeuge.",
+      "note": "Nur Anzeige: Fahrzeugzahl und EAL (erwarteter Jahresschaden) bleiben gleich. Ältere Erkennungen zeigen achsenparallele Boxen; nach einer neuen Erkennung sind sie gedreht wie die Fahrzeuge.",
       "reset": "Standard"
     },
     "data": {
-      "description": "Woher die App Hagel-, Luftbild- und Standortdaten bezieht."
+      "description": "Woher die App Hagel-, Luftbild- und Standortdaten bezieht. Ohne Änderung nutzt sie öffentlich verfügbare Quellen; ändern musst du hier nur etwas, wenn ihr lizenzierte Daten habt."
     },
     "support": {
       "title": "App & Support",
@@ -733,6 +733,11 @@
         "confirmText": "Alle Portfolios, Chats, Dashboards, Einstellungen, API-Keys, Caches und Protokolle werden endgültig gelöscht. Das lässt sich nicht rückgängig machen – exportiere vorher, was du behalten möchtest. Die App startet danach neu.",
         "confirmButton": "Endgültig löschen und neu starten"
       }
+    },
+    "llmDescription": "Ein Sprachmodell (LLM, wie hinter ChatGPT oder Claude) erklärt Ergebnisse, schreibt Memos und Nachrichten und beantwortet Fragen im Chat. Fahrzeugzahlen, Hagelzonen und EAL rechnet immer die App selbst; ohne KI fehlen nur diese Zusätze.",
+    "integrations": {
+      "title": "Für IT und Integration",
+      "hint": "Andere Programme an die App anbinden: eigene Datenquellen im Chat und Zugriff für KI-Werkzeuge wie Claude. Für die tägliche Arbeit nicht nötig."
     }
   },
   "model": {
@@ -2666,8 +2671,8 @@
     "response": "Antwort"
   },
   "mcpServers": {
-    "title": "Externe MCP-Server",
-    "description": "Eigene Datenquellen über das Model Context Protocol anbinden, etwa eine Schadendatenbank. Der Chat nutzt nur Werkzeuge, die der Server als nur lesend kennzeichnet und die du hier freigibst.",
+    "title": "Eigene Datenquellen im Chat (MCP)",
+    "description": "Bindet eigene Datenquellen, etwa eine Schadendatenbank, an den Chat an. MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge anderer Programme nutzen. Der Chat nutzt nur Werkzeuge, die der Server als nur lesend kennzeichnet und die du hier freigibst.",
     "empty": "Kein Server verbunden.",
     "enabled": "{{name}} im Chat verwenden",
     "test": "Verbindung testen",
@@ -2694,7 +2699,7 @@
   },
   "agentGateway": {
     "title": "Zugriff für andere KI-Werkzeuge",
-    "description": "Andere Programme auf diesem Computer, etwa Claude oder ein eigener Agent, können das Portfolio lesen und, wenn du es erlaubst, die App bedienen. Nur von diesem Computer aus und nur mit Token.",
+    "description": "Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder ein eigener Agent, können das Portfolio lesen und, wenn du es erlaubst, die App bedienen. Nur von diesem Computer aus und nur mit Token, einer Art Passwort für Programme.",
     "enable": "Zugriff einschalten",
     "enableHint": "Startet einen lokalen Dienst auf 127.0.0.1. Ausgeschaltet ist nichts erreichbar.",
     "mcp": "MCP-Server",
@@ -2839,12 +2844,12 @@
       "doneHint": "Im Dashboard lässt sich jetzt nach Hagelschutz filtern."
     },
     "settings": {
-      "title": "Standort-Fragen (Decision-Modelle)",
-      "description": "Welche Engine die Standort-Fragen am Luftbild beantwortet. Decision-Modelle bewerten jede Antwort mit einer Wahrscheinlichkeit und schreiben keinen Text; offene Modelle laufen lokal in Ollama. Ohne Engine bleiben die Fragen zum Ausfüllen von Hand.",
-      "engine": "Engine",
+      "title": "Standort-Fragen am Luftbild",
+      "description": "Optional. Ein Bildmodell beantwortet die Standort-Fragen (etwa Hagelnetze, Carports, Parkdeck) am Luftbild vor. Decision-Modelle nennen dazu, wie wahrscheinlich „ja“ ist, und schreiben keinen Text; offene Modelle laufen lokal in Ollama. Ohne Modell beantwortest du die Fragen von Hand.",
+      "engine": "Wer antwortet",
       "answersLocal": "Aktuell antwortet {{engine}} ({{model}}). Das Luftbild bleibt auf diesem Computer.",
       "answersRemote": "Aktuell antwortet {{engine}} ({{model}}). Das Luftbild wird dorthin gesendet.",
-      "noEngine": "Keine Engine eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet.",
+      "noEngine": "Kein Modell eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet.",
       "model": "Modell",
       "openaiHint": "Nutzt den OpenAI-Schlüssel aus den KI-Einstellungen. Verarbeitung in Europa lässt sich im OpenAI-Projekt einstellen.",
       "googleHint": "Gemini Decision 1 über die Gemini API. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte.",
@@ -2872,12 +2877,12 @@
       "download": "Laden (~{{size}} GB)",
       "installed": "{{model}} installiert und gewählt",
       "llmHint": "Das KI-Modell aus den Einstellungen oben beantwortet die Fragen in Worten, ohne Wahrscheinlichkeiten. Es braucht ein Modell mit Bildeingabe.",
-      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Decision-Modelle (Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür als Engine „Open-Source-Modell in Ollama“ wählen.",
+      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Decision-Modelle (Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür oben „Open-Source-Modell in Ollama“ wählen.",
       "test": "Verbindung testen",
       "testOk": "Verbunden ({{model}}): Testfrage mit {{p}} % „ja“ beantwortet.",
       "testOkNoProbability": "Eingerichtet ({{model}}). Das KI-Modell antwortet ohne Wahrscheinlichkeiten.",
       "testFailed": "Test fehlgeschlagen: {{error}}",
-      "calibrationTitle": "Abgleich mit Ihren Antworten",
+      "calibrationTitle": "Abgleich mit deinen Antworten",
       "calibrationHint": "Vergleicht die Wahrscheinlichkeiten jeder Engine mit den Antworten von Underwriter und Händler im offenen Portfolio. Ab 20 Standorten mit je mindestens 5 Ja- und 5 Nein-Antworten werden Schwellen vorgeschlagen, bei denen „ja“ und „nein“ in mindestens 90 % der Fälle stimmen. Übernommene Schwellen gelten für die Anzeige; Wahrscheinlichkeiten werden erst dann gezeigt.",
       "calibrationEmpty": "Noch keine Standorte, an denen eine Engine mit Wahrscheinlichkeit und eine Person dieselbe Frage beantwortet haben.",
       "question": "Frage",

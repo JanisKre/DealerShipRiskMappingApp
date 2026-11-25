@@ -374,9 +374,9 @@
     "language": "Langue",
     "llmProvider": "Assistant IA",
     "model": "Modèle",
-    "apiKey": "Clé API",
-    "apiKeyHint": "Stockée via safeStorage dans le trousseau du système — jamais en clair.",
-    "baseUrl": "Point de terminaison (URL de base)",
+    "apiKey": "Clé d’accès (clé API)",
+    "apiKeyHint": "Vous créez la clé dans votre compte chez le fournisseur. L’application la stocke chiffrée dans le trousseau du système.",
+    "baseUrl": "Adresse (URL de base)",
     "baseUrlErrors": {
       "invalid-url": "Adresse non valide. Exemple : https://proxy.example.com/v1",
       "not-http": "L’adresse doit commencer par http:// ou https://.",
@@ -384,16 +384,16 @@
       "not-local": "Un modèle local doit tourner sur cet ordinateur (localhost ou 127.0.0.1).",
       "insecure": "Adresse non chiffrée (http://) uniquement sur cet ordinateur. Utilisez https:// pour un serveur du réseau."
     },
-    "baseUrlHint": "Laisser vide pour le point de terminaison officiel. Pour un proxy, p. ex. http://localhost:6655/openai/v1 (OpenAI/Custom) ou http://localhost:6655/anthropic (Claude).",
-    "apiKeySetPlaceholder": "•••••••• (enregistrée) — saisir une nouvelle clé pour la remplacer",
-    "apiKeyUnsetPlaceholder": "Enregistrée de façon chiffrée (trousseau du système)",
+    "baseUrlHint": "Laisser vide pour utiliser l’adresse officielle du fournisseur. À modifier uniquement si votre service informatique impose un proxy, p. ex. http://localhost:6655/openai/v1 (OpenAI/serveur propre) ou http://localhost:6655/anthropic (Claude).",
+    "apiKeySetPlaceholder": "•••••••• (enregistrée) – coller une nouvelle clé pour la remplacer",
+    "apiKeyUnsetPlaceholder": "Coller la clé ici",
     "natCat": {
       "title": "Source de données grêle",
       "statusDefault": "Par défaut : screening",
       "statusLicensed": "Données sous licence actives",
       "reset": "Rétablir le mode par défaut",
       "resetHint": "Évaluer à nouveau la grêle avec le screening (zones de grêle propres par code postal, Open-Meteo). Les fournisseurs connectés restent enregistrés.",
-      "intro": "Définissez la source du score grêle. Sans choix, le screening s’applique : zone de grêle propre selon le code postal, sinon une estimation météo Open-Meteo. L’application évalue uniquement la grêle.",
+      "intro": "Origine du score grêle. Par défaut, le screening s’applique : zone de grêle propre selon le code postal, sinon une estimation à partir de données météo (Open-Meteo). Des données sous licence d’un fournisseur peuvent être connectées ci-dessous. L’application évalue uniquement la grêle.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – par défaut",
       "notConnected": "non connecté",
@@ -406,7 +406,7 @@
       },
       "catalog": {
         "title": "Fournisseurs",
-        "description": "Sources courantes de données grêle. Les fournisseurs commerciaux se connectent via un endpoint HTTPS au format hazard API de l’application (contrat et, si nécessaire, service de traduction chez le fournisseur requis). Seule la valeur grêle est utilisée. Couverture selon les éditeurs, octobre 2026.",
+        "description": "Sources courantes de données grêle. Un fournisseur commercial nécessite un contrat ; le service informatique le connecte via une interface au format de l’application (hazard API), avec un service de traduction si nécessaire. Seule la valeur grêle est utilisée. Couverture selon les éditeurs, octobre 2026.",
         "customName": "Hazard API personnalisée",
         "website": "Site du fournisseur",
         "license": {
@@ -447,17 +447,17 @@
     },
     "satelliteSource": {
       "title": "Source d'imagerie aérienne",
-      "description": "Imagerie aérienne pour la carte et la détection des véhicules. Les deux utilisent la même source ; elle est enregistrée avec chaque détection.",
+      "description": "Imagerie aérienne pour la carte et le comptage des véhicules. Plus l’image est nette, plus le comptage est précis. La source utilisée est enregistrée avec chaque comptage.",
       "autoOption": "Automatique (recommandé)",
-      "autoShort": "Meilleure source disponible par site",
+      "autoShort": "Image récente la plus nette par site",
       "esriOption": "Esri World Imagery",
-      "esriShort": "Utiliser Esri uniquement",
+      "esriShort": "La même image satellite partout, souvent moins nette",
       "customOption": "Source personnelle",
-      "customShort": "Votre service de tuiles, sinon automatique",
+      "customShort": "Votre service d’imagerie, sinon automatique",
       "modeHint": {
-        "auto": "Choisit la source la plus récente par site : Esri World Imagery ou l'orthophoto officielle du Land ({{count}} Länder avec service ouvert). Si une image plus nette a moins de six mois de plus, la plus nette l'emporte.",
-        "esri": "Utilise Esri World Imagery partout, même là où une orthophoto officielle est plus récente ou plus nette.",
-        "wms": "Utilise votre source partout où elle fournit une image. Ailleurs, le choix automatique s'applique (Esri ou orthophoto officielle) ; la légende et le comptage l'indiquent alors."
+        "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Le comptage des véhicules demande 25 cm ou mieux ; sur des images plus grossières, il en compte trop peu. En règle générale, l’image la plus récente l’emporte ; une image plus nette ayant au plus six mois de plus passe avant.",
+        "esri": "Utilise l’image satellite d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. Là où elle n’atteint que 30–50 cm par pixel, la détection compte trop peu de véhicules.",
+        "wms": "Utilise votre service d’imagerie partout où il fournit une image, sinon le choix automatique. La légende et chaque comptage indiquent la source utilisée."
       },
       "sources": {
         "title": "Sources",
@@ -466,12 +466,12 @@
           "unused": "Non utilisée",
           "fallback": "Repli"
         },
-        "esriNote": "Monde entier. Images satellite à 0,3–0,5 m, orthophotos à 0,1–0,2 m par endroits. Date de prise de vue issue des métadonnées d'Esri.",
-        "stateName": "Orthophotos officielles des Länder",
-        "stateNote": "{{count}} Länder avec service ouvert, 0,1–0,2 m. Date de prise de vue issue de l'index des vols du Land ou du BKG. Hambourg reste sur Esri.",
+        "esriNote": "Monde entier. Surtout des images satellite à 30–50 cm par pixel, par endroits des images aériennes à 10–20 cm. Date de prise de vue issue des métadonnées d’Esri.",
+        "stateName": "Images aériennes officielles des Länder (orthophotos)",
+        "stateNote": "{{count}} Länder avec service ouvert, 10–20 cm par pixel. Date de prise de vue issue de l’index des vols du Land ou du BKG. Hambourg reste sur Esri.",
         "stateList": "Länder ({{count}})",
-        "customName": "Source personnelle (WMS/XYZ)",
-        "customNote": "Votre propre service de tuiles, par exemple un fournisseur sous licence ou un service absent ici. L'application ne peut pas interroger sa date de prise de vue ni sa résolution.",
+        "customName": "Service d’imagerie propre (WMS/XYZ)",
+        "customNote": "Pour le service informatique : un service d’imagerie sous licence ou absent ici. L’application ne peut pas interroger sa date de prise de vue ni sa résolution.",
         "customInactive": "Connectée mais non utilisée. Choisissez « Source personnelle » ci-dessus pour l'utiliser."
       },
       "form": {
@@ -517,7 +517,7 @@
     "llmReady": "Configuré",
     "llmNotReady": "Non configuré",
     "local": {
-      "description": "L’application recherche automatiquement les runtimes actifs sur cet ordinateur. Les données du portefeuille ne quittent pas l’appareil.",
+      "description": "L’application recherche sur cet ordinateur un programme actif pour modèles locaux (Ollama, LM Studio, llama.cpp). Les données du portefeuille ne quittent pas l’appareil.",
       "checking": "Vérification …",
       "running_one": "Actif · {{count}} modèle",
       "running_other": "Actif · {{count}} modèles",
@@ -587,27 +587,27 @@
     "providers": {
       "openai": {
         "title": "OpenAI",
-        "description": "Modèles GPT via l’API OpenAI – clé API requise."
+        "description": "Modèles GPT d’OpenAI. Nécessite une clé d’accès d’un compte OpenAI (facturation à l’usage) ; les requêtes vont à OpenAI."
       },
       "claude": {
         "title": "Anthropic Claude",
-        "description": "Modèles Claude via l’API Anthropic – clé API requise."
+        "description": "Modèles Claude d’Anthropic. Nécessite une clé d’accès d’un compte Anthropic (facturation à l’usage) ; les requêtes vont à Anthropic."
       },
       "local": {
         "title": "Modèle local",
-        "description": "Fonctionne sur cet ordinateur (Ollama, LM Studio, llama.cpp) – sans clé, les données restent locales."
+        "description": "Fonctionne sur cet ordinateur, par exemple avec Ollama. Sans clé ni coût, les données restent ici. Répond plus lentement et demande assez de mémoire."
       },
       "custom": {
-        "title": "Endpoint personnalisé",
-        "description": "Tout serveur compatible OpenAI : saisir l’URL de base et une clé si nécessaire."
+        "title": "Serveur propre",
+        "description": "Pour le service informatique : un serveur d’entreprise ou un proxy au format OpenAI. L’adresse et, si besoin, la clé viennent du service informatique."
       }
     },
     "customBaseUrlHint": "Adresse compatible OpenAI, se terminant généralement par /v1. Les modèles disponibles se chargent ensuite automatiquement.",
     "optional": "facultatif",
-    "advanced": "Avancé : URL de base personnalisée / proxy",
+    "advanced": "Avancé : proxy d’entreprise ou adresse propre",
     "detectionModel": {
       "title": "Détection des véhicules",
-      "description": "Modèle de détection local qui compte les véhicules sur l’image aérienne. Sans lui, le nombre de véhicules est estimé à partir de la surface du terrain et signalé comme estimation.",
+      "description": "Un modèle de détection qui compte les véhicules sur l’image aérienne, sur cet ordinateur. Sans lui, l’application estime le nombre de véhicules à partir de la surface du terrain et le signale comme estimation.",
       "badgeInstalled": "Installé",
       "badgeMissing": "Non installé",
       "installed": "Le modèle de détection est installé ; les nouvelles analyses comptent les véhicules sur l’image aérienne. Les sites déjà estimés sont comptés lors d’une nouvelle analyse.",
@@ -617,7 +617,7 @@
     },
     "dealerDirectory": {
       "title": "Annuaire des concessionnaires (Overture Maps)",
-      "description": "Ajoute à la recherche environ 44 000 concessionnaires automobiles, motos, poids lourds et camping-cars en Allemagne issus d’Overture Maps (Meta, Microsoft, Foursquare, etc.), souvent absents d’OpenStreetMap. Téléchargement unique d’environ 500 Mo, quelques minutes ; seuls les concessionnaires sont stockés localement.",
+      "description": "Ajoute à la recherche environ 44 000 concessionnaires automobiles, motos, poids lourds et camping-cars en Allemagne issus d’Overture Maps (Meta, Microsoft, Foursquare, etc.), souvent absents d’OpenStreetMap. Utile si la recherche ne trouve pas certains concessionnaires. Téléchargement unique d’environ 500 Mo, quelques minutes ; seuls les concessionnaires sont stockés localement.",
       "notLoaded": "Pas encore chargé — la recherche utilise uniquement OpenStreetMap.",
       "loaded": "{{total}} concessionnaires chargés · version Overture {{release}} · au {{date}}",
       "download": "Télécharger l’annuaire",
@@ -636,7 +636,7 @@
     "osmSource": {
       "title": "Données OpenStreetMap",
       "urlLabel": "Serveur Overpass propre (facultatif)",
-      "statusPublic": "Vide : l’application utilise les serveurs Overpass publics. Ils sont souvent saturés ; les données OSM proviennent alors uniquement du cache.",
+      "statusPublic": "Laisser vide : l’application utilise les serveurs Overpass publics. S’ils sont saturés, elle n’utilise que les données déjà enregistrées.",
       "statusOwn": "L’application interroge d’abord ce serveur, puis les serveurs publics en cas de panne. Avec un serveur local, le masque des toits, la recherche du site web et les zones concession OSM sont utilisés à chaque analyse.",
       "errors": {
         "empty": "Veuillez saisir une adresse.",
@@ -646,14 +646,14 @@
         "credentials": "Les identifiants dans l’adresse ne sont pas autorisés.",
         "query-or-fragment": "Indiquez seulement l’adresse du serveur, sans « ? » ni « # »."
       },
-      "description": "Bâtiments, surfaces et concessionnaires issus d’OpenStreetMap.",
+      "description": "Bâtiments, surfaces et concessionnaires issus d’OpenStreetMap, la carte libre du monde. L’application les interroge via des serveurs publics ; un serveur propre n’intéresse que le service informatique.",
       "badgePublic": "Serveurs publics",
       "badgeOwn": "Serveur propre"
     },
-    "subtitle": "Réglages de l’application. Ils s’appliquent à tous les portefeuilles sur cet ordinateur.",
+    "subtitle": "Ils s’appliquent à tous les portefeuilles sur cet ordinateur. Sans modification, l’application fonctionne avec les réglages recommandés.",
     "tabs": {
       "general": "Général",
-      "ai": "Assistant IA",
+      "ai": "IA (facultatif)",
       "data": "Sources de données"
     },
     "general": {
@@ -676,7 +676,7 @@
       "colors": {
         "blue": "Bleu",
         "green": "Vert",
-        "confidence": "Selon la confiance"
+        "confidence": "Selon la certitude"
       },
       "dotSize": "Taille des points",
       "dotSizeHint": "Uniquement pour l’affichage en points.",
@@ -689,11 +689,11 @@
       "boxFillHint": "Teinte légère à l’intérieur de la boîte, sinon seulement le contour.",
       "onlySelected": "Site sélectionné uniquement",
       "onlySelectedHint": "Masquer les véhicules des sites voisins, même en zoomant.",
-      "note": "Affichage uniquement : le nombre de véhicules et l’EAL ne changent pas. Les anciennes détections montrent des boîtes alignées sur les axes ; après une nouvelle détection, elles suivent l’orientation des véhicules.",
+      "note": "Affichage uniquement : le nombre de véhicules et l’EAL (perte annuelle attendue) ne changent pas. Les anciennes détections montrent des boîtes alignées sur les axes ; après une nouvelle détection, elles suivent l’orientation des véhicules.",
       "reset": "Par défaut"
     },
     "data": {
-      "description": "Origine des données de grêle, d’imagerie et de localisation."
+      "description": "Origine des données de grêle, d’imagerie et de localisation. Sans modification, l’application utilise des sources publiques ; n’intervenez ici que si vous disposez de données sous licence."
     },
     "support": {
       "title": "Application et support",
@@ -733,6 +733,11 @@
         "confirmText": "Tous les portefeuilles, conversations, tableaux de bord, réglages, clés API, caches et journaux seront définitivement supprimés. Cette action est irréversible : exportez d’abord ce que vous souhaitez conserver. L’application redémarre ensuite.",
         "confirmButton": "Supprimer définitivement et redémarrer"
       }
+    },
+    "llmDescription": "Un modèle de langage (LLM, comme ceux derrière ChatGPT ou Claude) explique les résultats, rédige des notes et des messages et répond aux questions dans le chat. Le nombre de véhicules, les zones de grêle et l’EAL sont toujours calculés par l’application ; sans IA, seuls ces compléments manquent.",
+    "integrations": {
+      "title": "Pour l’informatique et l’intégration",
+      "hint": "Relier d’autres programmes à l’application : vos propres sources de données dans le chat et l’accès pour des outils IA comme Claude. Inutile pour le travail quotidien."
     }
   },
   "model": {
@@ -2666,8 +2671,8 @@
     "response": "Réponse"
   },
   "mcpServers": {
-    "title": "Serveurs MCP externes",
-    "description": "Connectez vos propres sources de données via le Model Context Protocol, par exemple une base de sinistres. Le chat n’utilise que les outils que le serveur marque en lecture seule et que vous autorisez ici.",
+    "title": "Vos sources de données dans le chat (MCP)",
+    "description": "Relie vos propres sources de données, par exemple une base de sinistres, au chat. MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils d’autres programmes. Le chat n’utilise que les outils que le serveur marque en lecture seule et que vous autorisez ici.",
     "empty": "Aucun serveur connecté.",
     "enabled": "Utiliser {{name}} dans le chat",
     "test": "Tester la connexion",
@@ -2694,7 +2699,7 @@
   },
   "agentGateway": {
     "title": "Accès pour d'autres outils d'IA",
-    "description": "D'autres programmes sur cet ordinateur, comme Claude ou votre propre agent, peuvent lire le portefeuille et, si vous l'autorisez, piloter l'application. Depuis cet ordinateur uniquement et avec le jeton.",
+    "description": "D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou votre propre agent, peuvent lire le portefeuille et, si vous l’autorisez, piloter l’application. Depuis cet ordinateur uniquement et avec le jeton, une sorte de mot de passe pour programmes.",
     "enable": "Activer l'accès",
     "enableHint": "Démarre un service local sur 127.0.0.1. Désactivé, rien n'est accessible.",
     "mcp": "Serveur MCP",
@@ -2839,12 +2844,12 @@
       "doneHint": "Le tableau de bord peut maintenant être filtré par protection grêle."
     },
     "settings": {
-      "title": "Questions sur le site (modèles de décision)",
-      "description": "Quel moteur répond aux questions sur la photo aérienne. Les modèles de décision attribuent une probabilité à chaque réponse sans écrire de texte ; les modèles ouverts tournent localement dans Ollama. Sans moteur, les questions se renseignent à la main.",
-      "engine": "Moteur",
+      "title": "Questions sur le site à partir de l’image aérienne",
+      "description": "Facultatif. Un modèle d’image pré-remplit les questions sur le site (filets anti-grêle, carports, parking à étages, etc.) à partir de l’image aérienne. Les modèles de décision indiquent en plus la probabilité du « oui » sans écrire de texte ; les modèles ouverts tournent localement dans Ollama. Sans modèle, vous répondez aux questions à la main.",
+      "engine": "Qui répond",
       "answersLocal": "{{engine}} répond actuellement ({{model}}). La photo aérienne reste sur cet ordinateur.",
       "answersRemote": "{{engine}} répond actuellement ({{model}}). La photo aérienne y est envoyée.",
-      "noEngine": "Aucun moteur configuré : les questions se renseignent uniquement à la main.",
+      "noEngine": "Aucun modèle configuré : les questions se renseignent uniquement à la main.",
       "model": "Modèle",
       "openaiHint": "Utilise la clé OpenAI des paramètres d'IA. Le traitement en Europe se règle dans le projet OpenAI.",
       "googleHint": "Gemini Decision 1 via l'API Gemini. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits.",
@@ -2872,7 +2877,7 @@
       "download": "Télécharger (~{{size}} Go)",
       "installed": "{{model}} installé et choisi",
       "llmHint": "Le modèle d'IA des paramètres ci-dessus répond en mots, sans probabilités. Il faut un modèle qui accepte les images.",
-      "openSourceHint": "Open source : avec Ollama, des modèles de décision ouverts (Liquid d1, Cloudflare Clef) se téléchargent et répondent localement avec des probabilités. Choisissez « Modèle open source dans Ollama » comme moteur.",
+      "openSourceHint": "Open source : avec Ollama, des modèles de décision ouverts (Liquid d1, Cloudflare Clef) se téléchargent et répondent localement avec des probabilités. Pour en utiliser un, choisissez « Modèle open source dans Ollama » ci-dessus.",
       "test": "Tester la connexion",
       "testOk": "Connecté ({{model}}) : question test répondue « oui » à {{p}} %.",
       "testOkNoProbability": "Configuré ({{model}}). Le modèle d'IA répond sans probabilités.",

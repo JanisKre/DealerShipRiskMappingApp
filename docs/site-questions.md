@@ -43,7 +43,7 @@ questions: **seen** if any is yes, **not seen** if all three are no,
 
 ## Engines
 
-Settings → AI → "Standort-Fragen". "Automatic" follows the AI provider: with
+Settings → AI → "Standort-Fragen am Luftbild". "Automatic" follows the AI provider: with
 OpenAI it uses the OpenAI Decisions API, with Claude or a custom URL the AI
 model, with a local runtime a local decision model in Ollama if one is
 chosen, else the local AI model.

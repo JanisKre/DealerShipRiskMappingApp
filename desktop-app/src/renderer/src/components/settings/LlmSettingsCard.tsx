@@ -32,6 +32,7 @@ import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
@@ -316,6 +317,7 @@ export function LlmSettingsCard({
             {t(ready ? "settings.llmReady" : "settings.llmNotReady")}
           </Badge>
         </div>
+        <CardDescription>{t("settings.llmDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* 1 — Provider */}

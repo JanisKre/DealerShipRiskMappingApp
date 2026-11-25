@@ -374,9 +374,9 @@
     "language": "Language",
     "llmProvider": "AI assistant",
     "model": "Model",
-    "apiKey": "API Key",
-    "apiKeyHint": "Stored via safeStorage in the OS keychain — never in plaintext.",
-    "baseUrl": "Endpoint (base URL)",
+    "apiKey": "Access key (API key)",
+    "apiKeyHint": "You create the key in your account with the provider. The app stores it encrypted in the operating system’s keychain.",
+    "baseUrl": "Address (base URL)",
     "baseUrlErrors": {
       "invalid-url": "Not a valid address. Example: https://proxy.example.com/v1",
       "not-http": "The address must start with http:// or https://.",
@@ -384,16 +384,16 @@
       "not-local": "A local model must run on this computer (localhost or 127.0.0.1).",
       "insecure": "Unencrypted addresses (http://) only on this computer. Use https:// for a server on the network."
     },
-    "baseUrlHint": "Leave empty for the official endpoint. For a proxy use e.g. http://localhost:6655/openai/v1 (OpenAI/Custom) or http://localhost:6655/anthropic (Claude).",
-    "apiKeySetPlaceholder": "•••••••• (stored) — enter a new key to replace",
-    "apiKeyUnsetPlaceholder": "Stored encrypted (OS keychain)",
+    "baseUrlHint": "Leave empty to use the provider’s official address. Change it only if your IT requires a proxy, e.g. http://localhost:6655/openai/v1 (OpenAI/own server) or http://localhost:6655/anthropic (Claude).",
+    "apiKeySetPlaceholder": "•••••••• (stored) – paste a new key to replace it",
+    "apiKeyUnsetPlaceholder": "Paste the key here",
     "natCat": {
       "title": "Hail data source",
       "statusDefault": "Default: screening",
       "statusLicensed": "Licensed data active",
       "reset": "Reset to default",
       "resetHint": "Score hail with the screening again (own postcode hail zones, Open-Meteo). Connected providers stay saved.",
-      "intro": "Choose where the hail score comes from. Without a choice, the screening applies: own hail zones by postcode, otherwise an Open-Meteo weather estimate. The app assesses hail only.",
+      "intro": "Where the hail score comes from. The default is the screening: your own hail zone by postcode, otherwise an estimate from weather data (Open-Meteo). Licensed data from a provider can be connected below. The app assesses hail only.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – default",
       "notConnected": "not connected",
@@ -406,7 +406,7 @@
       },
       "catalog": {
         "title": "Providers",
-        "description": "Common hail data sources. Commercial providers connect through an HTTPS endpoint in the app's hazard API format (a contract and, if needed, a translation service at the provider are required). Only the hail value is used. Coverage per vendor information, October 2026.",
+        "description": "Common hail data sources. A commercial provider needs a contract; your IT connects it through an interface in the app’s format (hazard API), with a translation service if needed. Only the hail value is used. Coverage per vendor information, October 2026.",
         "customName": "Custom hazard API",
         "website": "Provider website",
         "license": {
@@ -447,17 +447,17 @@
     },
     "satelliteSource": {
       "title": "Aerial imagery source",
-      "description": "Aerial imagery for the map view and vehicle detection. Both use the same source; it is stored with every detection.",
+      "description": "Aerial imagery for the map and the vehicle count. The sharper the image, the more accurately the app counts vehicles. The source used is stored with every count.",
       "autoOption": "Automatic (recommended)",
-      "autoShort": "Best available source per location",
+      "autoShort": "Sharpest recent image per location",
       "esriOption": "Esri World Imagery",
-      "esriShort": "Use Esri only",
+      "esriShort": "The same satellite image everywhere, usually coarser",
       "customOption": "Own source",
-      "customShort": "Your tile service, otherwise automatic",
+      "customShort": "Your own imagery service, otherwise automatic",
       "modeHint": {
-        "auto": "Picks the newest source per location: Esri World Imagery or the official state orthophoto ({{count}} German states with an open service). If a sharper image is less than half a year older, the sharper one wins.",
-        "esri": "Uses Esri World Imagery everywhere, also where an official orthophoto is newer or sharper.",
-        "wms": "Uses your own source wherever it has an image. Where it has none, the automatic choice applies (Esri or official orthophoto); the legend and the count then say so."
+        "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicle counting needs 25 cm or finer; on coarser images it counts too few. As a rule the newest image wins; a sharper one at most half a year older takes precedence.",
+        "esri": "Uses the Esri satellite image everywhere, also where an official aerial image is sharper or newer. Where it only has 30–50 cm per pixel, vehicle detection counts too few.",
+        "wms": "Uses your own imagery service wherever it has an image, otherwise the automatic choice. The legend and every count show which source applied."
       },
       "sources": {
         "title": "Sources",
@@ -466,12 +466,12 @@
           "unused": "Not used",
           "fallback": "Fallback"
         },
-        "esriNote": "Worldwide. Satellite imagery at 0.3–0.5 m, orthophotos at 0.1–0.2 m in places. Capture date from Esri's metadata.",
-        "stateName": "Official orthophotos of the German states",
-        "stateNote": "{{count}} states with an open service, 0.1–0.2 m. Capture date from the flight index of the state or of the BKG. Hamburg stays on Esri.",
+        "esriNote": "Worldwide. Mostly satellite imagery at 30–50 cm per pixel, aerial imagery at 10–20 cm in places. Capture date from Esri’s metadata.",
+        "stateName": "Official aerial images of the German states (orthophotos)",
+        "stateNote": "{{count}} states with an open service, 10–20 cm per pixel. Capture date from the flight index of the state or of the BKG. Hamburg stays on Esri.",
         "stateList": "States ({{count}})",
-        "customName": "Own source (WMS/XYZ)",
-        "customNote": "A tile service of your own, such as a licensed provider or a service missing here. The app cannot query its capture date or resolution.",
+        "customName": "Own imagery service (WMS/XYZ)",
+        "customNote": "For IT: a licensed imagery service or one missing here. The app cannot query its capture date or resolution.",
         "customInactive": "Connected but not in use. Choose “Own source” above to use it."
       },
       "form": {
@@ -517,7 +517,7 @@
     "llmReady": "Set up",
     "llmNotReady": "Not set up",
     "local": {
-      "description": "The app looks for running runtimes on this computer automatically. Portfolio data never leaves the device.",
+      "description": "The app looks for a running program for local models on this computer (Ollama, LM Studio, llama.cpp). Portfolio data never leaves the device.",
       "checking": "Checking …",
       "running_one": "Running · {{count}} model",
       "running_other": "Running · {{count}} models",
@@ -587,27 +587,27 @@
     "providers": {
       "openai": {
         "title": "OpenAI",
-        "description": "GPT models via the OpenAI API – API key required."
+        "description": "GPT models from OpenAI. Needs an access key from an OpenAI account (pay per use); requests go to OpenAI."
       },
       "claude": {
         "title": "Anthropic Claude",
-        "description": "Claude models via the Anthropic API – API key required."
+        "description": "Claude models from Anthropic. Needs an access key from an Anthropic account (pay per use); requests go to Anthropic."
       },
       "local": {
         "title": "Local model",
-        "description": "Runs on this computer (Ollama, LM Studio, llama.cpp) – no key, data stays local."
+        "description": "Runs on this computer, for example with Ollama. No key, no cost, the data stays here. Answers more slowly and needs enough memory."
       },
       "custom": {
-        "title": "Custom endpoint",
-        "description": "Any OpenAI-compatible server: enter the base URL and a key if needed."
+        "title": "Own server",
+        "description": "For IT: a company server or proxy in the OpenAI format. Your IT provides the address and, if needed, a key."
       }
     },
     "customBaseUrlHint": "OpenAI-compatible address, usually ending in /v1. The available models load automatically afterwards.",
     "optional": "optional",
-    "advanced": "Advanced: custom base URL / proxy",
+    "advanced": "Advanced: company proxy or own address",
     "detectionModel": {
       "title": "Vehicle detection",
-      "description": "Local detection model that counts vehicles on the aerial image. Without it, the vehicle count is estimated from the lot area and marked as an estimate.",
+      "description": "A detection model that counts the vehicles on the aerial image on this computer. Without it, the app estimates the vehicle count from the lot area and marks it as an estimate.",
       "badgeInstalled": "Installed",
       "badgeMissing": "Not installed",
       "installed": "The detection model is installed; new analyses count the vehicles on the aerial image. Sites already estimated are counted when you analyse them again.",
@@ -617,7 +617,7 @@
     },
     "dealerDirectory": {
       "title": "Dealer directory (Overture Maps)",
-      "description": "Adds about 44,000 car, motorcycle, truck and RV dealers in Germany from Overture Maps (Meta, Microsoft, Foursquare and others) to the location search — many are missing from OpenStreetMap. One-time download of about 500 MB that takes a few minutes; only the dealers are stored locally.",
+      "description": "Adds about 44,000 car, motorcycle, truck and RV dealers in Germany from Overture Maps (Meta, Microsoft, Foursquare and others) to the location search — many are missing from OpenStreetMap. Worth it if the search does not find dealers. One-time download of about 500 MB that takes a few minutes; only the dealers are stored locally.",
       "notLoaded": "Not loaded yet — search uses OpenStreetMap only.",
       "loaded": "{{total}} dealers loaded · Overture release {{release}} · as of {{date}}",
       "download": "Download dealer directory",
@@ -636,7 +636,7 @@
     "osmSource": {
       "title": "OpenStreetMap data",
       "urlLabel": "Own Overpass server (optional)",
-      "statusPublic": "Empty: the app uses the public Overpass servers. They are often at capacity; OSM data then only comes from the cache.",
+      "statusPublic": "Leave empty: the app uses the public Overpass servers. When they are at capacity, it only uses data it has already stored.",
       "statusOwn": "The app asks this server first and the public ones only if it fails. With a local server, roof masking, website lookup and OSM dealer areas are used in every analysis.",
       "errors": {
         "empty": "Please enter an address.",
@@ -646,14 +646,14 @@
         "credentials": "Credentials in the address are not allowed.",
         "query-or-fragment": "Please enter the server address only, without “?” or “#”."
       },
-      "description": "Buildings, areas and dealer entries from OpenStreetMap.",
+      "description": "Buildings, land areas and dealer entries from OpenStreetMap, the free world map. The app queries them through public servers; your own server is only of interest to IT.",
       "badgePublic": "Public servers",
       "badgeOwn": "Own server"
     },
-    "subtitle": "App-wide settings. They apply to every portfolio on this computer.",
+    "subtitle": "They apply to every portfolio on this computer. Without changes, the app works with the recommended defaults.",
     "tabs": {
       "general": "General",
-      "ai": "AI assistant",
+      "ai": "AI (optional)",
       "data": "Data sources"
     },
     "general": {
@@ -676,7 +676,7 @@
       "colors": {
         "blue": "Blue",
         "green": "Green",
-        "confidence": "By confidence"
+        "confidence": "By certainty"
       },
       "dotSize": "Dot size",
       "dotSizeHint": "Only when shown as dots.",
@@ -689,11 +689,11 @@
       "boxFillHint": "A light tint inside the box, otherwise only the outline.",
       "onlySelected": "Selected location only",
       "onlySelectedHint": "Hide vehicles of neighbouring locations, also when zoomed in.",
-      "note": "Display only: the vehicle count and the EAL stay the same. Older detections show axis-aligned boxes; after a new detection they are rotated like the vehicles.",
+      "note": "Display only: the vehicle count and the EAL (expected annual loss) stay the same. Older detections show axis-aligned boxes; after a new detection they are rotated like the vehicles.",
       "reset": "Default"
     },
     "data": {
-      "description": "Where the app gets hail, imagery and location data."
+      "description": "Where the app gets hail, imagery and location data. Without changes it uses publicly available sources; change something here only if you have licensed data."
     },
     "support": {
       "title": "App & support",
@@ -733,6 +733,11 @@
         "confirmText": "All portfolios, chats, dashboards, settings, API keys, caches and logs are deleted permanently. This cannot be undone, so export anything you want to keep first. The app restarts afterwards.",
         "confirmButton": "Delete permanently and restart"
       }
+    },
+    "llmDescription": "A language model (LLM, like the ones behind ChatGPT or Claude) explains results, writes memos and messages and answers questions in the chat. Vehicle counts, hail zones and EAL are always computed by the app itself; without AI only these extras are missing.",
+    "integrations": {
+      "title": "For IT and integration",
+      "hint": "Connect other programs to the app: your own data sources in the chat and access for AI tools such as Claude. Not needed for everyday work."
     }
   },
   "model": {
@@ -2666,8 +2671,8 @@
     "response": "Answer"
   },
   "mcpServers": {
-    "title": "External MCP servers",
-    "description": "Connect your own data sources over the Model Context Protocol, such as a claims database. The chat only uses tools the server marks as read-only and that you allow here.",
+    "title": "Your own data sources in the chat (MCP)",
+    "description": "Connects your own data sources, such as a claims database, to the chat. MCP (Model Context Protocol) is an open standard through which AI assistants use tools of other programs. The chat only uses tools the server marks as read-only and that you allow here.",
     "empty": "No server connected.",
     "enabled": "Use {{name}} in the chat",
     "test": "Test connection",
@@ -2694,7 +2699,7 @@
   },
   "agentGateway": {
     "title": "Access for other AI tools",
-    "description": "Other programs on this computer, such as Claude or your own agent, can read the portfolio and, if you allow it, operate the app. From this computer only and only with the token.",
+    "description": "Other AI programs on this computer, such as Claude Desktop or your own agent, can read the portfolio and, if you allow it, operate the app. From this computer only and only with the token, a kind of password for programs.",
     "enable": "Enable access",
     "enableHint": "Starts a local service on 127.0.0.1. Switched off, nothing is reachable.",
     "mcp": "MCP server",
@@ -2839,12 +2844,12 @@
       "doneHint": "The dashboard can now be filtered by hail protection."
     },
     "settings": {
-      "title": "Site questions (decision models)",
-      "description": "Which engine answers the site questions on the aerial image. Decision models score every answer with a probability and write no text; open models run locally in Ollama. Without an engine the questions are answered by hand.",
-      "engine": "Engine",
+      "title": "Site questions on the aerial image",
+      "description": "Optional. An image model pre-answers the site questions (such as hail nets, carports, parking deck) on the aerial image. Decision models also state how likely “yes” is and write no text; open models run locally in Ollama. Without a model you answer the questions by hand.",
+      "engine": "Answered by",
       "answersLocal": "{{engine}} answers now ({{model}}). The aerial image stays on this computer.",
       "answersRemote": "{{engine}} answers now ({{model}}). The aerial image is sent there.",
-      "noEngine": "No engine set up: the site questions are answered by hand only.",
+      "noEngine": "No model set up: the site questions are answered by hand only.",
       "model": "Model",
       "openaiHint": "Uses the OpenAI key from the AI settings. Processing in Europe can be set in the OpenAI project.",
       "googleHint": "Gemini Decision 1 through the Gemini API. On the free tier Google uses the input to improve its products.",
@@ -2872,7 +2877,7 @@
       "download": "Download (~{{size}} GB)",
       "installed": "{{model}} installed and chosen",
       "llmHint": "The AI model from the settings above answers the questions in words, without probabilities. It needs a model with image input.",
-      "openSourceHint": "Open source: with Ollama, open decision models (Liquid d1, Cloudflare Clef) can be downloaded that answer locally with probabilities. Choose \"Open-source model in Ollama\" as the engine.",
+      "openSourceHint": "Open source: with Ollama, open decision models (Liquid d1, Cloudflare Clef) can be downloaded that answer locally with probabilities. To use one, choose \"Open-source model in Ollama\" above.",
       "test": "Test connection",
       "testOk": "Connected ({{model}}): test question answered {{p}} % \"yes\".",
       "testOkNoProbability": "Set up ({{model}}). The AI model answers without probabilities.",
