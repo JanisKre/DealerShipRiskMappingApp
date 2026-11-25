@@ -2,7 +2,20 @@ import { gunzipSync } from "node:zlib";
 import { cacheGet, cacheSet, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
 import type { LonLat } from "./boundary-geometry";
-import { contains, ringBounds, unionRings } from "./boundary/cascade-geometry";
+import {
+  boundsOverlap,
+  boundsShape,
+  footprintBounds,
+  prepareFootprint,
+  shapeFootprints,
+  shapeSqm,
+  sharedShape,
+  sharedSqm,
+  unitedShape,
+  type FootprintBounds,
+  type FootprintShape,
+  type PreparedFootprint,
+} from "./footprint-geometry";
 import {
   decodeMvtPolygons,
   tileAt,
@@ -27,7 +40,7 @@ import {
  * by the states twice a year, so it can lag the state service by months.
  * Canopies and other structures (ALKIS "Bauwerke") are not in the building
  * layer; the simplified ALKIS services still supply those. Buildings are cut
- * at tile edges and joined again here.
+ * at tile edges and joined again here (`joinTileBuildings`).
  *
  * Methodology: docs/official-buildings.md, "Nationwide building tiles".
  */
@@ -140,6 +153,10 @@ function classify(feature: MvtPolygonFeature): {
 /**
  * The buildings of one tile, in WGS84. A polygon reaching into the tile's
  * buffer continues in the neighbouring tile and is marked `partial`.
+ *
+ * A polygon that lies in the buffer only is left out: it is the rim of a
+ * building of the neighbouring tile, which has that building whole. Kept, it
+ * was drawn as a second roof on top of the first.
  */
 export function parseBkgTile(
   data: Uint8Array,
@@ -157,6 +174,7 @@ export function parseBkgTile(
     const attributes = classify(feature);
     for (const polygon of feature.polygons) {
       if (polygon.ring.length < 4) continue;
+      if (outsideTile(polygon.ring, extent)) continue;
       const partial = polygon.ring.some(
         ([x, y]) => x < 0 || y < 0 || x > extent || y > extent,
       );
@@ -173,32 +191,83 @@ export function parseBkgTile(
   return buildings;
 }
 
-function boundsOverlap(
-  a: [number, number, number, number],
-  b: [number, number, number, number],
-): boolean {
-  return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+/** The ring's bounding box does not reach into the tile itself. */
+function outsideTile(ring: [number, number][], extent: number): boolean {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of ring) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  return maxX <= 0 || maxY <= 0 || minX >= extent || minY >= extent;
 }
 
-/** Two pieces overlap: a corner of either lies inside the other. */
-function piecesOverlap(a: LonLat[], b: LonLat[]): boolean {
-  if (!boundsOverlap(ringBounds(a), ringBounds(b))) return false;
-  return a.some((p) => contains(b, p)) || b.some((p) => contains(a, p));
+/**
+ * Two pieces of one building share at least this much area, and at least
+ * this share of what either shows where both tiles look. Neighbours with a
+ * common wall share none; the tiles' rounding leaves them a little.
+ *
+ * Measured on the tiles of twelve sites (15,956 footprints, 243 pairs of
+ * pieces of the same function from different tiles whose boxes overlap):
+ * 65 pairs shared under 1 m² (0.95 at most), 175 were halves of one building
+ * (7.4 m² at least, 71 % or more of what both tiles show), and 3 neighbours
+ * shared 1.1–3.3 m², which was 3–6 % of it.
+ */
+const MIN_SHARED_SQM = 1;
+const MIN_SHARED_SHARE = 0.5;
+
+/**
+ * Two pieces from different tiles show one building: where both tiles look
+ * (the overlap of the pieces' bounding boxes lies inside both buffers) they
+ * have the same shape. A corner of one inside the other was the test before
+ * and also joined neighbours that only share a wall, so a row of garages on
+ * a tile edge became one roof.
+ */
+function sameBuilding(a: PreparedFootprint, b: PreparedFootprint): boolean {
+  const shared = sharedSqm(a, b);
+  if (shared < MIN_SHARED_SQM) return false;
+  const window = boundsShape([
+    Math.max(a.bounds[0], b.bounds[0]),
+    Math.max(a.bounds[1], b.bounds[1]),
+    Math.min(a.bounds[2], b.bounds[2]),
+    Math.min(a.bounds[3], b.bounds[3]),
+  ]);
+  // Boxes that only touch leave no window; the shared area decided then.
+  if (!window) return true;
+  const seen = Math.max(
+    shapeSqm(sharedShape(a.shape, window)),
+    shapeSqm(sharedShape(b.shape, window)),
+  );
+  return shared >= MIN_SHARED_SHARE * seen;
 }
 
 /**
  * Joins buildings that were cut at a tile edge. The halves of one building
- * overlap in the tiles' buffers; overlapping halves of the same function
- * from different tiles are united. Halves with a courtyard are left as they
- * are (two overlapping footprints mask the same roof).
+ * overlap in the tiles' buffers; halves of the same function from different
+ * tiles that show the same shape there are united, courtyards included. A
+ * building that only comes close to the edge is whole in its own tile and
+ * joins nothing.
  */
 export function joinTileBuildings(tiles: BkgBuilding[][]): BkgBuilding[] {
   const whole: BkgBuilding[] = [];
-  const pieces: { building: BkgBuilding; tile: number; group: number }[] = [];
+  const pieces: {
+    building: BkgBuilding;
+    shape: PreparedFootprint;
+    tile: number;
+    group: number;
+  }[] = [];
   tiles.forEach((buildings, tile) => {
     for (const building of buildings) {
-      if (building.partial && !building.holes && tiles.length > 1) {
-        pieces.push({ building, tile, group: pieces.length });
+      const shape =
+        building.partial && tiles.length > 1
+          ? prepareFootprint(building)
+          : null;
+      if (shape) {
+        pieces.push({ building, shape, tile, group: pieces.length });
       } else whole.push(building);
     }
   });
@@ -212,40 +281,35 @@ export function joinTileBuildings(tiles: BkgBuilding[][]): BkgBuilding[] {
       const b = pieces[j];
       if (a.tile === b.tile || a.building.label !== b.building.label) continue;
       if (root(i) === root(j)) continue;
-      if (piecesOverlap(a.building.ring, b.building.ring))
-        pieces[root(j)].group = root(i);
+      if (sameBuilding(a.shape, b.shape)) pieces[root(j)].group = root(i);
     }
   }
-  const groups = new Map<number, BkgBuilding[]>();
+  const groups = new Map<number, typeof pieces>();
   pieces.forEach((piece, i) => {
     const key = root(i);
-    groups.set(key, [...(groups.get(key) ?? []), piece.building]);
+    groups.set(key, [...(groups.get(key) ?? []), piece]);
   });
   for (const members of groups.values()) {
+    const {
+      partial: _cut,
+      ring: _ring,
+      holes: _holes,
+      ...attributes
+    } = members[0].building;
     if (members.length === 1) {
-      whole.push(members[0]);
+      whole.push(members[0].building);
       continue;
     }
-    const merged = unionRings(members.map((m) => m.ring));
-    const polygons =
-      merged == null
-        ? []
-        : merged.type === "Polygon"
-          ? [merged.coordinates]
-          : merged.coordinates;
-    if (polygons.length === 0) {
-      whole.push(...members);
+    let merged: FootprintShape | null = members[0].shape.shape;
+    for (const member of members.slice(1)) {
+      merged = merged && unitedShape(merged, member.shape.shape);
+    }
+    if (!merged) {
+      whole.push(...members.map((m) => m.building));
       continue;
     }
-    const { label, parkingRoof, functionKnown } = members[0];
-    for (const [ring, ...holes] of polygons) {
-      whole.push({
-        ring: ring as LonLat[],
-        ...(holes.length > 0 ? { holes: holes as LonLat[][] } : {}),
-        ...(label ? { label } : {}),
-        parkingRoof,
-        functionKnown,
-      });
+    for (const footprint of shapeFootprints(merged)) {
+      whole.push({ ...footprint, ...attributes });
     }
   }
   return whole;
@@ -259,7 +323,8 @@ function tileBuildings(
   x: number,
   y: number,
 ): Promise<BkgBuilding[] | null> {
-  const key = `bkg-buildings:v1:${z}/${x}/${y}`;
+  // v2: polygons lying in the buffer only are no longer kept.
+  const key = `bkg-buildings:v2:${z}/${x}/${y}`;
   const hit = cacheGet<BkgBuilding[]>(key);
   if (hit) return Promise.resolve(hit);
   const pending = inFlight.get(key);
@@ -335,14 +400,9 @@ export async function fetchBkgBuildings(
   );
   const loaded = tiles.filter((t): t is BkgBuilding[] => t != null);
   if (loaded.length === 0) return EMPTY;
-  const area: [number, number, number, number] = [
-    box.west,
-    box.south,
-    box.east,
-    box.north,
-  ];
+  const area: FootprintBounds = [box.west, box.south, box.east, box.north];
   const buildings = joinTileBuildings(loaded).filter((b) =>
-    boundsOverlap(ringBounds(b.ring), area),
+    boundsOverlap(footprintBounds(b.ring), area),
   );
   return {
     buildings,

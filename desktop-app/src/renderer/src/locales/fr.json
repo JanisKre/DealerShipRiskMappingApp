@@ -1771,6 +1771,7 @@
       "none": "Aucun contour de bâtiment trouvé autour de ce site.",
       "summary_one": "{{count}} bâtiment dessiné. Source : {{sources}}",
       "summary_other": "{{count}} bâtiments dessinés. Sources : {{sources}}",
+      "footprintNote": "Sont dessinées les emprises des bâtiments, c’est-à-dire les murs extérieurs. Les auvents et les débords de toit se trouvent en dehors.",
       "pendingSources": "Encore en chargement : {{sources}}",
       "stateService": "service du Land",
       "officialMissing": "Les services officiels n’ont pas répondu, les contours officiels manquent.",

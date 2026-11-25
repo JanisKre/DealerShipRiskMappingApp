@@ -18,10 +18,14 @@ Implementation: `desktop-app/src/main/services/alkis-buildings.service.ts`,
 `desktop-app/src/main/services/bkg-buildings.service.ts` (nationwide building
 tiles, read with `mvt.ts`),
 `desktop-app/src/main/services/detection/roof-mask.ts`,
+`desktop-app/src/main/services/detection/roof-outlines.ts` and
+`desktop-app/src/main/services/footprint-geometry.ts` (one outline per
+building from several tiles and sources),
 `desktop-app/src/main/services/house-coordinates.service.ts`,
 `geocodeDealership` in `analyze.service.ts`. Tests:
 `alkis-buildings.service.test.ts`, `bkg-buildings.service.test.ts`,
 `mvt.test.ts`, `roof-mask.test.ts`, `roof-mask.service.test.ts`,
+`roof-outlines.test.ts`, `footprint-geometry.test.ts`,
 `house-coordinates.service.test.ts`, `analyze.service.test.ts`.
 
 ## Roof mask with official footprints
@@ -120,10 +124,28 @@ Baden-Württemberg's service took 3.9 s. The tiles close that gap:
 the box, at most nine, and caches each for 30 days, so neighbouring sites
 share them. `mvt.ts` reads the polygons; it is written for this purpose and
 checks every length against the buffer, since a tile is remote content. A
-building cut at a tile edge lies in both tiles, each half reaching about 6 m
-into the other; overlapping halves of the same function are united
-(`joinTileBuildings`). A missing tile (404, abroad or at sea) is an empty
-answer kept for a day; a failed request or a damaged tile is never cached.
+missing tile (404, abroad or at sea) is an empty answer kept for a day; a
+failed request or a damaged tile is never cached.
+
+**Buildings at a tile edge.** Every tile also shows a rim of about 6 m of
+its neighbours (the buffer), so a building near an edge appears in two
+tiles. Two rules make one footprint of it (changed on 25 November 2026):
+
+- A polygon that lies in a tile's buffer only is left out. It is the rim of
+  a building of the neighbouring tile, which has that building whole.
+- Pieces of the same function from different tiles are united
+  (`joinTileBuildings`) when they share at least 1 m² and, where both tiles
+  look, at least half of what either shows. Courtyards are kept.
+
+Before, a rim in the buffer stayed as a footprint of its own on top of the
+building, and two pieces were joined when a corner of one lay in or on the
+other, which also joined neighbours that only share a wall. Measured on the
+tiles of twelve stored sites (15,956 footprints): 439 polygons lay in a
+buffer only; of 243 pairs of pieces whose boxes overlap, 65 shared under
+1 m² (0.95 at most), 175 were halves of one building (7.4 m² at least) and
+3 were neighbours sharing 1.1–3.3 m², 3–6 % of what both tiles show. A
+building with a courtyard that crossed an edge used to stay as two
+overlapping halves.
 
 **Car parks.** `klasse` Gebäude zum Parken, Parkhaus, Parkdeck and Tiefgarage
 and anything with `lage` "Unter der Erdoberfläche" are not masked, the same
@@ -133,14 +155,26 @@ out too. Because the tiles carry the function in every state, a car park in
 an INSPIRE state is now recognised without OSM.
 
 **Merging with the state service.** `mergeOfficialBuildings` keeps every
-tile footprint and adds a state footprint only when the tiles do not show
-that building (the centre of either inside the other). So the mask never has
-fewer footprints than before, keeps the canopies of the simplified ALKIS
-services and buildings newer than the tile archive, and one building is not
-judged twice by the deck rule. In the test the state service added 3
-footprints to 129 in Dresden, 11 to 222 in Mannheim, 3 to 103 in München and
-14 to 282 in Saarbrücken. A capped state answer is reported only while the
-tiles are incomplete.
+tile footprint and adds a state footprint when it shows roof the tiles do
+not (`addsRoof` in `roof-outlines.ts`): a building of its own, or a part
+beyond the tiles' footprints of at least 10 m² and 2 m width (an extension,
+a canopy, a building in a courtyard). A second outline of a building the
+tiles have adds nothing, and neither does a state outline lying at least
+half on a car park the tiles name. So the mask keeps the canopies of the
+simplified ALKIS services and buildings newer than the tile archive. A
+capped state answer is reported only while the tiles are incomplete.
+
+Until 25 November 2026 the two were compared by the buildings' centres (the
+centre of either inside the other). The centre of an L- or U-shaped
+building lies outside it, so its state footprint was added on top of the
+tiles' one; a building standing in another one's courtyard was taken for
+the same and dropped, and so was a state footprint with an extension the
+tiles lack. At the twelve stored sites (eleven with a state answer) the
+comparison by area drops 11 state footprints that only repeated a tile
+footprint (up to 3,145 m²) and adds 3 that the centre test had dropped: a
+1,891 m² hall in Petershagen of which the tiles show 86 %, and buildings of
+202 m² and 222 m² in Altenkirchen and Zwickau. No stored detection lies on
+a roof the mask has now.
 
 **Effect on counts.** More roofs are masked than before wherever the state
 service was late or absent, so a new count of such a site can be lower. The
@@ -172,10 +206,40 @@ rules as the mask (`roofOverlay` in `detection/roof-mask.ts`):
   The stored detections are the masked ones, so a masked roof holds none
   and a kept deck holds all of its own.
 
-A building mapped by both OSM and the cadastre (the centre of either inside
-the other) is drawn once, with the official outline, and counts as a deck
-when either outline was read as one. A car park under a masking outline is
-drawn as a roof, because the mask removes the detections there all the same.
+**One outline per roof.** The sources overlap: the same building comes
+from the tiles, the state service and OSM, and the cadastre records building
+parts on top of their building. `dissolveOutlines` draws each roof once,
+taking the sources in the order tiles, state service, OSM:
+
+- A footprint that shares less than 1 m² with the outlines so far is drawn
+  as it is.
+- A second outline of a building already drawn is not drawn. It counts as
+  a deck when any of its outlines was read as one.
+- Where the second outline shows the same building (at least half of the
+  smaller one shared) and reaches further, by a part of at least 10 m² and
+  a minimum width, the drawn outline is widened by that part: an extension
+  one source lacks becomes part of the same roof.
+- Any other part a footprint adds beside the outlines so far is drawn as a
+  roof of its own, from the same size and width on.
+
+The minimum width is 2 m between official sources and 5 m for OSM, whose
+outlines are traced from imagery: of 1,126 buildings OSM and the tiles both
+had at ten sites, the centres of the two outlines lay 0.3 m apart in the
+median, 2.4 m at the 95th percentile and under 6 m for 99 %. An outline that
+misses about as much of the drawn roof as it adds (at least half) is a
+shifted copy, not an extension, and adds nothing.
+
+Before 25 November 2026 footprints were compared by their centres, as in
+the merge above. At the twelve stored sites the overlay then drew 54 pairs
+of overlapping roofs (9,854 m² drawn twice) without OSM, and as many
+(11,971 m²) at the ten sites where OSM answered; now it draws one pair that
+overlaps by 1 m². The outlines for 822 official and 397 OSM footprints
+(Frankfurt, the densest site) take 65 ms.
+
+The mask itself still tests a detection against every footprint, so an OSM
+outline traced a few metres off masks a strip the drawing does not show.
+A car park under a masking outline (at least half of it) is drawn as a
+roof, because the mask removes the detections there all the same.
 The tooltip names the building function where the tiles have it. The area
 covers the whole lot: the farthest boundary corner or counted vehicle plus
 60 m, at least 250 m and at most 600 m to each side.
@@ -199,9 +263,14 @@ throws: a source that does not answer is named in the legend. The state
 footprints carry the survey office's attribution from the parcel map
 (`cadastre-sources.ts`); Bayern names the LoD2 model, Saarland its source.
 
-**Limits.** The footprints are fetched now. A count made earlier, or on an
-archived image, may have used other footprints. Only the selected location
-is drawn. Buildings newer than both official sources, and canopies outside
+**Limits.** The outlines are footprints: the line of the outer walls as the
+cadastre records it. A roof seen from above is wider. Roof overhangs (a
+metre or so) and canopies on posts lie outside the footprint, and no source
+the app reads maps them reliably; at the Petershagen site the canopies
+along the showroom, several metres deep, are in neither the tiles, the NRW
+service nor OSM. The legend says so. The footprints are fetched now. A count made
+earlier, or on an archived image, may have used other footprints. Only the
+selected location is drawn. Buildings newer than both official sources, and canopies outside
 the simplified ALKIS states, appear only when OSM has them and answers.
 
 ## House coordinates for the anchor

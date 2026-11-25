@@ -4,9 +4,15 @@ import {
   ringAreaSqm,
   type LonLat,
 } from "../boundary-geometry";
-import { ringBounds } from "../boundary/cascade-geometry";
 import type { OsmEvidence } from "../boundary/osm-overpass";
 import type { OfficialBuilding } from "../alkis-buildings.service";
+import {
+  addsRoof,
+  coveredShare,
+  dissolveOutlines,
+  footprintCover,
+  OSM_PART_WIDTH_M,
+} from "./roof-outlines";
 
 /**
  * Roof masking for vehicle detections.
@@ -232,32 +238,42 @@ export interface RoofOverlayResult {
   vehiclesOnRoofs: number;
 }
 
-/** `a` and `b` show the same building: the centre of either lies in the other. */
-function sameBuilding(a: LonLat[], b: LonLat[]): boolean {
-  const [aw, as, ae, an] = ringBounds(a);
-  const [bw, bs, be, bn] = ringBounds(b);
-  if (aw > be || ae < bw || as > bn || an < bs) return false;
-  return ringContains(b, centroid(a)) || ringContains(a, centroid(b));
-}
+/**
+ * A state footprint lying this much on a car park of the tiles is that car
+ * park, whatever its own outline adds: the tiles name the function in every
+ * state, the INSPIRE services in none.
+ */
+const CAR_PARK_SHARE = 0.5;
 
 /**
  * One list of official footprints from the nationwide building tiles and
  * the state's own service. The tiles come first: they cover every state and
- * carry the building function. A state footprint is added only when the
- * tiles do not show that building (the centre of either inside the other),
- * which keeps what only the state service has: canopies and other
- * structures, and buildings newer than the tile archive.
+ * carry the building function. A state footprint is added when it shows
+ * roof the tiles do not (`addsRoof`), which keeps what only the state
+ * service has: canopies and other structures, buildings newer than the tile
+ * archive, and the extension of a building the tiles show smaller.
+ *
+ * Compared by area, not by the buildings' centres: the centre of an L-shaped
+ * building lies outside it, so its state footprint was added on top of the
+ * tiles' one, and a building in another one's courtyard was dropped.
  */
 export function mergeOfficialBuildings(
   tiles: OfficialBuilding[],
   state: OfficialBuilding[],
 ): OfficialBuilding[] {
   if (tiles.length === 0) return state;
+  const cover = footprintCover(tiles);
+  const carParks = footprintCover(tiles.filter((t) => t.parkingRoof));
   const extra = state.filter(
-    (s) => !tiles.some((t) => sameBuilding(s.ring, t.ring)),
+    (s) =>
+      addsRoof(s, cover) &&
+      (carParks.length === 0 || coveredShare(s, carParks) < CAR_PARK_SHARE),
   );
   return [...tiles, ...extra];
 }
+
+/** Most courtyards one drawn outline carries (the overlay's IPC limit). */
+const MAX_OUTLINE_HOLES = 100;
 
 /**
  * The footprints the roof mask uses at a site, each with its role, for the
@@ -266,10 +282,12 @@ export function mergeOfficialBuildings(
  * (the stored, already masked detections, so a removed roof holds none and
  * a kept deck holds all of its own).
  *
- * Where OSM and the cadastre map one building, it is drawn once, with the
- * official outline; it is a deck when either outline was read as one. A
- * car park lying under a masking outline is not drawn as a car park: the
- * mask removes the detections there all the same.
+ * Every roof is drawn once (`dissolveOutlines`): official outlines first,
+ * then what OSM adds. Where two sources show one building with different
+ * outlines, the drawing is their union, since the mask uses both; it is a
+ * deck when any of its outlines was read as one. A car park lying under a
+ * masking outline is not drawn as a car park: the mask removes the
+ * detections there all the same.
  */
 export function roofOverlay(
   evidence: OsmEvidence | null,
@@ -287,40 +305,43 @@ export function roofOverlay(
     (roof) => roof != null && !decks.has(roof),
   ).length;
 
-  const officialRoofs = cadastre.map((building, i) => ({
-    building,
-    deck: decks.has(indexed[osm.length + i]),
-  }));
-  const describe = (
-    b: OfficialBuilding,
-    role: RoofOverlayRole,
-  ): RoofOverlayBuilding => ({
-    ring: b.ring,
-    ...(b.holes?.length ? { holes: b.holes } : {}),
+  type Drawn = Pick<RoofOverlayBuilding, "source" | "label"> & {
+    deck: boolean;
+  };
+  const describe = (b: OfficialBuilding): Drawn => ({
     source: b.origin === "bkg" ? "bkg" : "state",
-    role,
     ...(b.label ? { label: b.label } : {}),
+    deck: false,
   });
-
-  const roofs: RoofOverlayBuilding[] = [];
-  osm.forEach((ring, i) => {
-    const deck = decks.has(indexed[i]);
-    const twin = officialRoofs.find((o) => sameBuilding(ring, o.building.ring));
-    if (twin) {
-      twin.deck ||= deck;
-      return;
-    }
-    roofs.push({ ring, source: "osm", role: deck ? "deck" : "roof" });
-  });
-  for (const o of officialRoofs) {
-    roofs.push(describe(o.building, o.deck ? "deck" : "roof"));
-  }
-
-  const masked = (ring: LonLat[]): boolean =>
-    indexed.some((r) => sameBuilding(ring, r.ring));
-  const officialParking = official.filter(
-    (b) => b.ring.length >= 4 && !isRoof(b) && !masked(b.ring),
+  const outlines = dissolveOutlines<Drawn>([
+    ...cadastre.map((b, i) => ({
+      ring: b.ring,
+      ...(b.holes?.length ? { holes: b.holes } : {}),
+      data: { ...describe(b), deck: decks.has(indexed[osm.length + i]) },
+    })),
+    ...osm.map((ring, i) => ({
+      ring,
+      widthM: OSM_PART_WIDTH_M,
+      data: { source: "osm" as const, deck: decks.has(indexed[i]) },
+    })),
+  ]);
+  const roofs = outlines.map(
+    ({ ring, holes, data, absorbed }): RoofOverlayBuilding => ({
+      ring,
+      ...(holes?.length ? { holes: holes.slice(0, MAX_OUTLINE_HOLES) } : {}),
+      source: data.source,
+      role: data.deck || absorbed.some((a) => a.deck) ? "deck" : "roof",
+      ...(data.label ? { label: data.label } : {}),
+    }),
   );
+
+  const masking = footprintCover(roofs);
+  const shown = (ring: LonLat[], cover = masking): boolean =>
+    coveredShare({ ring }, cover) >= CAR_PARK_SHARE;
+  const officialParking = official.filter(
+    (b) => b.ring.length >= 4 && !isRoof(b) && !shown(b.ring),
+  );
+  const officialCarParks = footprintCover(officialParking);
   const osmParking = (evidence?.areas ?? [])
     .filter(
       (area) =>
@@ -330,15 +351,17 @@ export function roofOverlay(
         isOsmParkingArea(area.tags),
     )
     .map((area) => area.ring)
-    .filter(
-      (ring) =>
-        !masked(ring) &&
-        !officialParking.some((o) => sameBuilding(ring, o.ring)),
-    );
+    .filter((ring) => !shown(ring) && !shown(ring, officialCarParks));
   return {
     buildings: [
       ...roofs,
-      ...officialParking.map((b) => describe(b, "parking")),
+      ...officialParking.map((b): RoofOverlayBuilding => ({
+        ring: b.ring,
+        ...(b.holes?.length ? { holes: b.holes } : {}),
+        source: describe(b).source,
+        role: "parking",
+        ...(b.label ? { label: b.label } : {}),
+      })),
       ...osmParking.map((ring): RoofOverlayBuilding => ({
         ring,
         source: "osm",

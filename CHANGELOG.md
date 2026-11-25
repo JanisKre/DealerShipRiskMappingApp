@@ -81,6 +81,23 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Roof overlay: one outline per roof.** The overlay "Buildings (roof
+  mask)" drew some roofs twice or in pieces, and joined neighbouring roofs
+  into one. Three causes: a building near a tile edge of the nationwide
+  building tiles kept the rim the next tile shows of it as a second
+  footprint; pieces at a tile edge were joined when a corner of one lay on
+  the other, which also joined garages that only share a wall; and
+  footprints of several sources were compared by the buildings' centres, so
+  an L-shaped building was drawn once per source and a building in a
+  courtyard or with an extension was dropped. Footprints are now compared by
+  the area they share. At twelve stored sites the overlay drew 54 pairs of
+  overlapping roofs (9,854 m² twice) and now draws one pair that overlaps by
+  1 m². The roof mask of a new count uses the same merged footprints, so a
+  state footprint with an extension the tiles lack is masked now; no stored
+  detection lies on such a roof. The legend says that the outlines are
+  footprints, which roof overhangs and canopies lie outside of. See
+  `docs/official-buildings.md`, "Buildings at a tile edge" and "One outline
+  per roof".
 - **Boundary editing: parcels and further addresses.** A tap on a narrow
   strip parcel (under 1 m wide on average) reported "added" and changed
   nothing, and such a parcel could not be taken out of an outline either:

@@ -20,6 +20,7 @@ import {
   parseBkgTile,
   type BkgBuilding,
 } from "./bkg-buildings.service";
+import type { LonLat } from "./boundary-geometry";
 import { tileAt, tilePointToLonLat } from "./mvt";
 import { encodeMvt, type FixtureFeature } from "./mvt.fixture";
 
@@ -128,6 +129,27 @@ describe("parseBkgTile", () => {
     expect(building.partial).toBe(true);
   });
 
+  it("leaves out a polygon that lies in the buffer only", () => {
+    // The rim of a building of the neighbouring tile, cut off at the
+    // buffer's end. That tile has the building whole.
+    const buildings = parseBkgTile(
+      tile([
+        {
+          properties: { klasse: "Halle" },
+          rings: [rect(4096, 100, 4126, 200)],
+        },
+        {
+          properties: { klasse: "Halle" },
+          rings: [rect(100, -30, 200, -5)],
+        },
+        { properties: { klasse: "Halle" }, rings: [rect(100, 100, 200, 200)] },
+      ]),
+      TILE,
+    );
+    expect(buildings).toHaveLength(1);
+    expect(buildings[0].partial).toBeUndefined();
+  });
+
   it("returns nothing for a tile without the building layer", () => {
     expect(
       parseBkgTile(
@@ -176,6 +198,53 @@ describe("joinTileBuildings", () => {
     const other = half(east, rect(-30, 100, 200, 300), "Garage");
     const far = half(east, rect(-30, 2000, 200, 2200));
     expect(joinTileBuildings([[left], [other, far]])).toHaveLength(3);
+  });
+
+  it("keeps neighbours apart that share a wall across the tile edge", () => {
+    // A row of garages along the edge: each tile shows its own garage and,
+    // in its buffer, the wall of the next. A corner on the neighbour's wall
+    // used to join them into one roof.
+    const garage = half(TILE, rect(4000, 100, 4096, 300));
+    const next = half(east, rect(0, 100, 100, 300));
+    // The tiles round every corner to their grid: one unit of overlap.
+    const sloppy = half(east, rect(-1, 400, 100, 600));
+    const beside = half(TILE, rect(4000, 400, 4096, 600));
+    expect(
+      joinTileBuildings([
+        [garage, beside],
+        [next, sloppy],
+      ]),
+    ).toHaveLength(4);
+  });
+
+  it("unites the halves of a building with a courtyard, keeping the yard", () => {
+    const yard = (t: typeof TILE, x0: number, x1: number): LonLat[] =>
+      [...rect(x0, 150, x1, 250), [x0, 150] as [number, number]]
+        .map((p) => tilePointToLonLat(p, t, 4096))
+        .reverse();
+    const left: BkgBuilding = {
+      ...half(TILE, rect(3900, 100, 4126, 300)),
+      holes: [yard(TILE, 3950, 4000)],
+    };
+    const right = half(east, rect(-30, 100, 200, 300));
+    const joined = joinTileBuildings([[left], [right]]);
+    expect(joined).toHaveLength(1);
+    expect(joined[0].holes).toHaveLength(1);
+    expect(joined[0].partial).toBeUndefined();
+  });
+
+  it("joins the three pieces of a building around a tile corner", () => {
+    const south = { ...TILE, y: TILE.y + 1 };
+    const pieces = [
+      [half(TILE, rect(3900, 3900, 4126, 4126))],
+      [half(east, rect(-30, 3900, 200, 4126))],
+      [half(south, rect(3900, -30, 4126, 200))],
+    ];
+    const joined = joinTileBuildings(pieces);
+    expect(joined).toHaveLength(1);
+    const lons = joined[0].ring.map((p) => p[0]);
+    expect(Math.min(...lons)).toBeCloseTo(pieces[0][0].ring[0][0], 9);
+    expect(Math.max(...lons)).toBeCloseTo(pieces[1][0].ring[1][0], 9);
   });
 
   it("leaves a single tile's buildings as they are", () => {

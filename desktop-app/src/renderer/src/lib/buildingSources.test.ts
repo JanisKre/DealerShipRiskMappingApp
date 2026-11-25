@@ -48,11 +48,19 @@ describe("buildingSourceLines", () => {
       },
       t,
     );
-    expect(lines).toHaveLength(1);
+    expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('"count":2');
     expect(lines[0]).toContain("map.buildings.source.bkg");
     expect(lines[0]).toContain("map.buildings.source.state");
     expect(lines[0]).not.toContain("map.buildings.source.osm");
+  });
+
+  it("says that the outlines are footprints, once there are some", () => {
+    const lines = buildingSourceLines(
+      { overlay: overlay({}), loading: false },
+      t,
+    );
+    expect(lines[1]).toBe("map.buildings.footprintNote");
   });
 
   it("names the sources still loading", () => {
@@ -65,9 +73,9 @@ describe("buildingSourceLines", () => {
       },
       t,
     );
-    expect(lines[1]).toContain("map.buildings.pendingSources");
-    expect(lines[1]).toContain("map.buildings.stateService");
-    expect(lines[1]).toContain("map.buildings.source.osm");
+    expect(lines[2]).toContain("map.buildings.pendingSources");
+    expect(lines[2]).toContain("map.buildings.stateService");
+    expect(lines[2]).toContain("map.buildings.source.osm");
   });
 
   it("does not report a missing state service while the tiles answered", () => {
@@ -80,7 +88,7 @@ describe("buildingSourceLines", () => {
       },
       t,
     );
-    expect(lines).toHaveLength(1);
+    expect(lines).toHaveLength(2);
   });
 
   it("reports missing official services, a missing OpenStreetMap and a capped answer", () => {
@@ -108,6 +116,6 @@ describe("buildingSourceLines", () => {
       { overlay: overlay({ vehiclesOnRoofs: 3 }), loading: false },
       t,
     );
-    expect(lines[1]).toBe('map.buildings.vehiclesOnRoofs {"count":3}');
+    expect(lines[2]).toBe('map.buildings.vehiclesOnRoofs {"count":3}');
   });
 });

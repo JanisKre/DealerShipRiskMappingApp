@@ -1771,6 +1771,7 @@
       "none": "Um diesen Standort wurden keine Gebäudeumrisse gefunden.",
       "summary_one": "{{count}} Gebäude gezeichnet. Quelle: {{sources}}",
       "summary_other": "{{count}} Gebäude gezeichnet. Quellen: {{sources}}",
+      "footprintNote": "Gezeichnet sind Gebäudegrundrisse, also die Außenwände. Vordächer und Dachüberstände liegen außerhalb.",
       "pendingSources": "Wird noch nachgeladen: {{sources}}",
       "stateService": "Landesdienst",
       "officialMissing": "Die amtlichen Dienste haben nicht geantwortet, die amtlichen Umrisse fehlen.",

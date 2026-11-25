@@ -1771,6 +1771,7 @@
       "none": "No building outlines found around this location.",
       "summary_one": "{{count}} building drawn. Source: {{sources}}",
       "summary_other": "{{count}} buildings drawn. Sources: {{sources}}",
+      "footprintNote": "Drawn are building footprints, that is the outer walls. Canopies and roof overhangs lie outside them.",
       "pendingSources": "Still loading: {{sources}}",
       "stateService": "state service",
       "officialMissing": "The official services did not answer, so the official outlines are missing.",

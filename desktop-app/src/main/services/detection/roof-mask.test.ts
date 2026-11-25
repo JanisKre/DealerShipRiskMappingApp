@@ -349,6 +349,62 @@ describe("roof overlay", () => {
     ]);
   });
 
+  it("draws one roof for a building both official sources have, even an L", () => {
+    const angle = [
+      [0, 0],
+      [40, 0],
+      [40, 8],
+      [8, 8],
+      [8, 40],
+      [0, 40],
+      [0, 0],
+    ].map((p) => unprojectPoint(p as [number, number], ORIGIN));
+    const { buildings } = roofOverlay(
+      null,
+      [
+        { ring: angle, parkingRoof: false, functionKnown: true, origin: "bkg" },
+        { ring: [...angle], parkingRoof: false, functionKnown: true },
+      ],
+      [],
+    );
+    expect(buildings).toEqual([{ ring: angle, source: "bkg", role: "roof" }]);
+  });
+
+  it("widens the official outline by an extension only OSM has", () => {
+    const { buildings } = roofOverlay(
+      osm({ ring: rect(0, 0, 60, 20), tags: { building: "retail" } }),
+      [
+        {
+          ring: office,
+          parkingRoof: false,
+          functionKnown: true,
+          origin: "bkg",
+        },
+      ],
+      [],
+    );
+    expect(buildings).toHaveLength(1);
+    expect(buildings[0].source).toBe("bkg");
+    const east = Math.max(...buildings[0].ring.map((p) => p[0]));
+    expect(east).toBeCloseTo(unprojectPoint([60, 0], ORIGIN)[0], 6);
+  });
+
+  it("does not draw an OSM outline traced a few metres off as a second roof", () => {
+    const { buildings } = roofOverlay(
+      osm({ ring: rect(3, 2, 43, 22), tags: { building: "retail" } }),
+      [
+        {
+          ring: office,
+          parkingRoof: false,
+          functionKnown: true,
+          origin: "bkg",
+        },
+      ],
+      [],
+    );
+    expect(buildings).toEqual([{ ring: office, source: "bkg", role: "roof" }]);
+  });
+
   it("names the tiles as source and passes the building function on", () => {
     const { buildings } = roofOverlay(
       null,
@@ -482,6 +538,54 @@ describe("mergeOfficialBuildings", () => {
       tileHall,
       canopy,
     ]);
+  });
+
+  it("drops the state footprint of an L-shaped building the tiles have", () => {
+    // Its centre lies in the yard, so comparing centres took it for another
+    // building and the roof was drawn twice.
+    const angle = [
+      [0, 0],
+      [40, 0],
+      [40, 8],
+      [8, 8],
+      [8, 40],
+      [0, 40],
+      [0, 0],
+    ].map((p) => unprojectPoint(p as [number, number], ORIGIN));
+    const tiles = [{ ...tileHall, ring: angle }];
+    expect(mergeOfficialBuildings(tiles, [{ ...hall, ring: angle }])).toEqual(
+      tiles,
+    );
+  });
+
+  it("drops a building part recorded on top of its building", () => {
+    const part = { ...hall, ring: rect(5, 5, 20, 15) };
+    expect(mergeOfficialBuildings([tileHall], [part])).toEqual([tileHall]);
+  });
+
+  it("keeps a building that stands in another one's courtyard", () => {
+    const block = {
+      ...tileHall,
+      ring: rect(0, 0, 40, 40),
+      holes: [rect(10, 10, 30, 30)],
+    };
+    const inYard = { ...hall, ring: rect(14, 14, 26, 26) };
+    expect(mergeOfficialBuildings([block], [inYard])).toEqual([block, inYard]);
+  });
+
+  it("keeps the state footprint of a building the tiles show smaller", () => {
+    const extended = { ...hall, ring: rect(0, 0, 55, 20) };
+    expect(mergeOfficialBuildings([tileHall], [extended])).toEqual([
+      tileHall,
+      extended,
+    ]);
+  });
+
+  it("does not let a state outline mask a car park the tiles name", () => {
+    // INSPIRE services carry no function; a wider outline would mask the deck.
+    const carPark = { ...tileHall, parkingRoof: true, label: "Parkhaus" };
+    const wider = { ...hall, ring: rect(0, 0, 55, 20), functionKnown: false };
+    expect(mergeOfficialBuildings([carPark], [wider])).toEqual([carPark]);
   });
 
   it("is the state list alone when the tiles gave nothing", () => {

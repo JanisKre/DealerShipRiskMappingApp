@@ -3,8 +3,9 @@ import type { BuildingOverlay } from "@shared/building-overlay";
 
 /**
  * The legend's lines about the roof-mask footprints: how many are drawn and
- * from which sources, which source is still loading, and which one did not
- * answer. Without a selected site it says that one is needed.
+ * from which sources, that they are footprints and not roof edges, which
+ * source is still loading, and which one did not answer. Without a selected
+ * site it says that one is needed.
  */
 export function buildingSourceLines(
   state: { overlay: BuildingOverlay | null; loading: boolean },
@@ -43,6 +44,10 @@ export function buildingSourceLines(
           sources: used.join(", "),
         }),
   ];
+  // A roof seen from above is wider than its footprint; said once, so a
+  // strip of roof beside an outline is not read as a missing building.
+  if (overlay.buildings.length > 0)
+    lines.push(t("map.buildings.footprintNote"));
   if (pending.length > 0) {
     lines.push(
       t("map.buildings.pendingSources", { sources: pending.join(", ") }),
