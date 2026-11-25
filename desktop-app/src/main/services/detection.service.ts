@@ -31,14 +31,18 @@ import {
   boxCorners,
   coarseImageryLimitations,
   hullSize,
+  keptAt,
   mosaicMetersPerPixel,
   nms,
   nmsOptionsFor,
+  nmsSweep,
   planCrops,
   resampleFactor,
   windowStride,
+  type SweepCandidate,
   type VehicleCandidate,
 } from "./detection/yolo";
+import { sweepThresholds } from "@shared/vehicle-timeline";
 
 /**
  * Swappable detector interface. The ONNX model itself is described by a
@@ -56,6 +60,26 @@ export interface VehicleDetector {
     boundary?: BoundaryResult,
     parameters?: RiskParameters,
   ): Promise<DetectionResult>;
+  /** The whole image at every sweep threshold, from one model run (optional). */
+  detectSweep?(
+    image: AerialImage,
+    parameters?: RiskParameters,
+  ): Promise<DetectionSweep>;
+}
+
+/**
+ * One image counted at a list of base confidence thresholds. Each entry of
+ * `detections` is what `detect` returns for the image at that threshold
+ * (no boundary), so the boundary filter and the roof mask apply to it as to
+ * any detection.
+ */
+export interface DetectionSweep {
+  /** Base thresholds, ascending. */
+  thresholds: number[];
+  /** The threshold the analysis itself uses; one of `thresholds`. */
+  standard: number;
+  /** The detection at each threshold, in the order of `thresholds`. */
+  detections: DetectionResult[];
 }
 
 export interface AerialImage {
@@ -71,8 +95,8 @@ export interface AerialImage {
 interface WorkerResult {
   type: "result";
   id: string;
-  /** Candidates in crop pixels. */
-  detections?: VehicleCandidate[];
+  /** Candidates in crop pixels; with `kept` when a sweep was asked for. */
+  detections?: (VehicleCandidate & Partial<Pick<SweepCandidate, "kept">>)[];
   inferenceMs?: number;
   error?: string;
 }
@@ -384,6 +408,7 @@ export class OnnxYoloDetector implements VehicleDetector {
     height: number,
     confidenceThreshold: number,
     metersPerPixel: number,
+    sweepThresholds?: number[],
   ): Promise<WorkerResult> {
     const run = async (): Promise<WorkerResult> => {
       await this.start(worker);
@@ -398,6 +423,7 @@ export class OnnxYoloDetector implements VehicleDetector {
           height,
           confidenceThreshold,
           metersPerPixel,
+          ...(sweepThresholds ? { sweepThresholds } : {}),
         });
       });
     };
@@ -406,32 +432,48 @@ export class OnnxYoloDetector implements VehicleDetector {
     return result;
   }
 
-  async detect(
-    image: AerialImage,
-    boundary?: BoundaryResult,
-    parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
-  ): Promise<DetectionResult> {
-    if (!image.rgba || image.width === 0 || image.height === 0) {
-      return {
-        vehicleCount: 0,
+  /** The result for an image without pixels. */
+  private noImage(): DetectionResult {
+    return {
+      vehicleCount: 0,
+      confidence: 0,
+      model: this.modelName,
+      classCounts: emptyCounts(),
+      evidence: {
+        source: "aerial imagery",
+        retrievedAt: new Date().toISOString(),
+        method: "no image available",
         confidence: 0,
-        model: this.modelName,
-        classCounts: emptyCounts(),
-        evidence: {
-          source: "aerial imagery",
-          retrievedAt: new Date().toISOString(),
-          method: "no image available",
-          confidence: 0,
-          fallbackUsed: true,
-          limitations: ["No aerial image was available for inference"],
-        },
-      };
-    }
+        fallbackUsed: true,
+        limitations: ["No aerial image was available for inference"],
+      },
+    };
+  }
 
+  /**
+   * Resamples the image and runs every window through the pool. The
+   * candidates come back in mosaic pixels, each window already deduplicated,
+   * not yet across windows. With `sweep` the windows are evaluated at all of
+   * its thresholds and every candidate carries `kept`.
+   */
+  private async runWindows(
+    image: AerialImage,
+    threshold: number,
+    sweep?: number[],
+  ): Promise<{
+    candidates: (VehicleCandidate & Partial<Pick<SweepCandidate, "kept">>)[];
+    width: number;
+    height: number;
+    factor: number;
+    sourceResolutionM: number;
+    inferenceMs: number;
+    windows: { failedWindows: number; windows: number };
+  }> {
     // Bring the imagery to the model's training resolution, so vehicles have
     // the pixel size the model learned regardless of zoom 19/20 or DOP source.
     // Boxes stay in normalized mosaic coordinates, so georeferencing below is
     // unaffected by the resample.
+    if (!image.rgba) throw new Error("No aerial image to run the model on");
     const sourceMpp = mosaicMetersPerPixel(image as AerialCapture);
     const factor = resampleFactor(sourceMpp, this.manifest.gsdM);
     const { rgba, width, height } = await resampleRgba(
@@ -448,13 +490,9 @@ export class OnnxYoloDetector implements VehicleDetector {
       (image as AerialCapture).imagery?.chosen.resolutionM ?? 0,
     );
 
-    const confidence = effectiveDetectionConfidence(
-      parameters.detectionConfidence,
-      this.manifest,
-    );
     const window = this.manifest.imgsz;
     const stride = windowStride(window, metersPerPixel);
-    let totalInferenceMs = 0;
+    let inferenceMs = 0;
 
     // Windows are independent: spread them over the pool, each worker
     // working through its share one window at a time. A window is copied
@@ -477,8 +515,9 @@ export class OnnxYoloDetector implements VehicleDetector {
               this.extractCrop(rgba, width, c.cropX, c.cropY, c.w, c.h),
               c.w,
               c.h,
-              confidence.threshold,
+              threshold,
               metersPerPixel,
+              sweep,
             );
             done.push({ res, c });
           }
@@ -486,34 +525,111 @@ export class OnnxYoloDetector implements VehicleDetector {
         }),
       )
     ).flat();
-    const allCandidates: VehicleCandidate[] = [];
+    const candidates: (VehicleCandidate &
+      Partial<Pick<SweepCandidate, "kept">>)[] = [];
     let failedWindows = 0;
     for (const { res, c } of results) {
       if (res.error || !res.detections) {
         failedWindows += 1;
         continue;
       }
-      totalInferenceMs += res.inferenceMs ?? 0;
+      inferenceMs += res.inferenceMs ?? 0;
       for (const d of res.detections) {
-        allCandidates.push({ ...d, cx: d.cx + c.cropX, cy: d.cy + c.cropY });
+        candidates.push({ ...d, cx: d.cx + c.cropX, cy: d.cy + c.cropY });
       }
     }
-
-    // Overlapping windows see the same vehicle twice; dedupe in mosaic pixels
-    // (not normalized coordinates, which would distort rotated boxes).
-    const deduped = nms(allCandidates, nmsOptionsFor(this.manifest.task));
-    return this.finalize(
-      deduped,
+    return {
+      candidates,
       width,
       height,
-      image as AerialCapture,
-      boundary,
-      totalInferenceMs,
       factor,
       sourceResolutionM,
-      confidence,
-      { failedWindows, windows: crops.length },
+      inferenceMs,
+      windows: { failedWindows, windows: crops.length },
+    };
+  }
+
+  async detect(
+    image: AerialImage,
+    boundary?: BoundaryResult,
+    parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  ): Promise<DetectionResult> {
+    if (!image.rgba || image.width === 0 || image.height === 0) {
+      return this.noImage();
+    }
+    const confidence = effectiveDetectionConfidence(
+      parameters.detectionConfidence,
+      this.manifest,
     );
+    const run = await this.runWindows(image, confidence.threshold);
+    // Overlapping windows see the same vehicle twice; dedupe in mosaic pixels
+    // (not normalized coordinates, which would distort rotated boxes).
+    const deduped = nms(run.candidates, nmsOptionsFor(this.manifest.task));
+    return this.finalize(
+      deduped,
+      run.width,
+      run.height,
+      image as AerialCapture,
+      boundary,
+      run.inferenceMs,
+      run.factor,
+      run.sourceResolutionM,
+      confidence,
+      run.windows,
+    );
+  }
+
+  /**
+   * The image at every sweep threshold, from one model run: the windows are
+   * decoded at the lowest threshold and each candidate keeps the thresholds
+   * it survives at, through the NMS of its window and the one across
+   * windows. Each entry equals `detect` at that threshold without a boundary.
+   */
+  async detectSweep(
+    image: AerialImage,
+    parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  ): Promise<DetectionSweep> {
+    const confidence = effectiveDetectionConfidence(
+      parameters.detectionConfidence,
+      this.manifest,
+    );
+    const thresholds = sweepThresholds(confidence.threshold);
+    if (!image.rgba || image.width === 0 || image.height === 0) {
+      return {
+        thresholds,
+        standard: confidence.threshold,
+        detections: thresholds.map(() => this.noImage()),
+      };
+    }
+    const run = await this.runWindows(image, confidence.threshold, thresholds);
+    const deduped = nmsSweep(
+      run.candidates.map((c) => ({ ...c, kept: c.kept ?? [] })),
+      nmsOptionsFor(this.manifest.task),
+    );
+    // Without a boundary `finalize` keeps every candidate, in order.
+    const all = this.finalize(
+      deduped,
+      run.width,
+      run.height,
+      image as AerialCapture,
+      undefined,
+      run.inferenceMs,
+      run.factor,
+      run.sourceResolutionM,
+      confidence,
+      run.windows,
+    );
+    const boxes = all.boxes ?? [];
+    return {
+      thresholds,
+      standard: confidence.threshold,
+      detections: thresholds.map((_t, index) =>
+        withBoxes(
+          all,
+          boxes.filter((_box, i) => keptAt(deduped[i], index)),
+        ),
+      ),
+    };
   }
 
   /** Copies a rectangular RGBA window out of the mosaic into a dense buffer. */
@@ -650,6 +766,28 @@ export class OnnxYoloDetector implements VehicleDetector {
       },
     };
   }
+}
+
+/** `detection` with its count and confidence taken from `boxes`. */
+function withBoxes(
+  detection: DetectionResult,
+  boxes: DetectionBox[],
+): DetectionResult {
+  const vehicleCount = boxes.length;
+  const confidence =
+    vehicleCount > 0
+      ? boxes.reduce((sum, box) => sum + box.score, 0) / vehicleCount
+      : 0;
+  return {
+    ...detection,
+    vehicleCount,
+    confidence,
+    classCounts: { ...emptyCounts(), car: vehicleCount },
+    boxes,
+    evidence: detection.evidence
+      ? { ...detection.evidence, confidence }
+      : undefined,
+  };
 }
 
 /**
@@ -804,6 +942,24 @@ export async function detectVehiclesInContext(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): Promise<DetectionResult> {
   return getDetector().detect(image, undefined, parameters);
+}
+
+/**
+ * `detectVehiclesInContext` at every sweep threshold, from one model run per
+ * image (`OnnxYoloDetector.detectSweep`). A detector without a sweep answers
+ * with its one detection at the threshold in use.
+ */
+export async function detectVehiclesSweepInContext(
+  image: AerialImage,
+  parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+): Promise<DetectionSweep> {
+  const active = getDetector();
+  if (active.detectSweep) return active.detectSweep(image, parameters);
+  return {
+    thresholds: [parameters.detectionConfidence],
+    standard: parameters.detectionConfidence,
+    detections: [await active.detect(image, undefined, parameters)],
+  };
 }
 
 /**

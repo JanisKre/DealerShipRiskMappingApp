@@ -284,7 +284,14 @@ highest archived count, with the same λ_z and Σ p·S.
   contribute their low and high EAL, the others their point EAL.
 - Counting is on request (detail dialog, or "Stock over time" on the
   dashboard for the 20 locations with the highest EAL and no count yet), as
-  each location takes up to four detector runs.
+  each location takes up to eight detector runs.
+- Since 25 November 2026 a count covers up to eight archived images
+  instead of four, so a range counted from then on can reach further back
+  and be wider; a site that was rebuilt in between shows as stock
+  variability. Stored ranges are unchanged until the site is counted again.
+  The range always uses the counts at the analysis's own detection
+  threshold. The threshold slider of the image history is a view and does
+  not enter the risk model.
 
 The implementation is `stockRangeVehicles` in `shared/vehicle-timeline.ts`
 and `computeEalBreakdown` in `risk/financial-loss.ts`; deterministic

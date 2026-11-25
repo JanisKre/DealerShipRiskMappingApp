@@ -13,8 +13,36 @@ import type {
  * Methodology and limitations: docs/imagery-sources.md.
  */
 
-/** Images counted per request; each count is a full detector run. */
-export const VEHICLE_TIMELINE_MAX_DATES = 4;
+/**
+ * Images counted per request; each count is a full detector run. The image
+ * history lists up to eight versions per zoom, so this is every suitable
+ * image it shows in all but rare cases.
+ */
+export const VEHICLE_TIMELINE_MAX_DATES = 8;
+
+/**
+ * Base confidence thresholds each archived image is counted at: 0.10 to 0.80
+ * in steps of 0.01. Below 0.10 the detector mostly adds clutter and the
+ * candidates per window multiply; above 0.80 hardly a vehicle is left.
+ */
+export const SWEEP_MIN_THRESHOLD = 0.1;
+export const SWEEP_MAX_THRESHOLD = 0.8;
+export const SWEEP_THRESHOLD_STEP = 0.01;
+
+/**
+ * The sweep thresholds, ascending, with the analysis's own threshold among
+ * them even where it lies off the grid or outside it: the count at that
+ * threshold is the one the risk model reads.
+ */
+export function sweepThresholds(standard: number): number[] {
+  const grid: number[] = [];
+  const first = Math.round(SWEEP_MIN_THRESHOLD * 100);
+  const last = Math.round(SWEEP_MAX_THRESHOLD * 100);
+  for (let i = first; i <= last; i++) grid.push(i / 100);
+  return grid.includes(standard)
+    ? grid
+    : [...grid, standard].sort((a, b) => a - b);
+}
 
 /** Fewest archived counts that make a stock range. */
 export const STOCK_RANGE_MIN_IMAGES = 2;
@@ -33,17 +61,138 @@ export function summarizeVehicleTimeline(
   computedAt: string = new Date().toISOString(),
 ): VehicleTimeline | null {
   if (counts.length === 0) return null;
-  const sorted = counts.map((c) => c.vehicleCount).sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const median =
-    sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const values = counts.map((c) => c.vehicleCount);
   return {
     counts,
-    median,
-    min: sorted[0],
-    max: sorted[sorted.length - 1],
+    median: medianOf(values),
+    min: Math.min(...values),
+    max: Math.max(...values),
     computedAt,
   };
+}
+
+/** Median of a non-empty list. */
+function medianOf(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Whether the timeline can be recounted at other thresholds: counted at
+ * more than one, with a count per threshold on every image.
+ */
+export function hasThresholdSweep(timeline: VehicleTimeline): boolean {
+  const n = timeline.thresholds?.length ?? 0;
+  return (
+    n > 1 &&
+    timeline.threshold != null &&
+    timeline.counts.every((c) => c.thresholdCounts?.length === n)
+  );
+}
+
+/**
+ * The timeline as counted at `threshold` (the nearest swept one), with its
+ * own median and range. No detector run: every image carries its count per
+ * threshold. A timeline without a sweep is returned as it is.
+ */
+export function timelineAtThreshold(
+  timeline: VehicleTimeline,
+  threshold: number,
+): VehicleTimeline {
+  if (!hasThresholdSweep(timeline)) return timeline;
+  const thresholds = timeline.thresholds!;
+  let index = 0;
+  for (let i = 1; i < thresholds.length; i++) {
+    if (
+      Math.abs(thresholds[i] - threshold) <
+      Math.abs(thresholds[index] - threshold)
+    ) {
+      index = i;
+    }
+  }
+  if (thresholds[index] === timeline.threshold) return timeline;
+  return {
+    ...timeline,
+    ...summarizeVehicleTimeline(
+      timeline.counts.map((c) => ({
+        ...c,
+        vehicleCount: c.thresholdCounts![index],
+      })),
+      timeline.computedAt,
+    )!,
+    thresholds,
+    threshold: thresholds[index],
+  };
+}
+
+/** How the counts of one time bucket become its value. */
+export type StockStatistic = "median" | "mean";
+
+/** The counts of the images captured in one span of calendar years. */
+export interface StockBucket {
+  /** First and last calendar year of the bucket. */
+  fromYear: number;
+  toYear: number;
+  /**
+   * Mean capture time of the bucket's images (epoch ms), where a chart
+   * draws it: a bucket of one image lies on that image, not in the middle
+   * of a span it does not cover.
+   */
+  at: number;
+  /** Median or mean of the counts, by the statistic asked for. */
+  value: number;
+  min: number;
+  max: number;
+  images: number;
+}
+
+/**
+ * Groups the dated counts into buckets of `spanYears` calendar years,
+ * starting with the year of the oldest image, oldest bucket first. Years
+ * without an image give no bucket: a gap is a gap, not a zero. Several
+ * years apart is the rule for archived images, so a bucket often holds a
+ * single image; `images` says how many.
+ */
+export function bucketVehicleCounts(
+  counts: VehicleTimelineCount[],
+  spanYears: number,
+  statistic: StockStatistic,
+): StockBucket[] {
+  const dated = counts
+    .map((c) => ({
+      at: c.capturedAt ? Date.parse(c.capturedAt) : NaN,
+      count: c.vehicleCount,
+    }))
+    .filter((c) => Number.isFinite(c.at))
+    .map((c) => ({ ...c, year: new Date(c.at).getUTCFullYear() }));
+  if (dated.length === 0) return [];
+  const span = Math.max(1, Math.round(spanYears));
+  const firstYear = Math.min(...dated.map((c) => c.year));
+  const byBucket = new Map<number, typeof dated>();
+  for (const image of dated) {
+    const start =
+      firstYear + Math.floor((image.year - firstYear) / span) * span;
+    byBucket.set(start, [...(byBucket.get(start) ?? []), image]);
+  }
+  const meanOf = (values: number[]): number =>
+    values.reduce((sum, v) => sum + v, 0) / values.length;
+  return [...byBucket]
+    .sort(([a], [b]) => a - b)
+    .map(([start, images]) => {
+      const values = images.map((image) => image.count);
+      return {
+        fromYear: start,
+        toYear: start + span - 1,
+        at: meanOf(images.map((image) => image.at)),
+        value: statistic === "median" ? medianOf(values) : meanOf(values),
+        min: Math.min(...values),
+        max: Math.max(...values),
+        images: values.length,
+      };
+    });
 }
 
 /** Machine count on the analysed image, as the hail EAL reads it. */

@@ -304,13 +304,18 @@ Licence and attribution are the same as for Esri World Imagery.
 
 One image is a snapshot of a stock that turns over within weeks. On
 request (detail dialog, "Count stock across image dates"), the detector
-runs on up to four archived Esri images of the lot and reports the median
-and the range of the counts.
+runs on up to eight archived Esri images of the lot (four until 25
+November 2026) and reports the median and the range of the counts. The
+image history then shows them as a chart over time, with a threshold
+slider and a time raster.
 
 Implementation: `desktop-app/src/main/services/vehicle-timeline.service.ts`
 and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
 `detect:vehiclesTimeline`. Tests: `vehicle-timeline.service.test.ts`,
-`vehicle-timeline.test.ts`.
+`vehicle-timeline.test.ts`, and for the sweep `yolo.test.ts` ("sweeps every
+threshold in one pass") and `detection.service.test.ts`
+("OnnxYoloDetector.detectSweep"), which compare it with a detector run per
+threshold.
 
 - **Images**: the site history (z20 and z19 merged, see above), newest
   capture first. Each image is captured at the zoom it was found at. Only
@@ -334,10 +339,43 @@ and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
   count with `*` and a tooltip where it is not comparable. In Berlin the
   first run of a fresh session had counted 18/13/27 and later runs
   16/11/22 on the same images; with these changes repeated runs agree.
-- **Not counted**: images beyond the four newest suitable ones, coarser
-  than 0.25 m or undated show "–" with the reason as a tooltip.
+- **Not counted**: images beyond the eight newest suitable ones
+  (`VEHICLE_TIMELINE_MAX_DATES`), coarser than 0.25 m or undated show "–"
+  with the reason as a tooltip.
+- **Every threshold from one run**: the detector runs once per image and
+  yields the count at each base confidence threshold from 0.10 to 0.80 in
+  steps of 0.01, plus the analysis's own threshold where it lies off that
+  grid (`sweepThresholds`). The windows are decoded at the lowest threshold
+  and every candidate keeps the set of thresholds it survives at, through
+  the NMS of its window and the NMS across windows (`nmsSweep` in
+  `detection/yolo.ts`). At each threshold the result equals a separate
+  detector run at that threshold. Filtering one low-threshold result by
+  score would not: with per-class offsets a large-vehicle candidate can
+  suppress a lower-scoring car candidate and then fail its own stricter
+  threshold, which loses the car. The boundary filter and the roof mask run
+  per threshold as well, because the roof mask keeps a roof whose
+  detections are packed like a parking deck, and how many there are depends
+  on the threshold. On a site with six images (25 November 2026) the sweep
+  took about 2 s per image, the same as a single count; of the 73 s the
+  run took, about 60 s were the wait for the building footprints before
+  the first image.
+- **Trend view**: the image history draws the counts over time
+  (`StockTrendChart.tsx`): a dot per image, and a line through each image,
+  or through the median or mean per calendar year or per two years
+  (`bucketVehicleCounts`; buckets start with the year of the oldest image
+  and are drawn at the mean capture date of their images). Years without
+  an image have no point. The threshold slider recounts table, chart and
+  summary from the stored counts per threshold (`timelineAtThreshold`),
+  without the detector. It is a view: nothing is saved, and the risk model
+  keeps the counts at the analysis's own threshold. One threshold applies
+  to all images of the series, so the chart shows the lot and not a
+  setting that differs per image.
 - **Result**: `DetectionResult.timeline` holds every count with its capture
-  date, resolution and Wayback version, plus median, minimum and maximum.
+  date, resolution and Wayback version, plus median, minimum and maximum,
+  all at the analysis's own threshold (`threshold`). `thresholds` lists the
+  swept thresholds and each count carries `thresholdCounts`, its count at
+  each of them. A timeline counted before 25 November 2026 has neither and
+  shows the chart without the slider until it is counted again.
   A one-line summary goes into `evidence.limitations`, so reports and memos
   carry it.
 - **Risk model**: exposure and the point EAL still use the current count.
@@ -347,9 +385,15 @@ and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
   in one run ("Stock over time").
 
 Limitations: the images are typically one to several years apart and are
-often taken in different seasons. A range shows stock variability, but
-also differences in boundary fit, shadows, image quality and possible
-site changes (new buildings, re-paved lots). The current boundary is
+often taken in different seasons, so a bucket of the time raster usually
+holds a single image and a yearly median or mean is that one count (the
+tooltip says how many images a bucket holds). Two listed images can be the
+same picture: at one test site the images dated 2017-03-25 and 2017-05-27
+gave identical counts at all 71 thresholds. Both are counted and drawn,
+which weights that picture twice in a median or mean. A range shows stock
+variability, but also differences in boundary fit, shadows, image quality
+and possible site changes (new buildings, re-paved lots). The current
+boundary is
 applied to older images too. Like the analysis itself, the count only sees
 the context capture (at most 190 m): parts of a very large lot beyond that
 radius are missing from every count. Counts on 0.2 m orthophotos that Esri took

@@ -980,6 +980,31 @@
           "noRoofMask": "Compté sans masque de toits (données des bâtiments indisponibles) ; les détections sur les toits sont incluses.",
           "incomplete": "Seuls {{share}} % de l’image ont été chargés ; des parties du terrain étaient vides.",
           "coarserZoom": "Image chargée seulement au zoom {{zoom}} (trop de tuiles manquantes) ; le nombre n’est pas comparable aux autres."
+        },
+        "trend": {
+          "threshold": "Seuil",
+          "reset": "Par défaut ({{value}})",
+          "viewOnly": "Vue au seuil {{value}} : le tableau, le graphique et les indicateurs montrent le comptage à cette valeur. Les valeurs de risque et la fourchette de stock utilisent toujours le seuil par défaut {{standard}}.",
+          "needsRecount": "Ce comptage provient d’une version antérieure. Recomptez les dates d’image pour utiliser le curseur de seuil.",
+          "rasterLabel": "Pas de temps",
+          "raster": {
+            "0": "Chaque image",
+            "1": "Par an",
+            "2": "Par 2 ans"
+          },
+          "statisticLabel": "Indicateur",
+          "statistic": {
+            "median": "Médiane",
+            "mean": "Moyenne"
+          },
+          "legendImage": "Image seule",
+          "legendCourse": "Évolution",
+          "legendCaveat": "Non comparable (raison dans le tableau)",
+          "chartLabel": "Véhicules comptés par date d’image au fil du temps",
+          "tooltipImage_one": "{{vehicles}} véhicule",
+          "tooltipImage_other": "{{vehicles}} véhicules",
+          "tooltipBucket_one": "{{count}} image",
+          "tooltipBucket_other": "{{count}} images, fourchette {{min}}–{{max}}"
         }
       },
       "businessExisting": "Portefeuille existant",
@@ -1337,7 +1362,7 @@
     },
     "stockCount": {
       "button": "Stock dans le temps",
-      "hint": "Compte les véhicules sur des images archivées pour les 20 sites à la plus forte EAL grêle qui n’ont pas encore de série d’images. Soit jusqu’à quatre passes de détection par site.",
+      "hint": "Compte les véhicules sur des images archivées pour les 20 sites à la plus forte EAL grêle qui n’ont pas encore de série d’images. Soit jusqu’à huit passes de détection par site.",
       "needsModel": "Le comptage dans le temps nécessite le modèle de détection des véhicules",
       "nothing": "Tous les sites éligibles ont déjà une série d’images",
       "progress": "Stock dans le temps : {{done}} sur {{total}} sites comptés",

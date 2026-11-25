@@ -20,6 +20,18 @@ the project follows [Semantic Versioning](https://semver.org/).
   explained", "Glossary" (LLM, MCP, orthophoto, EAL, …) and "Aerial
   imagery"; the vehicle detection page describes the shipped model and its
   measured accuracy. Docs links accept `?lang=`.
+- **Stock over time as a chart, with a threshold slider.** After "Count
+  vehicles across image versions" the image history of a location shows the
+  counts as a chart over time: a dot per image and a line through each
+  image, or through the median or mean per year or per two years. A slider
+  recounts table, chart and summary at another detection threshold (0.10 to
+  0.80) at once, because each image is now counted at every threshold in a
+  single detector run. The slider is a view: risk figures and the stock
+  range keep the standard threshold. A count now covers up to eight
+  archived images instead of four, so a stock range counted from now on
+  can reach further back. Older counts show the chart without the slider
+  until they are counted again. See `docs/imagery-sources.md`, "Vehicle
+  stock across image dates".
 
 ### Changed
 

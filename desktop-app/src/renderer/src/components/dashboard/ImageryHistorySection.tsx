@@ -2,6 +2,7 @@ import { num } from "@renderer/lib/format";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { notify } from "@renderer/lib/notify";
 import { Car, History, Loader2, MapPin } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
@@ -11,7 +12,10 @@ import {
   type ImageryCandidate,
 } from "@shared/imagery-sources";
 import type { VehicleTimelineCount } from "@shared/types";
-import { VEHICLE_TIMELINE_MAX_DATES } from "@shared/vehicle-timeline";
+import {
+  timelineAtThreshold,
+  VEHICLE_TIMELINE_MAX_DATES,
+} from "@shared/vehicle-timeline";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Skeleton } from "@renderer/components/ui/skeleton";
@@ -27,6 +31,7 @@ import { formatImageryDate, formatMeters } from "@renderer/lib/imageryFormat";
 import { useImageryTimeline } from "@renderer/lib/useImageryTimeline";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
+import { StockTrendChart } from "./StockTrendChart";
 
 /** Same image as the one the vehicle count was made on (Esri-based counts only). */
 function isCountBasis(
@@ -41,6 +46,33 @@ function isCountBasis(
     c.capturedAt === basis.capturedAt &&
     c.resolutionM === basis.resolutionM
   );
+}
+
+/**
+ * Why a count is not comparable with the others: no roof mask, a coarser
+ * capture than the image is listed at, or part of the image blank.
+ */
+function countCaveats(
+  count: VehicleTimelineCount,
+  /** The zoom the image is listed at (counted there when all went well). */
+  imageZoom: number,
+  t: TFunction,
+): string[] {
+  return [
+    count.roofMask === false
+      ? t("dashboard.detailDialog.imageryHistory.caveat.noRoofMask")
+      : null,
+    count.zoom != null && count.zoom < Math.min(DETECTION_ZOOM, imageZoom)
+      ? t("dashboard.detailDialog.imageryHistory.caveat.coarserZoom", {
+          zoom: count.zoom,
+        })
+      : null,
+    count.tileCoverage != null && count.tileCoverage < 1
+      ? t("dashboard.detailDialog.imageryHistory.caveat.incomplete", {
+          share: Math.round(count.tileCoverage * 100),
+        })
+      : null,
+  ].filter((caveat): caveat is string => caveat != null);
 }
 
 /**
@@ -66,21 +98,7 @@ function VehicleCountCell({
       </span>
     );
   }
-  const caveats = [
-    count.roofMask === false
-      ? t("dashboard.detailDialog.imageryHistory.caveat.noRoofMask")
-      : null,
-    count.zoom != null && count.zoom < Math.min(DETECTION_ZOOM, imageZoom)
-      ? t("dashboard.detailDialog.imageryHistory.caveat.coarserZoom", {
-          zoom: count.zoom,
-        })
-      : null,
-    count.tileCoverage != null && count.tileCoverage < 1
-      ? t("dashboard.detailDialog.imageryHistory.caveat.incomplete", {
-          share: Math.round(count.tileCoverage * 100),
-        })
-      : null,
-  ].filter((caveat): caveat is string => caveat != null);
+  const caveats = countCaveats(count, imageZoom, t);
   return (
     <span
       className={caveats.length > 0 ? "cursor-help" : undefined}
@@ -124,10 +142,34 @@ export function ImageryHistorySection({
   const basis = d.detection?.imagery?.chosen;
   const countVehicleTimeline = useAppStore((s) => s.countVehicleTimeline);
   const [counting, setCounting] = useState(false);
-  const vehicleTimeline = d.detection?.timeline;
+  const storedTimeline = d.detection?.timeline;
+  // The threshold the counts are shown at; null is the analysis's own. A
+  // view on the stored counts per threshold: nothing is saved or rescored.
+  const [viewThreshold, setViewThreshold] = useState<number | null>(null);
+  const vehicleTimeline = useMemo(
+    () =>
+      storedTimeline && viewThreshold != null
+        ? timelineAtThreshold(storedTimeline, viewThreshold)
+        : storedTimeline,
+    [storedTimeline, viewThreshold],
+  );
   const countByCandidate = new Map(
     (vehicleTimeline?.counts ?? []).map((c) => [c.candidateId, c]),
   );
+  const notComparable = useMemo(() => {
+    const zoomById = new Map(
+      (timeline?.candidates ?? []).map((c) => [c.id, c.zoom]),
+    );
+    return new Set(
+      (storedTimeline?.counts ?? [])
+        .filter(
+          (c) =>
+            countCaveats(c, zoomById.get(c.candidateId) ?? DETECTION_ZOOM, t)
+              .length > 0,
+        )
+        .map((c) => c.candidateId),
+    );
+  }, [storedTimeline, timeline, t]);
   // Why an image has no count: the run counts the newest few images sharp
   // enough for the detector.
   const counted = vehicleTimeline != null;
@@ -273,6 +315,14 @@ export function ImageryHistorySection({
               ))}
             </TableBody>
           </Table>
+          {storedTimeline && vehicleTimeline && (
+            <StockTrendChart
+              stored={storedTimeline}
+              view={vehicleTimeline}
+              notComparable={notComparable}
+              onThresholdChange={setViewThreshold}
+            />
+          )}
           {vehicleTimeline && (
             <p className="text-xs">
               {t("dashboard.detailDialog.imageryHistory.countSummary", {

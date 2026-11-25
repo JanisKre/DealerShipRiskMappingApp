@@ -5,7 +5,7 @@ import type { BoundaryResult } from "@shared/types";
 const mocks = vi.hoisted(() => ({
   isModelAvailable: vi.fn(),
   detectVehicles: vi.fn(),
-  detectVehiclesInContext: vi.fn(),
+  detectVehiclesSweepInContext: vi.fn(),
   filterDetectionToBoundary: vi.fn(),
   aerialImageForContextFrom: vi.fn(),
   waybackTimeline: vi.fn(),
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./detection.service", () => ({
   isModelAvailable: mocks.isModelAvailable,
   detectVehicles: mocks.detectVehicles,
-  detectVehiclesInContext: mocks.detectVehiclesInContext,
+  detectVehiclesSweepInContext: mocks.detectVehiclesSweepInContext,
   filterDetectionToBoundary: mocks.filterDetectionToBoundary,
 }));
 vi.mock("./tiles.service", () => ({
@@ -76,11 +76,63 @@ describe("countVehiclesOverTime", () => {
       }),
     );
     const counts: Record<number, number> = { 63124: 40, 10320: 12, 5217: 31 };
-    mocks.detectVehiclesInContext.mockImplementation(
+    // A detector without a sweep: its one detection at the threshold in use.
+    mocks.detectVehiclesSweepInContext.mockImplementation(
       async (image: { release: number }) => ({
-        vehicleCount: counts[image.release],
+        thresholds: [0.22],
+        standard: 0.22,
+        detections: [{ vehicleCount: counts[image.release] }],
       }),
     );
+  });
+
+  it("stores the count at every swept threshold, clipped and masked per threshold", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+    const [a, b, c] = [{ score: 0.9 }, { score: 0.5 }, { score: 0.25 }];
+    mocks.detectVehiclesSweepInContext.mockResolvedValue({
+      thresholds: [0.2, 0.22, 0.3, 0.6],
+      standard: 0.22,
+      detections: [
+        { vehicleCount: 3, boxes: [a, b, c] },
+        { vehicleCount: 3, boxes: [a, b, c] },
+        { vehicleCount: 2, boxes: [a, b] },
+        { vehicleCount: 1, boxes: [a] },
+      ],
+    });
+    // The roof mask drops one vehicle while three stand there, none below.
+    mocks.applyRoofMask.mockImplementation((d: { vehicleCount: number }) =>
+      d.vehicleCount === 3 ? { vehicleCount: 2, roofMask: {} } : d,
+    );
+
+    const timeline = await countVehiclesOverTime(51, 13.7);
+
+    expect(timeline.thresholds).toEqual([0.2, 0.22, 0.3, 0.6]);
+    expect(timeline.threshold).toBe(0.22);
+    expect(timeline.counts[0].thresholdCounts).toEqual([2, 2, 2, 1]);
+    // The count the risk model reads is the one at the standard threshold.
+    expect(timeline.counts[0].vehicleCount).toBe(2);
+    expect(timeline).toMatchObject({ median: 2, min: 2, max: 2 });
+    // The same vehicles at 0.20 and 0.22: masked once for both.
+    expect(mocks.applyRoofMask).toHaveBeenCalledTimes(3);
+    expect(mocks.detectVehiclesSweepInContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores no sweep for a detector that counts at one threshold only", async () => {
+    mocks.waybackSiteHistory.mockResolvedValue({
+      zoom: 20,
+      truncated: false,
+      candidates: [candidate(63124, "2024-06-01", 0.15)],
+    });
+
+    const timeline = await countVehiclesOverTime(51, 13.7);
+
+    expect(timeline.thresholds).toBeUndefined();
+    expect(timeline.threshold).toBeUndefined();
+    expect(timeline.counts[0].thresholdCounts).toBeUndefined();
   });
 
   it("counts only dated images sharp enough for the detector, newest first", async () => {
@@ -130,7 +182,7 @@ describe("countVehiclesOverTime", () => {
     );
 
     expect(timeline.counts).toHaveLength(2);
-    expect(mocks.detectVehiclesInContext).toHaveBeenCalledTimes(2);
+    expect(mocks.detectVehiclesSweepInContext).toHaveBeenCalledTimes(2);
   });
 
   it("counts like the analysis: context capture, then the boundary as a filter", async () => {
@@ -212,7 +264,7 @@ describe("countVehiclesOverTime", () => {
     expect(mocks.roofFootprintsAt).toHaveBeenCalledTimes(1);
     expect(mocks.roofFootprintsAt).toHaveBeenCalledWith(51, 13.7);
     expect(mocks.roofFootprintsAt.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.detectVehiclesInContext.mock.invocationCallOrder[0],
+      mocks.detectVehiclesSweepInContext.mock.invocationCallOrder[0],
     );
     expect(mocks.applyRoofMask.mock.calls.map((c) => c[1])).toEqual([
       { footprints: "site" },

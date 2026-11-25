@@ -429,6 +429,73 @@ export function nms<T extends VehicleCandidate>(
   return kept;
 }
 
+// --- Threshold sweep --------------------------------------------------------
+
+/**
+ * A candidate with the sweep thresholds it is counted at, as a bitset over
+ * the sweep's threshold list (32 thresholds per word).
+ */
+export type SweepCandidate = VehicleCandidate & { kept: number[] };
+
+/**
+ * The sweep thresholds a decoded candidate passes: the same comparison the
+ * decoder makes for one base threshold, for each of them.
+ */
+export function thresholdMask(
+  score: number,
+  classOffset: number,
+  thresholds: readonly number[],
+): number[] {
+  const mask = new Array<number>(Math.ceil(thresholds.length / 32)).fill(0);
+  thresholds.forEach((base, i) => {
+    if (score >= effectiveThreshold(base, classOffset)) {
+      mask[i >> 5] = (mask[i >> 5] | (1 << (i & 31))) >>> 0;
+    }
+  });
+  return mask;
+}
+
+/** Whether the candidate is counted at threshold `index` of the sweep. */
+export function keptAt(candidate: SweepCandidate, index: number): boolean {
+  return ((candidate.kept[index >> 5] >>> (index & 31)) & 1) === 1;
+}
+
+/**
+ * Hard NMS for every sweep threshold in one pass. `kept` on the input says at
+ * which thresholds a candidate takes part; on the output, at which it
+ * survives. At each threshold the survivors are exactly what `nms` keeps of
+ * the candidates taking part there: a candidate is dropped at a threshold
+ * only by a higher-scoring survivor at that same threshold. Class offsets
+ * make the participants at a stricter threshold no plain top-score subset
+ * (a truck candidate leaves before a lower-scoring car it overlaps), so
+ * filtering one low-threshold NMS result by score would count differently.
+ */
+export function nmsSweep<T extends SweepCandidate>(
+  candidates: T[],
+  opts: NmsOptions,
+): T[] {
+  const sorted = [...candidates].sort((a, b) => b.score - a.score);
+  const out: T[] = [];
+  for (const c of sorted) {
+    const mask = [...c.kept];
+    let open = mask.some((word) => word !== 0);
+    for (const k of out) {
+      if (!open) break;
+      // Only a survivor at a threshold `c` is still in at can drop it there.
+      if (!mask.some((word, i) => (word & k.kept[i]) !== 0)) continue;
+      const { iou, ios } = boxOverlap(k, c);
+      if (iou >= opts.iouThreshold || ios >= opts.iosThreshold) {
+        for (let i = 0; i < mask.length; i++) {
+          mask[i] = (mask[i] & ~k.kept[i]) >>> 0;
+        }
+        open = mask.some((word) => word !== 0);
+      }
+    }
+    if (open) out.push({ ...c, kept: mask });
+  }
+  return out;
+}
+
 // --- Sliding windows ---------------------------------------------------------
 
 /** Start offsets along one axis; the last window is pulled back inside so every window is full-size. */

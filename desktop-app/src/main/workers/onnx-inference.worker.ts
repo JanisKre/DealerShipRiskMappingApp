@@ -2,6 +2,7 @@ import * as ort from "onnxruntime-node";
 import type { VehicleModelManifest } from "@shared/model-manifest";
 import {
   inferWindow,
+  inferWindowSweep,
   type InferWindow,
 } from "../services/detection/onnx-infer";
 
@@ -10,7 +11,7 @@ import {
  * the native onnxruntime-node out of the renderer and main threads).
  * Communication runs over `process.parentPort`:
  *   → Init:    { type: 'init', modelPath, manifest }
- *   → Request: { type: 'infer', id, pixels, width, height, confidenceThreshold, metersPerPixel }
+ *   → Request: { type: 'infer', id, pixels, width, height, confidenceThreshold, metersPerPixel, sweepThresholds? }
  *   ← Ready:   { type: 'ready' }  |  { type: 'error', error }
  *   ← Result:  { type: 'result', id, detections, inferenceMs }
  * Result detections are in crop pixels (letterbox already undone).
@@ -62,7 +63,10 @@ function runInference(req: InferRequest): void {
     return;
   }
   const t0 = performance.now();
-  inferWindow(ort, session, manifest, req)
+  const run = req.sweepThresholds
+    ? inferWindowSweep(ort, session, manifest, req, req.sweepThresholds)
+    : inferWindow(ort, session, manifest, req);
+  run
     .then((detections) => {
       port.postMessage({
         type: "result",

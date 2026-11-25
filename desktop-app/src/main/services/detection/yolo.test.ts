@@ -18,6 +18,9 @@ import {
   planCrops,
   resampleFactor,
   unletterbox,
+  nmsSweep,
+  thresholdMask,
+  keptAt,
   windowOffsets,
   windowStride,
   type VehicleCandidate,
@@ -307,6 +310,79 @@ describe("boxOverlap and nms", () => {
       }),
     );
     expect(nms(row, nmsOptionsFor("obb"))).toHaveLength(3);
+  });
+
+  it("sweeps every threshold in one pass, equal to an NMS per threshold", () => {
+    // Seeded scene: clusters of overlapping candidates of two classes, the
+    // second with a stricter threshold (offset), as large vehicles have.
+    let seed = 7;
+    const random = (): number => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const offsets: Record<number, number> = { 3: 0, 5: 0.13 };
+    const candidates: VehicleCandidate[] = [];
+    for (let cluster = 0; cluster < 40; cluster++) {
+      const [cx, cy] = [random() * 600, random() * 600];
+      const angle = random() * Math.PI;
+      for (let i = 0; i < 1 + Math.floor(random() * 6); i++) {
+        candidates.push(
+          cand({
+            cx: cx + (random() - 0.5) * 20,
+            cy: cy + (random() - 0.5) * 20,
+            w: 35 + random() * 20,
+            angle: angle + (random() - 0.5) * 0.3,
+            score: 0.1 + random() * 0.8,
+            classId: random() < 0.3 ? 5 : 3,
+          }),
+        );
+      }
+    }
+    const thresholds = Array.from({ length: 71 }, (_, i) => (10 + i) / 100);
+    const opts = nmsOptionsFor("obb");
+    const swept = nmsSweep(
+      candidates.map((c) => ({
+        ...c,
+        kept: thresholdMask(c.score, offsets[c.classId], thresholds),
+      })),
+      opts,
+    );
+
+    let differsFromScoreFilter = false;
+    const atLowest = nms(
+      candidates.filter(
+        (c) => c.score >= effectiveThreshold(thresholds[0], offsets[c.classId]),
+      ),
+      opts,
+    );
+    thresholds.forEach((base, index) => {
+      const passes = (c: VehicleCandidate): boolean =>
+        c.score >= effectiveThreshold(base, offsets[c.classId]);
+      const fresh = nms(candidates.filter(passes), opts);
+      const fromSweep = swept
+        .filter((c) => keptAt(c, index))
+        .map(({ kept: _kept, ...c }) => c);
+      expect(fromSweep).toEqual(fresh);
+      if (atLowest.filter(passes).length !== fresh.length) {
+        differsFromScoreFilter = true;
+      }
+    });
+    // The shortcut the sweep replaces: one NMS at the lowest threshold,
+    // filtered by score, loses vehicles a stricter-class duplicate dropped.
+    expect(differsFromScoreFilter).toBe(true);
+  });
+
+  it("marks a candidate with the thresholds its class passes at", () => {
+    const thresholds = [0.1, 0.2, 0.3, 0.4];
+    expect(thresholdMask(0.3, 0, thresholds)).toEqual([0b0111]);
+    // +0.13 for the class: 0.3 passes base 0.1 (0.23) only.
+    expect(thresholdMask(0.3, 0.13, thresholds)).toEqual([0b0001]);
+    // More than 32 thresholds spill into a second word.
+    const many = Array.from({ length: 40 }, (_, i) => i / 100);
+    const mask = thresholdMask(0.99, 0, many);
+    expect(mask).toEqual([0xffffffff, 0xff]);
+    expect(keptAt({ ...cand({}), kept: mask }, 39)).toBe(true);
+    expect(keptAt({ ...cand({}), kept: [0xffffffff, 0x7f] }, 39)).toBe(false);
   });
 
   it("hullSize grows for rotated boxes", () => {

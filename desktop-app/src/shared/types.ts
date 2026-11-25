@@ -561,6 +561,12 @@ export const VehicleTimelineCountSchema = z.object({
    * fell back to a coarser level (too many tiles failed).
    */
   zoom: z.number().int().optional(),
+  /**
+   * The count at each threshold of `VehicleTimeline.thresholds`, clipped to
+   * the boundary and roof-masked like `vehicleCount` (absent: counted
+   * before thresholds were swept).
+   */
+  thresholdCounts: z.array(z.number().int().nonnegative()).optional(),
 });
 export type VehicleTimelineCount = z.infer<typeof VehicleTimelineCountSchema>;
 
@@ -575,6 +581,17 @@ export const VehicleTimelineSchema = z.object({
   min: z.number().int().nonnegative(),
   max: z.number().int().nonnegative(),
   computedAt: z.string(),
+  /**
+   * Base confidence thresholds every image was counted at, ascending, from
+   * one detector run per image. Lets a view recount at another threshold
+   * without the detector (`timelineAtThreshold`).
+   */
+  thresholds: z.array(z.number().min(0).max(1)).optional(),
+  /**
+   * The threshold behind `vehicleCount`, median, minimum and maximum: the
+   * one the analysis itself uses. The risk model reads only these.
+   */
+  threshold: z.number().min(0).max(1).optional(),
 });
 export type VehicleTimeline = z.infer<typeof VehicleTimelineSchema>;
 

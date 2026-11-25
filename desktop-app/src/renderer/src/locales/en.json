@@ -980,6 +980,31 @@
           "noRoofMask": "Counted without the roof mask (building data unavailable); detections on roofs are included.",
           "incomplete": "Only {{share}} % of the image loaded; parts of the lot were blank.",
           "coarserZoom": "Image loaded only at zoom {{zoom}} (too many tiles failed); the number is not comparable with the others."
+        },
+        "trend": {
+          "threshold": "Threshold",
+          "reset": "Default ({{value}})",
+          "viewOnly": "View at threshold {{value}}: table, chart and figures show the count at this value. Risk figures and the stock range keep using the default {{standard}}.",
+          "needsRecount": "This count was made by an earlier version. Count the image dates again to use the threshold slider.",
+          "rasterLabel": "Time raster",
+          "raster": {
+            "0": "Each image",
+            "1": "Per year",
+            "2": "Per 2 years"
+          },
+          "statisticLabel": "Statistic",
+          "statistic": {
+            "median": "Median",
+            "mean": "Mean"
+          },
+          "legendImage": "Single image",
+          "legendCourse": "Trend",
+          "legendCaveat": "Not comparable (reason in the table)",
+          "chartLabel": "Vehicles counted per image date over time",
+          "tooltipImage_one": "{{vehicles}} vehicle",
+          "tooltipImage_other": "{{vehicles}} vehicles",
+          "tooltipBucket_one": "{{count}} image",
+          "tooltipBucket_other": "{{count}} images, range {{min}}–{{max}}"
         }
       },
       "businessExisting": "Existing business",
@@ -1337,7 +1362,7 @@
     },
     "stockCount": {
       "button": "Stock over time",
-      "hint": "Counts the vehicles on archived images for the 20 locations with the highest hail EAL that have no image series yet. That is up to four detector runs per location.",
+      "hint": "Counts the vehicles on archived images for the 20 locations with the highest hail EAL that have no image series yet. That is up to eight detector runs per location.",
       "needsModel": "Counting over time needs the vehicle detection model",
       "nothing": "Every eligible location already has an image series",
       "progress": "Stock over time: {{done}} of {{total}} locations counted",

@@ -980,6 +980,31 @@
           "noRoofMask": "Ohne Dachmaske gezählt (Gebäudedaten nicht erreichbar); Treffer auf Dächern sind mitgezählt.",
           "incomplete": "Nur {{share}} % des Bildes geladen; Teile des Geländes waren leer.",
           "coarserZoom": "Bild nur in Zoomstufe {{zoom}} geladen (zu viele Kacheln fehlten); die Zahl ist nicht mit den übrigen vergleichbar."
+        },
+        "trend": {
+          "threshold": "Schwellwert",
+          "reset": "Standard ({{value}})",
+          "viewOnly": "Ansicht bei Schwellwert {{value}}: Tabelle, Diagramm und Kennzahlen zeigen die Zählung bei diesem Wert. Risikowerte und Bestandsspanne rechnen weiter mit dem Standard {{standard}}.",
+          "needsRecount": "Diese Zählung stammt aus einer früheren Version. Für den Schwellwert-Regler die Bildstände neu zählen.",
+          "rasterLabel": "Zeitraster",
+          "raster": {
+            "0": "Jedes Bild",
+            "1": "Pro Jahr",
+            "2": "Je 2 Jahre"
+          },
+          "statisticLabel": "Kennzahl",
+          "statistic": {
+            "median": "Median",
+            "mean": "Mittelwert"
+          },
+          "legendImage": "Einzelbild",
+          "legendCourse": "Verlauf",
+          "legendCaveat": "Nicht vergleichbar (Grund in der Tabelle)",
+          "chartLabel": "Gezählte Fahrzeuge je Bildstand über die Zeit",
+          "tooltipImage_one": "{{vehicles}} Fahrzeug",
+          "tooltipImage_other": "{{vehicles}} Fahrzeuge",
+          "tooltipBucket_one": "{{count}} Bild",
+          "tooltipBucket_other": "{{count}} Bilder, Spanne {{min}}–{{max}}"
         }
       },
       "businessExisting": "Bestandsgeschäft",
@@ -1337,7 +1362,7 @@
     },
     "stockCount": {
       "button": "Bestand über Zeit",
-      "hint": "Zählt die Fahrzeuge auf archivierten Luftbildern für die 20 Standorte mit der höchsten Hagel-EAL, die noch keine Bildreihe haben. Je Standort sind das bis zu vier Erkennungsläufe.",
+      "hint": "Zählt die Fahrzeuge auf archivierten Luftbildern für die 20 Standorte mit der höchsten Hagel-EAL, die noch keine Bildreihe haben. Je Standort sind das bis zu acht Erkennungsläufe.",
       "needsModel": "Für die Zählung über die Zeit wird das Fahrzeugerkennungsmodell benötigt",
       "nothing": "Alle infrage kommenden Standorte haben schon eine Bildreihe",
       "progress": "Bestand über Zeit: {{done}} von {{total}} Standorten gezählt",

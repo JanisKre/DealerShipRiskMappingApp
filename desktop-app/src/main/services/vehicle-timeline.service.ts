@@ -12,6 +12,7 @@ import {
 } from "@shared/imagery-wayback";
 import type {
   BoundaryResult,
+  DetectionResult,
   RiskParameters,
   VehicleTimeline,
   VehicleTimelineCount,
@@ -22,7 +23,7 @@ import {
 } from "@shared/vehicle-timeline";
 import {
   detectVehicles,
-  detectVehiclesInContext,
+  detectVehiclesSweepInContext,
   filterDetectionToBoundary,
   isModelAvailable,
 } from "./detection.service";
@@ -47,6 +48,14 @@ import {
  * fixed context capture around the point, then the boundary as a filter),
  * so the counts are comparable with the stored one. Runs are sequential:
  * each is a full CPU inference in the ONNX worker.
+ *
+ * That one inference per image yields the count at every sweep threshold
+ * (`detectVehiclesSweepInContext`). Boundary filter and roof mask run per
+ * threshold, not once on the lowest: the mask keeps a roof whose detections
+ * are packed like a parking deck, and how many there are depends on the
+ * threshold. `vehicleCount`, median and range are the counts at the
+ * analysis's own threshold; the others let a view recount without the
+ * detector.
  */
 /**
  * Capture radius for the archived images: the wide capture when the lot
@@ -119,16 +128,32 @@ export async function countVehiclesOverTime(
   // wide capture was cut off at 125 m on every archived image before.
   const radiusM = timelineRadiusM(lat, lon, boundary);
   const counts: VehicleTimelineCount[] = [];
+  let thresholds: number[] = [];
+  let standard: number | undefined;
   for (const candidate of eligible) {
     const image = await completeCapture(candidate, lat, lon, radiusM);
-    const raw = await detectVehiclesInContext(image, parameters);
-    const detection = applyRoofMask(
-      boundary
-        ? (filterDetectionToBoundary(raw, boundary) ??
-            (await detectVehicles(image, boundary, parameters)))
-        : raw,
-      footprints,
-    );
+    const sweep = await detectVehiclesSweepInContext(image, parameters);
+    ({ thresholds, standard } = sweep);
+    const onLot = async (raw: DetectionResult): Promise<DetectionResult> =>
+      applyRoofMask(
+        boundary
+          ? (filterDetectionToBoundary(raw, boundary) ??
+              (await detectVehicles(image, boundary, parameters)))
+          : raw,
+        footprints,
+      );
+    // Neighbouring thresholds mostly keep the same vehicles: filter and
+    // mask once per distinct set.
+    const perThreshold: DetectionResult[] = [];
+    for (const [i, raw] of sweep.detections.entries()) {
+      const previous = i > 0 ? sweep.detections[i - 1] : undefined;
+      perThreshold.push(
+        previous && sameBoxes(previous, raw)
+          ? perThreshold[i - 1]
+          : await onLot(raw),
+      );
+    }
+    const detection = perThreshold[Math.max(0, thresholds.indexOf(standard))];
     counts.push({
       candidateId: candidate.id,
       capturedAt: candidate.capturedAt,
@@ -139,10 +164,23 @@ export async function countVehiclesOverTime(
       tileCoverage:
         image.tileCount > 0 ? image.validTileCount / image.tileCount : 1,
       zoom: image.zoom,
+      ...(thresholds.length > 1
+        ? { thresholdCounts: perThreshold.map((d) => d.vehicleCount) }
+        : {}),
     });
   }
-  // `eligible` is non-empty, so a summary always exists.
-  return summarizeVehicleTimeline(counts)!;
+  return {
+    // `eligible` is non-empty, so a summary always exists.
+    ...summarizeVehicleTimeline(counts)!,
+    ...(thresholds.length > 1 ? { thresholds, threshold: standard } : {}),
+  };
+}
+
+/** Whether two detections of one sweep hold the very same boxes. */
+function sameBoxes(a: DetectionResult, b: DetectionResult): boolean {
+  const [x, y] = [a.boxes, b.boxes];
+  if (!x || !y || x.length !== y.length) return false;
+  return x.every((box, i) => box === y[i]);
 }
 
 /**

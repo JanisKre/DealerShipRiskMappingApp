@@ -18,8 +18,18 @@ import { DETECTION_CONFIDENCE } from "@shared/constants";
 import {
   LEGACY_VISDRONE_MANIFEST,
   parseVehicleModelManifest,
+  type VehicleModelManifest,
 } from "@shared/model-manifest";
-import { boxCorners } from "./detection/yolo";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  boxCorners,
+  effectiveThreshold,
+  nms,
+  nmsOptionsFor,
+  nmsSweep,
+  thresholdMask,
+  type VehicleCandidate,
+} from "./detection/yolo";
 import {
   inferencePoolSize,
   OnnxYoloDetector,
@@ -364,6 +374,186 @@ describe("inference pool", () => {
     // A second warm-up reuses the running workers.
     await detector.warmUp();
     expect(fork).toHaveBeenCalledTimes(size);
+  });
+});
+
+describe("OnnxYoloDetector.detectSweep", () => {
+  const manifest: VehicleModelManifest = {
+    schemaVersion: 1,
+    name: "dealer_vehicles",
+    version: "test",
+    task: "obb",
+    outputFormat: "raw",
+    imgsz: 640,
+    gsdM: 0.1,
+    classes: { "0": "car", "1": "large vehicle" },
+    vehicleClasses: { "0": "car", "1": "truck" },
+    classOffsets: { "1": 0.13 },
+    trainingData: [],
+    limitations: [],
+  };
+  const offsetOf = (c: VehicleCandidate): number =>
+    manifest.classOffsets[String(c.classId)] ?? 0;
+
+  // A lot wider and taller than one window, so vehicles on a window seam
+  // are seen twice. Seeded clusters of overlapping candidates in two classes.
+  const [width, height] = [1000, 800];
+  let seed = 11;
+  const random = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const scene: VehicleCandidate[] = [];
+  for (let cluster = 0; cluster < 90; cluster++) {
+    const [cx, cy] = [20 + random() * 960, 20 + random() * 760];
+    const angle = random() * Math.PI;
+    for (let i = 0; i < 1 + Math.floor(random() * 4); i++) {
+      const truck = random() < 0.3;
+      scene.push({
+        cx: cx + (random() - 0.5) * 16,
+        cy: cy + (random() - 0.5) * 16,
+        w: 38 + random() * 14,
+        h: 19,
+        angle: angle + (random() - 0.5) * 0.2,
+        score: 0.1 + random() * 0.8,
+        classId: truck ? 1 : 0,
+        classLabel: truck ? "truck" : "car",
+      });
+    }
+  }
+
+  // Each pixel carries its own position, so the stand-in worker knows which
+  // window it was handed.
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      rgba.set([x >> 8, x & 255, y >> 8, y & 255], (y * width + x) * 4);
+    }
+  }
+  const lonSpan = (width * manifest.gsdM) / 111_320;
+  const image = {
+    rgba,
+    width,
+    height,
+    bbox: [0, -0.0004, lonSpan, 0.0004] as [number, number, number, number],
+    originLon: 0,
+    originLat: 0.0004,
+    lonSpan,
+    latSpan: 0.0008,
+    tileCount: 1,
+    validTileCount: 1,
+  };
+
+  /** A worker that "sees" the scene's candidates inside its window. */
+  function forkSceneWorker(): void {
+    const fork = vi.mocked(utilityProcess.fork);
+    fork.mockReset();
+    fork.mockImplementation(() => {
+      const listeners: Array<(message: unknown) => void> = [];
+      const answer = (message: unknown): void =>
+        queueMicrotask(() => listeners.forEach((l) => l(message)));
+      return {
+        on(event: string, listener: (message: unknown) => void) {
+          if (event === "message") listeners.push(listener);
+        },
+        postMessage(message: {
+          type: string;
+          id: string;
+          pixels: Uint8Array;
+          width: number;
+          height: number;
+          confidenceThreshold: number;
+          sweepThresholds?: number[];
+        }) {
+          if (message.type === "init") return answer({ type: "ready" });
+          const [cropX, cropY] = [
+            (message.pixels[0] << 8) | message.pixels[1],
+            (message.pixels[2] << 8) | message.pixels[3],
+          ];
+          const seen = scene
+            .filter(
+              (c) =>
+                c.cx >= cropX &&
+                c.cx < cropX + message.width &&
+                c.cy >= cropY &&
+                c.cy < cropY + message.height,
+            )
+            .map((c) => ({ ...c, cx: c.cx - cropX, cy: c.cy - cropY }));
+          const opts = nmsOptionsFor(manifest.task);
+          const sweep = message.sweepThresholds;
+          answer({
+            type: "result",
+            id: message.id,
+            inferenceMs: 1,
+            detections: sweep
+              ? nmsSweep(
+                  seen.map((c) => ({
+                    ...c,
+                    kept: thresholdMask(c.score, offsetOf(c), sweep),
+                  })),
+                  opts,
+                )
+              : nms(
+                  seen.filter(
+                    (c) =>
+                      c.score >=
+                      effectiveThreshold(
+                        message.confidenceThreshold,
+                        offsetOf(c),
+                      ),
+                  ),
+                  opts,
+                ),
+          });
+        },
+      } as never;
+    });
+  }
+
+  it("equals a detection per threshold, from one run of the windows", async () => {
+    forkSceneWorker();
+    const detector = new OnnxYoloDetector("/models/test.onnx", manifest);
+
+    const sweep = await detector.detectSweep(image);
+    expect(sweep.standard).toBe(DETECTION_CONFIDENCE);
+    expect(sweep.thresholds).toContain(DETECTION_CONFIDENCE);
+    expect(sweep.detections).toHaveLength(sweep.thresholds.length);
+
+    const keys = (d: DetectionResult): string[] =>
+      (d.boxes ?? []).map((b) => `${b.x}:${b.y}:${b.score}`);
+    let fewerAtStricter = false;
+    for (const [index, threshold] of sweep.thresholds.entries()) {
+      if (index % 7 !== 0 && threshold !== sweep.standard) continue;
+      const fresh = await detector.detect(image, undefined, {
+        ...DEFAULT_RISK_PARAMETERS,
+        detectionConfidence: threshold,
+      });
+      const swept = sweep.detections[index];
+      expect(swept.vehicleCount).toBe(fresh.vehicleCount);
+      expect(keys(swept)).toEqual(keys(fresh));
+      expect(swept.confidence).toBeCloseTo(fresh.confidence, 10);
+      if (swept.vehicleCount < sweep.detections[0].vehicleCount) {
+        fewerAtStricter = true;
+      }
+    }
+    expect(sweep.detections[0].vehicleCount).toBeGreaterThan(50);
+    expect(fewerAtStricter).toBe(true);
+  });
+
+  it("puts a standard threshold off the grid into the sweep", async () => {
+    forkSceneWorker();
+    const detector = new OnnxYoloDetector("/models/test.onnx", manifest);
+    const sweep = await detector.detectSweep(image, {
+      ...DEFAULT_RISK_PARAMETERS,
+      detectionConfidence: 0.905,
+    });
+    expect(sweep.standard).toBe(0.905);
+    expect(sweep.thresholds.at(-1)).toBe(0.905);
+    const fresh = await detector.detect(image, undefined, {
+      ...DEFAULT_RISK_PARAMETERS,
+      detectionConfidence: 0.905,
+    });
+    expect(sweep.detections.at(-1)!.vehicleCount).toBe(fresh.vehicleCount);
   });
 });
 
