@@ -76,6 +76,72 @@ describe("fetchWithResilience", () => {
 
     await assertion;
   });
+
+  it("does not repeat a timed-out request with retryTimeouts off", async () => {
+    vi.useFakeTimers();
+    const transport = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("aborted", "AbortError"));
+          });
+        }),
+    );
+    setHttpTransport(transport);
+
+    const request = fetchWithResilience(
+      "https://example.test",
+      {},
+      { timeoutMs: 10, retries: 2, retryTimeouts: false },
+    );
+    const assertion = expect(request).rejects.toMatchObject({
+      timedOut: true,
+    });
+    await vi.advanceTimersByTimeAsync(10);
+
+    await assertion;
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("Connect Timeout Error"), {
+        code: "UND_ERR_CONNECT_TIMEOUT",
+      }),
+    }),
+    new Error("net::ERR_CONNECTION_TIMED_OUT"),
+  ])(
+    "does not repeat a request the network stack timed out (%s)",
+    async (error) => {
+      const transport = vi.fn<typeof fetch>().mockRejectedValue(error);
+      setHttpTransport(transport);
+
+      await expect(
+        fetchWithResilience(
+          "https://example.test",
+          {},
+          { retries: 2, backoffMs: 1, retryTimeouts: false },
+        ),
+      ).rejects.toBe(error);
+      expect(transport).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("still repeats a quick failure with retryTimeouts off", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response("ok"));
+    setHttpTransport(transport);
+
+    const response = await fetchWithResilience(
+      "https://example.test",
+      {},
+      { retries: 2, backoffMs: 1, retryTimeouts: false },
+    );
+    expect(await response.text()).toBe("ok");
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("host fair-use gate", () => {

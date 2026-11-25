@@ -1647,11 +1647,42 @@ the point, the case of rule 2.
 
 Limitations: a point in an overlap now costs one request per candidate
 state even when the first would have answered, and rule 2 waits for every
-candidate, also a dead one, until the circuit breaker opens. A dead service
-of the point's own state still takes its full timeouts before the lookup
-reports "unavailable". The official house coordinate
-(`house-coordinates.service.ts`) asks its candidate states the same way:
-the first exact match of street, number and postcode answers.
+candidate, also a dead one, until the circuit breaker opens. The official
+house coordinate (`house-coordinates.service.ts`) asks its candidate states
+the same way: the first exact match of street, number and postcode answers.
+
+### When a state's service is down
+
+Two rules since 25 November 2026:
+
+1. **A cadastre request that timed out is not sent again**
+   (`retryTimeouts: false` in `http.service.ts`). A timeout is the 15 s of
+   this app without an answer, or the network stack giving up on the
+   connection. Quick failures (a refused connection, HTTP 502 or 503) are
+   still retried twice. Before, each endpoint was asked three times, so a
+   dead service with a fallback endpoint cost six timeouts.
+2. **"No parcels here" only when every candidate state said so.** If one
+   candidate failed, or is skipped by the open circuit breaker, and the
+   others are empty, the status is `transientFailure`, not `successEmpty`.
+   Before, a neighbouring state's empty answer was reported as "no parcels
+   here" although the point's own service had not answered; the analysis
+   then lacked its note "cadastre service unreachable — re-analyse when
+   online", and the boundary editor said there were no parcels.
+
+Measured live at Stolzenau (Niedersachsen, both of its endpoints down, NRW
+as the second candidate), cold cache, with Node's network stack: 77.5 s
+and "no parcels" before, 25.0 s and "unavailable" after. In the app
+(Chromium's network stack, where each attempt ran into the 15 s) a dead
+Niedersachsen cost 6 × 15 s = 90 s, read off the cache timestamps of the
+reported search; by the same count it is now 2 × 15 s, which was not
+measured in the app.
+
+Limitations: a service that is alive but needs more than 15 s for an answer
+gets no second try; its fallback endpoint (geometry only, cached for a day)
+or the next stage of the cascade takes over, and the result says so. The
+remaining wait is one timeout per endpoint, one after the other, and a
+repeated lookup pays it again until three lookups in a row have failed and
+the circuit breaker skips the state for 30 s.
 
 ## Verified negative results
 

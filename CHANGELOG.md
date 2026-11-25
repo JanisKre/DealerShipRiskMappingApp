@@ -105,6 +105,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   either, and right at a border the parcels of the state that holds the
   point now win over a neighbour's. See
   `docs/boundary-model.md`, "Points near a state border".
+- **A cadastre service that is down costs 30 s instead of 90 s, and is
+  reported as down.** A request that got no answer within the timeout is no
+  longer sent two more times (measured in Niedersachsen with both of its
+  services down: 77.5 s → 25 s). And where the service of a location's own
+  state failed while a neighbouring state answered "nothing here", the
+  editor said "no parcels" and the analysis lacked its note to re-analyse
+  when online; both now report the cadastre as unreachable. See
+  `docs/boundary-model.md`, "When a state's service is down".
 - **One save prompt instead of one per edited location.** Unsaved boundary
   edits share one prompt with "Show next"; the prompts no longer pile up
   over the map. A framed lot stays clear of the notices and the open layer

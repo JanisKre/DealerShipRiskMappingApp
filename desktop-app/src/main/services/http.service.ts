@@ -17,6 +17,14 @@ export interface HttpRequestOptions {
    */
   bodyIdleTimeoutMs?: number;
   retries?: number;
+  /**
+   * False: a request that ran into `timeoutMs`, or into the network
+   * stack's own timeout while connecting, is not sent again, while quick
+   * failures (a refused connection, a 502) still are. For services
+   * where a missing answer means "down or overloaded" and each further
+   * attempt costs the caller the whole timeout again. Default: true.
+   */
+  retryTimeouts?: boolean;
   backoffMs?: number;
   retryStatuses?: readonly number[];
 }
@@ -233,6 +241,25 @@ function hostGateFor(input: RequestInfo | URL): HostGate | null {
   return gate;
 }
 
+/**
+ * True for a request that got no answer in time: the timeout of this module
+ * or the transport's own (Node's fetch gives up connecting after 10 s with
+ * `UND_ERR_CONNECT_TIMEOUT`, Chromium reports `net::ERR_CONNECTION_TIMED_OUT`
+ * or `net::ERR_TIMED_OUT`).
+ */
+function ranOutOfTime(error: unknown): boolean {
+  if (error instanceof HttpRequestError) return error.timedOut;
+  if (!(error instanceof Error)) return false;
+  const cause: unknown = error.cause;
+  const code =
+    typeof cause === "object" && cause !== null && "code" in cause
+      ? String(cause.code)
+      : "";
+  return /UND_ERR_(CONNECT|HEADERS)_TIMEOUT|ETIMEDOUT|ERR_(CONNECTION_)?TIMED_OUT/.test(
+    `${code} ${error.message}`,
+  );
+}
+
 export async function fetchWithResilience(
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -283,6 +310,7 @@ export async function fetchWithResilience(
       if (isAbortFromCaller(error, init.signal ?? undefined)) throw error;
       lastError = error;
       if (attempt === retries) throw error;
+      if (options.retryTimeouts === false && ranOutOfTime(error)) throw error;
     }
     await delay(
       Math.max(

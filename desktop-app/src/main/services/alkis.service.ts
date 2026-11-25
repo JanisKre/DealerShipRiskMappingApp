@@ -367,13 +367,20 @@ export async function fetchParcelsNear(
   // else the next candidate's answer (the boxes overlap on purpose).
   const withParcels = answered.find((lookup) => lookup.parcels.length > 0);
   if (withParcels) return withParcels;
+  // "No parcels here" only when every candidate said so. A neighbouring
+  // state's empty answer says nothing about the point while the service of
+  // its own state failed or is skipped by the open circuit breaker.
+  const everyStateAnswered =
+    answered.length > 0 &&
+    answered.length ===
+      candidateStates.filter((state) => ALKIS_ENDPOINTS[state]).length;
   return {
     parcels: [],
     state: null,
     truncated: false,
     reachable: answered.length > 0,
     containsAnchor: false,
-    status: answered.length > 0 ? "successEmpty" : "transientFailure",
+    status: everyStateAnswered ? "successEmpty" : "transientFailure",
   };
 }
 
@@ -640,7 +647,10 @@ async function fetchAlkisXml(
       `&srsName=${crsUrn}&bbox=${encodeURIComponent(bbox)}`;
   }
   try {
-    const res = await fetchWithResilience(url, {});
+    // A cadastre service that sent nothing for the whole timeout is down or
+    // overloaded: asking twice more only made the caller wait three
+    // timeouts per endpoint (90 s with a fallback) for the same "error".
+    const res = await fetchWithResilience(url, {}, { retryTimeouts: false });
     if (!res.ok) return "error";
     const text = await res.text();
     if (text.includes("ExceptionReport")) return "error";

@@ -137,18 +137,40 @@ describe("fetchParcelsNear with several candidate states", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
-  it("reports an empty answer when one state answers and the other fails", async () => {
+  it("reports an empty answer only when every candidate state says so", async () => {
     serve({
-      niedersachsen: () => Promise.reject(new Error("timeout")),
+      niedersachsen: () => Promise.resolve(ok(collection())),
       nrw: () => Promise.resolve(ok(collection())),
     });
     const lookup = await fetchParcelsNear(POINT.lat, POINT.lon, 100);
     expect(lookup.status).toBe("successEmpty");
     expect(lookup.reachable).toBe(true);
+  });
+
+  it("reports a failure, not an empty answer, when one state fails and the other is empty", async () => {
+    serve({
+      niedersachsen: () => Promise.reject(new Error("timeout")),
+      nrw: () => Promise.resolve(ok(collection())),
+    });
+    const lookup = await fetchParcelsNear(POINT.lat, POINT.lon, 100);
+    expect(lookup.status).toBe("transientFailure");
+    expect(lookup.reachable).toBe(true);
     // The failure is not remembered as "no parcels here".
     expect(
       [...mocks.cache.keys()].some((key) => key.includes("Niedersachsen")),
     ).toBe(false);
+  });
+
+  it("asks each cadastre service once: a timed-out request is not repeated", async () => {
+    serve({
+      niedersachsen: () => Promise.resolve(ok(collection())),
+      nrw: () => Promise.resolve(ok(collection(parcel(POINT.lat, POINT.lon)))),
+    });
+    await fetchParcelsNear(POINT.lat, POINT.lon, 100);
+    expect(mocks.fetch).toHaveBeenCalled();
+    for (const call of mocks.fetch.mock.calls) {
+      expect(call[2]).toEqual({ retryTimeouts: false });
+    }
   });
 
   it("reports a transient failure when every state fails", async () => {
