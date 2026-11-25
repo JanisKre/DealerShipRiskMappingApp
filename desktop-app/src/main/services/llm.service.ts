@@ -13,6 +13,7 @@ import {
   type A2uiIssue,
   type A2uiSurface,
 } from "@shared/a2ui";
+import { unappliedTowns } from "@shared/a2ui-data";
 import type { LlmConnectionTest, LocalRuntimeStatus } from "@shared/ipc-schema";
 import {
   LLM_NOT_CONFIGURED,
@@ -230,6 +231,8 @@ export interface DashboardSurfaceContext {
   salesPartners: string[];
   subPortfolios: string[];
   groups: string[];
+  /** Towns of the postal addresses; never streets. */
+  towns: string[];
 }
 
 export type DashboardSurfaceResult =
@@ -243,7 +246,7 @@ function dashboardSystemPrompt(current: A2uiSurface | null): string {
   const answer = current
     ? `The user wants to CHANGE the current dashboard. Answer with
 {"version":"${A2UI_VERSION}","updateComponents":{"surfaceId":"${current.surfaceId}","components":[...],"deleteIds":[...],"title":"..."}}
-"components" holds every new or changed component — including a parent whose "children" change; "deleteIds" (optional) lists components to remove; "title" (optional) renames the dashboard. Keep ids of unchanged components. When the selection changes (another zone, partner …), update every affected filter, title and text — and the dashboard "title".`
+"components" holds every new or changed component — including a parent whose "children" change; "deleteIds" (optional) lists components to remove; "title" (optional) renames the dashboard. Keep ids of unchanged components. When the selection changes (another place, zone, partner …), update every affected filter, title and text — and the dashboard "title".`
     : `Answer with
 {"version":"${A2UI_VERSION}","createSurface":{"surfaceId":"dashboard","catalogId":"${DRM_DASHBOARD_CATALOG_ID}","metadata":{"title":"<short title>"},"components":[...]}}`;
   return `You compose dashboards for a car-dealership HAIL risk portfolio (hail is the only peril). Reply with EXACTLY ONE JSON object — an A2UI v${A2UI_VERSION} message — and nothing else (no markdown, no comments).
@@ -258,7 +261,10 @@ Rules:
 - The dashboard title is shown as its tab: do not repeat it as a Heading or as a component title. Keep titles short (about 40 characters) and without units such as "(EUR)" — the app adds them.
 - Do not add a Text that only restates the request.
 - Use a filter only when the request asks for it; for sales partners, sub-portfolios and groups use one of the listed values exactly.
-- If part of the request cannot be shown with this catalog, build the closest dashboard and add a short Text that says what is missing.`;
+- The selection the request names (a place, a postcode area, hail zones, existing or new business, a sales partner, a sub-portfolio, a group) goes into the filter of EVERY data component — KpiCards, charts and tables alike. Leave a component unfiltered only when the request asks to compare the selection with the rest.
+- For a place use "city": the listed town when it is listed, otherwise the name as the user wrote it (the app then reports that no location matches). Never drop a place because it is not listed.
+- A title or text may name a place, zone, partner or other selection only if the filters apply it. Never give a dashboard of the whole portfolio a title that names a selection.
+- If part of the request cannot be shown with this catalog, build the closest dashboard and add a short Text, placed first, that says what is missing.`;
 }
 
 function dashboardUserPrompt(
@@ -275,6 +281,7 @@ function dashboardUserPrompt(
     `Sales partners: ${list(context.salesPartners)}.`,
     `Sub-portfolios: ${list(context.subPortfolios)}.`,
     `Groups: ${list(context.groups)}.`,
+    `Towns: ${list(context.towns)}.`,
     ...(current ? [`Current dashboard: ${JSON.stringify(current)}`] : []),
     `Request: ${prompt}`,
   ].join("\n");
@@ -289,6 +296,12 @@ function parseAgentJson(content: string): unknown {
  * validated against the catalog and the tree rules; on failure the model
  * gets the issue list once to correct itself (prompt → generate → validate).
  * Values are never part of the answer — the renderer computes them.
+ *
+ * A valid answer is also checked against the request: a town of the
+ * portfolio the request names must be a `city` filter somewhere. If it is
+ * not, the model is asked once to apply it. That second answer is the
+ * model's call (the word may not be meant as a place); the chat states what
+ * the dashboard really selects either way.
  */
 export async function generateDashboardSurface(
   prompt: string,
@@ -300,6 +313,8 @@ export async function generateDashboardSurface(
     { role: "user", content: dashboardUserPrompt(prompt, current, context) },
   ];
   let issues: A2uiIssue[] = [];
+  /** A sound first answer that only missed the place of the request. */
+  let unfiltered: A2uiSurface | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const content = await chatComplete(messages, DASHBOARD_MAX_TOKENS);
     let raw: unknown;
@@ -311,22 +326,39 @@ export async function generateDashboardSurface(
       ];
       raw = undefined;
     }
+    let retry = "The message was rejected:";
     if (raw !== undefined) {
       const result = applyAgentMessage(raw, current);
-      if (result.ok)
-        return { ok: true, surface: result.surface, repaired: attempt > 0 };
-      issues = result.issues;
+      if (result.ok) {
+        const missing =
+          attempt === 0
+            ? unappliedTowns(prompt, context.towns, result.surface)
+            : [];
+        if (missing.length === 0)
+          return { ok: true, surface: result.surface, repaired: attempt > 0 };
+        unfiltered = result.surface;
+        const places = missing.map((town) => JSON.stringify(town)).join(", ");
+        retry = "The message does not follow the request:";
+        issues = [
+          {
+            path: "filter.city",
+            message: `the request names ${places}, but no data component filters by it. If the request wants these places shown, put "city" into the filter of every data component and keep the titles true to it. If the word is not meant as a place to show, send the same message again.`,
+          },
+        ];
+      } else issues = result.issues;
     }
     messages.push(
       { role: "assistant", content: content.slice(0, 12_000) },
       {
         role: "user",
-        content: `The message was rejected:\n${issues
+        content: `${retry}\n${issues
           .map((i) => `- ${i.path || "(message)"}: ${i.message}`)
           .join("\n")}\nReply again with the complete, corrected message only.`,
       },
     );
   }
+  // The place check must never cost a dashboard that was sound without it.
+  if (unfiltered) return { ok: true, surface: unfiltered, repaired: false };
   return { ok: false, issues };
 }
 

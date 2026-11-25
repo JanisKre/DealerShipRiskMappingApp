@@ -2145,7 +2145,9 @@
       "dashboardFailed_other": "Das konnte ich nicht sicher als Dashboard umsetzen ({{count}} Probleme, u. a. {{detail}}). Formuliere es bitte etwas anders, z. B. „Dashboard mit Hagel-EAL je Vertriebspartner“.",
       "dashboardCreated": "Dashboard „{{name}}“ ist fertig – du siehst es im Tab Dashboard. Sag mir einfach, was ich ändern soll.",
       "dashboardUpdated": "Dashboard „{{name}}“ ist angepasst.",
-      "dashboardEmpty": "Achtung: Kein Standort im Portfolio passt zu dieser Auswahl, das Dashboard ist deshalb leer."
+      "dashboardEmpty": "Achtung: Kein Standort im Portfolio passt zu dieser Auswahl, das Dashboard ist deshalb leer.",
+      "dashboardPlaceUnfiltered_one": "Achtung: Die Anfrage nennt {{places}}, das Dashboard ist aber nicht auf diesen Ort eingegrenzt. Welche Auswahl es zeigt, steht oben im Dashboard.",
+      "dashboardPlaceUnfiltered_other": "Achtung: Die Anfrage nennt {{places}}, das Dashboard ist aber nicht auf diese Orte eingegrenzt. Welche Auswahl es zeigt, steht oben im Dashboard."
     },
     "provenanceTopic": "KI-Antworten",
     "commandsWithoutAi": "Diese Befehle funktionieren auch ohne KI:",
@@ -2327,6 +2329,8 @@
       "salesPartner": "Vertriebspartner {{value}}",
       "subPortfolio": "Teilportfolio {{value}}",
       "group": "Gruppe {{value}}",
+      "city": "Ort {{value}}",
+      "postcodePrefix": "PLZ {{value}}…",
       "boundaryReview": "Grenze zu prüfen"
     },
     "other": "Weitere",
@@ -2345,6 +2349,7 @@
     "clickToOpen": "Klicken, um den Standort zu öffnen",
     "column": {
       "name": "Standort",
+      "city": "Ort",
       "hailZone": "Zone",
       "eal": "Hagel-EAL",
       "exposure": "Exposure",

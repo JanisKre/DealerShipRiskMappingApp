@@ -2145,7 +2145,9 @@
       "dashboardFailed_other": "I could not turn that into a dashboard safely ({{count}} problems, e.g. {{detail}}). Please phrase it differently, e.g. “dashboard with hail EAL per sales partner”.",
       "dashboardCreated": "Dashboard “{{name}}” is ready – it is on the Dashboard tab. Just tell me what to change.",
       "dashboardUpdated": "Dashboard “{{name}}” has been updated.",
-      "dashboardEmpty": "Note: no location in the portfolio matches this selection, so the dashboard is empty."
+      "dashboardEmpty": "Note: no location in the portfolio matches this selection, so the dashboard is empty.",
+      "dashboardPlaceUnfiltered_one": "Note: the request names {{places}}, but the dashboard is not limited to that place. The selection it shows is stated at the top of the dashboard.",
+      "dashboardPlaceUnfiltered_other": "Note: the request names {{places}}, but the dashboard is not limited to those places. The selection it shows is stated at the top of the dashboard."
     },
     "provenanceTopic": "AI answers",
     "commandsWithoutAi": "These commands work without AI:",
@@ -2327,6 +2329,8 @@
       "salesPartner": "Sales partner {{value}}",
       "subPortfolio": "Sub-portfolio {{value}}",
       "group": "Group {{value}}",
+      "city": "Town {{value}}",
+      "postcodePrefix": "Postcode {{value}}…",
       "boundaryReview": "Boundary to check"
     },
     "other": "Others",
@@ -2345,6 +2349,7 @@
     "clickToOpen": "Click to open the location",
     "column": {
       "name": "Location",
+      "city": "Town",
       "hailZone": "Zone",
       "eal": "Hail EAL",
       "exposure": "Exposure",

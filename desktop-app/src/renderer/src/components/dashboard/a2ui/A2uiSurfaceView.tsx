@@ -417,6 +417,11 @@ export function describeFilter(
   if (filter.subPortfolio)
     parts.push(t("a2ui.filter.subPortfolio", { value: filter.subPortfolio }));
   if (filter.group) parts.push(t("a2ui.filter.group", { value: filter.group }));
+  if (filter.city) parts.push(t("a2ui.filter.city", { value: filter.city }));
+  if (filter.postcodePrefix)
+    parts.push(
+      t("a2ui.filter.postcodePrefix", { value: filter.postcodePrefix }),
+    );
   if (filter.boundaryReview) parts.push(t("a2ui.filter.boundaryReview"));
   return parts.length > 0 ? parts.join(" · ") : t("a2ui.filter.all");
 }
@@ -783,6 +788,8 @@ function cell(
       return row.business === "existing"
         ? t("dashboard.detailDialog.businessExisting")
         : t("dashboard.detailDialog.businessNew");
+    case "city":
+      return row.city ?? "—";
     case "salesPartner":
       return row.salesPartner ?? "—";
     case "subPortfolio":

@@ -23,6 +23,8 @@ export const DRM_DASHBOARD_CATALOG_ID =
   "https://dealership-risk-mapping.app/a2ui/catalogs/dashboard/v1";
 export const A2UI_MAX_COMPONENTS = 40;
 export const A2UI_MAX_DEPTH = 5;
+/** Most towns a dashboard request carries to the model and the place check. */
+export const A2UI_MAX_TOWNS = 200;
 
 // --- Values -------------------------------------------------------------
 
@@ -62,6 +64,7 @@ export const A2UI_DIMENSIONS = [
   "salesPartner",
   "subPortfolio",
   "group",
+  "city",
 ] as const;
 export const DimensionSchema = z.enum(A2UI_DIMENSIONS);
 export type A2uiDimension = z.infer<typeof DimensionSchema>;
@@ -79,6 +82,16 @@ export const FilterSchema = z
     salesPartner: z.string().trim().min(1).max(120).optional(),
     subPortfolio: z.string().trim().min(1).max(120).optional(),
     group: z.string().trim().min(1).max(120).optional(),
+    /**
+     * Town of the postal address ("Dresden"). A town also selects its longer
+     * forms: "Frankfurt" covers "Frankfurt am Main" (see `townMatches`).
+     */
+    city: z.string().trim().min(1).max(120).optional(),
+    /** Leading digits of the postcode: "01" selects 01067, 01219, … */
+    postcodePrefix: z
+      .string()
+      .regex(/^\d{1,5}$/, "must be one to five digits")
+      .optional(),
     /** Only locations whose lot boundary still needs a check. */
     boundaryReview: z.literal(true).optional(),
   })
@@ -146,6 +159,7 @@ export type A2uiCall =
 
 export const TABLE_COLUMNS = [
   "name",
+  "city",
   "hailZone",
   "eal",
   "exposure",
@@ -511,5 +525,7 @@ Function calls (the app computes all values; you never write numbers):
 - {"@call":"locations","args":{"sortBy":R,"limit":1-50,"filter":F?}} — table rows
 M = ${A2UI_MEASURES.map((m) => `"${m}"`).join("|")} (eal = expected annual hail loss in EUR, exposure = vehicle value in EUR)
 R = "eal"|"exposure"|"vehicles"
-D = ${A2UI_DIMENSIONS.map((d) => `"${d}"`).join("|")} (business = existing vs new business)
-F = {"minHailZone":1-6,"maxHailZone":1-6,"business":"existing"|"new","salesPartner":S,"subPortfolio":S,"group":S,"boundaryReview":true} — only these keys; S must be one of the listed values.`;
+D = ${A2UI_DIMENSIONS.map((d) => `"${d}"`).join("|")} (business = existing vs new business, city = town of the postal address)
+F = {"minHailZone":1-6,"maxHailZone":1-6,"business":"existing"|"new","salesPartner":S,"subPortfolio":S,"group":S,"city":T,"postcodePrefix":P,"boundaryReview":true} — only these keys; S must be one of the listed values.
+T = a town, e.g. "Dresden". It selects the locations whose postal address is in that town, and its longer forms too ("Frankfurt" covers "Frankfurt am Main"). Districts and regions are not known to the app, only the town of the address.
+P = the first one to five digits of the postcode as a string, e.g. "01" for the postcode area 01xxx.`;

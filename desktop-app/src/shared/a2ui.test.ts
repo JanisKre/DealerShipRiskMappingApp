@@ -80,6 +80,27 @@ describe("A2UI messages", () => {
     expect(other.ok).toBe(false);
   });
 
+  it("accepts a town and a postcode area as filter, and checks their form", () => {
+    const withFilter = (filter: Record<string, unknown>): boolean =>
+      applyAgentMessage(
+        create([
+          valid[0],
+          {
+            ...kpi,
+            value: { "@call": "aggregate", args: { measure: "eal", filter } },
+          },
+        ]),
+        null,
+      ).ok;
+    expect(withFilter({ city: "Dresden" })).toBe(true);
+    expect(withFilter({ city: "Dresden", postcodePrefix: "01" })).toBe(true);
+    expect(withFilter({ city: "" })).toBe(false);
+    expect(withFilter({ postcodePrefix: "01xxx" })).toBe(false);
+    expect(withFilter({ postcodePrefix: 1 })).toBe(false);
+    // "town" is not a key: an unknown key must not widen the selection.
+    expect(withFilter({ town: "Dresden" })).toBe(false);
+  });
+
   it("rejects titles that carry figures", () => {
     expect(containsFigure("Hagel-EAL 120.000 €")).toBe(true);
     expect(containsFigure("Anteil 35 %")).toBe(true);

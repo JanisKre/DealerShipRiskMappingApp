@@ -4,6 +4,7 @@ import {
   isPoBox,
   postcodeAndTown,
   postcodeOf,
+  townOf,
 } from "./address-parts";
 
 describe("address parts", () => {
@@ -55,5 +56,18 @@ describe("postcodeAndTown", () => {
     expect(postcodeAndTown("83646 Bad Tölz Geheimstraße 7")).toBe(
       "83646 Bad Tölz",
     );
+  });
+});
+
+describe("townOf", () => {
+  it("returns the town after the postcode, never the street or the name", () => {
+    expect(townOf("Geheimweg 5, 01067 Dresden")).toBe("Dresden");
+    expect(
+      townOf("Autohaus Dresden Reick, 01219 Dresden, Sachsen, Deutschland"),
+    ).toBe("Dresden");
+    expect(townOf("Seeburger Straße 27, 13581 Berlin")).toBe("Berlin");
+    expect(townOf("Ring 2, 60311 Frankfurt am Main")).toBe("Frankfurt am Main");
+    expect(townOf("Ohne Postleitzahl 3, Dresden")).toBeUndefined();
+    expect(townOf(undefined)).toBeUndefined();
   });
 });

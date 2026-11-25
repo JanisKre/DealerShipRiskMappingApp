@@ -7,7 +7,7 @@ import { fileNameOf, notify } from "@renderer/lib/notify";
 import { AI_SETTINGS_PATH } from "@renderer/components/ai/LlmSetupNotice";
 import { RISK_MODEL_VERSION } from "@shared/constants";
 import { defaultDashboardSurface } from "@shared/a2ui";
-import { emptySelection } from "@shared/a2ui-data";
+import { emptySelection, townValues, unappliedTowns } from "@shared/a2ui-data";
 import {
   LlmErrorMessage,
   LlmSetupNotice,
@@ -224,8 +224,17 @@ export function ChatView({
         : "chat.actions.dashboardUpdated",
       { name: outcome.dashboard.name },
     );
-    return emptySelection(outcome.dashboard.surface, dealerships)
-      ? `${done} ${t("chat.actions.dashboardEmpty")}`
+    const { surface } = outcome.dashboard;
+    if (emptySelection(surface, dealerships))
+      return `${done} ${t("chat.actions.dashboardEmpty")}`;
+    // Computed, not asked of the model: a town the request names that no
+    // figure, chart or table is limited to.
+    const unfiltered = unappliedTowns(prompt, townValues(dealerships), surface);
+    return unfiltered.length > 0
+      ? `${done} ${t("chat.actions.dashboardPlaceUnfiltered", {
+          count: unfiltered.length,
+          places: unfiltered.join(", "),
+        })}`
       : done;
   }
 

@@ -2145,7 +2145,9 @@
       "dashboardFailed_other": "Je n'ai pas pu en faire un tableau de bord fiable ({{count}} problèmes, p. ex. {{detail}}). Reformulez, p. ex. « tableau de bord avec l'EAL grêle par partenaire ».",
       "dashboardCreated": "Le tableau de bord « {{name}} » est prêt – il est dans l'onglet Tableau de bord. Dites-moi ce qu'il faut modifier.",
       "dashboardUpdated": "Le tableau de bord « {{name}} » a été mis à jour.",
-      "dashboardEmpty": "Attention : aucun site du portefeuille ne correspond à cette sélection, le tableau de bord est donc vide."
+      "dashboardEmpty": "Attention : aucun site du portefeuille ne correspond à cette sélection, le tableau de bord est donc vide.",
+      "dashboardPlaceUnfiltered_one": "Attention : la demande cite {{places}}, mais le tableau de bord n’est pas limité à ce lieu. La sélection affichée est indiquée en haut du tableau de bord.",
+      "dashboardPlaceUnfiltered_other": "Attention : la demande cite {{places}}, mais le tableau de bord n’est pas limité à ces lieux. La sélection affichée est indiquée en haut du tableau de bord."
     },
     "provenanceTopic": "Réponses de l’IA",
     "commandsWithoutAi": "Ces commandes fonctionnent aussi sans IA :",
@@ -2327,6 +2329,8 @@
       "salesPartner": "Partenaire {{value}}",
       "subPortfolio": "Sous-portefeuille {{value}}",
       "group": "Groupe {{value}}",
+      "city": "Ville {{value}}",
+      "postcodePrefix": "Code postal {{value}}…",
       "boundaryReview": "Limite à vérifier"
     },
     "other": "Autres",
@@ -2345,6 +2349,7 @@
     "clickToOpen": "Cliquer pour ouvrir le site",
     "column": {
       "name": "Site",
+      "city": "Ville",
       "hailZone": "Zone",
       "eal": "EAL grêle",
       "exposure": "Exposition",

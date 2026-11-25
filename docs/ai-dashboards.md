@@ -30,7 +30,38 @@ The catalog (`src/shared/a2ui.ts`, id
 `Table`. Data is attached only through four catalog functions — `aggregate`,
 `ranking`, `breakdown`, `locations` — with a measure (count, hail EAL,
 exposure, vehicles), an optional grouping (hail zone, business type, sales
-partner, sub-portfolio, group) and an optional, strictly validated filter.
+partner, sub-portfolio, group, town) and an optional, strictly validated
+filter (hail zones, business type, sales partner, sub-portfolio, group, town,
+postcode area, boundary to check).
+
+## Following the request
+
+A dashboard must show the selection the request names, not the whole
+portfolio under a title that names it.
+
+- **Places are part of the catalog.** `city` selects the locations whose
+  postal address lies in a town, `postcodePrefix` a postcode area. The town is
+  what follows the postcode in the address (`townOf` in
+  `src/shared/address-parts.ts`); a town also covers its longer forms
+  (“Frankfurt” selects “Frankfurt am Main”, “Dresden” selects
+  “Dresden-Klotzsche”). An address without a postcode matches when one of its
+  comma-separated parts is the town. Districts and regions are not known:
+  “Spandau” selects nothing when the address reads “13581 Berlin”, and the
+  chat says that the selection is empty.
+- **The prompt binds the selection.** The named selection goes into the
+  filter of every data component, and no title may name a selection the
+  filters do not apply.
+- **The app checks the answer against the request.** `unappliedTowns`
+  (`src/shared/a2ui-data.ts`) compares the towns of the portfolio that the
+  request names with the `city` filters of the answer. If a named town is
+  applied nowhere, the model is asked once to apply it; a sound first answer
+  is never lost to that second call. The chat reply then states, computed and
+  not asked of the model, when the dashboard is still not limited to the
+  named place.
+- **Limits.** The check recognises towns that occur in the portfolio and are
+  written out in the request (“Dresden”, not “Dresdner Standorte”). It is a
+  safety net for places only; other selections rely on the prompt and on the
+  selection shown on the dashboard.
 
 The app does not use the `@a2ui/react` package yet (pre-1.0, requires Zod 3);
 it renders the catalog with its own components. Stored dashboards are A2UI
@@ -47,8 +78,9 @@ surfaces, so a later switch keeps them valid.
   request fails with a message in the chat. No HTML, scripts or external
   resources can be expressed.
 - **What the model sees:** the request, the catalog, the number of locations,
-  the distinct sales partners, sub-portfolios and groups, and — for a change —
-  the current dashboard structure. No location values, notes or addresses.
+  the distinct sales partners, sub-portfolios, groups and towns (at most 200,
+  from the postal addresses), and — for a change — the current dashboard
+  structure. No location values, notes, streets or postcodes.
 - **Selection on every card.** Each card names the filter it shows and the
   number of locations it covers; the page states that values are screening
   estimates computed by the app (hail EAL with placeholder values).

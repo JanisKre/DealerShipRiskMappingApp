@@ -19,7 +19,7 @@ import {
   ImportColumnSchema,
   MAPPING_MAX_COLUMNS,
 } from "./import-fields";
-import { A2uiSurfaceSchema } from "./a2ui";
+import { A2UI_MAX_TOWNS, A2uiSurfaceSchema } from "./a2ui";
 import { AiLogDetailSchema, AiLogPageSchema } from "./ai-log";
 import {
   AgentGatewayStatusSchema,
@@ -485,6 +485,7 @@ export const ipcRequest = {
       salesPartners: z.array(z.string().max(120)).max(40),
       subPortfolios: z.array(z.string().max(120)).max(40),
       groups: z.array(z.string().max(120)).max(40),
+      towns: z.array(z.string().max(120)).max(A2UI_MAX_TOWNS),
     }),
   }),
   "dashboards:list": z.void(),

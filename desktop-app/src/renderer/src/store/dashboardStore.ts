@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { containsFigure, type A2uiIssue, type A2uiSurface } from "@shared/a2ui";
-import { filterValues } from "@shared/a2ui-data";
+import { filterValues, townValues } from "@shared/a2ui-data";
 import type { Dashboard } from "@shared/types";
 import { useAppStore } from "./appStore";
 
@@ -91,6 +91,7 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
           salesPartners: filterValues(dealerships, "salesPartner"),
           subPortfolios: filterValues(dealerships, "subPortfolio"),
           groups: filterValues(dealerships, "group"),
+          towns: townValues(dealerships),
         },
       });
       if (!result.ok) return { ok: false, issues: result.issues };

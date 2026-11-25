@@ -9,10 +9,14 @@ import {
   emptySelection,
   evaluateCall,
   filterValues,
+  mentionedTowns,
   niceTicks,
   NONE_KEY,
   OTHER_KEY,
   sharedFilter,
+  townMatches,
+  townValues,
+  unappliedTowns,
 } from "./a2ui-data";
 
 function site(
@@ -213,5 +217,178 @@ describe("presentation helpers", () => {
       0, 10_000_000, 20_000_000, 30_000_000,
     ]);
     expect(niceTicks(0)).toEqual([0, 1]);
+  });
+});
+
+describe("place filters", () => {
+  const places = [
+    site("DD1", 3, 400, {
+      address: "Autohaus Dresden Reick, 01219 Dresden, Sachsen, Deutschland",
+    }),
+    site("DD2", 3, 200, { address: "Hamburger Str. 1, 01067 Dresden" }),
+    // Spandau: the highest EAL, and not in Dresden.
+    site("B", 2, 900, { address: "Seeburger Straße 27, 13581 Berlin" }),
+    site("F", 4, 300, {
+      address: "Schwarzwaldstraße 92-100, 60528 Frankfurt am Main",
+    }),
+    // Named after Dresden, stands in Radebeul.
+    site("R", 3, 800, { address: "Dresdner Straße 5, 01445 Radebeul" }),
+    site("N", 3, 100, { address: "Hauptstr. 1, Dresden, Sachsen" }),
+    site("X", 3, 50),
+  ];
+  const count = (filter: A2uiFilter): number =>
+    (
+      evaluateCall(
+        { "@call": "aggregate", args: { measure: "count", filter } },
+        places,
+      ) as { value: number }
+    ).value;
+
+  it("keeps a ranking inside the town the filter names", () => {
+    const result = evaluateCall(
+      {
+        "@call": "ranking",
+        args: { measure: "eal", limit: 10, filter: { city: "Dresden" } },
+      },
+      places,
+    );
+    expect(result).toMatchObject({
+      count: 3,
+      points: [{ id: "DD1" }, { id: "DD2" }, { id: "N" }],
+    });
+  });
+
+  it("matches a town by its name or its short form, never by a part of a word", () => {
+    expect(count({ city: "dresden" })).toBe(3);
+    expect(count({ city: "Frankfurt" })).toBe(1);
+    expect(count({ city: "Frankfurt am Main" })).toBe(1);
+    expect(count({ city: "Berlin" })).toBe(1);
+    expect(count({ city: "Spandau" })).toBe(0);
+    expect(count({ city: "Dresdner" })).toBe(0);
+    expect(townMatches("Dresden-Klotzsche", "Dresden")).toBe(true);
+    expect(townMatches("Halle (Saale)", "Halle")).toBe(true);
+    expect(townMatches("Neustadt", "Neu")).toBe(false);
+    expect(townMatches("Neu Dresden", "Dresden")).toBe(false);
+  });
+
+  it("selects a postcode area by its leading digits", () => {
+    expect(count({ postcodePrefix: "01" })).toBe(3);
+    expect(count({ postcodePrefix: "01219" })).toBe(1);
+    expect(count({ postcodePrefix: "0", city: "Radebeul" })).toBe(1);
+    expect(count({ postcodePrefix: "9" })).toBe(0);
+  });
+
+  it("groups by town and shows it in table rows", () => {
+    const groups = evaluateCall(
+      {
+        "@call": "breakdown",
+        args: { measure: "count", by: "city", limit: 10 },
+      },
+      places,
+    );
+    expect(groups).toMatchObject({
+      points: [
+        // Equal totals sort by key; "N" and "X" carry no postcode.
+        { key: NONE_KEY, value: 2 },
+        { key: "Dresden", value: 2 },
+        { key: "Berlin", value: 1 },
+        { key: "Frankfurt am Main", value: 1 },
+        { key: "Radebeul", value: 1 },
+      ],
+    });
+    const rows = evaluateCall(
+      { "@call": "locations", args: { sortBy: "eal", limit: 1 } },
+      places,
+    );
+    expect(rows).toMatchObject({ rows: [{ id: "B", city: "Berlin" }] });
+  });
+
+  it("offers the towns of the addresses, most frequent first", () => {
+    expect(townValues(places)).toEqual([
+      "Dresden",
+      "Berlin",
+      "Frankfurt am Main",
+      "Radebeul",
+    ]);
+  });
+
+  it("finds the towns a request names", () => {
+    const towns = [...townValues(places), "Weil am Rhein", "Halle (Saale)"];
+    expect(
+      mentionedTowns("Dashboard für alle Standorte in Dresden", towns),
+    ).toEqual(["Dresden"]);
+    expect(mentionedTowns("dashboard for dresden and BERLIN", towns)).toEqual([
+      "Dresden",
+      "Berlin",
+    ]);
+    expect(mentionedTowns("Übersicht Frankfurt und Halle", towns)).toEqual([
+      "Frankfurt",
+      "Halle",
+    ]);
+    // "weil" is a word, "Weil am Rhein" a town.
+    expect(
+      mentionedTowns("Zone 4, weil dort die meisten Schäden sind", towns),
+    ).toEqual([]);
+    expect(mentionedTowns("Standorte in Weil am Rhein", towns)).toEqual([
+      "Weil am Rhein",
+    ]);
+    expect(mentionedTowns("Dresdner Standorte ab Zone 4", towns)).toEqual([]);
+  });
+
+  it("notices a named town that no component filters by", () => {
+    const towns = townValues(places);
+    const surface = (first?: A2uiFilter, second?: A2uiFilter): A2uiSurface => ({
+      surfaceId: "s",
+      catalogId: DRM_DASHBOARD_CATALOG_ID,
+      title: "Dresden",
+      components: [
+        { id: "root", component: "Column", children: ["k", "t"] },
+        {
+          id: "k",
+          component: "KpiCard",
+          title: "EAL",
+          value: {
+            "@call": "aggregate",
+            args: { measure: "eal", ...(first ? { filter: first } : {}) },
+          },
+        },
+        {
+          id: "t",
+          component: "BarChart",
+          title: "Top",
+          data: {
+            "@call": "ranking",
+            args: {
+              measure: "eal",
+              limit: 10,
+              ...(second ? { filter: second } : {}),
+            },
+          },
+        },
+      ],
+    });
+    const request = "Dashboard für alle Standorte in Dresden";
+    expect(unappliedTowns(request, towns, surface())).toEqual(["Dresden"]);
+    expect(unappliedTowns(request, towns, surface({ minHailZone: 3 }))).toEqual(
+      ["Dresden"],
+    );
+    expect(
+      unappliedTowns(request, towns, surface({ city: "dresden" })),
+    ).toEqual([]);
+    expect(
+      unappliedTowns(
+        "Vergleiche Dresden und Berlin",
+        towns,
+        surface({ city: "Dresden" }),
+      ),
+    ).toEqual(["Berlin"]);
+    expect(
+      unappliedTowns(
+        "Übersicht Frankfurt",
+        towns,
+        surface({ city: "Frankfurt am Main" }),
+      ),
+    ).toEqual([]);
+    expect(unappliedTowns("Standorte ab Zone 4", towns, surface())).toEqual([]);
   });
 });

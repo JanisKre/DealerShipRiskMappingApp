@@ -593,6 +593,7 @@ describe("A2UI dashboard generation", () => {
     salesPartners: ["Nord"],
     subPortfolios: [],
     groups: [],
+    towns: ["Dresden", "Berlin"],
   };
   const message = (
     title: string,
@@ -657,6 +658,64 @@ describe("A2UI dashboard generation", () => {
     expect(body.messages[0].content).toContain(DRM_DASHBOARD_CATALOG_ID);
     expect(body.messages[0].content).toContain("German");
     expect(body.messages[1].content).toContain('Sales partners: "Nord"');
+    expect(body.messages[1].content).toContain('Towns: "Dresden", "Berlin"');
+  });
+
+  it("asks once for the town the request names when no filter applies it", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer(message("Dresden", {})))
+      .mockResolvedValueOnce(answer(message("Dresden", { city: "Dresden" })));
+    const result = await generateDashboardSurface(
+      "Dashboard für alle Standorte in Dresden",
+      null,
+      context,
+    );
+    expect(result).toMatchObject({ ok: true, repaired: true });
+    expect(JSON.stringify(result)).toContain('"city":"Dresden"');
+    const retry = JSON.parse(String(fetchMock.mock.calls[1][1]?.body)) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(retry.messages.at(-1)?.content).toMatch(
+      /does not follow the request[\s\S]*"Dresden"/,
+    );
+  });
+
+  it("accepts a first answer that applies the town without a second call", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(message("Dresden", { city: "Dresden" })),
+    );
+    const result = await generateDashboardSurface(
+      "Dashboard für Dresden",
+      null,
+      context,
+    );
+    expect(result).toMatchObject({ ok: true, repaired: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the sound first answer when the second one is broken", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer(message("Dresden", {})))
+      .mockResolvedValueOnce(answer("no json at all"));
+    const result = await generateDashboardSurface(
+      "Dashboard für Dresden",
+      null,
+      context,
+    );
+    expect(result).toMatchObject({ ok: true, repaired: false });
+  });
+
+  it("leaves the model's second answer standing when it keeps the selection", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer(message("Ohne Ort", {})))
+      .mockResolvedValueOnce(answer(message("Ohne Ort", {})));
+    const result = await generateDashboardSurface(
+      "Alles außer Dresden",
+      null,
+      context,
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("sends the issues back once and accepts the repaired answer", async () => {

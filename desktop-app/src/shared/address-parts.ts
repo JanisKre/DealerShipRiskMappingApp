@@ -76,3 +76,15 @@ export function postcodeAndTown(
   }
   return town ? `${match[1]} ${town}` : match[1];
 }
+
+/**
+ * The town of an address line ("Geheimweg 5, 01067 Dresden" → "Dresden"):
+ * what follows the postcode. Free text without a postcode names no town
+ * reliably, so the answer is then undefined.
+ */
+export function townOf(address: string | undefined): string | undefined {
+  const town = postcodeAndTown(address)
+    ?.replace(/^\d{5}\s*/u, "")
+    .trim();
+  return town || undefined;
+}

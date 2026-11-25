@@ -1,11 +1,14 @@
-import type {
-  A2uiCall,
-  A2uiDimension,
-  A2uiFilter,
-  A2uiMeasure,
-  A2uiSurface,
+import {
+  A2UI_MAX_TOWNS,
+  type A2uiCall,
+  type A2uiDimension,
+  type A2uiFilter,
+  type A2uiMeasure,
+  type A2uiSurface,
 } from "./a2ui";
 import type { AnalyzedDealership } from "./types";
+import { postcodeOf, townOf } from "./address-parts";
+import { foldText } from "./name-normalize";
 import { dealershipHailZone, effectiveVehicleCount } from "./risk-math";
 
 /**
@@ -35,6 +38,8 @@ export interface LocationRow {
   exposure: number;
   vehicles: number;
   business: "existing" | "new";
+  /** Town of the postal address. */
+  city?: string;
   salesPartner?: string;
   subPortfolio?: string;
   group?: string;
@@ -73,6 +78,41 @@ function same(a: string | undefined, b: string): boolean {
   return a != null && a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
+/** "Frankfurt (Oder)" → "frankfurt oder", "Mülheim" → "muelheim". */
+function placeKey(text: string): string {
+  return foldText(text)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/**
+ * Whether `town` is the place a filter calls `city`: the same name, or the
+ * name continued after a word boundary. "Frankfurt" covers "Frankfurt am
+ * Main", "Dresden" covers "Dresden-Klotzsche"; "Neu" does not cover
+ * "Neustadt", and "Dresden" does not cover "Neu Dresden".
+ */
+export function townMatches(town: string | undefined, city: string): boolean {
+  if (!town) return false;
+  const have = placeKey(town);
+  const want = placeKey(city);
+  return want.length > 0 && (have === want || have.startsWith(`${want} `));
+}
+
+/**
+ * Whether a location lies in `city`. With a postcode the town is what
+ * follows it. Without one the address is free text: any part between commas
+ * that holds no number may be the town ("Hauptstr. 1, Dresden, Sachsen"), so
+ * a location is not silently dropped for a missing postcode.
+ */
+function inCity(address: string | undefined, city: string): boolean {
+  if (!address) return false;
+  const town = townOf(address);
+  if (town) return townMatches(town, city);
+  return address
+    .split(/[,;\n\r]/u)
+    .some((part) => !/\d/u.test(part) && townMatches(part, city));
+}
+
 export function applyFilter(
   dealerships: AnalyzedDealership[],
   filter: A2uiFilter | undefined,
@@ -96,6 +136,12 @@ export function applyFilter(
     if (filter.subPortfolio && !same(d.subPortfolio, filter.subPortfolio))
       return false;
     if (filter.group && !same(d.group, filter.group)) return false;
+    if (filter.city && !inCity(d.address, filter.city)) return false;
+    if (
+      filter.postcodePrefix &&
+      !postcodeOf(d.address)?.startsWith(filter.postcodePrefix)
+    )
+      return false;
     if (filter.boundaryReview && !d.boundary?.reviewRequired) return false;
     return true;
   });
@@ -115,10 +161,13 @@ function groupKey(d: AnalyzedDealership, by: A2uiDimension): string {
       return d.subPortfolio?.trim() || NONE_KEY;
     case "group":
       return d.group?.trim() || NONE_KEY;
+    case "city":
+      return townOf(d.address) ?? NONE_KEY;
   }
 }
 
 function toRow(d: AnalyzedDealership): LocationRow {
+  const city = townOf(d.address);
   return {
     id: d.id,
     name: d.name,
@@ -127,6 +176,7 @@ function toRow(d: AnalyzedDealership): LocationRow {
     exposure: measureValue(d, "exposure"),
     vehicles: measureValue(d, "vehicles"),
     business: business(d),
+    ...(city ? { city } : {}),
     ...(d.salesPartner ? { salesPartner: d.salesPartner } : {}),
     ...(d.subPortfolio ? { subPortfolio: d.subPortfolio } : {}),
     ...(d.group ? { group: d.group } : {}),
@@ -214,19 +264,14 @@ export function evaluateCall(
   }
 }
 
-/**
- * Distinct values the model may use in filters, most frequent first.
- * Spellings that differ only in case or spaces count as one (the filter
- * matches that way too); the first spelling seen is kept.
- */
-export function filterValues(
-  dealerships: AnalyzedDealership[],
-  field: "salesPartner" | "subPortfolio" | "group",
-  max = 40,
+/** Distinct values, most frequent first; case and spaces do not count. */
+function distinctValues(
+  values: Iterable<string | undefined>,
+  max: number,
 ): string[] {
   const groups = new Map<string, { value: string; count: number }>();
-  for (const d of dealerships) {
-    const value = d[field]?.trim();
+  for (const raw of values) {
+    const value = raw?.trim();
     if (!value) continue;
     const key = value.toLowerCase();
     const entry = groups.get(key) ?? { value, count: 0 };
@@ -237,6 +282,95 @@ export function filterValues(
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
     .slice(0, max)
     .map((g) => g.value.slice(0, 120));
+}
+
+/**
+ * Distinct values the model may use in filters, most frequent first.
+ * Spellings that differ only in case or spaces count as one (the filter
+ * matches that way too); the first spelling seen is kept.
+ */
+export function filterValues(
+  dealerships: AnalyzedDealership[],
+  field: "salesPartner" | "subPortfolio" | "group",
+  max = 40,
+): string[] {
+  return distinctValues(
+    dealerships.map((d) => d[field]),
+    max,
+  );
+}
+
+/**
+ * The towns of the portfolio (from the postal addresses, never a street),
+ * most frequent first: what the model may use as `city`, and what a request
+ * is checked against.
+ */
+export function townValues(
+  dealerships: AnalyzedDealership[],
+  max = A2UI_MAX_TOWNS,
+): string[] {
+  return distinctValues(
+    dealerships.map((d) => townOf(d.address)),
+    max,
+  );
+}
+
+/** "Frankfurt am Main" → "Frankfurt", "Halle (Saale)" → "Halle". */
+function shortTown(town: string): string {
+  return town.split(/\s+(?:am|an|im|in|bei|ob|vor)\s|\s*[(/]/iu)[0].trim();
+}
+
+/**
+ * Towns of the portfolio a request names, as the request calls them. The
+ * full name counts in any spelling. The short form people use ("Frankfurt"
+ * for "Frankfurt am Main") must be written with its capital, so the German
+ * "weil" is not read as "Weil am Rhein".
+ */
+export function mentionedTowns(request: string, towns: string[]): string[] {
+  const text = ` ${placeKey(request)} `;
+  const found = new Map<string, string>();
+  for (const town of towns) {
+    const key = placeKey(town);
+    if (key.length >= 3 && text.includes(` ${key} `)) {
+      found.set(key, town);
+      continue;
+    }
+    const short = shortTown(town);
+    const shortKey = placeKey(short);
+    if (shortKey === key || shortKey.length < 4) continue;
+    const escaped = short.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    if (
+      new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(
+        request,
+      )
+    )
+      found.set(shortKey, short);
+  }
+  return [...found.values()];
+}
+
+/**
+ * Towns a request names that no data component of the surface filters by —
+ * the sign of a dashboard that carries a place in its title but shows the
+ * whole portfolio. Empty when every named town is applied somewhere (a
+ * comparison may leave other components unfiltered on purpose).
+ */
+export function unappliedTowns(
+  request: string,
+  towns: string[],
+  surface: A2uiSurface,
+): string[] {
+  const named = mentionedTowns(request, towns);
+  if (named.length === 0) return [];
+  const applied = surfaceDataCalls(surface)
+    .map((call) => call.args.filter?.city)
+    .filter((city): city is string => city != null);
+  return named.filter(
+    (town) =>
+      !applied.some(
+        (city) => townMatches(town, city) || townMatches(city, town),
+      ),
+  );
 }
 
 /** JSON with sorted keys, so equal filters compare equal. */
