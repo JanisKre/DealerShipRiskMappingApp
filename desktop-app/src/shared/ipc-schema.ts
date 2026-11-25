@@ -46,6 +46,7 @@ import {
   DashboardSchema,
   DealershipInputSchema,
   DetectionResultSchema,
+  VehicleSweepSchema,
   VehicleTimelineSchema,
   HailHistorySchema,
   HailZoneSchema,
@@ -417,6 +418,7 @@ export const ipcRequest = {
   "hailEvents:suggestDays": CandidateDaysRequestSchema,
   "detect:vehicles": DetectVehiclesRequestSchema,
   "detect:vehiclesTimeline": DetectVehiclesRequestSchema,
+  "detect:vehiclesSweep": DetectVehiclesRequestSchema,
   "weather:fetch": z.object({ lat: LatitudeSchema, lon: z.number() }),
   "risk:score": z.object({
     lat: LatitudeSchema,
@@ -701,6 +703,7 @@ export const ipcResponse = {
   "hailEvents:suggestDays": CandidateDaysSchema,
   "detect:vehicles": DetectionResultSchema,
   "detect:vehiclesTimeline": VehicleTimelineSchema,
+  "detect:vehiclesSweep": VehicleSweepSchema,
   "weather:fetch": z.record(z.string(), z.number()),
   "risk:score": RiskAssessmentSchema,
   "natcat:resolve": NatCatAssessmentSchema.nullable(),

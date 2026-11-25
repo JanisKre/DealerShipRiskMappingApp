@@ -27,7 +27,7 @@ import { AccumulationClusterLayer } from "./AccumulationClusterLayer";
 import { BoundaryLayer } from "./BoundaryLayer";
 import { CadastreLayer } from "./CadastreLayer";
 import { ClusteredMarkers } from "./ClusteredMarkers";
-import { DetectionOverlay } from "./DetectionOverlay";
+import { DetectionOverlay, type DetectionPreview } from "./DetectionOverlay";
 import { HailstormScenarioLayer } from "./HailstormScenarioLayer";
 import { HailEventReplayLayer } from "./HailEventReplayLayer";
 import { HailEventCard } from "./HailEventCard";
@@ -76,7 +76,8 @@ import { BoundaryEditingNotice } from "./BoundaryEditTools";
 import { ParcelPickerLayer } from "./ParcelPickerLayer";
 import { useParcelPickerStore } from "./parcelPickerStore";
 import { useMapExport } from "./useMapExport";
-import { useMapImagery } from "./useMapImagery";
+import { thresholdPreviewKey, useMapImagery } from "./useMapImagery";
+import { keptAtIndex, sweepIndex } from "@shared/vehicle-timeline";
 
 // Geoman works on opted-in layers only (`pmIgnore: false`): the map and the
 // boundary polygons. Otherwise its global edit mode made every vector layer
@@ -293,6 +294,33 @@ export function MapPage(): React.JSX.Element {
   useEffect(() => {
     if (selectedId) releasePinForSite(selectedId);
   }, [selectedId, releasePinForSite]);
+  // The threshold preview of the selected site, while it belongs to the
+  // image the map shows and to the site's current boundary.
+  const thresholdPreview = useMapStore((s) => s.thresholdPreview);
+  const stockViewThreshold = useMapStore((s) => s.stockViewThreshold);
+  const previewTarget = imagery.previewImage;
+  const detectionPreview = useMemo((): DetectionPreview | null => {
+    if (
+      !thresholdPreview ||
+      !previewTarget ||
+      !selectedDealership ||
+      thresholdPreview.siteId !== selectedDealership.id ||
+      thresholdPreview.imageKey !== thresholdPreviewKey(previewTarget) ||
+      thresholdPreview.boundary !== selectedDealership.boundary
+    ) {
+      return null;
+    }
+    const { sweep } = thresholdPreview;
+    const index = sweepIndex(
+      sweep.thresholds,
+      stockViewThreshold ?? sweep.threshold,
+    );
+    return {
+      siteId: thresholdPreview.siteId,
+      boxes: sweep.boxes,
+      visible: sweep.boxes.map((box) => keptAtIndex(box.kept, index)),
+    };
+  }, [thresholdPreview, previewTarget, selectedDealership, stockViewThreshold]);
   const offImage = imagery.offImageDetections;
   const isOffImage = useCallback(
     (id: string): boolean =>
@@ -564,6 +592,7 @@ export function MapPage(): React.JSX.Element {
             }
             onDraftChange={detectionReview.setDraft}
             isOffImage={isOffImage}
+            preview={detectionPreview}
           />
         )}
 
@@ -687,6 +716,7 @@ export function MapPage(): React.JSX.Element {
             countedImagery={imagery.countedCandidate}
             autoImagery={imagery.autoImagery}
             recountImage={imagery.recountImage}
+            previewImage={imagery.previewImage}
             narrowMap={narrowMap}
             onOpenChange={setLayersOpen}
           />

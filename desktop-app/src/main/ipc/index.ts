@@ -25,6 +25,7 @@ import {
 import {
   analyzeDealership,
   recountVehicles,
+  sweepVehiclesOnImage,
 } from "../services/analyze.service";
 import {
   explainStream,
@@ -254,6 +255,11 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   );
   handle(IPC.detectVehiclesTimeline, ({ lat, lon, boundary, parameters }) =>
     countVehiclesOverTime(lat, lon, boundary, parameters),
+  );
+  handle(
+    IPC.detectVehiclesSweep,
+    ({ lat, lon, boundary, parameters, wayback }) =>
+      sweepVehiclesOnImage(lat, lon, boundary, parameters, wayback),
   );
   handle(IPC.fetchWeather, ({ lat, lon }) => fetchWeather(lat, lon));
   handle(IPC.hailHistory, ({ lat, lon }) => getHailHistory(lat, lon));

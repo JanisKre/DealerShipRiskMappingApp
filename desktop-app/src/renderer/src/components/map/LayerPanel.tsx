@@ -59,6 +59,7 @@ import {
 import { HailSimSection } from "./HailSimSection";
 import type { RecountImage } from "./useMapImagery";
 import { recountConcerns } from "./recountConcerns";
+import { ThresholdPreviewControl } from "./ThresholdPreviewControl";
 import { notify } from "@renderer/lib/notify";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
@@ -233,6 +234,8 @@ export interface LayerPanelProps {
   autoImagery: ImageryCandidate | null;
   /** The shown image, when the selected site could be recounted on it. */
   recountImage?: RecountImage | null;
+  /** The shown image, when the selected site's threshold can be checked on it. */
+  previewImage?: RecountImage | null;
   /**
    * The map is too narrow for the hail card and the open panel side by
    * side: the panel folds away when the card appears.
@@ -281,6 +284,7 @@ function ImageryVersionSelect({
   autoImagery,
   pinnedImage,
   recountImage,
+  previewImage,
   selectedId,
   selectedOffImage,
 }: Readonly<{
@@ -295,6 +299,7 @@ function ImageryVersionSelect({
   /** What the pinned version shows at the map centre, once known. */
   pinnedImage: ImageryCandidate | null;
   recountImage?: RecountImage | null;
+  previewImage?: RecountImage | null;
   selectedId: string | null;
   /** Counted image of the selected site while its dots lie on another image. */
   selectedOffImage: ImageryCandidate | null;
@@ -504,6 +509,7 @@ function ImageryVersionSelect({
         )}
       </div>
       {recountImage && <CountOnShownImage target={recountImage} />}
+      {previewImage && <ThresholdPreviewControl target={previewImage} />}
     </div>
   );
 }
@@ -691,6 +697,7 @@ export function LayerPanel({
   countedImagery,
   autoImagery,
   recountImage,
+  previewImage,
   narrowMap = false,
   onOpenChange,
 }: LayerPanelProps): React.JSX.Element {
@@ -825,6 +832,7 @@ export function LayerPanel({
                     autoImagery={autoImagery}
                     pinnedImage={pinnedImage}
                     recountImage={recountImage}
+                    previewImage={previewImage}
                     selectedId={selectedId}
                     selectedOffImage={selectedOffImage}
                   />

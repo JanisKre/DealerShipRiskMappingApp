@@ -75,6 +75,17 @@ export interface MapImagery {
   } | null;
   /** The selected site's counted image, while its dots are off the map image. */
   selectedOffImage: ImageryCandidate | null;
+  /**
+   * The image the map shows, as a target for the threshold preview of the
+   * selected site; null where it cannot be captured again (the own source,
+   * or a counted state orthophoto other than the automatic choice).
+   */
+  previewImage: RecountImage | null;
+}
+
+/** Which image a threshold preview belongs to. */
+export function thresholdPreviewKey(target: RecountImage): string {
+  return `${target.siteId}|${target.wayback?.release ?? "auto"}|${target.candidate.id}`;
 }
 
 /** The shown image as a target for a new vehicle count. */
@@ -266,6 +277,12 @@ export function useMapImagery({
     : imageryLoading
       ? null
       : (imagery?.chosen ?? null);
+  // The zoom an archived version is seen at: a version can show another,
+  // older image at a finer zoom.
+  const pinnedSeen = pinnedWayback && {
+    ...pinnedWayback,
+    zoom: Math.min(23, Math.round(pinnedCandidate?.zoom ?? mapView?.zoom ?? 0)),
+  };
   const recountImage: RecountImage | null =
     basemap === "satellite" &&
     !customActive &&
@@ -282,20 +299,49 @@ export function useMapImagery({
     )
       ? {
           siteId: selected.id,
-          wayback: pinnedWayback && {
-            ...pinnedWayback,
-            // The zoom the image is seen at: a version can show another,
-            // older image at a finer zoom.
-            zoom: Math.min(
-              23,
-              Math.round(pinnedCandidate?.zoom ?? mapView?.zoom ?? 0),
-            ),
-          },
+          wayback: pinnedSeen,
           candidate: shownCandidate,
           counted: countedImage ?? null,
           modelMissing: selected.detection.model === "stub-area-heuristic",
         }
       : null;
+
+  // The threshold preview counts the image the map draws: a pinned version,
+  // the counted image or the automatic choice. An archived version is asked
+  // for by version; the automatic choice is resolved again for the site. A
+  // counted state orthophoto that is not the automatic choice cannot be
+  // asked for, so it gets no preview.
+  const autoCandidate = imageryLoading ? null : (imagery?.chosen ?? null);
+  const drawnCandidate = pinnedWayback
+    ? pinnedCandidate
+    : (countedOn ?? autoCandidate);
+  let previewImage: RecountImage | null = null;
+  if (
+    basemap === "satellite" &&
+    !customActive &&
+    siteInView &&
+    selected?.detection != null &&
+    drawnCandidate != null
+  ) {
+    const wayback: WaybackImage | null =
+      pinnedSeen ??
+      (drawnCandidate.kind === "esri-wayback" && drawnCandidate.wayback
+        ? { ...drawnCandidate.wayback, zoom: drawnCandidate.zoom }
+        : null);
+    const capturable =
+      wayback != null ||
+      countedOn == null ||
+      (autoCandidate != null && isSameImage(countedOn, autoCandidate));
+    if (capturable) {
+      previewImage = {
+        siteId: selected.id,
+        wayback,
+        candidate: drawnCandidate,
+        counted: countedImage ?? null,
+        modelMissing: selected.detection.model === "stub-area-heuristic",
+      };
+    }
+  }
 
   // Vehicle dots belong to the image they were counted on; over another
   // image they sit on empty stalls and roofs, so the map draws them faintly.
@@ -381,5 +427,6 @@ export function useMapImagery({
     recountImage,
     offImageDetections,
     selectedOffImage,
+    previewImage,
   };
 }

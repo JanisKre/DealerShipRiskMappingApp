@@ -42,6 +42,7 @@ export const IPC = {
   detectVehicles: "detect:vehicles",
   // Counts on archived Esri images of the same lot (evidence only)
   detectVehiclesTimeline: "detect:vehiclesTimeline",
+  detectVehiclesSweep: "detect:vehiclesSweep",
 
   // Weather / Risk
   fetchWeather: "weather:fetch",

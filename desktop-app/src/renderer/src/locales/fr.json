@@ -840,7 +840,8 @@
       "table": "Tableau des sites",
       "zones": "Répartition par zone de grêle",
       "topLocations": "Principaux sites par EAL grêle",
-      "changes": "Changements depuis l’analyse"
+      "changes": "Changements depuis l’analyse",
+      "stockTrend": "Stock dans le temps"
     },
     "detailDialog": {
       "imageryCountedOn": "Véhicules comptés sur",
@@ -1339,6 +1340,11 @@
         "what": "Ce qui a changé sur les sites depuis leur dernière analyse : images aériennes plus récentes, grêle radar à proximité, points à vérifier ouverts.",
         "how": "Sur demande, l’application vérifie par site les images aériennes disponibles (uniquement des sources de 0,25 m ou plus nettes, prises après l’image du comptage) et l’archive locale des cellules de grêle radar du DWD (cellules à moins de 1 km après la date d’analyse).",
         "limits": "L’archive radar ne contient que les jours où l’application a tourné. Une image plus récente ne modifie le comptage qu’après une nouvelle analyse. Entièrement utilisable sans IA ; le résumé IA est facultatif."
+      },
+      "stockTrend": {
+        "what": "À quel point les parcs du portefeuille étaient remplis chaque année, par rapport au stock habituel de chaque site. Basé sur les comptages de véhicules sur des images aériennes archivées (« Stock dans le temps »).",
+        "how": "Pour chaque site, le comptage d’une période est divisé par la médiane de toutes ses images (100 % = habituel). Pour chaque période, la courbe montre la médiane ou la moyenne de ces valeurs sur les sites ayant une image dans la période. Le curseur de seuil recompte tous les sites à ce seuil, sans nouvelle détection.",
+        "limits": "Les sites sont photographiés à des années différentes ; une période ne montre que les sites ayant une image, souvent peu nombreux. Les images sont en général espacées de plusieurs années et souvent de saisons différentes. Une valeur inférieure à 100 % peut aussi refléter la qualité d’image, des ombres ou un réaménagement du site. Vue seulement : l’exposition et l’EAL grêle utilisent toujours le comptage actuel."
       }
     },
     "table": {
@@ -1395,6 +1401,24 @@
       "boundaries_one": "{{count}} limite non vérifiée",
       "boundaries_other": "{{count}} limites non vérifiées",
       "marked": "le rapport signale ces points comme provisoires."
+    },
+    "stockTrend": {
+      "title": "Stock dans le temps",
+      "empty": "Aucun site n’a encore été compté sur plusieurs dates d’image.",
+      "description_one": "{{count}} site sur {{total}} compté sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
+      "description_other": "{{count}} sites sur {{total}} comptés sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
+      "chartLabel": "Stock du portefeuille par période par rapport au stock habituel des sites",
+      "typical": "habituel",
+      "tooltipIndex": "{{statistic}} : {{value}} du stock habituel",
+      "tooltipSites_one": "{{count}} site · images : {{images}} · fourchette {{min}}–{{max}}",
+      "tooltipSites_other": "{{count}} sites · images : {{images}} · fourchette {{min}}–{{max}}",
+      "tooltipVehicles": "{{vehicles}} véhicules au total",
+      "noBuckets": "Aucune image datée pour cette sélection.",
+      "withoutSweep_one": "{{count}} site manque au seuil {{value}} : compté avant l’évaluation des seuils, recomptez-le.",
+      "withoutSweep_other": "{{count}} sites manquent au seuil {{value}} : comptés avant l’évaluation des seuils, recomptez-les.",
+      "hint": "Chaque point compare les sites photographiés pendant la période à leur propre stock habituel (médiane de toutes leurs images). Les petits points représentent moins de trois sites.",
+      "countFirst": "Compter le stock dans le temps",
+      "countMore": "Compter d’autres sites"
     }
   },
   "map": {
@@ -1621,7 +1645,18 @@
       "buildingsLayerNeedsSelection": "Sélectionnez un site pour voir ses bâtiments",
       "overlayGroupAnalysis": "Analyse",
       "overlayGroupRisk": "Risque et portefeuille",
-      "overlayGroupOfficial": "Cartes officielles"
+      "overlayGroupOfficial": "Cartes officielles",
+      "thresholdPreview": {
+        "button": "Vérifier le seuil sur cette image",
+        "running": "Comptage à tous les seuils…",
+        "hint": "Compte cette image une fois à tous les seuils. Le curseur affiche et masque les véhicules ; le comptage enregistré reste inchangé.",
+        "count_one": "{{vehicles}} véhicule sur cette image",
+        "count_other": "{{vehicles}} véhicules sur cette image",
+        "standard": "par défaut {{value}} : {{vehicles}}",
+        "applies": "Le seuil s’applique aussi à l’évolution du stock dans l’historique des images et au tableau de bord. Vue seulement : le comptage enregistré et le risque gardent le seuil par défaut.",
+        "end": "Terminer l’aperçu",
+        "failed": "L’aperçu du seuil a échoué"
+      }
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",

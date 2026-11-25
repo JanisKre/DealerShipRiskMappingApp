@@ -595,6 +595,34 @@ export const VehicleTimelineSchema = z.object({
 });
 export type VehicleTimeline = z.infer<typeof VehicleTimelineSchema>;
 
+/**
+ * A detected vehicle of a threshold sweep: the box, plus the sweep
+ * thresholds it is counted at (after boundary filter and roof mask), as a
+ * bitset over `VehicleSweep.thresholds`, 32 thresholds per word.
+ */
+export const VehicleSweepBoxSchema = DetectionBoxSchema.extend({
+  kept: z.array(z.number().int().min(0).max(0xffffffff)).max(8),
+});
+export type VehicleSweepBox = z.infer<typeof VehicleSweepBoxSchema>;
+
+/**
+ * One image counted at every sweep threshold, for the map's threshold
+ * preview. A view: it is not stored with the site.
+ */
+export const VehicleSweepSchema = z.object({
+  /** Base thresholds, ascending. */
+  thresholds: z.array(z.number().min(0).max(1)).min(1).max(256),
+  /** The analysis's own threshold; one of `thresholds`. */
+  threshold: z.number().min(0).max(1),
+  /** Every box counted at one threshold at least. */
+  boxes: z.array(VehicleSweepBoxSchema),
+  /** The count at each threshold, in the order of `thresholds`. */
+  counts: z.array(z.number().int().nonnegative()),
+  /** The image counted on. */
+  imagery: ImagerySelectionSchema.optional(),
+});
+export type VehicleSweep = z.infer<typeof VehicleSweepSchema>;
+
 export const DetectionResultSchema = z.object({
   vehicleCount: z.number().int().nonnegative(),
   /** Optional human-reviewed count used for underwriting calculations. */

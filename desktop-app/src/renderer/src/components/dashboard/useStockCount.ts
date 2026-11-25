@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { stockCountCandidates } from "./stockCount";
+
+/**
+ * One run at a time for the whole window: the dashboard menu and the stock
+ * trend tile both start it, and two runs would count the same sites twice.
+ */
+const useStockCountRun = create<{ running: boolean; stop: boolean }>(() => ({
+  running: false,
+  stop: false,
+}));
 
 /**
  * Counts the stock over time (archived images) for the locations with the
@@ -18,9 +28,18 @@ export function useStockCount(): {
 } {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [running, setRunning] = useState(false);
+  const running = useStockCountRun((s) => s.running);
+  const setRunning = (value: boolean): void =>
+    useStockCountRun.setState({ running: value });
   const [available, setAvailable] = useState<boolean | null>(null);
-  const stopRef = useRef(false);
+  const stopRef = {
+    get current(): boolean {
+      return useStockCountRun.getState().stop;
+    },
+    set current(value: boolean) {
+      useStockCountRun.setState({ stop: value });
+    },
+  };
   // Known up front, so the button can be disabled with its reason instead
   // of looking available and only answering with a toast (UW-26).
   useEffect(() => {
@@ -53,7 +72,6 @@ export function useStockCount(): {
       return;
     }
     stopRef.current = false;
-    setRunning(true);
     const toastId = notify.progress(
       t("dashboard.stockCount.progress", { done: 0, total: ids.length }),
       {
@@ -97,7 +115,10 @@ export function useStockCount(): {
     running,
     available,
     start: () => {
-      if (!running) void run();
+      // Taken before the first await, so a second click cannot start too.
+      if (useStockCountRun.getState().running) return;
+      setRunning(true);
+      void run().finally(() => setRunning(false));
     },
   };
 }

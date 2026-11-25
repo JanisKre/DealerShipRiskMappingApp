@@ -840,7 +840,8 @@
       "table": "Location table",
       "zones": "Hail zone distribution",
       "topLocations": "Top locations by hail EAL",
-      "changes": "Changes since analysis"
+      "changes": "Changes since analysis",
+      "stockTrend": "Stock over time"
     },
     "detailDialog": {
       "imageryCountedOn": "Vehicles counted on",
@@ -1339,6 +1340,11 @@
         "what": "What changed at the locations since they were last analysed: newer aerial imagery, radar hail nearby, open review points.",
         "how": "On request the app checks the available aerial imagery per location (only sources of 0.25 m or sharper, captured after the image the vehicles were counted on) and the local archive of DWD radar hail cells (cells within 1 km after the analysis date).",
         "limits": "The radar archive only holds days on which the app ran. A newer image changes the count only after a new analysis. Fully usable without AI; the AI summary is optional."
+      },
+      "stockTrend": {
+        "what": "How full the portfolio's lots were in each year, measured against each location's usual stock. Based on the vehicle counts on archived aerial images (\"Stock over time\").",
+        "how": "Per location, the count in a period is divided by the median of all its images (100 % = usual). For each period the line shows the median or mean of these values over the locations with an image in it. The threshold slider recounts all locations at that threshold, without a new detector run.",
+        "limits": "Locations are imaged in different years; a period only shows the locations with an image in it, often few. Images are usually years apart and often in different seasons. A value below 100 % can also reflect image quality, shadows or a rebuilt site. View only: exposure and hail EAL keep using the current count."
       }
     },
     "table": {
@@ -1395,6 +1401,24 @@
       "boundaries_one": "{{count}} boundary unchecked",
       "boundaries_other": "{{count}} boundaries unchecked",
       "marked": "the report marks these points as provisional."
+    },
+    "stockTrend": {
+      "title": "Stock over time",
+      "empty": "No location has been counted across image dates yet.",
+      "description_one": "{{count}} of {{total}} locations counted across image dates. 100 % = the usual stock of each location.",
+      "description_other": "{{count}} of {{total}} locations counted across image dates. 100 % = the usual stock of each location.",
+      "chartLabel": "Portfolio stock per period relative to the locations' usual stock",
+      "typical": "usual",
+      "tooltipIndex": "{{statistic}}: {{value}} of the usual stock",
+      "tooltipSites_one": "{{count}} location · images: {{images}} · range {{min}}–{{max}}",
+      "tooltipSites_other": "{{count}} locations · images: {{images}} · range {{min}}–{{max}}",
+      "tooltipVehicles": "{{vehicles}} vehicles in total",
+      "noBuckets": "No dated images for this selection.",
+      "withoutSweep_one": "{{count}} location is missing at threshold {{value}}: counted before thresholds were evaluated, count it again.",
+      "withoutSweep_other": "{{count}} locations are missing at threshold {{value}}: counted before thresholds were evaluated, count them again.",
+      "hint": "Each point compares the locations imaged in that period with their own usual stock (median of all their images). Small points stand for fewer than three locations.",
+      "countFirst": "Count stock over time",
+      "countMore": "Count more locations"
     }
   },
   "map": {
@@ -1621,7 +1645,18 @@
       "buildingsLayerNeedsSelection": "Select a location to see its buildings",
       "overlayGroupAnalysis": "Analysis",
       "overlayGroupRisk": "Risk & portfolio",
-      "overlayGroupOfficial": "Official maps"
+      "overlayGroupOfficial": "Official maps",
+      "thresholdPreview": {
+        "button": "Check the threshold on this image",
+        "running": "Counting at every threshold…",
+        "hint": "Counts this image once at every threshold. The slider shows and hides the vehicles; the stored count stays as it is.",
+        "count_one": "{{vehicles}} vehicle on this image",
+        "count_other": "{{vehicles}} vehicles on this image",
+        "standard": "default {{value}}: {{vehicles}}",
+        "applies": "The threshold also applies to the stock trend in the image history and on the dashboard. View only: the stored count and the risk keep the default.",
+        "end": "End preview",
+        "failed": "The threshold preview failed"
+      }
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",

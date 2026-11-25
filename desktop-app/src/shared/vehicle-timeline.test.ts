@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { DetectionResult, VehicleTimelineCount } from "./types";
+import type {
+  DetectionResult,
+  VehicleTimeline,
+  VehicleTimelineCount,
+} from "./types";
 import {
   attachVehicleTimeline,
   bucketVehicleCounts,
   describeVehicleTimeline,
   hasThresholdSweep,
+  keptAtIndex,
+  portfolioStockTrend,
   summarizeVehicleTimeline,
+  sweepIndex,
   sweepThresholds,
   timelineAtThreshold,
 } from "./vehicle-timeline";
@@ -219,5 +226,120 @@ describe("bucketVehicleCounts", () => {
 
   it("has no bucket without a dated image", () => {
     expect(bucketVehicleCounts([count(5, null)], 1, "median")).toEqual([]);
+  });
+});
+
+describe("sweepIndex and keptAtIndex", () => {
+  it("finds the nearest swept threshold, the lower one on a tie", () => {
+    const thresholds = [0.1, 0.2, 0.225, 0.3];
+    expect(sweepIndex(thresholds, 0.21)).toBe(1);
+    expect(sweepIndex(thresholds, 0.22)).toBe(2);
+    expect(sweepIndex(thresholds, 0.15)).toBe(0);
+    expect(sweepIndex(thresholds, 0.05)).toBe(0);
+    expect(sweepIndex(thresholds, 0.9)).toBe(3);
+  });
+
+  it("reads one bit of a bitset, also past the first word", () => {
+    expect(keptAtIndex([0b101], 0)).toBe(true);
+    expect(keptAtIndex([0b101], 1)).toBe(false);
+    expect(keptAtIndex([0, 0b10], 33)).toBe(true);
+    expect(keptAtIndex([0xffffffff], 31)).toBe(true);
+    // A shorter bitset holds nothing beyond its words.
+    expect(keptAtIndex([0xffffffff], 40)).toBe(false);
+  });
+});
+
+describe("portfolioStockTrend", () => {
+  /** A site's counts per capture date, at thresholds [0.2, 0.3] if swept. */
+  function site(
+    counts: Array<[string, number] | [string, number, number[]]>,
+  ): VehicleTimeline {
+    const swept = counts.every((c) => c.length === 3);
+    const timeline = summarizeVehicleTimeline(
+      counts.map(([at, n, perThreshold]) => ({
+        ...count(n, at),
+        ...(perThreshold ? { thresholdCounts: perThreshold } : {}),
+      })),
+      AT,
+    )!;
+    return swept
+      ? { ...timeline, thresholds: [0.2, 0.3], threshold: 0.2 }
+      : { ...timeline, threshold: 0.2 };
+  }
+
+  // Site A: usual stock 100; site B: usual stock 10. A sum per year would
+  // be A's size; the index shows both lots were fuller in 2020.
+  const a = site([
+    ["2016-05-01", 100, [100, 90]],
+    ["2018-05-01", 100, [100, 80]],
+    ["2020-05-01", 120, [120, 60]],
+  ]);
+  const b = site([
+    ["2018-07-01", 10, [10, 10]],
+    ["2020-07-01", 15, [15, 15]],
+    ["2021-07-01", 5, [5, 5]],
+  ]);
+
+  it("compares each site with its own usual stock, per year", () => {
+    const trend = portfolioStockTrend([a, b], null, 1, "median");
+    expect(trend).toMatchObject({ sites: 2, withoutSweep: 0, withoutStock: 0 });
+    expect(
+      trend.buckets.map((bucket) => [
+        bucket.fromYear,
+        bucket.sites,
+        Math.round(bucket.index * 100),
+        bucket.vehicles,
+      ]),
+    ).toEqual([
+      [2016, 1, 100, 100],
+      [2018, 2, 100, 110],
+      // A at 120 % and B at 150 % of their usual stock: median 135 %.
+      [2020, 2, 135, 135],
+      [2021, 1, 50, 5],
+    ]);
+    expect(trend.buckets[2]).toMatchObject({ minIndex: 1.2, maxIndex: 1.5 });
+  });
+
+  it("lines the sites' buckets up from the oldest image of all", () => {
+    // From 2016 in steps of two years: 2016–17, 2018–19, 2020–21.
+    const trend = portfolioStockTrend([a, b], null, 2, "mean");
+    expect(
+      trend.buckets.map((bucket) => [
+        bucket.fromYear,
+        bucket.toYear,
+        bucket.sites,
+        bucket.images,
+      ]),
+    ).toEqual([
+      [2016, 2017, 1, 1],
+      [2018, 2019, 2, 2],
+      [2020, 2021, 2, 3],
+    ]);
+    // A 120 %, B (15 + 5) / 2 = 10 against 10: 100 %; mean 110 %.
+    expect(trend.buckets[2].index).toBeCloseTo(1.1, 10);
+  });
+
+  it("recounts every site at the threshold, against its usual stock there", () => {
+    const trend = portfolioStockTrend([a, b], 0.3, 1, "median");
+    // A at 0.3: 90, 80, 60, median 80; 2020 is 75 % of that.
+    const of2020 = trend.buckets.find((bucket) => bucket.fromYear === 2020)!;
+    expect(of2020.minIndex).toBeCloseTo(0.75, 10);
+  });
+
+  it("leaves out what cannot be recounted or has no stock", () => {
+    const old = site([
+      ["2019-01-01", 30],
+      ["2020-01-01", 40],
+    ]);
+    const empty = site([
+      ["2019-01-01", 0, [0, 0]],
+      ["2020-01-01", 0, [0, 0]],
+    ]);
+    // At its own threshold a site counted before the sweep still counts.
+    expect(portfolioStockTrend([old], 0.2, 1, "median").sites).toBe(1);
+    expect(
+      portfolioStockTrend([old, empty, a], 0.3, 1, "median"),
+    ).toMatchObject({ sites: 1, withoutSweep: 1, withoutStock: 1 });
+    expect(portfolioStockTrend([], null, 1, "median").buckets).toEqual([]);
   });
 });

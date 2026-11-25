@@ -369,7 +369,35 @@ threshold.
   without the detector. It is a view: nothing is saved, and the risk model
   keeps the counts at the analysis's own threshold. One threshold applies
   to all images of the series, so the chart shows the lot and not a
-  setting that differs per image.
+  setting that differs per image. The slider is the session's stock view
+  threshold (`stockViewThreshold` in the map store, not persisted): the
+  map's threshold preview, every site's chart and the dashboard's stock
+  trend show the same value, so a threshold checked on one image applies
+  to all of them.
+- **Threshold preview on the map**: under the image version in the layer
+  panel, "Check the threshold on this image" counts the image the map shows
+  (a pinned archived version, the counted image or the automatic choice) at
+  every threshold in one detector run (`sweepVehiclesOnImage` in
+  `analyze.service.ts`, IPC `detect:vehiclesSweep`). Capture, roof mask and
+  boundary are those of "Count vehicles on this image", so at the standard
+  threshold the preview counts what that recount would store
+  (`threshold-preview.test.ts`). Every box comes with the set of thresholds
+  it is counted at; the slider then shows and hides the selected site's
+  vehicles without another run, in place of its stored ones. The preview is
+  not stored and is dropped when the image or the boundary changes. A
+  counted state orthophoto other than the automatic choice cannot be asked
+  for by version, so it gets no preview.
+- **Portfolio stock over time** (dashboard tile "Stock over time",
+  `portfolioStockTrend`): sites are imaged in different years, so a sum of
+  counts per year would mostly show which sites were imaged that year.
+  Each site's median or mean count in a period is divided by the site's
+  own median over all its images, and the period takes the median or mean
+  of these indices over the sites imaged in it (100 % = as usual at those
+  sites). Periods are calendar years or two years from the oldest image of
+  all sites. At a threshold off the standard each site is recounted there;
+  a site counted before thresholds were swept is then left out and the
+  tile says how many. Points of fewer than three sites are drawn small. The
+  tile also starts the count of the 20 sites with the highest EAL.
 - **Result**: `DetectionResult.timeline` holds every count with its capture
   date, resolution and Wayback version, plus median, minimum and maximum,
   all at the analysis's own threshold (`threshold`). `thresholds` lists the
@@ -390,7 +418,9 @@ holds a single image and a yearly median or mean is that one count (the
 tooltip says how many images a bucket holds). Two listed images can be the
 same picture: at one test site the images dated 2017-03-25 and 2017-05-27
 gave identical counts at all 71 thresholds. Both are counted and drawn,
-which weights that picture twice in a median or mean. A range shows stock
+which weights that picture twice in a median or mean. In the portfolio
+trend a period often holds few sites, and a value below 100 % can also
+come from image quality, shadows or a rebuilt site. A range shows stock
 variability, but also differences in boundary fit, shadows, image quality
 and possible site changes (new buildings, re-paved lots). The current
 boundary is

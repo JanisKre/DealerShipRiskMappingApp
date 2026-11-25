@@ -8,13 +8,16 @@ import {
   attachImageryProvenance,
   detectVehicles,
   detectVehiclesInContext,
+  detectVehiclesSweepInContext,
   filterDetectionToBoundary,
   isModelAvailable,
 } from "./detection.service";
 import {
+  applyRoofMask,
   maskRoofDetections,
   OFFICIAL_BUILDINGS_WAIT_MS,
   prefetchRoofFootprints,
+  roofFootprintsAt,
 } from "./detection/roof-mask.service";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { boundaryNeedsReview } from "@shared/boundary-review";
@@ -37,6 +40,7 @@ import {
   WIDE_CONTEXT_CAPTURE_RADIUS_M,
 } from "./tiles.service";
 import {
+  onLotPerThreshold,
   timelineRadiusM,
   waybackContextCapture,
 } from "./vehicle-timeline.service";
@@ -45,8 +49,10 @@ import type { WaybackImage } from "@shared/imagery-wayback";
 import type {
   BoundaryResult,
   BoundaryReviewFlag,
+  DetectionBox,
   DetectionResult,
   RiskParameters,
+  VehicleSweep,
 } from "@shared/types";
 import type { LonLat } from "./boundary-geometry";
 import { resolveNatCat } from "./natcat.service";
@@ -564,4 +570,68 @@ export async function recountVehicles(
       )))
     : masked;
   return attachImageryProvenance(counted, image.imagery);
+}
+
+/**
+ * The vehicles of an image at every sweep threshold, for the map's
+ * threshold preview: the image and the steps of `recountVehicles` (the same
+ * capture, roof mask, then the boundary), from one detector run. At the
+ * analysis's own threshold the count equals what `recountVehicles` stores
+ * for that image. Nothing is stored; the renderer draws the boxes kept at
+ * the threshold its slider shows.
+ */
+export async function sweepVehiclesOnImage(
+  lat: number,
+  lon: number,
+  boundary?: BoundaryResult,
+  parameters?: RiskParameters,
+  wayback?: WaybackImage,
+): Promise<VehicleSweep> {
+  if (!isModelAvailable()) {
+    throw new Error(
+      "A vehicle detection model is required to compare thresholds.",
+    );
+  }
+  const osmDeadline =
+    Date.now() + (hasCustomOverpass() ? OSM_WAIT_OWN_SERVER_MS : OSM_WAIT_MS);
+  prefetchRoofFootprints(lat, lon);
+  const radiusM = timelineRadiusM(lat, lon, boundary);
+  const image = wayback
+    ? await waybackContextCapture(wayback, lat, lon, radiusM)
+    : await aerialImageForContext(lat, lon, undefined, radiusM);
+  const sweep = await detectVehiclesSweepInContext(image, parameters);
+  const footprints = await roofFootprintsAt(
+    lat,
+    lon,
+    osmDeadline,
+    Date.now() + OFFICIAL_BUILDINGS_WAIT_MS,
+  );
+  const perThreshold = await onLotPerThreshold(
+    sweep.detections,
+    async (raw) => {
+      const masked = applyRoofMask(raw, footprints);
+      if (!boundary) return masked;
+      const clipped = filterDetectionToBoundary(masked, boundary);
+      if (!clipped) throw new Error("The detection has no vehicle positions.");
+      return clipped;
+    },
+  );
+  // Box objects are shared between the thresholds' detections, so a box is
+  // one entry with the bit of every threshold it is counted at.
+  const kept = new Map<DetectionBox, number[]>();
+  const words = Math.ceil(sweep.thresholds.length / 32);
+  perThreshold.forEach((detection, index) => {
+    for (const box of detection.boxes ?? []) {
+      const mask = kept.get(box) ?? new Array<number>(words).fill(0);
+      mask[index >> 5] = (mask[index >> 5] | (1 << (index & 31))) >>> 0;
+      kept.set(box, mask);
+    }
+  });
+  return {
+    thresholds: sweep.thresholds,
+    threshold: sweep.standard,
+    boxes: [...kept].map(([box, mask]) => ({ ...box, kept: mask })),
+    counts: perThreshold.map((d) => d.vehicleCount),
+    ...(image.imagery ? { imagery: image.imagery } : {}),
+  };
 }

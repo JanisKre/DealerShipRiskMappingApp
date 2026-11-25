@@ -145,7 +145,9 @@ export function ImageryHistorySection({
   const storedTimeline = d.detection?.timeline;
   // The threshold the counts are shown at; null is the analysis's own. A
   // view on the stored counts per threshold: nothing is saved or rescored.
-  const [viewThreshold, setViewThreshold] = useState<number | null>(null);
+  // Shared with the map's threshold preview and the dashboard.
+  const viewThreshold = useMapStore((s) => s.stockViewThreshold);
+  const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
   const vehicleTimeline = useMemo(
     () =>
       storedTimeline && viewThreshold != null

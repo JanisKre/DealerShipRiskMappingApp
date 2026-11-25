@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CartesianGrid,
@@ -8,23 +8,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { RotateCcw } from "lucide-react";
 import type { VehicleTimeline } from "@shared/types";
 import {
   bucketVehicleCounts,
   hasThresholdSweep,
   type StockStatistic,
 } from "@shared/vehicle-timeline";
-import { Button } from "@renderer/components/ui/button";
 import { ChartContainer } from "@renderer/components/ui/chart";
-import { Label } from "@renderer/components/ui/label";
-import { Slider } from "@renderer/components/ui/slider";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@renderer/components/ui/toggle-group";
 import { num } from "@renderer/lib/format";
 import { formatImageryDate } from "@renderer/lib/imageryFormat";
+import { Choice, formatThreshold, ThresholdSlider } from "./StockControls";
 
 /** Calendar years per bucket; 0 draws every image on its own. */
 const RASTERS = [0, 1, 2] as const;
@@ -45,42 +38,6 @@ interface TrendRow {
   images?: number;
   min?: number;
   max?: number;
-}
-
-function Choice<T extends string>({
-  value,
-  options,
-  label,
-  ariaLabel,
-  onChange,
-}: Readonly<{
-  value: T;
-  options: readonly T[];
-  label: (option: T) => string;
-  ariaLabel: string;
-  onChange: (option: T) => void;
-}>): React.JSX.Element {
-  return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      value={value}
-      aria-label={ariaLabel}
-      // Radix sends "" when the active option is clicked again: keep it.
-      onValueChange={(next) => next && onChange(next as T)}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option}
-          value={option}
-          className="h-7 flex-auto px-2 text-xs"
-        >
-          {label(option)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
 }
 
 /**
@@ -106,7 +63,6 @@ export function StockTrendChart({
   onThresholdChange: (threshold: number | null) => void;
 }>): React.JSX.Element | null {
   const { t, i18n } = useTranslation();
-  const sliderId = useId();
   const [raster, setRaster] = useState<Raster>(1);
   const [statistic, setStatistic] = useState<StockStatistic>("median");
   const sweepable = hasThresholdSweep(stored);
@@ -164,49 +120,21 @@ export function StockTrendChart({
     raster === 0
       ? t("dashboard.detailDialog.imageryHistory.trend.legendCourse")
       : `${statisticLabel(statistic)} · ${rasterLabel(raster)}`;
-  // Two decimals as on the slider; a third for a standard off its grid.
   const threshold = (value: number | undefined): string =>
-    value == null
-      ? "–"
-      : new Intl.NumberFormat(i18n.language, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 3,
-        }).format(value);
+    formatThreshold(value, i18n.language);
   const offStandard =
     sweepable && view.threshold != null && view.threshold !== stored.threshold;
 
   return (
     <div className="space-y-2 rounded-md border bg-background/60 p-2.5">
       {sweepable && (
-        <div className="space-y-1">
-          <div className="flex h-6 items-center justify-between gap-2">
-            <Label htmlFor={sliderId} className="text-xs">
-              {t("dashboard.detailDialog.imageryHistory.trend.threshold")}{" "}
-              <span className="tabular-nums">{threshold(view.threshold)}</span>
-            </Label>
-            {offStandard && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 gap-1 px-1.5 text-[11px]"
-                onClick={() => onThresholdChange(null)}
-              >
-                <RotateCcw className="size-3" />
-                {t("dashboard.detailDialog.imageryHistory.trend.reset", {
-                  value: threshold(stored.threshold),
-                })}
-              </Button>
-            )}
-          </div>
-          <Slider
-            id={sliderId}
-            min={thresholds[0]}
-            max={thresholds[thresholds.length - 1]}
-            step={0.01}
-            value={view.threshold}
-            onValueChange={onThresholdChange}
-          />
-        </div>
+        <ThresholdSlider
+          value={view.threshold ?? stored.threshold!}
+          standard={stored.threshold ?? null}
+          min={thresholds[0]}
+          max={thresholds[thresholds.length - 1]}
+          onChange={onThresholdChange}
+        />
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Choice

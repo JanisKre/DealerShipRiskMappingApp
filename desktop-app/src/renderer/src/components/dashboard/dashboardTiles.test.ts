@@ -40,6 +40,7 @@ describe("tile layout storage", () => {
       "insights",
       "changes",
       "asIf",
+      "stockTrend",
     ]);
   });
 
@@ -81,6 +82,14 @@ describe("parseDashboardCommand", () => {
     expect(parseDashboardCommand("Zeige die Hagelzonen-Verteilung")).toEqual({
       action: "show",
       ids: ["zones"],
+    });
+    expect(parseDashboardCommand("Zeige den Bestand über die Zeit")).toEqual({
+      action: "show",
+      ids: ["stockTrend"],
+    });
+    expect(parseDashboardCommand("Hide the stock over time")).toEqual({
+      action: "hide",
+      ids: ["stockTrend"],
     });
   });
 

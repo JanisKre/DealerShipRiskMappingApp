@@ -6,6 +6,7 @@ import {
 } from "@shared/constants";
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import type { VehicleModelManifest } from "@shared/model-manifest";
+import { keptAtIndex } from "@shared/vehicle-timeline";
 import type { VehicleClass } from "@shared/types";
 
 /**
@@ -457,7 +458,7 @@ export function thresholdMask(
 
 /** Whether the candidate is counted at threshold `index` of the sweep. */
 export function keptAt(candidate: SweepCandidate, index: number): boolean {
-  return ((candidate.kept[index >> 5] >>> (index & 31)) & 1) === 1;
+  return keptAtIndex(candidate.kept, index);
 }
 
 /**

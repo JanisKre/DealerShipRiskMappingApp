@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PinnedWayback } from "@shared/imagery-wayback";
+import type { BoundaryResult, VehicleSweep } from "@shared/types";
 import type { RiskLevel } from "@renderer/lib/riskColor";
 import {
   DEFAULT_DETECTION_DISPLAY,
@@ -60,6 +61,16 @@ export interface MapView {
   zoom: number;
 }
 
+/** An image of a site counted at every threshold (`detect:vehiclesSweep`). */
+export interface ThresholdPreview {
+  siteId: string;
+  /** Which image it was counted on (`thresholdPreviewKey`). */
+  imageKey: string;
+  /** The boundary it was clipped to; another one makes it stale. */
+  boundary: BoundaryResult | undefined;
+  sweep: VehicleSweep;
+}
+
 interface MapState {
   layers: MapLayers;
   basemap: Basemap;
@@ -85,6 +96,20 @@ interface MapState {
   useCountedImage: boolean;
   /** How detected vehicles are drawn (settings page, persisted). */
   detectionDisplay: DetectionDisplay;
+  /**
+   * Detection threshold the stock is viewed at (`null`: each count's own).
+   * One value for the map's threshold preview, the image history chart of
+   * every site and the dashboard's stock trend, so a threshold checked on
+   * one image applies to all. A view: stored counts and risk keep their
+   * threshold. Not persisted.
+   */
+  stockViewThreshold: number | null;
+  /**
+   * The selected site's image counted at every threshold, while the map
+   * previews thresholds on it. Belongs to one image and boundary; the map
+   * ignores it once either changes. Not persisted.
+   */
+  thresholdPreview: ThresholdPreview | null;
   editing: boolean;
   detectionEditing: boolean;
   filter: MapFilter;
@@ -111,6 +136,8 @@ interface MapState {
   /** Back to the automatic image when `siteId` is not the pin's site. */
   releasePinForSite: (siteId: string) => void;
   setUseCountedImage: (v: boolean) => void;
+  setStockViewThreshold: (v: number | null) => void;
+  setThresholdPreview: (v: ThresholdPreview | null) => void;
   setDetectionDisplay: (v: Partial<DetectionDisplay>) => void;
   setEditing: (v: boolean) => void;
   setDetectionEditing: (v: boolean) => void;
@@ -206,6 +233,8 @@ export const useMapStore = create<MapState>()(
       pinnedForSite: null,
       useCountedImage: true,
       detectionDisplay: DEFAULT_DETECTION_DISPLAY,
+      stockViewThreshold: null,
+      thresholdPreview: null,
       editing: false,
       detectionEditing: false,
       filter: DEFAULT_FILTER,
@@ -236,6 +265,9 @@ export const useMapStore = create<MapState>()(
             : {},
         ),
       setUseCountedImage: (useCountedImage) => set({ useCountedImage }),
+      setStockViewThreshold: (stockViewThreshold) =>
+        set({ stockViewThreshold }),
+      setThresholdPreview: (thresholdPreview) => set({ thresholdPreview }),
       setDetectionDisplay: (partial) =>
         set((s) => ({
           detectionDisplay: { ...s.detectionDisplay, ...partial },

@@ -96,6 +96,22 @@ const api = {
       parameters,
     } satisfies IpcRequest["detect:vehiclesTimeline"]),
 
+  /** One image at every detection threshold, for the map's preview. */
+  sweepVehiclesOnImage: (
+    lat: number,
+    lon: number,
+    boundary?: IpcRequest["detect:vehiclesSweep"]["boundary"],
+    parameters?: IpcRequest["detect:vehiclesSweep"]["parameters"],
+    wayback?: IpcRequest["detect:vehiclesSweep"]["wayback"],
+  ): Promise<IpcResponse["detect:vehiclesSweep"]> =>
+    ipcRenderer.invoke(IPC.detectVehiclesSweep, {
+      lat,
+      lon,
+      boundary,
+      parameters,
+      wayback,
+    } satisfies IpcRequest["detect:vehiclesSweep"]),
+
   parcelsAround: (
     lat: number,
     lon: number,

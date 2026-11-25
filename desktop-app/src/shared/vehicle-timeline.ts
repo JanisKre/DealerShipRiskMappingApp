@@ -80,6 +80,28 @@ function medianOf(values: number[]): number {
     : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+/** Index of the swept threshold nearest to `threshold` (the lower on a tie). */
+export function sweepIndex(
+  thresholds: readonly number[],
+  threshold: number,
+): number {
+  let index = 0;
+  for (let i = 1; i < thresholds.length; i++) {
+    if (
+      Math.abs(thresholds[i] - threshold) <
+      Math.abs(thresholds[index] - threshold)
+    ) {
+      index = i;
+    }
+  }
+  return index;
+}
+
+/** Whether a sweep bitset (`VehicleSweepBox.kept`) holds threshold `index`. */
+export function keptAtIndex(kept: readonly number[], index: number): boolean {
+  return (((kept[index >> 5] ?? 0) >>> (index & 31)) & 1) === 1;
+}
+
 /**
  * Whether the timeline can be recounted at other thresholds: counted at
  * more than one, with a count per threshold on every image.
@@ -104,15 +126,7 @@ export function timelineAtThreshold(
 ): VehicleTimeline {
   if (!hasThresholdSweep(timeline)) return timeline;
   const thresholds = timeline.thresholds!;
-  let index = 0;
-  for (let i = 1; i < thresholds.length; i++) {
-    if (
-      Math.abs(thresholds[i] - threshold) <
-      Math.abs(thresholds[index] - threshold)
-    ) {
-      index = i;
-    }
-  }
+  const index = sweepIndex(thresholds, threshold);
   if (thresholds[index] === timeline.threshold) return timeline;
   return {
     ...timeline,
@@ -160,6 +174,8 @@ export function bucketVehicleCounts(
   counts: VehicleTimelineCount[],
   spanYears: number,
   statistic: StockStatistic,
+  /** First year of the first bucket; default: the year of the oldest image. */
+  originYear?: number,
 ): StockBucket[] {
   const dated = counts
     .map((c) => ({
@@ -170,7 +186,7 @@ export function bucketVehicleCounts(
     .map((c) => ({ ...c, year: new Date(c.at).getUTCFullYear() }));
   if (dated.length === 0) return [];
   const span = Math.max(1, Math.round(spanYears));
-  const firstYear = Math.min(...dated.map((c) => c.year));
+  const firstYear = originYear ?? Math.min(...dated.map((c) => c.year));
   const byBucket = new Map<number, typeof dated>();
   for (const image of dated) {
     const start =
@@ -299,4 +315,134 @@ export function attachVehicleTimeline(
         }
       : undefined,
   };
+}
+
+/** One time bucket of the portfolio's stock, relative to each site's own. */
+export interface PortfolioStockBucket {
+  fromYear: number;
+  toYear: number;
+  /** Mean capture time of the bucket's images (epoch ms). */
+  at: number;
+  /**
+   * Median or mean over the sites of their stock in the bucket relative to
+   * their own typical stock (1 = as usual at those sites).
+   */
+  index: number;
+  /** Lowest and highest site index in the bucket. */
+  minIndex: number;
+  maxIndex: number;
+  /** Sites with an image in the bucket, and their images. */
+  sites: number;
+  images: number;
+  /** Sum over those sites of their median or mean count in the bucket. */
+  vehicles: number;
+}
+
+export interface PortfolioStockTrend {
+  buckets: PortfolioStockBucket[];
+  /** Sites in the trend. */
+  sites: number;
+  /**
+   * Sites with a timeline left out because it cannot be recounted at the
+   * threshold asked for (counted before thresholds were swept).
+   */
+  withoutSweep: number;
+  /** Sites left out because their typical count is 0 (no index). */
+  withoutStock: number;
+}
+
+/**
+ * The stock of a portfolio over time, from the sites' counts on archived
+ * images. Sites are counted in different years, so a sum per year would
+ * mostly show which sites were imaged that year. Instead each site's count
+ * in a bucket is divided by the site's own median over all its images (its
+ * typical stock), and the bucket takes the median or mean of these indices
+ * over the sites imaged in it. 1 means "as usual at those sites".
+ *
+ * With a threshold, each site is recounted there (`timelineAtThreshold`);
+ * a site counted before thresholds were swept is then left out, unless the
+ * threshold is the one it was counted at. Buckets start at a common year
+ * (the oldest image of all sites), so the sites' buckets line up.
+ */
+export function portfolioStockTrend(
+  timelines: readonly VehicleTimeline[],
+  threshold: number | null,
+  spanYears: number,
+  statistic: StockStatistic,
+): PortfolioStockTrend {
+  let withoutSweep = 0;
+  let withoutStock = 0;
+  const used: VehicleTimeline[] = [];
+  for (const timeline of timelines) {
+    if (threshold != null && !hasThresholdSweep(timeline)) {
+      // Counted at one threshold only: usable when that is the one asked for.
+      if (
+        timeline.threshold == null ||
+        Math.abs(timeline.threshold - threshold) > 0.005
+      ) {
+        withoutSweep++;
+        continue;
+      }
+    }
+    const view =
+      threshold == null ? timeline : timelineAtThreshold(timeline, threshold);
+    if (!(view.median > 0)) {
+      withoutStock++;
+      continue;
+    }
+    used.push(view);
+  }
+  const years = used.flatMap((t) =>
+    t.counts
+      .map((c) =>
+        c.capturedAt
+          ? new Date(Date.parse(c.capturedAt)).getUTCFullYear()
+          : NaN,
+      )
+      .filter(Number.isFinite),
+  );
+  if (years.length === 0) {
+    return { buckets: [], sites: used.length, withoutSweep, withoutStock };
+  }
+  const originYear = Math.min(...years);
+  const perBucket = new Map<
+    number,
+    { buckets: StockBucket[]; indices: number[] }
+  >();
+  for (const view of used) {
+    for (const bucket of bucketVehicleCounts(
+      view.counts,
+      spanYears,
+      statistic,
+      originYear,
+    )) {
+      const entry = perBucket.get(bucket.fromYear) ?? {
+        buckets: [],
+        indices: [],
+      };
+      entry.buckets.push(bucket);
+      entry.indices.push(bucket.value / view.median);
+      perBucket.set(bucket.fromYear, entry);
+    }
+  }
+  const meanOf = (values: number[]): number =>
+    values.reduce((sum, v) => sum + v, 0) / values.length;
+  const buckets = [...perBucket]
+    .sort(([a], [b]) => a - b)
+    .map(([fromYear, { buckets: siteBuckets, indices }]) => {
+      const images = siteBuckets.reduce((sum, b) => sum + b.images, 0);
+      return {
+        fromYear,
+        toYear: siteBuckets[0].toYear,
+        // Weighted by images, like the mean capture time of a site bucket.
+        at: siteBuckets.reduce((sum, b) => sum + b.at * b.images, 0) / images,
+        index: statistic === "median" ? medianOf(indices) : meanOf(indices),
+        minIndex: Math.min(...indices),
+        maxIndex: Math.max(...indices),
+        sites: siteBuckets.length,
+        images,
+        vehicles: siteBuckets.reduce((sum, b) => sum + b.value, 0),
+      };
+    });
+  return { buckets, sites: used.length, withoutSweep, withoutStock };
 }

@@ -9,6 +9,17 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Threshold preview on the map and stock trend of the portfolio.** In the
+  layer panel, "Check the threshold on this image" counts the image the
+  map shows at every detection threshold in one run; the slider then shows
+  and hides the selected site's vehicles at once. The slider is shared with
+  the image history chart and the new dashboard tile "Stock over time",
+  which shows per year or two how full the counted lots were against their
+  own usual stock (100 % = usual) and can start the count of the top 20
+  sites. All of it is a view: stored counts and risk keep the standard
+  threshold. See `docs/imagery-sources.md`, "Threshold preview on the map"
+  and "Portfolio stock over time".
+
 - **Settings explain themselves.** Each main settings card has an ⓘ with
   "What is it? / When to change it? / Limits" and a link to the matching
   section of the website docs in the app's language. The imagery ⓘ quotes a

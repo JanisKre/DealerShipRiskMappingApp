@@ -34,6 +34,18 @@ function footprintsOf(boxes: readonly DetectionBox[]): (Footprint | null)[] {
   return cached;
 }
 
+/**
+ * The selected site's vehicles on the image the map shows, at the threshold
+ * the preview slider is on: drawn in place of its stored ones.
+ */
+export interface DetectionPreview {
+  siteId: string;
+  /** Every box of the sweep (stable array, so footprints are cached). */
+  boxes: readonly DetectionBox[];
+  /** Whether each box is counted at the threshold shown. */
+  visible: readonly boolean[];
+}
+
 /** In-memory changes made while the map review mode is active. */
 export interface DetectionEditDraft {
   manualVehicleCount: number;
@@ -63,6 +75,7 @@ export function DetectionOverlay({
   draft,
   onDraftChange,
   isOffImage,
+  preview = null,
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   selectedId: string | null;
@@ -75,10 +88,15 @@ export function DetectionOverlay({
    * stalls and roofs (a review always draws them in full).
    */
   isOffImage?: (id: string) => boolean;
+  /** Threshold preview of the selected site; not while reviewing. */
+  preview?: DetectionPreview | null;
 }>): React.JSX.Element {
   const display = useMapStore((s) => s.detectionDisplay);
   const selected = dealerships.find((d) => d.id === selectedId);
   const activeDraft = editable && draft ? draft : null;
+  // A review edits the stored count, so it always draws that one.
+  const activePreview =
+    preview && !activeDraft && preview.siteId === selectedId ? preview : null;
   const manualPoints =
     activeDraft?.manualVehiclePoints ??
     selected?.detection?.manualVehiclePoints ??
@@ -211,17 +229,25 @@ export function DetectionOverlay({
   return (
     <>
       {drawn.flatMap((d) => {
-        const dRemoved =
-          d.id === selected?.id && activeDraft
+        const previewing = activePreview?.siteId === d.id;
+        // Hand edits belong to the stored count, not to the previewed image.
+        const dRemoved = previewing
+          ? []
+          : d.id === selected?.id && activeDraft
             ? removedPoints
             : (d.detection?.manualVehicleRemovedPoints ?? []);
-        const boxes = d.detection?.boxes ?? [];
+        const boxes = previewing
+          ? activePreview!.boxes
+          : (d.detection?.boxes ?? []);
         const footprints = display.shape === "dot" ? null : footprintsOf(boxes);
         const reviewing = d.id === selected?.id && activeDraft != null;
-        const faint = !reviewing && (isOffImage?.(d.id) ?? false);
+        // The preview is counted on the image shown: never faint.
+        const faint =
+          !reviewing && !previewing && (isOffImage?.(d.id) ?? false);
         const opacity = faint ? OFF_IMAGE_OPACITY : 1;
         return boxes.flatMap((b, i) => {
           if (b.lat == null || b.lon == null) return [];
+          if (previewing && !activePreview!.visible[i]) return [];
           const center = { lat: b.lat, lon: b.lon };
           if (dRemoved.some((removed) => samePoint(removed, center))) return [];
           const color = detectionColor(display.color, b.score);
@@ -266,6 +292,7 @@ export function DetectionOverlay({
       })}
 
       {selected &&
+        !activePreview &&
         manualPoints.map((p, i) => {
           const faint = !activeDraft && (isOffImage?.(selected.id) ?? false);
           return (

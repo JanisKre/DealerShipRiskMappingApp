@@ -142,17 +142,7 @@ export async function countVehiclesOverTime(
           : raw,
         footprints,
       );
-    // Neighbouring thresholds mostly keep the same vehicles: filter and
-    // mask once per distinct set.
-    const perThreshold: DetectionResult[] = [];
-    for (const [i, raw] of sweep.detections.entries()) {
-      const previous = i > 0 ? sweep.detections[i - 1] : undefined;
-      perThreshold.push(
-        previous && sameBoxes(previous, raw)
-          ? perThreshold[i - 1]
-          : await onLot(raw),
-      );
-    }
+    const perThreshold = await onLotPerThreshold(sweep.detections, onLot);
     const detection = perThreshold[Math.max(0, thresholds.indexOf(standard))];
     counts.push({
       candidateId: candidate.id,
@@ -174,6 +164,27 @@ export async function countVehiclesOverTime(
     ...summarizeVehicleTimeline(counts)!,
     ...(thresholds.length > 1 ? { thresholds, threshold: standard } : {}),
   };
+}
+
+/**
+ * The detections of a sweep on the lot (`onLot`: boundary filter and roof
+ * mask). Neighbouring thresholds mostly keep the same vehicles, so each
+ * distinct set is filtered and masked once.
+ */
+export async function onLotPerThreshold(
+  detections: DetectionResult[],
+  onLot: (raw: DetectionResult) => Promise<DetectionResult>,
+): Promise<DetectionResult[]> {
+  const perThreshold: DetectionResult[] = [];
+  for (const [i, raw] of detections.entries()) {
+    const previous = i > 0 ? detections[i - 1] : undefined;
+    perThreshold.push(
+      previous && sameBoxes(previous, raw)
+        ? perThreshold[i - 1]
+        : await onLot(raw),
+    );
+  }
+  return perThreshold;
 }
 
 /** Whether two detections of one sweep hold the very same boxes. */

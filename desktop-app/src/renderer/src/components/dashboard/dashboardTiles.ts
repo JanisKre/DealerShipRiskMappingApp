@@ -2,14 +2,16 @@ export type DashboardTileId =
   | "summary"
   | "clusters"
   | "asIf"
+  | "stockTrend"
   | "zones"
   | "topLocations"
   | "insights"
   | "changes"
   | "table";
 
-// The as-if history is empty until storm days are loaded, so it comes
-// after the tiles that are filled by the analysis alone.
+// The as-if history is empty until storm days are loaded, and the stock
+// trend until sites are counted across image dates, so they come after the
+// tiles that are filled by the analysis alone.
 export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
   "summary",
   "clusters",
@@ -18,6 +20,7 @@ export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
   "insights",
   "changes",
   "asIf",
+  "stockTrend",
   "table",
 ];
 
@@ -25,6 +28,7 @@ const WIDE_TILES: ReadonlySet<DashboardTileId> = new Set([
   "summary",
   "clusters",
   "asIf",
+  "stockTrend",
   "table",
 ]);
 
@@ -79,6 +83,7 @@ export const TILE_DEFINITIONS: Array<{
   { id: "insights", labelKey: "dashboard.tiles.insights" },
   { id: "changes", labelKey: "dashboard.tiles.changes" },
   { id: "asIf", labelKey: "dashboard.tiles.asIf" },
+  { id: "stockTrend", labelKey: "dashboard.tiles.stockTrend" },
   { id: "table", labelKey: "dashboard.tiles.table" },
 ];
 
@@ -195,6 +200,10 @@ const TILE_ALIASES: Array<{ id: DashboardTileId; words: string[] }> = [
       "storm day",
       "jour d'orage",
     ],
+  },
+  {
+    id: "stockTrend",
+    words: ["bestand", "stock"],
   },
   {
     id: "zones",
