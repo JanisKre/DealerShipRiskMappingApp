@@ -30,6 +30,7 @@ import {
 } from "@renderer/components/ui/toggle-group";
 import { cn } from "@renderer/lib/utils";
 import { useAppStore } from "@renderer/store/appStore";
+import { SettingInfo } from "./SettingInfo";
 
 type Mode = NonNullable<Settings["satelliteProvider"]>;
 
@@ -74,8 +75,13 @@ export function ImagerySourceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle className="flex items-center gap-1.5 text-base">
           {t("settings.satelliteSource.title")}
+          <SettingInfo
+            topic="imagery"
+            label={t("settings.satelliteSource.title")}
+            doc="imagery"
+          />
         </CardTitle>
         <CardDescription>
           {t("settings.satelliteSource.description")}

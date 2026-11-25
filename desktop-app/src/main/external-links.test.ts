@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { docsUrl } from "@shared/constants";
 import { externalUrl } from "./external-links";
 
 describe("externalUrl", () => {
+  it("opens the documentation links of the settings", () => {
+    const url = docsUrl("settings#mcp", "de");
+    expect(externalUrl(url)).toBe(url);
+  });
+
   it("passes https and mailto links", () => {
     expect(
       externalUrl("https://github.com/JanisKre/dealership_dataset#files"),

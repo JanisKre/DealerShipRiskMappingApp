@@ -455,8 +455,8 @@
       "customOption": "Source personnelle",
       "customShort": "Votre service d’imagerie, sinon automatique",
       "modeHint": {
-        "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Le comptage des véhicules demande 25 cm ou mieux ; sur des images plus grossières, il en compte trop peu. En règle générale, l’image la plus récente l’emporte ; une image plus nette ayant au plus six mois de plus passe avant.",
-        "esri": "Utilise l’image satellite d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. Là où elle n’atteint que 30–50 cm par pixel, la détection compte trop peu de véhicules.",
+        "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Les véhicules ne sont comptés que sur des images à 25 cm ou mieux, car sur des images plus grossières la détection en manque. Parmi elles, l’application prend la plus récente ; une image plus nette ayant au plus six mois de plus passe avant.",
+        "esri": "Utilise l’image d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. En Allemagne, Esri n’a que 30–50 cm par pixel pour environ la moitié des concessionnaires ; la détection y compte environ 3 à 23 % de véhicules en moins selon la résolution.",
         "wms": "Utilise votre service d’imagerie partout où il fournit une image, sinon le choix automatique. La légende et chaque comptage indiquent la source utilisée."
       },
       "sources": {
@@ -738,6 +738,47 @@
     "integrations": {
       "title": "Pour l’informatique et l’intégration",
       "hint": "Relier d’autres programmes à l’application : vos propres sources de données dans le chat et l’accès pour des outils IA comme Claude. Inutile pour le travail quotidien."
+    },
+    "info": {
+      "what": "De quoi s’agit-il ?",
+      "when": "Quand le modifier ?",
+      "limits": "Limites",
+      "more": "En savoir plus dans la documentation",
+      "llm": {
+        "what": "Un modèle de langage (large language model, LLM) est une IA qui comprend et écrit du texte, comme le modèle derrière ChatGPT. Dans l’application, il explique les résultats, rédige des notes et des messages aux concessionnaires et répond aux questions dans le chat. Le nombre de véhicules, les zones de grêle et l’EAL sont toujours calculés par l’application.",
+        "when": "Si vous souhaitez des textes et des explications de l’IA. OpenAI et Claude sont rapides, facturés à l’usage et reçoivent les données nécessaires. Un modèle local ne coûte rien et garde tout sur cet ordinateur, mais il est plus lent. En cas de doute, le service informatique ou la protection des données décide si un fournisseur cloud est autorisé.",
+        "limits": "L’IA peut se tromper. Les notes de souscription ne quittent jamais l’application. Ce que chaque fonction envoie figure dans la documentation, rubrique confidentialité ; le journal IA montre chaque requête."
+      },
+      "siteQuestions": {
+        "what": "Chaque site a des questions fixes, par exemple sur les filets anti-grêle, les carports ou la part de véhicules en plein air. Un modèle d’image peut y répondre à l’avance à partir de l’image aérienne. Au lieu d’un texte, un modèle de décision donne une probabilité pour « oui », par exemple 85 %.",
+        "when": "Si vous voulez pré-contrôler de nombreux sites. Pour quelques sites, répondre à la main suffit.",
+        "limits": "L’application n’affiche les probabilités qu’une fois vérifiées sur vos propres réponses (comparaison ci-dessous). Une réponse donnée à la main l’emporte toujours."
+      },
+      "hailSource": {
+        "what": "Le score grêle indique à quel point un site est exposé à la grêle ; avec le nombre de véhicules, l’application en déduit la perte annuelle attendue (EAL). Par défaut, le screening s’applique : votre zone de grêle selon le code postal, sinon une estimation à partir de données météo.",
+        "when": "Si vous avez un contrat avec un fournisseur comme Swiss Re ou Munich Re et souhaitez utiliser ses valeurs. Le service informatique configure la connexion.",
+        "limits": "Le screening est une approximation, pas un modèle catastrophe. L’interface gratuite d’Open-Meteo n’est autorisée que pour un usage non commercial."
+      },
+      "detectionModel": {
+        "what": "Le modèle de détection trouve les véhicules sur l’image aérienne et les compte. Il fonctionne sur cet ordinateur ; aucune image ne quitte l’appareil pour le comptage.",
+        "when": "À installer une fois, rien d’autre à faire. Sans lui, l’application estime le nombre de véhicules à partir de la surface du terrain et le signale comme estimation.",
+        "limits": "Sur 20 sites de concessionnaires annotés, le comptage s’écartait en moyenne de 5,7 véhicules (pour environ 150 véhicules par site), les 20 à moins de 10 % ; le modèle avait vu 9 de ces sites à l’entraînement. Il compte le stock à la date de prise de vue et ne voit pas les véhicules sous un toit ou des arbres."
+      },
+      "mcp": {
+        "what": "MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. Ici, vous connectez un serveur MCP, par exemple votre base de sinistres ; le chat peut alors y faire des recherches.",
+        "when": "Uniquement si votre service informatique fournit un tel serveur. Inutile pour le travail quotidien.",
+        "limits": "Le chat n’utilise que des outils en lecture seule que vous autorisez et a besoin d’un fournisseur d’IA. L’application ne vérifie pas ce que renvoie le serveur ; le chat l’indique comme source externe."
+      },
+      "agentGateway": {
+        "what": "Le sens inverse des serveurs MCP ci-dessus : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop, peuvent alors lire le portefeuille et, si vous l’autorisez, piloter l’application.",
+        "when": "Si vous voulez parler de votre portefeuille avec Claude ou votre propre agent. Tout est désactivé par défaut.",
+        "limits": "Depuis cet ordinateur uniquement et avec le jeton. Sont transmis : noms, ville, zone de grêle, nombre de véhicules et EAL ; jamais les notes, adresses, coordonnées ni limites de terrain. Le programme connecté peut envoyer ces données à son propre modèle d’IA."
+      },
+      "imagery": {
+        "what": "L’application compte les véhicules sur une image aérienne par site. « Automatique » prend l’image récente la plus nette : dans 15 Länder, l’image aérienne officielle à 10–20 cm par pixel. En Allemagne, Esri montre lui-même des images aériennes officielles pour environ la moitié des concessionnaires, le plus souvent de 2020/21, et seulement des images à 30–50 cm pour l’autre moitié (échantillon de 200 sites, novembre 2026).",
+        "when": "Presque jamais. « Esri World Imagery » pour comparer, ou brièvement si un service régional est en panne ; « Source personnelle » si vous disposez d’un service d’imagerie sous licence.",
+        "limits": "Plus l’image est grossière, moins la détection trouve de véhicules. Lors d’un test sur 20 terrains, par rapport aux images à 10 cm, l’application a compté environ 3 % de véhicules en moins à 30 cm, environ 10 % à 40 cm et environ 23 % à 50 cm. Les vraies images satellite sont en plus prises en oblique et peuvent s’écarter davantage."
+      }
     }
   },
   "model": {

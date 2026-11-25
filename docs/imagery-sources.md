@@ -101,6 +101,49 @@ tile service. The settings list the sources the app knows (Esri, the state
 orthophotos with resolution and licence, the own source) and which of them
 the chosen mode uses.
 
+## Resolution and the vehicle count (2026-11-25)
+
+Underwriters asked what "Automatic" buys over "Esri World Imagery". Two
+measurements answer it; the settings ⓘ and the website page
+`docs/imagery/` quote them.
+
+**What Esri serves in Germany.** Esri's metadata layers were queried at the
+200 public dealership coordinates in `training/data/sites.csv` at z20 and
+z19 (the two zooms detection considers). 100 sites have a z20 source:
+state orthophotos inside Esri at 0.10–0.20 m (one 0.25 m), mostly captured
+2020–2021 (64 of 100), 15 in 2026. The other 100 have only z19 sources at
+0.30–0.50 m, 51 of them at 0.50 m, mostly captured 2024–2025: satellite
+scenes (Vantor 91, Airbus 1) and coarse state imagery (Bayern 5, RP 3). The satellite-only sites are in
+BW (18), BY (19), RP (14), SH (15), MV (9), SN (12), SL (6), HB (3), HE (3)
+and NI (1). With "Esri World Imagery" about half of the sites are counted
+on 0.30–0.50 m imagery; "Automatic" uses the state orthophoto there.
+
+**What coarser imagery costs.** The 360 validation tiles (20 sites,
+0.10 m/px, 2,813 vehicles after joining seam vehicles) were shrunk to the
+target resolution (lanczos3) and brought back to 0.10 m/px with the app's
+upsampling kernel (cubic), then counted by `npm run benchmark:detection`
+(`detection-sweep.run.test.ts`, mosaic pipeline) with `dealer_vehicles`
+2026-11-19-round-02 at its default confidence 0.30. Labels unchanged.
+
+| Resolution | Vehicles counted vs. 0.10 m | Bias vs. labels | Count MAE (90 % interval) | Sites within 10 % |
+| ---------- | --------------------------- | --------------- | ------------------------- | ----------------- |
+| 0.10 m     | —                           | +3.4 %          | 7.7 (5.5–9.9)             | 90 %              |
+| 0.20 m     | +0.4 %                      | +3.8 %          | 8.4 (6.7–10.2)            | 95 %              |
+| 0.25 m     | −2.1 %                      | +1.2 %          | 7.3 (5.3–9.4)             | 85 %              |
+| 0.30 m     | −3.4 %                      | −0.1 %          | 9.1 (6.7–11.8)            | 75 %              |
+| 0.40 m     | −10.5 %                     | −7.5 %          | 13.7 (9.1–19.2)           | 60 %              |
+| 0.50 m     | −22.9 %                     | −20.3 %         | 29.6 (20.4–39.6)          | 45 %              |
+
+The tile pipeline (each 640 px tile on its own) shows the same trend from a
+lower start (bias −2.0 % at 0.10 m, −7.0 % at 0.30 m, −16.5 % at 0.40 m, −31.6 % at 0.50 m).
+
+**Limitations.** Degrading a 0.10 m orthophoto is not a satellite scene:
+real scenes are also off-nadir, compressed differently and captured on
+another day, so they likely cost more than the table shows. 20 sites, 9 of
+them seen in training. The mosaic pipeline over-counts slightly at 0.10 m
+because it skips the boundary clip and roof mask; the relative column is
+the one to quote. The Esri sample queries one point per site.
+
 ## Own source (custom WMS/XYZ)
 
 A tile service the app does not know is connected in the settings with an

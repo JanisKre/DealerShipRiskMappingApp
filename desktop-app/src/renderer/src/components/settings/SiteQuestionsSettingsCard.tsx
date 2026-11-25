@@ -49,6 +49,7 @@ import {
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
+import { SettingInfo } from "./SettingInfo";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
 
@@ -530,7 +531,14 @@ export function SiteQuestionsSettingsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("siteQuestions.settings.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-base">
+          {t("siteQuestions.settings.title")}
+          <SettingInfo
+            topic="siteQuestions"
+            label={t("siteQuestions.settings.title")}
+            doc="settings#site-questions"
+          />
+        </CardTitle>
         <CardDescription>
           {t("siteQuestions.settings.description")}
         </CardDescription>

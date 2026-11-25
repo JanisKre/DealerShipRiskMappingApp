@@ -15,6 +15,25 @@ import { validateTileTemplate } from "./tile-template";
 export const SAMPLE_DATASETS_URL =
   "https://github.com/JanisKre/dealership_dataset#files";
 
+/** The website documentation (GitHub Pages, `website/`). */
+export const DOCS_URL =
+  "https://janiskre.github.io/DealerShipRiskMappingApp/docs/";
+
+/**
+ * A documentation page in the app's language. `page` is a docs slug with
+ * an optional anchor (`settings#ai-assistant`); the website reads `?lang=`
+ * before its stored or browser language.
+ */
+export function docsUrl(page: string, lang: string): string {
+  const [slug, anchor] = page.split("#");
+  const url = new URL(slug ? `${slug}/` : "", DOCS_URL);
+  const base = lang.slice(0, 2);
+  if (base === "de" || base === "en" || base === "fr")
+    url.searchParams.set("lang", base);
+  if (anchor) url.hash = anchor;
+  return url.href;
+}
+
 // --- Vehicle exposure -------------------------------------------------------
 
 /**

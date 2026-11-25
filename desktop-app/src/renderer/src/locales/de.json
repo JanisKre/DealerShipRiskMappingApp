@@ -455,8 +455,8 @@
       "customOption": "Eigene Quelle",
       "customShort": "Eigener Bilddienst, sonst automatisch",
       "modeHint": {
-        "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Die Fahrzeugzählung braucht 25 cm oder feiner; auf gröberen Bildern zählt sie zu wenig. Grundsätzlich gewinnt das neueste Bild; ein schärferes, das höchstens ein halbes Jahr älter ist, geht vor.",
-        "esri": "Nimmt überall das Satellitenbild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. Wo es nur 30–50 cm pro Pixel hat, zählt die Fahrzeugerkennung zu wenig.",
+        "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Gezählt wird nur auf Bildern mit 25 cm oder feiner, denn auf gröberen übersieht die Erkennung Fahrzeuge. Unter ihnen nimmt die App das neueste; ein schärferes, höchstens ein halbes Jahr älteres geht vor.",
+        "esri": "Nimmt überall das Bild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. In Deutschland hat Esri an rund der Hälfte der Autohäuser nur 30–50 cm pro Pixel; dort zählt die Erkennung je nach Auflösung rund 3–23 % weniger Fahrzeuge.",
         "wms": "Nimmt den eigenen Bilddienst überall, wo er ein Bild liefert, sonst die automatische Auswahl. Welche Quelle galt, steht in der Legende und bei jeder Zählung."
       },
       "sources": {
@@ -738,6 +738,47 @@
     "integrations": {
       "title": "Für IT und Integration",
       "hint": "Andere Programme an die App anbinden: eigene Datenquellen im Chat und Zugriff für KI-Werkzeuge wie Claude. Für die tägliche Arbeit nicht nötig."
+    },
+    "info": {
+      "what": "Was ist das?",
+      "when": "Wann ändern?",
+      "limits": "Grenzen",
+      "more": "Mehr in der Doku",
+      "llm": {
+        "what": "Ein Sprachmodell (Large Language Model, LLM) ist eine KI, die Text versteht und schreibt, etwa das Modell hinter ChatGPT. In der App erklärt es Ergebnisse, schreibt Memos und Nachrichten an Händler und beantwortet Fragen im Chat. Fahrzeugzahlen, Hagelzonen und EAL rechnet immer die App.",
+        "when": "Wenn du Texte und Erklärungen von der KI möchtest. OpenAI und Claude sind schnell, kosten je Nutzung und erhalten die nötigen Daten. Ein lokales Modell kostet nichts und lässt alles auf diesem Computer, ist aber langsamer. Ob ein Cloud-Anbieter erlaubt ist, klärt im Zweifel die IT oder der Datenschutz.",
+        "limits": "Die KI kann sich irren. Notizen zum Underwriting verlassen die App nie. Was jede Funktion sendet, steht in der Doku unter Datenschutz; das KI-Protokollbuch zeigt jede einzelne Anfrage."
+      },
+      "siteQuestions": {
+        "what": "Zu jedem Standort gibt es feste Fragen, etwa nach Hagelnetzen, Carports oder dem Anteil der Fahrzeuge im Freien. Ein Bildmodell kann sie am Luftbild vorab beantworten. Ein Decision-Modell nennt statt eines Textes eine Wahrscheinlichkeit für „ja“, etwa 85 %.",
+        "when": "Wenn du viele Standorte vorprüfen willst. Für einzelne Standorte reicht es, die Fragen von Hand zu beantworten.",
+        "limits": "Wahrscheinlichkeiten zeigt die App erst, wenn sie an euren eigenen Antworten geprüft wurden (Abgleich unten). Eine Antwort von Hand geht immer vor."
+      },
+      "hailSource": {
+        "what": "Der Hagel-Score sagt, wie stark ein Standort von Hagel bedroht ist; daraus rechnet die App mit der Fahrzeugzahl den erwarteten Jahresschaden (EAL). Standard ist das Screening: eure eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten.",
+        "when": "Wenn ihr einen Vertrag mit einem Anbieter wie Swiss Re oder Munich Re habt und dessen Werte nutzen wollt. Die Anbindung richtet die IT ein.",
+        "limits": "Das Screening ist eine Näherung, kein Katastrophenmodell. Die kostenlose Open-Meteo-Schnittstelle ist nur für nicht-kommerzielle Nutzung freigegeben."
+      },
+      "detectionModel": {
+        "what": "Das Erkennungsmodell findet Fahrzeuge im Luftbild und zählt sie. Es läuft auf diesem Computer; für die Zählung verlässt kein Bild das Gerät.",
+        "when": "Einmal installieren, danach nichts mehr. Ohne Modell schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und kennzeichnet sie als Schätzung.",
+        "limits": "Auf 20 gelabelten Händlerstandorten lag die Zählung im Mittel 5,7 Fahrzeuge daneben (bei rund 150 Fahrzeugen je Standort), alle 20 innerhalb von 10 %; 9 der Standorte kannte das Modell aus dem Training. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
+      },
+      "mcp": {
+        "what": "MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Hier bindest du einen MCP-Server an, etwa eure Schadendatenbank; der Chat kann dann dort nachschlagen.",
+        "when": "Nur wenn eure IT einen solchen Server bereitstellt. Für die tägliche Arbeit ist das nicht nötig.",
+        "limits": "Der Chat nutzt nur Werkzeuge, die nur lesen und die du freigibst, und braucht einen KI-Anbieter. Was der Server zurückgibt, prüft die App nicht; im Chat steht es als externe Quelle."
+      },
+      "agentGateway": {
+        "what": "Die Gegenrichtung zu den MCP-Servern oben: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop, können dann das Portfolio lesen und, wenn du es erlaubst, die App bedienen.",
+        "when": "Wenn du mit Claude oder einem eigenen Agenten über dein Portfolio sprechen willst. Ab Werk ist alles ausgeschaltet.",
+        "limits": "Nur von diesem Computer aus und nur mit Token. Weitergegeben werden Namen, Ort, Hagelzone, Fahrzeugzahlen und EAL, nie Notizen, Straßenadressen, Koordinaten oder Grundstücksgrenzen. Das verbundene Programm kann die Daten an sein eigenes KI-Modell senden."
+      },
+      "imagery": {
+        "what": "Die App zählt Fahrzeuge auf einem Luftbild je Standort. „Automatisch“ nimmt das schärfste aktuelle Bild: in 15 Bundesländern das amtliche Luftbild mit 10–20 cm pro Pixel. Esri zeigt in Deutschland an rund der Hälfte der Autohäuser selbst amtliche Luftbilder, meist von 2020/21, an der anderen Hälfte nur Bilder mit 30–50 cm (Stichprobe von 200 Standorten, November 2026).",
+        "when": "Fast nie. „Esri World Imagery“ zum Vergleichen oder kurz, wenn ein Landesdienst gestört ist; „Eigene Quelle“, wenn ihr einen lizenzierten Bilddienst habt.",
+        "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test auf 20 Grundstücken zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
+      }
     }
   },
   "model": {

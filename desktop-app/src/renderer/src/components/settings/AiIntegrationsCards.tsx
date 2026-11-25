@@ -49,6 +49,7 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
+import { SettingInfo } from "./SettingInfo";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
 type CardProps = Readonly<{ settings: Settings; onUpdate: UpdateSettings }>;
@@ -159,7 +160,14 @@ export function AgentGatewayCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          {t("agentGateway.title")}
+          <span className="flex items-center gap-1.5">
+            {t("agentGateway.title")}
+            <SettingInfo
+              topic="agentGateway"
+              label={t("agentGateway.title")}
+              doc="settings#agent-gateway"
+            />
+          </span>
           {gateway.enabled && status && (
             <Badge variant={status.running ? "default" : "destructive"}>
               {status.running
@@ -412,7 +420,14 @@ export function McpServersCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("mcpServers.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-base">
+          {t("mcpServers.title")}
+          <SettingInfo
+            topic="mcp"
+            label={t("mcpServers.title")}
+            doc="settings#mcp"
+          />
+        </CardTitle>
         <CardDescription>{t("mcpServers.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

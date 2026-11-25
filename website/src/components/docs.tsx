@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
-import { A, DOC_CONTENT } from "@/components/docs-content";
+import { A } from "@/components/docs-blocks";
+import { DOC_CONTENT } from "@/components/docs-content";
 import {
   Card,
   CardDescription,

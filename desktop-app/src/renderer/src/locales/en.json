@@ -455,8 +455,8 @@
       "customOption": "Own source",
       "customShort": "Your own imagery service, otherwise automatic",
       "modeHint": {
-        "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicle counting needs 25 cm or finer; on coarser images it counts too few. As a rule the newest image wins; a sharper one at most half a year older takes precedence.",
-        "esri": "Uses the Esri satellite image everywhere, also where an official aerial image is sharper or newer. Where it only has 30–50 cm per pixel, vehicle detection counts too few.",
+        "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicles are only counted on images at 25 cm or finer, because on coarser ones detection misses vehicles. Among those the app takes the newest; a sharper one at most half a year older takes precedence.",
+        "esri": "Uses the Esri image everywhere, also where an official aerial image is sharper or newer. In Germany, Esri only has 30–50 cm per pixel at about half of the dealerships; there detection counts about 3–23 % fewer vehicles, depending on the resolution.",
         "wms": "Uses your own imagery service wherever it has an image, otherwise the automatic choice. The legend and every count show which source applied."
       },
       "sources": {
@@ -738,6 +738,47 @@
     "integrations": {
       "title": "For IT and integration",
       "hint": "Connect other programs to the app: your own data sources in the chat and access for AI tools such as Claude. Not needed for everyday work."
+    },
+    "info": {
+      "what": "What is it?",
+      "when": "When to change it?",
+      "limits": "Limits",
+      "more": "More in the docs",
+      "llm": {
+        "what": "A language model (large language model, LLM) is an AI that understands and writes text, such as the model behind ChatGPT. In the app it explains results, writes memos and messages to dealers and answers questions in the chat. Vehicle counts, hail zones and EAL are always computed by the app.",
+        "when": "When you want texts and explanations from the AI. OpenAI and Claude are fast, cost per use and receive the data they need. A local model costs nothing and keeps everything on this computer, but is slower. If in doubt, your IT or data protection team decides whether a cloud provider is allowed.",
+        "limits": "The AI can be wrong. Underwriting notes never leave the app. What each feature sends is listed under privacy in the docs; the AI record book shows every single request."
+      },
+      "siteQuestions": {
+        "what": "Every location has fixed questions, for example about hail nets, carports or the share of vehicles in the open. An image model can pre-answer them on the aerial image. Instead of text, a decision model gives a probability for “yes”, such as 85 %.",
+        "when": "When you want to pre-check many locations. For single locations, answering the questions by hand is enough.",
+        "limits": "The app shows probabilities only once they were checked against your own answers (comparison below). An answer given by hand always wins."
+      },
+      "hailSource": {
+        "what": "The hail score says how exposed a location is to hail; together with the vehicle count the app derives the expected annual loss (EAL) from it. The default is the screening: your own hail zone by postcode, otherwise an estimate from weather data.",
+        "when": "When you have a contract with a provider such as Swiss Re or Munich Re and want to use their values. Your IT sets up the connection.",
+        "limits": "The screening is an approximation, not a catastrophe model. The free Open-Meteo interface is licensed for non-commercial use only."
+      },
+      "detectionModel": {
+        "what": "The detection model finds vehicles on the aerial image and counts them. It runs on this computer; no image leaves the device for counting.",
+        "when": "Install it once, nothing else to do. Without it, the app estimates the vehicle count from the lot area and marks it as an estimate.",
+        "limits": "On 20 labelled dealership sites the count was off by 5.7 vehicles on average (with about 150 vehicles per site), all 20 within 10 %; the model had seen 9 of the sites in training. It counts the stock on the capture date and cannot see vehicles under roofs or trees."
+      },
+      "mcp": {
+        "what": "MCP (Model Context Protocol) is an open standard through which AI assistants use tools and data of other programs. Here you connect an MCP server, such as your claims database; the chat can then look things up there.",
+        "when": "Only if your IT provides such a server. It is not needed for everyday work.",
+        "limits": "The chat only uses read-only tools that you allow and needs an AI provider. The app does not check what the server returns; the chat marks it as an external source."
+      },
+      "agentGateway": {
+        "what": "The opposite direction to the MCP servers above: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop, can then read the portfolio and, if you allow it, operate the app.",
+        "when": "When you want to talk to Claude or your own agent about your portfolio. Everything is off by default.",
+        "limits": "From this computer only and only with the token. Shared: names, town, hail zone, vehicle counts and EAL; never notes, street addresses, coordinates or lot boundaries. The connected program may send this data to its own AI model."
+      },
+      "imagery": {
+        "what": "The app counts vehicles on one aerial image per location. “Automatic” takes the sharpest recent image: in 15 German states the official aerial image at 10–20 cm per pixel. In Germany, Esri itself shows official aerial images at about half of the dealerships, mostly from 2020/21, and only images at 30–50 cm at the other half (sample of 200 locations, November 2026).",
+        "when": "Hardly ever. “Esri World Imagery” to compare, or briefly when a state service is down; “Own source” if you license an imagery service.",
+        "limits": "The coarser the image, the fewer vehicles detection finds. In a test on 20 lots, compared with 10 cm images the app counted about 3 % fewer vehicles at 30 cm, about 10 % fewer at 40 cm and about 23 % fewer at 50 cm. Real satellite images are also taken at an angle and can differ more."
+      }
     }
   },
   "model": {

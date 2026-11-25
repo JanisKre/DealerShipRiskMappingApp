@@ -46,6 +46,7 @@ import {
 } from "@renderer/components/ui/select";
 import { cn } from "@renderer/lib/utils";
 import { HuggingFaceModelBrowser } from "./HuggingFaceModelBrowser";
+import { SettingInfo } from "./SettingInfo";
 import { validateLlmBaseUrl } from "./llmBaseUrl";
 
 const PROVIDERS: Array<{ id: LlmProvider; icon: LucideIcon }> = [
@@ -310,8 +311,13 @@ export function LlmSettingsCard({
     >
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">
+          <CardTitle className="flex items-center gap-1.5 text-base">
             {t("settings.llmProvider")}
+            <SettingInfo
+              topic="llm"
+              label={t("settings.llmProvider")}
+              doc="settings#ai-assistant"
+            />
           </CardTitle>
           <Badge variant={ready ? "secondary" : "outline"}>
             {t(ready ? "settings.llmReady" : "settings.llmNotReady")}

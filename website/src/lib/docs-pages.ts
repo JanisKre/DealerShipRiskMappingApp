@@ -29,6 +29,24 @@ export const DOC_GROUPS = [
         },
       },
       {
+        slug: "settings",
+        title: { en: "Settings explained", de: "Einstellungen erklärt", fr: "Réglages expliqués" },
+        blurb: {
+          en: "What every setting does, when to change it and what it sends.",
+          de: "Was jede Einstellung bewirkt, wann man sie ändert und was sie sendet.",
+          fr: "Ce que fait chaque réglage, quand le modifier et ce qu’il envoie.",
+        },
+      },
+      {
+        slug: "glossary",
+        title: { en: "Glossary", de: "Glossar", fr: "Glossaire" },
+        blurb: {
+          en: "LLM, MCP, orthophoto, EAL and other terms without jargon.",
+          de: "LLM, MCP, Orthophoto, EAL und weitere Begriffe ohne Fachjargon.",
+          fr: "LLM, MCP, orthophoto, EAL et d’autres termes sans jargon.",
+        },
+      },
+      {
         slug: "import-format",
         title: { en: "Import format", de: "Importformat", fr: "Format d’import" },
         blurb: {
@@ -43,6 +61,15 @@ export const DOC_GROUPS = [
     id: "how-it-works",
     label: { en: "How it works", de: "So funktioniert’s", fr: "Fonctionnement" },
     pages: [
+      {
+        slug: "imagery",
+        title: { en: "Aerial imagery", de: "Luftbilder", fr: "Imagerie aérienne" },
+        blurb: {
+          en: "Automatic versus Esri, what resolution means and how much it costs in counted vehicles.",
+          de: "Automatisch oder Esri, was Auflösung bedeutet und wie viele gezählte Fahrzeuge sie kostet.",
+          fr: "Automatique ou Esri, ce que signifie la résolution et combien de véhicules comptés elle coûte.",
+        },
+      },
       {
         slug: "detection-model",
         title: {

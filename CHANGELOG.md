@@ -7,7 +7,26 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Settings explain themselves.** Each main settings card has an ⓘ with
+  "What is it? / When to change it? / Limits" and a link to the matching
+  section of the website docs in the app's language. The imagery ⓘ quotes a
+  new measurement: compared with 10 cm imagery the app counts about 3 %
+  fewer vehicles at 30 cm, 10 % at 40 cm and 23 % at 50 cm, and Esri shows
+  only 30–50 cm imagery at about half of 200 sampled German dealerships
+  (`docs/imagery-sources.md`, "Resolution and the vehicle count").
+- **Website docs for non-technical readers.** New pages "Settings
+  explained", "Glossary" (LLM, MCP, orthophoto, EAL, …) and "Aerial
+  imagery"; the vehicle detection page describes the shipped model and its
+  measured accuracy. Docs links accept `?lang=`.
+
 ### Changed
+
+- **Settings in plain language.** Every option says what it changes for the
+  user, with jargon only in brackets (de, en, fr). The AI tab is called
+  "AI (optional)", and MCP servers and the agent gateway sit under "For IT
+  and integration", folded unless one of them is in use.
 
 - **Release SBOM lists what the installer ships.** The CycloneDX SBOM of a
   release now covers the production dependencies only, without dev tools

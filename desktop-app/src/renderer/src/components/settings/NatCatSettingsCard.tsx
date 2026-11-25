@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import { cn } from "@renderer/lib/utils";
+import { SettingInfo } from "./SettingInfo";
 
 function isApiProvider(id: string): id is NatCatApiProvider {
   return (NAT_CAT_API_PROVIDERS as readonly string[]).includes(id);
@@ -112,8 +113,13 @@ export function NatCatSettingsCard({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">
+          <CardTitle className="flex items-center gap-1.5 text-base">
             {t("settings.natCat.title")}
+            <SettingInfo
+              topic="hailSource"
+              label={t("settings.natCat.title")}
+              doc="settings#hail-source"
+            />
           </CardTitle>
           <div className="flex items-center gap-2">
             <Badge variant={isDefault ? "outline" : "secondary"}>

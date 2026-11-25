@@ -1,9 +1,14 @@
-import { AlertTriangle, ExternalLink, FileSpreadsheet, FileText } from "lucide-react";
+import { ExternalLink, FileSpreadsheet, FileText } from "lucide-react";
+import { A, Callout, Code, H2 } from "@/components/docs-blocks";
+import {
+  DETECTION_PAGE,
+  GLOSSARY_PAGE,
+  IMAGERY_PAGE,
+  SETTINGS_PAGE,
+} from "@/components/docs-guide";
 import { CodeBlock } from "@/components/code-block";
 import { DownloadCards, UnsignedBuildNotes } from "@/components/download";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import type { DocSlug } from "@/lib/docs-pages";
 import type { Lang, Localized } from "@/lib/i18n";
 import {
@@ -17,8 +22,6 @@ import {
 const SAMPLE_CSV = `name,address,lat,lon,value
 Autohaus Beispiel Nord,"Musterstraße 1, 20095 Hamburg",,,1800000
 Autohaus Beispiel Süd,"Beispielweg 5, 80331 München",48.137,11.575,2500000`;
-
-const MODEL_PATH = "desktop-app/resources/models/yolov26s_aerial_vehicles.onnx";
 
 const EAL_FORMULA = "EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L)";
 
@@ -421,57 +424,6 @@ const IMPORT_FORMAT: Localized<React.ReactNode> = {
   ),
 };
 
-const DETECTION_MODEL: Localized<React.ReactNode> = {
-  en: (
-    <>
-      <p>
-        Vehicles are counted with a YOLOv26s model fine-tuned on aerial imagery
-        (~36 MB, AGPL-3.0). It is not bundled with the source code. The app
-        installs it on first launch; for a source build, place it at:
-      </p>
-      <CodeBlock code={MODEL_PATH} plain />
-      <H2 id="without-the-model">Without the model</H2>
-      <p className="text-muted-foreground">
-        The app still runs, but vehicle counts come from an area-based
-        heuristic and are flagged as such.
-      </p>
-    </>
-  ),
-  de: (
-    <>
-      <p>
-        Fahrzeuge werden mit einem YOLOv26s-Modell gezählt, das auf Luftbilder
-        feinabgestimmt ist (~36 MB, AGPL-3.0). Es ist nicht im Quellcode
-        enthalten. Die App installiert es beim ersten Start; bei einem Build aus
-        dem Quellcode legst du es hier ab:
-      </p>
-      <CodeBlock code={MODEL_PATH} plain />
-      <H2 id="without-the-model">Ohne das Modell</H2>
-      <p className="text-muted-foreground">
-        Die App läuft trotzdem, die Fahrzeugzahlen stammen dann aber aus einer
-        flächenbasierten Heuristik und sind entsprechend gekennzeichnet.
-      </p>
-    </>
-  ),
-  fr: (
-    <>
-      <p>
-        Les véhicules sont comptés avec un modèle YOLOv26s affiné sur des
-        images aériennes (~36 Mo, AGPL-3.0). Il n’est pas inclus dans le code
-        source. L’application l’installe au premier lancement ; pour une
-        compilation depuis les sources, placez-le ici :
-      </p>
-      <CodeBlock code={MODEL_PATH} plain />
-      <H2 id="without-the-model">Sans le modèle</H2>
-      <p className="text-muted-foreground">
-        L’application fonctionne quand même, mais le nombre de véhicules
-        provient alors d’une heuristique fondée sur la surface et est signalé
-        comme tel.
-      </p>
-    </>
-  ),
-};
-
 const HAIL_MODEL: Localized<React.ReactNode> = {
   en: (
     <>
@@ -596,7 +548,7 @@ const AI_MEMO: Localized<React.ReactNode> = {
       <p>
         Underwriting memos and the portfolio chat are optional. Choose a
         provider in the settings: a local runtime (Ollama, LM Studio,
-        llama.cpp), OpenAI, Claude, or a custom endpoint.
+        llama.cpp), OpenAI, Claude, or your own server.
       </p>
       <H2 id="dashboards">AI dashboards</H2>
       <p className="text-muted-foreground">
@@ -621,7 +573,7 @@ const AI_MEMO: Localized<React.ReactNode> = {
       <p>
         Underwriting-Memos und der Portfolio-Chat sind optional. Wähle in den
         Einstellungen einen Anbieter: eine lokale Runtime (Ollama, LM Studio,
-        llama.cpp), OpenAI, Claude oder einen eigenen Endpunkt.
+        llama.cpp), OpenAI, Claude oder einen eigenen Server.
       </p>
       <H2 id="dashboards">KI-Dashboards</H2>
       <p className="text-muted-foreground">
@@ -648,7 +600,7 @@ const AI_MEMO: Localized<React.ReactNode> = {
         Les notes de souscription et le chat sur le portefeuille sont
         facultatifs. Choisissez un fournisseur dans les paramètres : un
         runtime local (Ollama, LM Studio, llama.cpp), OpenAI, Claude ou un
-        point d’accès personnalisé.
+        serveur propre.
       </p>
       <H2 id="dashboards">Tableaux de bord IA</H2>
       <p className="text-muted-foreground">
@@ -928,7 +880,10 @@ export const DOC_CONTENT: Record<DocSlug, Localized<React.ReactNode>> = {
     fr: <Steps steps={QUICK_START.fr} />,
   },
   "import-format": IMPORT_FORMAT,
-  "detection-model": DETECTION_MODEL,
+  settings: SETTINGS_PAGE,
+  glossary: GLOSSARY_PAGE,
+  imagery: IMAGERY_PAGE,
+  "detection-model": DETECTION_PAGE,
   "hail-model": HAIL_MODEL,
   "ai-memo": AI_MEMO,
   privacy: PRIVACY,
@@ -1020,47 +975,5 @@ function SampleDatasets({ lang }: { lang: Lang }): React.JSX.Element {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Callout({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <Card className="border-chart-4/40 bg-chart-4/5">
-      <CardContent className="flex gap-3 p-4 text-sm">
-        <AlertTriangle className="text-chart-4 mt-0.5 size-5 shrink-0" />
-        <p>{children}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function H2({ id, children }: { id: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div className="space-y-4 pt-6">
-      <h2 id={id} className="text-2xl font-semibold tracking-tight">
-        {children}
-      </h2>
-      <Separator />
-    </div>
-  );
-}
-
-function Code({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <code className="bg-muted rounded px-1.5 py-0.5 text-[0.85em]">{children}</code>
-  );
-}
-
-export function A({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <a href={href} className="text-primary underline-offset-4 hover:underline">
-      {children}
-    </a>
   );
 }

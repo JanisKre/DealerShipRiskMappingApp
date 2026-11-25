@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@renderer/components/ui/card";
 import { ModelInstallWizard } from "@renderer/components/model/ModelInstallWizard";
+import { SettingInfo } from "./SettingInfo";
 
 /**
  * Status of the local vehicle detection model, with the way to install it
@@ -39,8 +40,13 @@ export function DetectionModelCard(): React.JSX.Element {
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">
+          <CardTitle className="flex items-center gap-1.5 text-base">
             {t("settings.detectionModel.title")}
+            <SettingInfo
+              topic="detectionModel"
+              label={t("settings.detectionModel.title")}
+              doc="detection-model"
+            />
           </CardTitle>
           {available !== undefined && (
             <Badge variant={available ? "outline" : "warning"}>

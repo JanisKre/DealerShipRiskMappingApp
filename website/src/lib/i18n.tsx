@@ -17,8 +17,13 @@ function isLang(value: unknown): value is Lang {
   return LANGS.some((l) => l.code === value);
 }
 
-/** Stored choice first, then the browser languages, then English. */
+/**
+ * `?lang=` first (the desktop app links its docs in its own language), then
+ * the stored choice, then the browser languages, then English.
+ */
 function initialLang(): Lang {
+  const linked = new URLSearchParams(window.location.search).get("lang");
+  if (isLang(linked)) return linked;
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (isLang(stored)) return stored;
