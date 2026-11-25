@@ -80,6 +80,13 @@ npm run dev
 Other scripts: `typecheck`, `lint`, `test`, `test:coverage`, `build`,
 `smoke`, `test:e2e`, `pack` and `dist`.
 
+To run the latest `main` locally, `npm run update:local` (or
+`scripts/update-local-app.sh` from any worktree) fast-forwards the main
+checkout, reinstalls dependencies only when `package-lock.json` changed, and
+builds. `npm run update:local -- --start` also launches the built app,
+`-- --restart` quits a running one first. It stops without changing anything
+when the main checkout has uncommitted changes or is not on `main`.
+
 The vehicle detection model (`dealer_vehicles`, YOLO11s-OBB fine-tuned on
 dealership orthophotos, about 39 MB, AGPL-3.0 weights) is not part of the
 repository. Release installers bundle it from a pinned GitHub release; in a

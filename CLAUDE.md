@@ -56,6 +56,14 @@ the studio on `http://127.0.0.1:8770`.
   and push straight to `main` instead of creating a feature branch or PR,
   after typecheck, lint, tests, and build pass. Do not modify security
   controls or branch-protection settings to make a check pass.
+- The owner runs the app from the main checkout, which git does not update
+  when a worktree pushes. After every successful push to `main`, run
+  `desktop-app/scripts/update-local-app.sh` (it fast-forwards the main
+  checkout, installs and rebuilds native modules only when the lockfile
+  changed, and builds). If it reports that the app is running, tell the
+  owner to restart it, or run it with `--restart` when they agree. If it
+  stops because the main checkout is dirty or not on `main`, report that and
+  leave the checkout alone.
 - Use the PR template and explain user impact, risk, and verification.
 - Releases are tag-driven. Generate checksums, the SBOM, and build provenance;
   code signing is optional until certificates are available.

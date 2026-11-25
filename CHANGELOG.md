@@ -9,6 +9,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Local app follows `main`.** `npm run update:local`
+  (`desktop-app/scripts/update-local-app.sh`) fast-forwards the main
+  checkout to `origin/main`, reinstalls dependencies and native modules only
+  when `package-lock.json` changed, builds, and with `--start` / `--restart`
+  launches the app. It stops without changes when the main checkout is dirty
+  or not on `main`. Coding agents run it after every push to `main`, so work
+  from a worktree shows up in the local app.
 - **Threshold preview on the map and stock trend of the portfolio.** In the
   layer panel, "Check the threshold on this image" counts the image the
   map shows at every detection threshold in one run; the slider then shows

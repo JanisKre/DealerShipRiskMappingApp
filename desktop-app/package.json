@@ -15,6 +15,7 @@
     "build:studio": "vite build --config vite.studio.config.ts",
     "preview": "electron-vite preview",
     "start": "electron-vite preview",
+    "update:local": "bash scripts/update-local-app.sh",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
