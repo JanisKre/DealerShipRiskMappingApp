@@ -9,6 +9,15 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Canopies in the roof overlay from height data.** Where the state
+  publishes its surface and terrain models as a coverage service (NRW,
+  Hessen, Berlin/Brandenburg), the buildings overlay adds canopies and roof
+  overhangs beside the footprints: raised, level surface joined to a roof,
+  not higher than it and not sloping. They are drawn dashed and change no
+  count; the mask keeps to the footprints. Image-based detection was tested
+  first and rejected (shadows and walkways look the same from above). See
+  `docs/official-buildings.md`, "Canopies from height data".
+
 - **Local app follows `main`.** `npm run update:local`
   (`desktop-app/scripts/update-local-app.sh`) fast-forwards the main
   checkout to `origin/main`, reinstalls dependencies and native modules only

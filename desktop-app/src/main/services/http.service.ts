@@ -165,6 +165,7 @@ const HOST_POLICIES: Record<string, HostPolicy> = {
       "www.inspire.niedersachsen.de",
       "www.wms.nrw.de",
       "www.wfs.nrw.de",
+      "www.wcs.nrw.de",
       "geo4.service24.rlp.de",
       "geo5.service24.rlp.de",
       "geoportal.saarland.de",

@@ -3,6 +3,7 @@ import {
   BUILDING_OVERLAY_SOURCES,
   MAX_BUILDING_OVERLAY_BUILDINGS,
   type BuildingOverlay,
+  type BuildingOverlayBuilding,
   type BuildingOverlayRequest,
   type BuildingOverlaySource,
   type BuildingOverlaySourceStatus,
@@ -22,6 +23,12 @@ import {
   type BkgBuildingLookup,
 } from "../bkg-buildings.service";
 import {
+  fetchObjectHeights,
+  heightAttribution,
+  HEIGHT_RADIUS_M,
+  type ObjectHeightLookup,
+} from "../object-heights.service";
+import {
   osmEvidenceBy,
   type OsmEvidenceLookup,
 } from "../boundary/osm-evidence.service";
@@ -34,6 +41,7 @@ import {
   roofRings,
   ROOF_INSET_M,
 } from "./roof-mask";
+import { roofExtensions } from "./roof-extension";
 
 const NO_BUILDINGS: OfficialBuildingLookup = {
   buildings: [],
@@ -181,11 +189,12 @@ async function overlaySources(
   radiusM: number,
   have: readonly BuildingOverlaySource[],
   waitMs: number,
-): Promise<RoofSourceAnswers> {
+): Promise<RoofSourceAnswers & { heights: ObjectHeightLookup | undefined }> {
   const requests = {
     tiles: fetchBkgBuildings(boxAround(lat, lon, radiusM)),
     state: fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS),
     osm: osmEvidenceBy(lat, lon),
+    heights: fetchObjectHeights(lat, lon),
   };
   const awaited = BUILDING_OVERLAY_SOURCES.filter((k) => !have.includes(k));
   if (awaited.length > 0) {
@@ -196,16 +205,18 @@ async function overlaySources(
   }
   // Whatever has answered by now; a settled request wins a past deadline.
   const now = Date.now();
-  const [tiles, state, osm] = await Promise.all([
+  const [tiles, state, osm, heights] = await Promise.all([
     byDeadline(requests.tiles, now),
     byDeadline(requests.state, now),
     byDeadline(requests.osm, now),
+    byDeadline(requests.heights, now),
   ]);
   return {
     evidence: osm?.evidence ?? null,
     osmStatus: osm?.status ?? "pending",
     tiles,
     state,
+    heights,
   };
 }
 
@@ -232,13 +243,19 @@ export async function buildingOverlayAt({
     official.buildings,
     vehicles,
   );
-  const buildings = all.slice(0, MAX_BUILDING_OVERLAY_BUILDINGS);
+  const canopies = canopiesOf(all, answers.heights, lat, lon);
+  const buildings = [...all, ...canopies].slice(
+    0,
+    MAX_BUILDING_OVERLAY_BUILDINGS,
+  );
+  const heightSource = answers.heights?.source;
   return {
     buildings,
     sources: {
       tiles: sourceStatus(answers.tiles, answers.tiles?.answered ?? false),
       state: sourceStatus(answers.state, answers.state?.state != null),
       osm: answers.osmStatus === "unreachable" ? "missing" : answers.osmStatus,
+      heights: answers.heights?.status ?? "pending",
     },
     stateName: official.state,
     attributions: [
@@ -246,11 +263,48 @@ export async function buildingOverlayAt({
       ...(official.state && buildings.some((b) => b.source === "state")
         ? [officialBuildingAttribution(official.state)]
         : []),
+      ...(heightSource && buildings.some((b) => b.source === "heights")
+        ? [heightAttribution(heightSource)]
+        : []),
     ],
     vehiclesOnRoofs,
-    truncated: official.truncated || buildings.length < all.length,
+    truncated:
+      official.truncated || buildings.length < all.length + canopies.length,
     radiusM,
   };
+}
+
+/**
+ * Canopies and roof overhangs beside the drawn roofs, from the state's
+ * height models where it publishes them (roof-extension.ts). Drawn only:
+ * the mask keeps to the footprints, so detections there still count.
+ */
+function canopiesOf(
+  drawn: readonly BuildingOverlayBuilding[],
+  heights: ObjectHeightLookup | undefined,
+  lat: number,
+  lon: number,
+): BuildingOverlayBuilding[] {
+  if (!heights?.grid) return [];
+  // The grid reaches further in whole blocks; only the site's surroundings.
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  const near = (b: BuildingOverlayBuilding): boolean =>
+    b.ring.some(
+      ([pLon, pLat]) =>
+        Math.hypot((pLon - lon) * 111_320 * cosLat, (pLat - lat) * 111_320) <=
+        HEIGHT_RADIUS_M,
+    );
+  const roofs = drawn.filter(
+    (b) => (b.role === "roof" || b.role === "deck") && near(b),
+  );
+  const others = drawn.filter((b) => b.role === "parking");
+  const extensions = roofExtensions(heights.grid, roofs, others);
+  return [...extensions.values()].flat().map((canopy) => ({
+    ring: canopy.ring,
+    ...(canopy.holes?.length ? { holes: canopy.holes.slice(0, 100) } : {}),
+    source: "heights",
+    role: "canopy",
+  }));
 }
 
 /** The building footprints a roof mask uses at one site. */

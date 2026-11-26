@@ -6,6 +6,13 @@ const mocks = vi.hoisted(() => ({
   fetchOfficialBuildings: vi.fn(),
   fetchBkgBuildings: vi.fn(),
   prefetchBkgBuildings: vi.fn(),
+  fetchObjectHeights: vi.fn(),
+}));
+
+vi.mock("../object-heights.service", () => ({
+  HEIGHT_RADIUS_M: 200,
+  fetchObjectHeights: mocks.fetchObjectHeights,
+  heightAttribution: (source: { attribution: string }) => source.attribution,
 }));
 
 vi.mock("../boundary/osm-evidence.service", () => ({
@@ -33,6 +40,7 @@ import {
   maskRoofDetections,
   prefetchRoofFootprints,
 } from "./roof-mask.service";
+import { toUtm } from "../utm";
 
 const NO_TILES = { buildings: [], answered: false, complete: false };
 
@@ -241,7 +249,7 @@ describe("buildingOverlayAt", () => {
     lat: 52,
     lon: 13,
     vehicles: [] as [number, number][],
-    have: [] as ("tiles" | "state" | "osm")[],
+    have: [] as ("tiles" | "state" | "osm" | "heights")[],
     waitMs: 1_000,
     radiusM: 250,
   };
@@ -261,6 +269,12 @@ describe("buildingOverlayAt", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // No height service here unless a test says otherwise.
+    mocks.fetchObjectHeights.mockResolvedValue({
+      grid: null,
+      source: null,
+      status: "answered",
+    });
   });
 
   it("answers with the tiles at once while the slow sources are still out", async () => {
@@ -272,7 +286,12 @@ describe("buildingOverlayAt", () => {
       buildings: [
         { ring: roof, source: "bkg", role: "roof", label: "Autohaus" },
       ],
-      sources: { tiles: "answered", state: "pending", osm: "pending" },
+      sources: {
+        tiles: "answered",
+        state: "pending",
+        osm: "pending",
+        heights: "answered",
+      },
       stateName: null,
       attributions: ["© BKG"],
       vehiclesOnRoofs: 0,
@@ -312,12 +331,13 @@ describe("buildingOverlayAt", () => {
       );
       mocks.osmEvidenceBy.mockReturnValue(never());
       let settled = false;
-      const pending = buildingOverlayAt({ ...request, have: ["tiles"] }).then(
-        (overlay) => {
-          settled = true;
-          return overlay;
-        },
-      );
+      const pending = buildingOverlayAt({
+        ...request,
+        have: ["tiles", "heights"],
+      }).then((overlay) => {
+        settled = true;
+        return overlay;
+      });
       await vi.advanceTimersByTimeAsync(200);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(150);
@@ -326,6 +346,7 @@ describe("buildingOverlayAt", () => {
         tiles: "answered",
         state: "answered",
         osm: "pending",
+        heights: "answered",
       });
       expect(overlay.buildings.map((b) => b.source)).toEqual(["bkg", "state"]);
       expect(overlay.stateName).toBe("Sachsen");
@@ -343,7 +364,7 @@ describe("buildingOverlayAt", () => {
       mocks.osmEvidenceBy.mockReturnValue(never());
       const pending = buildingOverlayAt({
         ...request,
-        have: ["tiles", "state"],
+        have: ["tiles", "state", "heights"],
       });
       await vi.advanceTimersByTimeAsync(1_000);
       // The snapshot of what is in runs on its own (zero) timers.
@@ -354,6 +375,7 @@ describe("buildingOverlayAt", () => {
         tiles: "missing",
         state: "missing",
         osm: "pending",
+        heights: "answered",
       });
       expect(overlay.attributions).toEqual([]);
     } finally {
@@ -381,5 +403,52 @@ describe("buildingOverlayAt", () => {
     });
     expect(overlay.sources.osm).toBe("missing");
     expect(overlay.vehiclesOnRoofs).toBe(1);
+  });
+
+  it("draws a canopy from height data beside the roof, apart from the mask", async () => {
+    // Object heights in UTM 33: the roof 6 m high and a 5 m strip east of it.
+    const corners = roof.map(([lon, lat]) => toUtm(lat, lon, 33));
+    const east = Math.max(...corners.map(([e]) => e));
+    const west = Math.floor(Math.min(...corners.map(([e]) => e))) - 20;
+    const south = Math.min(...corners.map(([, n]) => n));
+    const north = Math.ceil(Math.max(...corners.map(([, n]) => n))) + 20;
+    const width = 80;
+    const height = 70;
+    const heights = new Float32Array(width * height);
+    for (let r = 0; r < height; r += 1) {
+      for (let c = 0; c < width; c += 1) {
+        const e = west + c + 0.5;
+        const n = north - r - 0.5;
+        const onRoof =
+          e > Math.min(...corners.map(([x]) => x)) - 1 &&
+          e < east + 5 &&
+          n > south &&
+          n < south + 22;
+        heights[r * width + c] = onRoof ? 6 : 0;
+      }
+    }
+    mocks.fetchObjectHeights.mockResolvedValue({
+      grid: { zone: 33, west, north, width, height, heights },
+      source: { attribution: "© Höhen" },
+      status: "answered",
+    });
+    mocks.fetchBkgBuildings.mockResolvedValue(tiles);
+    mocks.fetchOfficialBuildings.mockResolvedValue({
+      buildings: [],
+      state: null,
+      truncated: false,
+    });
+    mocks.osmEvidenceBy.mockResolvedValue({ evidence: null, status: "empty" });
+    const overlay = await buildingOverlayAt({
+      ...request,
+      // On the strip: counted, so not a vehicle on a roof.
+      vehicles: [[13 + d + 0.00003, 52.0001]],
+    });
+    const canopies = overlay.buildings.filter((b) => b.role === "canopy");
+    expect(canopies).toHaveLength(1);
+    expect(canopies[0].source).toBe("heights");
+    expect(overlay.sources.heights).toBe("answered");
+    expect(overlay.attributions).toContain("© Höhen");
+    expect(overlay.vehiclesOnRoofs).toBe(0);
   });
 });

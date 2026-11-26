@@ -1486,6 +1486,7 @@
       "buildings": "Buildings (roof mask)",
       "buildingRoof": "Roof, detections removed",
       "buildingParking": "Car park or parking deck, vehicles count",
+      "buildingCanopy": "Canopy or roof overhang (height data), vehicles count",
       "buildingRemoved_one": "The count of this location removed {{count}} detection on a roof.",
       "buildingRemoved_other": "The count of this location removed {{count}} detections on roofs."
     },
@@ -1772,20 +1773,25 @@
       "summary_one": "{{count}} building drawn. Source: {{sources}}",
       "summary_other": "{{count}} buildings drawn. Sources: {{sources}}",
       "footprintNote": "Drawn are building footprints, that is the outer walls. Canopies and roof overhangs lie outside them.",
+      "canopyNote_one": "Outlines are building footprints, i.e. the outer walls. {{count}} canopy or roof overhang from the state's height data is added, dashed (as of the survey flight). Vehicles beneath it still count.",
+      "canopyNote_other": "Outlines are building footprints, i.e. the outer walls. {{count}} canopies and roof overhangs from the state's height data are added, dashed (as of the survey flight). Vehicles beneath them still count.",
       "pendingSources": "Still loading: {{sources}}",
       "stateService": "state service",
       "officialMissing": "The official services did not answer, so the official outlines are missing.",
       "osmMissing": "OpenStreetMap did not answer, so buildings mapped only there are missing.",
+      "heightsMissing": "The state's height data did not answer; canopies and roof overhangs are missing.",
       "truncated": "A service shortened its answer, so some buildings may be missing.",
       "role": {
         "roof": "Roof: detections here are not counted",
         "parking": "Car park or parking deck: vehicles count",
-        "deck": "Densely packed roof, counted as a parking deck"
+        "deck": "Densely packed roof, counted as a parking deck",
+        "canopy": "Canopy or roof overhang from height data: vehicles count"
       },
       "source": {
         "bkg": "basemap.de (BKG)",
         "state": "State of {{state}}",
-        "osm": "OpenStreetMap"
+        "osm": "OpenStreetMap",
+        "heights": "State height data"
       },
       "osmAttribution": "Buildings © OpenStreetMap contributors (ODbL)",
       "vehiclesOnRoofs_one": "{{count}} counted vehicle lies on one of these roofs. A new count removes it.",

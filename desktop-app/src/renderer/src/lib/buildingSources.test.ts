@@ -16,11 +16,21 @@ const ring: [number, number][] = [
 const building = (
   source: "osm" | "bkg" | "state",
 ): BuildingOverlay["buildings"][number] => ({ ring, source, role: "roof" });
+const canopy: BuildingOverlay["buildings"][number] = {
+  ring,
+  source: "heights",
+  role: "canopy",
+};
 
 function overlay(changes: Partial<BuildingOverlay>): BuildingOverlay {
   return {
     buildings: [building("bkg")],
-    sources: { tiles: "answered", state: "answered", osm: "answered" },
+    sources: {
+      tiles: "answered",
+      state: "answered",
+      osm: "answered",
+      heights: "answered",
+    },
     stateName: "Sachsen",
     attributions: [],
     vehiclesOnRoofs: 0,
@@ -67,7 +77,12 @@ describe("buildingSourceLines", () => {
     const lines = buildingSourceLines(
       {
         overlay: overlay({
-          sources: { tiles: "answered", state: "pending", osm: "pending" },
+          sources: {
+            tiles: "answered",
+            state: "pending",
+            osm: "pending",
+            heights: "answered",
+          },
         }),
         loading: true,
       },
@@ -82,7 +97,12 @@ describe("buildingSourceLines", () => {
     const lines = buildingSourceLines(
       {
         overlay: overlay({
-          sources: { tiles: "answered", state: "missing", osm: "answered" },
+          sources: {
+            tiles: "answered",
+            state: "missing",
+            osm: "answered",
+            heights: "answered",
+          },
         }),
         loading: false,
       },
@@ -96,7 +116,12 @@ describe("buildingSourceLines", () => {
       {
         overlay: overlay({
           buildings: [],
-          sources: { tiles: "missing", state: "missing", osm: "missing" },
+          sources: {
+            tiles: "missing",
+            state: "missing",
+            osm: "missing",
+            heights: "answered",
+          },
           truncated: true,
         }),
         loading: false,
@@ -117,5 +142,51 @@ describe("buildingSourceLines", () => {
       t,
     );
     expect(lines[2]).toBe('map.buildings.vehiclesOnRoofs {"count":3}');
+  });
+
+  it("counts canopies apart from the footprints and says they are drawn", () => {
+    const lines = buildingSourceLines(
+      {
+        overlay: overlay({ buildings: [building("bkg"), canopy, canopy] }),
+        loading: false,
+      },
+      t,
+    );
+    expect(lines[0]).toContain('"count":1');
+    expect(lines[0]).not.toContain("map.buildings.source.heights");
+    expect(lines[1]).toBe('map.buildings.canopyNote {"count":2}');
+  });
+
+  it("names the height data while it loads and when it did not answer", () => {
+    const pending = buildingSourceLines(
+      {
+        overlay: overlay({
+          sources: {
+            tiles: "answered",
+            state: "answered",
+            osm: "answered",
+            heights: "pending",
+          },
+        }),
+        loading: true,
+      },
+      t,
+    );
+    expect(pending[2]).toContain("map.buildings.source.heights");
+    const missing = buildingSourceLines(
+      {
+        overlay: overlay({
+          sources: {
+            tiles: "answered",
+            state: "answered",
+            osm: "answered",
+            heights: "missing",
+          },
+        }),
+        loading: false,
+      },
+      t,
+    );
+    expect(missing).toContain("map.buildings.heightsMissing");
   });
 });

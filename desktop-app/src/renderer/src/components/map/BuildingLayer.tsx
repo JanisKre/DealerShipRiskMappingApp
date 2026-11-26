@@ -18,8 +18,20 @@ export const BUILDING_OVERLAY_COLOR = "#7c3aed";
 /**
  * Masked roofs are filled (vehicles there are not counted); car parks and
  * decks are only outlined, dashed, since the vehicles on them count.
+ * Canopies are roof too, so lightly filled, but dashed: the mask does not
+ * use them, and vehicles there count.
  */
 export function buildingStyle(role: BuildingOverlayRole): L.PathOptions {
+  if (role === "canopy") {
+    return {
+      color: BUILDING_OVERLAY_COLOR,
+      weight: 1,
+      opacity: 0.9,
+      dashArray: "4 3",
+      fillColor: BUILDING_OVERLAY_COLOR,
+      fillOpacity: 0.12,
+    };
+  }
   return role === "roof"
     ? {
         color: BUILDING_OVERLAY_COLOR,

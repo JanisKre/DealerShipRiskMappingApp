@@ -97,7 +97,7 @@ function ringLengthM(ring: readonly (readonly number[])[]): number {
  * that of the rectangle with the part's area and perimeter: the width of a
  * strip, whether straight or bent around a corner, and the side of a square.
  */
-function isRoofPart(part: PreparedFootprint, widthM: number): boolean {
+export function isRoofPart(part: PreparedFootprint, widthM: number): boolean {
   if (part.sqm < MIN_PART_SQM) return false;
   const quarter =
     (ringLengthM(part.ring) +

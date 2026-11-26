@@ -199,6 +199,16 @@ export function MapLegend({
                 outline
                 dashed
               />
+              {buildings.overlay?.buildings.some(
+                (b) => b.role === "canopy",
+              ) && (
+                <LegendRow
+                  color={BUILDING_OVERLAY_COLOR}
+                  label={t("map.legend.buildingCanopy")}
+                  outline
+                  dashed
+                />
+              )}
               <BuildingSources state={buildings} />
               {roofMask && (
                 <div className="mt-1 text-muted-foreground">

@@ -206,6 +206,10 @@ rules as the mask (`roofOverlay` in `detection/roof-mask.ts`):
   The stored detections are the masked ones, so a masked roof holds none
   and a kept deck holds all of its own.
 
+Beside them, where the state publishes height models, _canopies_ (dashed,
+lightly filled): roof beyond a footprint found in height data, drawn only;
+the mask does not use them ("Canopies from height data" below).
+
 **One outline per roof.** The sources overlap: the same building comes
 from the tiles, the state service and OSM, and the cadastre records building
 parts on top of their building. `dissolveOutlines` draws each roof once,
@@ -265,13 +269,111 @@ footprints carry the survey office's attribution from the parcel map
 
 **Limits.** The outlines are footprints: the line of the outer walls as the
 cadastre records it. A roof seen from above is wider. Roof overhangs (a
-metre or so) and canopies on posts lie outside the footprint, and no source
-the app reads maps them reliably; at the Petershagen site the canopies
-along the showroom, several metres deep, are in neither the tiles, the NRW
-service nor OSM. The legend says so. The footprints are fetched now. A count made
+metre or so) and canopies on posts lie outside the footprint, and no
+footprint source maps them; at the Petershagen site the canopies along the
+showroom, several metres deep, are in neither the tiles, the NRW service nor
+OSM. Where the state publishes its height models as a coverage service, they
+are added from height data (next section); elsewhere the legend says that
+the outlines are footprints. The footprints are fetched now. A count made
 earlier, or on an archived image, may have used other footprints. Only the
-selected location is drawn. Buildings newer than both official sources, and canopies outside
-the simplified ALKIS states, appear only when OSM has them and answers.
+selected location is drawn. Buildings newer than both official sources
+appear only when OSM has them and answers.
+
+## Canopies from height data
+
+**Question.** The owner reported that the overlay "does not cover the whole
+roof". The strips it leaves are canopies and roof overhangs: roof that
+reaches beyond the outer walls. Can they be added reliably?
+
+**Not from the aerial image.** A prototype looked for a band along each
+wall (969 walls of at least 10 m at twelve stored sites, Esri imagery at
+zoom 19): an even strip with a straight edge parallel to the wall. It
+flagged 289 walls; of 40 checked by eye about 7 were a canopy or overhang,
+the rest building shadows, pavement, road, planting or a neighbouring roof.
+From above a canopy and a paved walkway look alike. A stricter rule (a lit
+strip followed by a cast shadow) was right for about 22 of 33, but works
+only on the shadow side of sunny images and found 2 of the 4 canopy sides
+at Petershagen. A wrong strip would matter: 428 of the 1,976 stored
+detections outside the outlines (22 %) lie within 4 m of a wall.
+
+**From height data.** The states' surface model (DOM1, airborne laser scan)
+minus their terrain model (DGM1) gives the height of every object above
+ground on a 1 m grid. A canopy is a raised, level surface joined to its
+roof; a parked car is 1.5 m high, a paved walkway 0 m.
+
+| State                | Surface / terrain service (WCS 2.0.1)                                                         | Licence        |
+| -------------------- | --------------------------------------------------------------------------------------------- | -------------- |
+| NRW                  | `https://www.wcs.nrw.de/geobasis/wcs_nw_dom`, `…/wcs_nw_dgm` (terrain asked for uncompressed) | dl-de/zero-2-0 |
+| Hessen               | `https://inspire-hessen.de/raster/dom1/ows`, `…/raster/dgm1/ows`                              | dl-de/zero-2-0 |
+| Berlin / Brandenburg | `https://inspire.brandenburg.de/services/el_dom1_wcs`, `…/el_dgm1_wcs` (UTM 33)               | dl-de/by-2-0   |
+
+Verified live on 26 November 2026: GetCapabilities and a GetCoverage at a
+site in each state returned uncompressed 32-bit float GeoTIFFs. Other states
+publish their models only as tile downloads of 1 km² (Niedersachsen,
+Baden-Württemberg, Sachsen, Bayern's image-based DOM20) or as a map image
+(Sachsen's WMS); Sachsen-Anhalt's listed WCS answered with an error. There
+nothing is added and nothing is reported missing.
+
+**Method** (`object-heights.service.ts`, `detection/roof-extension.ts`).
+Heights are read within 200 m of the site in blocks of 400 m on the
+service's UTM grid, cached for 90 days under the imagery tile cache's
+prefix and bound. Fill values (-9999, or 0 in both models outside NRW) and
+a 404 beyond Hessen's coverage are "no data". Each drawn roof (role roof or
+deck) of at least 200 m² within 200 m of the site is grown from the raised
+cells inside its footprint into cells that
+
+- are at least 2.5 m above ground,
+- lie at most 8 m from the footprint,
+- are flat: heights within 1 m over their 3 × 3 neighbourhood, judged from
+  the second cell out (the model draws a wall up to a cell outward at roof
+  height, so the first cell may stand above a canopy fixed lower down),
+- are not above the roof (at most 0.5 m over the 90th percentile of its
+  footprint's cells), which stops at trees beside low buildings,
+- lie in no other footprint, car parks included.
+
+Houses are left out because the same rules find their balconies,
+conservatories and garages. A roof whose footprint cells are less than half
+raised (a building newer than the survey flight, or missed by it) is not
+extended. An opening (3 × 3) removes strips narrower than two cells, the
+rim the model draws around every wall. Each remaining piece must be level
+and clear of the ground, judged beyond the first cell: heights spread at
+most 1.5 m (10th to 90th percentile; the ramp up to a parking deck climbs
+more) and a median of at least 3.5 m (hedges, small trees and sheds stand
+lower, a high-roof van about 3 m). The rest is traced, simplified (1.2 m),
+and the footprint is taken out again, so the canopy meets the wall where
+the footprint draws it; pieces narrower than 2 m or under 10 m² are
+dropped.
+
+**Display only.** Canopies are drawn dashed with a light fill (role
+`canopy`, source `heights`), and the legend says that vehicles beneath them
+still count. The roof mask keeps to the footprints, so no count and no risk
+figure changes. The height services are asked as a fourth source of the
+overlay and reported pending or missing like the others.
+
+**Measured** on four stored sites with height data, inputs captured within
+about 100 m of the site: Petershagen (NRW) 206 m² in two canopies along the
+showroom's long sides, at roof height (4.8 m); Mercedes-Benz Spandau
+(Berlin) 582 m² where the image shows the roof far wider than the
+footprint; Hakvoort (NRW) one piece of 38 m²; BMW Euler (Hessen) one corner
+of 18 m² after the ramp beside the parking deck was dropped (2.5 to 7.8 m
+along the wall). Without the flatness test a row of trees beside the deck
+grew in (494 m² at Euler).
+
+Live, within 200 m of five sites (NRW, Hessen, Berlin), the services
+answered in 0.6 to 1.7 s, the cache in under 10 ms, and the extension took
+80 to 150 ms. Without the house and height limits it drew 77 pieces, most
+of them 10 to 40 m² at houses; with the house limit 28, of which 9 were
+trees or hedges by eye, all of them under 4 m. With the limits it draws 18: by eye
+about 14 are roof beyond the footprint (canopies, overhangs, annexes the
+cadastre lacks), 3 are unclear and 1 is probably a tree. None of the 897
+stored detections of these sites lies on a canopy drawn.
+
+**Limits.** The models show the survey flight, which can be several years
+old (NRW flies every five years): later canopies are missing, removed ones
+are still drawn, and a van or truck taller than 2.5 m that stood level
+against a wall during the flight could be read as one. A canopy lower than
+2.5 m is not found. Edges follow a 1 m grid. Only the selected site's
+surroundings within 200 m are read.
 
 ## House coordinates for the anchor
 

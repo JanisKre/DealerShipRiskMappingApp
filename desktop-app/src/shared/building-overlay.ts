@@ -12,14 +12,30 @@ import { z } from "zod";
  * - `roof`: detections on it are removed from the count,
  * - `parking`: a car park by cadastral function or OSM tag, never masked,
  * - `deck`: a roof whose detections are kept because they are packed like
- *   on a parking deck.
+ *   on a parking deck,
+ * - `canopy`: roof beyond a footprint (canopy, overhang) found in height
+ *   data; drawn only, the mask does not use it
+ *   (main/services/detection/roof-extension.ts).
  */
-export const BUILDING_OVERLAY_ROLES = ["roof", "parking", "deck"] as const;
+export const BUILDING_OVERLAY_ROLES = [
+  "roof",
+  "parking",
+  "deck",
+  "canopy",
+] as const;
 export const BuildingOverlayRoleSchema = z.enum(BUILDING_OVERLAY_ROLES);
 export type BuildingOverlayRole = z.infer<typeof BuildingOverlayRoleSchema>;
 
-/** The sources of footprints a lookup asks. */
-export const BUILDING_OVERLAY_SOURCES = ["tiles", "state", "osm"] as const;
+/**
+ * The sources a lookup asks: footprints from the building tiles, the
+ * state's service and OSM, and the state's height models for canopies.
+ */
+export const BUILDING_OVERLAY_SOURCES = [
+  "tiles",
+  "state",
+  "osm",
+  "heights",
+] as const;
 export const BuildingOverlaySourceSchema = z.enum(BUILDING_OVERLAY_SOURCES);
 export type BuildingOverlaySource = z.infer<typeof BuildingOverlaySourceSchema>;
 
@@ -54,7 +70,9 @@ export const BuildingOverlayRequestSchema = z.object({
    * Sources whose answer the caller already has. The lookup answers when
    * one of the others has answered, or after `waitMs`.
    */
-  have: z.array(BuildingOverlaySourceSchema).max(3),
+  have: z
+    .array(BuildingOverlaySourceSchema)
+    .max(BUILDING_OVERLAY_SOURCES.length),
   /** Longest wait for a new answer. */
   waitMs: z.number().int().min(0).max(BUILDING_OVERLAY_MAX_WAIT_MS),
   /** Half side of the area to cover: the lot with a margin. */
@@ -71,8 +89,11 @@ export const BuildingOverlayBuildingSchema = z.object({
   ring: RingSchema,
   /** Courtyards: open ground inside the footprint, not masked. */
   holes: z.array(RingSchema).max(100).optional(),
-  /** OSM, the nationwide building tiles (BKG), or the state's own service. */
-  source: z.enum(["osm", "bkg", "state"]),
+  /**
+   * OSM, the nationwide building tiles (BKG), the state's own service, or
+   * (canopies) the state's height models.
+   */
+  source: z.enum(["osm", "bkg", "state", "heights"]),
   role: BuildingOverlayRoleSchema,
   /** Building function as the cadastre names it, where known. */
   label: z.string().max(80).optional(),
@@ -103,11 +124,13 @@ export const BuildingOverlaySchema = z.object({
     tiles: BuildingOverlaySourceStatusSchema,
     state: BuildingOverlaySourceStatusSchema,
     osm: BuildingOverlaySourceStatusSchema,
+    /** `answered` also where no state service exists: nothing is missing. */
+    heights: BuildingOverlaySourceStatusSchema,
   }),
   /** State whose own building service answered, null when none did. */
   stateName: z.string().max(200).nullable(),
   /** Required attributions of the official footprints drawn. */
-  attributions: z.array(z.string().max(200)).max(4),
+  attributions: z.array(z.string().max(200)).max(5),
   /**
    * Stored detections of the site that lie on a roof drawn here: the mask
    * of their count lacked that footprint, and a new count would remove them.

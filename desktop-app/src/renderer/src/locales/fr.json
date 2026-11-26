@@ -1486,6 +1486,7 @@
       "buildings": "Bâtiments (masque des toits)",
       "buildingRoof": "Toit, détections retirées",
       "buildingParking": "Parking couvert ou à étages, les véhicules comptent",
+      "buildingCanopy": "Auvent ou débord de toit (données d’altitude), véhicules comptés",
       "buildingRemoved_one": "Le comptage de ce site a retiré {{count}} détection sur un toit.",
       "buildingRemoved_other": "Le comptage de ce site a retiré {{count}} détections sur des toits."
     },
@@ -1772,20 +1773,25 @@
       "summary_one": "{{count}} bâtiment dessiné. Source : {{sources}}",
       "summary_other": "{{count}} bâtiments dessinés. Sources : {{sources}}",
       "footprintNote": "Sont dessinées les emprises des bâtiments, c’est-à-dire les murs extérieurs. Les auvents et les débords de toit se trouvent en dehors.",
+      "canopyNote_one": "Les contours sont les emprises des bâtiments, c’est-à-dire les murs extérieurs. {{count}} auvent ou débord de toit issu des données d’altitude du Land est ajouté en pointillés (état du survol). Les véhicules dessous restent comptés.",
+      "canopyNote_other": "Les contours sont les emprises des bâtiments, c’est-à-dire les murs extérieurs. {{count}} auvents et débords de toit issus des données d’altitude du Land sont ajoutés en pointillés (état du survol). Les véhicules dessous restent comptés.",
       "pendingSources": "Encore en chargement : {{sources}}",
       "stateService": "service du Land",
       "officialMissing": "Les services officiels n’ont pas répondu, les contours officiels manquent.",
       "osmMissing": "OpenStreetMap n’a pas répondu, les bâtiments cartographiés seulement là manquent.",
+      "heightsMissing": "Les données d’altitude du Land n’ont pas répondu ; les auvents et débords de toit manquent.",
       "truncated": "Un service a tronqué sa réponse, certains bâtiments peuvent manquer.",
       "role": {
         "roof": "Toit : les détections ici ne sont pas comptées",
         "parking": "Parking couvert ou à étages : les véhicules comptent",
-        "deck": "Toit densément occupé, compté comme parking"
+        "deck": "Toit densément occupé, compté comme parking",
+        "canopy": "Auvent ou débord de toit issu des données d’altitude : véhicules comptés"
       },
       "source": {
         "bkg": "basemap.de (BKG)",
         "state": "Land {{state}}",
-        "osm": "OpenStreetMap"
+        "osm": "OpenStreetMap",
+        "heights": "Données d’altitude du Land"
       },
       "osmAttribution": "Bâtiments © contributeurs OpenStreetMap (ODbL)",
       "vehiclesOnRoofs_one": "{{count}} véhicule compté se trouve sur l’un de ces toits. Un nouveau comptage le retire.",

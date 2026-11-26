@@ -1486,6 +1486,7 @@
       "buildings": "Gebäude (Dachmaske)",
       "buildingRoof": "Dach, Treffer entfernt",
       "buildingParking": "Parkbau oder Parkdeck, Fahrzeuge zählen",
+      "buildingCanopy": "Vordach oder Dachüberstand (Höhendaten), Fahrzeuge zählen",
       "buildingRemoved_one": "Bei der Zählung dieses Standorts wurde {{count}} Treffer auf einem Dach entfernt.",
       "buildingRemoved_other": "Bei der Zählung dieses Standorts wurden {{count}} Treffer auf Dächern entfernt."
     },
@@ -1772,20 +1773,25 @@
       "summary_one": "{{count}} Gebäude gezeichnet. Quelle: {{sources}}",
       "summary_other": "{{count}} Gebäude gezeichnet. Quellen: {{sources}}",
       "footprintNote": "Gezeichnet sind Gebäudegrundrisse, also die Außenwände. Vordächer und Dachüberstände liegen außerhalb.",
+      "canopyNote_one": "Gezeichnet sind Gebäudegrundrisse, also die Außenwände. {{count}} Vordach oder Dachüberstand aus den Höhendaten des Landes ist gestrichelt ergänzt (Stand der Befliegung). Fahrzeuge darunter zählen weiter.",
+      "canopyNote_other": "Gezeichnet sind Gebäudegrundrisse, also die Außenwände. {{count}} Vordächer und Dachüberstände aus den Höhendaten des Landes sind gestrichelt ergänzt (Stand der Befliegung). Fahrzeuge darunter zählen weiter.",
       "pendingSources": "Wird noch nachgeladen: {{sources}}",
       "stateService": "Landesdienst",
       "officialMissing": "Die amtlichen Dienste haben nicht geantwortet, die amtlichen Umrisse fehlen.",
       "osmMissing": "OpenStreetMap hat nicht geantwortet, dort zusätzlich erfasste Gebäude fehlen.",
+      "heightsMissing": "Die Höhendaten des Landes haben nicht geantwortet, Vordächer und Dachüberstände fehlen.",
       "truncated": "Ein Dienst hat seine Antwort gekürzt, einzelne Gebäude können fehlen.",
       "role": {
         "roof": "Dach: Treffer hier werden nicht gezählt",
         "parking": "Parkhaus oder Parkdeck: Fahrzeuge zählen",
-        "deck": "Dicht belegtes Dach, als Parkdeck gezählt"
+        "deck": "Dicht belegtes Dach, als Parkdeck gezählt",
+        "canopy": "Vordach oder Dachüberstand aus Höhendaten: Fahrzeuge zählen"
       },
       "source": {
         "bkg": "basemap.de (BKG)",
         "state": "Land {{state}}",
-        "osm": "OpenStreetMap"
+        "osm": "OpenStreetMap",
+        "heights": "Höhendaten des Landes"
       },
       "osmAttribution": "Gebäude © OpenStreetMap-Mitwirkende (ODbL)",
       "vehiclesOnRoofs_one": "{{count}} gezähltes Fahrzeug liegt auf einem dieser Dächer. Eine neue Zählung entfernt es.",
