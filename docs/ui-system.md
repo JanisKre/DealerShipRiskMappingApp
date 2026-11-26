@@ -1,0 +1,182 @@
+# UI system
+
+The renderer is built from one set of components so every page, dialog and
+map card looks and behaves the same. This page is the rulebook; messages and
+notices have their own page, [Messages and feedback](ui-feedback.md).
+
+The rules came out of a full live test of every screen (26 Nov 2026): most
+of the ~160 findings were the same job done in different ways in different
+places. Before adding UI, map each need to a component below. A new building
+block is the exception and needs a reason.
+
+## Components
+
+Only shadcn/ui components from `desktop-app/src/renderer/src/components/ui/`
+and lucide-react icons. No raw `<button>`, `<input>` (hidden file inputs
+aside), `<select>`, `<table>`, `<details>`/`<summary>`, native date or range
+fields, and no hand-made menus, chips, tabs or popovers.
+
+| Need                                                                    | Component                                                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Action                                                                  | `Button`; icon-only `HintButton` (tooltip and `aria-label`) |
+| A link that reads as text                                               | `Button variant="link" asChild` around the `<a>`            |
+| Fold a whole card                                                       | `common/FoldableCard`                                       |
+| Fold a section inside a card, panel or dialog ("Advanced …", "Details") | `common/Disclosure`                                         |
+| Card floating over the map                                              | `map/MapCard`                                               |
+| One of 2–4 short options                                                | `ToggleGroup type="single" variant="outline"`               |
+| One of several described options                                        | `RadioGroup`                                                |
+| One of a longer list                                                    | `Select`                                                    |
+| On/off that applies at once                                             | `Switch`                                                    |
+| Pick items in a list or form                                            | `Checkbox` (`"indeterminate"` for a partial select-all)     |
+| A single pressed state (panel toggle, mode)                             | `Toggle`                                                    |
+| Number in a range                                                       | `Slider` (Radix; one number in, one number out)             |
+| Date                                                                    | `DatePicker` (`ui/date-picker`, ISO in and out)             |
+| Pages inside a view                                                     | `Tabs`                                                      |
+| Menu of actions                                                         | `DropdownMenu`                                              |
+| Searchable list, suggestions, switcher                                  | `Command` (in a `Popover` or `CommandDialog`)               |
+| Explanation on demand                                                   | `TileInfo` / `SettingInfo` (the ⓘ, a `Popover`)             |
+| Hint on hover or focus                                                  | `Tooltip` (Electron shows no native `title`)                |
+| Overlay                                                                 | `Dialog`, `Sheet`                                           |
+| Data table                                                              | `Table`                                                     |
+| Status, count, "changed"                                                | `Badge`                                                     |
+| Charts                                                                  | `ui/chart` (shared tooltip box and colors)                  |
+
+## Folding (progressive disclosure)
+
+Two components, both built on `ui/collapsible`, both with a `ChevronRight`
+left of the title that turns down when open:
+
+- **`FoldableCard`**: title, its ⓘ, a status badge and a one-line summary
+  while folded. Settings and Parameters use it for every card.
+- **`Disclosure`**: a bordered row with the title, the current value on the
+  right, and the detail on demand.
+
+Rules:
+
+- Folded by default, except the one thing the user came for (General in
+  Settings, the first tab's key facts).
+- "Advanced …" is the last row of a card and starts closed.
+- Content is created on first open and then kept, so a half-typed entry or a
+  computed chart survives closing it.
+- A chevron turns with its own trigger (`[[data-state=open]>&]:rotate-90`),
+  never with an open ancestor.
+- Every `CollapsibleTrigger` has a `CollapsibleContent`; otherwise its
+  `aria-controls` points nowhere (axe fails the e2e test).
+
+## Buttons
+
+| Role                                     | Variant           |
+| ---------------------------------------- | ----------------- |
+| The main action of a view (one per view) | `default`         |
+| Secondary                                | `outline`         |
+| Tertiary, inline, in toolbars            | `ghost` or `link` |
+| Deletes or overwrites                    | `destructive`     |
+
+Sizes come from the component, never from `className` (`h-*`, `size-*`,
+`text-*`):
+
+| Size                  | Use                                                  |
+| --------------------- | ---------------------------------------------------- |
+| `default`, `sm`, `xs` | text buttons; `xs` in notices, popups and dense rows |
+| `icon` (36 px)        | standalone icon buttons                              |
+| `icon-sm` (32 px)     | toolbars, panel headers, table rows                  |
+| `icon-xs` (28 px)     | dense list rows, chat messages                       |
+
+A disabled button says why, in a helper line next to it or a tooltip.
+
+## Explanations
+
+One pattern: the ⓘ next to a title or label holds the background (what it
+is, how it is calculated, its limits). Under the title there is at most one
+short helper line. The same explanation never appears as ⓘ and paragraph and
+inline note.
+
+## States
+
+| State                                     | Component                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| Loading content that will appear in place | `Skeleton`                                                                   |
+| A busy button                             | `Loader2` with `animate-spin` inside the `Button`                            |
+| A long job with counts                    | `Progress`                                                                   |
+| Nothing here yet                          | `EmptyState` (full on a page, `compact` in lists, panels, popovers)          |
+| A control's own failure                   | `Alert variant="destructive"`                                                |
+| A field's validation                      | inline under the field, `text-sm text-destructive`, cleared on the next edit |
+| A lasting state, a warning with an action | `Alert` with the action inside (see [Messages and feedback](ui-feedback.md)) |
+
+## Saving and feedback
+
+- Field edits save on their own. They get no toast. `markAutosaved()`
+  (`lib/autosave.ts`) updates the header's "Autosaved · time", the same
+  indicator as for portfolio edits.
+- Explicit actions (save a key, import, export, delete, reset) answer with
+  one toast via `notify`.
+- Destructive actions confirm in a `Dialog` with a `destructive` button, or
+  offer Undo in the toast.
+- Errors from the main process become a translated sentence: pass them as
+  `cause` (`errorReason()` strips the IPC prefix and maps internal codes such
+  as `LLM_NOT_CONFIGURED`). Never put `String(error)` into UI text.
+- AI features check `useLlmReady` / `isLlmConfigured` first and show the same
+  "not set up" notice with "Set up AI" everywhere (see
+  [AI features](ai-features.md)).
+
+## Typography, color, icons
+
+- Font sizes `text-xs` (smallest), `text-sm`, `text-base`; page titles
+  `text-lg font-semibold` (h2, the shell holds the h1). No arbitrary sizes
+  such as `text-[11px]`.
+- Theme tokens only (`text-muted-foreground`, `bg-muted`, `border`,
+  `primary`, `warning`, `destructive`). Fixed colors only for data
+  (hail zones, charts), and those must read in dark mode.
+- Icons `size-4`; `size-3.5` in dense text rows.
+
+## Dates and numbers
+
+Through `lib/format.ts` in the UI language:
+
+- `isoDate(value)`: the one date format, medium style ("Nov 17, 2026",
+  "17.11.2026", "17 nov. 2026").
+- `formatDateTime(value)`: a moment, date and short time.
+- `eur`, `eurCompact`, `num`, `pct` for numbers. German and French put a
+  no-break space before `%`.
+
+No `toLocaleDateString` with own options and no hard-coded locale in
+components.
+
+## Map cards
+
+Legend, Layers, the hail cards and the hints are `MapCard`s. On a wide map
+the notices sit on top, the cards below them (left: hail cards and legend,
+right: layers). Below 680 px (assistant open) everything stacks in one
+column that folds Legend and Layers and ends above the Leaflet attribution.
+The marker popup is a React component (`map/MarkerPopup.tsx`) that pans clear
+of the cards (`map/popupPan.ts`).
+
+## Wording
+
+- English: US spelling (analyze, color, neighbor, canceled), sentence case
+  for titles, labels and buttons.
+- German: impersonal where possible, otherwise "du" (never "Sie" or "ihr");
+  German words where they exist (Vorlage, Beschriftung, Version). Domain
+  terms stay: EAL, PML, Exposure.
+- One "…" character for ellipses, no space before it.
+- Plurals through i18next `_one` / `_other`; placeholders identical in every
+  language (`locales.test.ts` checks this).
+- Every key in `en.json`, `de.json` and `fr.json`.
+- Shared terms:
+
+| Meaning                        | EN                                    | DE                                 |
+| ------------------------------ | ------------------------------------- | ---------------------------------- |
+| A boundary that needs a review | Check boundary; N boundaries to check | Grenze prüfen; N Grenzen zu prüfen |
+| Running an analysis again      | Reanalyze                             | Neu analysieren                    |
+| A hail event                   | hailstorm                             | Hagelunwetter                      |
+| The AI                         | AI, AI assistant                      | KI, KI-Assistent                   |
+| No AI configured               | Not set up                            | Nicht eingerichtet                 |
+
+Icons come from the component; strings carry no "⚠".
+
+## Checking a change
+
+- Unit tests for logic; e2e (`npm run test:e2e`) runs axe on every page in
+  light and dark.
+- Look at the change in the running app in English and German, light and
+  dark, with the assistant panel open and closed.

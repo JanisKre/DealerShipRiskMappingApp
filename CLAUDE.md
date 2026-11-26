@@ -6,6 +6,8 @@ Dealership Risk Mapping is a local, single-user Electron application. The
 renderer is untrusted web content, the preload is a narrow typed bridge, and
 the main process owns filesystem, network, database, and native-module access.
 Read the relevant skill in `.claude/skills/` before changing a governed area.
+Renderer UI follows one shadcn/ui system: read `docs/ui-system.md` (skill
+`ui-system`) before adding or changing pages, dialogs, panels or texts.
 
 ## Non-negotiable boundaries
 

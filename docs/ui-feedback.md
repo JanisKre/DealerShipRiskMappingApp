@@ -1,7 +1,8 @@
 # Messages and feedback
 
 How the app answers an action, so every message reads and looks the same.
-There are two kinds, and one component for each.
+There are two kinds, and one component for each. The components, folds and
+wording rules around them are in [UI system](ui-system.md).
 
 ## Toasts: the answer to an action
 
@@ -31,6 +32,10 @@ Writing a message:
 - At most one **action** (Undo, Open settings, Show in folder). A toast with
   an action stays at least 8 s.
 - The same title twice replaces the first instead of stacking.
+- Field edits that save on their own get no toast: `markAutosaved()`
+  (`lib/autosave.ts`) updates the header's "Autosaved · time" instead.
+- Toasts appear bottom left, where they cover the least (primary actions sit
+  on the right). While a dialog shows a reason inline, no toast repeats it.
 
 ## Inline notices: a lasting state
 
@@ -52,8 +57,8 @@ Toasts use the same surface, border, icons and type sizes as `Alert`.
 
 ## Map elements
 
-Location pins, cluster badges, hover tooltips, the location popup and the
-storm's drag handle are Leaflet DOM, styled in
+Location pins, cluster badges, hover tooltips and the storm's drag handle
+are Leaflet DOM, styled in
 `desktop-app/src/renderer/src/styles/globals.css` with the app's tokens, so
 they follow light and dark mode:
 
@@ -62,5 +67,8 @@ they follow light and dark mode:
   badge; the selected pin gets the focus ring.
 - **Cluster**: a round card badge with the count; its ring shows the highest
   hail zone inside.
-- **Tooltip and popup**: the popover surface; popup actions are the app's
-  buttons, review points small warning notices.
+- **Tooltip and popup**: the popover surface. The popup's body is a React
+  component (`map/MarkerPopup.tsx`) rendered into the Leaflet popup: the zone
+  as a `Badge`, a review point as a compact warning `Alert`, actions as
+  `Button size="xs"`. It pans clear of the map cards and notices, and Esc
+  closes it.
