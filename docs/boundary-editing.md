@@ -3,7 +3,13 @@
 A boundary is edited on the map (layer panel → Edit → "Edit boundaries", the
 review notice's "Correct", or the detail dialog's "Edit on map"). The notice
 at the top of the map then offers three tools. Points acts on every
-visible outline; Parcels and Address act on the selected location.
+visible outline; Parcels and Address act on the selected location. With
+none selected (after a start, or when editing begins from the layer panel)
+they select the location whose outline is in the map view, the one nearest
+to its centre when there are several (`siteInView`). With no outline in
+view, a tap says that a location has to be selected first. Before, such
+taps did nothing at all, while the cadastre overlay showed parcels that
+looked ready to be tapped.
 
 | Tool        | What a user does                                      | What happens                                                                                                               |
 | ----------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |

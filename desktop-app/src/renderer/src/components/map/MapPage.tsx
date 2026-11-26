@@ -44,6 +44,7 @@ import { ViewPersistence } from "./ViewPersistence";
 import {
   boundaryReviewQueue,
   geometryBounds,
+  siteInView,
   withSelected,
 } from "./mapSelection";
 import {
@@ -370,6 +371,18 @@ export function MapPage(): React.JSX.Element {
   useEffect(() => {
     frameSelectedLot();
   }, [editing, selectedId]);
+
+  // Parcels and Address act on the selected location. With none selected
+  // (a fresh start, editing started from the layer panel) they take the one
+  // in view: the cadastre overlay may show parcels all the same, and every
+  // tap on them would do nothing.
+  const toolNeedsSite =
+    editing && boundaryTool !== "points" && selectedId == null;
+  useEffect(() => {
+    if (!toolNeedsSite) return;
+    const inView = siteInView(visibleDealerships, viewBounds);
+    if (inView) select(inView);
+  }, [toolNeedsSite, visibleDealerships, viewBounds, select]);
 
   // Keys of the review notice: ↵ confirms and moves on, E corrects, N skips.
   const reviewKeysActive =

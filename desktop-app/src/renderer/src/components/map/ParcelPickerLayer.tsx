@@ -124,12 +124,18 @@ export function ParcelPickerLayer({
         setHovered(null);
       },
       click: (event: LeafletMouseEvent) => {
-        if (!taps || siteId == null || busy.current) return;
+        if (!active || !tappable || busy.current) return;
         // A storm being drawn takes the map clicks.
         if (useHailReplayStore.getState().mapMode) return;
         // Only a tap on the ground: not one on a control or a notice that
         // sits inside the map container and let the click through.
         if (!onGround(event.originalEvent?.target, map.getContainer())) return;
+        // No location selected and none in view to take: say what is missing
+        // instead of dropping the tap.
+        if (siteId == null) {
+          notify.info(t("map.boundaryTools.selectSite"));
+          return;
+        }
         busy.current = true;
         void tapParcel(siteId, [event.latlng.lng, event.latlng.lat], t).finally(
           () => {
@@ -138,7 +144,7 @@ export function ParcelPickerLayer({
         );
       },
     }),
-    [taps, siteId, t, map],
+    [taps, active, tappable, siteId, t, map],
   );
   useMapEvents(handlers);
   // The pointer says that a tap does something here.
@@ -239,7 +245,15 @@ async function tapParcel(
     }
   }
   if (!parcel) {
-    notify.info(t("map.boundaryTools.noParcelHere"));
+    // While the site's parcels are still on their way, "no parcel here"
+    // would be wrong.
+    notify.info(
+      t(
+        picker.status === "loading"
+          ? "map.boundaryTools.parcelsLoading"
+          : "map.boundaryTools.noParcelHere",
+      ),
+    );
     return;
   }
   // The latest outline: an earlier tap may just have changed it.

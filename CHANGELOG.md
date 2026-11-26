@@ -98,6 +98,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   footprints, which roof overhangs and canopies lie outside of. See
   `docs/official-buildings.md`, "Buildings at a tile edge" and "One outline
   per roof".
+- **Parcels and Address work without picking a location first.** After a
+  start no location is selected; "Edit boundaries" from the layer panel
+  then offered the Parcels tool, the cadastre overlay showed parcels, and
+  every tap on them did nothing, without a message. The two tools now
+  select the location whose outline is in view (the nearest to the centre
+  of the map when there are several). With none in view a tap says that a
+  location has to be selected, and a tap while the parcels are still
+  loading says so instead of "There is no parcel at this spot".
 - **Boundary editing: parcels and further addresses.** A tap on a narrow
   strip parcel (under 1 m wide on average) reported "added" and changed
   nothing, and such a parcel could not be taken out of an outline either:

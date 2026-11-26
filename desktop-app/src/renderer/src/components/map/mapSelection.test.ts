@@ -5,6 +5,7 @@ import {
   frozenOrder,
   boundaryReviewQueue,
   geometryBounds,
+  siteInView,
   withSelected,
 } from "./mapSelection";
 
@@ -82,6 +83,56 @@ describe("geometryBounds", () => {
 
   it("returns null for an empty geometry", () => {
     expect(geometryBounds({ type: "Polygon", coordinates: [] })).toBeNull();
+  });
+});
+
+describe("siteInView", () => {
+  /** A site with a square outline of 0.002° around its point. */
+  function lot(id: string, lat: number, lon: number): AnalyzedDealership {
+    const d = 0.001;
+    return {
+      id,
+      name: `Autohaus ${id}`,
+      lat,
+      lon,
+      boundary: {
+        polygon: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [lon - d, lat - d],
+              [lon + d, lat - d],
+              [lon + d, lat + d],
+              [lon - d, lat + d],
+              [lon - d, lat - d],
+            ],
+          ],
+        },
+      } as BoundaryResult,
+    } as AnalyzedDealership;
+  }
+  const view = { south: 51.02, north: 51.04, west: 13.77, east: 13.8 };
+
+  it("takes the only location whose outline is in view", () => {
+    expect(
+      siteInView([lot("far", 52.5, 13.4), lot("a", 51.03, 13.78)], view),
+    ).toBe("a");
+  });
+
+  it("takes the one nearest to the centre of the view when there are several", () => {
+    const sites = [lot("edge", 51.021, 13.771), lot("centre", 51.031, 13.786)];
+    expect(siteInView(sites, view)).toBe("centre");
+  });
+
+  it("counts an outline that reaches into the view although its point lies outside", () => {
+    expect(siteInView([lot("a", 51.0195, 13.78)], view)).toBe("a");
+  });
+
+  it("finds none when no outline is in view, the view is unknown, or a site has no outline", () => {
+    expect(siteInView([lot("far", 52.5, 13.4)], view)).toBeNull();
+    expect(siteInView([lot("a", 51.03, 13.78)], null)).toBeNull();
+    const bare = { ...lot("a", 51.03, 13.78), boundary: undefined };
+    expect(siteInView([bare as AnalyzedDealership], view)).toBeNull();
   });
 });
 
