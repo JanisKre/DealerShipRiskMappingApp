@@ -101,7 +101,8 @@ rm -f "$build_log"
 # The built app runs the Electron binary from this checkout's node_modules.
 # Electron downloads that binary on first use, not during `npm ci`; resolving
 # its path here fetches it when it is missing.
-ELECTRON_BIN="$(env -u ELECTRON_RUN_AS_NODE node -p 'require("electron")')"
+# The download prints a progress line first; the path is the last line.
+ELECTRON_BIN="$(env -u ELECTRON_RUN_AS_NODE node -p 'require("electron")' | tail -n 1)"
 [[ -x "$ELECTRON_BIN" ]] || fail "Electron binary not found ($ELECTRON_BIN)."
 running() { pgrep -f "$ELECTRON_BIN" >/dev/null 2>&1; }
 
