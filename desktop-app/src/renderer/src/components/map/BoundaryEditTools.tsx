@@ -87,7 +87,7 @@ export function BoundaryEditingNotice({
           className="shrink-0"
           onClick={() => setEditing(false)}
         >
-          <Check className="size-3" />
+          <Check />
           {t("map.page.editingDone")}
         </Button>
       }
@@ -104,16 +104,16 @@ export function BoundaryEditingNotice({
           if (value) setTool(value as BoundaryTool);
         }}
       >
-        <ToggleGroupItem value="points" className="gap-1 text-xs">
-          <Spline className="size-3.5" />
+        <ToggleGroupItem value="points">
+          <Spline />
           {t("map.boundaryTools.points")}
         </ToggleGroupItem>
-        <ToggleGroupItem value="parcels" className="gap-1 text-xs">
-          <LandPlot className="size-3.5" />
+        <ToggleGroupItem value="parcels">
+          <LandPlot />
           {t("map.boundaryTools.parcels")}
         </ToggleGroupItem>
-        <ToggleGroupItem value="address" className="gap-1 text-xs">
-          <MapPin className="size-3.5" />
+        <ToggleGroupItem value="address">
+          <MapPin />
           {t("map.boundaryTools.address")}
         </ToggleGroupItem>
       </ToggleGroup>
@@ -248,11 +248,7 @@ function AddressForm({
           variant="outline"
           disabled={busy || text.trim().length < 3}
         >
-          {busy ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Search className="size-3" />
-          )}
+          {busy ? <Loader2 className="animate-spin" /> : <Search />}
           {t("map.boundaryTools.addressSearch")}
         </Button>
       </form>
@@ -318,11 +314,11 @@ function AddressResult({
       </p>
       <AlertActions>
         <Button type="button" size="xs" onClick={onAdd}>
-          <Check className="size-3" />
+          <Check />
           {t("map.boundaryTools.addressAdd")}
         </Button>
         <Button type="button" size="xs" variant="ghost" onClick={onDiscard}>
-          <X className="size-3" />
+          <X />
           {t("map.boundaryTools.addressDiscard")}
         </Button>
       </AlertActions>

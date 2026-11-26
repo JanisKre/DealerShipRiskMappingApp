@@ -1,4 +1,3 @@
-import { useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@renderer/components/ui/button";
@@ -14,7 +13,7 @@ import { Input } from "@renderer/components/ui/input";
 import { parseLocaleNumber } from "./parameterInput";
 import { type ParameterField, readableValue } from "./parameterFields";
 
-/** One editable parameter, the reset dialog and the collapsible group. */
+/** One editable parameter and the reset dialog. */
 
 type ParameterEditorProps = {
   field: ParameterField;
@@ -25,14 +24,27 @@ type ParameterEditorProps = {
   locale: string;
   disabled: boolean;
   onDraftChange: (value: string) => void;
-  /** Receives the raw field text so an empty field isn't read as 0. */
-  onCommit: (raw: string) => void;
+  /**
+   * Receives the raw field text so an empty field isn't read as 0. `blur`:
+   * the focus left the field, so a rejected value is reverted (its message
+   * stays); on Enter it stays for correcting.
+   */
+  onCommit: (raw: string, source: "blur" | "enter") => void;
   /** Escape: drop the draft and show the stored value again. */
   onRevert: () => void;
-  /** Narrow table cell: smaller minimum width, no readable-value line. */
+  /**
+   * Narrow table cell: smaller minimum width, no readable-value line, and
+   * the error is shown by the table below it (it would widen the column).
+   */
   compact?: boolean;
   /** Why the typed value was not taken; shown under the field. */
   error?: string;
+  /**
+   * Whether the editor prints `error` itself. Off where the caller shows it
+   * (under a table, or across the whole settings-style row) with the id
+   * `parameter-<key>-error`; the field still points at it.
+   */
+  showErrorText?: boolean;
 };
 
 export function ParameterEditor({
@@ -47,6 +59,7 @@ export function ParameterEditor({
   onRevert,
   compact = false,
   error,
+  showErrorText = !compact,
 }: ParameterEditorProps): React.JSX.Element {
   const errorId = `parameter-${field.key}-error`;
   const readable = compact
@@ -71,10 +84,10 @@ export function ParameterEditor({
           spellCheck={false}
           value={value}
           onChange={(event) => onDraftChange(event.target.value)}
-          onBlur={() => onCommit(value)}
+          onBlur={() => onCommit(value, "blur")}
           onKeyDown={(event) => {
             // Enter commits and keeps the focus; Escape discards the draft.
-            if (event.key === "Enter") onCommit(value);
+            if (event.key === "Enter") onCommit(value, "enter");
             if (event.key === "Escape") {
               event.preventDefault();
               onRevert();
@@ -94,19 +107,19 @@ export function ParameterEditor({
           </span>
         )}
       </div>
-      {error ? (
-        // Inline, at the field it belongs to (UW-29): toasts piled up and
-        // could be read as belonging to another field.
-        <p id={errorId} className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
-      ) : (
-        readable && (
-          <p className="pr-2 text-right text-xs text-muted-foreground tabular-nums">
-            = {readable}
-          </p>
-        )
-      )}
+      {error
+        ? // Inline, at the field it belongs to (UW-29): toasts piled up and
+          // could be read as belonging to another field.
+          showErrorText && (
+            <p id={errorId} className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )
+        : readable && (
+            <p className="pr-2 text-right text-xs text-muted-foreground tabular-nums">
+              = {readable}
+            </p>
+          )}
     </div>
   );
 }
@@ -144,27 +157,5 @@ export function ResetDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function NativeDetails({
-  initiallyOpen,
-  children,
-}: {
-  initiallyOpen?: boolean;
-  children: ReactNode;
-}): React.JSX.Element {
-  const setRef = useCallback(
-    (node: HTMLDetailsElement | null) => {
-      if (node) node.open = initiallyOpen ?? false;
-    },
-    [initiallyOpen],
-  );
-
-  // `group` on <details>: its `open` attribute drives the chevron.
-  return (
-    <details ref={setRef} className="group">
-      {children}
-    </details>
   );
 }

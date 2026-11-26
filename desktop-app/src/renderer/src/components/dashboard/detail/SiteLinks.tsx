@@ -20,6 +20,7 @@ import {
   websiteLabel,
 } from "@shared/website";
 import { Button } from "@renderer/components/ui/button";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
 import { useAppStore } from "@renderer/store/appStore";
 
@@ -155,35 +156,27 @@ export function WebsiteRow({
               setInvalid(false);
             }}
           />
-          <Button
+          <HintButton
             type="submit"
-            size="sm"
+            size="icon-sm"
             variant="outline"
-            className="h-8"
             disabled={saving}
-            title={t("dashboard.detailDialog.websiteSave")}
+            aria-label={t("dashboard.detailDialog.websiteSave")}
           >
-            <Check className="size-3.5" />
-            <span className="sr-only">
-              {t("dashboard.detailDialog.websiteSave")}
-            </span>
-          </Button>
-          <Button
+            <Check />
+          </HintButton>
+          <HintButton
             type="button"
-            size="sm"
+            size="icon-sm"
             variant="ghost"
-            className="h-8"
             onClick={() => setEditing(false)}
-            title={t("dashboard.detailDialog.websiteCancel")}
+            aria-label={t("dashboard.detailDialog.websiteCancel")}
           >
-            <X className="size-3.5" />
-            <span className="sr-only">
-              {t("dashboard.detailDialog.websiteCancel")}
-            </span>
-          </Button>
+            <X />
+          </HintButton>
         </div>
         {invalid && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {t("dashboard.detailDialog.websiteInvalid")}
           </p>
         )}
@@ -195,15 +188,15 @@ export function WebsiteRow({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <Globe className="size-3.5 shrink-0 text-muted-foreground" />
       {website ? (
-        <a
-          href={website}
-          target="_blank"
-          rel="noreferrer"
-          className="min-w-0 truncate text-primary hover:underline"
-          title={website}
+        <Button
+          asChild
+          variant="link"
+          className="h-auto min-w-0 justify-start p-0"
         >
-          {websiteLabel(website)}
-        </a>
+          <a href={website} target="_blank" rel="noreferrer" title={website}>
+            <span className="truncate">{websiteLabel(website)}</span>
+          </a>
+        </Button>
       ) : detecting ? (
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" />
@@ -224,26 +217,20 @@ export function WebsiteRow({
         </span>
       )}
       <div className="ml-auto flex items-center gap-1">
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-7 gap-1 px-2 text-xs"
-          onClick={startEditing}
-        >
-          <Pencil className="size-3" />
+        <Button size="xs" variant="ghost" onClick={startEditing}>
+          <Pencil />
           {website
             ? t("dashboard.detailDialog.websiteEdit")
             : t("dashboard.detailDialog.websiteAdd")}
         </Button>
         {userProvided && (
           <Button
-            size="sm"
+            size="xs"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-xs"
             disabled={saving}
             onClick={() => void apply(null)}
           >
-            <RotateCcw className="size-3" />
+            <RotateCcw />
             {t("dashboard.detailDialog.websiteReset")}
           </Button>
         )}
@@ -285,8 +272,8 @@ export function OsmDetailsSection({
   if (!hasInfo || !details) return null;
 
   return (
-    <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3 text-sm">
-      <h4 className="text-xs font-semibold text-muted-foreground">
+    <div className="space-y-1.5 text-sm">
+      <h4 className="text-xs font-medium text-muted-foreground">
         {t("dashboard.detailDialog.osmHeading")}
       </h4>
       <div className="space-y-1">
@@ -299,13 +286,16 @@ export function OsmDetailsSection({
           </span>
         )}
         {details.email && (
-          <a
-            href={`mailto:${details.email}`}
-            className="flex items-center gap-1.5 hover:underline"
+          <Button
+            asChild
+            variant="link"
+            className="h-auto justify-start gap-1.5 p-0 font-normal"
           >
-            <Mail className="size-3.5 shrink-0 text-muted-foreground" />
-            {details.email}
-          </a>
+            <a href={`mailto:${details.email}`}>
+              <Mail className="size-3.5 shrink-0 text-muted-foreground" />
+              {details.email}
+            </a>
+          </Button>
         )}
         {details.openingHours && (
           <div className="flex items-start gap-1.5">

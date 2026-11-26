@@ -524,6 +524,13 @@ const api = {
       apiKey,
     } satisfies IpcRequest["settings:setLlmApiKey"]),
 
+  deleteLlmApiKey: (
+    provider: IpcRequest["settings:deleteLlmApiKey"]["provider"],
+  ): Promise<IpcResponse["settings:deleteLlmApiKey"]> =>
+    ipcRenderer.invoke(IPC.deleteLlmApiKey, {
+      provider,
+    } satisfies IpcRequest["settings:deleteLlmApiKey"]),
+
   setNatCatApiKey: (
     provider: IpcRequest["settings:setNatCatApiKey"]["provider"],
     apiKey: string,

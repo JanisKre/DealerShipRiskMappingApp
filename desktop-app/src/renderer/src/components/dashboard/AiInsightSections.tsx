@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { notify } from "@renderer/lib/notify";
+import { isoDate, num } from "@renderer/lib/format";
 import { Copy, Loader2, NotebookPen, ScanSearch, Sparkles } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { DEALERSHIP_NOTES_MAX_LENGTH } from "@shared/constants";
@@ -112,11 +113,9 @@ export function ChallengeSection({
 
 // --- Evidence memo -------------------------------------------------------------
 
-function factLabel(t: TFunction, fact: MemoFact, locale: string): string {
+function factLabel(t: TFunction, fact: MemoFact): string {
   const value =
-    typeof fact.value === "number"
-      ? new Intl.NumberFormat(locale).format(fact.value)
-      : fact.value;
+    typeof fact.value === "number" ? num(fact.value, 3) : fact.value;
   return `${t(`evidenceMemo.fact.${fact.key}`)}: ${value}`;
 }
 
@@ -128,7 +127,7 @@ function factLabel(t: TFunction, fact: MemoFact, locale: string): string {
 export function EvidenceMemoSection({
   d,
 }: Readonly<{ d: AnalyzedDealership }>): React.JSX.Element | null {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const ready = useLlmReady();
   const parameters = useAppStore((s) => s.parameters);
   const facts = useMemo(() => memoFacts(d), [d]);
@@ -191,7 +190,7 @@ export function EvidenceMemoSection({
                         {sentence.facts
                           .map((id) => byId.get(id))
                           .filter((f): f is MemoFact => f != null)
-                          .map((f) => factLabel(t, f, i18n.language))
+                          .map((f) => factLabel(t, f))
                           .join(" · ")}
                       </span>
                     )}
@@ -246,7 +245,9 @@ function CheckRow({
       <p className="text-xs text-muted-foreground">
         {t("siteCheck.image", {
           label: check.imageLabel,
-          date: check.imageCapturedAt ?? t("siteCheck.dateUnknown"),
+          date: check.imageCapturedAt
+            ? isoDate(check.imageCapturedAt)
+            : t("siteCheck.dateUnknown"),
         })}
       </p>
       {f.imageUsable ? (
@@ -340,7 +341,9 @@ export function SiteCheckSection({
     const f = r.current.findings;
     return [
       t("siteCheck.noteHeading", {
-        date: r.current.imageCapturedAt ?? t("siteCheck.dateUnknown"),
+        date: r.current.imageCapturedAt
+          ? isoDate(r.current.imageCapturedAt)
+          : t("siteCheck.dateUnknown"),
         model: r.current.model,
       }),
       ...(["hailNet", "canopy", "parkingStructure"] as const).map(
@@ -404,21 +407,27 @@ export function SiteCheckSection({
                 {s.absentOn
                   ? t("siteCheck.sinceBetween", {
                       feature: t(`siteCheck.feature.${s.feature}`),
-                      since: s.seenSince ?? t("siteCheck.dateUnknown"),
-                      absent: s.absentOn,
+                      since: s.seenSince
+                        ? isoDate(s.seenSince)
+                        : t("siteCheck.dateUnknown"),
+                      absent: isoDate(s.absentOn),
                     })
                   : t("siteCheck.sinceAtLeast", {
                       feature: t(`siteCheck.feature.${s.feature}`),
-                      since: s.seenSince ?? t("siteCheck.dateUnknown"),
+                      since: s.seenSince
+                        ? isoDate(s.seenSince)
+                        : t("siteCheck.dateUnknown"),
                     })}
               </p>
             ))}
             {result.history.length > 0 && (
-              <details>
-                <summary className="text-xs text-muted-foreground">
-                  {t("siteCheck.olderImages", { count: result.history.length })}
-                </summary>
-                <div className="mt-2 space-y-2">
+              <Disclosure
+                title={t("siteCheck.olderImages", {
+                  count: result.history.length,
+                })}
+                className="bg-background"
+              >
+                <div className="space-y-2">
                   {result.history.map((check) => (
                     <CheckRow
                       key={`${check.imageLabel}-${check.imageCapturedAt}`}
@@ -426,7 +435,7 @@ export function SiteCheckSection({
                     />
                   ))}
                 </div>
-              </details>
+              </Disclosure>
             )}
             <p className="text-xs text-muted-foreground">
               {t("siteCheck.disclaimer", { model: result.current.model })}

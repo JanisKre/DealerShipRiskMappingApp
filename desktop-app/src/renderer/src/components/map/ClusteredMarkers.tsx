@@ -1,33 +1,29 @@
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import L from "leaflet";
 import "leaflet.markercluster";
-import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import type { AnalyzedDealership } from "@shared/types";
-import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
-import { isHttpWebsiteUrl, websiteLabel } from "@shared/website";
+import { dealershipHailZone } from "@shared/risk-math";
 import { escapeHtml } from "@renderer/lib/escapeHtml";
-import { eur } from "@renderer/lib/format";
-import { hailZoneColor, hailZoneTextColor } from "@renderer/lib/riskColor";
-
-/** Small inline icons for the popup (lucide's paths, 24 grid). */
-const ICON_WARNING =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
-const ICON_CHECK =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const ICON_INFO =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
-
-/** A point in the popup that needs a check, as a small warning notice. */
-function noticeHtml(text: string): string {
-  return `<div class="popup-notice">${ICON_WARNING}<span>${escapeHtml(text)}</span></div>`;
-}
+import { hailZoneColor } from "@renderer/lib/riskColor";
+import { MarkerPopup, noZoneText, vehicleLabel } from "./MarkerPopup";
+import { popupPanPadding, relativeTo, type PanObstacles } from "./popupPan";
 import { useMap } from "./leaflet-react";
 import { clusterIcon, riskMarkerIcon } from "./markerIcons";
 import { businessType } from "@renderer/store/appStore";
 
+/** Warning icon for the hover tooltip (lucide's path, 24 grid). */
+const ICON_WARNING =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+
 interface Props {
+  /**
+   * What floats over the map (notices, cards): an opening popup pans clear
+   * of it instead of opening underneath.
+   */
+  panObstacles?: () => PanObstacles;
   dealerships: AnalyzedDealership[];
   selectedId: string | null;
   analyzingIds: string[];
@@ -40,19 +36,6 @@ interface Props {
     dealership: AnalyzedDealership,
     point: { x: number; y: number },
   ) => void;
-}
-
-/** Vehicle count as shown on the map; "—" until detection has run. */
-function vehicleLabel(
-  d: AnalyzedDealership,
-  t: (key: string) => string,
-): string {
-  if (!d.detection) return "—";
-  const count = effectiveVehicleCount(d.detection);
-  return d.detection.model === "stub-area-heuristic" &&
-    d.detection.manualVehicleCount == null
-    ? `~${count} (${t("ui.estimated")})`
-    : String(count);
 }
 
 function zoneOf(d: AnalyzedDealership): number | undefined {
@@ -68,92 +51,6 @@ function zoneScaleHtml(zone: number): string {
     )
     .join("");
   return `<div class="hail-scale" aria-hidden="true">${cells}</div>`;
-}
-
-/** Builds the HTML content for an imperative Leaflet popup. */
-/**
- * Text in place of the hail zone while there is none: "being analysed"
- * only for a location that is, otherwise "not analysed yet" (a stopped or
- * failed row is not in progress).
- */
-function noZoneText(
-  analysing: boolean,
-  t: (key: string, opts?: Record<string, unknown>) => string,
-): string {
-  return analysing ? t("ui.analyzing") : t("map.locationsPanel.notAnalyzed");
-}
-
-function popupHtml(
-  d: AnalyzedDealership,
-  t: (key: string, opts?: Record<string, unknown>) => string,
-  analysing = false,
-): string {
-  const eal =
-    d.risk == null
-      ? "—"
-      : hasEalBasis(d)
-        ? eur(d.risk.eal)
-        : escapeHtml(
-            t(
-              countedNoVehicles(d)
-                ? "dashboard.noEal.zero.badge"
-                : "dashboard.noEal.badge",
-            ),
-          );
-  const vehicles = vehicleLabel(d, t);
-  const zone = dealershipHailZone(d)?.zone;
-  const color = zone != null ? hailZoneColor(zone) : "#6b7280";
-  const needsConfirm =
-    d.boundary?.source !== "synthetic" && d.boundary?.reviewRequired === true;
-  const noticesHtml = [
-    d.boundary?.source === "synthetic"
-      ? noticeHtml(t("ui.fallbackBoundaryReview"))
-      : needsConfirm
-        ? noticeHtml(t("ui.boundaryReviewNeeded"))
-        : "",
-    d.detection?.model === "stub-area-heuristic"
-      ? noticeHtml(t("ui.vehicleCountEstimated"))
-      : "",
-  ].join("");
-
-  // Opened via the main process' window-open handler (http/https only).
-  const websiteHtml =
-    d.website && isHttpWebsiteUrl(d.website)
-      ? `<div class="popup-row">
-           <span>${t("ui.website")}</span>
-           <a href="${escapeHtml(d.website)}" target="_blank" rel="noreferrer" title="${escapeHtml(d.website)}">${escapeHtml(websiteLabel(d.website))}</a>
-         </div>`
-      : "";
-
-  return `
-    <div class="drm-popup">
-      <div class="popup-title">${escapeHtml(d.name)}</div>
-      <div class="popup-row">
-        <span>${t("ui.hailRisk")}</span>
-        ${
-          zone != null
-            ? `<span class="popup-zone" style="background:${color};color:${hailZoneTextColor(zone)}">${t("dashboard.hailZoneLabel", { zone })}</span>`
-            : `<span>${noZoneText(analysing, t)}</span>`
-        }
-      </div>
-      ${zone != null ? zoneScaleHtml(zone) : ""}
-      <div class="popup-row">
-        <span>${t("dashboard.hailEal")}</span><span>${eal}</span>
-      </div>
-      <div class="popup-row">
-        <span>${t("common.vehicles")}</span><span>${vehicles}</span>
-      </div>
-      ${websiteHtml}
-      ${noticesHtml}
-      <div class="popup-actions">
-        ${
-          needsConfirm
-            ? `<button type="button" class="popup-btn popup-btn-primary popup-confirm-boundary-btn" data-id="${d.id}">${ICON_CHECK}${t("ui.confirmBoundary")}</button>`
-            : ""
-        }
-        <button type="button" class="popup-btn popup-details-btn" data-id="${d.id}">${ICON_INFO}${t("ui.viewDetails")}</button>
-      </div>
-    </div>`;
 }
 
 /** A location marker with what the cluster badge reads from it. */
@@ -181,7 +78,10 @@ function tooltipHtml(
         : noZoneText(analysing, t),
       zone != null ? zoneScaleHtml(zone) : null,
       d.detection ? `${t("common.vehicles")}: ${vehicleLabel(d, t)}` : null,
-      d.boundary?.reviewRequired ? t("ui.boundaryReviewNeeded") : null,
+      // The warning sign comes from the icon, not from the text.
+      d.boundary?.reviewRequired
+        ? `<span style="display:inline-flex;align-items:center;gap:4px">${ICON_WARNING}${escapeHtml(t("ui.boundaryReviewNeeded"))}</span>`
+        : null,
     ]
       .filter(Boolean)
       // One block per line: the zone bar is a block itself, and a <br>
@@ -197,7 +97,15 @@ function tooltipHtml(
  * Keeps the cluster in step with `dealerships`/`selectedId` by replacing
  * only the markers that changed.
  */
+/** The popup that is open, with the element React renders its body into. */
+interface OpenPopup {
+  id: string;
+  popup: L.Popup;
+  container: HTMLDivElement;
+}
+
 export function ClusteredMarkers({
+  panObstacles,
   dealerships,
   selectedId,
   analyzingIds,
@@ -205,9 +113,14 @@ export function ClusteredMarkers({
   onOpenDetails,
   onConfirmBoundary,
   onContextMenu,
-}: Props): null {
+}: Props): React.ReactPortal | null {
   const { t } = useTranslation();
   const map = useMap();
+  const [openPopup, setOpenPopup] = useState<OpenPopup | null>(null);
+  /** The popup that has been panned into a free place already. */
+  const pannedRef = useRef<L.Popup | null>(null);
+  const panObstaclesRef = useRef(panObstacles);
+  panObstaclesRef.current = panObstacles;
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
   /** The selected marker, kept out of the cluster so it is never hidden. */
   const selectedRef = useRef<L.LayerGroup | null>(null);
@@ -275,6 +188,18 @@ export function ClusteredMarkers({
       entriesRef.current = new Map();
     };
   }, [map, t]);
+
+  // Escape closes an open marker popup, unless a dialog or menu on top
+  // owns the key.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[role=dialog],[role=menu]")) return;
+      map.closePopup();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [map]);
 
   // Sync markers when data or selection changes. Only markers whose location,
   // pending state or selection changed are replaced: rebuilding all of them
@@ -344,13 +269,23 @@ export function ClusteredMarkers({
         opacity: 0.95,
       });
 
-      // Rich popup.
-      marker.bindPopup(() => popupHtml(d, t, analysing), {
-        maxWidth: 240,
+      // The popup body is React (see MarkerPopup), rendered into this
+      // element once the popup opens. Leaflet's own auto-pan is off: it
+      // ran before the body was there, and its fixed padding ignored the
+      // cards; the layout effect below pans once the body is laid out.
+      const content = document.createElement("div");
+      marker.bindPopup(content, {
+        maxWidth: 280,
         className: "drm-popup-wrapper",
-        // Room for the notices at the top of the map, which covered the
-        // popup of a pin near the upper edge.
-        autoPanPaddingTopLeft: L.point(16, 150),
+        autoPan: false,
+      });
+      marker.on("popupopen", (e) => {
+        setOpenPopup({ id: d.id, popup: e.popup, container: content });
+      });
+      marker.on("popupclose", (e) => {
+        setOpenPopup((current) =>
+          current?.popup === e.popup ? null : current,
+        );
       });
 
       marker.on("click", (e) => {
@@ -388,37 +323,13 @@ export function ClusteredMarkers({
       marker.on("contextmenu", (e) => {
         const orig = e.originalEvent;
         orig.preventDefault();
-        // The hover tooltip would cover the menu.
+        // The hover tooltip and an open popup would cover the menu.
         marker.closeTooltip();
+        map.closePopup();
         callbacks.current.onContextMenu(d, {
           x: orig.clientX,
           y: orig.clientY,
         });
-      });
-
-      // "View details" button in the popup via event delegation.
-      marker.on("popupopen", (e) => {
-        const root = e.popup.getElement() as HTMLElement | null;
-        const detailsBtn = root?.querySelector(
-          ".popup-details-btn",
-        ) as HTMLButtonElement | null;
-        if (detailsBtn) {
-          detailsBtn.onclick = () => {
-            const id = detailsBtn.dataset.id;
-            if (id) callbacks.current.onOpenDetails(id);
-          };
-        }
-        const confirmBtn = root?.querySelector(
-          ".popup-confirm-boundary-btn",
-        ) as HTMLButtonElement | null;
-        if (confirmBtn) {
-          confirmBtn.onclick = () => {
-            const id = confirmBtn.dataset.id;
-            if (!id) return;
-            marker.closePopup();
-            callbacks.current.onConfirmBoundary(id);
-          };
-        }
       });
 
       // The selected site sits outside the cluster: hidden inside a cluster
@@ -444,5 +355,63 @@ export function ClusteredMarkers({
     if (added.length > 0) group.addLayers(added);
   }, [dealerships, selectedId, analyzingIds, t, map]);
 
-  return null;
+  const shown = openPopup
+    ? dealerships.find((d) => d.id === openPopup.id)
+    : undefined;
+  const analysingShown = shown != null && analyzingIds.includes(shown.id);
+
+  // Once the body is rendered: lay the popup out for its real size, and on
+  // first showing pan it into a place no notice or card covers.
+  useLayoutEffect(() => {
+    if (!openPopup || !shown || !openPopup.popup.isOpen()) return;
+    const { popup } = openPopup;
+    popup.update();
+    if (pannedRef.current === popup) return;
+    pannedRef.current = popup;
+    const element = popup.getElement();
+    if (!element) return;
+    const area = map.getContainer().getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    // Leaflet keeps a margin between the tip and the pin.
+    const margin = Number.parseFloat(getComputedStyle(element).marginBottom);
+    const [popupRect] = relativeTo(
+      [
+        {
+          left: box.left,
+          top: box.top,
+          right: box.right,
+          bottom: box.bottom + (Number.isFinite(margin) ? margin : 0),
+        },
+      ],
+      area,
+    );
+    const obstacles = panObstaclesRef.current?.() ?? { top: [], bottom: [] };
+    const padding = popupPanPadding(
+      popupRect,
+      {
+        top: relativeTo(obstacles.top, area),
+        bottom: relativeTo(obstacles.bottom, area),
+      },
+      { width: area.width, height: area.height },
+    );
+    popup.options.autoPanPaddingTopLeft = L.point(padding.topLeft);
+    popup.options.autoPanPaddingBottomRight = L.point(padding.bottomRight);
+    popup.options.autoPan = true;
+    popup.update();
+    popup.options.autoPan = false;
+  }, [openPopup, shown, analysingShown, map]);
+
+  if (!openPopup || !shown) return null;
+  return createPortal(
+    <MarkerPopup
+      dealership={shown}
+      analysing={analysingShown}
+      onOpenDetails={(id) => callbacks.current.onOpenDetails(id)}
+      onConfirmBoundary={(id) => {
+        map.closePopup();
+        callbacks.current.onConfirmBoundary(id);
+      }}
+    />,
+    openPopup.container,
+  );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2, Sparkles, Square } from "lucide-react";
 import type { LlmStreamRequest } from "@shared/ipc-schema";
 import { Button } from "@renderer/components/ui/button";
+import { Alert } from "@renderer/components/ui/alert";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useLlmStream } from "@renderer/lib/useLlmStream";
 import { LlmErrorMessage } from "./LlmSetupNotice";
@@ -64,7 +65,7 @@ export function AiExplanation({
       </div>
       {error && <LlmErrorMessage error={error} className="mt-2" />}
       {checked && (
-        <div className="mt-2 rounded-md border bg-muted/40 p-3">
+        <Alert icon={Sparkles} className="mt-2" announce={false}>
           {checked.text.trim() && <Markdown text={checked.text} />}
           {!streaming && checked.removed > 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
@@ -74,7 +75,7 @@ export function AiExplanation({
           <p className="mt-2 text-xs text-muted-foreground">
             {t("ai.explain.disclaimer")}
           </p>
-        </div>
+        </Alert>
       )}
     </div>
   );

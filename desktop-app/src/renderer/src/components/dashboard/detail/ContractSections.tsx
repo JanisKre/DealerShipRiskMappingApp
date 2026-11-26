@@ -16,7 +16,7 @@ import {
 } from "@renderer/components/ui/toggle-group";
 import { Textarea } from "@renderer/components/ui/textarea";
 import { useAppStore } from "@renderer/store/appStore";
-import { uiLocale } from "@renderer/lib/format";
+import { formatDateTime, uiLocale } from "@renderer/lib/format";
 
 /**
  * Editable portfolio metadata: business type (existing vs. new business),
@@ -174,7 +174,7 @@ export function NotesSection({
 }: {
   d: AnalyzedDealership;
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const updateNotes = useAppStore((s) => s.updateDealershipNotes);
   const [draft, setDraft] = useState(d.notes ?? "");
   const [saving, setSaving] = useState(false);
@@ -239,16 +239,14 @@ export function NotesSection({
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => void save()}
       />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {saving || dirty
           ? t("dashboard.detailDialog.notesSaving")
           : !d.notes
             ? t("dashboard.detailDialog.notesEmpty")
             : d.notesUpdatedAt
               ? t("dashboard.detailDialog.notesUpdatedAt", {
-                  date: new Date(d.notesUpdatedAt).toLocaleString(
-                    i18n.language,
-                  ),
+                  date: formatDateTime(d.notesUpdatedAt),
                 })
               : t("dashboard.detailDialog.notesSaved")}
       </p>

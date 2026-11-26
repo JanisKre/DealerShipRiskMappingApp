@@ -9,6 +9,8 @@ import {
 import { localModelMemory } from "@shared/decision-engines";
 import { errorReason } from "@renderer/lib/notify";
 import { Button } from "@renderer/components/ui/button";
+import { Alert } from "@renderer/components/ui/alert";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { cn } from "@renderer/lib/utils";
 
 /** Route to the AI section of the settings page. */
@@ -28,36 +30,30 @@ export function LlmSetupNotice({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // The app's one empty state, in a frame: it stands in for the AI feature
+  // and reads like every other "nothing here yet" (R-SHELL-10).
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center gap-2 rounded-lg border border-dashed bg-muted/40 px-4 py-5 text-center",
-        className,
+    <EmptyState
+      compact
+      icon={KeyRound}
+      title={t(
+        reason === "rejected"
+          ? "aiSetup.rejectedTitle"
+          : "aiSetup.missingTitle",
       )}
-    >
-      <KeyRound className="size-6 text-muted-foreground" />
-      <p className="text-sm font-medium">
-        {t(
-          reason === "rejected"
-            ? "aiSetup.rejectedTitle"
-            : "aiSetup.missingTitle",
-        )}
-      </p>
-      <p className="max-w-xs text-xs text-muted-foreground">
-        {t(
-          reason === "rejected"
-            ? "aiSetup.rejectedDescription"
-            : "aiSetup.missingDescription",
-        )}
-      </p>
-      <Button
-        size="sm"
-        className="mt-1"
-        onClick={() => navigate(AI_SETTINGS_PATH)}
-      >
-        <Settings /> {t("aiSetup.openSettings")}
-      </Button>
-    </div>
+      description={t(
+        reason === "rejected"
+          ? "aiSetup.rejectedDescription"
+          : "aiSetup.missingDescription",
+      )}
+      action={
+        <Button size="sm" onClick={() => navigate(AI_SETTINGS_PATH)}>
+          <Settings />
+          {t("aiSetup.openSettings")}
+        </Button>
+      }
+      className={cn("rounded-lg border border-dashed", className)}
+    />
   );
 }
 
@@ -92,12 +88,14 @@ export function LlmErrorMessage({
       ? t("siteQuestions.tooLarge", memory)
       : errorReason(error);
   return (
-    <p role="alert" className={cn("text-xs text-destructive", className)}>
-      {error.includes(LLM_EMPTY_ANSWER)
-        ? reason
-        : format
-          ? format(reason)
-          : t("ui.error", { error: reason })}
-    </p>
+    <Alert variant="destructive" className={className}>
+      <p>
+        {error.includes(LLM_EMPTY_ANSWER)
+          ? reason
+          : format
+            ? format(reason)
+            : t("ui.error", { error: reason })}
+      </p>
+    </Alert>
   );
 }

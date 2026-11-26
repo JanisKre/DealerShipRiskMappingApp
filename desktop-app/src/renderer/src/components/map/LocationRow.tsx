@@ -3,7 +3,10 @@ import type { TFunction } from "i18next";
 import { ChevronRight, Loader2, ShieldCheck, Users } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone } from "@shared/risk-math";
+import { Badge } from "@renderer/components/ui/badge";
+import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import { NoEalBadge } from "@renderer/components/dashboard/EstimateMark";
 import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import {
@@ -72,7 +75,6 @@ export function LocationRow({
   const { t } = useTranslation();
   const { d, distanceKm, sameGroup, inRadius } = row;
   const hailZone = dealershipHailZone(d)?.zone;
-  const dotColor = hailZone != null ? hailZoneColor(hailZone) : "#9ca3af";
 
   return (
     <li
@@ -89,11 +91,12 @@ export function LocationRow({
         </label>
       )}
       {/* Selection button (fills the row) */}
-      <button
+      <Button
         type="button"
+        variant="ghost"
         className={cn(
           // select-none: a click on the name must not highlight its text.
-          "flex min-w-0 flex-1 select-none items-start gap-2 px-2.5 py-2 text-left text-sm hover:bg-accent/60",
+          "h-auto min-w-0 flex-1 select-none items-start justify-start gap-2 whitespace-normal rounded-none px-2.5 py-2 text-left font-normal hover:bg-accent/60",
           FOCUS_RING_INSET,
         )}
         onClick={() => (selectMode ? onToggleCheck?.(d.id) : onSelect(d.id))}
@@ -102,12 +105,19 @@ export function LocationRow({
         {/* Decorative: the zone is read out in the row text. */}
         <span
           aria-hidden
-          className="mt-1 size-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: dotColor }}
+          className={cn(
+            "mt-1 size-2.5 shrink-0 rounded-full",
+            hailZone == null && "bg-muted-foreground/50",
+          )}
+          style={
+            hailZone != null
+              ? { backgroundColor: hailZoneColor(hailZone) }
+              : undefined
+          }
         />
         <div className="min-w-0 flex-1">
-          {/* Full width for the name; the figure sits on the second line. */}
-          <div className="truncate font-medium">{d.name}</div>
+          {/* Full width for the name, two lines before it is cut (MAP-02). */}
+          <div className="line-clamp-2 font-medium break-words">{d.name}</div>
           {matchHint && (
             <div className="line-clamp-2 text-xs break-words text-muted-foreground">
               {matchHint}
@@ -128,10 +138,17 @@ export function LocationRow({
             ) : hasEalBasis(d) ? (
               t("map.locationsPanel.ealValue", { value: eur(d.risk.eal) })
             ) : (
-              <NoEalBadge
-                className="px-1.5 py-0 text-[11px]"
-                zeroCounted={countedNoVehicles(d)}
-              />
+              // No EAL basis (never counted, or no vehicles counted): the
+              // row still reads "Hail EAL …" like the others (MAP-03), with
+              // the Dashboard table's badge in place of the figure (UI-12);
+              // its tooltip says why there is no EAL and what to do.
+              <>
+                {t("map.locationsPanel.ealLabel")}
+                <NoEalBadge
+                  className="px-1.5 py-0"
+                  zeroCounted={countedNoVehicles(d)}
+                />
+              </>
             )}
           </div>
           <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
@@ -148,48 +165,38 @@ export function LocationRow({
               </Chip>
             )}
             {d.boundary?.source === "synthetic" && (
-              <Chip warning title={t("ui.fallbackBoundaryReview")}>
-                {t("ui.fallbackBoundary")}
-              </Chip>
-            )}
-            {distanceKm != null && (
-              <Chip>
-                {t("map.locationsPanel.distanceChip", {
-                  distance: num(distanceKm, 1),
-                })}
-              </Chip>
+              <Chip warning>{t("ui.fallbackBoundary")}</Chip>
             )}
             {sameGroup && (
               <Chip accent>{t("map.locationsPanel.sameGroupChip")}</Chip>
             )}
-            {inRadius && (
-              <Chip accent>{t("map.locationsPanel.inRadiusChip")}</Chip>
+            {/* The distance only matters inside the accumulation radius;
+                hundreds of km under every row were noise (MAP-01). */}
+            {inRadius && distanceKm != null && (
+              <Chip accent>
+                {t("map.locationsPanel.inRadiusDistanceChip", {
+                  distance: num(distanceKm, 1),
+                })}
+              </Chip>
             )}
           </div>
         </div>
-      </button>
+      </Button>
       {/* Open details (separate button, not nested) — hidden while selecting */}
       {!selectMode && (
-        <Tooltip delayDuration={150}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "shrink-0 px-1.5 text-muted-foreground hover:text-foreground",
-                FOCUS_RING_INSET,
-              )}
-              onClick={() => onOpenDetails(d.id)}
-              aria-label={t("map.locationsPanel.viewDetailsFor", {
-                name: d.name,
-              })}
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            {t("map.locationsPanel.viewDetails")}
-          </TooltipContent>
-        </Tooltip>
+        <HintButton
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          side="left"
+          className="mr-1 self-center text-muted-foreground"
+          onClick={() => onOpenDetails(d.id)}
+          aria-label={t("map.locationsPanel.viewDetailsFor", {
+            name: d.name,
+          })}
+        >
+          <ChevronRight />
+        </HintButton>
       )}
     </li>
   );
@@ -215,32 +222,26 @@ function PendingSpinner({
   );
 }
 
-/** Small info chip; `accent` highlights relationship matches. */
+/**
+ * Small info badge under the row; `accent` marks a relationship to the
+ * selected location, `warning` a fallback boundary.
+ */
 function Chip({
   children,
   accent,
   warning,
-  title,
 }: Readonly<{
   children: React.ReactNode;
   accent?: boolean;
   warning?: boolean;
-  title?: string;
 }>): React.JSX.Element {
   return (
-    <span
-      title={title}
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium",
-        accent
-          ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200"
-          : warning
-            ? "bg-warning/15 text-warning-foreground"
-            : "bg-muted text-muted-foreground",
-      )}
+    <Badge
+      variant={warning ? "warning" : accent ? "outline" : "secondary"}
+      className="gap-0.5 px-1.5 py-0 font-normal"
     >
       {children}
-    </span>
+    </Badge>
   );
 }
 

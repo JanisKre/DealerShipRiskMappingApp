@@ -135,12 +135,14 @@ export function SummaryCards({
       label: t("dashboard.locations"),
       value: num(dealerships.length),
       icon: Building2,
+      info: { topic: "locations" },
     },
     {
       label: t("common.vehicles"),
       value: num(totalVehicles),
       hint: withProvisional(estimatedHint),
       icon: Car,
+      info: { topic: "vehicles" },
     },
     {
       label: t("dashboard.totalExposure"),
@@ -149,6 +151,7 @@ export function SummaryCards({
         estimatedShareSuffix(t, exposureEstimatedShare) || undefined,
       ),
       icon: Coins,
+      info: { topic: "exposure" },
     },
     {
       label: t("dashboard.hailEal"),
@@ -213,6 +216,10 @@ export function SummaryCards({
           : undefined,
       ),
       icon: AlertTriangle,
+      info: {
+        topic: "elevatedZones",
+        values: { zone: ELEVATED_HAIL_ZONE },
+      },
       tone: elevated.length > 0 ? "warn" : "default",
     },
   ];

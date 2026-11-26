@@ -433,6 +433,9 @@ export function readableValue(
   value: number,
 ): string | null {
   if (!Number.isFinite(value)) return null;
-  if (field.unit === "eur" && Math.abs(value) >= 10_000) return eur(value);
+  // Every amount: "25,5" vs "25,500" must be visible as read (PAR-03).
+  // Cents when the value has them: 25.5 must not read as "€26" (R-PAR-02).
+  if (field.unit === "eur" || field.unit === "eurPerVehicle")
+    return eur(value, Number.isInteger(value) ? 0 : 2);
   return null;
 }

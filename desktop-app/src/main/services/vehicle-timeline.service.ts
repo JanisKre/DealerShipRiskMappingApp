@@ -94,6 +94,16 @@ export function timelineRadiusM(
     : CONTEXT_CAPTURE_RADIUS_M;
 }
 
+/**
+ * Codes that start the message of a refused run, so the renderer can say
+ * in the UI language why nothing was counted ("CODE: English detail" for
+ * the logs). The renderer matches the same strings
+ * (ImageryHistorySection.tsx).
+ */
+export const VEHICLE_TIMELINE_NEEDS_MODEL = "VEHICLE_TIMELINE_NEEDS_MODEL";
+export const VEHICLE_TIMELINE_NO_SHARP_IMAGE =
+  "VEHICLE_TIMELINE_NO_SHARP_IMAGE";
+
 export async function countVehiclesOverTime(
   lat: number,
   lon: number,
@@ -104,7 +114,7 @@ export async function countVehiclesOverTime(
   // The area heuristic used without a model would just repeat one estimate.
   if (!isModelAvailable()) {
     throw new Error(
-      "A vehicle detection model is required to compare image dates.",
+      `${VEHICLE_TIMELINE_NEEDS_MODEL}: A vehicle detection model is required to compare image dates.`,
     );
   }
   // The building footprints once for the run: every image is masked with
@@ -136,7 +146,7 @@ export async function countVehiclesOverTime(
     .slice(0, maxDates);
   if (eligible.length === 0) {
     throw new Error(
-      `No archived image of this location is sharp enough (≤ ${DETECTION_MAX_RESOLUTION_M} m) to count vehicles.`,
+      `${VEHICLE_TIMELINE_NO_SHARP_IMAGE}: No archived image of this location is sharp enough (≤ ${DETECTION_MAX_RESOLUTION_M} m) to count vehicles.`,
     );
   }
 

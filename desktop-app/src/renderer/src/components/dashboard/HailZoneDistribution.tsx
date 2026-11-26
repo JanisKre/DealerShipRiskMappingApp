@@ -20,7 +20,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
-import { ChartContainer } from "@renderer/components/ui/chart";
+import {
+  CHART_CURSOR,
+  CHART_FONT_SIZE,
+  CHART_GRID_OPACITY,
+  CHART_TICK,
+  ChartContainer,
+  ChartTooltipBox,
+} from "@renderer/components/ui/chart";
 import { Progress } from "@renderer/components/ui/progress";
 import {
   ToggleGroup,
@@ -61,7 +68,9 @@ export function HailZoneDistribution({
   const { rows, totalExposure, unknown } = useMemo(() => {
     const rows: ZoneRow[] = [1, 2, 3, 4, 5, 6].map((zone) => ({
       zone,
-      label: t("dashboard.zoneShort", { zone }),
+      // Ticks show the number only; "Zone 1Zone 2…" ran together on a
+      // narrow tile. The axis title and the tooltip name the zone.
+      label: String(zone),
       count: 0,
       exposure: 0,
       eal: 0,
@@ -82,7 +91,7 @@ export function HailZoneDistribution({
     }
     const totalExposure = rows.reduce((a, r) => a + r.exposure, 0);
     return { rows, totalExposure, unknown };
-  }, [dealerships, t]);
+  }, [dealerships]);
 
   // Bar labels in short form ("338 Mio. €"): six full euro amounts over
   // narrow bars overlapped and were clipped. The tooltip keeps the full value.
@@ -90,7 +99,9 @@ export function HailZoneDistribution({
     metric === "count" ? num(value) : eurCompact(value);
 
   return (
-    <Card>
+    // Same height as its row neighbours; the chart grows with the card but
+    // stays between 14 and 20 rem, so its x-axis stays in view.
+    <Card className="h-full">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-base">
@@ -114,34 +125,53 @@ export function HailZoneDistribution({
         </div>
         <CardDescription>{t("dashboard.zones.description")}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         <ChartContainer
-          config={{ [metric]: { label: t("dashboard.locations") } }}
-          className="aspect-auto h-56 w-full"
+          config={{
+            [metric]: {
+              label:
+                metric === "count"
+                  ? t("dashboard.locations")
+                  : t("dashboard.zones.byExposure"),
+            },
+          }}
+          className="aspect-auto max-h-80 min-h-56 w-full flex-1"
         >
           <BarChart
             accessibilityLayer
             data={rows}
             margin={{ top: 20, right: 16, left: 16 }}
           >
-            <CartesianGrid vertical={false} strokeOpacity={0.15} />
+            <CartesianGrid
+              vertical={false}
+              strokeOpacity={CHART_GRID_OPACITY}
+            />
+            {/* Every zone keeps its label at every width: the six zones are
+                the point of the chart (recharts would skip every other). */}
             <XAxis
               dataKey="label"
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 11 }}
+              interval={0}
+              tick={CHART_TICK}
+              height={40}
+              label={{
+                value: t("dashboard.hailZone"),
+                position: "insideBottom",
+                fontSize: CHART_FONT_SIZE,
+                className: "fill-muted-foreground",
+              }}
             />
             <YAxis hide />
             <Tooltip
-              cursor={{ fillOpacity: 0.08 }}
+              cursor={CHART_CURSOR}
               content={({ active, payload }) => {
                 const row = payload?.[0]?.payload as ZoneRow | undefined;
                 if (!active || !row) return null;
                 return (
-                  <div className="rounded-lg border bg-background px-3 py-2 text-xs shadow-md">
-                    <div className="mb-1 font-medium">
-                      {t("dashboard.hailZoneLabel", { zone: row.zone })}
-                    </div>
+                  <ChartTooltipBox
+                    title={t("dashboard.hailZoneLabel", { zone: row.zone })}
+                  >
                     <div>
                       {t("dashboard.zones.tooltipCount", { count: row.count })}
                     </div>
@@ -160,7 +190,7 @@ export function HailZoneDistribution({
                         })}
                       </div>
                     )}
-                  </div>
+                  </ChartTooltipBox>
                 );
               }}
             />
@@ -172,7 +202,7 @@ export function HailZoneDistribution({
                 dataKey={metric}
                 position="top"
                 className="fill-foreground"
-                fontSize={11}
+                fontSize={CHART_FONT_SIZE}
                 formatter={(value) =>
                   typeof value === "number" && value > 0 ? format(value) : ""
                 }

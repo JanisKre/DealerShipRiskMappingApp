@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ClipboardCheck, RefreshCw, ScanEye } from "lucide-react";
+import { RefreshCw, ScanEye } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { ealCoverage } from "@shared/estimates";
 import { isAreaEstimatedDetection } from "@shared/risk-math";
@@ -18,17 +18,17 @@ import { useAppStore } from "@renderer/store/appStore";
  * How complete the figures below are, before anyone reads them: the hail
  * EAL sums only the locations with a vehicle count, so a portfolio with
  * estimated counts or open boundaries shows a provisional total. Names the
- * gap and the step that closes it (re-analyse, set up detection, review).
+ * gap and the step that closes it (reanalyze, set up detection). Open
+ * review points are started from the page header's "Review" button, the
+ * one entry point for the review run.
  */
 export function DataCompletenessBanner({
   dealerships,
   openReviews,
-  onReview,
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   /** Open review points of the review run, null while counting. */
   openReviews: number | null;
-  onReview: () => void;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -58,9 +58,9 @@ export function DataCompletenessBanner({
           ? t("dashboard.completeness.provisionalHint")
           : t("dashboard.completeness.reviewsOpenHint")}
       </AlertDescription>
-      <AlertActions>
-        {estimatedIds.length > 0 &&
-          (modelAvailable ? (
+      {estimatedIds.length > 0 && (
+        <AlertActions>
+          {modelAvailable ? (
             <Button
               size="xs"
               disabled={analyzing}
@@ -80,14 +80,9 @@ export function DataCompletenessBanner({
               <ScanEye />
               {t("map.page.setupDetection")}
             </Button>
-          ))}
-        {(openReviews ?? 0) > 0 && (
-          <Button size="xs" variant="outline" onClick={onReview}>
-            <ClipboardCheck />
-            {t("review.startCount", { count: openReviews })}
-          </Button>
-        )}
-      </AlertActions>
+          )}
+        </AlertActions>
+      )}
     </Alert>
   );
 }

@@ -67,14 +67,15 @@ export function nextToLoad(
     .map((c) => c.day);
 }
 
-/** A UTC day (YYYY-MM-DD) as a date in the UI's locale. */
+/**
+ * A UTC day (YYYY-MM-DD) in the app's one date format (medium date, as
+ * `isoDate`): "28.07.2013", "Jul 28, 2013".
+ */
 export function dayLabel(day: string, locale: string): string {
   const t = Date.parse(`${day}T12:00:00Z`);
   if (!Number.isFinite(t)) return day;
   return new Date(t).toLocaleDateString(locale, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
+    dateStyle: "medium",
     timeZone: "UTC",
   });
 }

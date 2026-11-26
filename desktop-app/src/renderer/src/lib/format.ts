@@ -73,20 +73,40 @@ export function pct(
 }
 
 /**
- * A stored date ("2026-09-24" or an ISO timestamp) in the UI language
- * ("24.09.2026"). Text that is no date is returned as it is.
+ * The app's one date format: a stored date ("2026-09-24" or an ISO
+ * timestamp) as a medium date in the UI language — "24.09.2026",
+ * "Sep 24, 2026", "24 sept. 2026" (no 02/04 vs 04/02 doubt in English).
+ * Text that is no date is returned as it is.
  */
-export function isoDate(value: string | undefined | null): string {
-  if (!value) return "–";
-  const date = new Date(
-    /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value,
-  );
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString(uiLocale(), {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+export function isoDate(
+  value: string | number | Date | undefined | null,
+): string {
+  if (value == null || value === "") return "–";
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(
+          typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+            ? `${value}T00:00:00Z`
+            : value,
+        );
+  if (Number.isNaN(date.getTime())) return String(value);
+  const dateOnly = typeof value === "string" && value.length === 10;
+  return date.toLocaleDateString(uiLocale(), {
+    dateStyle: "medium",
+    ...(dateOnly ? { timeZone: "UTC" } : {}),
+  });
+}
+
+/** A moment (timestamp) as medium date and short local time. */
+export function formatDateTime(
+  value: string | number | Date | undefined | null,
+): string {
+  if (value == null || value === "") return "–";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString(uiLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }

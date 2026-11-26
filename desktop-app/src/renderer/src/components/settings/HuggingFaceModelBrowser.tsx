@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ChevronDown,
-  ChevronRight,
-  Download,
-  Heart,
-  Loader2,
-  Lock,
-  Search,
-  X,
-} from "lucide-react";
+import { Download, Heart, Loader2, Lock, Search, X } from "lucide-react";
 import type {
   HfModelFiles,
   HfModelSort,
@@ -17,31 +8,50 @@ import type {
   OllamaPullChunk,
 } from "@shared/ipc-schema";
 import { ollamaHfModelName } from "@shared/llm-config";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import { Checkbox } from "@renderer/components/ui/checkbox";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
 import { Progress } from "@renderer/components/ui/progress";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@renderer/components/ui/toggle-group";
+import { num, uiLocale } from "@renderer/lib/format";
 import { errorReason } from "@renderer/lib/notify";
 import { cn } from "@renderer/lib/utils";
 
 /** Default pick for most machines: good quality at about 4.5 bits/weight. */
 const RECOMMENDED_QUANT = "Q4_K_M";
 
-function formatBytes(bytes: number | undefined, locale: string): string {
-  if (bytes == null) return "–";
-  const gb = bytes / 1024 ** 3;
-  return gb >= 1
-    ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(gb)} GB`
-    : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(bytes / 1024 ** 2)} MB`;
+/**
+ * Files up to this size run on a computer with 16 GB of memory (the model
+ * needs about its file size plus the context in free memory).
+ */
+const FITS_16_GB_BYTES = 10 * 1024 ** 3;
+
+/**
+ * Repositories whose name says the model's safety training was removed.
+ * Hidden by default in a business app; one checkbox shows them.
+ */
+const UNFILTERED_NAME =
+  /uncensor|abliterat|obliterat|heretic|hellfire|nsfw|unfilter|jailbr[eo]a?k|lewd|erotic/iu;
+
+export function isUnfilteredModel(repoId: string): boolean {
+  return UNFILTERED_NAME.test(repoId);
 }
 
-function formatCount(n: number | undefined, locale: string): string {
+function formatBytes(bytes: number | undefined): string {
+  if (bytes == null) return "–";
+  const gb = bytes / 1024 ** 3;
+  return gb >= 1 ? `${num(gb, 1)} GB` : `${num(bytes / 1024 ** 2)} MB`;
+}
+
+function formatCount(n: number | undefined): string {
   if (n == null) return "–";
-  return new Intl.NumberFormat(locale, { notation: "compact" }).format(n);
+  return new Intl.NumberFormat(uiLocale(), { notation: "compact" }).format(n);
 }
 
 type PullState =
@@ -61,8 +71,9 @@ export function HuggingFaceModelBrowser({
   canInstall: boolean;
   onInstalled: (model: string) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [showUnfiltered, setShowUnfiltered] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<HfModelSort>("trending");
   const [results, setResults] = useState<HfModelSummary[] | null>(null);
@@ -89,9 +100,9 @@ export function HuggingFaceModelBrowser({
     }
   }
 
-  async function toggleRepo(repoId: string): Promise<void> {
-    if (expanded === repoId) {
-      setExpanded(null);
+  async function toggleRepo(repoId: string, next: boolean): Promise<void> {
+    if (!next) {
+      if (expanded === repoId) setExpanded(null);
       return;
     }
     setExpanded(repoId);
@@ -134,163 +145,164 @@ export function HuggingFaceModelBrowser({
     setPull(null);
   }
 
+  const hidden = results?.filter((m) => isUnfilteredModel(m.id)).length ?? 0;
+  const shown =
+    results?.filter((m) => showUnfiltered || !isUnfilteredModel(m.id)) ?? null;
+
   return (
-    <div className="space-y-3 border-t pt-4">
-      <button
-        type="button"
-        className="flex w-full items-center gap-1.5 text-left text-sm font-medium"
-        onClick={() => {
-          const next = !open;
-          setOpen(next);
-          if (next && !results) void search();
-        }}
-      >
-        {open ? (
-          <ChevronDown className="size-4" />
-        ) : (
-          <ChevronRight className="size-4" />
+    <Disclosure
+      title={t("settings.hf.title")}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && !results) void search();
+      }}
+    >
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          {t(
+            canInstall ? "settings.hf.description" : "settings.hf.otherRuntime",
+          )}
+        </p>
+
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void search();
+          }}
+        >
+          <Input
+            className="min-w-0 flex-1"
+            value={query}
+            maxLength={100}
+            placeholder={t("settings.hf.searchPlaceholder")}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Button type="submit" variant="outline" disabled={searching}>
+            {searching ? <Loader2 className="animate-spin" /> : <Search />}
+            {t("settings.hf.search")}
+          </Button>
+        </form>
+
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={sort}
+          onValueChange={(v) => {
+            if (!v) return;
+            setSort(v as HfModelSort);
+            void search(v as HfModelSort);
+          }}
+        >
+          {(["trending", "downloads", "likes"] as const).map((s) => (
+            // flex-none: in a narrow card the items shrank below their
+            // label and the text touched the borders (HF-01).
+            <ToggleGroupItem key={s} value={s} className="flex-none px-3">
+              {t(`settings.hf.sort.${s}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+
+        <p className="text-xs text-muted-foreground">
+          {t("settings.hf.fitHint")}
+        </p>
+
+        {pull && (
+          <PullStatus
+            pull={pull}
+            onCancel={cancelPull}
+            onDismiss={() => setPull(null)}
+          />
         )}
-        {t("settings.hf.title")}
-      </button>
 
-      {open && (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            {t(
-              canInstall
-                ? "settings.hf.description"
-                : "settings.hf.otherRuntime",
-            )}
+        {searchError && (
+          <p className="text-sm text-destructive">
+            {t("settings.hf.searchFailed", { error: searchError })}
           </p>
+        )}
 
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void search();
-            }}
-          >
-            <Input
-              className="min-w-0 flex-1"
-              value={query}
-              maxLength={100}
-              placeholder={t("settings.hf.searchPlaceholder")}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <Button type="submit" variant="outline" disabled={searching}>
-              {searching ? <Loader2 className="animate-spin" /> : <Search />}
-              {t("settings.hf.search")}
-            </Button>
-          </form>
+        {shown?.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("settings.hf.noResults")}
+          </p>
+        )}
 
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={sort}
-            onValueChange={(v) => {
-              if (!v) return;
-              setSort(v as HfModelSort);
-              void search(v as HfModelSort);
-            }}
-          >
-            {(["trending", "downloads", "likes"] as const).map((s) => (
-              <ToggleGroupItem key={s} value={s} className="px-3 text-xs">
-                {t(`settings.hf.sort.${s}`)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-
-          {pull && (
-            <PullStatus
-              pull={pull}
-              locale={i18n.language}
-              onCancel={cancelPull}
-              onDismiss={() => setPull(null)}
-            />
-          )}
-
-          {searchError && (
-            <p className="text-xs text-destructive">
-              {t("settings.hf.searchFailed", { error: searchError })}
-            </p>
-          )}
-
-          {results?.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t("settings.hf.noResults")}
-            </p>
-          )}
-
-          {results && results.length > 0 && (
-            <ul className="divide-y rounded-md border">
-              {results.map((m) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted/50"
-                    onClick={() => void toggleRepo(m.id)}
-                  >
-                    {expanded === m.id ? (
-                      <ChevronDown className="size-3.5 shrink-0" />
-                    ) : (
-                      <ChevronRight className="size-3.5 shrink-0" />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{m.id}</span>
-                    <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        {shown && shown.length > 0 && (
+          <ul className="space-y-1">
+            {shown.map((m) => (
+              <li key={m.id}>
+                <Disclosure
+                  title={<span className="font-normal">{m.id}</span>}
+                  summary={
+                    <span className="flex items-center gap-2">
+                      {isUnfilteredModel(m.id) && (
+                        <Badge variant="outline">
+                          {t("settings.hf.unfiltered")}
+                        </Badge>
+                      )}
                       <span className="flex items-center gap-0.5">
-                        <Download className="size-3" />
-                        {formatCount(m.downloads, i18n.language)}
+                        <Download className="size-3.5" />
+                        {formatCount(m.downloads)}
                       </span>
                       <span className="flex items-center gap-0.5">
-                        <Heart className="size-3" />
-                        {formatCount(m.likes, i18n.language)}
+                        <Heart className="size-3.5" />
+                        {formatCount(m.likes)}
                       </span>
                     </span>
-                  </button>
-                  {expanded === m.id && (
-                    <RepoFiles
-                      info={files[m.id]}
-                      error={filesError}
-                      locale={i18n.language}
-                      canInstall={canInstall && pull?.phase !== "running"}
-                      onInstall={(quant) => install(m.id, quant)}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
+                  }
+                  open={expanded === m.id}
+                  onOpenChange={(next) => void toggleRepo(m.id, next)}
+                  contentClassName="p-0"
+                >
+                  <RepoFiles
+                    info={files[m.id]}
+                    error={filesError}
+                    canInstall={canInstall && pull?.phase !== "running"}
+                    onInstall={(quant) => install(m.id, quant)}
+                  />
+                </Disclosure>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {hidden > 0 && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={showUnfiltered}
+              onCheckedChange={(v) => setShowUnfiltered(v === true)}
+            />
+            {t("settings.hf.showUnfiltered", { count: hidden })}
+          </label>
+        )}
+      </div>
+    </Disclosure>
   );
 }
 
 function RepoFiles({
   info,
   error,
-  locale,
   canInstall,
   onInstall,
 }: Readonly<{
   info: HfModelFiles | undefined;
   error: string | null;
-  locale: string;
   canInstall: boolean;
   onInstall: (quant: string) => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   if (error) {
     return (
-      <p className="px-3 pb-3 text-xs text-destructive">
+      <p className="p-3 text-sm text-destructive">
         {t("settings.hf.filesFailed", { error })}
       </p>
     );
   }
   if (!info) {
     return (
-      <div className="px-3 pb-3">
+      <div className="p-3">
         <Loader2 className="size-4 animate-spin text-muted-foreground" />
       </div>
     );
@@ -301,20 +313,20 @@ function RepoFiles({
         {info.parameters != null && (
           <Badge variant="outline">
             {t("settings.hf.parameters", {
-              value: formatCount(info.parameters, locale),
+              value: formatCount(info.parameters),
             })}
           </Badge>
         )}
         {info.contextLength != null && (
           <Badge variant="outline">
             {t("settings.hf.context", {
-              value: formatCount(info.contextLength, locale),
+              value: formatCount(info.contextLength),
             })}
           </Badge>
         )}
         {info.gated && (
           <Badge variant="outline" className="gap-1">
-            <Lock className="size-3" />
+            <Lock className="size-3.5" />
             {t("settings.hf.gated")}
           </Badge>
         )}
@@ -336,17 +348,20 @@ function RepoFiles({
                 {q.tag}
               </span>
               <span className="w-16 shrink-0 text-muted-foreground">
-                {formatBytes(q.sizeBytes, locale)}
+                {formatBytes(q.sizeBytes)}
               </span>
               {q.tag === RECOMMENDED_QUANT && (
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary">
                   {t("settings.hf.recommended")}
                 </Badge>
               )}
+              {q.sizeBytes != null && q.sizeBytes > FITS_16_GB_BYTES && (
+                <Badge variant="outline">{t("settings.hf.tooLarge16")}</Badge>
+              )}
               <Button
-                size="sm"
+                size="xs"
                 variant="outline"
-                className="ml-auto h-6 px-2 text-xs"
+                className="ml-auto"
                 disabled={!canInstall}
                 onClick={() => onInstall(q.tag)}
               >
@@ -362,12 +377,10 @@ function RepoFiles({
 
 function PullStatus({
   pull,
-  locale,
   onCancel,
   onDismiss,
 }: Readonly<{
   pull: PullState;
-  locale: string;
   onCancel: () => void;
   onDismiss: () => void;
 }>): React.JSX.Element {
@@ -376,29 +389,32 @@ function PullStatus({
     return (
       <div className="space-y-1 rounded-md border border-destructive/40 p-3 text-xs">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-destructive">
+          <p className="text-sm text-destructive">
             {pull.unreachable
               ? t("settings.hf.ollamaUnreachable")
-              : t("settings.hf.pullFailed", { error: pull.message })}
+              : t("settings.hf.pullFailed", {
+                  error: errorReason(pull.message),
+                })}
           </p>
-          <button
-            type="button"
+          <HintButton
+            variant="ghost"
+            size="icon-xs"
             aria-label={t("ui.dismiss")}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
             onClick={onDismiss}
           >
-            <X className="size-3.5" />
-          </button>
+            <X />
+          </HintButton>
         </div>
         {pull.unreachable && (
-          <a
-            href="https://ollama.com/download"
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary underline"
-          >
-            ollama.com/download
-          </a>
+          <Button variant="link" size="xs" className="px-0" asChild>
+            <a
+              href="https://ollama.com/download"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ollama.com/download
+            </a>
+          </Button>
         )}
       </div>
     );
@@ -412,12 +428,7 @@ function PullStatus({
     <div className="space-y-2 rounded-md border p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 truncate font-mono">{pull.model}</span>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 px-2 text-xs"
-          onClick={onCancel}
-        >
+        <Button size="xs" variant="ghost" onClick={onCancel}>
           {t("common.cancel")}
         </Button>
       </div>
@@ -425,7 +436,7 @@ function PullStatus({
       <p className="text-muted-foreground">
         {chunk?.status || t("settings.hf.starting")}
         {chunk?.totalBytes
-          ? ` · ${formatBytes(chunk.completedBytes ?? 0, locale)} / ${formatBytes(chunk.totalBytes, locale)}`
+          ? ` · ${formatBytes(chunk.completedBytes ?? 0)} / ${formatBytes(chunk.totalBytes)}`
           : ""}
       </p>
     </div>

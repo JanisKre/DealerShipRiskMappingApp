@@ -259,6 +259,10 @@ export function sessionActions(
 
     saveSession: async () => {
       const snapshot = snapshotOf(get());
+      // The header's "Autosaved" time stands for a change that was saved;
+      // writing an unchanged portfolio (a checkpoint, a rename elsewhere)
+      // keeps the time it had, so opening a page never shows it (SET-04).
+      const changed = !isSavedState(get());
       const session = get().currentSession();
       try {
         await writeSession(session);
@@ -270,7 +274,7 @@ export function sessionActions(
       set({
         sessionId: session.id,
         sessionName: session.name,
-        lastSavedAt: session.updatedAt,
+        ...(changed ? { lastSavedAt: session.updatedAt } : {}),
         saveError: null,
       });
       setSavedSnapshot({ ...snapshot, sessionId: session.id });

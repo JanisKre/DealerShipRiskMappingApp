@@ -12,15 +12,13 @@ import {
   DialogTitle,
 } from "@renderer/components/ui/dialog";
 import { Progress } from "@renderer/components/ui/progress";
+import { num } from "@renderer/lib/format";
 
 type Phase =
   "ready" | "idle" | "downloading" | "done" | "error" | "unavailable";
 
-function mb(bytes: number, locale: string): string {
-  return `${(bytes / 1024 / 1024).toLocaleString(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })} MB`;
+function mb(bytes: number): string {
+  return `${num(bytes / 1024 / 1024, 1)} MB`;
 }
 
 /**
@@ -38,7 +36,7 @@ export function ModelInstallWizard({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }> = {}): React.JSX.Element | null {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   /** Aborts the running download (returned by `downloadModel`). */
   const cancelDownload = useRef<(() => void) | null>(null);
   const controlled = controlledOpen !== undefined;
@@ -125,6 +123,9 @@ export function ModelInstallWizard({
     setOpen(false);
   }
 
+  // Installed: the dialog is a status view, not an installer.
+  const installed = phase === "ready";
+
   const pct =
     progress.total != null && progress.total > 0
       ? Math.round((progress.received / progress.total) * 100)
@@ -141,15 +142,22 @@ export function ModelInstallWizard({
         setOpen(false);
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        // The footer's Close/Continue is the one way out once nothing is
+        // left to do; a second "Close" in the corner was redundant (DS-04).
+        showCloseButton={
+          !(phase === "ready" || phase === "done" || phase === "unavailable")
+        }
+      >
         <DialogHeader>
-          <DialogTitle>{t("model.title")}</DialogTitle>
-          <DialogDescription>{t("model.description")}</DialogDescription>
+          <DialogTitle>
+            {t(installed ? "model.statusTitle" : "model.title")}
+          </DialogTitle>
+          <DialogDescription>
+            {installed ? t("model.ready") : t("model.description")}
+          </DialogDescription>
         </DialogHeader>
-
-        {phase === "ready" && (
-          <p className="text-sm text-success">{t("model.ready")}</p>
-        )}
 
         {(phase === "idle" || phase === "unavailable") && (
           <div className="space-y-2">
@@ -171,9 +179,8 @@ export function ModelInstallWizard({
           <div className="space-y-2">
             <Progress value={pct} />
             <p className="text-xs text-muted-foreground">
-              {mb(progress.received, i18n.language)}
-              {progress.total != null &&
-                ` / ${mb(progress.total, i18n.language)}`}
+              {mb(progress.received)}
+              {progress.total != null && ` / ${mb(progress.total)}`}
             </p>
           </div>
         )}
@@ -210,7 +217,7 @@ export function ModelInstallWizard({
             phase === "done" ||
             phase === "unavailable") && (
             <Button size="sm" autoFocus onClick={() => void finish()}>
-              {phase === "unavailable"
+              {phase === "unavailable" || (controlled && phase !== "done")
                 ? t("common.close")
                 : t("model.continue")}
             </Button>

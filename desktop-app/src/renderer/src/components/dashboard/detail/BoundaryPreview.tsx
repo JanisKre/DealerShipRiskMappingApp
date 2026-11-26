@@ -240,7 +240,7 @@ export function BoundaryPreview({
         <VehicleDots dots={points} />
         <FitTo geometries={fit} />
       </MapContainer>
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-0.5 w-3 bg-[#2563eb]" />
           {t("dashboard.detailDialog.previewCurrent")}

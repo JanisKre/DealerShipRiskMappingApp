@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import {
   Building2,
-  ChevronRight,
   Crosshair,
   FileUp,
   Loader2,
@@ -20,12 +19,25 @@ import {
   type SimStrength,
 } from "@shared/hail-sim";
 import type { HailstormScenario } from "@shared/types";
+import { Disclosure } from "@renderer/components/common/Disclosure";
+import { EmptyState } from "@renderer/components/common/EmptyState";
+import { Alert, AlertDescription } from "@renderer/components/ui/alert";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
+import { DatePicker } from "@renderer/components/ui/date-picker";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/components/ui/dialog";
 import { HintButton } from "@renderer/components/ui/hint-button";
-import { Input } from "@renderer/components/ui/input";
 import { Label } from "@renderer/components/ui/label";
 import { Slider } from "@renderer/components/ui/slider";
+import { Toggle } from "@renderer/components/ui/toggle";
 import {
   Select,
   SelectContent,
@@ -34,10 +46,12 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@renderer/components/ui/toggle-group";
-import { num } from "@renderer/lib/format";
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@renderer/components/ui/tabs";
+import { isoDate, num } from "@renderer/lib/format";
 import { usePortfolioTargets } from "@renderer/lib/useHailEventImpact";
 import { useHailSimActions } from "@renderer/lib/useHailSimActions";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
@@ -51,7 +65,7 @@ import {
 import { HAIL_CLASS_COLOR } from "./HailEventReplayLayer";
 import { INTENSITY_LEVELS } from "./HailstormScenarioLayer";
 import { ScenarioFromSentence } from "./ScenarioFromSentence";
-import { replayDateLabel } from "@renderer/lib/hailTime";
+import { replayClockLabel, replayDateLabel } from "@renderer/lib/hailTime";
 import {
   PANEL_ACTION_CLASS,
   PANEL_CONTROL_CLASS,
@@ -138,45 +152,6 @@ function OptionSelect<T extends string>({
   );
 }
 
-/** Segmented choice in the panel (the two modes). */
-function Segmented<T extends string>({
-  value,
-  options,
-  label,
-  onChange,
-  ...aria
-}: Readonly<{
-  value: T;
-  options: readonly T[];
-  label: (v: T) => string;
-  onChange: (v: T) => void;
-  "aria-label"?: string;
-  "aria-labelledby"?: string;
-}>): React.JSX.Element {
-  return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      className="w-full"
-      value={value}
-      onValueChange={(v) => v && onChange(v as T)}
-      {...aria}
-    >
-      {options.map((o) => (
-        // As wide as their labels need, so a long one is not clipped.
-        <ToggleGroupItem
-          key={o}
-          value={o}
-          className="flex-auto px-1.5 text-[11px]"
-        >
-          {label(o)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
 /** Settings that are not needed for a first result, closed until asked for. */
 function MoreSettings({
   forceOpen = false,
@@ -188,17 +163,14 @@ function MoreSettings({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <details
-      className="group"
+    <Disclosure
+      title={t("hailReplay.moreSettings")}
       open={open || forceOpen}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onOpenChange={setOpen}
+      contentClassName="space-y-2.5"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-3 shrink-0 transition-transform duration-150 group-open:rotate-90" />
-        {t("hailReplay.moreSettings")}
-      </summary>
-      <div className="space-y-2.5 pt-2">{children}</div>
-    </details>
+      {children}
+    </Disclosure>
   );
 }
 
@@ -235,7 +207,7 @@ function AutoPath(): React.JSX.Element {
         disabled={targets.length === 0}
         onClick={() => actions.simulateOutbreak("portfolio")}
       >
-        <Building2 className="size-3" />
+        <Building2 />
         {t("hailReplay.simPortfolio")}
       </Button>
       {targets.length === 0 && (
@@ -262,7 +234,7 @@ function AutoPath(): React.JSX.Element {
           className={PANEL_ACTION_CLASS}
           onClick={() => actions.simulateOutbreak("germany")}
         >
-          <Shuffle className="size-3" />
+          <Shuffle />
           {t("hailReplay.simGermany")}
         </Button>
       </MoreSettings>
@@ -277,16 +249,17 @@ function StartPath(): React.JSX.Element {
   const setMapMode = useHailReplayStore((st) => st.setMapMode);
   const picking = mapMode === "pickStart";
   return (
-    <Button
+    // A mode that stays on until the point is picked: the app's Toggle.
+    <Toggle
       size="sm"
-      variant={picking ? "default" : "outline"}
+      variant="outline"
       className={PANEL_ACTION_CLASS}
-      aria-pressed={picking}
-      onClick={() => setMapMode(picking ? null : "pickStart")}
+      pressed={picking}
+      onPressedChange={(on) => setMapMode(on ? "pickStart" : null)}
     >
-      <Crosshair className="size-3" />
+      <Crosshair />
       {picking ? t("hailReplay.drawCancel") : t("hailReplay.pickStart")}
-    </Button>
+    </Toggle>
   );
 }
 
@@ -429,7 +402,7 @@ function LinePath(): React.JSX.Element {
         />
         <span className="min-w-0">
           {t("hailReplay.staticCorridor")}
-          <span className="block text-[11px] leading-snug text-muted-foreground">
+          <span className="block text-xs leading-snug text-muted-foreground">
             {corridor
               ? t("hailReplay.corridorIntro")
               : t("hailReplay.trackIntro")}
@@ -453,16 +426,16 @@ function LinePath(): React.JSX.Element {
         </Field>
       )}
 
-      <Button
+      <Toggle
         size="sm"
-        variant={drawing ? "default" : "outline"}
+        variant="outline"
         className={PANEL_ACTION_CLASS}
-        aria-pressed={drawing}
-        onClick={() => setMapMode(drawing ? null : "draw")}
+        pressed={drawing}
+        onPressedChange={(on) => setMapMode(on ? "draw" : null)}
       >
-        <PenLine className="size-3" />
+        <PenLine />
         {drawing ? t("hailReplay.drawCancel") : startLabel}
-      </Button>
+      </Toggle>
 
       {corridor && (
         <MoreSettings>
@@ -562,13 +535,19 @@ function OpenMode(): React.JSX.Element {
     if (!st.list && !st.listLoading) void refresh();
   }, [refresh]);
 
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+
   function knownDayRow(known: (typeof KNOWN_DAYS)[number]): React.JSX.Element {
     const loading = s.historicLoading && s.historicDay === known.day;
     return (
       <li key={known.day} className="flex items-center gap-0.5">
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent disabled:opacity-60"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto min-w-0 flex-1 justify-start gap-2 px-1.5 py-1 text-left font-normal"
           disabled={s.historicLoading}
           onClick={() => {
             s.setHistoricDay(known.day);
@@ -576,60 +555,77 @@ function OpenMode(): React.JSX.Element {
           }}
         >
           {loading ? (
-            <Loader2 className="size-2 shrink-0 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <span className="size-2 shrink-0 rounded-full border border-muted-foreground" />
+            <span className="size-2.5 shrink-0 rounded-full border border-muted-foreground" />
           )}
-          <span className="min-w-0 flex-1 truncate" title={t(known.labelKey)}>
-            {t(known.labelKey)}
+          <span className="min-w-0 flex-1 whitespace-normal break-words text-xs">
+            {t(known.labelKey, { date: isoDate(known.day) })}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">
-            {t("hailReplay.historicLoad")}
-          </span>
-        </button>
+          <Badge variant="outline">{t("hailReplay.historicLoad")}</Badge>
+        </Button>
+        {/* Same width as a delete button, so the rows line up. */}
+        <span className="size-7 shrink-0" aria-hidden />
       </li>
     );
   }
 
+  // Radar days are named by their date; two events of one day would read
+  // alike, so radar rows carry the start time too.
+  function eventLabel(e: HailEventSummary): string {
+    const known = KNOWN_DAYS.find((k) => storedDayId(k.day) === e.id);
+    if (known) return t(known.labelKey, { date: isoDate(known.day) });
+    if (e.source === "radar")
+      return `${replayDateLabel(e.start)} · ${replayClockLabel(e.start)}`;
+    if (e.source === "radklim") return replayDateLabel(e.start);
+    return e.name ?? t("hailReplay.importDefaultName");
+  }
+
   function eventRow(e: HailEventSummary): React.JSX.Element {
     const active = s.activeId === e.id;
-    const known = KNOWN_DAYS.find((k) => storedDayId(k.day) === e.id);
-    const label = known
-      ? t(known.labelKey)
-      : e.source === "radar" || e.source === "radklim"
-        ? replayDateLabel(e.start)
-        : (e.name ?? t("hailReplay.importDefaultName"));
+    const label = eventLabel(e);
     return (
       <li key={e.id} className="flex items-center gap-0.5">
-        <button
-          type="button"
-          className={`flex min-w-0 flex-1 items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-accent ${active ? "bg-accent font-medium" : ""}`}
+        <Button
+          variant="ghost"
+          size="sm"
+          className={`h-auto min-w-0 flex-1 justify-start gap-2 px-1.5 py-1 text-left font-normal ${active ? "bg-accent" : ""}`}
           aria-current={active || undefined}
           onClick={() => void actions.open(e.id)}
         >
           <span
-            className="size-2 shrink-0 rounded-full"
+            className="size-2.5 shrink-0 rounded-full"
             style={{ background: HAIL_CLASS_COLOR[e.maxClass] }}
           />
-          <span className="min-w-0 flex-1 truncate" title={label}>
-            {label}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span
+              className={`whitespace-normal break-words text-xs ${active ? "font-medium" : ""}`}
+            >
+              {label}
+            </span>
+            {(e.source === "radar" || e.source === "radklim") && (
+              <span className="text-xs text-muted-foreground">
+                {t("hailReplay.peakClass", {
+                  hail: t(`radarHail.class.${e.maxClass}`),
+                })}
+              </span>
+            )}
           </span>
-          <span className="shrink-0 text-[10px] text-muted-foreground">
+          <Badge variant="secondary">
             {t(`hailReplay.sources.${e.source}`)}
-          </span>
-        </button>
+          </Badge>
+        </Button>
         {e.source === "radar" ? (
           // Same width as the delete button, so the rows line up.
-          <span className="size-6 shrink-0" aria-hidden />
+          <span className="size-7 shrink-0" aria-hidden />
         ) : (
           <HintButton
             variant="ghost"
-            size="icon"
-            className="size-6 shrink-0"
+            size="icon-xs"
             aria-label={t("hailReplay.deleteEventNamed", { name: label })}
-            onClick={() => void actions.remove(e.id)}
+            onClick={() => setPendingDelete({ id: e.id, label })}
           >
-            <Trash2 className="size-3" />
+            <Trash2 />
           </HintButton>
         )}
       </li>
@@ -652,33 +648,25 @@ function OpenMode(): React.JSX.Element {
         <div className="flex items-end gap-1.5">
           <div className="min-w-0 flex-1">
             <Field id="historic-day" label={t("hailReplay.historicDay")}>
-              <Input
+              <DatePicker
                 id="historic-day"
-                type="date"
-                className={PANEL_CONTROL_CLASS}
+                className="h-8"
                 min="2001-01-01"
                 max={yesterday()}
-                value={s.historicDay}
-                onChange={(e) => s.setHistoricDay(e.target.value)}
+                value={s.historicDay || undefined}
+                onChange={s.setHistoricDay}
               />
             </Field>
           </div>
           <Button
             size="sm"
             variant="outline"
-            className="h-8 shrink-0 px-2.5"
+            className="shrink-0"
             disabled={s.historicLoading || !s.historicDay}
             onClick={() => void actions.loadHistoric(s.historicDay)}
           >
-            {/* The label keeps its width while the spinner shows. */}
-            <span className="relative">
-              <span className={s.historicLoading ? "invisible" : undefined}>
-                {t("hailReplay.historicLoad")}
-              </span>
-              {s.historicLoading && (
-                <Loader2 className="absolute inset-0 m-auto size-3 animate-spin" />
-              )}
-            </span>
+            {s.historicLoading && <Loader2 className="animate-spin" />}
+            {t("hailReplay.historicLoad")}
           </Button>
         </div>
         <p className={PANEL_HINT_CLASS}>{t("hailReplay.historicIntro")}</p>
@@ -686,27 +674,26 @@ function OpenMode(): React.JSX.Element {
 
       <div className="space-y-1 border-t pt-2.5">
         <div className="flex items-start justify-between gap-1">
-          <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">
+          <p className="min-w-0 text-xs leading-snug text-muted-foreground">
             {status}
           </p>
           <HintButton
             variant="ghost"
-            size="icon"
-            className="size-6 shrink-0"
+            size="icon-xs"
             aria-label={t("hailReplay.refresh")}
             onClick={() => void refresh()}
             disabled={s.listLoading}
           >
             {s.listLoading ? (
-              <Loader2 className="size-3 animate-spin" />
+              <Loader2 className="animate-spin" />
             ) : (
-              <RefreshCw className="size-3" />
+              <RefreshCw />
             )}
           </HintButton>
         </div>
         {offered.length + events.length > 0 && (
           <ul
-            className="max-h-44 space-y-0.5 overflow-y-auto"
+            className="max-h-56 space-y-0.5 overflow-y-auto"
             aria-label={t("hailReplay.libraryList")}
           >
             {offered.map(knownDayRow)}
@@ -714,12 +701,19 @@ function OpenMode(): React.JSX.Element {
           </ul>
         )}
         {s.list && events.length === 0 && (
-          <p className={PANEL_HINT_CLASS}>{t("hailReplay.libraryEmpty")}</p>
+          <EmptyState
+            compact
+            title={t("hailReplay.libraryEmptyTitle")}
+            description={t("hailReplay.libraryEmpty")}
+            className="py-3"
+          />
         )}
         {s.listError && (
-          <p role="alert" className="text-[11px] leading-snug text-destructive">
-            {s.listError}
-          </p>
+          <Alert variant="destructive" className="px-2.5 py-2">
+            <AlertDescription className="text-foreground">
+              {s.listError}
+            </AlertDescription>
+          </Alert>
         )}
       </div>
       <input
@@ -739,9 +733,43 @@ function OpenMode(): React.JSX.Element {
         className={PANEL_ACTION_CLASS}
         onClick={() => fileRef.current?.click()}
       >
-        <FileUp className="size-3" />
+        <FileUp />
         {t("hailReplay.importFootprint")}
       </Button>
+      <Dialog
+        open={pendingDelete != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("hailReplay.deleteConfirmTitle", {
+                name: pendingDelete?.label ?? "",
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {t("hailReplay.deleteConfirmBody")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingDelete(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (pendingDelete) void actions.remove(pendingDelete.id);
+                setPendingDelete(null);
+              }}
+            >
+              <Trash2 />
+              {t("map.page.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -760,18 +788,32 @@ export function HailSimSection(): React.JSX.Element {
   const setTab = useHailReplayStore((st) => st.setTab);
   return (
     <div className="w-full space-y-2.5" data-testid="hail-section">
-      <p className="text-[11px] leading-snug text-muted-foreground">
+      <p className="text-xs leading-snug text-muted-foreground">
         {t("hailReplay.intro")}
       </p>
-      <Segmented
-        aria-label={t("hailReplay.title")}
-        value={tab}
-        options={MODES}
-        label={(m) => t(`hailReplay.tabs.${m}`)}
-        onChange={setTab}
-      />
-      {tab === "create" && <CreateMode />}
-      {tab === "open" && <OpenMode />}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as HailPanelTab)}>
+        <TabsList
+          className="grid h-auto w-full grid-cols-2"
+          aria-label={t("hailReplay.title")}
+        >
+          {MODES.map((mode) => (
+            <TabsTrigger
+              key={mode}
+              value={mode}
+              // Two lines rather than a cut label in the narrow panel.
+              className="whitespace-normal leading-snug"
+            >
+              {t(`hailReplay.tabs.${mode}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="create" className="space-y-2.5">
+          <CreateMode />
+        </TabsContent>
+        <TabsContent value="open" className="space-y-2.5">
+          <OpenMode />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

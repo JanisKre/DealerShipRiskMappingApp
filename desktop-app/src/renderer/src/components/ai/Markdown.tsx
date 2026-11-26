@@ -1,5 +1,14 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { LOCATION_LINK_SCHEME } from "@renderer/lib/chatAssist";
+import { Button } from "@renderer/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@renderer/components/ui/table";
 
 /**
  * Handler for in-app location links (`drm-location:<id>`), provided by the
@@ -18,13 +27,14 @@ function MarkdownLink({
   if (openLocation && href.startsWith(LOCATION_LINK_SCHEME)) {
     const id = href.slice(LOCATION_LINK_SCHEME.length);
     return (
-      <button
+      <Button
         type="button"
-        className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+        variant="link"
+        className="h-auto whitespace-normal p-0 align-baseline underline decoration-primary/40 hover:decoration-primary"
         onClick={() => openLocation(id)}
       >
         {children}
-      </button>
+      </Button>
     );
   }
   return (
@@ -376,36 +386,28 @@ function renderBlock(block: Block, key: string): ReactNode {
       return <hr key={key} className="border-border" />;
     case "table":
       return (
-        <div key={key} className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr>
-                {block.header.map((cell, i) => (
-                  <th
-                    key={i}
-                    className="border-b border-border px-2 py-1 text-left font-semibold"
-                  >
-                    {renderInline(cell, `${key}.h${i}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, r) => (
-                <tr key={r}>
-                  {row.map((cell, c) => (
-                    <td
-                      key={c}
-                      className="border-b border-border/50 px-2 py-1 align-top"
-                    >
-                      {renderInline(cell, `${key}.${r}.${c}`)}
-                    </td>
-                  ))}
-                </tr>
+        <Table key={key} className="text-xs">
+          <TableHeader>
+            <TableRow>
+              {block.header.map((cell, i) => (
+                <TableHead key={i} className="h-auto px-2 py-1 font-semibold">
+                  {renderInline(cell, `${key}.h${i}`)}
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {block.rows.map((row, r) => (
+              <TableRow key={r}>
+                {row.map((cell, c) => (
+                  <TableCell key={c} className="px-2 py-1 align-top">
+                    {renderInline(cell, `${key}.${r}.${c}`)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       );
   }
 }

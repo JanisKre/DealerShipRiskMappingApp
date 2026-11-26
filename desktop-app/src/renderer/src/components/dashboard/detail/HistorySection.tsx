@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
+import { History } from "lucide-react";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { type TFunction } from "i18next";
+import { formatDateTime } from "@renderer/lib/format";
 import type { AnalyzedDealership, DealershipChange } from "@shared/types";
 import { num } from "@renderer/lib/format";
 import { candidateLabel } from "./boundaryText";
@@ -69,7 +72,7 @@ export function HistorySection({
 }: {
   d: AnalyzedDealership;
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const entries = [...(d.history ?? [])].reverse();
   return (
     <Disclosure
@@ -81,21 +84,21 @@ export function HistorySection({
       }
     >
       {entries.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          {t("dashboard.detailDialog.history.empty")}
-        </p>
+        <EmptyState
+          compact
+          icon={History}
+          title={t("dashboard.detailDialog.history.empty")}
+          description={t("dashboard.detailDialog.history.emptyHint")}
+        />
       ) : (
         <ol className="space-y-1.5 text-xs">
           {entries.map((change, index) => (
             <li key={`${change.at}-${index}`} className="flex gap-3">
               <time
                 dateTime={change.at}
-                className="w-28 shrink-0 tabular-nums text-muted-foreground"
+                className="w-36 shrink-0 tabular-nums text-muted-foreground"
               >
-                {new Date(change.at).toLocaleString(i18n.language, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
+                {formatDateTime(change.at)}
               </time>
               <span className="min-w-0">{changeText(t, change)}</span>
             </li>

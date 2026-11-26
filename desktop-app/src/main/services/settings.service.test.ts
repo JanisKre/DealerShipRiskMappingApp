@@ -24,6 +24,7 @@ import {
   getDecisionApiKey,
   getLlmApiKey,
   getNatCatApiKey,
+  deleteLlmApiKey,
   setLlmApiKey,
   setMcpServerToken,
   setNatCatApiKey,
@@ -279,6 +280,16 @@ describe("settings persistence", () => {
     );
     expect(mocks.safeStorage.decryptString).not.toHaveBeenCalled();
     expect(getLlmApiKey("openai", "https://api.openai.com/v1")).toBe("api-key");
+  });
+
+  it("removes a stored LLM key and its bound origin", () => {
+    const store = useStore({ "app.settings": settingsJson({}) });
+    setLlmApiKey("openai", "api-key");
+    expect(store.has("llm.apikey.openai")).toBe(true);
+    deleteLlmApiKey("openai");
+    expect(store.has("llm.apikey.openai")).toBe(false);
+    expect(store.has("llm.apikey.openai.origin")).toBe(false);
+    expect(getLlmApiKey("openai", "https://api.openai.com/v1")).toBeNull();
   });
 
   it("falls back to environment keys when the stored key cannot be decrypted", () => {

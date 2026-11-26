@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, RefreshCw } from "lucide-react";
+import { CloudHail, Loader2, RefreshCw } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import type { RadarHailResult } from "@shared/radar-hail";
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+} from "@renderer/components/ui/alert";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import { num } from "@renderer/lib/format";
+import { isoDate, num } from "@renderer/lib/format";
 import { Disclosure } from "./detail/shared";
 
 /** Re-reads the archive while a background sync fills it. */
@@ -48,15 +54,10 @@ export function RadarHailSection({
     return () => clearTimeout(timer);
   }, [result, load]);
 
-  const locale = i18n.language;
   const time = (iso: string): string =>
-    new Date(iso).toLocaleTimeString(locale, {
+    new Date(iso).toLocaleTimeString(i18n.language, {
       hour: "2-digit",
       minute: "2-digit",
-    });
-  const day = (iso: string): string =>
-    new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, {
-      timeZone: "UTC",
     });
 
   const summary =
@@ -67,7 +68,7 @@ export function RadarHailSection({
         : result.days.length === 0
           ? result.archiveFrom
             ? t("radarHail.summaryNoneSince", {
-                from: new Date(result.archiveFrom).toLocaleDateString(locale),
+                from: isoDate(result.archiveFrom),
               })
             : t("radarHail.summaryNone")
           : t("radarHail.summaryDays", { count: result.days.length });
@@ -79,7 +80,7 @@ export function RadarHailSection({
         <span className="inline-flex items-center gap-1.5">
           {result?.syncing && (
             <Loader2
-              className="size-3 animate-spin"
+              className="size-3.5 animate-spin"
               aria-label={t("radarHail.syncing")}
             />
           )}
@@ -94,31 +95,33 @@ export function RadarHailSection({
             {t("radarHail.loading")}
           </p>
         ) : failed || !result ? (
-          <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-            <span className="min-w-0 flex-1">{t("radarHail.failed")}</span>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-6 gap-1 px-2 text-xs"
-              onClick={() => void load()}
-            >
-              <RefreshCw className="size-3" />
-              {t("hailHistory.retry")}
-            </Button>
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>{t("radarHail.failed")}</AlertDescription>
+            <AlertActions>
+              <Button size="xs" variant="outline" onClick={() => void load()}>
+                <RefreshCw />
+                {t("hailHistory.retry")}
+              </Button>
+            </AlertActions>
+          </Alert>
         ) : (
           <>
             {result.days.length === 0 ? (
-              <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-                {result.archiveFrom
-                  ? t("radarHail.none", {
-                      from: new Date(result.archiveFrom).toLocaleDateString(
-                        locale,
-                      ),
-                      radius: num(result.radiusKm),
-                    })
-                  : t("radarHail.empty")}
-              </p>
+              <EmptyState
+                compact
+                icon={CloudHail}
+                title={
+                  result.archiveFrom
+                    ? t("radarHail.none", {
+                        from: isoDate(result.archiveFrom),
+                        radius: num(result.radiusKm),
+                      })
+                    : t("radarHail.empty")
+                }
+                description={
+                  result.archiveFrom ? undefined : t("radarHail.emptyHint")
+                }
+              />
             ) : (
               <ul className="divide-y rounded-md border text-xs">
                 {result.days.map((x) => (
@@ -127,7 +130,7 @@ export function RadarHailSection({
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5"
                   >
                     <span className="font-medium tabular-nums">
-                      {day(x.date)}
+                      {isoDate(x.date)}
                     </span>
                     <Badge
                       variant={
@@ -152,10 +155,8 @@ export function RadarHailSection({
             <p className="text-xs text-muted-foreground">
               {result.archiveFrom
                 ? t("radarHail.archive", {
-                    from: new Date(result.archiveFrom).toLocaleDateString(
-                      locale,
-                    ),
-                    to: new Date(result.archiveTo!).toLocaleDateString(locale),
+                    from: isoDate(result.archiveFrom),
+                    to: isoDate(result.archiveTo),
                   })
                 : null}{" "}
               {!result.synced && !result.syncing && t("radarHail.offline")}{" "}

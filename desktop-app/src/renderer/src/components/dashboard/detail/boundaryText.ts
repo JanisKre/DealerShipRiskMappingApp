@@ -55,7 +55,7 @@ export function candidateLabel(
  * Technical detail (role, agreement, engine, stage reasons) sits behind a
  * disclosure.
  */
-/** "Check because: …" with the reasons the review rule found, or "". */
+/** "Reason: …" with the reasons the review rule found, or "". */
 export function boundaryReviewText(
   t: TFunction,
   boundary: BoundaryResult,

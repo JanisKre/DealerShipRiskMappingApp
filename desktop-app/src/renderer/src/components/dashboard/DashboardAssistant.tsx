@@ -8,15 +8,15 @@ import { parseDashboardCommand } from "./dashboardTiles";
 /**
  * The dashboard's side panel: the same {@link ChatView} as on the map, plus
  * the dashboard's tile commands ("Standorttabelle anzeigen") and their
- * example prompts. Locations open in the dashboard's detail dialog.
+ * example prompts. Locations open in the dashboard's detail dialog. It
+ * has no close button of its own: the app header's assistant toggle opens
+ * and closes it, as on the map.
  */
 export function DashboardAssistant({
-  onClose,
   onDashboardCommand,
   onOpenLocation,
   draft,
 }: Readonly<{
-  onClose: () => void;
   /** Tile commands of the standard dashboard; absent on an AI dashboard. */
   onDashboardCommand?: (prompt: string) => string | null;
   onOpenLocation: (id: string) => void;
@@ -30,7 +30,6 @@ export function DashboardAssistant({
     <ChatView
       dashboardPage
       draft={draft}
-      onClose={onClose}
       onCommand={onDashboardCommand}
       isCommand={(prompt) =>
         onDashboardCommand != null && parseDashboardCommand(prompt) !== null

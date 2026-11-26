@@ -1,19 +1,22 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import i18next, { type TFunction } from "i18next";
+import { type TFunction } from "i18next";
 import { notify } from "@renderer/lib/notify";
 import { RefreshCw } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { sourceLabel } from "@shared/natcat-catalog";
 import { Button } from "@renderer/components/ui/button";
 import { useAppStore } from "@renderer/store/appStore";
-import { pct } from "@renderer/lib/format";
+import { isoDate, num, pct } from "@renderer/lib/format";
 import {
   dealershipHailZone,
   estimateHailZoneFromScore,
 } from "@shared/risk-math";
-import { Disclosure, formatIsoDate } from "./shared";
+import { Disclosure } from "./shared";
 import { boundaryRoleLabel } from "./boundaryText";
+
+/** The analysis's limitation text (main/services/risk/evidence.ts). */
+const BOUNDARY_DISAGREEMENT = "Boundary sources do not sufficiently agree";
 
 /**
  * Risk-model provenance: confidence at a glance, with the full limitations
@@ -28,6 +31,8 @@ export function ModelConfidenceSummary({
   const { t } = useTranslation();
   if (!d.risk) return null;
   const limitations = d.risk.limitations ?? [];
+  const boundaryConfirmed =
+    d.boundary?.source === "manual" || d.boundary?.confirmedAt != null;
   const evidence = d.risk.evidence ?? [];
 
   return (
@@ -71,7 +76,15 @@ export function ModelConfidenceSummary({
         >
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
             {limitations.map((limitation) => (
-              <li key={limitation}>{localizedRiskText(t, limitation)}</li>
+              <li key={limitation}>
+                {/* Written at analysis time; a later confirmation by hand
+                    would otherwise read as a contradiction. */}
+                {limitation === BOUNDARY_DISAGREEMENT && boundaryConfirmed
+                  ? t(
+                      "dashboard.detailDialog.riskText.boundaryDisagreementConfirmed",
+                    )
+                  : localizedRiskText(t, limitation)}
+              </li>
             ))}
           </ul>
         </Disclosure>
@@ -165,7 +178,7 @@ export function localizedRiskText(t: TFunction, text: string): string {
   );
   if (detector)
     return t("dashboard.detailDialog.riskText.vehicleDetectorMethod", {
-      resolution: detector[1].replace(".", ","),
+      resolution: num(Number(detector[1]), 2),
     });
   // "Stock snapshot not typical: 97 vehicles … may understate typical stock".
   const stock = text.match(
@@ -185,7 +198,7 @@ export function localizedRiskText(t: TFunction, text: string): string {
   );
   if (confirmed)
     return t("dashboard.detailDialog.riskText.boundaryConfirmed", {
-      date: formatIsoDate(confirmed[1], i18next.language),
+      date: isoDate(confirmed[1]),
     });
   const role = text.match(
     /^Boundary represents (.+), not a confirmed operational lot$/,
@@ -220,13 +233,13 @@ export function NatCatSection({
 
   const refreshButton = (
     <Button
-      size="sm"
+      size="xs"
       variant="ghost"
-      className="h-7 shrink-0 gap-1 text-xs"
+      className="shrink-0"
       disabled={refreshing}
       onClick={() => void refresh()}
     >
-      <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+      <RefreshCw className={refreshing ? "animate-spin" : undefined} />
       {refreshing
         ? t("dashboard.detailDialog.natCatRefreshing")
         : t("dashboard.detailDialog.natCatRefresh")}

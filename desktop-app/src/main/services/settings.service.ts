@@ -395,6 +395,15 @@ export function setLlmApiKey(provider: LlmProvider, apiKey: string): void {
 }
 
 /**
+ * Removes the stored key and the origin it was bound to. An environment
+ * key (OPENAI_API_KEY, …) is not touched: it is not stored by the app.
+ */
+export function deleteLlmApiKey(provider: LlmProvider): void {
+  deleteSecret(keyName(provider));
+  deleteSecret(keyOriginName(provider));
+}
+
+/**
  * The origin a stored key belongs to. Keys saved before keys were bound
  * are bound on first use to the endpoint configured at that moment.
  */

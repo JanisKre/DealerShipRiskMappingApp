@@ -7,6 +7,7 @@ import {
   BarChart3,
   ClipboardCheck,
   Download,
+  FunnelX,
   GitCompare,
   ArrowDown,
   ArrowUp,
@@ -15,7 +16,6 @@ import {
   ScanSearch,
   LayoutGrid,
   Loader2,
-  MessageSquare,
   MoreHorizontal,
   RotateCcw,
   Save,
@@ -30,6 +30,11 @@ import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Alert, AlertTitle } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { AI_SETTINGS_PATH } from "@renderer/components/ai/LlmSetupNotice";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { usePortfolioImport } from "@renderer/components/upload/PortfolioImportDialog";
@@ -71,7 +76,13 @@ import { ealCoverage } from "@shared/estimates";
 import { useStockCount } from "./useStockCount";
 import { useSiteQuestionsRun } from "./useSiteQuestionsRun";
 import { A2uiSurfaceView } from "./a2ui/A2uiSurfaceView";
-import type { A2uiSurface } from "@shared/a2ui";
+import { defaultDashboardSurface, type A2uiSurface } from "@shared/a2ui";
+import {
+  dashboardDisplayName,
+  isTemplateName,
+  localizeTemplateSurface,
+  templateLabels,
+} from "./a2ui/templateLabels";
 import { dropComponent, shiftComponent } from "@shared/a2ui-layout";
 import {
   DashboardTabPanel,
@@ -108,12 +119,13 @@ function readTileOrder(): DashboardTileId[] {
 }
 
 export function DashboardPage(): React.JSX.Element {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const dealerships = useAppStore((s) => s.dealerships);
   const nlQueryMatchedIds = useAppStore((s) => s.nlQueryMatchedIds);
   const select = useAppStore((s) => s.select);
   const setFilters = useAppStore((s) => s.setFilters);
+  const resetFilters = useAppStore((s) => s.resetFilters);
   const focusDealerships = useAppStore((s) => s.focusDealerships);
   // Opened only by an explicit row/card click (`onSelect` below) — never
   // derived from the shared `selectedId`, which other actions (e.g. adding
@@ -127,7 +139,23 @@ export function DashboardPage(): React.JSX.Element {
   );
   const [tileOrder, setTileOrder] = useState<DashboardTileId[]>(readTileOrder);
   const [draggedTile, setDraggedTile] = useState<DashboardTileId | null>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  // One assistant for Map and Dashboard: the app header's toggle opens and
+  // closes it (AppShell), the page only reads the state.
+  const assistantOpen = useMapStore((s) => s.chatPanelOpen);
+  // Export folds into "⋯" when the header is narrow (small window or
+  // assistant open). Measured, not a breakpoint: the menu is portaled, so a
+  // container query cannot reach it.
+  // A callback ref: the header first exists once a portfolio is loaded.
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [headerNarrow, setHeaderNarrow] = useState(false);
+  useEffect(() => {
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeaderNarrow((entry?.contentRect.width ?? 0) < 760),
+    );
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [header]);
   const llmReady = useLlmReady();
   // The empty state's "Portfolio importieren" opens the file picker and the
   // shared import dialog; afterwards the map shows the analysis running.
@@ -139,6 +167,20 @@ export function DashboardPage(): React.JSX.Element {
   const [tableOrder, setTableOrder] = useState<string[] | undefined>();
   const onTableOrder = useCallback((ids: string[]) => setTableOrder(ids), []);
   const aiDashboard = useDashboardStore((s) => s.active);
+  // The starter template reads in the current UI language, whatever
+  // language it was saved in.
+  const shownSurface = useMemo(
+    () =>
+      aiDashboard
+        ? localizeTemplateSurface(
+            aiDashboard.surface,
+            aiDashboard.prompt,
+            i18n,
+            t,
+          )
+        : null,
+    [aiDashboard, i18n, t],
+  );
   const building = useDashboardStore((s) => s.building);
   const arrange = useDashboardStore((s) => s.arrange);
   // A different dashboard starts at its top, not where the last one was.
@@ -164,8 +206,54 @@ export function DashboardPage(): React.JSX.Element {
       });
       return;
     }
-    setAssistantOpen(true);
+    useMapStore.getState().setChatPanelOpen(true);
     setChatDraft({ text, key: Date.now() });
+  }
+
+  /**
+   * "New dashboard": the assistant builds it. Without an AI provider the
+   * app's own starter template is saved instead (no AI needed), and the
+   * toast says how to get the AI version. The template exists once: a
+   * second click opens the one already saved instead of adding an
+   * identical tab.
+   */
+  async function newDashboard(): Promise<void> {
+    if (llmReady !== false) {
+      openAssistantWith(t("a2ui.newDraft"));
+      return;
+    }
+    const setupAction = {
+      label: t("aiSetup.openSettings"),
+      onClick: () => navigate(AI_SETTINGS_PATH),
+    };
+    try {
+      const store = useDashboardStore.getState();
+      for (const entry of store.list) {
+        if (!isTemplateName(entry.name, i18n)) continue;
+        await store.open(entry.id);
+        const opened = useDashboardStore.getState().active;
+        if (opened?.id === entry.id && !opened.prompt.trim()) {
+          notify.info(
+            t("a2ui.templateExists", {
+              name: dashboardDisplayName(entry.name, i18n, t),
+            }),
+            { description: t("a2ui.templateCreatedHint"), action: setupAction },
+          );
+          return;
+        }
+      }
+      const surface = defaultDashboardSurface(
+        templateLabels(t),
+        crypto.randomUUID(),
+      );
+      const dashboard = await store.saveNew(surface, "");
+      notify.success(t("a2ui.templateCreated", { name: dashboard.name }), {
+        description: t("a2ui.templateCreatedHint"),
+        action: setupAction,
+      });
+    } catch (error) {
+      notify.failed(error, t("common.saveFailed"));
+    }
   }
 
   // Saved AI dashboards, and the one shown last time.
@@ -343,11 +431,19 @@ export function DashboardPage(): React.JSX.Element {
     <div className="relative flex h-full min-h-0">
       <DashboardTabsRoot>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="shrink-0 border-b px-4 py-3 sm:px-6 lg:px-8">
+          <header
+            ref={setHeader}
+            className="shrink-0 border-b px-4 py-3 sm:px-6 lg:px-8"
+          >
             {/* The portfolio name is in the app header's switcher; this row
               only adds the analysis state and the page actions. */}
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="min-w-0">
+              {/* Same page header as Parameters and Settings: title and
+                  one line (here the analysis state). */}
+              <div className="min-w-0 space-y-1">
+                <h2 className="text-lg font-semibold">
+                  {t("dashboard.title")}
+                </h2>
                 <p className="text-sm text-muted-foreground">
                   {filtered.length !== dealerships.length
                     ? t("ui.locationsFiltered", {
@@ -381,42 +477,53 @@ export function DashboardPage(): React.JSX.Element {
                     : t("review.startCount", { count: reviewRun.openCount })}
                 </Button>
                 {llmReady && (reviewRun.openCount ?? 0) > 1 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void reviewRun.startWithAiOrder()}
-                    disabled={reviewRun.planning}
-                    title={t("review.aiOrderHint")}
-                  >
-                    {reviewRun.planning ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Sparkles />
-                    )}
-                    {t("review.aiOrder")}
-                  </Button>
+                  <Tooltip delayDuration={150}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void reviewRun.startWithAiOrder()}
+                        disabled={reviewRun.planning}
+                      >
+                        {reviewRun.planning ? (
+                          <Loader2 className="animate-spin" />
+                        ) : (
+                          <Sparkles />
+                        )}
+                        {t("review.aiOrder")}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">
+                      {t("review.aiOrderHint")}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAssistantOpen((open) => !open)}
-                  aria-pressed={assistantOpen}
-                >
-                  <MessageSquare /> {t("dashboard.openAssistant")}
-                </Button>
-                {/* With the assistant open the page is narrower: fold. */}
-                <Actions compact={assistantOpen} />
+                {/* Export folds into "⋯" when the header itself is narrow
+                    (small window or assistant open), not on a fixed width. */}
+                <Actions compact={headerNarrow} />
               </div>
             </div>
             <div className="mt-3">
               <DashboardTabs
-                onNew={() => openAssistantWith(t("a2ui.newDraft"))}
+                onNew={() => void newDashboard()}
                 onChange={() => openAssistantWith(t("a2ui.changeDraft"))}
                 trailing={
                   aiDashboard ? undefined : (
                     <TileMenu
                       tileOrder={tileOrder}
                       tileLabels={tileLabels}
+                      emptyHints={
+                        hasAccumulations
+                          ? undefined
+                          : new Map([
+                              [
+                                "clusters",
+                                t("dashboard.kpi.noAccumulation", {
+                                  radius: parameters.accumulationRadiusKm,
+                                }),
+                              ],
+                            ])
+                      }
                       onToggle={toggleTile}
                       onReset={resetTiles}
                     />
@@ -434,12 +541,17 @@ export function DashboardPage(): React.JSX.Element {
           >
             <DashboardTabPanel className="mt-0 space-y-5 p-4 sm:p-6 lg:p-8">
               <ModelVersionBanner dealerships={dealerships} />
+              {/* Follows the filters, like the KPI figures it qualifies. */}
               <DataCompletenessBanner
-                dealerships={dealerships}
+                dealerships={filtered}
                 openReviews={reviewRun.openCount}
-                onReview={() => reviewRun.start()}
               />
-              <PortfolioFilterBar dealerships={dealerships} />
+              {/* With no match the empty state below carries the one
+                  "Reset filters" button. */}
+              <PortfolioFilterBar
+                dealerships={dealerships}
+                showReset={filtered.length > 0}
+              />
               {building && (
                 <Alert variant="info" busy>
                   <AlertTitle>
@@ -447,9 +559,22 @@ export function DashboardPage(): React.JSX.Element {
                   </AlertTitle>
                 </Alert>
               )}
-              {aiDashboard ? (
+              {filtered.length === 0 ? (
+                // Every tile would read "0", "no EAL yet" or "every rule is
+                // clear" for nothing: one empty state names the cause.
+                <EmptyState
+                  icon={FunnelX}
+                  title={t("dashboard.noMatchTitle")}
+                  description={t("dashboard.noMatchDescription")}
+                  action={
+                    <Button variant="outline" onClick={resetFilters}>
+                      {t("ui.resetFilters")}
+                    </Button>
+                  }
+                />
+              ) : aiDashboard && shownSurface ? (
                 <section
-                  aria-label={aiDashboard.name}
+                  aria-label={dashboardDisplayName(aiDashboard.name, i18n, t)}
                   className={
                     building
                       ? "space-y-4 opacity-60 transition-opacity"
@@ -461,7 +586,7 @@ export function DashboardPage(): React.JSX.Element {
                     {requestLine(t, aiDashboard.prompt)}
                   </p>
                   <A2uiSurfaceView
-                    surface={aiDashboard.surface}
+                    surface={shownSurface}
                     dealerships={filtered}
                     onOpenLocation={(id) => {
                       setDetailId(id);
@@ -550,7 +675,6 @@ export function DashboardPage(): React.JSX.Element {
         <div className="absolute inset-y-0 right-0 z-30 flex w-96 max-w-full border-l bg-background shadow-2xl xl:static xl:shrink-0 xl:shadow-none">
           <DashboardAssistant
             draft={chatDraft}
-            onClose={() => setAssistantOpen(false)}
             onDashboardCommand={
               aiDashboard ? undefined : handleDashboardCommand
             }
@@ -718,8 +842,8 @@ function DashboardTile({
         <HintButton
           type="button"
           variant="outline"
-          size="icon"
-          className="pointer-events-auto size-6 bg-background"
+          size="icon-xs"
+          className="pointer-events-auto bg-background"
           onClick={() => onShift(-1)}
           disabled={first}
           aria-label={`${t("dashboard.moveTileEarlier")}: ${label}`}
@@ -729,8 +853,8 @@ function DashboardTile({
         <HintButton
           type="button"
           variant="outline"
-          size="icon"
-          className="pointer-events-auto size-6 bg-background"
+          size="icon-xs"
+          className="pointer-events-auto bg-background"
           onClick={() => onShift(1)}
           disabled={last}
           aria-label={`${t("dashboard.moveTileLater")}: ${label}`}
@@ -740,8 +864,8 @@ function DashboardTile({
         <HintButton
           type="button"
           variant="outline"
-          size="icon"
-          className="pointer-events-auto size-6 bg-background"
+          size="icon-xs"
+          className="pointer-events-auto bg-background"
           onClick={onRemove}
           aria-label={`${t("dashboard.removeTile")}: ${label}`}
         >
@@ -756,11 +880,14 @@ function DashboardTile({
 function TileMenu({
   tileOrder,
   tileLabels,
+  emptyHints,
   onToggle,
   onReset,
 }: Readonly<{
   tileOrder: DashboardTileId[];
   tileLabels: Map<DashboardTileId, string>;
+  /** Why a tile shows nothing now (it is left out of the page). */
+  emptyHints?: Map<DashboardTileId, string>;
   onToggle: (id: DashboardTileId, checked: boolean) => void;
   onReset: () => void;
 }>): React.JSX.Element {
@@ -786,7 +913,10 @@ function TileMenu({
             // Keep the menu open so several tiles can be toggled in a row.
             onSelect={(event) => event.preventDefault()}
           >
-            {tileLabels.get(tile.id)}
+            <MenuItemText
+              label={tileLabels.get(tile.id) ?? tile.id}
+              hint={emptyHints?.get(tile.id)}
+            />
           </DropdownMenuCheckboxItem>
         ))}
         <DropdownMenuSeparator />
@@ -812,6 +942,19 @@ function Actions({
   const snapshot = useSaveSnapshot();
   const stockCount = useStockCount();
   const siteRun = useSiteQuestionsRun();
+  const llmReady = useLlmReady();
+  const navigate = useNavigate();
+  // The "AI model" engine answers with the AI provider of the settings.
+  const siteNeedsAi = siteRun.engine === "llm" && llmReady === false;
+  function notifyAiMissing(): void {
+    notify.info(t("aiSetup.missingTitle"), {
+      description: t("common.aiNotConfigured"),
+      action: {
+        label: t("aiSetup.openSettings"),
+        onClick: () => navigate(AI_SETTINGS_PATH),
+      },
+    });
+  }
 
   /**
    * Exports always hold the whole portfolio. With a filter on the
@@ -905,32 +1048,45 @@ function Actions({
         ) : (
           <History />
         )}
-        <span className="flex flex-col">
-          {t("dashboard.stockCount.button")}
-          <span className="text-xs text-muted-foreground">
-            {stockCount.available === false
+        <MenuItemText
+          label={t("dashboard.stockCount.button")}
+          hint={
+            stockCount.available === false
               ? t("dashboard.stockCount.needsModel")
-              : t("dashboard.stockCount.hint")}
-          </span>
-        </span>
+              : undefined
+          }
+        />
       </DropdownMenuItem>
       {siteRun.engine && (
-        <DropdownMenuItem disabled={siteRun.running} onSelect={siteRun.start}>
+        <DropdownMenuItem
+          disabled={siteRun.running}
+          onSelect={() => {
+            // The AI engine without a provider: say so, as "New dashboard"
+            // does, instead of failing on every location.
+            if (siteNeedsAi) {
+              notifyAiMissing();
+              return;
+            }
+            siteRun.start();
+          }}
+        >
           {siteRun.running ? (
             <Loader2 className="animate-spin" />
           ) : (
             <ScanSearch />
           )}
-          <span className="flex flex-col">
-            {t("siteQuestions.run.button")}
-            <span className="text-xs text-muted-foreground">
-              {siteRun.local
-                ? t("siteQuestions.run.hintLocal")
-                : t("siteQuestions.run.hint", {
-                    engine: t(`siteQuestions.engine.${siteRun.engine}`),
-                  })}
-            </span>
-          </span>
+          <MenuItemText
+            label={t("siteQuestions.run.button")}
+            hint={
+              siteNeedsAi
+                ? t("aiSetup.missingTitle")
+                : siteRun.local
+                  ? t("siteQuestions.run.hintLocal")
+                  : t("siteQuestions.run.hint", {
+                      engine: t(`siteQuestions.engine.${siteRun.engine}`),
+                    })
+            }
+          />
         </DropdownMenuItem>
       )}
       <DropdownMenuItem
@@ -945,7 +1101,7 @@ function Actions({
 
   return (
     <>
-      <div className={compact ? "hidden" : "hidden items-center gap-2 lg:flex"}>
+      <div className={compact ? "hidden" : "flex items-center gap-2"}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
@@ -962,8 +1118,7 @@ function Actions({
         <DropdownMenuTrigger asChild>
           <HintButton
             variant="outline"
-            size="icon"
-            className="size-8"
+            size="icon-sm"
             aria-label={t("ui.moreActions")}
           >
             <MoreHorizontal />
@@ -971,7 +1126,7 @@ function Actions({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
           {moreItems}
-          <div className={compact ? "" : "lg:hidden"}>
+          <div className={compact ? "" : "hidden"}>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t("common.export")}</DropdownMenuLabel>
             <ExportPrecheck />
@@ -981,6 +1136,20 @@ function Actions({
       </DropdownMenu>
       <ComparisonView open={compareOpen} onOpenChange={setCompareOpen} />
     </>
+  );
+}
+
+/** A menu item's label with an optional short second line. */
+function MenuItemText({
+  label,
+  hint,
+}: Readonly<{ label: string; hint?: string }>): React.JSX.Element {
+  if (!hint) return <span>{label}</span>;
+  return (
+    <span className="flex min-w-0 flex-col">
+      {label}
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </span>
   );
 }
 

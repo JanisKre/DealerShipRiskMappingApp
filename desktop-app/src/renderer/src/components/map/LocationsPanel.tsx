@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
+  BriefcaseBusiness,
   CheckSquare,
-  ChevronDown,
   ChevronRight,
+  MapPinned,
+  MoreHorizontal,
   Paperclip,
   Plus,
   Search,
@@ -13,6 +15,7 @@ import {
   SlidersHorizontal,
   ShieldOff,
   Trash2,
+  X,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
 import type { AnalyzedDealership } from "@shared/types";
@@ -22,7 +25,9 @@ import {
   nearbyInsured,
 } from "@shared/risk-math";
 import { SAMPLE_DATASETS_URL } from "@shared/constants";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import { Checkbox } from "@renderer/components/ui/checkbox";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
 import {
@@ -35,7 +40,26 @@ import {
 import { PortfolioFilterBar } from "@renderer/components/dashboard/PortfolioFilterBar";
 import { ealSortValue } from "@shared/estimates";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
-import { TooltipProvider } from "@renderer/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
+import { Toggle } from "@renderer/components/ui/toggle";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@renderer/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@renderer/components/ui/dropdown-menu";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { cn } from "@renderer/lib/utils";
 import {
   businessType,
@@ -49,12 +73,7 @@ import {
   type LocationSearchMatch,
 } from "@renderer/lib/locationSearch";
 import { allRowsSelected, frozenOrder } from "./mapSelection";
-import {
-  FOCUS_RING,
-  LocationRow,
-  type Row,
-  neighborSummaryText,
-} from "./LocationRow";
+import { LocationRow, type Row, neighborSummaryText } from "./LocationRow";
 import { AddLocationField } from "./AddLocationField";
 import { DeleteSelectedDialog } from "./DeleteSelectedDialog";
 
@@ -127,7 +146,6 @@ export function LocationsPanel({
   // WorkspacePage is collapsed to width 0 via the resizer). Otherwise a click
   // on the chevron in the header would make the entire left dock disappear.
   const [open, setOpen] = useState(true);
-  const toggleOpen = (): void => setOpen((v) => !v);
   const [adding, setAdding] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
   const removeDealerships = useAppStore((s) => s.removeDealerships);
@@ -181,6 +199,22 @@ export function LocationsPanel({
     setSelectedIds(new Set());
   }
 
+  // Escape also leaves the selection mode when the focus is nowhere in
+  // particular, e.g. on the page after the delete dialog was canceled
+  // (R-SHELL-07). Inside the panel its own onKeyDown handles it.
+  useEffect(() => {
+    if (!selectMode || confirmingDelete) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && target !== document.body) return;
+      setSelectMode(false);
+      setSelectedIds(new Set());
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectMode, confirmingDelete]);
+
   function toggleChecked(id: string): void {
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -198,6 +232,13 @@ export function LocationsPanel({
   function deselectAll(): void {
     setSelectedIds(new Set());
   }
+
+  // Names for the confirmation: what goes, not only how many.
+  const selectedNames = useMemo(
+    () =>
+      allDealerships.filter((d) => selectedIds.has(d.id)).map((d) => d.name),
+    [allDealerships, selectedIds],
+  );
 
   function confirmDelete(): void {
     const count = selectedIds.size;
@@ -370,7 +411,9 @@ export function LocationsPanel({
 
   return (
     <TooltipProvider>
-      <div
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
         className={cn(
           "flex min-h-0 flex-col overflow-hidden",
           variant === "dock"
@@ -378,92 +421,101 @@ export function LocationsPanel({
             : "glass rounded-lg border shadow-lg",
           variant === "float" && open && "flex-1",
         )}
+        // Escape leaves the selection mode (after a dialog or the search
+        // field had their turn).
+        onKeyDown={(e) => {
+          if (
+            e.key === "Escape" &&
+            selectMode &&
+            !confirmingDelete &&
+            !e.defaultPrevented
+          ) {
+            e.preventDefault();
+            toggleSelectMode();
+          }
+        }}
       >
-        {/* Header — always visible */}
-        {/* In a narrow dock the actions wrap below the title instead of
-            clipping it or being clipped. */}
-        {/* One line: the title truncates before the actions wrap. */}
-        <div className="flex shrink-0 items-center gap-1.5 px-2.5 py-2">
-          <button
-            type="button"
-            onClick={toggleOpen}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap rounded-sm text-sm font-semibold",
-              FOCUS_RING,
-            )}
-            aria-expanded={open}
-            aria-label={t("map.locationsPanel.toggleAriaLabel")}
-          >
-            {open ? (
-              <ChevronDown className="size-4 shrink-0" />
-            ) : (
-              <ChevronRight className="size-4 shrink-0" />
-            )}
-            {/* No extra pin icon: it pushed the actions onto a second row
-                at the default dock width. */}
-            <span className="truncate">{t("dashboard.locations")}</span>
-            <span className="truncate text-muted-foreground tabular-nums">
-              (
-              {rows.length === dealerships.length
-                ? dealerships.length
-                : t("map.locationsPanel.countOf", {
-                    shown: rows.length,
-                    total: dealerships.length,
-                  })}
-              )
-            </span>
-          </button>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {onUploadFile && (
-              <>
-                <input
-                  ref={uploadRef}
-                  type="file"
-                  accept=".csv,.tsv,.txt,.xlsx"
-                  className="hidden"
-                  onChange={onFileChange}
-                />
-                <HintButton
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-6 shrink-0"
-                  onClick={() => uploadRef.current?.click()}
-                  aria-label={t("map.locationsPanel.importPortfolio")}
-                >
-                  <Paperclip className="size-3.5" />
-                </HintButton>
-              </>
-            )}
-            {dealerships.length > 0 && (
-              <HintButton
-                type="button"
-                size="icon"
-                variant="ghost"
-                className={cn("size-6 shrink-0", selectMode && "bg-accent")}
-                onClick={toggleSelectMode}
-                aria-label={t(
-                  selectMode
-                    ? "map.locationsPanel.selectModeExit"
-                    : "map.locationsPanel.selectModeEnter",
-                )}
-                aria-pressed={selectMode}
-              >
-                <CheckSquare className="size-3.5" />
-              </HintButton>
-            )}
-            <HintButton
+        {/* Header — always visible, one line. The count never truncates
+            (a Badge), only the title; the rarer actions sit in one "More"
+            menu so the title has room at the default dock width
+            (R-SHELL-01). */}
+        <div className="flex shrink-0 items-center gap-1 px-2 py-1.5">
+          <CollapsibleTrigger asChild>
+            <Button
               type="button"
-              size="icon"
               variant="ghost"
-              id={ADD_ADDRESS_BUTTON_ID}
-              className={cn("size-6 shrink-0", adding && "bg-accent")}
-              onClick={() => setAdding((v) => !v)}
-              aria-label={t("map.locationsPanel.addAddress")}
-              aria-pressed={adding}
+              size="sm"
+              className="min-w-0 flex-1 justify-start gap-1.5 px-1.5 font-semibold"
             >
-              <Plus className="size-3.5" />
-            </HintButton>
+              <ChevronRight
+                className={cn("transition-transform", open && "rotate-90")}
+              />
+              <span className="truncate">{t("dashboard.locations")}</span>
+              <Badge
+                variant="secondary"
+                className="shrink-0 font-normal tabular-nums"
+              >
+                {rows.length === dealerships.length
+                  ? dealerships.length
+                  : t("map.locationsPanel.countOf", {
+                      shown: rows.length,
+                      total: dealerships.length,
+                    })}
+              </Badge>
+            </Button>
+          </CollapsibleTrigger>
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {onUploadFile && (
+              <input
+                ref={uploadRef}
+                type="file"
+                accept=".csv,.tsv,.txt,.xlsx"
+                className="hidden"
+                onChange={onFileChange}
+              />
+            )}
+            {(onUploadFile || dealerships.length > 0) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <HintButton
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={t("ui.moreActions")}
+                  >
+                    <MoreHorizontal />
+                  </HintButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {onUploadFile && (
+                    <DropdownMenuItem
+                      onSelect={() => uploadRef.current?.click()}
+                    >
+                      <Paperclip />
+                      {t("map.locationsPanel.importPortfolio")}
+                    </DropdownMenuItem>
+                  )}
+                  {dealerships.length > 0 && (
+                    <DropdownMenuItem onSelect={toggleSelectMode}>
+                      <CheckSquare />
+                      {t(
+                        selectMode
+                          ? "map.locationsPanel.selectModeExit"
+                          : "map.locationsPanel.selectModeEnter",
+                      )}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <HeaderToggle
+              id={ADD_ADDRESS_BUTTON_ID}
+              pressed={adding}
+              onPressedChange={() => setAdding((v) => !v)}
+              label={t("map.locationsPanel.addAddress")}
+            >
+              <Plus />
+            </HeaderToggle>
           </div>
         </div>
 
@@ -471,10 +523,13 @@ export function LocationsPanel({
         {adding && (
           <div className="shrink-0 border-t px-2.5 py-2">
             <AddLocationField
-              onDone={() => {
+              onDone={(added) => {
                 setAdding(false);
-                // Back to the button that opened the field, not to <body>.
-                document.getElementById(ADD_ADDRESS_BUTTON_ID)?.focus();
+                // Canceled: back to the button that opened the field. After
+                // an add the list takes the focus; on the button its
+                // tooltip stayed open over the header (SHL-04).
+                if (added) listRef.current?.focus({ preventScroll: true });
+                else document.getElementById(ADD_ADDRESS_BUTTON_ID)?.focus();
               }}
             />
           </div>
@@ -500,21 +555,21 @@ export function LocationsPanel({
                     }
                   }}
                   aria-keyshortcuts="Enter Escape"
-                  placeholder={t("map.locationsPanel.search")}
+                  placeholder={t("map.locationsPanel.searchPlaceholder")}
                   aria-label={t("map.locationsPanel.search")}
                   className="h-8 pl-7 text-xs"
                 />
               </div>
               <HintButton
                 type="button"
-                size="icon"
+                size="icon-sm"
                 variant={showFilters || filtersActive ? "secondary" : "ghost"}
-                className="relative size-8 shrink-0"
+                className="relative"
                 onClick={() => setShowFilters((v) => !v)}
                 aria-label={t("map.locationsPanel.filters")}
                 aria-expanded={showFilters}
               >
-                <SlidersHorizontal className="size-3.5" />
+                <SlidersHorizontal />
                 {filtersActive && (
                   <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
                 )}
@@ -522,7 +577,7 @@ export function LocationsPanel({
             </div>
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
               <SelectTrigger
-                className="h-7 w-full min-w-0 text-xs [&>span]:truncate"
+                className="h-8 w-full min-w-0 text-xs [&>span]:truncate"
                 aria-label={t("map.locationsPanel.sortLabel")}
               >
                 <SelectValue />
@@ -547,18 +602,18 @@ export function LocationsPanel({
               </SelectContent>
             </Select>
             {batchRunning ? (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {t("map.locationsPanel.sortPaused")}
               </p>
             ) : (
               searching && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t("map.locationsPanel.searchBestFirst")}
                 </p>
               )
             )}
             {hiddenByFilters > 0 && (
-              <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                 {t("map.locationsPanel.hiddenByFilters", {
                   count: hiddenByFilters,
                 })}
@@ -567,7 +622,7 @@ export function LocationsPanel({
                   <Button
                     type="button"
                     variant="link"
-                    className="h-auto p-0 text-[11px]"
+                    className="h-auto p-0 text-xs"
                     onClick={resetFilters}
                   >
                     {t("ui.resetFilters")}
@@ -581,222 +636,316 @@ export function LocationsPanel({
           </div>
         )}
 
-        {open && (
-          <>
-            {/* Bulk-selection toolbar, or the subject's relationship summary */}
-            {selectMode ? (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-2.5 py-1.5 text-xs">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto shrink-0 p-0 text-xs"
-                    onClick={allShownSelected ? deselectAll : selectAll}
-                  >
-                    {t(
-                      allShownSelected
-                        ? "map.locationsPanel.deselectAll"
-                        : "map.locationsPanel.selectAll",
-                    )}
-                  </Button>
-                  <span className="shrink-0 text-muted-foreground">
-                    {t("map.locationsPanel.selectedCount", {
-                      count: selectedIds.size,
-                    })}
-                  </span>
-                </div>
-                <div className="ml-auto flex shrink-0 items-center gap-1">
+        <CollapsibleContent className="flex min-h-0 flex-1 flex-col">
+          {/* Bulk-selection toolbar: one row at the narrow dock width
+                (R-SHELL-08): a select-all checkbox with the count, then
+                icon actions. */}
+          {selectMode && (
+            <div className="flex shrink-0 items-center gap-1 border-t py-1 pr-1 pl-2.5 text-xs">
+              <label className="flex min-w-0 flex-1 items-center gap-2">
+                <Checkbox
+                  checked={
+                    allShownSelected && rows.length > 0
+                      ? true
+                      : rows.some((row) => selectedIds.has(row.d.id))
+                        ? "indeterminate"
+                        : false
+                  }
+                  onCheckedChange={() =>
+                    allShownSelected ? deselectAll() : selectAll()
+                  }
+                  aria-label={t(
+                    allShownSelected
+                      ? "map.locationsPanel.deselectAll"
+                      : "map.locationsPanel.selectAll",
+                  )}
+                />
+                <span className="truncate text-muted-foreground" role="status">
+                  {t("map.locationsPanel.selectedCount", {
+                    count: selectedIds.size,
+                  })}
+                </span>
+              </label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <HintButton
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-6 shrink-0 gap-1 px-2 text-xs"
+                    size="icon-xs"
+                    variant="ghost"
                     disabled={selectedIds.size === 0}
-                    onClick={() => markSelectedInsured(true)}
-                    aria-label={t("map.locationsPanel.markInsured")}
+                    aria-label={t("map.locationsPanel.markAsMenu")}
                   >
-                    <ShieldCheck className="size-3.5" />
-                    {t("map.locationsPanel.insuredChip")}
+                    <BriefcaseBusiness />
                   </HintButton>
-                  <HintButton
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-6 shrink-0 gap-1 px-2 text-xs"
-                    disabled={selectedIds.size === 0}
-                    onClick={() => markSelectedInsured(false)}
-                    aria-label={t("map.locationsPanel.markNotInsured")}
-                  >
-                    <ShieldOff className="size-3.5" />
-                    {t("map.locationsPanel.notInsuredChip")}
-                  </HintButton>
-                  <HintButton
-                    type="button"
-                    size="icon"
-                    variant="destructive"
-                    className="size-6 shrink-0"
-                    disabled={selectedIds.size === 0}
-                    onClick={() => setConfirmingDelete(true)}
-                    aria-label={t("map.page.delete")}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </HintButton>
-                </div>
-              </div>
-            ) : (
-              subject && (
-                <div className="shrink-0 border-t px-2.5 py-1.5 text-xs text-muted-foreground">
-                  {neighborSummaryText(t, neighborCount, accumulationRadiusKm)}
-                </div>
-              )
-            )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>
+                    {t("map.locationsPanel.markAsMenu")}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => markSelectedInsured(true)}>
+                    <ShieldCheck />
+                    {t("map.locationsPanel.markInsured")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => markSelectedInsured(false)}>
+                    <ShieldOff />
+                    {t("map.locationsPanel.markNotInsured")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <HintButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                disabled={selectedIds.size === 0}
+                onClick={() => setConfirmingDelete(true)}
+                aria-label={t("map.locationsPanel.deleteSelected")}
+              >
+                <Trash2 />
+              </HintButton>
+              <HintButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                onClick={toggleSelectMode}
+                aria-label={t("map.locationsPanel.selectModeExit")}
+              >
+                <X />
+              </HintButton>
+            </div>
+          )}
 
-            {/* List */}
-            <div
-              ref={listRef}
-              className="min-h-0 flex-1 overflow-y-auto border-t"
-            >
-              {unlocated.length > 0 && (
-                <ul
-                  className="divide-y border-b bg-muted/30"
-                  aria-label={t("map.locationsPanel.unlocatedTitle", {
+          {/* List */}
+          <div
+            ref={listRef}
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-y-auto border-t outline-none"
+          >
+            {/* The selected location's insured neighbors: part of the
+                  list (it scrolls away with it) instead of a strip that
+                  looked stuck over the rows (R-SHELL-08 / SHL-04). */}
+            {subject && !selectMode && (
+              <p className="border-b px-2.5 py-1.5 text-xs text-muted-foreground">
+                {neighborSummaryText(t, neighborCount, accumulationRadiusKm)}
+              </p>
+            )}
+            {unlocated.length > 0 && (
+              <ul
+                className="divide-y border-b bg-muted/30"
+                aria-label={t("map.locationsPanel.unlocatedTitle", {
+                  count: unlocated.length,
+                })}
+              >
+                <li className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+                  {t("map.locationsPanel.unlocatedTitle", {
                     count: unlocated.length,
                   })}
-                >
-                  <li className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
-                    {t("map.locationsPanel.unlocatedTitle", {
-                      count: unlocated.length,
-                    })}
-                  </li>
-                  {unlocated.map(({ input, error }) => (
-                    <li
-                      key={input.id}
-                      className="flex items-start gap-2 px-2.5 py-2 text-sm"
-                      data-testid="unlocated-row"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-medium">{input.name}</div>
-                        {input.address && (
-                          <div className="truncate text-xs text-muted-foreground">
-                            {input.address}
-                          </div>
-                        )}
-                        <div
-                          className={cn(
-                            "mt-0.5 text-xs",
-                            error
-                              ? "text-destructive"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {error
-                            ? t("map.locationsPanel.unlocatedFailed", {
-                                reason: /could not be resolved/i.test(error)
-                                  ? t("map.locationsPanel.unlocatedNotFound")
-                                  : t("map.locationsPanel.unlocatedOther"),
-                              })
-                            : analyzingIds.includes(input.id)
-                              ? t("map.locationsPanel.unlocatedSearching")
-                              : batchRunning
-                                ? t("map.locationsPanel.unlocatedWaiting")
-                                : // Stopped or interrupted: nothing is
-                                  // "about to" happen to this row.
-                                  t("map.locationsPanel.notAnalyzed")}
+                </li>
+                {unlocated.map(({ input, error }) => (
+                  <li
+                    key={input.id}
+                    className="flex items-start gap-2 px-2.5 py-2 text-sm"
+                    data-testid="unlocated-row"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{input.name}</div>
+                      {input.address && (
+                        <div className="truncate text-xs text-muted-foreground">
+                          {input.address}
                         </div>
-                      </div>
-                      {error && (
-                        <HintButton
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="size-7 shrink-0"
-                          aria-label={t("map.locationsPanel.unlocatedDiscard")}
-                          onClick={() => discardUnlocated(input.id)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </HintButton>
                       )}
-                    </li>
+                      <div
+                        className={cn(
+                          "mt-0.5 text-xs",
+                          error ? "text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {error
+                          ? t("map.locationsPanel.unlocatedFailed", {
+                              reason: /could not be resolved/i.test(error)
+                                ? t("map.locationsPanel.unlocatedNotFound")
+                                : t("map.locationsPanel.unlocatedOther"),
+                            })
+                          : analyzingIds.includes(input.id)
+                            ? t("map.locationsPanel.unlocatedSearching")
+                            : batchRunning
+                              ? t("map.locationsPanel.unlocatedWaiting")
+                              : // Stopped or interrupted: nothing is
+                                // "about to" happen to this row.
+                                t("map.locationsPanel.notAnalyzed")}
+                      </div>
+                    </div>
+                    {error && (
+                      <HintButton
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("map.locationsPanel.unlocatedDiscard")}
+                        onClick={() => discardUnlocated(input.id)}
+                      >
+                        <Trash2 />
+                      </HintButton>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {rows.length === 0 && unlocated.length > 0 ? null : rows.length ===
+              0 ? (
+              dealerships.length > 0 ? (
+                <EmptyState
+                  compact
+                  icon={Search}
+                  title={t("map.locationsPanel.noMatches")}
+                  action={
+                    filtersActive && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={resetFilters}
+                      >
+                        {t("ui.resetFilters")}
+                      </Button>
+                    )
+                  }
+                />
+              ) : (
+                // The one empty state of an empty portfolio, with its
+                // two ways in and the sample data (SHL-02).
+                <EmptyState
+                  compact
+                  icon={MapPinned}
+                  title={t("map.page.emptyTitle")}
+                  description={t("map.locationsPanel.emptyHint")}
+                  action={
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAdding(true)}
+                      >
+                        <Plus />
+                        {t("map.locationsPanel.addAddress")}
+                      </Button>
+                      {onUploadFile && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => uploadRef.current?.click()}
+                        >
+                          <Paperclip />
+                          {t("map.locationsPanel.importFileShort")}
+                        </Button>
+                      )}
+                      <Button
+                        asChild
+                        variant="link"
+                        size="sm"
+                        className="h-auto w-full whitespace-normal"
+                      >
+                        <a
+                          href={SAMPLE_DATASETS_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t("map.locationsPanel.sampleData")}
+                        </a>
+                      </Button>
+                    </>
+                  }
+                />
+              )
+            ) : (
+              <>
+                <ul className="divide-y">
+                  {rows.slice(0, visible).map((row) => (
+                    <LocationRow
+                      key={row.d.id}
+                      row={row}
+                      selected={row.d.id === selectedId}
+                      analyzing={analyzingIds.includes(row.d.id)}
+                      batchRunning={batchRunning}
+                      showBusiness={mixedBusiness}
+                      onSelect={onSelect}
+                      onOpenDetails={onOpenDetails}
+                      selectMode={selectMode}
+                      checked={selectedIds.has(row.d.id)}
+                      onToggleCheck={toggleChecked}
+                      matchHint={
+                        searching && matches.has(row.d.id)
+                          ? matchHintText(
+                              t,
+                              row.d,
+                              matches.get(row.d.id)!,
+                              query,
+                            )
+                          : undefined
+                      }
+                    />
                   ))}
                 </ul>
-              )}
-              {rows.length === 0 &&
-              unlocated.length > 0 ? null : rows.length === 0 ? (
-                <p className="px-2.5 py-3 text-xs text-muted-foreground">
-                  {dealerships.length > 0
-                    ? t("map.locationsPanel.noMatches")
-                    : t("map.locationsPanel.empty")}
-                  {dealerships.length === 0 && (
-                    <>
-                      {" "}
-                      <a
-                        href={SAMPLE_DATASETS_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline underline-offset-2 hover:text-foreground"
-                      >
-                        {t("map.locationsPanel.sampleData")}
-                      </a>
-                    </>
-                  )}
-                </p>
-              ) : (
-                <>
-                  <ul className="divide-y">
-                    {rows.slice(0, visible).map((row) => (
-                      <LocationRow
-                        key={row.d.id}
-                        row={row}
-                        selected={row.d.id === selectedId}
-                        analyzing={analyzingIds.includes(row.d.id)}
-                        batchRunning={batchRunning}
-                        showBusiness={mixedBusiness}
-                        onSelect={onSelect}
-                        onOpenDetails={onOpenDetails}
-                        selectMode={selectMode}
-                        checked={selectedIds.has(row.d.id)}
-                        onToggleCheck={toggleChecked}
-                        matchHint={
-                          searching && matches.has(row.d.id)
-                            ? matchHintText(
-                                t,
-                                row.d,
-                                matches.get(row.d.id)!,
-                                query,
-                              )
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </ul>
-                  {rows.length > visible && (
-                    <button
-                      type="button"
-                      className={cn(
-                        "w-full border-t px-2.5 py-2 text-xs font-medium text-primary hover:bg-accent/60",
-                        FOCUS_RING,
-                      )}
-                      onClick={() => setVisible((v) => v + PAGE)}
-                    >
-                      {t("map.locationsPanel.showMore", {
-                        count: Math.min(PAGE, rows.length - visible),
-                        rest: rows.length - visible,
-                      })}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </>
-        )}
+                {rows.length > visible && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full rounded-none border-t"
+                    onClick={() => setVisible((v) => v + PAGE)}
+                  >
+                    {t("map.locationsPanel.showMore", {
+                      count: Math.min(PAGE, rows.length - visible),
+                      rest: rows.length - visible,
+                    })}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </CollapsibleContent>
 
         <DeleteSelectedDialog
           open={confirmingDelete}
           count={selectedIds.size}
+          names={selectedNames}
           onOpenChange={setConfirmingDelete}
           onConfirm={confirmDelete}
         />
-      </div>
+      </Collapsible>
     </TooltipProvider>
+  );
+}
+
+/** An on/off button of the panel header: a Toggle with its tooltip. */
+function HeaderToggle({
+  id,
+  pressed,
+  onPressedChange,
+  label,
+  children,
+}: Readonly<{
+  id?: string;
+  pressed: boolean;
+  onPressedChange: () => void;
+  label: string;
+  children: React.ReactNode;
+}>): React.JSX.Element {
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <Toggle
+          id={id}
+          size="sm"
+          pressed={pressed}
+          onPressedChange={onPressedChange}
+          aria-label={label}
+        >
+          {children}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
   );
 }

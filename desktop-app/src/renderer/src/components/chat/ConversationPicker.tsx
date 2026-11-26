@@ -4,21 +4,52 @@ import {
   ChevronsUpDown,
   History,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
+import { Label } from "@renderer/components/ui/label";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@renderer/components/ui/popover";
-import { cn } from "@renderer/lib/utils";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@renderer/components/ui/command";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@renderer/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/components/ui/dialog";
+import { EmptyState } from "@renderer/components/common/EmptyState";
+import { formatDateTime } from "@renderer/lib/format";
 import { NEW_CONVERSATION_TITLE } from "@renderer/store/conversationStore";
 
 type TFunction = ReturnType<typeof useTranslation>["t"];
+
+interface Thread {
+  id: string;
+  name: string;
+  updatedAt: string;
+}
 
 /** Display name of a thread; the store keeps an English sentinel for new ones. */
 export function threadName(name: string, t: TFunction): string {
@@ -27,8 +58,9 @@ export function threadName(name: string, t: TFunction): string {
 
 /**
  * Thread picker built like the portfolio switcher: a trigger with the open
- * thread, a "new" action on top, then the history with name + date per
- * thread, the open one highlighted, rename and a confirmed delete on hover.
+ * thread, then a searchable history (Popover + Command) with name and date
+ * per thread, the open one marked, and a "⋯" menu per row for rename and
+ * delete, each in its own dialog.
  */
 export function ConversationPicker({
   conversations,
@@ -38,180 +70,230 @@ export function ConversationPicker({
   onRename,
   onDelete,
 }: Readonly<{
-  conversations: Array<{ id: string; name: string; updatedAt: string }>;
+  conversations: Thread[];
   activeId: string | null;
   activeName: string;
   onSelect: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
-    null,
-  );
-  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<Thread | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
-  const formatDate = (iso: string): string =>
-    new Date(iso).toLocaleString(i18n.language, {
-      dateStyle: "short",
-      timeStyle: "short",
-    });
+  const [deleting, setDeleting] = useState<Thread | null>(null);
 
-  function commitRename(id: string): void {
-    if (renamingId !== id) return;
-    setRenamingId(null);
-    if (renameDraft.trim()) onRename(id, renameDraft);
+  function startRename(thread: Thread): void {
+    setOpen(false);
+    setRenameDraft(threadName(thread.name, t));
+    setRenaming(thread);
+  }
+
+  function commitRename(): void {
+    if (!renaming || !renameDraft.trim()) return;
+    onRename(renaming.id, renameDraft.trim());
+    setRenaming(null);
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          setConfirmingDeleteId(null);
-          setRenamingId(null);
-        }
-      }}
-    >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          // Starts with the visible title (WCAG 2.5.3 label in name).
-          aria-label={`${threadName(activeName, t)} – ${t("ui.switchThread")}`}
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto min-w-0 flex-1 justify-start gap-1.5 px-1.5 py-1 text-left"
+            // Starts with the visible title (WCAG 2.5.3 label in name).
+            aria-label={`${threadName(activeName, t)} – ${t("ui.switchThread")}`}
+          >
+            <MessageSquare className="text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate font-semibold leading-tight">
+              {threadName(activeName, t)}
+            </span>
+            <ChevronsUpDown className="text-muted-foreground" />
+          </Button>
+        </PopoverTrigger>
+        {/* Right-aligned with collision padding: the chat dock sits at the
+            window's right edge, so a left-aligned menu ran off-screen. */}
+        <PopoverContent
+          align="end"
+          collisionPadding={8}
+          className="w-80 max-w-[calc(100vw-1rem)] p-0"
         >
-          <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold leading-tight">
-            {threadName(activeName, t)}
-          </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      {/* Right-aligned with collision padding: the chat dock sits at the
-          window's right edge, so a left-aligned menu ran off-screen. */}
-      <PopoverContent
-        align="end"
-        collisionPadding={8}
-        className="w-80 max-w-[calc(100vw-1rem)] p-1"
-        // Escape while renaming cancels the rename and keeps the list open
-        // (Radix catches Escape on the document before the input sees it).
-        onEscapeKeyDown={(event) => {
-          if (renamingId) event.preventDefault();
+          {/* No "new conversation" entry: the + next to the picker does that. */}
+          <Command>
+            <CommandInput placeholder={t("chat.searchThreads")} />
+            <CommandList className="max-h-80">
+              {conversations.length === 0 ? (
+                <EmptyState compact icon={History} title={t("ui.noThreads")} />
+              ) : (
+                <>
+                  <CommandEmpty>{t("command.empty")}</CommandEmpty>
+                  <CommandGroup heading={t("ui.chatHistory")}>
+                    {conversations.map((conversation) => {
+                      const name = threadName(conversation.name, t);
+                      const active = conversation.id === activeId;
+                      return (
+                        // The row menu sits next to the item: cmdk would take
+                        // its click and Enter as choosing the thread.
+                        <div
+                          key={conversation.id}
+                          className="flex items-center gap-0.5"
+                        >
+                          <CommandItem
+                            value={`${name} ${conversation.id}`}
+                            aria-current={active || undefined}
+                            className="min-w-0 flex-1"
+                            onSelect={() => {
+                              onSelect(conversation.id);
+                              setOpen(false);
+                            }}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={
+                                  active
+                                    ? "block truncate font-semibold"
+                                    : "block truncate font-medium"
+                                }
+                              >
+                                {name}
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {formatDateTime(conversation.updatedAt)}
+                              </span>
+                            </span>
+                          </CommandItem>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <HintButton
+                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
+                                side="left"
+                                className="text-muted-foreground"
+                                aria-label={t("chat.threadActionsFor", {
+                                  name,
+                                })}
+                              >
+                                <MoreHorizontal />
+                              </HintButton>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onSelect={() => startRename(conversation)}
+                              >
+                                <Pencil />
+                                {t("chat.rename")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => {
+                                  setOpen(false);
+                                  setDeleting(conversation);
+                                }}
+                              >
+                                <Trash2 />
+                                {t("ui.delete")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      );
+                    })}
+                  </CommandGroup>
+                </>
+              )}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+
+      <Dialog
+        open={renaming !== null}
+        onOpenChange={(next) => {
+          if (!next) setRenaming(null);
         }}
       >
-        {/* No "new conversation" entry: the + next to the picker does that. */}
-        <div className="flex items-center gap-1.5 px-2 py-1 text-sm font-semibold">
-          <History className="size-3.5" />
-          {t("ui.chatHistory")}
-        </div>
-        <div className="max-h-72 overflow-y-auto">
-          {conversations.length === 0 && (
-            <p className="px-2 py-2 text-xs text-muted-foreground">
-              {t("ui.noThreads")}
-            </p>
-          )}
-          {conversations.map((conversation) => {
-            const name = threadName(conversation.name, t);
-            return (
-              <div
-                key={conversation.id}
-                className={cn(
-                  "group rounded-sm px-2 py-1.5",
-                  conversation.id === activeId && "bg-accent",
-                )}
+        <DialogContent className="max-w-md">
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              commitRename();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{t("chat.renameThreadTitle")}</DialogTitle>
+              <DialogDescription>
+                {renaming &&
+                  t("chat.renameFor", { name: threadName(renaming.name, t) })}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="thread-rename">{t("chat.threadName")}</Label>
+              <Input
+                id="thread-rename"
+                autoFocus
+                value={renameDraft}
+                maxLength={120}
+                onChange={(e) => setRenameDraft(e.target.value)}
+              />
+              {!renameDraft.trim() && (
+                <p className="text-sm text-destructive">
+                  {t("shell.portfolioSwitcher.nameRequired")}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRenaming(null)}
               >
-                {confirmingDeleteId === conversation.id ? (
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate text-destructive">
-                      {t("ui.deleteThreadConfirm", { name })}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="h-7 shrink-0 px-2"
-                      onClick={() => {
-                        onDelete(conversation.id);
-                        setConfirmingDeleteId(null);
-                      }}
-                    >
-                      {t("ui.delete")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 shrink-0 px-2"
-                      onClick={() => setConfirmingDeleteId(null)}
-                    >
-                      {t("common.cancel")}
-                    </Button>
-                  </div>
-                ) : renamingId === conversation.id ? (
-                  <Input
-                    autoFocus
-                    value={renameDraft}
-                    aria-label={t("chat.renameFor", { name })}
-                    onChange={(e) => setRenameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") commitRename(conversation.id);
-                      if (e.key === "Escape") {
-                        e.stopPropagation();
-                        setRenamingId(null);
-                      }
-                    }}
-                    onBlur={() => commitRename(conversation.id)}
-                    className="h-7 text-sm"
-                  />
-                ) : (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      onClick={() => {
-                        onSelect(conversation.id);
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="block truncate text-sm font-medium">
-                        {name}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {formatDate(conversation.updatedAt)}
-                      </span>
-                    </button>
-                    <HintButton
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      side="left"
-                      className="size-7 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                      onClick={() => {
-                        setRenameDraft(name);
-                        setRenamingId(conversation.id);
-                      }}
-                      aria-label={t("chat.renameFor", { name })}
-                    >
-                      <Pencil className="size-3.5" />
-                    </HintButton>
-                    <HintButton
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      side="left"
-                      className="size-7 shrink-0 text-destructive opacity-0 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                      onClick={() => setConfirmingDeleteId(conversation.id)}
-                      aria-label={`${t("ui.deleteThread")}: ${name}`}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </HintButton>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={!renameDraft.trim()}>
+                {t("chat.rename")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleting !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeleting(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {deleting &&
+                t("ui.deleteThreadConfirm", {
+                  name: threadName(deleting.name, t),
+                })}
+            </DialogTitle>
+            <DialogDescription>{t("chat.deleteThreadHint")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleting(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (deleting) onDelete(deleting.id);
+                setDeleting(null);
+              }}
+            >
+              <Trash2 />
+              {t("ui.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

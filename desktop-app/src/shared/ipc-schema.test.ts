@@ -245,4 +245,13 @@ describe("export locale", () => {
       false,
     );
   });
+
+  it("removes an LLM key only for a known provider", () => {
+    const request = ipcRequest["settings:deleteLlmApiKey"];
+    expect(request.parse({ provider: "openai" })).toEqual({
+      provider: "openai",
+    });
+    expect(request.safeParse({ provider: "evil" }).success).toBe(false);
+    expect(request.safeParse({}).success).toBe(false);
+  });
 });

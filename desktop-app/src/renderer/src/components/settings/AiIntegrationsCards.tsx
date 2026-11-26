@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { FoldableSettingsCard } from "./FoldableSettingsCard";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { useTranslation } from "react-i18next";
 import { Copy, FileDown, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { formatDateTime } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
+import i18n from "@renderer/i18n";
 import type { Settings } from "@shared/types";
 import {
   DEFAULT_GATEWAY_SETTINGS,
@@ -23,6 +25,7 @@ import {
 import type { AiLogDetail, AiLogPage } from "@shared/ai-log";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   Dialog,
   DialogClose,
@@ -44,11 +47,15 @@ import {
   TableRow,
 } from "@renderer/components/ui/table";
 import { SettingInfo } from "./SettingInfo";
+import { SettingRow } from "./SettingRow";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
 type CardProps = Readonly<{ settings: Settings; onUpdate: UpdateSettings }>;
 
-/** A switch with its label and hint, used by all three cards. */
+/**
+ * A switch with its label and hint, used by all three cards. A switch that
+ * depends on another one is shown off and faded while that one is off.
+ */
 function SwitchRow({
   label,
   hint,
@@ -63,19 +70,29 @@ function SwitchRow({
   onChange: (next: boolean) => void;
 }>): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
+    <SettingRow
+      label={label}
+      hint={hint}
+      className={disabled ? "opacity-60" : undefined}
+    >
       <Switch
-        checked={checked}
+        checked={checked && !disabled}
         disabled={disabled}
         onCheckedChange={onChange}
         aria-label={label}
       />
-    </div>
+    </SettingRow>
   );
+}
+
+/**
+ * The record book's name for the feature that sent a request: the IPC
+ * channel ("llm:chatTools", "llm:stream:chat") as a translated label.
+ */
+export function aiFeatureLabel(feature: string): string {
+  const slug = feature.replace(/^llm:/, "").replaceAll(":", "_");
+  const key = `aiLog.feature.${slug}`;
+  return i18n.exists(key) ? i18n.t(key) : i18n.t("aiLog.feature.other");
 }
 
 // --- Agent gateway -----------------------------------------------------------
@@ -151,7 +168,7 @@ export function AgentGatewayCard({
   ] as const;
 
   return (
-    <FoldableSettingsCard
+    <FoldableCard
       title={t("agentGateway.title")}
       titleExtra={
         <SettingInfo
@@ -163,7 +180,7 @@ export function AgentGatewayCard({
       badge={
         gateway.enabled &&
         status && (
-          <Badge variant={status.running ? "default" : "destructive"}>
+          <Badge variant={status.running ? "secondary" : "destructive"}>
             {status.running
               ? t("agentGateway.running", { port: status.port })
               : t("agentGateway.stopped")}
@@ -171,13 +188,18 @@ export function AgentGatewayCard({
         )
       }
       summary={t("agentGateway.summary")}
-      description={t("agentGateway.description")}
+      // No long description under the title: the ⓘ holds it, the summary
+      // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-4"
     >
       <div className="divide-y">
         <SwitchRow
           label={t("agentGateway.enable")}
-          hint={t("agentGateway.enableHint")}
+          hint={
+            gateway.enabled
+              ? t("agentGateway.enableHint")
+              : t("agentGateway.enableFirst")
+          }
           checked={gateway.enabled}
           onChange={(enabled) => save({ enabled })}
         />
@@ -209,13 +231,10 @@ export function AgentGatewayCard({
           disabled={!gateway.enabled}
           onChange={(agUi) => save({ agUi })}
         />
-        <div className="flex items-center justify-between gap-4 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">{t("agentGateway.port")}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("agentGateway.portHint")}
-            </p>
-          </div>
+        <SettingRow
+          label={t("agentGateway.port")}
+          hint={t("agentGateway.portHint")}
+        >
           <Input
             className="w-28"
             inputMode="numeric"
@@ -224,7 +243,7 @@ export function AgentGatewayCard({
             onChange={(e) => setPort(e.target.value)}
             onBlur={savePort}
           />
-        </div>
+        </SettingRow>
       </div>
 
       {gateway.enabled && status?.error && (
@@ -311,7 +330,7 @@ export function AgentGatewayCard({
       <p className="text-xs text-muted-foreground">
         {t("agentGateway.privacy")}
       </p>
-    </FoldableSettingsCard>
+    </FoldableCard>
   );
 }
 
@@ -339,6 +358,10 @@ export function McpServersCard({
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState<string | null>(null);
   const [tools, setTools] = useState<Record<string, McpServerTools>>({});
+  // Removing also deletes the stored token: confirmed first.
+  const [confirmRemove, setConfirmRemove] = useState<McpServerConfig | null>(
+    null,
+  );
 
   const urlCheck = url.trim() === "" ? null : validateMcpServerUrl(url);
   const save = (next: McpServerConfig[]): Promise<void> =>
@@ -410,7 +433,7 @@ export function McpServersCard({
   }
 
   return (
-    <FoldableSettingsCard
+    <FoldableCard
       title={t("mcpServers.title")}
       titleExtra={
         <SettingInfo
@@ -420,7 +443,8 @@ export function McpServersCard({
         />
       }
       summary={t("mcpServers.summary")}
-      description={t("mcpServers.description")}
+      // No long description under the title: the ⓘ holds it, the summary
+      // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-4"
     >
       {servers.length === 0 && (
@@ -462,14 +486,14 @@ export function McpServersCard({
                   )}
                   {t("mcpServers.test")}
                 </Button>
-                <Button
+                <HintButton
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   aria-label={t("mcpServers.remove", { name: server.name })}
-                  onClick={() => void remove(server.id)}
+                  onClick={() => setConfirmRemove(server)}
                 >
                   <Trash2 />
-                </Button>
+                </HintButton>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -576,14 +600,43 @@ export function McpServersCard({
             <Plus /> {t("mcpServers.add")}
           </Button>
           {urlCheck && !urlCheck.ok && (
-            <p className="text-xs text-destructive sm:col-span-3">
+            <p className="text-sm text-destructive sm:col-span-3">
               {t(`mcpServers.urlProblem.${urlCheck.problem}`)}
             </p>
           )}
         </div>
       )}
       <p className="text-xs text-muted-foreground">{t("mcpServers.privacy")}</p>
-    </FoldableSettingsCard>
+      <Dialog
+        open={confirmRemove !== null}
+        onOpenChange={(open) => !open && setConfirmRemove(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("mcpServers.removeTitle", { name: confirmRemove?.name ?? "" })}
+            </DialogTitle>
+            <DialogDescription>{t("mcpServers.removeText")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">{t("common.cancel")}</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const server = confirmRemove;
+                setConfirmRemove(null);
+                if (server) void remove(server.id);
+              }}
+            >
+              <Trash2 />
+              {t("mcpServers.removeConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </FoldableCard>
   );
 }
 
@@ -594,7 +647,7 @@ export function AiLogCard({
   settings,
   onUpdate,
 }: CardProps): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [page, setPage] = useState<AiLogPage | null>(null);
   const [detail, setDetail] = useState<AiLogDetail | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -607,11 +660,6 @@ export function AiLogCard({
       .catch(() => setPage({ entries: [], total: 0 }));
   }, []);
   useEffect(load, [load]);
-
-  const time = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "short",
-    timeStyle: "medium",
-  });
 
   async function exportLog(): Promise<void> {
     try {
@@ -633,7 +681,7 @@ export function AiLogCard({
   }
 
   return (
-    <FoldableSettingsCard
+    <FoldableCard
       title={t("aiLog.title")}
       summary={t("aiLog.summary")}
       description={t("aiLog.description")}
@@ -677,10 +725,10 @@ export function AiLogCard({
                     }}
                   >
                     <TableCell className="whitespace-nowrap text-xs">
-                      {time.format(new Date(entry.at))}
+                      {formatDateTime(entry.at)}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {entry.feature}
+                    <TableCell className="text-xs">
+                      {aiFeatureLabel(entry.feature)}
                     </TableCell>
                     <TableCell className="max-w-40 truncate text-xs">
                       {entry.model}
@@ -748,13 +796,13 @@ export function AiLogCard({
       >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="font-mono text-sm">
-              {detail?.feature}
+            <DialogTitle>
+              {detail ? aiFeatureLabel(detail.feature) : ""}
             </DialogTitle>
             <DialogDescription>
               {detail &&
                 t("aiLog.detailMeta", {
-                  time: time.format(new Date(detail.at)),
+                  time: formatDateTime(detail.at),
                   provider: detail.provider,
                   model: detail.model,
                   host: detail.endpointHost,
@@ -801,6 +849,6 @@ export function AiLogCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </FoldableSettingsCard>
+    </FoldableCard>
   );
 }

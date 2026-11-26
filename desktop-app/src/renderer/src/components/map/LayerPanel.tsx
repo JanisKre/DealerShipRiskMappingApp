@@ -1,13 +1,11 @@
-import { eur, isoDate } from "@renderer/lib/format";
+import { eur, isoDate, num } from "@renderer/lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   Camera,
   Car,
-  ChevronDown,
   CloudHail,
-  ChevronRight,
   Clipboard,
   Layers,
   Loader2,
@@ -15,8 +13,17 @@ import {
   MousePointerClick,
   Pencil,
 } from "lucide-react";
+import { effectiveVehicleCount } from "@shared/risk-math";
+import { Disclosure } from "@renderer/components/common/Disclosure";
+import { Alert, AlertDescription } from "@renderer/components/ui/alert";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { Label } from "@renderer/components/ui/label";
 import {
   Select,
@@ -54,7 +61,6 @@ import {
   countActiveLayers,
   useMapStore,
   type Basemap,
-  type MapLayers,
 } from "@renderer/store/mapStore";
 import { HailSimSection } from "./HailSimSection";
 import type { RecountImage } from "./useMapImagery";
@@ -63,6 +69,8 @@ import { ThresholdPreviewControl } from "./ThresholdPreviewControl";
 import { notify } from "@renderer/lib/notify";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
+import { MapCard } from "./MapCard";
+import type { ParcelsStatus } from "./CadastreLayer";
 import {
   PANEL_ACTION_CLASS,
   PANEL_CONTROL_CLASS,
@@ -79,7 +87,10 @@ function basemapLabels(t: TFunction): Record<Basemap, string> {
   };
 }
 
-/** Collapsible section with a title and optional badge for the active state. */
+/**
+ * A section of the panel (basemap, overlays, editing, hail scenarios): the
+ * app's Disclosure, with its current state as a badge beside the title.
+ */
 function Section({
   icon,
   title,
@@ -110,30 +121,29 @@ function Section({
     rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [open]);
   return (
-    <div ref={rootRef} className="border-t first:border-t-0">
-      <button
-        type="button"
-        onClick={() => {
-          openedByClick.current = !open;
-          setOpen((o) => !o);
-        }}
-        className="flex w-full items-center gap-1.5 rounded-sm px-1 py-2 text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-expanded={open}
-      >
-        <ChevronRight
-          className={`size-3 shrink-0 text-muted-foreground transition-transform duration-150 ${open ? "rotate-90" : ""}`}
-        />
-        {icon && <span className="text-muted-foreground">{icon}</span>}
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
-          {title}
-        </span>
-        {badge && !open && (
-          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
-            {badge}
+    <div ref={rootRef} className="-mx-3 border-t first:border-t-0">
+      <Disclosure
+        title={
+          <span className="flex items-center gap-1.5">
+            {icon && (
+              <span className="text-muted-foreground [&_svg]:size-4">
+                {icon}
+              </span>
+            )}
+            {title}
           </span>
-        )}
-      </button>
-      {open && <div className="pb-2.5">{children}</div>}
+        }
+        summary={badge ? <Badge variant="secondary">{badge}</Badge> : undefined}
+        open={open}
+        onOpenChange={(next) => {
+          openedByClick.current = next;
+          setOpen(next);
+        }}
+        className="rounded-none border-0"
+        contentClassName="border-t-0 px-3 pb-3 pt-1"
+      >
+        {children}
+      </Disclosure>
     </div>
   );
 }
@@ -158,12 +168,9 @@ function LayerToggle({
   onChange: () => void;
 }>): React.JSX.Element {
   const line = checked ? (notice ?? hint) : undefined;
-  return (
+  const row = (
     // Long labels wrap in a narrow panel instead of being clipped.
-    <label
-      className="flex cursor-pointer items-start gap-2 text-sm leading-snug"
-      title={checked ? undefined : hint}
-    >
+    <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
       <Checkbox
         checked={checked}
         onCheckedChange={onChange}
@@ -172,12 +179,23 @@ function LayerToggle({
       <span className="min-w-0">
         {label}
         {line && (
-          <span className="block text-[11px] leading-snug text-muted-foreground">
+          <span className="block text-xs leading-snug text-muted-foreground">
             {line}
           </span>
         )}
       </span>
     </label>
+  );
+  // While off, what the layer shows comes on hover (native titles do not
+  // show in Electron).
+  if (checked || !hint) return row;
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
+      <TooltipContent side="left" className="max-w-56">
+        {hint}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -188,24 +206,11 @@ function ToggleGroup({
 }: Readonly<{ title: string; children: React.ReactNode }>): React.JSX.Element {
   return (
     <div role="group" aria-label={title} className="space-y-1.5">
-      <div className="text-[11px] font-medium text-muted-foreground">
-        {title}
-      </div>
+      <div className="text-xs font-medium text-muted-foreground">{title}</div>
       {children}
     </div>
   );
 }
-
-/** Toggles in the "overlays" section. */
-const OVERLAY_KEYS: readonly (keyof MapLayers)[] = [
-  "boundaries",
-  "detections",
-  "buildings",
-  "hailZones",
-  "accumulationClusters",
-  "nearbyInsured",
-  "parcels",
-];
 
 export interface LayerPanelProps {
   capturing: boolean;
@@ -213,7 +218,6 @@ export interface LayerPanelProps {
   selectedId: string | null;
   detectionEditing: boolean;
   onStartDetectionEditing: () => void;
-  onSaveDetectionEdits: () => void;
   onCancelDetectionEdits: () => void;
   /** Wayback versions at the map centre; null below the selection zoom. */
   imageryTimeline: ImageryTimeline | null;
@@ -236,13 +240,15 @@ export interface LayerPanelProps {
   recountImage?: RecountImage | null;
   /** The shown image, when the selected site's threshold can be checked on it. */
   previewImage?: RecountImage | null;
-  /**
-   * The map is too narrow for the hail card and the open panel side by
-   * side: the panel folds away when the card appears.
-   */
-  narrowMap?: boolean;
-  /** Reports whether the panel is open (the hail card steps back then). */
+  /** What the parcel overlay is doing (shown under its toggle while on). */
+  parcelsStatus?: ParcelsStatus;
+  /** Reports whether the panel is open (map fits keep clear of it). */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * The map is narrow (assistant open): the panel folds when the map gets
+   * narrow and spans the column, like the legend.
+   */
+  narrow?: boolean;
 }
 
 const AUTO_IMAGERY = "auto";
@@ -257,9 +263,7 @@ function ImageryOption({
     <span className="flex min-w-0 flex-col text-left">
       <span className="truncate font-medium">{title}</span>
       {detail && (
-        <span className="truncate text-[11px] text-muted-foreground">
-          {detail}
-        </span>
+        <span className="truncate text-xs text-muted-foreground">{detail}</span>
       )}
     </span>
   );
@@ -344,22 +348,23 @@ function ImageryVersionSelect({
     : t("map.layerPanel.imageryVersionResolving");
   const current: { title: string; detail: string } = pinned
     ? {
-        title: t("map.layerPanel.imageryVersionArchiveTitle"),
+        title: t("map.layerPanel.imageryVersionArchiveShort", {
+          date: isoDate(pinnedImage?.capturedAt ?? pinned.publishedAt),
+        }),
         detail: pinnedImage
           ? imageryCandidateSummary(pinnedImage, t, i18n.language)
           : t("map.layerPanel.imageryVersionResolving"),
       }
     : countedActive
       ? {
+          // Short in the field; the dropdown says what each one is.
           title: countedIsAuto
-            ? t("map.layerPanel.imageryVersionAutoCounted")
+            ? t("map.layerPanel.imageryVersionAuto")
             : t("map.layerPanel.imageryVersionCountedTitle"),
           detail: summary(countedImagery),
         }
       : {
-          title: countedIsAuto
-            ? t("map.layerPanel.imageryVersionAutoCounted")
-            : t("map.layerPanel.imageryVersionAuto"),
+          title: t("map.layerPanel.imageryVersionAuto"),
           detail: autoDetail,
         };
 
@@ -383,7 +388,7 @@ function ImageryVersionSelect({
           {t("map.layerPanel.imageryVersionLabel")}
           {loading && (
             <Loader2
-              className="size-3 animate-spin text-muted-foreground"
+              className="size-3.5 animate-spin text-muted-foreground"
               aria-label={t("map.layerPanel.imageryVersionLoading")}
             />
           )}
@@ -391,8 +396,7 @@ function ImageryVersionSelect({
         {pinned && (
           <Button
             variant="ghost"
-            size="sm"
-            className="h-6 px-2 text-[11px]"
+            size="xs"
             onClick={() => {
               setPinned(null);
               setUseCountedImage(true);
@@ -414,11 +418,7 @@ function ImageryVersionSelect({
           if (c?.wayback) setPinned(c.wayback, selectedId);
         }}
       >
-        <SelectTrigger
-          id="imagery-version"
-          className={PANEL_CONTROL_CLASS}
-          title={`${current.title} · ${current.detail}`}
-        >
+        <SelectTrigger id="imagery-version" className={PANEL_CONTROL_CLASS}>
           <SelectValue>{current.title}</SelectValue>
         </SelectTrigger>
         <SelectContent className="max-w-[min(24rem,90vw)] text-xs">
@@ -481,31 +481,29 @@ function ImageryVersionSelect({
               </SelectItem>
             ))}
             {(candidates.length === 0 || stale) && (
-              <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
+              <p className="px-2 py-1.5 text-xs text-muted-foreground">
                 {archiveStatus}
               </p>
             )}
           </SelectGroup>
         </SelectContent>
       </Select>
-      <div className="space-y-0.5 text-[11px] leading-snug">
+      <div className="space-y-1 text-xs leading-snug">
         <dl className="flex gap-1.5">
           <dt className="shrink-0 text-muted-foreground">
             {t("map.layerPanel.imageryVersionShown")}
           </dt>
-          <dd className="min-w-0" title={current.detail}>
-            {current.detail}
-          </dd>
+          <dd className="min-w-0">{current.detail}</dd>
         </dl>
-        <p className="text-[11px] leading-snug text-muted-foreground">
-          {archiveStatus}
-        </p>
+        <p className="text-muted-foreground">{archiveStatus}</p>
         {detectionsShown && selectedOffImage && (
-          <p className="text-[11px] leading-snug text-amber-700 dark:text-amber-400">
-            {t("map.layerPanel.dotsOffImage", {
-              image: summary(selectedOffImage),
-            })}
-          </p>
+          <Alert variant="warning" className="px-2.5 py-2">
+            <AlertDescription className="text-foreground">
+              {t("map.layerPanel.dotsOffImage", {
+                image: summary(selectedOffImage),
+              })}
+            </AlertDescription>
+          </Alert>
         )}
       </div>
       {recountImage && <CountOnShownImage target={recountImage} />}
@@ -529,17 +527,19 @@ function CountOnShownImage({
   const running = useAppStore((s) =>
     s.detectionUpdateIds.includes(target.siteId),
   );
-  const manualCount = useAppStore(
-    (s) =>
-      s.dealerships.find((d) => d.id === target.siteId)?.detection
-        ?.manualVehicleCount,
+  const site = useAppStore((s) =>
+    s.dealerships.find((d) => d.id === target.siteId),
   );
+  const manualCount = site?.detection?.manualVehicleCount;
+  const storedCount = site?.detection
+    ? effectiveVehicleCount(site.detection)
+    : null;
   const detectionsShown = useMapStore((s) => s.layers.detections);
   const toggleLayer = useMapStore((s) => s.toggleLayer);
   const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
   const [confirming, setConfirming] = useState(false);
   const concerns = recountConcerns(target.candidate, target.counted);
-  const n = (value: number): string => value.toLocaleString(i18n.language);
+  const n = (value: number): string => num(value, 3);
   const euro = (value: number | null): string =>
     value == null ? t("map.layerPanel.countOnImageNoEal") : eur(value);
 
@@ -562,8 +562,8 @@ function CountOnShownImage({
         // The detector is trained on 0.10–0.20 m orthophotos.
         resolutionM != null && resolutionM > DETECTION_MAX_RESOLUTION_M
           ? t("map.layerPanel.countOnImageCoarse", {
-              resolution: resolutionM.toLocaleString(i18n.language),
-              limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(i18n.language),
+              resolution: num(resolutionM, 3),
+              limit: num(DETECTION_MAX_RESOLUTION_M, 3),
             })
           : null,
         result.roofRemoved
@@ -603,22 +603,18 @@ function CountOnShownImage({
     }
   }
 
+  const imageName = imageryCandidateSummary(target.candidate, t, i18n.language);
   return (
     <div>
+      {/* It replaces the saved count and the risk: always confirmed. */}
       <Button
         variant="outline"
         size="sm"
         className={PANEL_ACTION_CLASS}
         disabled={target.modelMissing || running}
-        onClick={() =>
-          concerns.length > 0 ? setConfirming(true) : void count()
-        }
+        onClick={() => setConfirming(true)}
       >
-        {running ? (
-          <Loader2 className="size-3 animate-spin" />
-        ) : (
-          <Car className="size-3" />
-        )}
+        {running ? <Loader2 className="animate-spin" /> : <Car />}
         {running
           ? t("map.layerPanel.countOnImageRunning")
           : t("map.layerPanel.countOnImageButton")}
@@ -635,32 +631,39 @@ function CountOnShownImage({
               {t("map.layerPanel.countOnImageConfirmTitle")}
             </DialogTitle>
             <DialogDescription>
-              {t("map.layerPanel.countOnImageConfirmIntro", {
-                image: imageryCandidateSummary(
-                  target.candidate,
-                  t,
-                  i18n.language,
-                ),
-              })}
+              {storedCount != null
+                ? t("map.layerPanel.countOnImageConfirmBody", {
+                    name: site?.name ?? "",
+                    image: imageName,
+                    count: storedCount,
+                    formatted: n(storedCount),
+                  })
+                : t("map.layerPanel.countOnImageConfirmBodyNoCount", {
+                    name: site?.name ?? "",
+                    image: imageName,
+                  })}
             </DialogDescription>
           </DialogHeader>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {concerns.map((concern) => (
-              <li key={concern}>
-                {t(`map.layerPanel.countOnImageConcern.${concern}`, {
-                  counted: target.counted
-                    ? imageryFullSummary(target.counted, t, i18n.language)
-                    : "",
-                  resolution: target.candidate.resolutionM?.toLocaleString(
-                    i18n.language,
-                  ),
-                  limit: DETECTION_MAX_RESOLUTION_M.toLocaleString(
-                    i18n.language,
-                  ),
-                })}
-              </li>
-            ))}
-          </ul>
+          {concerns.length > 0 && (
+            <Alert variant="warning">
+              <AlertDescription className="text-foreground">
+                {t("map.layerPanel.countOnImageConfirmConcerns")}
+              </AlertDescription>
+              <ul className="list-disc space-y-1 pl-4 text-xs">
+                {concerns.map((concern) => (
+                  <li key={concern}>
+                    {t(`map.layerPanel.countOnImageConcern.${concern}`, {
+                      counted: target.counted
+                        ? imageryFullSummary(target.counted, t, i18n.language)
+                        : "",
+                      resolution: num(target.candidate.resolutionM, 3),
+                      limit: num(DETECTION_MAX_RESOLUTION_M, 3),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          )}
           <p className="text-sm text-muted-foreground">
             {t("map.layerPanel.countOnImageConfirmUndo")}
           </p>
@@ -669,8 +672,8 @@ function CountOnShownImage({
               {t("common.cancel")}
             </Button>
             <Button onClick={() => void count()}>
-              <Car className="size-4" />
-              {t("map.layerPanel.countOnImageButton")}
+              <Car />
+              {t("map.layerPanel.countOnImageConfirmAction")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -685,7 +688,6 @@ export function LayerPanel({
   selectedId,
   detectionEditing,
   onStartDetectionEditing,
-  onSaveDetectionEdits,
   onCancelDetectionEdits,
   imageryTimeline,
   imageryTimelineLoading,
@@ -698,8 +700,9 @@ export function LayerPanel({
   autoImagery,
   recountImage,
   previewImage,
-  narrowMap = false,
+  parcelsStatus,
   onOpenChange,
+  narrow = false,
 }: LayerPanelProps): React.JSX.Element {
   const { t } = useTranslation();
   const layers = useMapStore((s) => s.layers);
@@ -711,7 +714,6 @@ export function LayerPanel({
   const setDetectionEditing = useMapStore((s) => s.setDetectionEditing);
 
   const activeLayerCount = countActiveLayers(layers);
-  const activeOverlayCount = countActiveLayers(layers, OVERLAY_KEYS);
   const [open, setOpen] = useState(false);
   const hailPlaying = useHailReplayStore((st) => st.detail != null);
   const hailMapMode = useHailReplayStore((st) => st.mapMode);
@@ -723,27 +725,12 @@ export function LayerPanel({
       : hasCorridor
         ? t("hailReplay.corridorBadge")
         : undefined;
-  // Vehicle review keeps its tools in the panel; a boundary edit has its own
-  // notice with "Done", and an opened panel covered the lot being edited.
+  // On a narrow map (assistant open) an open panel covers most of it: it
+  // folds when the map gets narrow. Boundary editing and the vehicle review
+  // keep their tools in their notice at the top, so neither opens it.
   useEffect(() => {
-    if (detectionEditing) setOpen(true);
-  }, [detectionEditing]);
-
-  // On a narrow map the hail card (top left) and the open panel (bottom
-  // right, opening upwards) overlap. When the card appears there, the panel
-  // folds away; opening it again is the user's choice, and the card steps
-  // back while it is open (MapPage).
-  const hailCardShown = hailPlaying || hailMapMode != null || hasCorridor;
-  const headerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!narrowMap || !hailCardShown) return;
-    setOpen(false);
-    // The click that started the storm came from inside the panel: keep
-    // the focus on its header instead of losing it to the page.
-    if (panelRef.current?.contains(document.activeElement))
-      headerRef.current?.focus();
-  }, [narrowMap, hailCardShown]);
+    if (narrow) setOpen(false);
+  }, [narrow]);
   useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const bmLabels = basemapLabels(t);
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
@@ -767,277 +754,254 @@ export function LayerPanel({
         : bmLabels[basemap];
 
   return (
-    <div
-      ref={panelRef}
-      className="pointer-events-auto flex max-h-full min-h-0 flex-col rounded-lg border bg-card shadow-lg"
-    >
-      {/* Fixed header — collapses/expands the entire panel */}
-      <button
-        ref={headerRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-expanded={open}
-      >
-        <Layers className="size-4" />
-        {t("map.layerPanel.title")}
-        {activeLayerCount > 0 && (
-          <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+    <MapCard
+      icon={<Layers />}
+      title={t("map.layerPanel.title")}
+      badge={
+        activeLayerCount > 0 ? (
+          <Badge variant="secondary">
             {t("map.layerPanel.activeCount", { count: activeLayerCount })}
-          </span>
-        )}
-        {open ? (
-          <ChevronDown className="size-3.5 text-muted-foreground" />
-        ) : (
-          <ChevronRight className="size-3.5 text-muted-foreground" />
-        )}
-      </button>
-
-      {open && (
+          </Badge>
+        ) : undefined
+      }
+      open={open}
+      onOpenChange={setOpen}
+      // Folded, only as wide as its header; open (or in the narrow column,
+      // where the legend spans it too), the column's width.
+      className={open || narrow ? undefined : "w-auto"}
+      detailsClassName="py-0"
+      details={
         <>
-          {/* Scrolls when the open sections are taller than the map. */}
-          <div className="min-h-0 overflow-y-auto px-3">
-            {/* Basemap — collapsed, current value as badge */}
-            <Section
-              icon={<Map className="size-3" />}
-              title={t("map.layerPanel.basemapSectionTitle")}
-              badge={basemapBadge}
-              defaultOpen={pinnedWayback != null}
-            >
-              <div className="space-y-2">
-                <Select
-                  value={basemap}
-                  onValueChange={(v) => setBasemap(v as Basemap)}
+          {/* Basemap — collapsed, current value as badge */}
+          <Section
+            icon={<Map />}
+            title={t("map.layerPanel.basemapSectionTitle")}
+            badge={basemapBadge}
+            defaultOpen={pinnedWayback != null}
+          >
+            <div className="space-y-2">
+              <Select
+                value={basemap}
+                onValueChange={(v) => setBasemap(v as Basemap)}
+              >
+                <SelectTrigger
+                  className={PANEL_CONTROL_CLASS}
+                  aria-label={t("map.layerPanel.basemapSelectAriaLabel")}
                 >
-                  <SelectTrigger
-                    className={PANEL_CONTROL_CLASS}
-                    aria-label={t("map.layerPanel.basemapSelectAriaLabel")}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BASEMAPS.map((bm) => (
-                      <SelectItem key={bm} value={bm}>
-                        {bmLabels[bm]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {imageryTimelineAvailable && (
-                  <ImageryVersionSelect
-                    timeline={imageryTimeline}
-                    loading={imageryTimelineLoading}
-                    stale={imageryTimelineStale}
-                    countedImagery={countedImagery}
-                    autoImagery={autoImagery}
-                    pinnedImage={pinnedImage}
-                    recountImage={recountImage}
-                    previewImage={previewImage}
-                    selectedId={selectedId}
-                    selectedOffImage={selectedOffImage}
-                  />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BASEMAPS.map((bm) => (
+                    <SelectItem key={bm} value={bm}>
+                      {bmLabels[bm]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {imageryTimelineAvailable && (
+                <ImageryVersionSelect
+                  timeline={imageryTimeline}
+                  loading={imageryTimelineLoading}
+                  stale={imageryTimelineStale}
+                  countedImagery={countedImagery}
+                  autoImagery={autoImagery}
+                  pinnedImage={pinnedImage}
+                  recountImage={recountImage}
+                  previewImage={previewImage}
+                  selectedId={selectedId}
+                  selectedOffImage={selectedOffImage}
+                />
+              )}
+            </div>
+          </Section>
+
+          {/* Overlays — open by default */}
+          <Section
+            icon={<Layers />}
+            title={t("map.layerPanel.overlaysSectionTitle")}
+            // The card's header already counts the active layers.
+            defaultOpen
+          >
+            <div className="space-y-3">
+              {/* What the analysis found at the locations. */}
+              <ToggleGroup title={t("map.layerPanel.overlayGroupAnalysis")}>
+                <LayerToggle
+                  label={t("map.layerPanel.boundariesLayerLabel")}
+                  checked={layers.boundaries}
+                  onChange={() => toggleLayer("boundaries")}
+                />
+                <LayerToggle
+                  label={t("common.vehicles")}
+                  checked={layers.detections}
+                  onChange={() => toggleLayer("detections")}
+                />
+                <LayerToggle
+                  label={t("map.layerPanel.buildingsLayerLabel")}
+                  hint={t("map.layerPanel.buildingsLayerHint")}
+                  notice={
+                    selectedId
+                      ? undefined
+                      : t("map.layerPanel.buildingsLayerNeedsSelection")
+                  }
+                  checked={layers.buildings}
+                  onChange={() => toggleLayer("buildings")}
+                />
+              </ToggleGroup>
+              {/* Hail exposure across the portfolio. */}
+              <ToggleGroup title={t("map.layerPanel.overlayGroupRisk")}>
+                <LayerToggle
+                  label={t("map.layerPanel.hailZonesLayerLabel")}
+                  checked={layers.hailZones}
+                  onChange={() => toggleLayer("hailZones")}
+                />
+                <LayerToggle
+                  label={t("map.layerPanel.accumulationClustersLayerLabel")}
+                  hint={t("map.layerPanel.accumulationClustersLayerHint")}
+                  checked={layers.accumulationClusters}
+                  onChange={() => toggleLayer("accumulationClusters")}
+                />
+                <LayerToggle
+                  label={t("map.layerPanel.nearbyInsuredLayerLabel")}
+                  hint={t("map.layerPanel.nearbyInsuredLayerHint")}
+                  checked={layers.nearbyInsured}
+                  onChange={() => toggleLayer("nearbyInsured")}
+                />
+              </ToggleGroup>
+              {/* Official reference maps, for orientation only. */}
+              <ToggleGroup title={t("map.layerPanel.overlayGroupOfficial")}>
+                <LayerToggle
+                  label={t("map.layerPanel.parcelsLayerLabel")}
+                  hint={t("map.layerPanel.parcelsLayerHint")}
+                  notice={
+                    parcelsStatus && parcelsStatus !== "shown"
+                      ? t(`map.layerPanel.parcelsStatus.${parcelsStatus}`)
+                      : undefined
+                  }
+                  checked={layers.parcels}
+                  onChange={() => toggleLayer("parcels")}
+                />
+              </ToggleGroup>
+            </div>
+          </Section>
+
+          {/* Correcting the analysis: the lot boundary and the counted
+              vehicles. Both are explicit modes, so ordinary map clicks
+              stay safe. */}
+          <Section
+            icon={<Pencil />}
+            title={t("map.layerPanel.editSectionTitle")}
+            badge={
+              editing
+                ? t("map.layerPanel.editingActiveBadge")
+                : detectionEditing
+                  ? t("map.layerPanel.detectionEditingActiveBadge")
+                  : undefined
+            }
+            forceOpen={editing || detectionEditing}
+          >
+            <div className="space-y-3">
+              <div>
+                {/* One way out of boundary editing: "Done" in the editing
+                    notice at the top of the map. */}
+                {editing ? (
+                  <p className="text-xs leading-snug text-muted-foreground">
+                    {t("map.layerPanel.editingInProgress")}
+                  </p>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={PANEL_ACTION_CLASS}
+                      onClick={() => {
+                        if (detectionEditing) onCancelDetectionEdits();
+                        setEditing(true);
+                        setDetectionEditing(false);
+                      }}
+                      disabled={!layers.boundaries}
+                    >
+                      <Pencil />
+                      {t("map.layerPanel.editBoundariesButton")}
+                    </Button>
+                    {!layers.boundaries && (
+                      <p className={PANEL_HINT_CLASS}>
+                        {t("map.layerPanel.boundariesLayerOffHint")}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
-            </Section>
-
-            {/* Overlays — open by default */}
-            <Section
-              icon={<Layers className="size-3" />}
-              title={t("map.layerPanel.overlaysSectionTitle")}
-              badge={
-                activeOverlayCount > 0
-                  ? t("map.layerPanel.activeCount", {
-                      count: activeOverlayCount,
-                    })
-                  : undefined
-              }
-              defaultOpen
-            >
-              <div className="space-y-3">
-                {/* What the analysis found at the locations. */}
-                <ToggleGroup title={t("map.layerPanel.overlayGroupAnalysis")}>
-                  <LayerToggle
-                    label={t("map.layerPanel.boundariesLayerLabel")}
-                    checked={layers.boundaries}
-                    onChange={() => toggleLayer("boundaries")}
-                  />
-                  <LayerToggle
-                    label={t("common.vehicles")}
-                    checked={layers.detections}
-                    onChange={() => toggleLayer("detections")}
-                  />
-                  <LayerToggle
-                    label={t("map.layerPanel.buildingsLayerLabel")}
-                    hint={t("map.layerPanel.buildingsLayerHint")}
-                    notice={
-                      selectedId
-                        ? undefined
-                        : t("map.layerPanel.buildingsLayerNeedsSelection")
-                    }
-                    checked={layers.buildings}
-                    onChange={() => toggleLayer("buildings")}
-                  />
-                </ToggleGroup>
-                {/* Hail exposure across the portfolio. */}
-                <ToggleGroup title={t("map.layerPanel.overlayGroupRisk")}>
-                  <LayerToggle
-                    label={t("map.layerPanel.hailZonesLayerLabel")}
-                    checked={layers.hailZones}
-                    onChange={() => toggleLayer("hailZones")}
-                  />
-                  <LayerToggle
-                    label={t("map.layerPanel.accumulationClustersLayerLabel")}
-                    hint={t("map.layerPanel.accumulationClustersLayerHint")}
-                    checked={layers.accumulationClusters}
-                    onChange={() => toggleLayer("accumulationClusters")}
-                  />
-                  <LayerToggle
-                    label={t("map.layerPanel.nearbyInsuredLayerLabel")}
-                    hint={t("map.layerPanel.nearbyInsuredLayerHint")}
-                    checked={layers.nearbyInsured}
-                    onChange={() => toggleLayer("nearbyInsured")}
-                  />
-                </ToggleGroup>
-                {/* Official reference maps, for orientation only. */}
-                <ToggleGroup title={t("map.layerPanel.overlayGroupOfficial")}>
-                  <LayerToggle
-                    label={t("map.layerPanel.parcelsLayerLabel")}
-                    hint={t("map.layerPanel.parcelsLayerHint")}
-                    checked={layers.parcels}
-                    onChange={() => toggleLayer("parcels")}
-                  />
-                </ToggleGroup>
-              </div>
-            </Section>
-
-            {/* Correcting the analysis: the lot boundary and the counted
-                vehicles. Both are explicit modes, so ordinary map clicks
-                stay safe. */}
-            <Section
-              icon={<Pencil className="size-3" />}
-              title={t("map.layerPanel.editSectionTitle")}
-              badge={
-                editing
-                  ? t("map.layerPanel.editingActiveBadge")
-                  : detectionEditing
-                    ? t("map.layerPanel.detectionEditingActiveBadge")
-                    : undefined
-              }
-              forceOpen={editing || detectionEditing}
-            >
-              <div className="space-y-2">
-                <div>
-                  <Button
-                    variant={editing ? "default" : "outline"}
-                    size="sm"
-                    className={PANEL_ACTION_CLASS}
-                    onClick={() => {
-                      if (!editing && detectionEditing)
-                        onCancelDetectionEdits();
-                      setEditing(!editing);
-                      if (!editing) setDetectionEditing(false);
-                    }}
-                    disabled={!layers.boundaries}
-                  >
-                    <Pencil className="size-3" />
-                    {editing
-                      ? t("map.layerPanel.stopEditingButton")
-                      : t("map.layerPanel.editBoundariesButton")}
-                  </Button>
-                  {!layers.boundaries && (
-                    <p className={PANEL_HINT_CLASS}>
-                      {t("map.layerPanel.boundariesLayerOffHint")}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <Button
-                    variant={detectionEditing ? "default" : "outline"}
-                    size="sm"
-                    className={PANEL_ACTION_CLASS}
-                    disabled={!layers.detections || !selectedId}
-                    onClick={() => {
-                      if (detectionEditing) {
-                        onSaveDetectionEdits();
-                      } else {
-                        onStartDetectionEditing();
-                      }
-                    }}
-                  >
-                    <MousePointerClick className="size-3" />
-                    {detectionEditing
-                      ? t("map.layerPanel.saveDetectionEditsButton")
-                      : t("map.layerPanel.editDetectionsButton")}
-                  </Button>
-                  {!detectionEditing && (!layers.detections || !selectedId) && (
-                    <p className={PANEL_HINT_CLASS}>
-                      {!layers.detections
-                        ? t("map.layerPanel.detectionLayerOffHint")
-                        : t("map.layerPanel.detectionNeedsSelectionHint")}
-                    </p>
-                  )}
-                  {detectionEditing && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="mt-1.5 w-full text-xs"
-                        onClick={onCancelDetectionEdits}
-                      >
-                        {t("map.layerPanel.cancelDetectionEditsButton")}
-                      </Button>
+              <div>
+                {/* Save and discard sit in the review notice at the top,
+                    next to the counts they act on. */}
+                {detectionEditing ? (
+                  <p className="text-xs leading-snug text-muted-foreground">
+                    {t("map.layerPanel.detectionEditingInProgress")}
+                  </p>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={PANEL_ACTION_CLASS}
+                      disabled={!layers.detections || !selectedId}
+                      onClick={onStartDetectionEditing}
+                    >
+                      <MousePointerClick />
+                      {t("map.layerPanel.editDetectionsButton")}
+                    </Button>
+                    {(!layers.detections || !selectedId) && (
                       <p className={PANEL_HINT_CLASS}>
-                        {t("map.layerPanel.detectionEditingHint")}
+                        {!layers.detections
+                          ? t("map.layerPanel.detectionLayerOffHint")
+                          : t("map.layerPanel.detectionNeedsSelectionHint")}
                       </p>
-                    </>
-                  )}
-                </div>
+                    )}
+                  </>
+                )}
               </div>
-            </Section>
+            </div>
+          </Section>
 
-            {/* Hail scenarios: generated, drawn (track or corridor),
-                historic or archived storms */}
-            <Section
-              icon={<CloudHail className="size-3" />}
-              title={t("hailReplay.title")}
-              badge={hailBadge}
-              forceOpen={hailMapMode != null}
-            >
-              <HailSimSection />
-            </Section>
-          </div>
-
-          {/* Compact export bar at the bottom */}
-          <div className="flex gap-1.5 border-t px-3 py-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="flex-1 text-xs"
-              onClick={() => onExport("save")}
-              disabled={capturing}
-              title={t("map.layerPanel.saveMapTitle")}
-            >
-              {capturing ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <Camera className="size-3" />
-              )}
-              {t("common.save")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="flex-1 text-xs"
-              onClick={() => onExport("clipboard")}
-              disabled={capturing}
-              title={t("map.layerPanel.copyTitle")}
-            >
-              <Clipboard className="size-3" />
-              {t("map.layerPanel.copyButton")}
-            </Button>
-          </div>
+          {/* Hail scenarios: generated, drawn (track or corridor),
+              historic or archived storms */}
+          <Section
+            icon={<CloudHail />}
+            title={t("hailReplay.title")}
+            badge={hailBadge}
+            forceOpen={hailMapMode != null}
+          >
+            <HailSimSection />
+          </Section>
         </>
-      )}
-    </div>
+      }
+      footer={
+        // Compact export bar at the bottom
+        <div className="flex gap-1.5 px-3 py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="flex-1"
+            onClick={() => onExport("save")}
+            disabled={capturing}
+            aria-label={t("map.layerPanel.saveMapTitle")}
+          >
+            {capturing ? <Loader2 className="animate-spin" /> : <Camera />}
+            {t("common.save")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="flex-1"
+            onClick={() => onExport("clipboard")}
+            disabled={capturing}
+            aria-label={t("map.layerPanel.copyTitle")}
+          >
+            <Clipboard />
+            {t("map.layerPanel.copyButton")}
+          </Button>
+        </div>
+      }
+    />
   );
 }

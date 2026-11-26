@@ -14,6 +14,7 @@ import { Input } from "@renderer/components/ui/input";
 import { buildSessionContext } from "@renderer/lib/sessionContext";
 import { useLlmStream } from "@renderer/lib/useLlmStream";
 import { toNlQueryDealership, useAppStore } from "@renderer/store/appStore";
+import { LlmErrorMessage } from "./LlmSetupNotice";
 import { Markdown } from "./Markdown";
 
 const EXAMPLE_KEYS = [
@@ -88,15 +89,17 @@ export function NLQueryPage(): React.JSX.Element {
             {EXAMPLE_KEYS.map((key) => {
               const example = t(key);
               return (
-                <button
+                <Button
                   key={key}
                   type="button"
+                  variant="outline"
+                  size="xs"
                   onClick={() => ask(example)}
                   disabled={streaming || dealerships.length === 0}
-                  className="rounded-full border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  className="h-auto whitespace-normal rounded-full py-1 text-left font-normal text-muted-foreground"
                 >
                   {example}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -121,11 +124,9 @@ export function NLQueryPage(): React.JSX.Element {
             )}
           </CardHeader>
           <CardContent className="space-y-3">
-            {error && (
-              <p className="text-sm text-destructive">
-                {t("ui.error", { error })}
-              </p>
-            )}
+            {/* Setup failures become the setup card, anything else an
+                error Alert with the readable reason (no IPC prefix). */}
+            {error && <LlmErrorMessage error={error} />}
             {matchedNames.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {matchedNames.map((n) => (

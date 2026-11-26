@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { localModelMemory } from "@shared/decision-engines";
+import { AI_SETTINGS_PATH } from "@renderer/components/ai/LlmSetupNotice";
 import { errorReason, notify } from "@renderer/lib/notify";
+import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useAppStore } from "@renderer/store/appStore";
 import {
   ensureDecisionState,
@@ -19,17 +22,36 @@ export function useSiteQuestionsRun(): {
   /** The engine; null when none is set up (the action is unavailable). */
   engine: ReturnType<typeof useDecisionStore.getState>["engine"];
   local: boolean;
+  /**
+   * The engine is the AI from the settings and that AI has no provider,
+   * model or key yet (the same check as every other AI feature): the
+   * action says "not set up" instead of failing on every location.
+   */
+  aiMissing: boolean;
   start: () => void;
 } {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const engine = useDecisionStore((s) => s.engine);
   const local = useDecisionStore((s) => s.local);
+  const llmReady = useLlmReady();
+  const aiMissing = engine === "llm" && llmReady === false;
   const [running, setRunning] = useState(false);
   const stopRef = useRef(false);
   useEffect(ensureDecisionState, []);
 
   async function run(): Promise<void> {
     if (!engine) return;
+    if (aiMissing) {
+      notify.info(t("aiSetup.missingTitle"), {
+        description: t("common.aiNotConfigured"),
+        action: {
+          label: t("aiSetup.openSettings"),
+          onClick: () => void navigate(AI_SETTINGS_PATH),
+        },
+      });
+      return;
+    }
     const ids = siteRunCandidates(useAppStore.getState().dealerships, engine);
     if (ids.length === 0) {
       notify.info(t("siteQuestions.run.nothing"));
@@ -95,6 +117,7 @@ export function useSiteQuestionsRun(): {
     running,
     engine,
     local,
+    aiMissing,
     start: () => {
       if (!running) void run();
     },

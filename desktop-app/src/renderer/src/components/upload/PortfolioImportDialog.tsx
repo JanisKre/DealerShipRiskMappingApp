@@ -15,8 +15,21 @@ import type { ImportResult } from "@shared/types";
 import type { ColumnOverrides } from "@shared/import-fields";
 import { ColumnAssignment } from "./ColumnAssignment";
 import { ImportAssumptions } from "./ImportAssumptions";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@renderer/components/ui/radio-group";
+import { Toggle } from "@renderer/components/ui/toggle";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import {
   Table,
   TableBody,
@@ -47,7 +60,11 @@ import {
 } from "./importPreview";
 import { portfolioName } from "@renderer/lib/portfolioName";
 import { decodeImportText, type TextEncodingName } from "./decodeText";
-import { isBrokenWorkbookError, localizeImportIssue } from "./importMessages";
+import {
+  isBrokenWorkbookError,
+  localizeImportIssue,
+  looksLikeTable,
+} from "./importMessages";
 
 interface PendingImport {
   fileName: string;
@@ -58,6 +75,11 @@ interface PendingImport {
     | { kind: "xlsx"; base64: string };
   overrides: ColumnOverrides;
 }
+
+/** File types the parser reads; anything else is refused with that list. */
+const IMPORTABLE_FILE = /\.(csv|tsv|txt|xlsx)$/i;
+/** One toast for the messages before the dialog opens (see `startImport`). */
+const IMPORT_TOAST_ID = "portfolio-import";
 
 /**
  * Reads a CSV/TSV with encoding detection (UTF-8, UTF-16, Windows-1252);
@@ -95,10 +117,24 @@ const MAPPED_FIELDS = [
   "group",
 ] as const;
 
+/** Whether some column of the file can place a row on the map. */
+function hasLocationColumn(mapping: Record<string, string | null>): boolean {
+  return Boolean(
+    mapping.address ||
+    mapping.street ||
+    mapping.postalCode ||
+    mapping.city ||
+    (mapping.lat && mapping.lon),
+  );
+}
+
+/** Preview rows listed at first; more on demand, so the dialog stays light. */
+const PREVIEW_PAGE = 50;
+
 /**
  * Portfolio upload: parses the CSV/TSV/Excel file, then asks where the rows
  * go (a new portfolio named after the file, or the current one) and whether
- * they are existing or new business before analysing them. Shared by the
+ * they are existing or new business before analyzing them. Shared by the
  * start page and the location list.
  */
 export function usePortfolioImport(onImported?: () => void): {
@@ -108,8 +144,62 @@ export function usePortfolioImport(onImported?: () => void): {
   const { t } = useTranslation();
   const setImportReport = useAppStore((s) => s.setImportReport);
   const [pending, setPending] = useState<PendingImport | null>(null);
+  // The import whose analysis is still running: reported once it is done.
+  const watched = useRef<{
+    sessionId: string | null;
+    name: string;
+    count: number;
+  } | null>(null);
+
+  useEffect(
+    () =>
+      useAppStore.subscribe((state, previous) => {
+        const watch = watched.current;
+        if (!watch || !previous.analyzing || state.analyzing) return;
+        watched.current = null;
+        // Canceled, or another portfolio opened meanwhile: nothing to report.
+        if (
+          previous.analysisCancelRequested ||
+          state.analysisCancelRequested ||
+          state.sessionId !== watch.sessionId
+        )
+          return;
+        const failed = Object.keys(state.analysisErrors).length;
+        notify.success(
+          t("portfolioImport.analysisDone", {
+            count: watch.count,
+            name: watch.name,
+          }),
+          failed > 0
+            ? {
+                description: t("portfolioImport.analysisFailedSome", {
+                  count: failed,
+                }),
+              }
+            : undefined,
+        );
+      }),
+    [t],
+  );
 
   async function startImport(file: File): Promise<void> {
+    // Each cause gets its own sentence: an empty file, a file type the
+    // parser does not read, a file without location rows (IMP-04). They
+    // share one toast id: a second attempt replaces the first message, and
+    // opening the dialog removes it, so no stale message covers the
+    // dialog's own (inline) reasons (R-SHELL-05).
+    const id = IMPORT_TOAST_ID;
+    if (!IMPORTABLE_FILE.test(file.name)) {
+      notify.error(t("portfolioImport.unsupportedType"), {
+        id,
+        description: t("portfolioImport.supportedTypes"),
+      });
+      return;
+    }
+    if (file.size === 0) {
+      notify.error(t("portfolioImport.emptyFile"), { id });
+      return;
+    }
     try {
       const isXlsx = /\.xlsx$/i.test(file.name);
       const source: PendingImport["source"] | null = isXlsx
@@ -119,24 +209,54 @@ export function usePortfolioImport(onImported?: () => void): {
           }
         : await csvSource(file);
       if (!source) {
-        notify.error(t("portfolioImport.notText"));
+        notify.error(t("portfolioImport.notText"), {
+          id,
+          description: t("portfolioImport.supportedTypes"),
+        });
+        return;
+      }
+      if (source.kind === "csv" && source.content.trim() === "") {
+        notify.error(t("portfolioImport.emptyFile"), { id });
+        return;
+      }
+      // Plain text without any column separator (a note saved as .txt):
+      // not a table, so said as such before the parser reports "no rows"
+      // (R-SHELL-06).
+      if (source.kind === "csv" && !looksLikeTable(source.content)) {
+        notify.error(t("portfolioImport.notTable"), {
+          id,
+          description: t("portfolioImport.supportedTypes"),
+        });
         return;
       }
       const result = await parseSource(source);
       if (result.rows.length === 0) {
         setImportReport(result.report);
-        notify.warning(t("ui.noRowsFound"));
+        if (result.report.totalRows === 0)
+          notify.warning(t("portfolioImport.noRows"), {
+            id,
+            description: t("portfolioImport.noRowsHint"),
+          });
+        else
+          notify.warning(
+            t("portfolioImport.allRowsSkipped", {
+              count: result.report.totalRows,
+            }),
+            { id, description: t("portfolioImport.allRowsSkippedHint") },
+          );
         return;
       }
+      notify.dismiss(id);
       setPending({ fileName: file.name, result, source, overrides: {} });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // The technical reason stays available, below a plain explanation;
       // a file that is no workbook gets just that sentence (UW-17).
       if (isBrokenWorkbookError(message))
-        notify.error(t("portfolioImport.notExcel"));
+        notify.error(t("portfolioImport.notExcel"), { id });
       else
         notify.error(t("portfolioImport.parseFailedTitle"), {
+          id,
           description: `${t("portfolioImport.parseFailedHint")} ${t("portfolioImport.parseFailed", { error: message })}`,
         });
     }
@@ -171,8 +291,10 @@ export function usePortfolioImport(onImported?: () => void): {
             key={JSON.stringify(pending.overrides)}
             pending={pending}
             onRemap={remap}
-            onDone={() => {
+            onClose={() => setPending(null)}
+            onDone={(imported) => {
               setPending(null);
+              watched.current = imported;
               onImported?.();
             }}
           />
@@ -197,11 +319,18 @@ function keepOpenWhileEditing(event: KeyboardEvent): void {
 function ImportForm({
   pending,
   onRemap,
+  onClose,
   onDone,
 }: {
   pending: PendingImport;
   onRemap: (overrides: ColumnOverrides) => Promise<void>;
-  onDone: () => void;
+  onClose: () => void;
+  /** After a confirmed import: the portfolio and rows to report on. */
+  onDone: (imported: {
+    sessionId: string | null;
+    name: string;
+    count: number;
+  }) => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
   const importPortfolio = useAppStore((s) => s.importPortfolio);
@@ -214,12 +343,28 @@ function ImportForm({
   const { result, fileName } = pending;
   const { report, rows } = result;
   const businessColumn = report.columnMapping.insured ?? null;
+  const locationColumn = hasLocationColumn(report.columnMapping);
 
   const [target, setTarget] = useState<"new" | "current">("new");
   const [name, setName] = useState(() => fileName.replace(/\.[^.]+$/, ""));
   const [business, setBusiness] = useState<ImportBusinessMode | null>(
     businessColumn ? "file" : null,
   );
+  // Saved portfolio names: a second one with the same name is allowed, but
+  // said before it happens.
+  const [savedNames, setSavedNames] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    window.api
+      .listSessions()
+      .then((sessions) => {
+        if (alive) setSavedNames(sessions.map((s) => s.name.trim()));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   const intoCurrent = currentCount > 0 && target === "current";
   // A filled portfolio keeps its parameters; a new or empty one starts
   // from what the assumptions step says.
@@ -256,6 +401,7 @@ function ImportForm({
     [base, overrides],
   );
   const selected = preview.filter((row) => row.include);
+  const placeable = preview.filter((row) => row.placement !== "missing");
   const skipped = useMemo(
     () => skippedIssues(report.issues, result.rowNumbers),
     [report.issues, result.rowNumbers],
@@ -284,18 +430,37 @@ function ImportForm({
     return column ? [{ field, column }] : [];
   });
 
+  const showTarget = currentCount > 0;
+  const intoNew = target === "new" || !showTarget;
+  const nameTaken =
+    intoNew &&
+    name.trim() !== "" &&
+    savedNames.some((n) => n.toLowerCase() === name.trim().toLowerCase());
+
+  // One reason, the first that applies, next to the disabled button.
+  const blockedBy: string | null = analyzing
+    ? t("portfolioImport.waitForAnalysis")
+    : placeable.length === 0
+      ? t("portfolioImport.noPlaceableRows")
+      : selected.length === 0
+        ? t("portfolioImport.noneSelected")
+        : !business
+          ? t("portfolioImport.businessRequired")
+          : null;
+
   /**
    * Closes right away: the rows show up as pins immediately and the
    * analysis runs in the background, so `importPortfolio` (which resolves
-   * when the analysis is done) is not awaited by the dialog.
+   * once the rows are in) is not awaited by the dialog.
    */
   function confirm(): void {
-    if (!business) return;
-    onDone();
+    if (!business || blockedBy) return;
+    onClose();
     void runImport(business);
   }
 
   async function runImport(mode: ImportBusinessMode): Promise<void> {
+    const count = selected.length;
     try {
       const skipped = await importPortfolio({
         rows: selected.map((row) => row.row),
@@ -305,14 +470,27 @@ function ImportForm({
         report,
         ...(assumptionsEditable ? { parameters: assumptions } : {}),
       });
-      if (skipped > 0)
-        notify.info(t("start.duplicatesSkipped", { count: skipped }));
+      const state = useAppStore.getState();
+      const shownName = portfolioName(state.sessionName, t);
+      const added = Math.max(0, count - skipped);
+      notify.success(
+        t("portfolioImport.done", { count: added, name: shownName }),
+        {
+          description: [
+            skipped > 0
+              ? t("start.duplicatesSkipped", { count: skipped })
+              : null,
+            state.analyzing ? t("portfolioImport.analysisRunning") : null,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        },
+      );
+      onDone({ sessionId: state.sessionId, name: shownName, count: added });
     } catch (error) {
       notify.failed(error, t("common.importFailed"));
     }
   }
-
-  const showTarget = currentCount > 0;
 
   return (
     <>
@@ -321,13 +499,11 @@ function ImportForm({
         <DialogDescription>
           {t("portfolioImport.summary", {
             file: fileName,
-            imported: report.importedRows,
+            importable: placeable.length,
             total: report.totalRows,
           })}
           {report.skippedRows > 0 &&
             ` ${t("portfolioImport.skipped", { count: report.skippedRows })}`}
-          {report.issues.length > 0 &&
-            ` ${t("portfolioImport.issues", { count: report.issues.length })}`}
           {pending.source.kind === "csv" &&
             pending.source.encoding === "windows-1252" &&
             ` ${t("portfolioImport.encodingWindows1252")}`}
@@ -336,23 +512,29 @@ function ImportForm({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
+      {/* One scroll area: required choices first, the long preview last. */}
+      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pb-1">
+        {!locationColumn && (
+          <Alert variant="destructive">
+            <AlertTitle>{t("portfolioImport.noLocationColumn")}</AlertTitle>
+            <AlertDescription>
+              {t("portfolioImport.noLocationColumnHint")}
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="space-y-1.5">
-          <div className="text-xs font-medium text-muted-foreground">
+          <div className="text-sm font-semibold">
             {t("portfolioImport.detectedColumns")}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {mapped.map(({ field, column }) => (
-              <span
-                key={field}
-                className="rounded-md border bg-muted/40 px-2 py-0.5 text-xs"
-                title={column}
-              >
+              <Badge key={field} variant="outline" className="font-normal">
                 <span className="text-muted-foreground">
                   {t(`portfolioImport.field.${field}`)}
-                </span>{" "}
-                ← {column}
-              </span>
+                </span>
+                &nbsp;← {column}
+              </Badge>
             ))}
           </div>
           {!report.columnMapping.productLimitEur &&
@@ -365,32 +547,109 @@ function ImportForm({
             columns={report.columns ?? []}
             overrides={pending.overrides}
             onApply={onRemap}
+            defaultOpen={!locationColumn}
           />
         </div>
 
         {showTarget && (
-          <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-sm font-semibold">
+          <div className="space-y-2">
+            <div id="portfolio-import-target" className="text-sm font-semibold">
               {t("portfolioImport.targetTitle")}
-            </legend>
-            <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+            </div>
+            <RadioGroup
+              aria-labelledby="portfolio-import-target"
+              value={target}
+              onValueChange={(value) => setTarget(value as "new" | "current")}
+              className="gap-2 sm:grid-cols-2"
+            >
               <OptionCard
+                id="portfolio-import-target-new"
+                value="new"
                 selected={target === "new"}
-                onSelect={() => setTarget("new")}
                 icon={<FilePlus2 className="size-4" />}
                 title={t("portfolioImport.targetNew")}
               />
               <OptionCard
+                id="portfolio-import-target-current"
+                value="current"
                 selected={target === "current"}
-                onSelect={() => setTarget("current")}
                 icon={<FolderInput className="size-4" />}
                 title={t("portfolioImport.targetCurrent", {
                   name: portfolioName(currentName, t),
                 })}
               />
-            </div>
-          </fieldset>
+            </RadioGroup>
+          </div>
         )}
+
+        {intoNew && (
+          <div className="space-y-1.5">
+            <Label htmlFor="portfolio-import-name">
+              {t("portfolioImport.nameLabel")}
+            </Label>
+            <Input
+              id="portfolio-import-name"
+              value={name}
+              maxLength={120}
+              onChange={(e) => setName(e.target.value)}
+            />
+            {nameTaken && (
+              <p className="text-xs text-muted-foreground">
+                {t("portfolioImport.nameTaken")}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <div id="portfolio-import-business" className="text-sm font-semibold">
+            {t("portfolioImport.businessTitle")}
+          </div>
+          <RadioGroup
+            aria-labelledby="portfolio-import-business"
+            aria-required
+            value={business ?? ""}
+            onValueChange={(value) => setBusiness(value as ImportBusinessMode)}
+            className="gap-2"
+          >
+            {businessColumn && (
+              <OptionCard
+                id="portfolio-import-business-file"
+                value="file"
+                selected={business === "file"}
+                title={t("portfolioImport.businessFile", {
+                  column: businessColumn,
+                })}
+                description={t("portfolioImport.businessFileCounts", {
+                  existing: fromFile.existing,
+                  fresh: fromFile.fresh,
+                  unknown: fromFile.unknown,
+                })}
+              />
+            )}
+            <OptionCard
+              id="portfolio-import-business-existing"
+              value="existing"
+              selected={business === "existing"}
+              title={t("portfolioImport.businessExisting")}
+              description={t("portfolioImport.businessExistingDesc")}
+            />
+            <OptionCard
+              id="portfolio-import-business-new"
+              value="new"
+              selected={business === "new"}
+              title={t("portfolioImport.businessNew")}
+              description={t("portfolioImport.businessNewDesc")}
+            />
+          </RadioGroup>
+        </div>
+
+        <ImportAssumptions
+          value={assumptions}
+          onChange={setAssumptions}
+          editable={assumptionsEditable}
+          onLeave={onClose}
+        />
 
         <ImportPreviewTable
           rows={preview}
@@ -405,84 +664,29 @@ function ImportForm({
             })
           }
         />
-
-        {(target === "new" || !showTarget) && (
-          <div className="space-y-1.5">
-            <Label htmlFor="portfolio-import-name">
-              {t("portfolioImport.nameLabel")}
-            </Label>
-            <Input
-              id="portfolio-import-name"
-              value={name}
-              maxLength={120}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-        )}
-
-        <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-sm font-semibold">
-            {t("portfolioImport.businessTitle")}
-          </legend>
-          <div role="radiogroup" className="grid gap-2">
-            {businessColumn && (
-              <OptionCard
-                selected={business === "file"}
-                onSelect={() => setBusiness("file")}
-                title={t("portfolioImport.businessFile", {
-                  column: businessColumn,
-                })}
-                description={t("portfolioImport.businessFileCounts", {
-                  existing: fromFile.existing,
-                  fresh: fromFile.fresh,
-                  unknown: fromFile.unknown,
-                })}
-              />
-            )}
-            <OptionCard
-              selected={business === "existing"}
-              onSelect={() => setBusiness("existing")}
-              title={t("portfolioImport.businessExisting")}
-              description={t("portfolioImport.businessExistingDesc")}
-            />
-            <OptionCard
-              selected={business === "new"}
-              onSelect={() => setBusiness("new")}
-              title={t("portfolioImport.businessNew")}
-              description={t("portfolioImport.businessNewDesc")}
-            />
-          </div>
-        </fieldset>
-
-        <ImportAssumptions
-          value={assumptions}
-          onChange={setAssumptions}
-          editable={assumptionsEditable}
-          onLeave={onDone}
-        />
       </div>
 
       <DialogFooter className="gap-2 sm:items-center">
-        {analyzing ? (
-          <span className="text-xs text-muted-foreground sm:mr-auto">
-            {t("portfolioImport.waitForAnalysis")}
+        {blockedBy && (
+          // Next to the disabled button: why it cannot be pressed yet.
+          <span
+            className="text-xs text-muted-foreground sm:mr-auto"
+            id="portfolio-import-blocked"
+          >
+            {blockedBy}
           </span>
-        ) : (
-          !business && (
-            // Next to the disabled button, not only below the fold (UW-20).
-            <span className="text-xs text-muted-foreground sm:mr-auto">
-              {t("portfolioImport.businessRequired")}
-            </span>
-          )
         )}
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={onClose}>
           {t("portfolioImport.cancel")}
         </Button>
         <Button
-          disabled={!business || analyzing || selected.length === 0}
+          disabled={blockedBy !== null}
+          aria-describedby={blockedBy ? "portfolio-import-blocked" : undefined}
           onClick={confirm}
         >
-          {t("portfolioImport.confirm", { count: selected.length })}
+          {selected.length === 0
+            ? t("portfolioImport.confirmNone")
+            : t("portfolioImport.confirm", { count: selected.length })}
         </Button>
       </DialogFooter>
     </>
@@ -534,6 +738,7 @@ function ImportPreviewTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState({ name: "", address: "" });
   const [checking, setChecking] = useState(false);
+  const [limit, setLimit] = useState(PREVIEW_PAGE);
   const cancelRef = useRef(false);
   useEffect(
     () => () => {
@@ -542,7 +747,8 @@ function ImportPreviewTable({
     [],
   );
 
-  const shown = onlyFlagged ? flagged : rows;
+  const filtered = onlyFlagged ? flagged : rows;
+  const shown = filtered.slice(0, limit);
   const toCheck = rows.filter(
     (row) => row.include && row.placement === "address" && !checks[row.row.id],
   );
@@ -605,23 +811,24 @@ function ImportPreviewTable({
           </span>
         </div>
         {flagged.length > 0 && (
-          <Button
+          <Toggle
             size="sm"
-            // Pressed reads as pressed: filled, not a second shade of grey.
-            variant={onlyFlagged ? "default" : "outline"}
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={() => setOnlyFlagged((v) => !v)}
-            aria-pressed={onlyFlagged}
+            variant="outline"
+            className="px-2 text-xs"
+            pressed={onlyFlagged}
+            onPressedChange={(pressed) => {
+              setOnlyFlagged(pressed);
+              setLimit(PREVIEW_PAGE);
+            }}
           >
             <TriangleAlert className="size-3.5" />
             {t("importPreview.onlyFlagged", { count: flagged.length })}
-          </Button>
+          </Toggle>
         )}
         {checking ? (
           <Button
-            size="sm"
+            size="xs"
             variant="ghost"
-            className="h-7 gap-1 px-2 text-xs"
             onClick={() => {
               cancelRef.current = true;
             }}
@@ -632,9 +839,8 @@ function ImportPreviewTable({
         ) : (
           toCheck.length > 0 && (
             <Button
-              size="sm"
+              size="xs"
               variant="ghost"
-              className="h-7 gap-1 px-2 text-xs"
               onClick={() => void checkAddresses()}
             >
               <Search className="size-3.5" />
@@ -644,9 +850,10 @@ function ImportPreviewTable({
         )}
       </div>
 
-      <div className="max-h-72 overflow-auto rounded-md border">
+      {/* No scroll area of its own: the dialog body is the one scroll. */}
+      <div className="rounded-md border">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-background">
+          <TableHeader>
             <TableRow>
               <TableHead className="w-8">
                 <Checkbox
@@ -655,7 +862,9 @@ function ImportPreviewTable({
                   aria-label={t("importPreview.toggleAll")}
                 />
               </TableHead>
-              <TableHead className="w-10 text-right">#</TableHead>
+              <TableHead className="w-16 whitespace-normal text-right text-xs leading-tight">
+                {t("importPreview.fileRow")}
+              </TableHead>
               <TableHead>{t("importPreview.location")}</TableHead>
               <TableHead className="w-48">
                 {t("importPreview.placement")}
@@ -735,7 +944,7 @@ function ImportPreviewTable({
                               setEditingId(null);
                             }
                           }}
-                          className="h-7 text-sm"
+                          className="h-8 text-sm"
                         />
                         <Input
                           value={draft.address}
@@ -754,20 +963,15 @@ function ImportPreviewTable({
                               setEditingId(null);
                             }
                           }}
-                          className="h-7 text-sm"
+                          className="h-8 text-sm"
                         />
                         <div className="flex gap-1">
-                          <Button
-                            size="sm"
-                            className="h-6 px-2 text-xs"
-                            onClick={() => commitEdit(id)}
-                          >
+                          <Button size="xs" onClick={() => commitEdit(id)}>
                             {t("importPreview.apply")}
                           </Button>
                           <Button
-                            size="sm"
+                            size="xs"
                             variant="ghost"
-                            className="h-6 px-2 text-xs"
                             onClick={() => setEditingId(null)}
                           >
                             {t("common.cancel")}
@@ -775,7 +979,7 @@ function ImportPreviewTable({
                         </div>
                       </div>
                     ) : (
-                      <div className="group flex items-start gap-1">
+                      <div className="flex items-start gap-1">
                         <div className="min-w-0 flex-1">
                           <div className="break-words text-sm font-medium">
                             {row.row.name}
@@ -791,17 +995,17 @@ function ImportPreviewTable({
                             </ul>
                           )}
                         </div>
-                        <Button
-                          size="icon"
+                        <HintButton
+                          size="icon-xs"
                           variant="ghost"
-                          className="size-6 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          className="text-muted-foreground"
                           onClick={() => startEdit(row)}
                           aria-label={t("importPreview.edit", {
                             name: row.row.name,
                           })}
                         >
-                          <Pencil className="size-3" />
-                        </Button>
+                          <Pencil />
+                        </HintButton>
                       </div>
                     )}
                   </TableCell>
@@ -814,17 +1018,29 @@ function ImportPreviewTable({
           </TableBody>
         </Table>
       </div>
+      {filtered.length > shown.length && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          onClick={() => setLimit((n) => n + PREVIEW_PAGE)}
+        >
+          {t("importPreview.showMore", {
+            count: Math.min(PREVIEW_PAGE, filtered.length - shown.length),
+          })}
+        </Button>
+      )}
 
       {/* Open: dropped rows (exact repeats, rows without a name) are listed
           with their reason instead of hiding behind a count (UW-18). */}
       {skipped.length > 0 && (
-        <details open className="rounded-md border text-xs">
-          <summary className="px-3 py-1.5 text-muted-foreground">
-            {t("importPreview.skippedRows", {
-              count: new Set(skipped.map((s) => s.row)).size,
-            })}
-          </summary>
-          <ul className="max-h-32 space-y-0.5 overflow-auto border-t px-3 py-2">
+        <Disclosure
+          defaultOpen
+          title={t("importPreview.skippedRows", {
+            count: new Set(skipped.map((s) => s.row)).size,
+          })}
+        >
+          <ul className="space-y-0.5 text-xs">
             {skipped.map((issue, index) => (
               <li key={`${issue.row}-${index}`}>
                 <span className="tabular-nums text-muted-foreground">
@@ -834,7 +1050,7 @@ function ImportPreviewTable({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </div>
   );
@@ -915,30 +1131,34 @@ function PlacementCell({
   );
 }
 
+/**
+ * One described choice of a RadioGroup: the whole card is the label, so a
+ * click anywhere selects it; arrow keys move between the cards.
+ */
 function OptionCard({
+  id,
+  value,
   selected,
-  onSelect,
   title,
   description,
   icon,
 }: {
+  id: string;
+  value: string;
   selected: boolean;
-  onSelect: () => void;
   title: string;
   description?: string;
   icon?: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
+    <Label
+      htmlFor={id}
       className={cn(
-        "flex w-full items-start gap-2 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        selected && "border-primary bg-primary/5 ring-1 ring-primary",
+        "flex w-full cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm font-normal leading-snug transition-colors hover:bg-muted/50",
+        selected && "border-primary bg-primary/5",
       )}
     >
+      <RadioGroupItem id={id} value={value} className="mt-0.5" />
       {icon && <span className="mt-0.5 text-muted-foreground">{icon}</span>}
       <span className="min-w-0">
         <span className="block font-medium">{title}</span>
@@ -948,7 +1168,7 @@ function OptionCard({
           </span>
         )}
       </span>
-    </button>
+    </Label>
   );
 }
 

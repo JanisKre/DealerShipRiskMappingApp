@@ -125,9 +125,9 @@ export function ZoomControl(): React.JSX.Element {
       <HintButton
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         side="right"
-        className="size-8 rounded-none"
+        className="rounded-none"
         onClick={() => map.zoomIn()}
         aria-label={t("map.page.zoomIn")}
       >
@@ -137,9 +137,9 @@ export function ZoomControl(): React.JSX.Element {
       <HintButton
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-sm"
         side="right"
-        className="size-8 rounded-none"
+        className="rounded-none"
         onClick={() => map.zoomOut()}
         aria-label={t("map.page.zoomOut")}
       >

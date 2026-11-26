@@ -84,7 +84,7 @@ describe("loading days", () => {
 
   it("formats a UTC day without shifting it", () => {
     expect(dayLabel("2013-07-28", "de-DE")).toBe("28.07.2013");
-    expect(dayLabel("2013-07-28", "en-GB")).toBe("28/07/2013");
+    expect(dayLabel("2013-07-28", "en-US")).toBe("Jul 28, 2013");
     expect(dayLabel("nonsense", "de-DE")).toBe("nonsense");
   });
 

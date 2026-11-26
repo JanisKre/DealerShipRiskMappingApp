@@ -41,7 +41,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
-import { ChartContainer } from "@renderer/components/ui/chart";
+import {
+  CHART_CURSOR,
+  CHART_GRID_OPACITY,
+  CHART_TICK,
+  ChartContainer,
+  ChartTooltipBox,
+  fitChartLabel,
+} from "@renderer/components/ui/chart";
+import { Badge } from "@renderer/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -51,9 +59,10 @@ import {
   TableRow,
 } from "@renderer/components/ui/table";
 import { HintButton } from "@renderer/components/ui/hint-button";
-import { eur, num, pct } from "@renderer/lib/format";
+import { eur, eurCompact, num, pct } from "@renderer/lib/format";
 import { hailZoneColor } from "@renderer/lib/riskColor";
 import { HailZoneBadge } from "../HailZoneBadge";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 
 /**
  * Renders an A2UI surface of the dashboard catalog with the app's own
@@ -131,9 +140,9 @@ export function A2uiSurfaceView({
         <div className="@container space-y-4">
           {shared && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <span className="rounded-md border bg-muted/40 px-2 py-0.5 font-medium">
+              <Badge variant="outline">
                 {describeFilter(t, shared.filter)}
-              </span>
+              </Badge>
               <span className="text-muted-foreground">
                 {t("a2ui.selectionCount", {
                   count: selected,
@@ -340,8 +349,8 @@ function Movable({
               <HintButton
                 type="button"
                 variant="outline"
-                size="icon"
-                className={`size-6 bg-background focus-visible:pointer-events-auto ${section ? "group-hover/section:pointer-events-auto" : "group-hover/item:pointer-events-auto"}`}
+                size="icon-xs"
+                className={`bg-background focus-visible:pointer-events-auto ${section ? "group-hover/section:pointer-events-auto" : "group-hover/item:pointer-events-auto"}`}
                 onClick={() => onShift(id, -1)}
                 disabled={first}
                 aria-label={t("a2ui.movePartEarlier")}
@@ -351,8 +360,8 @@ function Movable({
               <HintButton
                 type="button"
                 variant="outline"
-                size="icon"
-                className={`size-6 bg-background focus-visible:pointer-events-auto ${section ? "group-hover/section:pointer-events-auto" : "group-hover/item:pointer-events-auto"}`}
+                size="icon-xs"
+                className={`bg-background focus-visible:pointer-events-auto ${section ? "group-hover/section:pointer-events-auto" : "group-hover/item:pointer-events-auto"}`}
                 onClick={() => onShift(id, 1)}
                 disabled={last}
                 aria-label={t("a2ui.movePartLater")}
@@ -374,20 +383,15 @@ function formatMeasure(measure: A2uiMeasure, value: number): string {
   return measure === "eal" || measure === "exposure" ? eur(value) : num(value);
 }
 
-/** Short axis labels: "250.000 €" stays, "22.150.000 €" becomes "22 Mio. €". */
-function formatAxis(
-  measure: A2uiMeasure,
-  value: number,
-  locale: string,
-): string {
-  if (Math.abs(value) < 1_000_000) return formatMeasure(measure, value);
-  return new Intl.NumberFormat(locale, {
-    notation: "compact",
-    maximumFractionDigits: 1,
-    ...(measure === "eal" || measure === "exposure"
-      ? { style: "currency", currency: "EUR" }
-      : {}),
-  }).format(value);
+/**
+ * Short labels on axes and in chart legends, as on the standard
+ * dashboard's charts ("20,4 Mio. €", "€20.4M"); tooltips keep the full
+ * value.
+ */
+function formatShort(measure: A2uiMeasure, value: number): string {
+  return measure === "eal" || measure === "exposure"
+    ? eurCompact(value)
+    : num(value);
 }
 
 /** "Zone ≥ 4 · Bestand · Vertriebspartner Nord" — or "Gesamtes Portfolio". */
@@ -513,11 +517,7 @@ function ChartCard({
 
 function Empty(): React.JSX.Element {
   const { t } = useTranslation();
-  return (
-    <p className="py-6 text-center text-sm text-muted-foreground">
-      {t("a2ui.empty")}
-    </p>
-  );
+  return <EmptyState className="p-6" title={t("a2ui.empty")} />;
 }
 
 function TooltipBox({
@@ -525,18 +525,20 @@ function TooltipBox({
   lines,
 }: Readonly<{ title: string; lines: string[] }>): React.JSX.Element {
   return (
-    <div className="max-w-64 rounded-lg border bg-background px-3 py-2 text-xs shadow-md">
-      <div className="mb-0.5 font-medium">{title}</div>
+    <ChartTooltipBox title={title}>
       {lines.map((line) => (
         <div key={line} className="text-muted-foreground">
           {line}
         </div>
       ))}
-    </div>
+    </ChartTooltipBox>
   );
 }
 
-const truncate = (text: string, max = 24): string =>
+/** Width of the name axis of a location ranking, in px. */
+const LOCATION_AXIS_WIDTH = 160;
+
+const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
 function SeriesBars({
@@ -546,7 +548,7 @@ function SeriesBars({
   result: CallResult;
   onOpenLocation: (id: string) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   if (result.kind !== "series") return <></>;
   if (result.points.length === 0) return <Empty />;
   const total = result.points.reduce((sum, p) => sum + p.value, 0);
@@ -561,7 +563,7 @@ function SeriesBars({
       : "var(--chart-1)";
   const tooltip = (
     <Tooltip
-      cursor={{ fillOpacity: 0.08 }}
+      cursor={CHART_CURSOR}
       content={({ active, payload }) => {
         const p = payload?.[0]?.payload as
           (SeriesPoint & { label: string }) | undefined;
@@ -596,26 +598,31 @@ function SeriesBars({
           layout="vertical"
           margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
         >
-          <CartesianGrid horizontal={false} strokeOpacity={0.15} />
+          <CartesianGrid
+            horizontal={false}
+            strokeOpacity={CHART_GRID_OPACITY}
+          />
           <XAxis
             type="number"
             domain={[0, ticks[ticks.length - 1]]}
             ticks={ticks}
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 10 }}
-            tickFormatter={(v: number) =>
-              formatAxis(result.measure, v, i18n.language)
-            }
+            tick={CHART_TICK}
+            tickFormatter={(v: number) => formatShort(result.measure, v)}
           />
           <YAxis
             type="category"
             dataKey="label"
-            width={150}
+            width={LOCATION_AXIS_WIDTH}
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 11 }}
-            tickFormatter={(v: string) => truncate(v)}
+            tick={CHART_TICK}
+            // Cut at the end to the axis width (minus the tick gap); the
+            // tooltip shows the full name.
+            tickFormatter={(v: string) =>
+              fitChartLabel(v, LOCATION_AXIS_WIDTH - 8)
+            }
           />
           {tooltip}
           <Bar
@@ -649,12 +656,12 @@ function SeriesBars({
         data={data}
         margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
       >
-        <CartesianGrid vertical={false} strokeOpacity={0.15} />
+        <CartesianGrid vertical={false} strokeOpacity={CHART_GRID_OPACITY} />
         <XAxis
           dataKey="label"
           tickLine={false}
           axisLine={false}
-          tick={{ fontSize: 10 }}
+          tick={CHART_TICK}
           interval={0}
           tickFormatter={(v: string) => truncate(v, 14)}
         />
@@ -663,11 +670,9 @@ function SeriesBars({
           ticks={ticks}
           tickLine={false}
           axisLine={false}
-          tick={{ fontSize: 10 }}
+          tick={CHART_TICK}
           width={72}
-          tickFormatter={(v: number) =>
-            formatAxis(result.measure, v, i18n.language)
-          }
+          tickFormatter={(v: number) => formatShort(result.measure, v)}
         />
         {tooltip}
         <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
@@ -751,7 +756,7 @@ function SeriesPie({
             />
             <span className="min-w-0 flex-1 break-words">{p.label}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">
-              {formatMeasure(result.measure, p.value)} · {pct(p.value / total)}
+              {formatShort(result.measure, p.value)} · {pct(p.value / total)}
             </span>
           </li>
         ))}

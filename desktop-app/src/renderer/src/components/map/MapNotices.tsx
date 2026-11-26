@@ -32,6 +32,7 @@ import { Progress } from "@renderer/components/ui/progress";
 import { unanalyzedInputs, useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { boundaryEditFocus } from "@renderer/lib/boundaryUndo";
+import { errorReason } from "@renderer/lib/notify";
 import type { DetectionEditDraft } from "./DetectionOverlay";
 
 /**
@@ -48,12 +49,12 @@ export function DismissButton({
     <HintButton
       type="button"
       variant="ghost"
-      size="icon"
-      className="-mr-1.5 -mt-1 size-6 text-muted-foreground"
+      size="icon-xs"
+      className="-mr-1.5 -mt-1 text-muted-foreground"
       onClick={onClick}
       aria-label={label}
     >
-      <X className="size-3.5" />
+      <X />
     </HintButton>
   );
 }
@@ -78,20 +79,28 @@ export function remainingLabel(
           hours: Math.floor(minutes / 60),
           minutes: minutes % 60,
         });
+  // "1–2 min", not "1 min–2 min": the unit once when both are minutes.
   const time = t("map.page.durationRange", {
-    low: duration(range[0]),
+    low: range[1] < 60 ? String(range[0]) : duration(range[0]),
     high: duration(range[1]),
   });
   return t("map.page.analyzingRemaining", { time });
 }
 
-/** The vehicle review in progress: machine count, added, removed, total. */
+/**
+ * The vehicle review in progress: machine count, added, removed, total,
+ * what a click does, and Save / Discard right under the counts they act on.
+ */
 export function DetectionReviewNotice({
   dealership,
   draft,
+  onSave,
+  onDiscard,
 }: Readonly<{
   dealership: AnalyzedDealership;
   draft: DetectionEditDraft;
+  onSave: () => void;
+  onDiscard: () => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   return (
@@ -107,6 +116,19 @@ export function DetectionReviewNotice({
           total: draft.manualVehicleCount,
         })}
       </AlertDescription>
+      <AlertDescription>
+        {t("map.layerPanel.detectionEditingHint")}
+      </AlertDescription>
+      <AlertActions>
+        <Button type="button" size="xs" onClick={onSave}>
+          <Check />
+          {t("map.layerPanel.saveDetectionEditsButton")}
+        </Button>
+        <Button type="button" size="xs" variant="outline" onClick={onDiscard}>
+          <X />
+          {t("map.layerPanel.cancelDetectionEditsButton")}
+        </Button>
+      </AlertActions>
     </Alert>
   );
 }
@@ -141,7 +163,9 @@ export function BoundaryEditNotices(): React.JSX.Element | null {
   const hasDefault = dealership.boundaryBeforeManualEdit != null;
   const busy = detectionUpdateIds.includes(id);
   return (
-    <Alert floating variant="info" icon={Save} className={MAP_NOTICE}>
+    // A little wider than the other notices: its three actions fit in one
+    // row, and wrap only on a narrow map.
+    <Alert floating variant="info" icon={Save} className="max-w-[32rem]">
       <AlertTitle className="line-clamp-2 break-words">
         {t("map.page.boundaryEditedPrompt", {
           name: dealership.name,
@@ -154,11 +178,7 @@ export function BoundaryEditNotices(): React.JSX.Element | null {
           onClick={() => void saveBoundaryEdit(id)}
           disabled={busy}
         >
-          {busy ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Save className="size-3" />
-          )}
+          {busy ? <Loader2 className="animate-spin" /> : <Save />}
           {t("map.page.saveBoundaryEdit")}
         </Button>
         <Button
@@ -170,7 +190,7 @@ export function BoundaryEditNotices(): React.JSX.Element | null {
           title={t("map.page.undoBoundaryEditShortcut")}
           aria-keyshortcuts="Control+Z Meta+Z"
         >
-          <Undo2 className="size-3" />
+          <Undo2 />
           {t("map.page.undoBoundaryEdit")}
         </Button>
         <Button
@@ -180,14 +200,14 @@ export function BoundaryEditNotices(): React.JSX.Element | null {
           onClick={() => void revertBoundaryToDefault(id)}
           disabled={!hasDefault || busy}
         >
-          <RotateCcw className="size-3" />
+          <RotateCcw />
           {t("map.page.revertBoundaryDefault")}
         </Button>
       </AlertActions>
       {detectionUpdateErrors[id] && (
-        <p role="alert" className="text-xs text-destructive">
-          {detectionUpdateErrors[id]}
-        </p>
+        <Alert variant="destructive" className="px-2 py-1.5 text-xs">
+          {errorReason(detectionUpdateErrors[id])}
+        </Alert>
       )}
       {next && (
         <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -200,7 +220,7 @@ export function BoundaryEditNotices(): React.JSX.Element | null {
             onClick={() => select(next)}
           >
             {t("map.page.boundaryEditsNext")}
-            <ArrowRight className="size-3" />
+            <ArrowRight />
           </Button>
         </div>
       )}
@@ -250,11 +270,7 @@ export function AnalysisProgressNotice(): React.JSX.Element | null {
           onClick={cancelAnalysis}
           disabled={cancelRequested}
         >
-          {cancelRequested ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Square className="size-3" />
-          )}
+          {cancelRequested ? <Loader2 className="animate-spin" /> : <Square />}
           {t(
             cancelRequested
               ? "map.page.cancellingAnalysis"
@@ -336,7 +352,7 @@ export function AnalysisErrorNotice({
         variant="outline"
         onClick={() => void retryFailedAnalyses()}
       >
-        <RefreshCw className="size-3" />
+        <RefreshCw />
         {t("map.page.retryAnalysis")}
       </Button>
     </Alert>
@@ -404,7 +420,7 @@ export function PausedReviewNotice(): React.JSX.Element | null {
             size="xs"
             onClick={() => navigate("/dashboard")}
           >
-            <ArrowRight className="size-3" />
+            <ArrowRight />
             {t("review.resume")}
           </Button>
           <Button
@@ -485,9 +501,9 @@ export function BoundaryReviewHint({
               size="xs"
               onClick={() => onConfirm(target.id)}
             >
-              <Check className="size-3" />
+              <Check />
               {t("map.page.boundaryConfirm")}
-              <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-[10px] leading-none opacity-70">
+              <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-xs leading-none opacity-70">
                 ↵
               </kbd>
             </Button>
@@ -497,17 +513,17 @@ export function BoundaryReviewHint({
               variant="outline"
               onClick={() => onCorrect(target)}
             >
-              <Pencil className="size-3" />
+              <Pencil />
               {t("map.page.boundaryCorrect")}
-              <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-[10px] leading-none opacity-70">
+              <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-xs leading-none opacity-70">
                 E
               </kbd>
             </Button>
             {count > 1 && (
               <Button type="button" size="xs" variant="ghost" onClick={onNext}>
                 {t("map.page.boundaryNext")}
-                <ArrowRight className="size-3" />
-                <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-[10px] leading-none opacity-70">
+                <ArrowRight />
+                <kbd className="ml-0.5 rounded border border-current/30 px-1 font-mono text-xs leading-none opacity-70">
                   N
                 </kbd>
               </Button>
@@ -522,7 +538,7 @@ export function BoundaryReviewHint({
           <AlertActions>
             <Button type="button" size="xs" onClick={onNext}>
               {t("map.page.boundaryStartReview")}
-              <ArrowRight className="size-3" />
+              <ArrowRight />
             </Button>
             {fallbackCount > 0 && !fallbackFilterActive && (
               <Button
@@ -531,7 +547,7 @@ export function BoundaryReviewHint({
                 variant="outline"
                 onClick={onShowFallback}
               >
-                <Filter className="size-3" />
+                <Filter />
                 {t("map.page.showFallbackBoundaries")}
               </Button>
             )}
@@ -580,7 +596,7 @@ export function DetectionModelHint({
       </AlertDescription>
       {modelAvailable ? (
         <Button type="button" size="xs" onClick={onReanalyze}>
-          <RefreshCw className="size-3" />
+          <RefreshCw />
           {t("map.page.reanalyzeEstimated", { count })}
         </Button>
       ) : (
@@ -590,7 +606,7 @@ export function DetectionModelHint({
           variant="outline"
           onClick={() => navigate("/settings?section=data")}
         >
-          <ScanEye className="size-3" />
+          <ScanEye />
           {t("map.page.setupDetection")}
         </Button>
       )}
@@ -601,8 +617,14 @@ export function DetectionModelHint({
 /** The cluster layer is on but empty: say why, so it is not read as a bug. */
 export function NoClustersHint({
   radiusKm,
+  outOfView = 0,
   onDismiss,
-}: Readonly<{ radiusKm: number; onDismiss: () => void }>): React.JSX.Element {
+}: Readonly<{
+  radiusKm: number;
+  /** Clusters there are, none of them in view (0: there are none). */
+  outOfView?: number;
+  onDismiss: () => void;
+}>): React.JSX.Element {
   const { t } = useTranslation();
   return (
     <Alert
@@ -614,7 +636,9 @@ export function NoClustersHint({
       }
     >
       <AlertDescription>
-        {t("map.page.noClustersInfo", { radius: radiusKm })}
+        {outOfView > 0
+          ? t("map.page.noClustersInView", { count: outOfView })
+          : t("map.page.noClustersInfo", { radius: radiusKm })}
       </AlertDescription>
     </Alert>
   );

@@ -1,9 +1,20 @@
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, MapPin } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
-import { Input } from "@renderer/components/ui/input";
-import { cn } from "@renderer/lib/utils";
+import { Button } from "@renderer/components/ui/button";
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@renderer/components/ui/command";
 import { useAppStore } from "@renderer/store/appStore";
 import { searchBias } from "@renderer/lib/searchBias";
 import { Link } from "react-router-dom";
@@ -22,10 +33,8 @@ import {
 import {
   INITIAL_CURSOR,
   SUGGESTION_PAGE,
-  moveSuggestionCursor,
   showMoreSuggestions,
 } from "@renderer/lib/suggestionCursor";
-import { FOCUS_RING_INSET } from "./LocationRow";
 
 /** The search field that adds a location by name or address. */
 
@@ -37,26 +46,27 @@ type Suggestion = PlaceSuggestion;
 /**
  * Compact address input field with Photon autocomplete (keyless, like in
  * the omnibox). Selecting a suggestion adds the location directly to the portfolio;
- * the auto-selection in `addAndAnalyze` makes the map fly to it. Arrow keys
- * move through the suggestions, Enter adds the highlighted one and Escape
- * closes the field.
+ * the auto-selection in `addAndAnalyze` makes the map fly to it. The list
+ * is the shadcn Command (cmdk): arrow keys move through the suggestions,
+ * Enter adds the highlighted one and Escape closes the field.
  */
 export function AddLocationField({
   onDone,
-}: Readonly<{ onDone: () => void }>): React.JSX.Element {
+}: Readonly<{
+  /** `added`: a suggestion was picked (false: closed with Escape). */
+  onDone: (added: boolean) => void;
+}>): React.JSX.Element {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   /** Query the current suggestions (or the "no matches" note) belong to. */
   const [answeredFor, setAnsweredFor] = useState<string | null>(null);
   const [cursor, setCursor] = useState(INITIAL_CURSOR);
-  const active = Math.min(cursor.active, Math.max(0, suggestions.length - 1));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   /** Photon unreachable for the current answer: local suggestions only. */
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const directoryStatus = useDealerDirectoryStore((s) => s.status);
   const directoryUpdate = useDealerDirectoryStore((s) => s.update);
   const loadDirectoryStatus = useDealerDirectoryStore((s) => s.loadStatus);
@@ -126,21 +136,15 @@ export function AddLocationField({
     };
   }, [trimmed]);
 
-  // The highlighted suggestion stays in view while the arrow keys move.
-  useEffect(() => {
-    listRef.current
-      ?.querySelector(`[data-index="${active}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [active, cursor.visible]);
-
   function pick(s: Suggestion): void {
     const typedPoint = parseCoordinatePair(trimmed) != null;
+    const name = nameForPlace(s, useAppStore.getState().dealerships);
     void useAppStore
       .getState()
       .addAndAnalyze([
         {
           id: crypto.randomUUID(),
-          name: nameForPlace(s, useAppStore.getState().dealerships),
+          name,
           // Coordinates are no address to look a parcel up by.
           address: typedPoint ? undefined : s.label,
           lat: s.lat,
@@ -151,30 +155,21 @@ export function AddLocationField({
         // Already in the portfolio: say so instead of doing nothing.
         if (skipped > 0)
           notify.info(t("start.duplicatesSkipped", { count: skipped }));
+        else notify.success(t("map.locationsPanel.added", { name }));
       })
       .catch((err: unknown) => {
         console.error("Adding the location failed:", err);
       });
     setValue("");
     setSuggestions([]);
-    onDone();
+    onDone(true);
   }
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onDone();
-    } else if (e.key === "ArrowDown" && suggestions.length > 0) {
-      e.preventDefault();
-      setCursor((c) => moveSuggestionCursor(c, suggestions.length, 1));
-    } else if (e.key === "ArrowUp" && suggestions.length > 0) {
-      e.preventDefault();
-      setCursor((c) => moveSuggestionCursor(c, suggestions.length, -1));
-    } else if (e.key === "Enter" && suggestions.length > 0) {
-      e.preventDefault();
-      pick(suggestions[active]);
-    }
-  }
+  // Typed far enough, no answer yet: the search is on its way (SHL-09).
+  const searching =
+    !error &&
+    trimmed.length >= MIN_CHARS &&
+    (loading || answeredFor !== trimmed);
 
   const noMatches =
     !loading &&
@@ -186,29 +181,87 @@ export function AddLocationField({
 
   return (
     <div>
-      <div className="flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 focus-within:ring-[3px] focus-within:ring-ring/50">
-        <MapPin className="size-4 shrink-0 text-muted-foreground" />
-        <Input
+      <Command
+        shouldFilter={false}
+        loop
+        className="rounded-md border bg-background focus-within:ring-[3px] focus-within:ring-ring/50"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onDone(false);
+          }
+        }}
+      >
+        <CommandInput
           ref={inputRef}
           value={value}
+          onValueChange={setValue}
           placeholder={t("map.locationsPanel.addressPlaceholder")}
-          className="h-auto border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0"
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={onKeyDown}
           aria-label={t("map.locationsPanel.addAddress")}
           aria-keyshortcuts="Escape"
         />
-        {loading && (
-          <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+        {(searching || suggestions.length > 0) && (
+          <CommandList className="max-h-80">
+            {searching && suggestions.length === 0 && (
+              <div
+                role="status"
+                className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"
+              >
+                <Loader2 className="size-3.5 animate-spin" />
+                {t("map.locationsPanel.searchingPlaces")}
+              </div>
+            )}
+            {suggestions.length > 0 && (
+              <CommandGroup>
+                {suggestions.slice(0, cursor.visible).map((s, i) => (
+                  <CommandItem
+                    key={`${s.lat},${s.lon},${i}`}
+                    value={`${i}`}
+                    onSelect={() => pick(s)}
+                    className="items-start"
+                  >
+                    <MapPin className="mt-0.5 size-3.5" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <PlaceLabel
+                        label={s.label}
+                        source={s.source}
+                        sources={s.sources}
+                      />
+                      <PlacePortfolioBadge portfolio={s.portfolio} />
+                      <PlaceApproximateNote approximate={s.approximate} />
+                    </span>
+                    {i === 0 && loading && (
+                      <Loader2 className="ml-auto size-3.5 animate-spin" />
+                    )}
+                  </CommandItem>
+                ))}
+                {suggestions.length > cursor.visible && (
+                  <CommandItem
+                    value="show-more"
+                    onSelect={() => setCursor(showMoreSuggestions)}
+                    className="justify-center text-xs font-medium text-primary"
+                  >
+                    {t("places.showMore", {
+                      count: Math.min(
+                        SUGGESTION_PAGE,
+                        suggestions.length - cursor.visible,
+                      ),
+                      rest: suggestions.length - cursor.visible,
+                    })}
+                  </CommandItem>
+                )}
+              </CommandGroup>
+            )}
+          </CommandList>
         )}
-      </div>
+      </Command>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-destructive">
-          {t("map.locationsPanel.searchFailed")}
-          <span className="block text-muted-foreground">
+        <Alert variant="destructive" className="mt-1">
+          <AlertTitle>{t("map.locationsPanel.searchFailed")}</AlertTitle>
+          <AlertDescription>
             {t("map.locationsPanel.searchFailedHint")}
-          </span>
-        </p>
+          </AlertDescription>
+        </Alert>
       )}
       {onlineUnavailable && answeredFor === trimmed && (
         <p role="status" className="mt-1 text-xs text-muted-foreground">
@@ -227,9 +280,11 @@ export function AddLocationField({
       {directoryStatus === null && trimmed.length >= MIN_CHARS && (
         <p className="mt-1 text-xs text-muted-foreground">
           {t("map.locationsPanel.directoryHintPrefix")}{" "}
-          <Link to="/settings" className="underline underline-offset-2">
-            {t("map.locationsPanel.directoryHintLink")}
-          </Link>
+          <Button asChild variant="link" size="xs" className="h-auto p-0">
+            <Link to="/settings">
+              {t("map.locationsPanel.directoryHintLink")}
+            </Link>
+          </Button>
         </p>
       )}
       {directoryUpdate?.updateAvailable && trimmed.length >= MIN_CHARS && (
@@ -237,66 +292,10 @@ export function AddLocationField({
           {t("places.updateAvailable", {
             release: directoryUpdate.latestRelease,
           })}{" "}
-          <Link to="/settings" className="underline underline-offset-2">
-            {t("places.updateLink")}
-          </Link>
+          <Button asChild variant="link" size="xs" className="h-auto p-0">
+            <Link to="/settings">{t("places.updateLink")}</Link>
+          </Button>
         </p>
-      )}
-      {suggestions.length > 0 && (
-        <ul
-          ref={listRef}
-          className="mt-1 max-h-80 overflow-auto rounded-md border bg-popover py-1"
-        >
-          {suggestions.slice(0, cursor.visible).map((s, i) => (
-            <li key={`${s.lat},${s.lon},${i}`} data-index={i}>
-              <button
-                type="button"
-                className={cn(
-                  "flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm hover:bg-accent",
-                  FOCUS_RING_INSET,
-                  i === active && "bg-accent",
-                )}
-                onClick={() => pick(s)}
-                onMouseEnter={() => setCursor((c) => ({ ...c, active: i }))}
-              >
-                <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <PlaceLabel
-                    label={s.label}
-                    source={s.source}
-                    sources={s.sources}
-                  />
-                  <PlacePortfolioBadge portfolio={s.portfolio} />
-                  <PlaceApproximateNote approximate={s.approximate} />
-                </span>
-              </button>
-            </li>
-          ))}
-          {suggestions.length > cursor.visible && (
-            <li>
-              <button
-                type="button"
-                className={cn(
-                  "w-full border-t px-2.5 pt-2 pb-1 text-left text-xs font-medium text-primary hover:bg-accent/60",
-                  FOCUS_RING_INSET,
-                )}
-                onClick={() => {
-                  setCursor(showMoreSuggestions);
-                  // Back to the field: the arrow keys and Enter work there.
-                  inputRef.current?.focus();
-                }}
-              >
-                {t("places.showMore", {
-                  count: Math.min(
-                    SUGGESTION_PAGE,
-                    suggestions.length - cursor.visible,
-                  ),
-                  rest: suggestions.length - cursor.visible,
-                })}
-              </button>
-            </li>
-          )}
-        </ul>
       )}
     </div>
   );

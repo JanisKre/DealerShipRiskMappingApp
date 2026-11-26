@@ -88,8 +88,13 @@ test("answers given by hand are kept, shown with their source and filtered on", 
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("tab", { name: "Gelände & Fahrzeuge" }).click();
-  const section = dialog.locator("details", { hasText: "Standort-Fragen" });
-  await section.locator("summary").click();
+  // A Disclosure is a Collapsible: the section is the root that holds the
+  // trigger with this title.
+  const trigger = dialog.locator('[data-slot="collapsible-trigger"]', {
+    hasText: "Standort-Fragen",
+  });
+  const section = trigger.locator("xpath=..");
+  await trigger.click();
   await expect(section).toContainText("0 von 7 beantwortet");
   // Without an AI provider there is no model button, only the checklist.
   await expect(section.getByRole("button", { name: /prüfen/ })).toHaveCount(0);

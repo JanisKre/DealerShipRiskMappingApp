@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
-import { isBrokenWorkbookError, localizeImportIssue } from "./importMessages";
+import {
+  isBrokenWorkbookError,
+  localizeImportIssue,
+  looksLikeTable,
+} from "./importMessages";
 
 const t = ((key: string, values?: { value?: string }) =>
   `${key}${values?.value ? `(${values.value})` : ""}`) as unknown as TFunction;
@@ -32,5 +36,19 @@ describe("localizeImportIssue", () => {
       ),
     ).toBe(true);
     expect(isBrokenWorkbookError("Name column missing")).toBe(false);
+  });
+});
+
+describe("looksLikeTable", () => {
+  it("accepts text whose first line has a column separator", () => {
+    expect(looksLikeTable("Name,Address\nA,B")).toBe(true);
+    expect(looksLikeTable("\n\nName;Address")).toBe(true);
+    expect(looksLikeTable("Name\tAddress")).toBe(true);
+  });
+
+  it("rejects plain text without any separator", () => {
+    expect(looksLikeTable("hello")).toBe(false);
+    expect(looksLikeTable("hello\nworld, again")).toBe(false);
+    expect(looksLikeTable("   \n")).toBe(false);
   });
 });

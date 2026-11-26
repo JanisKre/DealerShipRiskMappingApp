@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@renderer/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { Check, ScanEye } from "lucide-react";
 import type { RiskParameters } from "@shared/types";
@@ -178,6 +179,12 @@ export function ImportAssumptions({
                     {t(`parameters.parameterFields.${field.key}.label`)}
                   </Label>
                   <div className="flex h-8 items-center rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
+                    {/* A hail zone reads "Zone 5", not "5 zone". */}
+                    {!field.unit && (
+                      <span className="shrink-0 pl-2 text-xs text-muted-foreground">
+                        {t("importAssumptions.zonePrefix")}
+                      </span>
+                    )}
                     <Input
                       id={id}
                       type="text"
@@ -197,11 +204,16 @@ export function ImportAssumptions({
                           commit(field, shown);
                         }
                       }}
-                      className="h-full min-w-0 flex-1 border-0 px-2 text-right tabular-nums shadow-none focus-visible:ring-0"
+                      className={cn(
+                        "h-full min-w-0 flex-1 border-0 px-2 tabular-nums shadow-none focus-visible:ring-0",
+                        field.unit ? "text-right" : "text-left",
+                      )}
                     />
-                    <span className="shrink-0 pr-2 text-xs text-muted-foreground">
-                      {field.unit || t("parameters.units.hailZone")}
-                    </span>
+                    {field.unit && (
+                      <span className="shrink-0 pr-2 text-xs text-muted-foreground">
+                        {field.unit}
+                      </span>
+                    )}
                   </div>
                   {errors[field.key] && (
                     <p className="text-xs text-destructive" role="alert">

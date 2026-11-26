@@ -27,12 +27,11 @@ export function VehiclePanel({
         <h4 className="font-semibold">{t("common.vehicles")}</h4>
         {!adjusting && (
           <Button
-            size="sm"
+            size="xs"
             variant="outline"
-            className="h-7 text-xs"
             onClick={() => setAdjusting(true)}
           >
-            <Pencil className="size-3" />
+            <Pencil />
             {manual != null
               ? t("dashboard.detailDialog.vehiclesChangeManual")
               : t("dashboard.detailDialog.vehiclesAdjust")}
@@ -166,7 +165,7 @@ function ManualVehicleCountEditor({
         </Button>
       </div>
       {!valid && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {t("dashboard.detailDialog.manualCountInvalid")}
         </p>
       )}

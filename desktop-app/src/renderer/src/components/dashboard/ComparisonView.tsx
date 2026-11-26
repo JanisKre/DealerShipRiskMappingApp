@@ -8,6 +8,7 @@ import { diffPortfolios, portfolioDiffFacts } from "@shared/portfolio-diff";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import { Skeleton } from "@renderer/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -30,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import { eur, num } from "@renderer/lib/format";
+import { eur, formatDateTime, isoDate, num } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 import { portfolioName } from "@renderer/lib/portfolioName";
 
@@ -40,15 +41,9 @@ import { portfolioName } from "@renderer/lib/portfolioName";
  * Autosave keeps overwriting the active portfolio, so it can't be one.
  * Returns the snapshot's name.
  */
-export async function saveComparisonSnapshot(
-  t: TFunction,
-  language: string,
-): Promise<string> {
+export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
   const session = useAppStore.getState().currentSession();
-  const date = new Date().toLocaleString(language, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const date = formatDateTime(new Date());
   const name = t("ui.snapshotName", {
     name: portfolioName(session.name, t),
     date,
@@ -72,12 +67,12 @@ export function useSaveSnapshot(onSaved?: () => void): {
   saving: boolean;
   save: () => Promise<void>;
 } {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
   async function save(): Promise<void> {
     setSaving(true);
     try {
-      const name = await saveComparisonSnapshot(t, i18n.language);
+      const name = await saveComparisonSnapshot(t);
       notify.success(t("ui.snapshotSaved", { name }), {
         description: t("ui.snapshotSavedHint"),
       });
@@ -102,7 +97,7 @@ export function ComparisonView({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const dealerships = useAppStore((s) => s.dealerships);
   const sessionId = useAppStore((s) => s.sessionId);
   const [sessions, setSessions] = useState<
@@ -169,15 +164,14 @@ export function ComparisonView({
             <SelectContent>
               {sessions.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
-                  {portfolioName(s.name, t)} ·{" "}
-                  {new Date(s.updatedAt).toLocaleDateString(i18n.language)}
+                  {portfolioName(s.name, t)} · {isoDate(s.updatedAt)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
 
-        {loading && <Loader2 className="mx-auto animate-spin" />}
+        {loading && <Skeleton className="h-32 w-full" />}
         {baseline && (
           <DiffResult
             current={dealerships}

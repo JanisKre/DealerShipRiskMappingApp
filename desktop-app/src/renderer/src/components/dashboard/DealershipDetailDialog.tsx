@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
@@ -247,6 +247,15 @@ function DetailBody({
   // An old image is checked in the image history, so a review opens it.
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyRef = useRef<HTMLDivElement>(null);
+  // Another tab or another location starts at the top of the body: a
+  // scroll offset kept from the previous tab hid the new tab's heading
+  // under the sticky tab bar. Before paint, so nothing jumps; a section
+  // opened from a notice scrolls itself into view afterwards.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [tab, d.id]);
   const reviewImageryRef = useRef(false);
   reviewImageryRef.current = reviewOpen && reasons.includes("imagery");
   useEffect(() => {
@@ -359,6 +368,7 @@ function DetailBody({
       <DialogHeader className="shrink-0 space-y-1 border-b px-6 pt-6 pb-3">
         <div className="flex items-start gap-2 pr-8">
           <DialogTitle
+            ref={titleRef}
             data-dialog-autofocus
             tabIndex={-1}
             className="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-sm focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -378,23 +388,18 @@ function DetailBody({
                 : t("dashboard.detailDialog.businessNew")}
             </Badge>
             {boundary?.reviewRequired && (
-              <button
-                type="button"
-                className="rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                onClick={() => setTab("site")}
-              >
-                <Badge variant="warning" className="font-normal">
-                  {t("dashboard.detailDialog.boundaryReviewBadge")}
-                </Badge>
-              </button>
+              // A status, not a control: the notice below the key figures
+              // ("Check boundary") opens the site tab.
+              <Badge variant="warning" className="font-normal">
+                {t("dashboard.detailDialog.boundaryReviewBadge")}
+              </Badge>
             )}
           </DialogTitle>
           {onNavigate && located.length > 1 && !inReview && (
             <div className="flex shrink-0 items-center gap-0.5">
               <HintButton
                 variant="ghost"
-                size="icon"
-                className="size-7"
+                size="icon-xs"
                 onClick={() => step(-1)}
                 aria-label={t("dashboard.detailDialog.previousLocation")}
               >
@@ -405,8 +410,7 @@ function DetailBody({
               </span>
               <HintButton
                 variant="ghost"
-                size="icon"
-                className="size-7"
+                size="icon-xs"
                 onClick={() => step(1)}
                 aria-label={t("dashboard.detailDialog.nextLocation")}
               >
@@ -422,55 +426,52 @@ function DetailBody({
             {addressLine(d)}
           </DialogDescription>
           <div className="flex shrink-0 items-center">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 gap-1 px-2 text-xs"
-              onClick={() => showOnMap()}
-            >
-              <MapPin className="size-3.5" />
+            <Button size="xs" variant="ghost" onClick={() => showOnMap()}>
+              <MapPin />
               {t("dashboard.detailDialog.showOnMapShort")}
             </Button>
             <Button
-              size="sm"
+              size="xs"
               variant="ghost"
-              className="h-7 gap-1 px-2 text-xs"
               disabled={reanalyzing}
               onClick={() => void reanalyze(d.id)}
             >
-              <RefreshCw
-                className={cn("size-3.5", reanalyzing && "animate-spin")}
-              />
+              <RefreshCw className={cn(reanalyzing && "animate-spin")} />
               {/* The same label while it runs (the line below says what
                   happens): a longer one pushed the address onto two lines. */}
               {t("map.page.reanalyze")}
             </Button>
             <Button
-              size="sm"
+              size="xs"
               variant="ghost"
-              className="h-7 gap-1 px-2 text-xs"
               disabled={exporting}
               onClick={() => void exportReport()}
             >
-              {exporting ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <FileText className="size-3.5" />
-              )}
+              {exporting ? <Loader2 className="animate-spin" /> : <FileText />}
               {t("dashboard.detailDialog.report")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <HintButton
-                  size="sm"
+                  size="icon-xs"
                   variant="ghost"
-                  className="h-7 px-2"
                   aria-label={t("dashboard.detailDialog.moreActions")}
                 >
-                  <MoreHorizontal className="size-4" />
+                  <MoreHorizontal />
                 </HintButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                // Back on the trigger, the focus opened its "More actions"
+                // tooltip, and the next Esc only closed that tooltip instead
+                // of the dialog. The focus goes to the name (as on open);
+                // the delete confirmation keeps its own focus handling.
+                onCloseAutoFocus={(event) => {
+                  if (confirmDelete || !titleRef.current) return;
+                  event.preventDefault();
+                  titleRef.current.focus();
+                }}
+              >
                 <DropdownMenuItem asChild>
                   <a href={googleMapsUrl(d)} target="_blank" rel="noreferrer">
                     <MapPin className="size-3.5" />
@@ -504,8 +505,18 @@ function DetailBody({
             role="status"
             className="flex items-center gap-1.5 text-xs text-muted-foreground"
           >
-            <Loader2 className="size-3 animate-spin" />
+            <Loader2 className="size-3.5 animate-spin" />
             {t("dashboard.detailDialog.reanalyzingHint")}
+          </p>
+        )}
+        {/* The save dialog is the operating system's: say it is coming. */}
+        {exporting && (
+          <p
+            role="status"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Loader2 className="size-3.5 animate-spin" />
+            {t("dashboard.detailDialog.reportPreparingHint")}
           </p>
         )}
       </DialogHeader>
@@ -530,9 +541,14 @@ function DetailBody({
         </div>
       )}
 
-      {/* The only scrolling part; the tab bar sticks to its top. */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pt-4 pb-6">
-        <div className="grid grid-cols-3 gap-2">
+      {/* The only scrolling part; the tab bar sticks to its top. No top
+          padding: a sticky bar stops at the padding edge, and what
+          scrolled through the padding showed above the bar. */}
+      <div
+        ref={bodyRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6"
+      >
+        <div className="grid grid-cols-3 gap-2 pt-4">
           <KeyFigure
             label={t("dashboard.detailDialog.kpiHailEal")}
             value={
@@ -566,7 +582,7 @@ function DetailBody({
                 ? `≈${num(vehicles)}`
                 : num(vehicles ?? undefined)
             }
-            hint={vehicleHint(t, vehicleSource, d.detection, i18n.language)}
+            hint={vehicleHint(t, vehicleSource, d.detection)}
           />
           <KeyFigure
             label={t("dashboard.detailDialog.kpiExposure")}
@@ -588,7 +604,7 @@ function DetailBody({
         </div>
 
         {notices.length > 0 && (
-          <div className="space-y-1">
+          <div className="space-y-2">
             {notices.map((item) => (
               <AttentionRow key={item.key} item={item} />
             ))}
@@ -596,24 +612,31 @@ function DetailBody({
         )}
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as DetailTab)}>
-          {/* Columns as wide as their labels need; the strip above the bar
-              covers what scrolls through the container's top padding. */}
-          <TabsList className="sticky top-0 z-10 grid w-full grid-cols-[repeat(4,auto)] justify-stretch before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-background">
-            <TabsTrigger value="overview">
-              {t("dashboard.detailDialog.tabOverview")}
-            </TabsTrigger>
-            <TabsTrigger value="site">
-              {t("dashboard.detailDialog.tabSite")}
-            </TabsTrigger>
-            <TabsTrigger value="contract">
-              {t("dashboard.detailDialog.tabContract")}
-            </TabsTrigger>
-            <TabsTrigger value="sources">
-              {t("dashboard.detailDialog.tabSources")}
-            </TabsTrigger>
-          </TabsList>
+          {/* The bar sits on an opaque strip as wide as the body (its
+              padding included), flush with the top, so nothing that scrolls
+              underneath shows around its rounded corners. Columns as wide
+              as their labels need. It sticks one pixel above the top and
+              paints a few pixels of background upwards: with fractional
+              scroll offsets a 2 px line of the content (an aerial image)
+              still showed above it. */}
+          <div className="sticky -top-px z-10 -mx-6 bg-background px-6 py-2 shadow-[0_-4px_0_var(--background)]">
+            <TabsList className="grid w-full grid-cols-[repeat(4,auto)] justify-stretch">
+              <TabsTrigger value="overview">
+                {t("dashboard.detailDialog.tabOverview")}
+              </TabsTrigger>
+              <TabsTrigger value="site">
+                {t("dashboard.detailDialog.tabSite")}
+              </TabsTrigger>
+              <TabsTrigger value="contract">
+                {t("dashboard.detailDialog.tabContract")}
+              </TabsTrigger>
+              <TabsTrigger value="sources">
+                {t("dashboard.detailDialog.tabSources")}
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-          <TabsContent value="overview" className="space-y-4 pt-2">
+          <TabsContent value="overview" className="space-y-4">
             <HailOverview d={d} />
             {/* How far the result can be trusted belongs next to it. */}
             <ChallengeSection d={d} />
@@ -626,7 +649,7 @@ function DetailBody({
             </div>
           </TabsContent>
 
-          <TabsContent value="site" className="space-y-4 pt-2">
+          <TabsContent value="site" className="space-y-4">
             <BoundaryPanel
               d={d}
               onEditOnMap={() => showOnMap(true)}
@@ -636,7 +659,7 @@ function DetailBody({
             <VehiclePanel d={d} />
             <DetectionImageryNote detection={d.detection} />
             <div className="space-y-2">
-              <div ref={historyRef} className="scroll-mt-16">
+              <div ref={historyRef} className="scroll-mt-14">
                 <Disclosure
                   title={t("dashboard.detailDialog.imageryHistoryToggle")}
                   open={historyOpen}
@@ -650,7 +673,7 @@ function DetailBody({
             </div>
           </TabsContent>
 
-          <TabsContent value="contract" className="space-y-4 pt-2">
+          <TabsContent value="contract" className="space-y-4">
             <NotesSection d={d} />
             {/* An AI draft ends up in the notes, so it is offered here;
                 the row only exists with an AI provider. */}
@@ -667,7 +690,7 @@ function DetailBody({
             </Disclosure>
           </TabsContent>
 
-          <TabsContent value="sources" className="space-y-4 pt-2">
+          <TabsContent value="sources" className="space-y-4">
             {/* What was done here comes first: it is asked for most. */}
             <HistorySection d={d} />
             <ModelConfidenceSummary d={d} />

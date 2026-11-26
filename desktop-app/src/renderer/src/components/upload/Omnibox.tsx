@@ -1,3 +1,4 @@
+import { Alert, AlertTitle } from "@renderer/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -10,7 +11,15 @@ import {
   Sparkles,
   Square,
 } from "lucide-react";
+import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import { Input } from "@renderer/components/ui/input";
+import {
+  Command,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+} from "@renderer/components/ui/command";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -20,7 +29,6 @@ import { cn } from "@renderer/lib/utils";
 import {
   INITIAL_CURSOR,
   SUGGESTION_PAGE,
-  moveSuggestionCursor,
   showMoreSuggestions,
 } from "@renderer/lib/suggestionCursor";
 import { searchBias } from "@renderer/lib/searchBias";
@@ -29,7 +37,6 @@ import {
   PlaceLabel,
   PlacePortfolioBadge,
 } from "@renderer/components/map/PlaceSourceTag";
-import { FOCUS_RING_INSET } from "@renderer/components/map/LocationRow";
 import { useDealerDirectoryStore } from "@renderer/store/dealerDirectoryStore";
 import type { PlaceSuggestion } from "@shared/ipc-schema";
 
@@ -129,7 +136,13 @@ export function Omnibox({
   });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [cursor, setCursor] = useState(INITIAL_CURSOR);
-  const active = Math.min(cursor.active, Math.max(0, suggestions.length - 1));
+  // The highlighted suggestion, as cmdk's value (its index); arrow keys
+  // and the pointer move it, Enter picks it.
+  const [highlighted, setHighlighted] = useState("0");
+  const active = Math.min(
+    Number.parseInt(highlighted, 10) || 0,
+    Math.max(0, suggestions.length - 1),
+  );
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +150,6 @@ export function Omnibox({
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (!draft) return;
@@ -187,6 +199,7 @@ export function Omnibox({
         if (!cancelled) {
           setSuggestions(result.suggestions);
           setCursor(INITIAL_CURSOR);
+          setHighlighted("0");
           setOnlineUnavailable(result.onlineUnavailable);
           setOpen(true);
         }
@@ -220,13 +233,6 @@ export function Omnibox({
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  // The highlighted suggestion stays in view while the arrow keys move.
-  useEffect(() => {
-    listRef.current
-      ?.querySelector(`[data-index="${active}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [active, cursor.visible]);
-
   function pick(s: Suggestion): void {
     onPickAddress({ label: s.label, lat: s.lat, lon: s.lon });
     setValue("");
@@ -244,19 +250,25 @@ export function Omnibox({
     if (onAskQuestion(trimmed) !== false) setValue("");
   }
 
+  // The suggestion list is open with entries: cmdk (the Command around the
+  // field) takes the arrow keys and Enter.
+  const listShown =
+    open && isAddress && (trimmed.length >= MIN_CHARS || error != null);
+  const commandKeys = listShown && suggestions.length > 0;
+
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>): void {
+    // Keys that edit the text stay with the field: cmdk would take Home/End
+    // (and the arrows while there is no list) for its own list.
+    if (
+      e.key === "Home" ||
+      e.key === "End" ||
+      (!commandKeys && (e.key === "ArrowUp" || e.key === "ArrowDown"))
+    )
+      e.stopPropagation();
     if (e.key === "Enter") {
+      if (commandKeys) return;
       e.preventDefault();
       submit();
-    } else if (
-      isAddress &&
-      open &&
-      suggestions.length > 0 &&
-      (e.key === "ArrowDown" || e.key === "ArrowUp")
-    ) {
-      e.preventDefault();
-      const direction = e.key === "ArrowDown" ? 1 : -1;
-      setCursor((c) => moveSuggestionCursor(c, suggestions.length, direction));
     } else if (e.key === "Escape" && open) {
       e.preventDefault();
       setOpen(false);
@@ -278,11 +290,19 @@ export function Omnibox({
   let dropdownBody: React.JSX.Element;
   if (error) {
     dropdownBody = (
-      <p className="px-3 py-2 text-sm text-destructive">{error}</p>
+      <div className="p-2">
+        <Alert variant="destructive">
+          <AlertTitle>{error}</AlertTitle>
+        </Alert>
+      </div>
     );
   } else if (suggestions.length === 0) {
     dropdownBody = (
-      <p className="px-3 py-2 text-sm text-muted-foreground">
+      <p
+        role="status"
+        className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground"
+      >
+        {loading && <Loader2 className="size-4 animate-spin" />}
         {loading
           ? t("upload.omnibox.searching")
           : onlineUnavailable
@@ -292,20 +312,16 @@ export function Omnibox({
     );
   } else {
     dropdownBody = (
-      <ul ref={listRef} className="max-h-96 overflow-auto py-1">
-        {suggestions.slice(0, cursor.visible).map((s, i) => (
-          <li key={`${s.lat},${s.lon},${i}`} data-index={i}>
-            <button
-              type="button"
-              className={cn(
-                "flex w-full items-start gap-2 px-3 py-2 text-left text-sm",
-                "hover:bg-accent hover:text-accent-foreground",
-                i === active && "bg-accent text-accent-foreground",
-              )}
-              onClick={() => pick(s)}
-              onMouseEnter={() => setCursor((c) => ({ ...c, active: i }))}
+      <CommandList className="max-h-96">
+        <CommandGroup>
+          {suggestions.slice(0, cursor.visible).map((s, i) => (
+            <CommandItem
+              key={`${s.lat},${s.lon},${i}`}
+              value={`${i}`}
+              onSelect={() => pick(s)}
+              className="items-start px-3 py-2"
             >
-              <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <MapPin className="mt-0.5" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <PlaceLabel
                   label={s.label}
@@ -315,22 +331,17 @@ export function Omnibox({
                 <PlacePortfolioBadge portfolio={s.portfolio} />
                 <PlaceApproximateNote approximate={s.approximate} />
               </span>
-            </button>
-          </li>
-        ))}
-        {suggestions.length > cursor.visible && (
-          <li>
-            <button
-              type="button"
-              className={cn(
-                "w-full border-t px-3 pt-2 pb-1 text-left text-xs font-medium text-primary hover:bg-accent/60",
-                FOCUS_RING_INSET,
-              )}
-              onClick={() => {
+            </CommandItem>
+          ))}
+          {suggestions.length > cursor.visible && (
+            <CommandItem
+              value="show-more"
+              onSelect={() => {
                 setCursor(showMoreSuggestions);
                 // Back to the field: the arrow keys and Enter work there.
                 inputRef.current?.focus();
               }}
+              className="justify-center text-xs font-medium text-primary"
             >
               {t("places.showMore", {
                 count: Math.min(
@@ -339,15 +350,24 @@ export function Omnibox({
                 ),
                 rest: suggestions.length - cursor.visible,
               })}
-            </button>
-          </li>
-        )}
-      </ul>
+            </CommandItem>
+          )}
+        </CommandGroup>
+      </CommandList>
     );
   }
 
   return (
-    <div ref={boxRef} className="relative">
+    <Command
+      ref={boxRef}
+      shouldFilter={false}
+      loop
+      vimBindings={false}
+      value={highlighted}
+      onValueChange={setHighlighted}
+      // Only the look of a plain box: the composer is not a popover.
+      className="relative h-auto overflow-visible rounded-none bg-transparent"
+    >
       {enabledModes.length > 1 && (
         <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
           <ToggleGroup
@@ -388,10 +408,10 @@ export function Omnibox({
         </div>
       )}
 
-      {open && isAddress && (trimmed.length >= MIN_CHARS || error) && (
+      {listShown && (
         <div className="absolute bottom-full left-0 z-50 mb-2 w-full overflow-hidden rounded-md border bg-popover shadow-md">
           {dropdownBody}
-          <div className="flex items-center gap-2 border-t px-3 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-2 border-t px-3 py-1 text-xs text-muted-foreground">
             {onlineUnavailable && suggestions.length > 0 && (
               <span role="status">{t("places.onlineUnavailable")}</span>
             )}
@@ -400,9 +420,9 @@ export function Omnibox({
                 {t("places.updateAvailable", {
                   release: directoryUpdate.latestRelease,
                 })}{" "}
-                <Link to="/settings" className="underline underline-offset-2">
-                  {t("places.updateLink")}
-                </Link>
+                <Button asChild variant="link" size="xs" className="h-auto p-0">
+                  <Link to="/settings">{t("places.updateLink")}</Link>
+                </Button>
               </span>
             )}
             <span className="ml-auto">
@@ -414,11 +434,7 @@ export function Omnibox({
         </div>
       )}
 
-      <div className="group relative">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -inset-0.5 rounded-xl bg-gradient-to-r from-primary/40 via-primary/15 to-primary/40 opacity-0 blur-md transition-opacity duration-300 group-focus-within:opacity-100"
-        />
+      <div className="relative">
         <div
           className={cn(
             "relative flex items-center gap-2 rounded-xl border bg-background shadow-sm transition-colors focus-within:ring-2 focus-within:ring-ring/40",
@@ -431,15 +447,16 @@ export function Omnibox({
               compact ? "size-4" : "size-5",
             )}
           />
-          <input
+          <Input
             ref={inputRef}
             value={value}
             disabled={disabled}
             placeholder={meta.placeholder}
+            aria-label={meta.placeholder}
             className={cn(
               // min-w-0: an input's intrinsic width pushed the send button
-              // out of a narrow chat dock.
-              "min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground disabled:opacity-50",
+              // out of a narrow chat dock. The frame around it is the field.
+              "h-auto min-w-0 flex-1 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0",
               compact ? "text-sm" : "text-base",
             )}
             onChange={(e) => setValue(e.target.value)}
@@ -460,53 +477,42 @@ export function Omnibox({
               />
               <HintButton
                 type="button"
-                size="icon"
+                size={compact ? "icon-xs" : "icon"}
                 variant="ghost"
                 side="top"
-                className={cn(
-                  "shrink-0 rounded-full text-muted-foreground",
-                  compact ? "size-7" : "size-9",
-                )}
+                className="rounded-full text-muted-foreground"
                 onClick={() => uploadRef.current?.click()}
                 disabled={disabled}
                 aria-label={t("upload.omnibox.importFile")}
               >
-                <Paperclip className={compact ? "size-3.5" : "size-4"} />
+                <Paperclip />
               </HintButton>
             </>
           )}
           {onStop ? (
             <HintButton
-              size="icon"
+              size={compact ? "icon-xs" : "icon"}
               side="top"
-              className={cn(
-                "shrink-0 rounded-full",
-                compact ? "size-7" : "size-9",
-              )}
+              className="rounded-full"
               onClick={onStop}
               aria-label={t("chat.stop")}
             >
-              <Square
-                className={cn("fill-current", compact ? "size-3" : "size-3.5")}
-              />
+              <Square className="fill-current" />
             </HintButton>
           ) : (
             <HintButton
-              size="icon"
+              size={compact ? "icon-xs" : "icon"}
               side="top"
-              className={cn(
-                "shrink-0 rounded-full",
-                compact ? "size-7" : "size-9",
-              )}
+              className="rounded-full"
               onClick={submit}
               disabled={!canSend}
               aria-label={t("upload.omnibox.send")}
             >
-              <Send className={compact ? "size-3.5" : "size-4"} />
+              <Send />
             </HintButton>
           )}
         </div>
       </div>
-    </div>
+    </Command>
   );
 }

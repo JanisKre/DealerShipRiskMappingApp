@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, MapPin, X } from "lucide-react";
+import { ChevronRight, Layers, MapPin, X } from "lucide-react";
 import type {
   AccumulationCluster,
   AnalyzedDealership,
@@ -14,6 +14,7 @@ import {
 } from "@shared/risk-math";
 import { capacityUse, type CapacityUse } from "@shared/capacity";
 import { Button } from "@renderer/components/ui/button";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Progress } from "@renderer/components/ui/progress";
 import {
@@ -199,7 +200,7 @@ export function AccumulationClusterTable({
                 count: clusters.length,
                 radius,
               })
-            : t("dashboard.accumulations.empty", { radius })}
+            : null}
         </CardDescription>
         {activeClusterId && (
           <div>
@@ -213,264 +214,277 @@ export function AccumulationClusterTable({
           </div>
         )}
       </CardHeader>
+      {clusters.length === 0 && (
+        <CardContent>
+          <EmptyState
+            compact
+            icon={Layers}
+            title={t("dashboard.accumulations.empty", { radius })}
+          />
+        </CardContent>
+      )}
       {clusters.length > 0 && (
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-8" />
-                {/* Takes the remaining width; `max-w-0` on its cells lets long
+          {/* Framed like the location table: one look for data tables. */}
+          <div className="rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-8" />
+                  {/* Takes the remaining width; `max-w-0` on its cells lets long
                     names and addresses truncate instead of pushing the
                     numeric columns out of view. */}
-                <TableHead className="w-full min-w-56 whitespace-normal">
-                  {t("dashboard.accumulations.name")}
-                </TableHead>
-                {/* Secondary columns drop out on narrower tiles so the key
+                  <TableHead className="w-full min-w-56 whitespace-normal">
+                    {t("dashboard.accumulations.name")}
+                  </TableHead>
+                  {/* Secondary columns drop out on narrower tiles so the key
                     figures (exposure, EAL, zone) stay visible without
                     horizontal scrolling. */}
-                <TableHead className="hidden @4xl:table-cell text-right">
-                  {t("dashboard.locations")}
-                </TableHead>
-                <TableHead className="hidden @4xl:table-cell text-right">
-                  {t("common.vehicles")}
-                </TableHead>
-                <TableHead className="text-right">
-                  {t("dashboard.totalExposure")}
-                </TableHead>
-                {capacityEur > 0 && (
-                  <TableHead className="text-right">
-                    {t("dashboard.accumulations.capacity")}
+                  <TableHead className="hidden @4xl:table-cell text-right">
+                    {t("dashboard.locations")}
                   </TableHead>
-                )}
-                <TableHead className="text-right">
-                  {t("dashboard.hailEal")}
-                </TableHead>
-                <TableHead>{t("dashboard.accumulations.maxZone")}</TableHead>
-                <TableHead className="hidden @7xl:table-cell text-right">
-                  {t("dashboard.accumulations.scenario", {
-                    share: pct(parameters.scenarioDamageMedium),
-                  })}
-                </TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((c, index) => {
-                const list = members(c);
-                const open = expanded.has(c.clusterId);
-                const active = c.clusterId === activeClusterId;
-                const zones = list
-                  .map((d) => dealershipHailZone(d)?.zone ?? 0)
-                  .filter((z) => z > 0);
-                const maxZone = zones.length ? Math.max(...zones) : 0;
-                // Members still waiting for analysis: the sums are partial,
-                // so they carry "teilweise analysiert" instead of reading as
-                // final (UW-21).
-                const analyzedCount = list.filter((d) => d.risk).length;
-                const pending = analyzedCount < list.length;
-                const sum = (text: string): string =>
-                  analyzedCount === 0 ? "–" : text;
-                const estimated = estimatedExposure(list);
-                const coverage = ealCoverage(list);
-                const use = capacityUse(list, capacityEur);
-                const label = list[0]?.name ?? c.clusterId;
-                return (
-                  <Fragment key={c.clusterId}>
-                    <TableRow
-                      data-state={active ? "selected" : undefined}
-                      className="cursor-pointer"
-                      onClick={() => toggle(c.clusterId)}
-                    >
-                      <TableCell>
-                        <HintButton
-                          variant="ghost"
-                          size="icon"
-                          className="size-7"
-                          aria-expanded={open}
-                          aria-label={t(
-                            open
-                              ? "dashboard.accumulations.collapse"
-                              : "dashboard.accumulations.expand",
-                            { name: label },
-                          )}
-                          side="right"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            toggle(c.clusterId);
-                          }}
-                        >
-                          <ChevronRight
-                            className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
-                          />
-                        </HintButton>
-                      </TableCell>
-                      <TableCell className="max-w-0 font-medium">
-                        <span className="mr-2 text-muted-foreground tabular-nums">
-                          {index + 1}.
-                        </span>
-                        {label}
-                        {c.count > 1 && (
-                          <span className="font-normal text-muted-foreground">
-                            {" "}
-                            {t("dashboard.accumulations.more", {
-                              count: c.count - 1,
-                            })}
+                  <TableHead className="hidden @4xl:table-cell text-right">
+                    {t("common.vehicles")}
+                  </TableHead>
+                  <TableHead className="text-right">
+                    {t("dashboard.totalExposure")}
+                  </TableHead>
+                  {capacityEur > 0 && (
+                    <TableHead className="text-right">
+                      {t("dashboard.accumulations.capacity")}
+                    </TableHead>
+                  )}
+                  <TableHead className="text-right">
+                    {t("dashboard.hailEal")}
+                  </TableHead>
+                  <TableHead>{t("dashboard.accumulations.maxZone")}</TableHead>
+                  <TableHead className="hidden @7xl:table-cell text-right">
+                    {t("dashboard.accumulations.scenario", {
+                      share: pct(parameters.scenarioDamageMedium),
+                    })}
+                  </TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((c, index) => {
+                  const list = members(c);
+                  const open = expanded.has(c.clusterId);
+                  const active = c.clusterId === activeClusterId;
+                  const zones = list
+                    .map((d) => dealershipHailZone(d)?.zone ?? 0)
+                    .filter((z) => z > 0);
+                  const maxZone = zones.length ? Math.max(...zones) : 0;
+                  // Members still waiting for analysis: the sums are partial,
+                  // so they carry "teilweise analysiert" instead of reading as
+                  // final (UW-21).
+                  const analyzedCount = list.filter((d) => d.risk).length;
+                  const pending = analyzedCount < list.length;
+                  const sum = (text: string): string =>
+                    analyzedCount === 0 ? "–" : text;
+                  const estimated = estimatedExposure(list);
+                  const coverage = ealCoverage(list);
+                  const use = capacityUse(list, capacityEur);
+                  const label = list[0]?.name ?? c.clusterId;
+                  return (
+                    <Fragment key={c.clusterId}>
+                      <TableRow
+                        data-state={active ? "selected" : undefined}
+                        className="cursor-pointer"
+                        onClick={() => toggle(c.clusterId)}
+                      >
+                        <TableCell>
+                          <HintButton
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-expanded={open}
+                            aria-label={t(
+                              open
+                                ? "dashboard.accumulations.collapse"
+                                : "dashboard.accumulations.expand",
+                              { name: label },
+                            )}
+                            side="right"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              toggle(c.clusterId);
+                            }}
+                          >
+                            <ChevronRight
+                              className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
+                            />
+                          </HintButton>
+                        </TableCell>
+                        <TableCell className="max-w-0 font-medium">
+                          <span className="mr-2 text-muted-foreground tabular-nums">
+                            {index + 1}.
                           </span>
-                        )}
-                        {list.length > 1 && (
-                          <span className="block text-xs font-normal text-muted-foreground">
-                            {t("dashboard.accumulations.extent", {
-                              km: num(clusterExtentKm(list), 1),
-                            })}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                        {c.count}
-                      </TableCell>
-                      <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                        {sum(num(c.totalVehicles))}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {sum(
-                          `${estimated.share > 0 ? "≈" : ""}${eur(c.totalExposureEur)}`,
-                        )}
-                        {analyzedCount > 0 &&
-                          (estimated.share > 0 || pending) && (
-                            <span className="block text-xs font-normal text-muted-foreground">
-                              {[
-                                estimatedShareSuffix(t, estimated.share),
-                                pending
-                                  ? t("dashboard.accumulations.partial", {
-                                      analyzed: analyzedCount,
-                                      total: list.length,
-                                    })
-                                  : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
+                          {label}
+                          {c.count > 1 && (
+                            <span className="font-normal text-muted-foreground">
+                              {" "}
+                              {t("dashboard.accumulations.more", {
+                                count: c.count - 1,
+                              })}
                             </span>
                           )}
-                      </TableCell>
-                      {capacityEur > 0 && (
-                        <TableCell className="text-right">
-                          {use && analyzedCount > 0 ? (
-                            <CapacityCell use={use} />
-                          ) : (
-                            "–"
+                          {list.length > 1 && (
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {t("dashboard.accumulations.extent", {
+                                km: num(clusterExtentKm(list), 1),
+                              })}
+                            </span>
                           )}
                         </TableCell>
-                      )}
-                      <TableCell className="text-right tabular-nums">
-                        {analyzedCount > 0 && coverage.withBasis === 0 ? (
-                          <NoEalBadge />
-                        ) : (
-                          sum(eur(c.totalEalEur))
+                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                          {c.count}
+                        </TableCell>
+                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                          {sum(num(c.totalVehicles))}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {sum(
+                            `${estimated.share > 0 ? "≈" : ""}${eur(c.totalExposureEur)}`,
+                          )}
+                          {analyzedCount > 0 &&
+                            (estimated.share > 0 || pending) && (
+                              <span className="block text-xs font-normal text-muted-foreground">
+                                {[
+                                  estimatedShareSuffix(t, estimated.share),
+                                  pending
+                                    ? t("dashboard.accumulations.partial", {
+                                        analyzed: analyzedCount,
+                                        total: list.length,
+                                      })
+                                    : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            )}
+                        </TableCell>
+                        {capacityEur > 0 && (
+                          <TableCell className="text-right">
+                            {use && analyzedCount > 0 ? (
+                              <CapacityCell use={use} />
+                            ) : (
+                              "–"
+                            )}
+                          </TableCell>
                         )}
-                      </TableCell>
-                      <TableCell>
-                        {maxZone > 0 ? <HailZoneBadge zone={maxZone} /> : "–"}
-                      </TableCell>
-                      <TableCell className="hidden @7xl:table-cell text-right tabular-nums">
-                        {sum(eur(c.natCatKpiEur))}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {/* Icon only on narrower tiles, so the figures keep
+                        <TableCell className="text-right tabular-nums">
+                          {analyzedCount > 0 && coverage.withBasis === 0 ? (
+                            <NoEalBadge />
+                          ) : (
+                            sum(eur(c.totalEalEur))
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {maxZone > 0 ? <HailZoneBadge zone={maxZone} /> : "–"}
+                        </TableCell>
+                        <TableCell className="hidden @7xl:table-cell text-right tabular-nums">
+                          {sum(eur(c.natCatKpiEur))}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {/* Icon only on narrower tiles, so the figures keep
                             their room. */}
-                        <HintButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("dashboard.accumulations.showOnMap")}
-                          side="left"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onShowOnMap(c);
-                          }}
-                        >
-                          <MapPin />
-                          <span className="hidden @7xl:inline">
-                            {t("dashboard.accumulations.showOnMap")}
-                          </span>
-                        </HintButton>
-                      </TableCell>
-                    </TableRow>
-                    {open &&
-                      list.map((d) => {
-                        const zone = dealershipHailZone(d);
-                        return (
-                          <TableRow
-                            key={`${c.clusterId}-${d.id}`}
-                            className="cursor-pointer bg-muted/30 text-muted-foreground"
-                            onClick={() => onSelect(d)}
+                          <HintButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("dashboard.accumulations.showOnMap")}
+                            side="left"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onShowOnMap(c);
+                            }}
                           >
-                            <TableCell />
-                            <TableCell className="max-w-0 pl-8">
-                              <button
-                                type="button"
-                                className="block rounded-sm text-left break-words text-foreground hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                aria-label={t("dashboard.table.openDetails", {
-                                  name: d.name,
-                                })}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  onSelect(d);
-                                }}
-                              >
-                                {d.name}
-                              </button>
-                              {d.address && (
-                                <span
-                                  className="line-clamp-2 break-words text-xs"
-                                  title={d.address}
+                            <MapPin />
+                            <span className="hidden @7xl:inline">
+                              {t("dashboard.accumulations.showOnMap")}
+                            </span>
+                          </HintButton>
+                        </TableCell>
+                      </TableRow>
+                      {open &&
+                        list.map((d) => {
+                          const zone = dealershipHailZone(d);
+                          return (
+                            <TableRow
+                              key={`${c.clusterId}-${d.id}`}
+                              className="cursor-pointer bg-muted/30 text-muted-foreground"
+                              onClick={() => onSelect(d)}
+                            >
+                              <TableCell />
+                              <TableCell className="max-w-0 pl-8">
+                                <Button
+                                  variant="link"
+                                  className="block h-auto p-0 text-left font-normal break-words whitespace-normal text-foreground"
+                                  aria-label={t("dashboard.table.openDetails", {
+                                    name: d.name,
+                                  })}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    onSelect(d);
+                                  }}
                                 >
-                                  {d.address}
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="hidden @4xl:table-cell" />
-                            <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                              {num(effectiveVehicleCount(d.detection))}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {d.risk ? (
-                                <>
-                                  <EstimateMark reasons={estimateReasons(d)} />
-                                  {eur(d.risk.exposureEur)}
-                                </>
-                              ) : (
-                                "–"
-                              )}
-                            </TableCell>
-                            {capacityEur > 0 && <TableCell />}
-                            <TableCell className="text-right tabular-nums">
-                              {!d.risk ? (
-                                "–"
-                              ) : hasEalBasis(d) ? (
-                                eur(d.risk.eal)
-                              ) : (
-                                <NoEalBadge />
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {zone ? (
-                                <HailZoneBadge
-                                  zone={zone.zone}
-                                  estimated={zone.source === "estimated"}
-                                />
-                              ) : (
-                                "–"
-                              )}
-                            </TableCell>
-                            <TableCell className="hidden @7xl:table-cell" />
-                            <TableCell />
-                          </TableRow>
-                        );
-                      })}
-                  </Fragment>
-                );
-              })}
-            </TableBody>
-          </Table>
+                                  {d.name}
+                                </Button>
+                                {d.address && (
+                                  <span
+                                    className="line-clamp-2 break-words text-xs"
+                                    title={d.address}
+                                  >
+                                    {d.address}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell className="hidden @4xl:table-cell" />
+                              <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                                {num(effectiveVehicleCount(d.detection))}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {d.risk ? (
+                                  <>
+                                    <EstimateMark
+                                      reasons={estimateReasons(d)}
+                                    />
+                                    {eur(d.risk.exposureEur)}
+                                  </>
+                                ) : (
+                                  "–"
+                                )}
+                              </TableCell>
+                              {capacityEur > 0 && <TableCell />}
+                              <TableCell className="text-right tabular-nums">
+                                {!d.risk ? (
+                                  "–"
+                                ) : hasEalBasis(d) ? (
+                                  eur(d.risk.eal)
+                                ) : (
+                                  <NoEalBadge />
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {zone ? (
+                                  <HailZoneBadge
+                                    zone={zone.zone}
+                                    estimated={zone.source === "estimated"}
+                                  />
+                                ) : (
+                                  "–"
+                                )}
+                              </TableCell>
+                              <TableCell className="hidden @7xl:table-cell" />
+                              <TableCell />
+                            </TableRow>
+                          );
+                        })}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
           {clusters.length > INITIAL_ROWS && (
             <div className="mt-3 flex justify-center">
               <Button

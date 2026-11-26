@@ -5,6 +5,19 @@ import type { AnalyzedDealership } from "@shared/types";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 
+/**
+ * The portfolio the stored view belongs to (undefined until the map first
+ * shows one). The view is stored once for the app, so after a switch it
+ * would show the previous portfolio's area.
+ */
+let viewSessionId: string | null | undefined;
+
+/** The view without any location: Germany as a whole. */
+export const DEFAULT_VIEW: { center: [number, number]; zoom: number } = {
+  center: [51.16, 10.45],
+  zoom: 6,
+};
+
 interface Props {
   dealerships: AnalyzedDealership[];
   /**
@@ -39,11 +52,15 @@ export function ViewPersistence({
   const mapFocusIds = useAppStore((s) => s.mapFocusIds);
   const mapFocusRadiusKm = useAppStore((s) => s.mapFocusRadiusKm);
   const clearMapFocus = useAppStore((s) => s.clearMapFocus);
+  const sessionId = useAppStore((s) => s.sessionId);
   const mountedRef = useRef(false);
+  const hasLocations = dealerships.length > 0;
 
-  // One-time mount effect: restore the view or fit-all.
+  // One-time effect once the first locations are there (the map also shows
+  // an empty portfolio, and a portfolio still loading): restore the view or
+  // fit-all.
   const restoreView = useEffectEvent(() => {
-    if (mountedRef.current) return;
+    if (mountedRef.current || !hasLocations) return;
     mountedRef.current = true;
 
     if (selectedId) {
@@ -55,7 +72,10 @@ export function ViewPersistence({
     }
     // The lastAddedIds / mapFocusIds effects take over.
     if (lastAddedIds.length > 0 || mapFocusIds) return;
-    if (storedView) {
+    const samePortfolio =
+      viewSessionId === undefined || viewSessionId === sessionId;
+    viewSessionId = sessionId;
+    if (storedView && samePortfolio) {
       map.setView(storedView.center, storedView.zoom);
     } else {
       fitAll(map, dealerships);
@@ -63,7 +83,30 @@ export function ViewPersistence({
   });
   useEffect(() => {
     restoreView();
-  }, []);
+  }, [hasLocations]);
+
+  // Another portfolio opened while the map stays: fit its locations once
+  // they are there (a new, unsaved portfolio getting its first id is no
+  // switch).
+  const fitPendingRef = useRef(false);
+  const fitSwitched = useEffectEvent(() => {
+    const previous = viewSessionId;
+    viewSessionId = sessionId;
+    if (previous != null && previous !== sessionId)
+      fitPendingRef.current = true;
+    if (!fitPendingRef.current) return;
+    // An empty portfolio shows Germany, not the previous one's area; the
+    // fit stays pending for locations that are still loading.
+    if (dealerships.length === 0) {
+      map.setView(DEFAULT_VIEW.center, DEFAULT_VIEW.zoom);
+      return;
+    }
+    fitPendingRef.current = false;
+    if (!selectedId) fitAll(map, dealerships);
+  });
+  useEffect(() => {
+    fitSwitched();
+  }, [sessionId, dealerships.length]);
 
   // Fly to the selected location (not again when the list changes).
   const flyToSelected = useEffectEvent(() => {
@@ -172,5 +215,11 @@ export function ViewPersistence({
 function fitAll(map: LeafletMap, dealerships: AnalyzedDealership[]): void {
   const pts = dealerships.map((d) => [d.lat, d.lon] as [number, number]);
   if (pts.length === 1) map.setView(pts[0], 15);
-  else if (pts.length > 1) map.fitBounds(pts, { padding: [50, 50] });
+  // Room for the pin above its point and for the cards along the edges:
+  // a site at the edge was cut in half after a fit.
+  else if (pts.length > 1)
+    map.fitBounds(pts, {
+      paddingTopLeft: [64, 96],
+      paddingBottomRight: [64, 64],
+    });
 }

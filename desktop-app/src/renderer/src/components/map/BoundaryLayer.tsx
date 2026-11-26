@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Polygon, useMap } from "./leaflet-react";
-import type { Layer, LeafletEventHandlerFnMap } from "leaflet";
+import L, { type Layer, type LeafletEventHandlerFnMap } from "leaflet";
 import type {
   AnalyzedDealership,
   BoundaryGeometry,
@@ -59,9 +60,38 @@ export function BoundaryLayer({
   editable: boolean;
 }>): React.JSX.Element {
   const map = useMap();
+  const { t } = useTranslation();
   const updateBoundaryAndRescore = useAppStore(
     (s) => s.updateBoundaryAndRescore,
   );
+
+  // Geoman's corner handles are keyboard-focusable markers (role="button")
+  // without a name: a screen reader announced hundreds of bare "button"s.
+  // Each gets a label; the in-between handles (which add a corner) too.
+  useEffect(() => {
+    if (!editable) return undefined;
+    const label = (layer: Layer): void => {
+      if (!(layer instanceof L.Marker)) return;
+      if (!(layer as { _pmTempLayer?: boolean })._pmTempLayer) return;
+      const element = layer.getElement();
+      if (!element) return;
+      const middle = element.classList.contains("marker-icon-middle");
+      element.setAttribute(
+        "aria-label",
+        t(middle ? "map.page.vertexAddLabel" : "map.page.vertexLabel"),
+      );
+    };
+    // After the current task: Geoman swaps the icon of an in-between
+    // handle right after adding it, which drops a label set now.
+    const onLayerAdd = (event: L.LayerEvent): void =>
+      queueMicrotask(() => label(event.layer));
+    map.on("layeradd", onLayerAdd);
+    // Handles made before this listener (edit mode switched on first).
+    map.eachLayer(label);
+    return () => {
+      map.off("layeradd", onLayerAdd);
+    };
+  }, [editable, map, t]);
 
   // Tie the global Geoman edit mode to the `editable` state.
   useEffect(() => {

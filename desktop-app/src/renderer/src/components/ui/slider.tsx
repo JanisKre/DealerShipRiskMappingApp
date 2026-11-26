@@ -1,44 +1,68 @@
 import * as React from "react";
+import * as SliderPrimitive from "@radix-ui/react-slider";
 import { cn } from "@renderer/lib/utils";
 
 /**
- * Simple slider without an external Radix dependency (@radix-ui/react-slider is not installed).
- * Styled like the other shadcn UI primitives: accent-color picks up the CSS primary.
+ * shadcn/ui Slider (Radix) with a single thumb. The app's call sites work
+ * with one number, so `value`/`onValueChange` take a number instead of
+ * Radix's array. `id` and `aria-label` go to the thumb, the focusable part,
+ * so a `<Label htmlFor>` names it.
  */
 export interface SliderProps extends Omit<
-  React.InputHTMLAttributes<HTMLInputElement>,
-  "type"
+  React.ComponentProps<typeof SliderPrimitive.Root>,
+  "value" | "defaultValue" | "onValueChange" | "onValueCommit"
 > {
-  /** Current value (0..1). The parent component is controlled. */
   value?: number;
   onValueChange?: (value: number) => void;
+  onValueCommit?: (value: number) => void;
 }
 
 export function Slider({
   className,
   value,
   onValueChange,
+  onValueCommit,
   min = 0,
   max = 1,
   step = 0.05,
+  id,
+  "aria-label": ariaLabel,
   ...props
 }: SliderProps): React.JSX.Element {
   return (
-    <input
-      type="range"
+    <SliderPrimitive.Root
+      data-slot="slider"
       className={cn(
-        "h-2 w-full cursor-pointer appearance-none rounded-full bg-secondary",
-        "[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none",
-        "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary",
-        "[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary",
+        "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50",
         className,
       )}
       min={min}
       max={max}
       step={step}
-      value={value}
-      onChange={(e) => onValueChange?.(Number(e.target.value))}
+      value={value == null ? undefined : [value]}
+      onValueChange={(v) => {
+        if (v[0] != null) onValueChange?.(v[0]);
+      }}
+      onValueCommit={(v) => {
+        if (v[0] != null) onValueCommit?.(v[0]);
+      }}
       {...props}
-    />
+    >
+      <SliderPrimitive.Track
+        data-slot="slider-track"
+        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-muted"
+      >
+        <SliderPrimitive.Range
+          data-slot="slider-range"
+          className="absolute h-full bg-primary"
+        />
+      </SliderPrimitive.Track>
+      <SliderPrimitive.Thumb
+        data-slot="slider-thumb"
+        id={id}
+        aria-label={ariaLabel}
+        className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-[color,box-shadow] hover:ring-4 hover:ring-ring/50 focus-visible:ring-4 focus-visible:ring-ring/50 focus-visible:outline-hidden disabled:pointer-events-none"
+      />
+    </SliderPrimitive.Root>
   );
 }

@@ -6,7 +6,7 @@ export type ParameterInputRule = {
 };
 
 export type ParameterInputError =
-  "empty" | "notANumber" | "notInteger" | "outOfRange";
+  "empty" | "notANumber" | "decimalComma" | "notInteger" | "outOfRange";
 
 /** Decimal and grouping separator of a UI language ("de", "en", "fr", "de-DE" …). */
 function separators(locale: string): { decimal: string; group: string } {
@@ -30,6 +30,9 @@ const escapeRegExp = (s: string): string =>
  *   three ("1.500", "25.000,5"), never after a leading 0 ("0.025").
  * - A single separator that isn't valid grouping is read as the decimal mark,
  *   so "0.15" pasted into the German UI still means 0.15.
+ * - Except a comma where the language groups with commas (English): "25,5"
+ *   is either 25.5 or a mistyped 25,500, a factor of 1,000 apart, so it is
+ *   not read at all ({@link isAmbiguousComma}).
  *
  * Returns `NaN` for anything else (letters, "1e3", two decimal marks …).
  */
@@ -53,10 +56,25 @@ export function parseLocaleNumber(raw: string, locale: string): number {
     // Exactly one separator of either kind: it is the decimal mark.
     const marks = text.match(/[.,]/gu) ?? [];
     if (marks.length > 1) return Number.NaN;
+    if (marks[0] === "," && groupMark === ",") return Number.NaN;
     normalized = text.replace(",", ".");
   }
   if (!/^-?(?:\d+\.?\d*|\.\d+)$/u.test(normalized)) return Number.NaN;
   return Number(normalized);
+}
+
+/**
+ * Whether `raw` holds a lone comma that the language reads as a thousands
+ * separator but that is not one ("25,5" in English): rejected with a hint
+ * instead of guessing.
+ */
+export function isAmbiguousComma(raw: string, locale: string): boolean {
+  const text = raw.replace(/\s/gu, "");
+  return (
+    separators(locale).group === "," &&
+    (text.match(/[.,]/gu) ?? []).join("") === "," &&
+    Number.isNaN(parseLocaleNumber(text, locale))
+  );
 }
 
 /**
@@ -84,7 +102,8 @@ export function parameterInputError(
 ): ParameterInputError | null {
   if (raw.trim() === "") return "empty";
   const value = parseLocaleNumber(raw, locale);
-  if (!Number.isFinite(value)) return "notANumber";
+  if (!Number.isFinite(value))
+    return isAmbiguousComma(raw, locale) ? "decimalComma" : "notANumber";
   if (rule.integer && !Number.isInteger(value)) return "notInteger";
   if (value < rule.min || (rule.max != null && value > rule.max))
     return "outOfRange";

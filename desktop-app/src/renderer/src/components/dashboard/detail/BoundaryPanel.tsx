@@ -302,9 +302,9 @@ export function BoundaryPanel({
                   {num(candidate.areaSqm)} m² · {pct(candidate.confidence, 0)}
                 </span>
                 <Button
-                  size="sm"
+                  size="xs"
                   variant="ghost"
-                  className="h-7 shrink-0 text-xs"
+                  className="shrink-0"
                   disabled={busy}
                   onClick={() => setPending(candidate)}
                 >

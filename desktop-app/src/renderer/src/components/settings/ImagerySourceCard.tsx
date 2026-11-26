@@ -1,13 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Loader2,
-  PlugZap,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Loader2, PlugZap, XCircle } from "lucide-react";
 import { STATE_DOP_SERVICES } from "@shared/imagery-sources";
 import type { ImagerySourceTest } from "@shared/ipc-schema";
 import {
@@ -15,21 +8,16 @@ import {
   validateTileTemplate,
 } from "@shared/tile-template";
 import type { CustomImagery, Settings } from "@shared/types";
+import { Disclosure } from "@renderer/components/common/Disclosure";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import { Input } from "@renderer/components/ui/input";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@renderer/components/ui/toggle-group";
+import { num } from "@renderer/lib/format";
+import { errorReason } from "@renderer/lib/notify";
 import { cn } from "@renderer/lib/utils";
 import { useAppStore } from "@renderer/store/appStore";
+import { ChoiceCards } from "./ChoiceCards";
 import { SettingInfo } from "./SettingInfo";
 
 type Mode = NonNullable<Settings["satelliteProvider"]>;
@@ -64,7 +52,6 @@ export function ImagerySourceCard({
   const { t } = useTranslation();
   const mode: Mode = settings.satelliteProvider ?? "auto";
   const connected = isUsableTileTemplate(settings.wmsTileUrl);
-  const [statesOpen, setStatesOpen] = useState(false);
   const stateCount = STATE_SERVICES.length;
 
   const active = t("settings.satelliteSource.sources.status.active");
@@ -73,142 +60,104 @@ export function ImagerySourceCard({
   const fallback = t("settings.satelliteSource.sources.status.fallback");
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">
-          {t("settings.satelliteSource.title")}
-          <SettingInfo
-            topic="imagery"
-            label={t("settings.satelliteSource.title")}
-            doc="imagery"
+    <FoldableCard
+      title={t("settings.satelliteSource.title")}
+      titleExtra={
+        <SettingInfo
+          topic="imagery"
+          label={t("settings.satelliteSource.title")}
+          doc="imagery"
+        />
+      }
+      badge={
+        <Badge variant="secondary">
+          {t(
+            `settings.satelliteSource.${MODES.find(([v]) => v === mode)?.[1] ?? "autoOption"}`,
+          )}
+        </Badge>
+      }
+      summary={t("settings.satelliteSource.summary")}
+      // No long description under the title: the ⓘ holds it, the summary
+      // line stays (FIX_RULES 6, R-SET-05).
+      contentClassName="space-y-6"
+    >
+      <section className="space-y-3">
+        <ChoiceCards
+          label={t("settings.satelliteSource.title")}
+          value={mode}
+          className="sm:grid-cols-3"
+          onChange={(v) => void onUpdate({ satelliteProvider: v })}
+          choices={MODES.map(([value, option, short]) => {
+            // Without a connected source there is nothing to switch to.
+            const unavailable = value === "wms" && !connected && mode !== "wms";
+            return {
+              value,
+              title: t(`settings.satelliteSource.${option}`),
+              description: unavailable
+                ? t("settings.satelliteSource.customNeedsConnect")
+                : t(`settings.satelliteSource.${short}`),
+              disabled: unavailable,
+            };
+          })}
+        />
+        <p className="text-xs text-muted-foreground">
+          {t(`settings.satelliteSource.modeHint.${mode}`, {
+            count: stateCount,
+          })}
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-sm font-medium">
+          {t("settings.satelliteSource.sources.title")}
+        </h3>
+        <ul className="divide-y rounded-md border">
+          <SourceRow
+            name={t("settings.satelliteSource.esriOption")}
+            note={t("settings.satelliteSource.sources.esriNote")}
+            status={mode === "wms" ? fallback : active}
+            ok={mode !== "wms"}
           />
-        </CardTitle>
-        <CardDescription>
-          {t("settings.satelliteSource.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <section className="space-y-3">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={mode}
-            onValueChange={(v) =>
-              v && void onUpdate({ satelliteProvider: v as Mode })
-            }
-            className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3"
-          >
-            {MODES.map(([value, option, short]) => (
-              <ToggleGroupItem
-                key={value}
-                value={value}
-                // Without a connected source there is nothing to switch to.
-                disabled={value === "wms" && !connected && mode !== "wms"}
-                className="h-auto min-h-14 rounded-md px-3 py-2 text-center whitespace-normal leading-tight first:rounded-md last:rounded-md"
-              >
-                <span className="flex flex-col items-center gap-0.5">
-                  <span className="font-medium">
-                    {t(`settings.satelliteSource.${option}`)}
-                  </span>
-                  <span className="text-[11px] font-normal opacity-75">
-                    {t(`settings.satelliteSource.${short}`)}
-                  </span>
-                </span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <p className="text-xs text-muted-foreground">
-            {t(`settings.satelliteSource.modeHint.${mode}`, {
+          <SourceRow
+            name={t("settings.satelliteSource.sources.stateName")}
+            note={t("settings.satelliteSource.sources.stateNote", {
               count: stateCount,
             })}
-          </p>
-        </section>
-
-        <section className="space-y-3">
-          <h3 className="text-sm font-medium">
-            {t("settings.satelliteSource.sources.title")}
-          </h3>
-          <ul className="divide-y rounded-md border">
-            <SourceRow
-              name={t("settings.satelliteSource.esriOption")}
-              note={t("settings.satelliteSource.sources.esriNote")}
-              status={mode === "wms" ? fallback : active}
-              ok={mode !== "wms"}
-            />
-            <SourceRow
-              name={t("settings.satelliteSource.sources.stateName")}
-              note={t("settings.satelliteSource.sources.stateNote", {
+            status={
+              mode === "auto" ? active : mode === "wms" ? fallback : unused
+            }
+            ok={mode === "auto"}
+          >
+            <Disclosure
+              title={t("settings.satelliteSource.sources.stateList", {
                 count: stateCount,
               })}
-              status={
-                mode === "auto" ? active : mode === "wms" ? fallback : unused
-              }
-              ok={mode === "auto"}
-              action={
-                <RowToggle
-                  open={statesOpen}
-                  onToggle={() => setStatesOpen((v) => !v)}
-                  label={t("settings.satelliteSource.sources.stateList", {
-                    count: stateCount,
-                  })}
-                />
-              }
             >
-              {statesOpen && (
-                <ul className="grid gap-x-4 gap-y-1 rounded-md bg-muted/40 p-3 text-xs sm:grid-cols-2">
-                  {STATE_SERVICES.map((service) => (
-                    <li
-                      key={service.state}
-                      className="flex justify-between gap-2"
-                    >
-                      <span>{service.label}</span>
-                      <span className="shrink-0 text-muted-foreground">
-                        {Math.round(service.resolutionM * 100)} cm ·{" "}
-                        {service.license}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SourceRow>
-            <CustomSourceRow
-              settings={settings}
-              mode={mode}
-              connected={connected}
-              onUpdate={onUpdate}
-            />
-          </ul>
-        </section>
-      </CardContent>
-    </Card>
-  );
-}
-
-function RowToggle({
-  open,
-  onToggle,
-  label,
-}: Readonly<{
-  open: boolean;
-  onToggle: () => void;
-  label: string;
-}>): React.JSX.Element {
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      className="h-7 gap-1 px-2 text-xs"
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      {open ? (
-        <ChevronDown className="size-3.5" />
-      ) : (
-        <ChevronRight className="size-3.5" />
-      )}
-      {label}
-    </Button>
+              <ul className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+                {STATE_SERVICES.map((service) => (
+                  <li
+                    key={service.state}
+                    className="flex justify-between gap-2"
+                  >
+                    <span>{service.label}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {Math.round(service.resolutionM * 100)} cm ·{" "}
+                      {service.license}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+          </SourceRow>
+          <CustomSourceRow
+            settings={settings}
+            mode={mode}
+            connected={connected}
+            onUpdate={onUpdate}
+          />
+        </ul>
+      </section>
+    </FoldableCard>
   );
 }
 
@@ -235,14 +184,14 @@ function SourceRow({
           <p className="text-xs text-muted-foreground">{note}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={cn(
-              "text-xs",
-              ok ? "text-success" : "text-muted-foreground",
-            )}
+          {/* Status, not a control: filled, unlike the outline button next
+              to it (R-SET-04). */}
+          <Badge
+            variant="secondary"
+            className={ok ? undefined : "text-muted-foreground"}
           >
             {status}
-          </span>
+          </Badge>
           {action}
         </div>
       </div>
@@ -278,15 +227,21 @@ function CustomSourceRow({
       status={status}
       ok={connected}
       action={
-        <RowToggle
-          open={open}
-          onToggle={() => setOpen((v) => !v)}
-          label={t(
-            connected
-              ? "settings.natCat.connector.edit"
-              : "settings.natCat.connector.connect",
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {t(
+            open
+              ? "common.close"
+              : connected
+                ? "settings.natCat.connector.edit"
+                : "settings.natCat.connector.connect",
           )}
-        />
+        </Button>
       }
     >
       {connected && mode !== "wms" && (
@@ -330,11 +285,10 @@ function CustomSourceForm({
   onSave: (template: string, stated: CustomImagery) => Promise<void>;
   onDisconnect: () => Promise<void>;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useId();
   // Decimal comma or point as the language writes it; both are read.
-  const shown = (n: number): string =>
-    n.toLocaleString(i18n.language, { maximumFractionDigits: 3 });
+  const shown = (n: number): string => num(n, 3);
   const [draftTemplate, setDraftTemplate] = useState(template);
   const [name, setName] = useState(stated?.name ?? "");
   const [attribution, setAttribution] = useState(stated?.attribution ?? "");
@@ -386,7 +340,7 @@ function CustomSourceForm({
       setTest({
         ok: false,
         code: "unreachable",
-        detail: err instanceof Error ? err.message.slice(0, 300) : undefined,
+        detail: errorReason(err).slice(0, 300) || undefined,
         lat: 0,
         lon: 0,
         zoom: 0,
@@ -429,7 +383,7 @@ function CustomSourceForm({
           onChange={(e) => setDraftTemplate(e.target.value)}
         />
         {check?.ok === false && (
-          <p className="text-xs text-destructive">
+          <p className="text-sm text-destructive">
             {t(`settings.satelliteSource.tileTemplateErrors.${check.problem}`)}
           </p>
         )}
@@ -466,7 +420,7 @@ function CustomSourceForm({
             onChange={(e) => setResolution(e.target.value)}
           />
           {resolutionInvalid && (
-            <p className="text-xs text-destructive">
+            <p className="text-sm text-destructive">
               {t("settings.satelliteSource.form.resolutionError")}
             </p>
           )}

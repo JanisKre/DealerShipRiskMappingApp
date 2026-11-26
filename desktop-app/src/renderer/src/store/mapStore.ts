@@ -146,6 +146,8 @@ interface MapState {
   saveView: (center: [number, number], zoom: number) => void;
   toggleLocationsPanel: () => void;
   toggleChatPanel: () => void;
+  /** Opens or closes the AI assistant (the one shared state, see AppShell). */
+  setChatPanelOpen: (open: boolean) => void;
   openDetailDialog: (id: string) => void;
   closeDetailDialog: () => void;
 }
@@ -281,6 +283,7 @@ export const useMapStore = create<MapState>()(
       toggleLocationsPanel: () =>
         set((s) => ({ locationsPanelOpen: !s.locationsPanelOpen })),
       toggleChatPanel: () => set((s) => ({ chatPanelOpen: !s.chatPanelOpen })),
+      setChatPanelOpen: (chatPanelOpen) => set({ chatPanelOpen }),
       locationsOrder: [],
       setLocationsOrder: (locationsOrder) => set({ locationsOrder }),
       openDetailDialog: (id) => set({ detailDialogId: id }),

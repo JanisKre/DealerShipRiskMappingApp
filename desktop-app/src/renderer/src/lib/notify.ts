@@ -1,5 +1,6 @@
 import { toast, type ExternalToast } from "sonner";
 import i18n from "@renderer/i18n";
+import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
 
 /**
  * The one way the app answers an action with a transient message.
@@ -61,9 +62,14 @@ export function errorReason(error: unknown): string {
       : typeof error === "string"
         ? error
         : "";
-  return message
+  const reason = message
     .replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, "")
     .trim();
+  // Internal codes ("LLM_NOT_CONFIGURED: no API key …") are for the logs;
+  // the user reads what to do.
+  if (reason.startsWith(LLM_NOT_CONFIGURED))
+    return i18n.t("common.aiNotConfigured");
+  return reason;
 }
 
 /** sonner's options for a toast of `kind`; exported for the tests. */

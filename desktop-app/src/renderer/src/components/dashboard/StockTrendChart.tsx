@@ -14,9 +14,13 @@ import {
   hasThresholdSweep,
   type StockStatistic,
 } from "@shared/vehicle-timeline";
-import { ChartContainer } from "@renderer/components/ui/chart";
-import { num } from "@renderer/lib/format";
-import { formatImageryDate } from "@renderer/lib/imageryFormat";
+import {
+  CHART_GRID_OPACITY,
+  CHART_TICK,
+  ChartContainer,
+  ChartTooltipBox,
+} from "@renderer/components/ui/chart";
+import { isoDate, num } from "@renderer/lib/format";
 import { Choice, formatThreshold, ThresholdSlider } from "./StockControls";
 
 /** Calendar years per bucket; 0 draws every image on its own. */
@@ -159,7 +163,7 @@ export function StockTrendChart({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-muted-foreground" />
           {t("dashboard.detailDialog.imageryHistory.trend.legendImage")}
@@ -170,7 +174,7 @@ export function StockTrendChart({
         </span>
         {notComparable.size > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-amber-600" />
+            <span className="size-2 rounded-full bg-warning" />
             {t("dashboard.detailDialog.imageryHistory.trend.legendCaveat")}
           </span>
         )}
@@ -187,7 +191,7 @@ export function StockTrendChart({
           data={rows}
           margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
         >
-          <CartesianGrid vertical={false} strokeOpacity={0.15} />
+          <CartesianGrid vertical={false} strokeOpacity={CHART_GRID_OPACITY} />
           <XAxis
             dataKey="at"
             type="number"
@@ -199,7 +203,7 @@ export function StockTrendChart({
             }
             tickLine={false}
             axisLine={false}
-            fontSize={11}
+            tick={CHART_TICK}
           />
           <YAxis
             width={36}
@@ -207,7 +211,7 @@ export function StockTrendChart({
             allowDecimals={false}
             tickLine={false}
             axisLine={false}
-            fontSize={11}
+            tick={CHART_TICK}
           />
           <Tooltip
             cursor={{ strokeOpacity: 0.2 }}
@@ -215,12 +219,17 @@ export function StockTrendChart({
               const row = payload?.[0]?.payload as TrendRow | undefined;
               if (!active || !row) return null;
               return (
-                <div className="rounded-lg border bg-background px-3 py-2 text-xs shadow-md">
+                <ChartTooltipBox
+                  title={
+                    row.capturedAt != null
+                      ? isoDate(row.capturedAt)
+                      : row.fromYear === row.toYear
+                        ? row.fromYear
+                        : `${row.fromYear}–${row.toYear}`
+                  }
+                >
                   {row.capturedAt != null ? (
                     <>
-                      <div className="mb-1 font-medium">
-                        {formatImageryDate(row.capturedAt, i18n.language)}
-                      </div>
                       <div>
                         {t(
                           "dashboard.detailDialog.imageryHistory.trend.tooltipImage",
@@ -228,7 +237,7 @@ export function StockTrendChart({
                         )}
                       </div>
                       {row.notComparable && (
-                        <div className="text-amber-600">
+                        <div className="text-warning-foreground">
                           {t(
                             "dashboard.detailDialog.imageryHistory.trend.legendCaveat",
                           )}
@@ -237,11 +246,6 @@ export function StockTrendChart({
                     </>
                   ) : (
                     <>
-                      <div className="mb-1 font-medium">
-                        {row.fromYear === row.toYear
-                          ? row.fromYear
-                          : `${row.fromYear}–${row.toYear}`}
-                      </div>
                       <div>
                         {statisticLabel(statistic)}: {num(row.value, 1)}
                       </div>
@@ -257,7 +261,7 @@ export function StockTrendChart({
                       </div>
                     </>
                   )}
-                </div>
+                </ChartTooltipBox>
               );
             }}
           />
@@ -292,7 +296,7 @@ export function StockTrendChart({
                   r={4}
                   className={
                     payload.notComparable
-                      ? "fill-amber-600 stroke-background"
+                      ? "fill-warning stroke-background"
                       : "fill-muted-foreground stroke-background"
                   }
                   strokeWidth={1.5}
@@ -304,7 +308,7 @@ export function StockTrendChart({
       </ChartContainer>
 
       {offStandard && (
-        <p className="text-[11px] leading-snug text-muted-foreground">
+        <p className="text-xs leading-snug text-muted-foreground">
           {t("dashboard.detailDialog.imageryHistory.trend.viewOnly", {
             value: threshold(view.threshold),
             standard: threshold(stored.threshold),
@@ -312,7 +316,7 @@ export function StockTrendChart({
         </p>
       )}
       {!sweepable && (
-        <p className="text-[11px] leading-snug text-muted-foreground">
+        <p className="text-xs leading-snug text-muted-foreground">
           {t("dashboard.detailDialog.imageryHistory.trend.needsRecount")}
         </p>
       )}

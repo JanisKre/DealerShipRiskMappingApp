@@ -10,8 +10,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
-import { eur, pct } from "@renderer/lib/format";
+import { eur } from "@renderer/lib/format";
+import { Button } from "@renderer/components/ui/button";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import { Progress } from "@renderer/components/ui/progress";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { EstimateMark } from "./EstimateMark";
 import { ealCoverage, estimateReasons, hasEalBasis } from "./estimates";
 import { HailZoneBadge } from "./HailZoneBadge";
@@ -34,7 +42,6 @@ export function TopLocationsChart({
   onShowOnMap: (d: AnalyzedDealership) => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const totalEal = dealerships.reduce((a, d) => a + (d.risk?.eal ?? 0), 0);
   const top = useMemo(
     () =>
       dealerships
@@ -63,12 +70,15 @@ export function TopLocationsChart({
       </CardHeader>
       <CardContent>
         {top.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {ealCoverage(dealerships).withBasis === 0 &&
-            dealerships.some((d) => d.risk)
-              ? t("dashboard.topLocations.emptyNoCount")
-              : t("dashboard.topLocations.empty")}
-          </p>
+          <EmptyState
+            className="p-6"
+            title={
+              ealCoverage(dealerships).withBasis === 0 &&
+              dealerships.some((d) => d.risk)
+                ? t("dashboard.topLocations.emptyNoCount")
+                : t("dashboard.topLocations.empty")
+            }
+          />
         ) : (
           <ol className="space-y-1">
             {top.map((d, index) => {
@@ -76,53 +86,53 @@ export function TopLocationsChart({
               const zone = dealershipHailZone(d);
               return (
                 <li key={d.id} className="group flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(d)}
-                    className="grid min-w-0 flex-1 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    title={
-                      totalEal > 0
-                        ? `${d.name} · ${t("dashboard.topLocations.share", {
-                            share: pct(eal / totalEal),
-                          })}`
-                        : d.name
-                    }
-                  >
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {index + 1}
-                    </span>
-                    {/* Wraps to two lines instead of truncating: Electron shows no
-                        native `title` tooltip, so a cut-off name stays hidden. */}
-                    <span className="line-clamp-2 break-words">{d.name}</span>
-                    <span className="text-right font-medium tabular-nums">
-                      <EstimateMark reasons={estimateReasons(d)} />
-                      {eur(eal)}
-                    </span>
-                    {/* Second line: bar plus the zone badge in a fixed
-                        right-hand column, so badges line up across rows. */}
-                    <span />
-                    <span className="h-1.5 rounded-full bg-muted">
-                      <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${max > 0 ? (eal / max) * 100 : 0}%` }}
-                      />
-                    </span>
-                    <span className="mt-1 flex justify-end">
-                      {zone && (
-                        <HailZoneBadge
-                          zone={zone.zone}
-                          estimated={zone.source === "estimated"}
+                  {/* One line per location (rank, name, amount, zone) with the
+                      bar under it. The name truncates; the tooltip holds the
+                      full name, since Electron shows no native `title`. */}
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        onClick={() => onSelect(d)}
+                        className="grid h-auto min-w-0 flex-1 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center justify-normal gap-x-2 gap-y-1 px-2 py-1.5 text-left font-normal"
+                      >
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {index + 1}
+                        </span>
+                        <span className="truncate">{d.name}</span>
+                        <span className="text-right font-medium whitespace-nowrap tabular-nums">
+                          <EstimateMark reasons={estimateReasons(d)} />
+                          {eur(eal)}
+                        </span>
+                        {/* Second line: the bar, with the zone badge under
+                            the amount, so the name keeps the first line. */}
+                        <span />
+                        <Progress
+                          aria-hidden
+                          value={max > 0 ? (eal / max) * 100 : 0}
+                          className="h-1.5 bg-muted"
                         />
-                      )}
-                    </span>
-                  </button>
+                        <span className="flex justify-end">
+                          {zone && (
+                            <HailZoneBadge
+                              zone={zone.zone}
+                              estimated={zone.source === "estimated"}
+                            />
+                          )}
+                        </span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" align="start">
+                      {d.name}
+                    </TooltipContent>
+                  </Tooltip>
                   <HintButton
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     onClick={() => onShowOnMap(d)}
                     aria-label={`${t("ui.showOnMap")}: ${d.name}`}
                     side="left"
-                    className="size-8 text-muted-foreground hover:text-primary"
+                    className="text-muted-foreground hover:text-primary"
                   >
                     <MapPin className="size-4" />
                   </HintButton>

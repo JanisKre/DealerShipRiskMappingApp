@@ -31,6 +31,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
+import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   Tooltip,
@@ -94,6 +95,9 @@ const NUMERIC_COLUMNS = new Set(["vehicles", "exposure", "eal"]);
  * name, zone and hail EAL always stay in view: vehicles go first, then
  * exposure.
  */
+/** The order the table opens in, and returns to after the third click. */
+const DEFAULT_SORTING: SortingState = [{ id: "eal", desc: true }];
+
 const NARROW_HIDDEN: Record<string, string> = {
   vehicles: "hidden @5xl:table-cell",
   exposure: "hidden @4xl:table-cell",
@@ -121,9 +125,16 @@ export function DealershipTable({
   highlightIds?: string[] | null;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "eal", desc: true },
-  ]);
+  const [sorting, setSortingState] = useState<SortingState>(DEFAULT_SORTING);
+  // A column's third click clears its sort; the table then goes back to
+  // its default order (hail EAL, highest first), not to the import order.
+  const setSorting = (
+    updater: SortingState | ((old: SortingState) => SortingState),
+  ): void =>
+    setSortingState((old) => {
+      const next = typeof updater === "function" ? updater(old) : updater;
+      return next.length > 0 ? next : DEFAULT_SORTING;
+    });
   const [filter, setFilter] = useState("");
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
   const parameters = useAppStore((s) => s.parameters);
@@ -161,9 +172,9 @@ export function DealershipTable({
                   </TooltipContent>
                 </Tooltip>
               )}
-              <button
-                type="button"
-                className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              <Button
+                variant="link"
+                className="h-auto p-0 text-left whitespace-normal text-foreground"
                 aria-label={t("dashboard.table.openDetails", {
                   name: info.getValue(),
                 })}
@@ -173,7 +184,7 @@ export function DealershipTable({
                 }}
               >
                 {info.getValue()}
-              </button>
+              </Button>
             </span>
           ),
         }),
@@ -233,8 +244,8 @@ export function DealershipTable({
             onShowOnMap ? (
               <HintButton
                 variant="ghost"
-                size="icon"
-                className="size-7 text-muted-foreground hover:text-primary"
+                size="icon-xs"
+                className="text-muted-foreground hover:text-primary"
                 aria-label={t("ui.showOnMap")}
                 side="left"
                 onClick={(e) => {
@@ -328,11 +339,14 @@ export function DealershipTable({
                         }
                       >
                         {header.isPlaceholder || !canSort ? null : (
-                          <button
-                            type="button"
-                            className={`inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
-                              numeric ? "flex-row-reverse" : ""
-                            } ${sorted ? "text-foreground" : ""}`}
+                          // The shadcn data-table header: a ghost button
+                          // flush with the column's text edge.
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className={`gap-1 font-medium ${
+                              numeric ? "-mr-2 flex-row-reverse" : "-ml-2"
+                            } ${sorted ? "text-foreground" : "text-muted-foreground"}`}
                             onClick={header.column.getToggleSortingHandler()}
                           >
                             {flexRender(
@@ -343,7 +357,7 @@ export function DealershipTable({
                               aria-hidden
                               className={`size-3 ${sorted ? "" : "opacity-50"}`}
                             />
-                          </button>
+                          </Button>
                         )}
                       </TableHead>
                     );
@@ -427,8 +441,7 @@ export function DealershipTable({
               </Select>
               <HintButton
                 variant="outline"
-                size="icon"
-                className="size-8"
+                size="icon-sm"
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
                 aria-label={t("dashboard.table.previousPage")}
@@ -443,8 +456,7 @@ export function DealershipTable({
               </span>
               <HintButton
                 variant="outline"
-                size="icon"
-                className="size-8"
+                size="icon-sm"
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
                 aria-label={t("dashboard.table.nextPage")}

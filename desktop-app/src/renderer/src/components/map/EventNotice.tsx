@@ -7,6 +7,11 @@ import { noticeFacts, noticeSites } from "@shared/event-notice";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { Button } from "@renderer/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -44,19 +49,23 @@ export function EventNotice({
   // drag handle.
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 shrink-0 px-1.5"
-          aria-label={t("eventNotice.title")}
-          title={t("eventNotice.title")}
-        >
-          <Mail className="size-3" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 space-y-2 text-xs">
-        <p className="font-medium">{t("eventNotice.title")}</p>
+      {/* HintButton's look; its tooltip wraps the popover trigger here. */}
+      <Tooltip delayDuration={150}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={t("eventNotice.title")}
+            >
+              <Mail />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t("eventNotice.title")}</TooltipContent>
+      </Tooltip>
+      <PopoverContent className="w-80 space-y-2 text-sm">
+        <p className="font-semibold">{t("eventNotice.title")}</p>
         <p className="text-muted-foreground">{t("eventNotice.description")}</p>
         <Button
           variant="outline"

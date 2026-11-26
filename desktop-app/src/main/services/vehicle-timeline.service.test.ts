@@ -251,7 +251,9 @@ describe("countVehiclesOverTime", () => {
 
   it("refuses without a detection model or a sharp archived image", async () => {
     mocks.isModelAvailable.mockReturnValue(false);
-    await expect(countVehiclesOverTime(51, 13.7)).rejects.toThrow(/model/);
+    await expect(countVehiclesOverTime(51, 13.7)).rejects.toThrow(
+      /^VEHICLE_TIMELINE_NEEDS_MODEL: .*model/,
+    );
     expect(mocks.waybackSiteHistory).not.toHaveBeenCalled();
 
     mocks.isModelAvailable.mockReturnValue(true);
@@ -261,7 +263,7 @@ describe("countVehiclesOverTime", () => {
       candidates: [candidate(63124, "2024-06-01", 0.31)],
     });
     await expect(countVehiclesOverTime(51, 13.7)).rejects.toThrow(
-      /sharp enough/,
+      /^VEHICLE_TIMELINE_NO_SHARP_IMAGE: .*sharp enough/,
     );
   });
 

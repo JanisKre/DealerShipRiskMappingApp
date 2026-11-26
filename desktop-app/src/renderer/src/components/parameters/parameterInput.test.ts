@@ -8,6 +8,7 @@ import {
   zonesWithFallingFrequency,
   zonesWithImplausibleFrequency,
 } from "./parameterInput";
+import { GROUPS, readableValue } from "./parameterFields";
 
 describe("parseLocaleNumber", () => {
   it("reads German thousands separators and the decimal comma", () => {
@@ -30,6 +31,18 @@ describe("parseLocaleNumber", () => {
     expect(parseLocaleNumber("25,000.5", "en")).toBe(25_000.5);
     expect(parseLocaleNumber("0.15", "en")).toBe(0.15);
     expect(parseLocaleNumber("1.500", "en")).toBe(1.5);
+  });
+
+  it("does not guess a lone English comma that isn't grouping", () => {
+    // 25.5 or a mistyped 25,500: a factor of 1,000 apart.
+    expect(parseLocaleNumber("25,5", "en")).toBeNaN();
+    expect(parseLocaleNumber("0,15", "en")).toBeNaN();
+    expect(parseLocaleNumber("25,500", "en")).toBe(25_500);
+    expect(parameterInputError("25,5", { min: 0 }, "en")).toBe("decimalComma");
+    expect(parameterInputError("abc", { min: 0 }, "en")).toBe("notANumber");
+    // German and French still read the comma as the decimal mark.
+    expect(parseLocaleNumber("25,5", "de")).toBe(25.5);
+    expect(parseLocaleNumber("25,5", "fr")).toBe(25.5);
   });
 
   it("reads French space grouping", () => {
@@ -125,5 +138,18 @@ describe("percent display", () => {
   it("stores a typed percentage as a share", () => {
     expect(fromPercentDisplay(7)).toBe(0.07);
     expect(fromPercentDisplay(toPercentDisplay(0.35))).toBe(0.35);
+  });
+});
+
+describe("readableValue", () => {
+  const vehicleValue = GROUPS.flatMap((g) => g.fields).find(
+    (f) => f.key === "vehicleValueCarEur",
+  )!;
+  it("keeps the cents of a non-integer amount (R-PAR-02)", () => {
+    expect(readableValue(vehicleValue, 25.5)).toMatch(/25[.,]50/u);
+    expect(readableValue(vehicleValue, 25.5)).not.toMatch(/26/u);
+  });
+  it("shows a whole amount without cents", () => {
+    expect(readableValue(vehicleValue, 30_000)).not.toMatch(/[.,]00(?!\d)/u);
   });
 });

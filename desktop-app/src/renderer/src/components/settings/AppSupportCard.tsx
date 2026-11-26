@@ -10,17 +10,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
+import { formatDateTime } from "@renderer/lib/format";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import type { UpdateStatus } from "@shared/ipc-schema";
 import type { Settings } from "@shared/types";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -32,6 +27,7 @@ import {
 } from "@renderer/components/ui/dialog";
 import { Progress } from "@renderer/components/ui/progress";
 import { Switch } from "@renderer/components/ui/switch";
+import { SettingRow } from "./SettingRow";
 
 /** Live update status: initial value from main, then pushed changes. */
 export function useUpdateStatus(): UpdateStatus | null {
@@ -64,7 +60,7 @@ export function AppSupportCard({
   settings: Settings;
   onUpdateSettings: (partial: Partial<Settings>) => Promise<void>;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const status = useUpdateStatus();
   const [exporting, setExporting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -114,9 +110,7 @@ export function AppSupportCard({
         return t("settings.support.update.checking");
       case "up-to-date":
         return t("settings.support.update.upToDate", {
-          date: status.checkedAt
-            ? new Date(status.checkedAt).toLocaleString(i18n.language)
-            : "",
+          date: status.checkedAt ? formatDateTime(status.checkedAt) : "",
         });
       case "available":
         return status.canAutoInstall
@@ -144,146 +138,127 @@ export function AppSupportCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">
-            {t("settings.support.title")}
-          </CardTitle>
-          {/* Build version, as in the sidebar: app.getVersion() reads the
-              Electron version when started unpackaged from out/. */}
-          <Badge variant="outline">
-            {t("settings.support.version", { version: __APP_VERSION__ })}
-          </Badge>
-        </div>
-        <CardDescription>{t("settings.support.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="divide-y text-sm">
-        <div className="space-y-3 pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-medium" id="auto-update-label">
-                {t("settings.support.update.autoCheck")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.support.update.autoCheckHint")}
-              </p>
-            </div>
-            <Switch
-              aria-labelledby="auto-update-label"
-              checked={settings.autoUpdateCheck !== false}
-              disabled={!supported}
-              onCheckedChange={(checked) =>
-                void onUpdateSettings({ autoUpdateCheck: checked })
-              }
-            />
-          </div>
-
-          <p
-            role="status"
-            className={
-              status?.state === "error"
-                ? "text-xs text-destructive"
-                : status?.state === "available" || status?.state === "ready"
-                  ? "text-xs font-medium"
-                  : "text-xs text-muted-foreground"
+    <FoldableCard
+      title={t("settings.support.title")}
+      badge={
+        // Build version, as in the sidebar: app.getVersion() reads the
+        // Electron version when started unpackaged from out/.
+        <Badge variant="secondary">
+          {t("settings.support.version", { version: __APP_VERSION__ })}
+        </Badge>
+      }
+      summary={t("settings.support.summary")}
+      description={t("settings.support.description")}
+      contentClassName="divide-y text-sm"
+    >
+      <div className="space-y-3 pb-4">
+        <SettingRow
+          label={t("settings.support.update.autoCheck")}
+          hint={t("settings.support.update.autoCheckHint")}
+          labelId="auto-update-label"
+        >
+          <Switch
+            aria-labelledby="auto-update-label"
+            checked={settings.autoUpdateCheck !== false}
+            disabled={!supported}
+            onCheckedChange={(checked) =>
+              void onUpdateSettings({ autoUpdateCheck: checked })
             }
-          >
-            {statusText()}
-          </p>
-          {status?.state === "downloading" && (
-            <Progress
-              value={Math.round((status.progress ?? 0) * 100)}
-              aria-label={t("settings.support.update.progressLabel")}
-            />
-          )}
+          />
+        </SettingRow>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!supported || busy || status?.state === "ready"}
-              onClick={() => void run(() => window.api.checkForUpdates())}
-            >
-              {status?.state === "checking" ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <RefreshCw className="size-3" />
-              )}
-              {t("settings.support.update.checkNow")}
-            </Button>
-            {status?.state === "available" && status.canAutoInstall && (
-              <Button
-                size="sm"
-                onClick={() => void run(() => window.api.downloadUpdate())}
-              >
-                <Download className="size-3" />
-                {t("settings.support.update.download")}
-              </Button>
-            )}
-            {status?.state === "available" &&
-              !status.canAutoInstall &&
-              status.releaseUrl && (
-                <Button size="sm" asChild>
-                  <a href={status.releaseUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink className="size-3" />
-                    {t("settings.support.update.openRelease")}
-                  </a>
-                </Button>
-              )}
-            {status?.state === "ready" && (
-              <Button
-                size="sm"
-                onClick={() => void run(() => window.api.installUpdate())}
-              >
-                <RotateCcw className="size-3" />
-                {t("settings.support.update.restart")}
-              </Button>
-            )}
-          </div>
-        </div>
+        <p
+          role="status"
+          className={
+            status?.state === "error"
+              ? "text-sm text-destructive"
+              : status?.state === "available" || status?.state === "ready"
+                ? "text-xs font-medium"
+                : "text-xs text-muted-foreground"
+          }
+        >
+          {statusText()}
+        </p>
+        {status?.state === "downloading" && (
+          <Progress
+            value={Math.round((status.progress ?? 0) * 100)}
+            aria-label={t("settings.support.update.progressLabel")}
+          />
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <div className="min-w-0">
-            <p className="font-medium">
-              {t("settings.support.diagnostics.title")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("settings.support.diagnostics.hint")}
-            </p>
-          </div>
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"
-            disabled={exporting}
-            onClick={() => void exportDiagnostics()}
+            disabled={!supported || busy || status?.state === "ready"}
+            onClick={() => void run(() => window.api.checkForUpdates())}
           >
-            {exporting ? (
-              <Loader2 className="size-3 animate-spin" />
+            {status?.state === "checking" ? (
+              <Loader2 className="animate-spin" />
             ) : (
-              <FileDown className="size-3" />
+              <RefreshCw />
             )}
-            {t("settings.support.diagnostics.export")}
+            {t("settings.support.update.checkNow")}
           </Button>
+          {status?.state === "available" && status.canAutoInstall && (
+            <Button
+              size="sm"
+              onClick={() => void run(() => window.api.downloadUpdate())}
+            >
+              <Download />
+              {t("settings.support.update.download")}
+            </Button>
+          )}
+          {status?.state === "available" &&
+            !status.canAutoInstall &&
+            status.releaseUrl && (
+              <Button size="sm" asChild>
+                <a href={status.releaseUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink />
+                  {t("settings.support.update.openRelease")}
+                </a>
+              </Button>
+            )}
+          {status?.state === "ready" && (
+            <Button
+              size="sm"
+              onClick={() => void run(() => window.api.installUpdate())}
+            >
+              <RotateCcw />
+              {t("settings.support.update.restart")}
+            </Button>
+          )}
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-          <div className="min-w-0">
-            <p className="font-medium">{t("settings.support.reset.title")}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("settings.support.reset.hint")}
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={() => setConfirmReset(true)}
-          >
-            <Trash2 className="size-3" />
-            {t("settings.support.reset.button")}
-          </Button>
-        </div>
-      </CardContent>
+      <SettingRow
+        label={t("settings.support.diagnostics.title")}
+        hint={t("settings.support.diagnostics.hint")}
+      >
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={exporting}
+          onClick={() => void exportDiagnostics()}
+        >
+          {exporting ? <Loader2 className="animate-spin" /> : <FileDown />}
+          {t("settings.support.diagnostics.export")}
+        </Button>
+      </SettingRow>
+
+      <SettingRow
+        label={t("settings.support.reset.title")}
+        hint={t("settings.support.reset.hint")}
+      >
+        <Button
+          size="sm"
+          variant="destructive"
+          onClick={() => setConfirmReset(true)}
+        >
+          <Trash2 />
+          {t("settings.support.reset.button")}
+        </Button>
+      </SettingRow>
 
       <Dialog
         open={confirmReset}
@@ -309,16 +284,12 @@ export function AppSupportCard({
               disabled={resetting}
               onClick={() => void resetAllData()}
             >
-              {resetting ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <Trash2 className="size-3" />
-              )}
+              {resetting ? <Loader2 className="animate-spin" /> : <Trash2 />}
               {t("settings.support.reset.confirmButton")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </FoldableCard>
   );
 }

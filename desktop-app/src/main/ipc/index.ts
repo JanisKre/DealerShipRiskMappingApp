@@ -137,6 +137,7 @@ import {
 import { scoreRisk } from "../services/risk.service";
 import {
   getSettings,
+  deleteLlmApiKey,
   deleteNatCatApiKey,
   setDecisionApiKey,
   setLlmApiKey,
@@ -398,6 +399,10 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   });
   handle(IPC.setLlmApiKey, ({ provider, apiKey }) => {
     setLlmApiKey(provider, apiKey);
+    return { ok: true };
+  });
+  handle(IPC.deleteLlmApiKey, ({ provider }) => {
+    deleteLlmApiKey(provider);
     return { ok: true };
   });
   handle(IPC.setNatCatApiKey, ({ provider, apiKey }) => {

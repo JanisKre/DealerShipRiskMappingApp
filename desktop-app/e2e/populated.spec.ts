@@ -71,9 +71,11 @@ test("the dashboard totals match the stored portfolio", async () => {
     eur(byEal[0].risk.eal),
   );
 
-  // The zone chart is drawn (one bar group per zone on the axis).
+  // The zone chart is drawn: the axis "Hagelzone" with ticks 1 to 6.
   const zones = page.getByRole("region", { name: "Hagelzonen-Verteilung" });
-  await expect(zones.getByRole("application")).toContainText("Zone 6");
+  await expect(zones.getByRole("application")).toContainText(
+    /123456\s*Hagelzone/,
+  );
 });
 
 test("dashboard tiles can be reordered without dragging", async () => {
@@ -84,6 +86,7 @@ test("dashboard tiles can be reordered without dragging", async () => {
       .evaluateAll((tiles) =>
         tiles.map((tile) => tile.getAttribute("aria-label") ?? ""),
       );
+  await expect(page.locator("section[draggable]").first()).toBeVisible();
   const before = await order();
   expect(before.slice(0, 2)).toEqual([
     "Portfolio-KPIs",
@@ -181,9 +184,12 @@ test("the detail dialog opens, pages and closes with the keyboard", async () => 
 
 test("the map list shows every location and opens its details", async () => {
   await page.getByRole("link", { name: "Karte" }).first().click();
+  // The list's header names it with its count ("Standorte 12").
   await expect(
-    page.getByRole("button", { name: /Standorte-Liste/ }),
-  ).toContainText(new RegExp(`Standorte\\s*\\(${SITES.length}\\)`));
+    page.getByRole("button", {
+      name: new RegExp(`^Standorte\\s*${SITES.length}$`),
+    }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: `Details zu ${byEal[2].name}`, exact: true })
     .click();

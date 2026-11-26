@@ -14,7 +14,19 @@ import {
 } from "@shared/capacity";
 import { useAppStore } from "@renderer/store/appStore";
 import { eur, num, pct } from "@renderer/lib/format";
-import { AlertTriangle, Info, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Info,
+  ShieldAlert,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  type NoticeTone,
+} from "@renderer/components/ui/alert";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { RiskParameters } from "@shared/types";
@@ -27,15 +39,14 @@ interface UwMessage {
   detail: string;
 }
 
-const SEVERITY_STYLE: Record<
-  Severity,
-  { border: string; icon: React.ComponentType<{ className?: string }> }
-> = {
-  info: { border: "border-l-sky-500", icon: Info },
-  ok: { border: "border-l-success", icon: ShieldCheck },
-  warning: { border: "border-l-warning", icon: AlertTriangle },
-  danger: { border: "border-l-destructive", icon: ShieldAlert },
-};
+/** Notice tone and icon per severity: the app's one notice (`Alert`). */
+const SEVERITY_STYLE: Record<Severity, { tone: NoticeTone; icon: LucideIcon }> =
+  {
+    info: { tone: "info", icon: Info },
+    ok: { tone: "success", icon: ShieldCheck },
+    warning: { tone: "warning", icon: AlertTriangle },
+    danger: { tone: "destructive", icon: ShieldAlert },
+  };
 
 /** Human-readable pricing label from the accumulation math's pricing hint. */
 function pricingLabel(t: TFunction, hint: "low" | "normal" | "high"): string {
@@ -311,18 +322,11 @@ export function UnderwritingMessages({
       </h4>
       {messages.map((m, i) => {
         const style = SEVERITY_STYLE[m.severity];
-        const Icon = style.icon;
         return (
-          <div
-            key={i}
-            className={`flex gap-2 rounded-lg border border-l-4 ${style.border} bg-muted/40 p-2.5 text-sm`}
-          >
-            <Icon className="mt-0.5 size-4 shrink-0" />
-            <div>
-              <div className="font-medium">{m.title}</div>
-              <div className="text-muted-foreground">{m.detail}</div>
-            </div>
-          </div>
+          <Alert key={i} variant={style.tone} icon={style.icon}>
+            <AlertTitle>{m.title}</AlertTitle>
+            <AlertDescription>{m.detail}</AlertDescription>
+          </Alert>
         );
       })}
     </div>

@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
 import type { HailstormScenario } from "@shared/types";
 import { scenarioFromDraft, type ScenarioDraft } from "@shared/scenario-draft";
+import { Alert, AlertDescription } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { Input } from "@renderer/components/ui/input";
+import { errorReason } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { showCorridor } from "@renderer/store/hailReplayStore";
 import {
@@ -71,7 +73,7 @@ export function ScenarioFromSentence(): React.JSX.Element {
     } catch (err) {
       setError(
         t("scenarioDraft.failed", {
-          error: err instanceof Error ? err.message : String(err),
+          error: errorReason(err),
         }),
       );
     } finally {
@@ -102,20 +104,17 @@ export function ScenarioFromSentence(): React.JSX.Element {
           size="sm"
           className={PANEL_ACTION_CLASS}
           disabled={busy || text.trim().length < 3}
-          title={t("scenarioDraft.hint")}
         >
-          {busy ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Sparkles className="size-3" />
-          )}
+          {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
           {t("scenarioDraft.run")}
         </Button>
       </form>
       {error && (
-        <p role="alert" className="text-[11px] leading-snug text-destructive">
-          {error}
-        </p>
+        <Alert variant="destructive" className="px-2.5 py-2">
+          <AlertDescription className="text-foreground">
+            {error}
+          </AlertDescription>
+        </Alert>
       )}
       {draft && (
         <div className="space-y-1.5 rounded-md border bg-muted/40 p-2 text-xs">
@@ -139,7 +138,7 @@ export function ScenarioFromSentence(): React.JSX.Element {
                 setText("");
               }}
             >
-              <Check className="size-3" />
+              <Check />
               {t("scenarioDraft.apply")}
             </Button>
             <Button
@@ -148,7 +147,7 @@ export function ScenarioFromSentence(): React.JSX.Element {
               className={PANEL_ACTION_CLASS}
               onClick={() => setDraft(null)}
             >
-              <X className="size-3" />
+              <X />
               {t("scenarioDraft.discard")}
             </Button>
           </div>

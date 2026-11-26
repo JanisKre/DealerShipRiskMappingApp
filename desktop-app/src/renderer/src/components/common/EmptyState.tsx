@@ -4,44 +4,63 @@ import { cn } from "@renderer/lib/utils";
 type EmptyStateProps = {
   icon?: LucideIcon;
   title: string;
-  description?: string;
-  /** Optional action (e.g. a button). */
+  description?: React.ReactNode;
+  /** Optional actions (buttons). */
   action?: React.ReactNode;
+  /**
+   * Inside a card, list, panel or popover: no dashed frame, less space,
+   * a small icon. The full form is for a page or a large empty area.
+   */
+  compact?: boolean;
   className?: string;
 };
 
 /**
- * Reusable empty state: centered icon, title, description, and optional
- * CTA. Replaces the gray one-off sentences on the dashboard/map/chat.
+ * The app's one empty state: icon, title, description, optional actions.
+ * Every "nothing here yet" uses it, the full form on a page, `compact`
+ * inside lists and panels, so the same situation never reads two ways.
  */
 export function EmptyState({
   icon: Icon,
   title,
   description,
   action,
+  compact = false,
   className,
 }: EmptyStateProps): React.JSX.Element {
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-10 text-center",
+        "flex flex-col items-center justify-center text-center",
+        compact
+          ? "gap-2 px-3 py-6"
+          : "gap-3 rounded-xl border border-dashed p-10",
         className,
       )}
     >
       {Icon && (
-        <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
-          <Icon className="size-6" />
+        <div
+          className={cn(
+            "bg-muted text-muted-foreground flex items-center justify-center rounded-full",
+            compact ? "size-9" : "size-12",
+          )}
+        >
+          <Icon className={compact ? "size-4" : "size-6"} />
         </div>
       )}
       <div className="space-y-1">
         <h3 className="text-sm font-semibold">{title}</h3>
         {description && (
-          <p className="text-muted-foreground mx-auto max-w-sm text-sm">
+          <div className="text-muted-foreground mx-auto max-w-sm text-sm">
             {description}
-          </p>
+          </div>
         )}
       </div>
-      {action && <div className="mt-1">{action}</div>}
+      {action && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

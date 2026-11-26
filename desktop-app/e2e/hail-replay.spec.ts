@@ -148,7 +148,9 @@ test("storms generated on the portfolio play and reach its locations", async () 
   await expect(
     page.getByText(/„Unwetter auf Portfolio #\d+“ gespeichert$/),
   ).toBeVisible();
-  await page.getByRole("radio", { name: "Echte & gespeicherte" }).click();
+  await page
+    .getByRole("tab", { name: "Echte & gespeicherte Hagelunwetter" })
+    .click();
   await expect(
     page
       .getByTestId("hail-section")
@@ -157,7 +159,7 @@ test("storms generated on the portfolio play and reach its locations", async () 
 });
 
 test("a drawn track becomes a storm that moves along it", async () => {
-  await page.getByRole("radio", { name: "Neuer Sturm" }).click();
+  await page.getByRole("tab", { name: "Neues Hagelunwetter" }).click();
   await choosePath("Entlang einer Linie");
   await page.getByRole("button", { name: "Zugbahn einzeichnen" }).click();
   await expect(page.getByTestId("hail-hint")).toBeVisible();
@@ -177,7 +179,9 @@ test("a drawn track becomes a storm that moves along it", async () => {
 });
 
 test("an imported storm reaches the locations on its path and can be dragged off them", async () => {
-  await page.getByRole("radio", { name: "Echte & gespeicherte" }).click();
+  await page
+    .getByRole("tab", { name: "Echte & gespeicherte Hagelunwetter" })
+    .click();
   // A known storm day is offered until it has been loaded from DWD.
   await expect(
     page
@@ -230,7 +234,7 @@ test("an imported storm reaches the locations on its path and can be dragged off
 });
 
 test("a drawn corridor shows its impact, follows its settings and can be removed", async () => {
-  await page.getByRole("radio", { name: "Neuer Sturm" }).click();
+  await page.getByRole("tab", { name: "Neues Hagelunwetter" }).click();
   await choosePath("Entlang einer Linie");
   await page.getByRole("checkbox", { name: /^Statischer Korridor/ }).click();
   await page.getByRole("button", { name: "Korridor einzeichnen" }).click();
@@ -251,7 +255,9 @@ test("a drawn corridor shows its impact, follows its settings and can be removed
   await shot("hail-corridor");
 
   // The panel's settings change the drawn corridor.
-  await page.locator("#corridor-width").fill("60");
+  // A Radix slider: PageUp moves ten steps (20 → 60 km).
+  await page.locator("#corridor-width").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
   await page.locator("#corridor-intensity").click();
   await page.getByRole("option", { name: "Extrem" }).click();
   await expect(card).toContainText("Korridor · Extrem · 60 km · 100 Jahre");

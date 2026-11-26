@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Badge } from "@renderer/components/ui/badge";
+import { Badge, badgeVariants } from "@renderer/components/ui/badge";
+import { cn } from "@renderer/lib/utils";
 import { portfolioName } from "@renderer/lib/portfolioName";
 import { splitPlaceLabel } from "@renderer/lib/placeName";
 import type { PlaceSuggestion } from "@shared/ipc-schema";
@@ -19,7 +20,13 @@ export function PlaceSourceTag({
   const shown = sources?.length ? sources : source ? [source] : [];
   if (shown.length === 0) return null;
   return (
-    <span className="inline-block rounded bg-muted px-1 py-px align-middle text-[10px] font-medium whitespace-nowrap text-muted-foreground">
+    // The Badge look on a span: the tag sits inside suggestion buttons.
+    <span
+      className={cn(
+        badgeVariants({ variant: "secondary" }),
+        "whitespace-nowrap align-middle text-muted-foreground",
+      )}
+    >
       {shown.map((s) => SOURCE_LABEL[s]).join(" + ")}
     </span>
   );
@@ -38,7 +45,7 @@ export function PlacePortfolioBadge({
   const more = (portfolio?.length ?? 1) - 1;
   return (
     <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-      <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px]">
+      <Badge variant="secondary" className="shrink-0">
         {more > 0
           ? t("places.inPortfolioMore", {
               portfolio: portfolioName(first.sessionName, t),

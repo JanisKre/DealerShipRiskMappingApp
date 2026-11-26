@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
-import { ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import {
   IMPORT_FIELDS,
   MAPPING_MAX_COLUMNS,
@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 
 const UNUSED = "__unused";
 
@@ -28,7 +29,7 @@ function sameOverrides(a: ColumnOverrides, b: ColumnOverrides): boolean {
 
 /**
  * Columns the parser did not use, each assignable to a field that no
- * recognised column feeds yet. "Apply" parses the file again with the
+ * recognized column feeds yet. "Apply" parses the file again with the
  * assignment. Works without AI; with an AI provider, "Suggest" prefills the
  * choices from header names and type hints (no cell values are sent).
  */
@@ -36,14 +37,16 @@ export function ColumnAssignment({
   columns,
   overrides,
   onApply,
+  defaultOpen = false,
 }: Readonly<{
   columns: ImportColumn[];
   overrides: ColumnOverrides;
   onApply: (overrides: ColumnOverrides) => Promise<void>;
+  /** Open from the start, e.g. when no column places the rows. */
+  defaultOpen?: boolean;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const llmReady = useLlmReady();
-  const [open, setOpen] = useState(Object.keys(overrides).length > 0);
   const [draft, setDraft] = useState<ColumnOverrides>(overrides);
   const [applying, setApplying] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -55,7 +58,7 @@ export function ColumnAssignment({
   const rows = columns.filter(
     (c) => assigned.has(c.name) || (c.field == null && c.hint !== "empty"),
   );
-  // Fields fed by a recognised column (not by an assignment made here).
+  // Fields fed by a recognized column (not by an assignment made here).
   const detected = useMemo(
     () =>
       new Set(
@@ -122,93 +125,77 @@ export function ColumnAssignment({
   }
 
   return (
-    <div className="space-y-2 rounded-md border p-2">
-      <button
-        type="button"
-        className="flex w-full items-center gap-1.5 text-left text-xs font-medium"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <ChevronDown
-          className={open ? "size-3.5" : "size-3.5 -rotate-90"}
-          aria-hidden
-        />
-        {t("portfolioImport.assign.title", { count: rows.length })}
-      </button>
-      {open && (
-        <>
-          <p className="text-xs text-muted-foreground">
-            {t("portfolioImport.assign.description")}
-          </p>
-          <ul className="space-y-1.5">
-            {rows.map((c) => (
-              <li
-                key={c.name}
-                className="flex flex-wrap items-center gap-2 text-xs"
-              >
-                <span className="min-w-0 flex-1 truncate" title={c.name}>
-                  <span className="font-medium">{c.name}</span>{" "}
-                  <span className="text-muted-foreground">
-                    ({t(`portfolioImport.hint.${c.hint}`)})
-                  </span>
-                </span>
-                <Select
-                  value={fieldOf(c.name) ?? UNUSED}
-                  onValueChange={(value) => choose(c.name, value)}
-                >
-                  <SelectTrigger
-                    className="h-7 w-48 text-xs"
-                    aria-label={t("portfolioImport.assign.fieldFor", {
-                      column: c.name,
-                    })}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={UNUSED}>
-                      {t("portfolioImport.assign.unused")}
-                    </SelectItem>
-                    {choices(c.name).map((f) => (
-                      <SelectItem key={f} value={f}>
-                        {t(`portfolioImport.field.${f}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              disabled={applying || sameOverrides(draft, overrides)}
-              onClick={() => void apply()}
-            >
-              {applying && <Loader2 className="animate-spin" />}
-              {t("portfolioImport.assign.apply")}
-            </Button>
-            {llmReady && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={suggesting}
-                onClick={() => void suggest()}
-                title={t("portfolioImport.assign.suggestHint")}
-              >
-                {suggesting ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <Sparkles />
-                )}
-                {t("portfolioImport.assign.suggest")}
-              </Button>
-            )}
-            <span className="text-xs text-muted-foreground">
-              {t("portfolioImport.assign.applyHint")}
+    <Disclosure
+      title={t("portfolioImport.assign.title", { count: rows.length })}
+      defaultOpen={defaultOpen || Object.keys(overrides).length > 0}
+      contentClassName="space-y-2"
+    >
+      <p className="text-xs text-muted-foreground">
+        {t("portfolioImport.assign.description")}
+      </p>
+      <ul className="space-y-1.5">
+        {rows.map((c) => (
+          <li
+            key={c.name}
+            className="flex flex-wrap items-center gap-2 text-xs"
+          >
+            <span className="min-w-0 flex-1 truncate" title={c.name}>
+              <span className="font-medium">{c.name}</span>{" "}
+              <span className="text-muted-foreground">
+                ({t(`portfolioImport.hint.${c.hint}`)})
+              </span>
             </span>
-          </div>
-        </>
-      )}
-    </div>
+            <Select
+              value={fieldOf(c.name) ?? UNUSED}
+              onValueChange={(value) => choose(c.name, value)}
+            >
+              <SelectTrigger
+                className="h-8 w-48 text-xs"
+                aria-label={t("portfolioImport.assign.fieldFor", {
+                  column: c.name,
+                })}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={UNUSED}>
+                  {t("portfolioImport.assign.unused")}
+                </SelectItem>
+                {choices(c.name).map((f) => (
+                  <SelectItem key={f} value={f}>
+                    {t(`portfolioImport.field.${f}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={applying || sameOverrides(draft, overrides)}
+          onClick={() => void apply()}
+        >
+          {applying && <Loader2 className="animate-spin" />}
+          {t("portfolioImport.assign.apply")}
+        </Button>
+        {llmReady && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={suggesting}
+            onClick={() => void suggest()}
+            title={t("portfolioImport.assign.suggestHint")}
+          >
+            {suggesting ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {t("portfolioImport.assign.suggest")}
+          </Button>
+        )}
+        <span className="text-xs text-muted-foreground">
+          {t("portfolioImport.assign.applyHint")}
+        </span>
+      </div>
+    </Disclosure>
   );
 }

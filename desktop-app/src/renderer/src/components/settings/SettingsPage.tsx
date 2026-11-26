@@ -12,18 +12,13 @@ import {
   Sun,
 } from "lucide-react";
 import { errorReason, notify } from "@renderer/lib/notify";
+import { markAutosaved } from "@renderer/lib/autosave";
 import type { Settings } from "@shared/types";
 import i18n from "@renderer/i18n";
 import { useTheme, type Theme } from "@renderer/components/theme/ThemeProvider";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import { Input } from "@renderer/components/ui/input";
 import {
   Tabs,
@@ -48,6 +43,7 @@ import { ImagerySourceCard } from "./ImagerySourceCard";
 import { LlmSettingsCard } from "./LlmSettingsCard";
 import { NatCatSettingsCard } from "./NatCatSettingsCard";
 import { SiteQuestionsSettingsCard } from "./SiteQuestionsSettingsCard";
+import { SettingInfo } from "./SettingInfo";
 import { SettingRow } from "./SettingRow";
 
 /** The settings are split into three tabs instead of one long page. */
@@ -68,6 +64,8 @@ export function SettingsPage(): React.JSX.Element {
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState<Settings | null>(null);
+  // The AI assistant card's verdict (a rejected key counts as not set up).
+  const [llmReady, setLlmReady] = useState<boolean | undefined>(undefined);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   // Local draft for text fields — persist only onBlur (no toast per keystroke).
   const [overpassUrl, setOverpassUrl] = useState("");
@@ -136,19 +134,12 @@ export function SettingsPage(): React.JSX.Element {
     );
   }
 
-  function notifySaved(): void {
-    // i18n.t, not the render's `t`: after a language switch this render
-    // still holds the old language.
-    notify.success(i18n.t("common.saved"));
-  }
-
   async function update(partial: Partial<Settings>): Promise<void> {
     try {
       const next = await window.api.setSettings(partial);
       setSettings(next);
-      // Confirm in the new language, not the one just left.
       if (partial.language) await i18n.changeLanguage(partial.language);
-      notifySaved();
+      markAutosaved();
     } catch (err) {
       console.error("Saving settings failed:", err);
       notify.failed(err, i18n.t("common.saveFailed"));
@@ -168,8 +159,13 @@ export function SettingsPage(): React.JSX.Element {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-8">
-      {/* The header already reads "Einstellungen"; no second heading. */}
-      <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
+      {/* Same page header as Parameters: title and one intro line. */}
+      <header className="space-y-1">
+        <h2 className="text-lg font-semibold">{t("settings.title")}</h2>
+        <p className="text-sm text-muted-foreground">
+          {t("settings.subtitle")}
+        </p>
+      </header>
 
       <Tabs value={section} onValueChange={selectSection}>
         <TabsList className="grid w-full grid-cols-3">
@@ -188,59 +184,59 @@ export function SettingsPage(): React.JSX.Element {
         </TabsList>
 
         <TabsContent value="general" className="mt-6 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                {t("settings.tabs.general")}
-              </CardTitle>
-              <CardDescription>
-                {t("settings.general.description")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="divide-y">
-              <SettingRow
-                label={t("settings.appearance.title")}
-                hint={t("settings.appearance.description")}
+          {/* The essentials: the one card that starts open. */}
+          <FoldableCard
+            title={t("settings.tabs.general")}
+            summary={t("settings.general.summary", {
+              language: LANGUAGE_NAMES[settings.language],
+              theme: themeOptions.find((o) => o.value === theme)?.label ?? "",
+            })}
+            description={t("settings.general.description")}
+            defaultOpen
+            contentClassName="divide-y"
+          >
+            <SettingRow
+              label={t("settings.appearance.title")}
+              hint={t("settings.appearance.description")}
+            >
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={theme}
+                onValueChange={(v) => v && setTheme(v as Theme)}
               >
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  value={theme}
-                  onValueChange={(v) => v && setTheme(v as Theme)}
-                >
-                  {themeOptions.map(({ value, label, icon: Icon }) => (
-                    <ToggleGroupItem
-                      key={value}
-                      value={value}
-                      className="gap-2 px-3"
-                    >
-                      <Icon className="size-4" />
-                      {label}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </SettingRow>
-              <SettingRow
-                label={t("settings.language")}
-                hint={t("settings.general.languageHint")}
+                {themeOptions.map(({ value, label, icon: Icon }) => (
+                  <ToggleGroupItem
+                    key={value}
+                    value={value}
+                    className="gap-2 px-3"
+                  >
+                    <Icon className="size-4" />
+                    {label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </SettingRow>
+            <SettingRow
+              label={t("settings.language")}
+              hint={t("settings.general.languageHint")}
+            >
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={settings.language}
+                onValueChange={(v) =>
+                  v && update({ language: v as Settings["language"] })
+                }
               >
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  value={settings.language}
-                  onValueChange={(v) =>
-                    v && update({ language: v as Settings["language"] })
-                  }
-                >
-                  {(["de", "en", "fr"] as const).map((lng) => (
-                    <ToggleGroupItem key={lng} value={lng} className="px-3">
-                      {LANGUAGE_NAMES[lng]}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </SettingRow>
-            </CardContent>
-          </Card>
+                {(["de", "en", "fr"] as const).map((lng) => (
+                  <ToggleGroupItem key={lng} value={lng} className="px-3">
+                    {LANGUAGE_NAMES[lng]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </SettingRow>
+          </FoldableCard>
           <DetectionDisplayCard />
           <AppSupportCard settings={settings} onUpdateSettings={update} />
         </TabsContent>
@@ -251,8 +247,13 @@ export function SettingsPage(): React.JSX.Element {
             settings={settings}
             onSettingsChange={setSettings}
             highlight={focusAi}
+            onReadyChange={setLlmReady}
           />
-          <SiteQuestionsSettingsCard settings={settings} onUpdate={update} />
+          <SiteQuestionsSettingsCard
+            settings={settings}
+            onUpdate={update}
+            llmReady={llmReady}
+          />
           <AiLogCard settings={settings} onUpdate={update} />
           <McpServersCard settings={settings} onUpdate={update} />
           <AgentGatewayCard settings={settings} onUpdate={update} />
@@ -274,51 +275,53 @@ export function SettingsPage(): React.JSX.Element {
 
           <DealerDirectoryCard />
 
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base">
-                  {t("settings.osmSource.title")}
-                </CardTitle>
-                <Badge variant={settings.overpassUrl ? "secondary" : "outline"}>
-                  {settings.overpassUrl
-                    ? t("settings.osmSource.badgeOwn")
-                    : t("settings.osmSource.badgePublic")}
-                </Badge>
-              </div>
-              <CardDescription>
-                {t("settings.osmSource.description")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1">
-              <label htmlFor="overpass-url" className="text-sm font-medium">
-                {t("settings.osmSource.urlLabel")}
-              </label>
-              <Input
-                id="overpass-url"
-                value={overpassUrl}
-                placeholder="http://localhost:12345/api/interpreter"
-                aria-invalid={overpassCheck?.ok === false}
-                onChange={(e) => setOverpassUrl(e.target.value)}
-                onBlur={() => {
-                  if (overpassCheck?.ok === false) return;
-                  const next = overpassCheck?.ok ? overpassCheck.url : "";
-                  if (next !== (settings.overpassUrl ?? ""))
-                    void update({ overpassUrl: next });
-                }}
+          <FoldableCard
+            title={t("settings.osmSource.title")}
+            titleExtra={
+              <SettingInfo
+                topic="osm"
+                label={t("settings.osmSource.title")}
+                doc="settings#openstreetmap"
               />
-              {overpassCheck?.ok === false && (
-                <p className="text-xs text-destructive">
-                  {t(`settings.osmSource.errors.${overpassCheck.problem}`)}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
+            }
+            badge={
+              <Badge variant="secondary">
                 {settings.overpassUrl
-                  ? t("settings.osmSource.statusOwn")
-                  : t("settings.osmSource.statusPublic")}
+                  ? t("settings.osmSource.badgeOwn")
+                  : t("settings.osmSource.badgePublic")}
+              </Badge>
+            }
+            summary={t("settings.osmSource.summary")}
+            description={t("settings.osmSource.description")}
+            contentClassName="space-y-1"
+          >
+            <label htmlFor="overpass-url" className="text-sm font-medium">
+              {t("settings.osmSource.urlLabel")}
+            </label>
+            <Input
+              id="overpass-url"
+              value={overpassUrl}
+              placeholder="http://localhost:12345/api/interpreter"
+              aria-invalid={overpassCheck?.ok === false}
+              onChange={(e) => setOverpassUrl(e.target.value)}
+              onBlur={() => {
+                if (overpassCheck?.ok === false) return;
+                const next = overpassCheck?.ok ? overpassCheck.url : "";
+                if (next !== (settings.overpassUrl ?? ""))
+                  void update({ overpassUrl: next });
+              }}
+            />
+            {overpassCheck?.ok === false && (
+              <p className="text-sm text-destructive">
+                {t(`settings.osmSource.errors.${overpassCheck.problem}`)}
               </p>
-            </CardContent>
-          </Card>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {settings.overpassUrl
+                ? t("settings.osmSource.statusOwn")
+                : t("settings.osmSource.statusPublic")}
+            </p>
+          </FoldableCard>
         </TabsContent>
       </Tabs>
     </div>

@@ -23,7 +23,7 @@
       "confirmDelete": "„{{name}}“ löschen? Das kann nicht rückgängig gemacht werden.",
       "deleteConfirmButton": "Löschen",
       "deleteFailed": "Portfolio konnte nicht gelöscht werden",
-      "importFile": "Portfolio-Datei importieren …",
+      "importFile": "Gespeichertes Portfolio öffnen (.drm)…",
       "importFailed": "Die Portfolio-Datei konnte nicht gelesen werden",
       "importInvalid": "Die Datei ist keine lesbare Portfolio-Datei (beschädigt, leer oder ein anderes Format). Es wurde nichts geändert.",
       "importFound_one": "„{{name}}“: {{count}} Standort, davon {{edited}} mit manuell bearbeiteter Grenze oder Fahrzeugzahl.",
@@ -39,13 +39,26 @@
       "deletedOpen": "„{{name}}“ gelöscht",
       "deletedOpenSwitched": "„{{name}}“ gelöscht – jetzt ist „{{next}}“ geöffnet",
       "snapshotBadge": "Stand",
-      "snapshotsHeading": "Gespeicherte Stände (Vergleichspunkte)"
+      "snapshotsHeading": "Gespeicherte Stände (Vergleichspunkte)",
+      "search": "Portfolios durchsuchen…",
+      "noMatch": "Kein Portfolio gefunden.",
+      "openNow": "Jetzt geöffnet · {{date}}",
+      "actionsFor": "Aktionen für {{name}}",
+      "delete": "Löschen",
+      "renamed": "Umbenannt in „{{name}}“",
+      "renameTitle": "Portfolio umbenennen",
+      "renameDescription": "Neuer Name für „{{name}}“.",
+      "nameRequired": "Einen Namen eingeben.",
+      "deleteTitle": "Portfolio löschen?",
+      "deleteDescription": "„{{name}}“ wird mit allen Standorten gelöscht. Das lässt sich nicht rückgängig machen.",
+      "deleteDescriptionCount_one": "„{{name}}“ wird mit seinem {{count}} Standort gelöscht. Das lässt sich nicht rückgängig machen.",
+      "deleteDescriptionCount_other": "„{{name}}“ wird mit seinen {{count}} Standorten gelöscht. Das lässt sich nicht rückgängig machen."
     },
     "offline": "Offline – Daten aus dem Zwischenspeicher",
-    "toggleLocationsDock": "Standorte-Leiste ein-/ausblenden",
-    "toggleChatDock": "Assistent ein-/ausblenden",
-    "resizeLocations": "Breite der Standorte-Leiste ändern",
-    "resizeChat": "Breite des Assistenten ändern",
+    "toggleLocationsDock": "Standortliste ein-/ausblenden",
+    "toggleChatDock": "KI-Assistent ein-/ausblenden",
+    "resizeLocations": "Breite der Standortliste ändern",
+    "resizeChat": "Breite des KI-Assistenten ändern",
     "openCommands": "Befehle und Standorte suchen – {{shortcut}}",
     "ctrlK": "Strg+K",
     "boundaryImpact": {
@@ -55,7 +68,8 @@
       "vehiclesSame_other": "{{formatted}} Fahrzeuge (unverändert)",
       "eal": "Hagel-EAL jetzt {{value}}",
       "noEal": "noch keine Hagel-EAL"
-    }
+    },
+    "autosavedAt": "Zuletzt automatisch gespeichert: {{date}}"
   },
   "start": {
     "title": "Portfolio & Analyse",
@@ -66,13 +80,25 @@
     "title": "Befehlspalette",
     "description": "Nach einem auszuführenden Befehl suchen…",
     "placeholder": "Suchen oder Befehl eingeben…",
-    "empty": "Keine Ergebnisse gefunden.",
+    "empty": "Keine Treffer.",
     "navigation": "Navigation",
     "actions": "Aktionen",
-    "theme": "Darstellung",
-    "toggleTheme": "Darstellung wechseln"
+    "theme": "Farbschema",
+    "toggleTheme": "Farbschema wechseln",
+    "importPortfolio": "Portfolio importieren (CSV / Excel)…",
+    "layers": "Kartenebenen",
+    "on": "An",
+    "languageFailed": "Die Sprache ließ sich nicht ändern",
+    "keywords": {
+      "map": "Standorte Adressen Karte Luftbild",
+      "dashboard": "Übersicht Exposure Hagel EAL Kumulation Tabelle Export Bericht",
+      "parameters": "Hagel EAL Fahrzeugwert Kumulation Radius PML Vorlage Annahmen Modell",
+      "settings": "KI Sprache Farbschema Datenquellen Luftbilder Erkennung Modell"
+    }
   },
   "common": {
+    "aiNotConfigured": "KI ist noch nicht eingerichtet. Anbieter und Modell unter Einstellungen → KI wählen.",
+    "pickDate": "Datum wählen",
     "loading": "Lädt…",
     "operationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",
     "save": "Speichern",
@@ -95,14 +121,28 @@
   },
   "parameters": {
     "title": "Modellparameter",
-    "description": "Passe Risiko-, Exposure-, Portfolio- und Datenqualitätsparameter für dieses Portfolio an. Änderungen werden nach dem Verlassen eines Feldes sofort auf bestehende Scores angewendet und automatisch gespeichert.",
+    "description": "Risiko-, Exposure-, Portfolio- und Datenqualitätsparameter dieses Portfolios. Änderungen gelten nach dem Verlassen eines Feldes für die bestehenden Werte und werden automatisch gespeichert.",
     "reset": "Auf Standardwerte zurücksetzen",
     "resetDone": "Parameter auf Standardwerte zurückgesetzt",
-    "recalculating": "Scores werden neu berechnet…",
+    "recalculating": "Werte werden neu berechnet…",
     "startHereTitle": "Hier beginnen",
-    "startHereDescription": "Für die meisten Portfolios reichen die mit „wichtig“ markierten Felder. Diese beeinflussen direkt Exposure, EAL oder Prüfhinweise; die übrigen Felder brauchst du nur in Sonderfällen. Die Hagel-EAL-Werte sind alle wichtig.",
-    "fractionHint": "Anteile werden in Prozent eingegeben (15 = 15 %). Änderungen werden beim Verlassen eines Feldes übernommen.",
+    "startHereDescription": "Für die meisten Portfolios reichen die mit „wichtig“ markierten Felder. Diese beeinflussen direkt Exposure, EAL oder Prüfhinweise; die übrigen Felder sind nur in Sonderfällen nötig. Die Hagel-EAL-Werte sind alle wichtig.",
+    "fractionHint": "Anteile werden in Prozent eingegeben (15 = 15 %). Änderungen werden beim Verlassen eines Feldes übernommen.",
     "recommended": "wichtig",
+    "pml": {
+      "title": "Erweitert: PML für den KI-Chat",
+      "summary": "4 Werte",
+      "note": "Diese Werte nutzt nur der optionale KI-Chat; keine Ansicht der App zeigt derzeit einen PML-Wert."
+    },
+    "capacity": {
+      "title": "Kapazität je Hagelzone",
+      "hint": "Höchstes Exposure, das je Hagelzone gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+    },
+    "changedCount_other": "{{count}} geändert",
+    "changedCount_one": "{{count}} geändert",
+    "changed": "geändert",
+    "recommendedCount_other": "{{count}} wichtig",
+    "recommendedCount_one": "{{count}} wichtig",
     "retry": "Erneut laden",
     "loadErrorTitle": "Parameter konnten nicht geladen werden",
     "loadErrorDescription": "Die übrige App bleibt verfügbar. Versuche, die Parameterseite erneut zu laden.",
@@ -157,19 +197,19 @@
       },
       "pmlDamageFraction10": {
         "label": "PML-Schadenquote 10 Jahre",
-        "description": "Schadenquote für das 10-Jahres-PML. Wird nur im Kontext des optionalen KI-Chats verwendet; keine Ansicht der App zeigt derzeit einen PML-Wert."
+        "description": "Schadenquote für das 10-Jahres-PML."
       },
       "pmlDamageFraction50": {
         "label": "PML-Schadenquote 50 Jahre",
-        "description": "Schadenquote für das 50-Jahres-PML. Wird nur im Kontext des optionalen KI-Chats verwendet; keine Ansicht der App zeigt derzeit einen PML-Wert."
+        "description": "Schadenquote für das 50-Jahres-PML."
       },
       "pmlDamageFraction100": {
         "label": "PML-Schadenquote 100 Jahre",
-        "description": "Schadenquote für das 100-Jahres-PML. Wird nur im Kontext des optionalen KI-Chats verwendet; keine Ansicht der App zeigt derzeit einen PML-Wert."
+        "description": "Schadenquote für das 100-Jahres-PML."
       },
       "pmlClusterRadiusKm": {
-        "label": "PML-Cluster-Radius",
-        "description": "Radius für das größte PML-Exposure. Wird nur im Kontext des optionalen KI-Chats verwendet; keine Ansicht der App zeigt derzeit einen PML-Wert."
+        "label": "PML-Umkreis",
+        "description": "Radius für das größte PML-Exposure."
       },
       "accumulationRadiusKm": {
         "label": "Kumulationsradius",
@@ -224,7 +264,7 @@
       "alertOvercapacity": {
         "label": "Warnschwelle Überkapazität",
         "description": "Auslastung oberhalb dieses Faktors erzeugt einen Hinweis.",
-        "tip": "1,0 entspricht 100 % Auslastung. Werte über 1,0 erlauben den entsprechenden Puffer."
+        "tip": "1,0 entspricht 100 % Auslastung. Werte über 1,0 erlauben den entsprechenden Puffer."
       },
       "alertLowBoundaryConfidence": {
         "label": "Warnschwelle Konfidenz Grundstücksgrenze",
@@ -315,7 +355,7 @@
     },
     "hailEal": {
       "formula": "N = auf dem Gelände gezählte Fahrzeuge (keine Schätzung für Fahrzeuge im Gebäude), λ = Ereignisse pro Jahr in der Hagelzone, p·S = erwarteter Schaden je Fahrzeug und Ereignis.",
-      "placeholders": "Platzhalterwerte – Kalibrierung durch das Underwriting steht aus. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
+      "placeholders": "Platzhalterwerte – die Kalibrierung durch das Underwriting steht aus. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
       "meanSeverity": "Erwarteter Schaden je exponiertem Fahrzeug und Ereignis (Σ p·S): {{value}}",
       "frequency": "Häufigkeit λ",
       "probability": "Wahrscheinlichkeit p",
@@ -336,13 +376,14 @@
     "resetUndo": "Rückgängig",
     "resetNothing": "Alle Werte entsprechen bereits den Standardwerten",
     "resetConfirmTitle": "Auf Standardwerte zurücksetzen?",
-    "resetConfirmDescription_one": "{{count}} Wert weicht von den Standardwerten ab und wird überschrieben. Danach werden alle Scores neu berechnet.",
-    "resetConfirmDescription_other": "{{count}} Werte weichen von den Standardwerten ab und werden überschrieben. Danach werden alle Scores neu berechnet.",
+    "resetConfirmDescription_one": "{{count}} Wert weicht vom Standard ab und wird überschrieben. Danach werden alle Werte neu berechnet.",
+    "resetConfirmDescription_other": "{{count}} Werte weichen vom Standard ab und werden überschrieben. Danach werden alle Werte neu berechnet.",
     "validation": {
-      "empty": "„{{label}}“ darf nicht leer sein. Der bisherige Wert {{value}} bleibt.",
-      "notANumber": "„{{label}}“: Bitte eine Zahl eingeben. Der bisherige Wert {{value}} bleibt.",
-      "notInteger": "„{{label}}“: erlaubt ist {{rule}}. Der bisherige Wert {{value}} bleibt.",
-      "outOfRange": "„{{label}}“: erlaubt ist {{rule}}. Der bisherige Wert {{value}} bleibt.",
+      "empty": "„{{label}}“ darf nicht leer sein. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
+      "notANumber": "„{{label}}“: „{{typed}}“ ist keine Zahl. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
+      "decimalComma": "„{{label}}“: „{{typed}}“ ist nicht eindeutig. Dezimalstellen mit Komma (25,5), Tausender mit Punkt (25.500). Das Feld zeigt wieder den bisherigen Wert {{value}}.",
+      "notInteger": "„{{label}}“: {{typed}} ist nicht erlaubt, erlaubt ist {{rule}}. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
+      "outOfRange": "„{{label}}“: {{typed}} ist nicht erlaubt, erlaubt ist {{rule}}. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
       "rejected": "„{{label}}“ konnte nicht übernommen werden: {{error}}",
       "between": "ein Wert zwischen {{min}} und {{max}}",
       "atLeast": "ein Wert ab {{min}}",
@@ -350,11 +391,13 @@
     },
     "changedBadge": "geändert · Standard {{value}}",
     "resetField": "{{label}} auf den Standardwert zurücksetzen",
+    "resetFieldTo": "{{label}} auf den Standard zurücksetzen ({{value}})",
     "impact": {
       "title": "Mit diesen Werten:",
       "eal": "Hagel-EAL",
       "exposure": "Exposure",
-      "coverage": "{{counted}} von {{analyzed}} Standorten mit Fahrzeugzahl · Änderung seit Öffnen der Seite in Klammern",
+      "coverage_one": "{{counted}} von {{analyzed}} Standort mit Fahrzeugzahl · in Klammern: Änderung seit dem Öffnen der Seite",
+      "coverage_other": "{{counted}} von {{analyzed}} Standorten mit Fahrzeugzahl · in Klammern: Änderung seit dem Öffnen der Seite",
       "titleStale": "Gespeicherte Ergebnisse (älteres Risikomodell, werden mit der nächsten Änderung neu berechnet):"
     },
     "templates": {
@@ -366,7 +409,11 @@
       "saveDescription": "Vorlagen gelten app-weit: Du kannst sie beim Import oder hier auf jedes Portfolio anwenden. Ein bestehender Name wird ersetzt.",
       "name": "Name der Vorlage",
       "saved": "Vorlage „{{name}}“ gespeichert",
-      "delete": "Vorlage „{{name}}“ löschen"
+      "savedList": "Gespeicherte Vorlagen",
+      "deleteFailed": "Vorlage konnte nicht gelöscht werden",
+      "deleted": "Vorlage „{{name}}“ gelöscht",
+      "delete": "Vorlage „{{name}}“ löschen",
+      "nameRequired": "Zum Speichern einen Namen eingeben."
     }
   },
   "settings": {
@@ -393,7 +440,8 @@
       "statusLicensed": "Lizenzdaten aktiv",
       "reset": "Auf Standard zurücksetzen",
       "resetHint": "Hagel wieder mit dem Screening bewerten (eigene PLZ-Hagelzonen, Open-Meteo). Angebundene Anbieter bleiben gespeichert.",
-      "intro": "Woher der Hagel-Score kommt. Standard ist das Screening: die eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten (Open-Meteo). Lizenzierte Daten eines Anbieters lassen sich unten anbinden. Die App bewertet ausschließlich Hagel.",
+      "intro": "Woher der Hagel-Score kommt: standardmäßig aus dem Screening oder aus lizenzierten Daten eines unten angebundenen Anbieters. Die App bewertet ausschließlich Hagel.",
+      "summary": "Standard ist das Screening; lizenzierte Anbieterdaten lassen sich anbinden.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – Standard",
       "notConnected": "nicht angebunden",
@@ -402,12 +450,14 @@
       "routing": {
         "primary": "Hagelquelle",
         "order": "Fällt der gewählte Anbieter aus oder liefert keinen Hagelwert, gilt das Screening.",
+        "connectFirst": "Nur das Screening ist verfügbar. Binde unten einen Anbieter an, um eine andere Quelle zu wählen.",
+        "hint": "Die Quelle, die in neuen Analysen den Hagel bewertet.",
         "applies": "Änderungen gelten für neue Analysen. Bestehende Standorte über „Neu analysieren“ oder „Quellen neu abfragen“ im Standortdetail aktualisieren."
       },
       "catalog": {
         "title": "Anbieter",
-        "description": "Gängige Hagel-Datenquellen. Ein kommerzieller Anbieter braucht einen Vertrag; angebunden wird er von der IT über eine Schnittstelle im Format der App (Hazard-API), ggf. mit einem Übersetzungsdienst. Verwendet wird nur der Hagelwert. Abdeckung laut Herstellern, Stand Oktober 2026.",
-        "customName": "Eigene Hazard-API",
+        "description": "Gängige Hagel-Datenquellen. Ein kommerzieller Anbieter braucht einen Vertrag; angebunden wird er von der IT über eine Schnittstelle im Format der App, ggf. mit einem Übersetzungsdienst. Verwendet wird nur der Hagelwert. Abdeckung laut Herstellern, Stand Oktober 2026.",
+        "customName": "Eigene Gefahren-Schnittstelle",
         "website": "Website des Anbieters",
         "license": {
           "free": "Frei",
@@ -424,14 +474,14 @@
           "munichre": "Standort-Scores u. a. für Hagel (früher NATHAN); die App nutzt den Hagel-Score.",
           "moodys": "Risk-Scores für über 100 Länder; die App nutzt den Hagel-Score.",
           "verisk": "Europa: Gewitter/Hagel für 22 Länder.",
-          "custom": "Jeder andere Dienst, der das Hazard-API-Format der App liefert – z. B. ein eigener Übersetzungsdienst."
+          "custom": "Jeder andere Dienst, der im Schnittstellenformat der App antwortet – z. B. ein eigener Übersetzungsdienst."
         },
         "screeningName": "Screening: Open-Meteo + eigene PLZ-Hagelzonen"
       },
       "connector": {
         "edit": "Bearbeiten",
         "connect": "Anbinden",
-        "contract": "Der Endpunkt erhält POST {latitude, longitude, perils} mit Bearer-Token und muss {hazards: [{peril: \"hail\", score 0–100, …}]} liefern. Dabei werden nur die Koordinaten des Standorts übertragen.",
+        "contract": "Der Endpunkt erhält POST {latitude, longitude, perils} mit Bearer-Token und muss {hazards: [{peril: \"hail\", score 0–100,…}]} liefern. Dabei werden nur die Koordinaten des Standorts übertragen.",
         "endpoint": "Endpunkt (HTTPS)",
         "key": "API-Key",
         "save": "Speichern",
@@ -441,6 +491,9 @@
         "testFailed": "Test fehlgeschlagen: {{error}}",
         "invalidUrl": "Das ist keine gültige Adresse. Beispiel: https://api.example.com/hazard",
         "httpsOnly": "Der Endpunkt muss mit https:// beginnen.",
+        "needKey": "Zum Speichern den API-Schlüssel eingeben.",
+        "fixEndpoint": "Zum Speichern die Adresse oben korrigieren.",
+        "needEndpoint": "Zum Speichern die Adresse des Endpunkts eingeben.",
         "noCredentials": "Die Adresse darf keinen Benutzernamen oder kein Passwort enthalten; der Schlüssel gehört in das Feld „API-Key“.",
         "saveBeforeTest": "Erst speichern – der Test prüft die gespeicherte Adresse."
       }
@@ -448,15 +501,17 @@
     "satelliteSource": {
       "title": "Luftbildquelle",
       "description": "Luftbilder für die Karte und die Fahrzeugzählung. Je schärfer das Bild, desto genauer zählt die App die Fahrzeuge. Die verwendete Quelle wird mit jeder Zählung gespeichert.",
+      "summary": "Welches Luftbild Karte und Fahrzeugzählung nutzen.",
       "autoOption": "Automatisch (empfohlen)",
       "autoShort": "Schärfstes aktuelles Bild je Standort",
       "esriOption": "Esri World Imagery",
       "esriShort": "Überall dasselbe Satellitenbild, meist gröber",
       "customOption": "Eigene Quelle",
       "customShort": "Eigener Bilddienst, sonst automatisch",
+      "customNeedsConnect": "Zuerst unten unter Quellen einen eigenen Bilddienst anbinden.",
       "modeHint": {
         "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Gezählt wird nur auf Bildern mit 25 cm oder feiner, denn auf gröberen übersieht die Erkennung Fahrzeuge. Unter ihnen nimmt die App das neueste; ein schärferes, höchstens ein halbes Jahr älteres geht vor.",
-        "esri": "Nimmt überall das Bild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. In Deutschland hat Esri an rund der Hälfte der Autohäuser nur 30–50 cm pro Pixel; dort zählt die Erkennung je nach Auflösung rund 3–23 % weniger Fahrzeuge.",
+        "esri": "Nimmt überall das Bild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. In Deutschland hat Esri an rund der Hälfte der Autohäuser nur 30–50 cm pro Pixel; dort zählt die Erkennung je nach Auflösung rund 3–23 % weniger Fahrzeuge.",
         "wms": "Nimmt den eigenen Bilddienst überall, wo er ein Bild liefert, sonst die automatische Auswahl. Welche Quelle galt, steht in der Legende und bei jeder Zählung."
       },
       "sources": {
@@ -494,11 +549,11 @@
         "atSite": "Testkachel am Standort „{{name}}“.",
         "atDefault": "Testkachel in Berlin, weil das Portfolio keinen Standort hat."
       },
-      "tileTemplateLabel": "Kachel-Template",
+      "tileTemplateLabel": "Kachel-Vorlage",
       "tileTemplateHint": "HTTPS-XYZ-URL mit {z}/{x}/{y} oder WMS-GetMap-URL mit {bbox-epsg-3857}; optional {time}. Ein Zugangsschlüssel in der Adresse wird unverschlüsselt in den Einstellungen gespeichert.",
       "tileTemplateErrors": {
-        "empty": "Bitte ein Template eingeben.",
-        "too-long": "Das Template ist zu lang (max. 2048 Zeichen).",
+        "empty": "Bitte eine Vorlage eingeben.",
+        "too-long": "Die Vorlage ist zu lang (max. 2048 Zeichen).",
         "invalid-url": "Das ist keine gültige URL.",
         "not-https": "Nur HTTPS-Adressen sind erlaubt.",
         "credentials": "Zugangsdaten in der URL sind nicht erlaubt.",
@@ -508,7 +563,7 @@
       }
     },
     "appearance": {
-      "title": "Darstellung",
+      "title": "Erscheinungsbild",
       "description": "Hell, dunkel oder wie im Betriebssystem eingestellt.",
       "light": "Hell",
       "dark": "Dunkel",
@@ -516,9 +571,18 @@
     },
     "llmReady": "Eingerichtet",
     "llmNotReady": "Nicht eingerichtet",
+    "apiKeyRemoveFailed": "Schlüssel konnte nicht entfernt werden",
+    "apiKeyRemovedEnvRemains": "Schlüssel entfernt. Ein Schlüssel aus einer Umgebungsvariable wird weiter verwendet.",
+    "apiKeyRemoved": "Schlüssel entfernt",
+    "apiKeyRemoveText": "Der Schlüssel für {{provider}} wird von diesem Computer gelöscht. Der KI-Assistent funktioniert erst wieder, wenn du erneut einen Schlüssel speicherst.",
+    "apiKeyRemoveTitle": "Zugangsschlüssel entfernen?",
+    "apiKeyRemove": "Schlüssel entfernen",
+    "apiKeyRejected": "Der Anbieter hat den gespeicherten Schlüssel abgelehnt. Füge einen neuen ein oder entferne ihn.",
+    "apiKeyStored": "Schlüssel verschlüsselt im Schlüsselbund des Betriebssystems gespeichert.",
+    "apiKeySaved": "Schlüssel gespeichert",
     "local": {
       "description": "Die App sucht auf diesem Computer nach einem laufenden Programm für lokale Modelle (Ollama, LM Studio, llama.cpp). Portfoliodaten verlassen das Gerät nicht.",
-      "checking": "Wird geprüft …",
+      "checking": "Wird geprüft…",
       "running_one": "Läuft · {{count}} Modell",
       "running_other": "Läuft · {{count}} Modelle",
       "notFound": "Nicht gefunden",
@@ -533,7 +597,7 @@
       "failed": "Modellliste konnte nicht geladen werden: {{error}}",
       "needKey": "API-Key speichern – danach erscheinen die verfügbaren Modelle hier automatisch.",
       "needBaseUrl": "Base-URL eintragen – danach erscheinen die verfügbaren Modelle hier automatisch.",
-      "loading": "Modelle werden geladen …",
+      "loading": "Modelle werden geladen…",
       "manualPlaceholderFor": {
         "openai": "Modell-ID eingeben, z. B. gpt-5-mini",
         "claude": "Modell-ID eingeben, z. B. claude-sonnet-5-5",
@@ -550,7 +614,7 @@
       "localSlow": "Lokale Modelle werden beim ersten Aufruf geladen – das kann bis zu einer Minute dauern.",
       "ok": "Verbindung funktioniert – Antwort in {{ms}} ms.",
       "not_configured": "Noch nicht vollständig eingerichtet: Modell und (bei OpenAI/Claude) API-Key fehlen.",
-      "auth": "API-Key abgelehnt (401/403). Bitte Key prüfen und neu speichern.",
+      "auth": "API-Key abgelehnt. Bitte Key prüfen und neu speichern.",
       "not_found": "Modell oder Endpunkt nicht gefunden (404). Modellnamen und Base-URL prüfen – „Modelle laden“ zeigt die verfügbaren Namen.",
       "unreachable": "Server nicht erreichbar. Läuft die lokale Laufzeit bzw. stimmt die Base-URL?",
       "error": "Der KI-Anbieter hat einen Fehler gemeldet."
@@ -559,7 +623,7 @@
       "title": "Modell von Hugging Face installieren",
       "description": "Live-Liste der GGUF-Modelle auf Hugging Face. „Installieren“ lädt die gewählte Variante über Ollama herunter. Nur der Suchbegriff wird an huggingface.co gesendet.",
       "otherRuntime": "Installation direkt aus der App funktioniert mit Ollama. In LM Studio bzw. llama.cpp das Modell dort laden – die Liste dient hier zur Orientierung.",
-      "searchPlaceholder": "z. B. qwen, llama, mistral …",
+      "searchPlaceholder": "z. B. qwen, llama, mistral…",
       "search": "Suchen",
       "sort": {
         "trending": "Im Trend",
@@ -568,6 +632,11 @@
       },
       "searchFailed": "Suche fehlgeschlagen: {{error}}",
       "noResults": "Keine passenden GGUF-Modelle gefunden.",
+      "showUnfiltered_other": "{{count}} Modelle mit entfernten Sicherheitsfiltern anzeigen",
+      "showUnfiltered_one": "{{count}} Modell mit entfernten Sicherheitsfiltern anzeigen",
+      "unfiltered": "Sicherheitsfilter entfernt",
+      "tooLarge16": "mehr als 16 GB Speicher",
+      "fitHint": "Varianten bis etwa 10 GB laufen auf einem Computer mit 16 GB Arbeitsspeicher; größere sind markiert. „Empfohlen“ ist ein guter Kompromiss aus Qualität und Größe.",
       "filesFailed": "Dateien konnten nicht geladen werden: {{error}}",
       "parameters": "{{value}} Parameter",
       "context": "{{value}} Kontext",
@@ -577,7 +646,7 @@
       "install": "Installieren",
       "ollamaUnreachable": "Ollama ist nicht erreichbar. Bitte Ollama installieren und starten, dann erneut versuchen.",
       "pullFailed": "Installation fehlgeschlagen: {{error}}",
-      "starting": "Starte Download …"
+      "starting": "Download startet…"
     },
     "steps": {
       "provider": "KI-Anbieter wählen",
@@ -608,26 +677,28 @@
     "detectionModel": {
       "title": "Fahrzeugerkennung",
       "description": "Ein Erkennungsmodell, das auf diesem Computer die Fahrzeuge im Luftbild zählt. Ohne es schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und markiert sie als Schätzung.",
+      "summary": "Zählt die Fahrzeuge im Luftbild auf diesem Computer.",
       "badgeInstalled": "Installiert",
       "badgeMissing": "Nicht installiert",
-      "installed": "Das Erkennungsmodell ist installiert; neue Analysen zählen die Fahrzeuge im Luftbild. Bereits geschätzte Standorte werden beim erneuten Analysieren gezählt.",
+      "installed": "Das Erkennungsmodell ist installiert; neue Analysen zählen die Fahrzeuge im Luftbild. Bereits geschätzte Standorte werden gezählt, wenn du sie neu analysierst.",
       "missing": "Kein Erkennungsmodell installiert: Fahrzeugzahlen sind flächenbasierte Schätzungen.",
       "install": "Erkennungsmodell installieren",
       "manage": "Modellstatus anzeigen"
     },
     "dealerDirectory": {
       "title": "Händlerverzeichnis (Overture Maps)",
-      "description": "Ergänzt die Standortsuche um rund 44.000 Auto-, Motorrad-, Lkw- und Wohnmobilhändler in Deutschland aus Overture Maps (u. a. Meta, Microsoft, Foursquare), die in OpenStreetMap oft fehlen. Lohnt sich, wenn die Suche Händler nicht findet. Einmaliger Download von ca. 500 MB, dauert einige Minuten; lokal gespeichert werden nur die Händler.",
+      "description": "Ergänzt die Standortsuche um rund 44.000 Fahrzeughändler in Deutschland aus Overture Maps, die in OpenStreetMap oft fehlen.",
+      "summary": "Mehr Händler in der Standortsuche (Overture Maps). Optional.",
       "notLoaded": "Noch nicht geladen – die Suche nutzt nur OpenStreetMap.",
-      "loaded": "{{total}} Händler geladen · Overture-Release {{release}} · Stand {{date}}",
+      "loaded": "{{total}} Händler geladen · Overture-Version {{release}} · Stand {{date}}",
       "download": "Händlerverzeichnis herunterladen",
       "refresh": "Aktualisieren",
       "cancel": "Abbrechen",
       "discovering": "Suche aktuelle Overture-Version…",
-      "reading": "Lade Daten… {{pct}} % · {{found}} Händler gefunden",
+      "reading": "Lade Daten… {{pct}} % · {{found}} Händler gefunden",
       "backgroundHint": "Läuft im Hintergrund weiter – du kannst die App normal nutzen.",
       "attribution": "Daten: Overture Maps Foundation, CDLA Permissive 2.0. Enthält Daten von Foursquare: Copyright 2024 Foursquare Labs, Inc. All rights reserved.",
-      "updateAvailable": "Neues Overture-Release {{release}} verfügbar – Aktualisieren lädt es herunter.",
+      "updateAvailable": "Neue Overture-Version {{release}} verfügbar – Aktualisieren lädt sie herunter.",
       "upToDate": "Aktuell · zuletzt geprüft am {{date}} (Overture erscheint etwa monatlich, geprüft wird täglich)",
       "badgeNotLoaded": "Nicht geladen",
       "badgeUpdate": "Update verfügbar",
@@ -647,10 +718,11 @@
         "query-or-fragment": "Bitte nur die Server-Adresse ohne „?“ oder „#“ angeben."
       },
       "description": "Gebäude, Grundstücksflächen und Händler-Einträge aus OpenStreetMap, der freien Weltkarte. Die App fragt sie über öffentliche Server ab; ein eigener Server ist nur für die IT interessant.",
+      "summary": "Gebäude und Grundstücksflächen aus OpenStreetMap, über öffentliche Server.",
       "badgePublic": "Öffentliche Server",
       "badgeOwn": "Eigener Server"
     },
-    "subtitle": "Gelten für alle Portfolios auf diesem Computer. Ohne Änderung arbeitet die App mit den empfohlenen Voreinstellungen.",
+    "subtitle": "Die Einstellungen gelten für alle Portfolios auf diesem Computer. Ohne Änderung arbeitet die App mit den empfohlenen Voreinstellungen.",
     "tabs": {
       "general": "Allgemein",
       "ai": "KI (optional)",
@@ -658,21 +730,23 @@
     },
     "general": {
       "description": "Aussehen und Sprache der App.",
+      "summary": "{{language}} · {{theme}}",
       "languageHint": "Sprache der Oberfläche."
     },
     "detectionDisplay": {
       "title": "Fahrzeuge auf der Karte",
       "description": "Wie erkannte Fahrzeuge auf der Karte erscheinen. Gilt nur für dieses Gerät.",
+      "summary": "{{shape}} · {{color}}",
       "shape": "Darstellung",
-      "shapeHint": "Die Box zeigt den Umriss, den das Modell erkannt hat, wie beim Labeling.",
+      "shapeHint": "Die Box zeigt den Umriss, den das Modell erkannt hat, wie bei der Beschriftung im Trainingsstudio.",
       "shapes": {
         "dot": "Punkt",
         "box": "Box",
         "boxAndDot": "Box + Punkt"
       },
       "color": "Farbe",
-      "colorHint": "Grün entspricht der Farbe im Labeling.",
-      "colorHintConfidence": "Grün ab {{high}} %, Gelb ab {{medium}} %, darunter Orange. Von Hand ergänzte Fahrzeuge bleiben blau.",
+      "colorHint": "Grün entspricht der Farbe bei der Beschriftung im Trainingsstudio.",
+      "colorHintConfidence": "Grün ab {{high}} %, Gelb ab {{medium}} %, darunter Orange. Von Hand ergänzte Fahrzeuge bleiben blau.",
       "colors": {
         "blue": "Blau",
         "green": "Grün",
@@ -693,28 +767,29 @@
       "reset": "Standard"
     },
     "data": {
-      "description": "Woher die App Hagel-, Luftbild- und Standortdaten bezieht. Ohne Änderung nutzt sie öffentlich verfügbare Quellen; ändern musst du hier nur etwas, wenn ihr lizenzierte Daten habt."
+      "description": "Woher die App Hagel-, Luftbild- und Standortdaten bezieht. Ohne Änderung nutzt sie öffentlich verfügbare Quellen; ändern musst du hier nur etwas, wenn du lizenzierte Daten hast."
     },
     "support": {
       "title": "App & Support",
       "description": "Version, Updates, Diagnose für den Support und das Löschen aller lokalen Daten.",
+      "summary": "Version, Updates, Diagnose, alle Daten löschen.",
       "version": "Version {{version}}",
       "update": {
         "autoCheck": "Automatisch nach Updates suchen",
         "autoCheckHint": "Fragt beim Start und einmal täglich GitHub nach einer neuen Version. Es werden keine Portfolio-Daten gesendet.",
         "unsupported": "Entwicklungsversion: keine Update-Prüfung.",
         "idle": "Noch nicht geprüft.",
-        "checking": "Suche nach Updates …",
+        "checking": "Suche nach Updates…",
         "upToDate": "Die App ist aktuell (geprüft {{date}}).",
         "availableInstall": "Version {{version}} ist verfügbar und kann direkt installiert werden.",
-        "availableManual": "Version {{version}} ist verfügbar. Lade sie von der Release-Seite herunter (diese Version ist nicht signiert und kann sich nicht selbst aktualisieren).",
-        "downloading": "Update wird heruntergeladen … {{pct}} %",
+        "availableManual": "Version {{version}} ist verfügbar. Lade sie von der Download-Seite herunter (diese Version ist nicht signiert und kann sich nicht selbst aktualisieren).",
+        "downloading": "Update wird heruntergeladen… {{pct}} %",
         "ready": "Version {{version}} ist heruntergeladen und wird beim Neustart installiert",
         "error": "Update-Prüfung fehlgeschlagen: {{message}}",
         "progressLabel": "Download-Fortschritt des Updates",
         "checkNow": "Jetzt prüfen",
         "download": "Herunterladen",
-        "openRelease": "Release-Seite öffnen",
+        "openRelease": "Download-Seite öffnen",
         "restart": "Neu starten und installieren",
         "toast": "Version {{version}} ist verfügbar",
         "toastAction": "Ansehen"
@@ -741,29 +816,39 @@
       "when": "Wann ändern?",
       "limits": "Grenzen",
       "more": "Mehr in der Doku",
+      "dealerDirectory": {
+        "what": "Ein Verzeichnis von rund 44.000 Auto-, Motorrad-, Lkw- und Wohnmobilhändlern in Deutschland aus Overture Maps (u. a. Meta, Microsoft, Foursquare). Es ergänzt die Standortsuche um Händler, die in OpenStreetMap fehlen.",
+        "when": "Wenn die Suche Händler nicht findet. Einmaliger Download von ca. 500 MB, dauert einige Minuten und läuft im Hintergrund.",
+        "limits": "Lokal gespeichert werden nur die Händler. Overture erscheint etwa monatlich; die App prüft täglich, ob es eine neue Version gibt."
+      },
+      "osm": {
+        "what": "OpenStreetMap ist die freie Weltkarte. Die App liest daraus Gebäude, Grundstücksflächen und Händler-Einträge, um das Gelände zu finden und Dächer auszublenden.",
+        "when": "Nur wenn deine IT einen eigenen Overpass-Server betreibt, etwa weil die öffentlichen oft ausgelastet sind.",
+        "limits": "Die öffentlichen Server haben begrenzte Kapazität; sind sie ausgelastet, nutzt die App nur bereits gespeicherte Daten."
+      },
       "llm": {
         "what": "Ein Sprachmodell (Large Language Model, LLM) ist eine KI, die Text versteht und schreibt, etwa das Modell hinter ChatGPT. In der App erklärt es Ergebnisse, schreibt Memos und Nachrichten an Händler und beantwortet Fragen im Chat. Fahrzeugzahlen, Hagelzonen und EAL rechnet immer die App.",
         "when": "Wenn du Texte und Erklärungen von der KI möchtest. OpenAI und Claude sind schnell, kosten je Nutzung und erhalten die nötigen Daten. Ein lokales Modell kostet nichts und lässt alles auf diesem Computer, ist aber langsamer. Ob ein Cloud-Anbieter erlaubt ist, klärt im Zweifel die IT oder der Datenschutz.",
         "limits": "Die KI kann sich irren. Notizen zum Underwriting verlassen die App nie. Was jede Funktion sendet, steht in der Doku unter Datenschutz; das KI-Protokollbuch zeigt jede einzelne Anfrage."
       },
       "siteQuestions": {
-        "what": "Zu jedem Standort gibt es feste Fragen, etwa nach Hagelnetzen, Carports oder dem Anteil der Fahrzeuge im Freien. Ein Bildmodell kann sie am Luftbild vorab beantworten. Ein Decision-Modell nennt statt eines Textes eine Wahrscheinlichkeit für „ja“, etwa 85 %.",
+        "what": "Zu jedem Standort gibt es feste Fragen, etwa nach Hagelnetzen, Carports oder dem Anteil der Fahrzeuge im Freien. Ein Bildmodell kann sie am Luftbild vorab beantworten. Ein Entscheidungsmodell nennt statt eines Textes eine Wahrscheinlichkeit für „ja“, etwa 85 %.",
         "when": "Wenn du viele Standorte vorprüfen willst. Für einzelne Standorte reicht es, die Fragen von Hand zu beantworten.",
-        "limits": "Wahrscheinlichkeiten zeigt die App erst, wenn sie an euren eigenen Antworten geprüft wurden (Abgleich unten). Eine Antwort von Hand geht immer vor."
+        "limits": "Wahrscheinlichkeiten zeigt die App erst, wenn sie an deinen eigenen Antworten geprüft wurden (Abgleich unten). Eine Antwort von Hand geht immer vor."
       },
       "hailSource": {
-        "what": "Der Hagel-Score sagt, wie stark ein Standort von Hagel bedroht ist; daraus rechnet die App mit der Fahrzeugzahl den erwarteten Jahresschaden (EAL). Standard ist das Screening: eure eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten.",
-        "when": "Wenn ihr einen Vertrag mit einem Anbieter wie Swiss Re oder Munich Re habt und dessen Werte nutzen wollt. Die Anbindung richtet die IT ein.",
+        "what": "Der Hagel-Score sagt, wie stark ein Standort von Hagel bedroht ist; daraus rechnet die App mit der Fahrzeugzahl den erwarteten Jahresschaden (EAL). Standard ist das Screening: deine eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten (Open-Meteo).",
+        "when": "Wenn du einen Vertrag mit einem Anbieter wie Swiss Re oder Munich Re hast und dessen Werte nutzen willst. Die Anbindung richtet die IT ein.",
         "limits": "Das Screening ist eine Näherung, kein Katastrophenmodell. Die kostenlose Open-Meteo-Schnittstelle ist nur für nicht-kommerzielle Nutzung freigegeben."
       },
       "detectionModel": {
         "what": "Das Erkennungsmodell findet Fahrzeuge im Luftbild und zählt sie. Es läuft auf diesem Computer; für die Zählung verlässt kein Bild das Gerät.",
         "when": "Einmal installieren, danach nichts mehr. Ohne Modell schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und kennzeichnet sie als Schätzung.",
-        "limits": "Auf 20 gelabelten Händlerstandorten lag die Zählung im Mittel 5,7 Fahrzeuge daneben (bei rund 150 Fahrzeugen je Standort), alle 20 innerhalb von 10 %; 9 der Standorte kannte das Modell aus dem Training. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
+        "limits": "Auf 20 beschrifteten Händlerstandorten lag die Zählung im Mittel 5,7 Fahrzeuge daneben (bei rund 150 Fahrzeugen je Standort), alle 20 innerhalb von 10 %; 9 der Standorte kannte das Modell aus dem Training. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
       },
       "mcp": {
-        "what": "MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Hier bindest du einen MCP-Server an, etwa eure Schadendatenbank; der Chat kann dann dort nachschlagen.",
-        "when": "Nur wenn eure IT einen solchen Server bereitstellt. Für die tägliche Arbeit ist das nicht nötig.",
+        "what": "MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Hier bindest du einen MCP-Server an, etwa deine Schadendatenbank; der Chat kann dann dort nachschlagen.",
+        "when": "Nur wenn deine IT einen solchen Server bereitstellt. Für die tägliche Arbeit ist das nicht nötig.",
         "limits": "Der Chat nutzt nur Werkzeuge, die nur lesen und die du freigibst, und braucht einen KI-Anbieter. Was der Server zurückgibt, prüft die App nicht; im Chat steht es als externe Quelle."
       },
       "agentGateway": {
@@ -773,15 +858,16 @@
       },
       "imagery": {
         "what": "Die App zählt Fahrzeuge auf einem Luftbild je Standort. „Automatisch“ nimmt das schärfste aktuelle Bild: in 15 Bundesländern das amtliche Luftbild mit 10–20 cm pro Pixel. Esri zeigt in Deutschland an rund der Hälfte der Autohäuser selbst amtliche Luftbilder, meist von 2020/21, an der anderen Hälfte nur Bilder mit 30–50 cm (Stichprobe von 200 Standorten, November 2026).",
-        "when": "Fast nie. „Esri World Imagery“ zum Vergleichen oder kurz, wenn ein Landesdienst gestört ist; „Eigene Quelle“, wenn ihr einen lizenzierten Bilddienst habt.",
-        "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test auf 20 Grundstücken zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
+        "when": "Fast nie. „Esri World Imagery“ zum Vergleichen oder kurz, wenn ein Landesdienst gestört ist; „Eigene Quelle“, wenn du einen lizenzierten Bilddienst hast.",
+        "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test auf 20 Grundstücken zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
       }
     }
   },
   "model": {
     "title": "Fahrzeugerkennungsmodell installieren",
+    "statusTitle": "Fahrzeugerkennungsmodell",
     "description": "Ohne dieses Modell schätzt die App die Fahrzeugzahl nur anhand der Grundstücksfläche, statt die Fahrzeuge im Luftbild zu zählen.",
-    "ready": "Das Erkennungsmodell ist bereits installiert. Du kannst die App direkt verwenden.",
+    "ready": "Das Erkennungsmodell ist installiert und zählt die Fahrzeuge im Luftbild auf diesem Computer.",
     "idle": "Das Erkennungsmodell (ca. 39 MB) wird einmalig heruntergeladen und lokal gespeichert.",
     "done": "Erkennungsmodell installiert – die Fahrzeugerkennung ist jetzt aktiv.",
     "downloadFailed": "Download fehlgeschlagen: {{error}}",
@@ -802,14 +888,14 @@
       "estimatedBasis": "Prüfen – Datenbasis geschätzt"
     },
     "alert": {
-      "highEal": "Verursacht {{share}} % der Portfolio-EAL.",
-      "overcapacity": "Überkapazität ({{utilisation}} % der Kapazität).",
+      "highEal": "Verursacht {{share}} % der Portfolio-EAL.",
+      "overcapacity": "Überkapazität ({{utilisation}} % der Kapazität).",
       "lowBoundaryConfidence": "Unsichere Grundstücksgrenze – Quelle: {{source}}.",
       "noDetection": "Keine Fahrzeuge erkannt – Grenze und Luftbild prüfen.",
       "highHailZone": "Liegt in Hagelzone {{zone}}.",
       "accumulation": "Kumulation mit {{count}} Standorten und {{exposure}} Exposure.",
       "estimatedHailZone": "Hagelzone {{zone}} nur geschätzt – Adresse/PLZ prüfen.",
-      "accumulationEstimated": "Kumulation mit {{count}} Standorten und ≈{{exposure}} Exposure · {{share}} % geschätzt."
+      "accumulationEstimated": "Kumulation mit {{count}} Standorten und ≈{{exposure}} Exposure · {{share}} % geschätzt."
     },
     "area": "Fläche",
     "boundarySource": "Grenzquelle",
@@ -822,7 +908,7 @@
     "noTilesTitle": "Keine Dashboard-Kacheln ausgewählt",
     "noTilesDescription": "Füge über „Dashboard anpassen“ Kacheln hinzu.",
     "openAssistant": "KI-Assistent",
-    "closeAssistant": "Assistent schließen",
+    "closeAssistant": "KI-Assistent schließen",
     "examplePromptTable": "Standorttabelle anzeigen",
     "commandAdded": "Hinzugefügt: {{tiles}}",
     "commandRemoved": "Entfernt: {{tiles}}",
@@ -857,7 +943,7 @@
         "total": "Summe"
       },
       "boundaryTitle": "Grundstücksgrenze",
-      "boundaryReviewLabel": "Prüfung erforderlich",
+      "boundaryReviewLabel": "Grenze prüfen",
       "boundaryExcludePartAction": "Zusatzteil ausschließen",
       "boundarySource": {
         "alkis": "ALKIS-Kataster",
@@ -893,6 +979,7 @@
         "syntheticBoundary": "Geschätzte Grenze (Kreis) verwendet",
         "boundaryReviewRequired": "Grundstücksgrenze muss vor der Underwriting-Nutzung geprüft werden",
         "boundaryDisagreement": "Grenzquellen stimmen nicht ausreichend überein",
+        "boundaryDisagreementConfirmed": "Grenzquellen stimmen nicht ausreichend überein – die Grenze wurde danach von Hand bestätigt",
         "noMlModel": "Fahrzeug-Exposure ist geschätzt, da kein Erkennungsmodell installiert ist",
         "boundaryRole": "Grenze beschreibt {{role}}, nicht das bestätigte Betriebsgelände",
         "hailZoneEstimated": "Hagelzone aus Wetterdaten geschätzt; keine PLZ-Hagelzone verfügbar",
@@ -921,7 +1008,7 @@
       "osmServices": "Werkstattleistungen: {{services}}",
       "insuredLabel": "Bestandsgeschäft (versichert)",
       "insuredYesDesc": "Versichert – fließt in die Kumulation ein",
-      "insuredNoDesc": "Neugeschäft / Prospect",
+      "insuredNoDesc": "Noch nicht versichert – Interessent",
       "salesPartnerLabel": "Vertriebspartner",
       "notesTitle": "Notizen",
       "notesPlaceholder": "Underwriting-Notizen, Beobachtungen, offene Punkte …",
@@ -959,7 +1046,10 @@
         "countBasis": "Zählgrundlage",
         "showOnMap": "Karte",
         "empty": "Für diesen Standort sind keine archivierten Esri-Bildstände verfügbar.",
-        "hint": "Nur Bildstände, in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Landes-Orthofotos sind nicht enthalten.",
+        "hint": "Bildstände aus dem Esri-Archiv (Wayback), in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Für Landes-Orthofotos gibt es kein solches Archiv, sie fehlen hier; ein neueres wird bei einer Neuanalyse verwendet.",
+        "noneQualifies": "Keines dieser Bilder lässt sich zählen: Fahrzeuge werden nur auf datierten Bildern mit {{limit}} m oder feiner gezählt. Ein neueres, schärferes Landes-Orthofoto wird bei einer Neuanalyse verwendet.",
+        "checkingVersions": "Wird geprüft, welche Bilder sich zählen lassen…",
+        "countFailedOther": "Die Archivbilder konnten nicht geladen oder gezählt werden. Später erneut versuchen.",
         "truncated": "Ältere Bildstände sind ausgeblendet.",
         "vehicles": "Fahrzeuge",
         "countButton": "Fahrzeuge auf mehreren Bildständen zählen",
@@ -976,7 +1066,7 @@
         },
         "caveat": {
           "noRoofMask": "Ohne Dachmaske gezählt (Gebäudedaten nicht erreichbar); Treffer auf Dächern sind mitgezählt.",
-          "incomplete": "Nur {{share}} % des Bildes geladen; Teile des Geländes waren leer.",
+          "incomplete": "Nur {{share}} % des Bildes geladen; Teile des Geländes waren leer.",
           "coarserZoom": "Bild nur in Zoomstufe {{zoom}} geladen (zu viele Kacheln fehlten); die Zahl ist nicht mit den übrigen vergleichbar."
         },
         "trend": {
@@ -1012,7 +1102,7 @@
       "showOnMap": "Auf Karte zeigen",
       "moreActions": "Weitere Aktionen",
       "kpiHailEal": "Hagelschaden / Jahr (EAL)",
-      "kpiRank": "Rang {{rank}} von {{total}}",
+      "kpiRank": "Rang {{rank}} von {{total}} mit EAL",
       "kpiVehiclesManual": "manuell angepasst",
       "kpiVehiclesEstimated": "nur geschätzt",
       "kpiVehiclesDetected": "aus dem Luftbild",
@@ -1066,7 +1156,8 @@
       "boundaryAdoptWeaker": "Der Vorschlag ist weniger sicher als die aktuelle Grenze.",
       "history": {
         "title": "Änderungsverlauf",
-        "empty": "Noch keine Änderungen aufgezeichnet. Analysen, bestätigte oder geänderte Grenzen und angepasste Fahrzeugzahlen erscheinen hier.",
+        "empty": "Noch keine Änderungen aufgezeichnet",
+        "emptyHint": "Analysen, bestätigte oder geänderte Grenzen und angepasste Fahrzeugzahlen erscheinen hier.",
         "analyzed": "Analysiert",
         "vehicles_one": "{{count}} Fahrzeug",
         "vehicles_other": "{{count}} Fahrzeuge",
@@ -1112,7 +1203,7 @@
         "staleImagery": "Luftbild ist mehrere Jahre alt – das Gelände kann sich verändert haben",
         "pointOffSite": "der Punkt liegt im Wald oder auf freiem Feld, ohne Gebäude oder Fahrzeuge – Position korrigieren"
       },
-      "boundaryReviewBecause": "Prüfen, weil: {{reasons}}",
+      "boundaryReviewBecause": "Grund: {{reasons}}",
       "kpiNoRank": "kein Rang ohne Fahrzeugzahl",
       "kpiVehiclesAreaEstimate": "flächenbasierte Schätzung",
       "vehicleCountSave": "Fahrzeugzahl speichern",
@@ -1125,6 +1216,7 @@
       "kpiExposure": "Fahrzeugwert (Exposure)",
       "kpiExposurePerVehicle": "Ø {{value}} je Fahrzeug",
       "reanalyzingHint": "Luftbild, Grundstücksgrenze, Fahrzeuge und Hagel-EAL werden neu berechnet. Das dauert meist 10–30 Sekunden.",
+      "reportPreparingHint": "Der Bericht wird erstellt – im sich öffnenden Fenster den Speicherort wählen.",
       "kpiExposureDeclared": "angegebener Wert aus dem Import",
       "previewCurrent": "Aktuelle Grenze",
       "previewCompared": "Vorschlag im Vergleich",
@@ -1133,6 +1225,8 @@
       "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Konfidenz bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen."
     },
     "hailEal": "Hagel-EAL",
+    "noMatchTitle": "Kein Standort passt zu den Filtern",
+    "noMatchDescription": "Filter oben ändern oder zurücksetzen, um wieder Zahlen zu sehen.",
     "hailZone": "Hagelzone",
     "hailZoneLabel": "Hagelzone {{zone}}",
     "hailZoneEstimated": "Hagelzone aus Wetterdaten geschätzt – keine PLZ-Hagelzone verfügbar",
@@ -1177,9 +1271,12 @@
     },
     "asIf": {
       "title": "As-if-Historie",
-      "description_one": "{{count}} echter Sturmtag geprüft; an {{hitDays}} wurde mindestens ein Standort getroffen. Das heutige Exposure von {{sites}} Standorten wird darauf angewendet.",
-      "description_other": "{{count}} echte Sturmtage geprüft; an {{hitDays}} wurde mindestens ein Standort getroffen. Das heutige Exposure von {{sites}} Standorten wird darauf angewendet.",
-      "empty": "Noch kein echter Sturmtag geladen. Lade unten einen Tag oder lass dir Tage vorschlagen; danach zeigt die Kachel, welche Standorte er getroffen hätte.",
+      "description_one": "{{count}} echter Unwettertag geprüft; an {{hitDays}} wurde mindestens ein Standort getroffen.",
+      "description_other": "{{count}} echte Unwettertage geprüft; an {{hitDays}} wurde mindestens ein Standort getroffen.",
+      "appliedTo_one": "Angewendet wird das heutige Exposure von {{count}} Standort.",
+      "appliedTo_other": "Angewendet wird das heutige Exposure von {{count}} Standorten.",
+      "empty": "Noch kein echter Unwettertag geladen",
+      "emptyHint": "Lade unten einen Tag oder lass dir Tage vorschlagen; danach zeigt die Kachel, welche Standorte er getroffen hätte.",
       "computing": "Wird berechnet …",
       "failed": "Die As-if-Historie konnte nicht berechnet werden.",
       "worstDay": "Schlechtester Tag",
@@ -1193,11 +1290,11 @@
       "yearWorst": "Größter Tag: {{day}} ({{loss}})",
       "yearUnchecked": "Kein Tag geladen: nicht geprüft",
       "coverageNote": "Nur geladene Tage sind geprüft. Ein Jahr ohne geladenen Tag ist nicht geprüft, das heißt nicht schadenfrei; ein Jahresmittel lässt sich daraus nicht ableiten. Blass gedruckte Jahre: kein Tag geladen.",
-      "day": "Sturmtag",
+      "day": "Unwettertag",
       "source": "Quelle",
       "exposureReached": "Getroffenes Exposure",
-      "showOnMap": "Sturmtag {{day}} auf der Karte abspielen",
-      "loadTitle": "Weitere Sturmtage laden",
+      "showOnMap": "Unwettertag {{day}} auf der Karte abspielen",
+      "loadTitle": "Weitere Unwettertage laden",
       "suggest": "Tage vorschlagen",
       "suggesting": "Liest die Hageltage der DWD-Stationen in der Nähe der Standorte …",
       "suggestFailed": "Die Vorschläge konnten nicht geladen werden",
@@ -1205,13 +1302,15 @@
       "loading": "Lädt {{day}} vom DWD (Tag {{index}} von {{total}}) …",
       "cancel": "Nach diesem Tag abbrechen",
       "loadFailed": "{{day}} konnte nicht geladen werden",
-      "noStations": "Keine DWD-Station mit Hagelbeobachtungen ab 2001 im Umkreis von 30 km um die Standorte. Trage bekannte Sturmtage oben als Datum ein.",
-      "candidatesBasis_one": "Hageltage von {{count}} DWD-Station (nächste Station je Standort, ≤ 30 km; {{covered}} von {{total}} Standorten abgedeckt), Aufzeichnungen {{first}}–{{last}}. Sortiert nach dem Exposure der Standorte, deren Station Hagel meldete. Die meisten Stationen beobachten seit etwa 2011 keinen Hagel mehr; spätere Sturmtage oben als Datum eintragen.",
-      "candidatesBasis_other": "Hageltage von {{count}} DWD-Stationen (nächste Station je Standort, ≤ 30 km; {{covered}} von {{total}} Standorten abgedeckt), Aufzeichnungen {{first}}–{{last}}. Sortiert nach dem Exposure der Standorte, deren Station Hagel meldete. Die meisten Stationen beobachten seit etwa 2011 keinen Hagel mehr; spätere Sturmtage oben als Datum eintragen.",
+      "noStations": "Keine DWD-Station mit Hagelbeobachtungen ab 2001 im Umkreis von 30 km um die Standorte. Trage bekannte Unwettertage oben als Datum ein.",
+      "candidatesBasis_one": "Hageltage von {{count}} DWD-Station (nächste Station je Standort, ≤ 30 km; {{covered}} von {{total}} Standorten abgedeckt), Aufzeichnungen {{first}}–{{last}}. Sortiert nach dem Exposure der Standorte, deren Station Hagel meldete. Die meisten Stationen beobachten seit etwa 2011 keinen Hagel mehr; spätere Unwettertage oben als Datum eintragen.",
+      "candidatesBasis_other": "Hageltage von {{count}} DWD-Stationen (nächste Station je Standort, ≤ 30 km; {{covered}} von {{total}} Standorten abgedeckt), Aufzeichnungen {{first}}–{{last}}. Sortiert nach dem Exposure der Standorte, deren Station Hagel meldete. Die meisten Stationen beobachten seit etwa 2011 keinen Hagel mehr; spätere Unwettertage oben als Datum eintragen.",
       "candidateSites": "Standorte mit Hagel an der Station",
       "loaded": "geladen",
       "loadDay": "{{day}} laden",
-      "loadBatch": "Die nächsten {{days}} Tage laden"
+      "loadBatch": "Die nächsten {{days}} Tage laden",
+      "dayInput": "Echter Unwettertag",
+      "stationNote": "Ein Tag aus der Radarklimatologie („Historisch“) zählt einen Standort nur, wenn ein Zellumriss an ihm vorbeizieht. Hagel an der nächsten Wetterstation ist kein Treffer am Grundstück, daher kann ein solcher Tag 0 Standorte zeigen."
     },
     "zones": {
       "title": "Hagelzonen-Verteilung",
@@ -1309,7 +1408,7 @@
         "limits": "Der Radius ist eine Annahme zur typischen Größe einer Hagelzelle; Zugbahnen und Wetterlagen werden nicht modelliert. Das Schadenszenario ist kein PML aus einem Katastrophenmodell."
       },
       "asIf": {
-        "what": "Die echten Sturmtage, die in der App gespeichert sind (historische Tage aus der DWD-Radarklimatologie, das Radar-Archiv, Importe mit Zeitangabe), angewendet auf die angezeigten Standorte: Was hätte ein solcher Tag das heutige Portfolio gekostet?",
+        "what": "Die echten Unwettertage, die in der App gespeichert sind (historische Tage aus der DWD-Radarklimatologie, das Radar-Archiv, Importe mit Zeitangabe), angewendet auf die angezeigten Standorte: Was hätte ein solcher Tag das heutige Portfolio gekostet?",
         "how": "Ein Standort gilt als getroffen, wenn ein Zellumriss näher als {{radius}} km an ihm vorbeizieht (Reichweite wie in der Kartenwiedergabe). Schaden = heutiges Exposure × Schadensatz der stärksten Hagelklasse des Tages (Großhagel {{high}}, Hagel {{medium}}, Gemisch {{low}}; Szenarioquoten unter „Parameter“). Je Standort und Tag zählt ein Schaden; die Tage werden je Jahr summiert.",
         "limits": "Nur geladene Tage sind geprüft; ein offenes Verzeichnis aller Hageltage gibt es nicht. Die Tage sind ausgewählt, keine Zufallsstichprobe: kein Jahresmittel, keine Wiederkehrperiode. Historische Tage sind ein Niederschlags-Indikator für Hagel, kein beobachteter Hagel. Bestand und Werte von damals sind nicht bekannt. Stresstest: nicht Teil der Hagel-EAL und kein PML aus einem Katastrophenmodell."
       },
@@ -1340,8 +1439,28 @@
       },
       "stockTrend": {
         "what": "Wie voll die Höfe des Portfolios in den einzelnen Jahren waren, gemessen am üblichen Bestand der jeweiligen Standorte. Grundlage sind die Fahrzeugzählungen auf archivierten Luftbildern („Bestand über Zeit“).",
-        "how": "Je Standort wird die Zählung eines Zeitraums durch den Median aller seiner Bildstände geteilt (100 % = üblich). Für jeden Zeitraum zeigt die Linie den Median oder Mittelwert dieser Werte über die Standorte, die in diesem Zeitraum ein Bild haben. Mit dem Schwellwert-Regler werden alle Standorte bei diesem Schwellwert neu gezählt, ohne neuen Erkennungslauf.",
-        "limits": "Die Standorte sind in verschiedenen Jahren aufgenommen; ein Zeitraum zeigt nur die Standorte mit Bild darin, oft wenige. Zwischen zwei Bildern liegen meist Jahre und oft verschiedene Jahreszeiten. Ein Wert unter 100 % kann auch Bildqualität, Schatten oder einen Umbau des Geländes zeigen. Nur Ansicht: Exposure und Hagel-EAL nutzen weiter die aktuelle Zählung."
+        "how": "Je Standort wird die Zählung eines Zeitraums durch den Median aller seiner Bildstände geteilt (100 % = üblich). Für jeden Zeitraum zeigt die Linie den Median oder Mittelwert dieser Werte über die Standorte, die in diesem Zeitraum ein Bild haben. Mit dem Schwellwert-Regler werden alle Standorte bei diesem Schwellwert neu gezählt, ohne neuen Erkennungslauf.",
+        "limits": "Die Standorte sind in verschiedenen Jahren aufgenommen; ein Zeitraum zeigt nur die Standorte mit Bild darin, oft wenige. Zwischen zwei Bildern liegen meist Jahre und oft verschiedene Jahreszeiten. Ein Wert unter 100 % kann auch Bildqualität, Schatten oder einen Umbau des Geländes zeigen. Nur Ansicht: Exposure und Hagel-EAL nutzen weiter die aktuelle Zählung."
+      },
+      "locations": {
+        "what": "Anzahl der angezeigten Standorte – das ganze Portfolio oder das, was die Filter oben übrig lassen.",
+        "how": "Gezählt aus der importierten Liste; die Filter oben (Hagelzone, Analysestatus, Geschäftsart, …) wirken auf alle Kacheln gleich.",
+        "limits": "Standorte, deren Analyse noch läuft, zählen mit, haben aber noch keine Zahlen (siehe „vorläufig“)."
+      },
+      "vehicles": {
+        "what": "Fahrzeuge auf den Grundstücken der angezeigten Standorte.",
+        "how": "Je Standort die von Hand eingetragene Fahrzeugzahl, sonst die Zählung der Fahrzeugerkennung auf dem Luftbild; ohne Erkennungsmodell wird sie aus der Grundstücksfläche geschätzt (≈).",
+        "limits": "Eine Momentaufnahme zum Aufnahmedatum des Luftbilds; der Bestand auf einem Grundstück schwankt übers Jahr. Flächenschätzungen sind grob."
+      },
+      "exposure": {
+        "what": "Wert der Fahrzeuge auf den Grundstücken der angezeigten Standorte: der Betrag, den ein Hagelunwetter beschädigen kann.",
+        "how": "Je Standort: Fahrzeugzahl × Fahrzeugwert (unter „Parameter“) oder der im Import angegebene Wert, wo er eine Flächenschätzung ersetzt. Summiert über die angezeigten Standorte.",
+        "limits": "Der Fahrzeugwert ist ein Durchschnitt, nicht der tatsächliche Wert des Bestands; mit ≈ markierte Zahlen beruhen auf Schätzungen. Keine Versicherungssumme."
+      },
+      "elevatedZones": {
+        "what": "Standorte in Hagelzone {{zone}} oder höher und ihr Anteil am Exposure.",
+        "how": "Hagelzone aus der PLZ-Hagelzonentabelle, sonst aus dem wetterbasierten Hagel-Score geschätzt. Anteil = Exposure dieser Standorte ÷ Gesamt-Exposure.",
+        "limits": "Hagelzonen beschreiben die regionale Gefährdung, nicht den Zustand des einzelnen Standorts."
       }
     },
     "table": {
@@ -1383,7 +1502,7 @@
         "tooltip": "Auf dem Luftbild wurden keine Fahrzeuge gezählt; ohne Fahrzeuge gibt es keine Hagel-EAL. Prüfe das Bild (Ebenen → Bildstand) oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
       }
     },
-    "estimatedShare": "davon {{share}} % geschätzt",
+    "estimatedShare": "davon {{share}} % geschätzt",
     "completeness": {
       "provisional_one": "Vorläufig: {{count}} von {{total}} Standorten hat noch keine Fahrzeugzahl",
       "provisional_other": "Vorläufig: {{count}} von {{total}} Standorten haben noch keine Fahrzeugzahl",
@@ -1402,8 +1521,8 @@
     "stockTrend": {
       "title": "Bestand über die Zeit",
       "empty": "Noch kein Standort ist auf mehreren Bildständen gezählt.",
-      "description_one": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
-      "description_other": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
+      "description_one": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
+      "description_other": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
       "chartLabel": "Bestand des Portfolios je Zeitraum im Verhältnis zum üblichen Bestand der Standorte",
       "typical": "üblich",
       "tooltipIndex": "{{statistic}}: {{value}} des üblichen Bestands",
@@ -1479,16 +1598,18 @@
       "imageryWaybackVersion": "Wayback-Version",
       "vehiclesByConfidence": "Fahrzeuge nach Konfidenz",
       "confidence": {
-        "high": "ab {{min}} %",
-        "medium": "{{min}} bis {{max}} %",
-        "low": "unter {{max}} %"
+        "high": "ab {{min}} %",
+        "medium": "{{min}} bis {{max}} %",
+        "low": "unter {{max}} %"
       },
       "buildings": "Gebäude (Dachmaske)",
       "buildingRoof": "Dach, Treffer entfernt",
       "buildingParking": "Parkbau oder Parkdeck, Fahrzeuge zählen",
       "buildingCanopy": "Vordach oder Dachüberstand (Höhendaten), Fahrzeuge zählen",
       "buildingRemoved_one": "Bei der Zählung dieses Standorts wurde {{count}} Treffer auf einem Dach entfernt.",
-      "buildingRemoved_other": "Bei der Zählung dieses Standorts wurden {{count}} Treffer auf Dächern entfernt."
+      "buildingRemoved_other": "Bei der Zählung dieses Standorts wurden {{count}} Treffer auf Dächern entfernt.",
+      "greyHint": "Grau: im aktuellen Kartenausschnitt nicht vorhanden.",
+      "buildingDetails": "Quellen und Anzahl"
     },
     "locationsPanel": {
       "toggleAriaLabel": "Standorte-Liste ein-/ausklappen",
@@ -1500,17 +1621,17 @@
       "empty": "Noch keine Standorte. Füge über das „+“ oben eine Adresse hinzu.",
       "sampleData": "Kein Portfolio zur Hand? Beispieldaten mit 10 bis 500 echten Autohäusern",
       "neighborSummary": {
-        "none": "Keine versicherten Nachbarn im {{radius}}-km-Radius",
-        "one": "1 versicherter Nachbar im {{radius}}-km-Radius",
-        "other": "{{count}} versicherte Nachbarn im {{radius}}-km-Radius"
+        "none": "Keine versicherten Nachbarn im {{radius}}‑km‑Radius",
+        "one": "1 versicherter Nachbar im {{radius}}‑km‑Radius",
+        "other": "{{count}} versicherte Nachbarn im {{radius}}‑km‑Radius"
       },
-      "insuredChip": "Bestand",
-      "notInsuredChip": "Neu",
+      "insuredChip": "Bestandsgeschäft",
+      "notInsuredChip": "Neugeschäft",
       "sameGroupChip": "gleiche Gruppe",
       "inRadiusChip": "im Radius",
       "viewDetails": "Details ansehen",
       "viewDetailsFor": "Details zu {{name}}",
-      "analyzing": "Analysiere…",
+      "analyzing": "Wird analysiert…",
       "selectModeEnter": "Standorte auswählen",
       "selectModeExit": "Auswahl beenden",
       "selectAll": "Alle auswählen",
@@ -1518,8 +1639,8 @@
       "selectedCount_one": "{{count}} ausgewählt",
       "selectedCount_other": "{{count}} ausgewählt",
       "deleteSelectedConfirmTitle": "Ausgewählte Standorte löschen?",
-      "deleteSelectedConfirmDescription_one": "Dadurch wird {{count}} Standort dauerhaft aus dem Portfolio entfernt. Das kann nicht rückgängig gemacht werden.",
-      "deleteSelectedConfirmDescription_other": "Dadurch werden {{count}} Standorte dauerhaft aus dem Portfolio entfernt. Das kann nicht rückgängig gemacht werden.",
+      "deleteSelectedConfirmDescription_one": "{{count}} Standort wird dauerhaft aus dem Portfolio entfernt. Das lässt sich nicht rückgängig machen.",
+      "deleteSelectedConfirmDescription_other": "{{count}} Standorte werden dauerhaft aus dem Portfolio entfernt. Das lässt sich nicht rückgängig machen.",
       "deleteSelectedToast_one": "{{count}} Standort gelöscht",
       "deleteSelectedToast_other": "{{count}} Standorte gelöscht",
       "markInsured": "Auswahl als Bestandsgeschäft markieren",
@@ -1547,6 +1668,7 @@
       "notAnalyzed": "Noch nicht analysiert",
       "selectFor": "{{name}} auswählen",
       "ealValue": "Hagel-EAL {{value}}",
+      "ealLabel": "Hagel-EAL",
       "unlocatedTitle_one": "{{count}} Zeile noch nicht auf der Karte",
       "unlocatedTitle_other": "{{count}} Zeilen noch nicht auf der Karte",
       "unlocatedWaiting": "In der Warteschlange – wird gleich verortet und analysiert",
@@ -1558,10 +1680,20 @@
       "sortPaused": "Analyse läuft – Sortierung pausiert",
       "searchBestFirst": "Beste Treffer zuerst, dann nach gewählter Sortierung",
       "hiddenByFilters": "Durch Filter ausgeblendet: {{count}}",
-      "matchNote": "Notiz"
+      "matchNote": "Notiz",
+      "searchPlaceholder": "Standorte suchen…",
+      "emptyHint": "Eine Adresse hinzufügen oder eine CSV- oder Excel-Datei importieren.",
+      "importFileShort": "Datei importieren",
+      "markAsMenu": "Geschäftsart",
+      "deleteSelected": "Ausgewählte Standorte löschen",
+      "andMore_one": "und {{count}} weiterer",
+      "andMore_other": "und {{count}} weitere",
+      "inRadiusDistanceChip": "{{distance}} km · im Radius",
+      "added": "„{{name}}“ hinzugefügt und analysiert",
+      "searchingPlaces": "Wird gesucht…"
     },
     "hailZones": {
-      "loading": "Postleitzahl-Flächen werden geladen …",
+      "loading": "Postleitzahl-Flächen werden geladen…",
       "loadFailed": "Die Hagelzonen-Ebene konnte nicht geladen werden",
       "loadFailedHint": "Prüfe die Internetverbindung und versuche es erneut.",
       "tooltip": "PLZ {{postcode}} · Hagelzone {{zone}}"
@@ -1575,7 +1707,7 @@
       "basemapOfficial": "Amtliche Karte (basemap.de)",
       "basemapTerrain": "Gelände",
       "parcelsLayerLabel": "Flurstücke (ALKIS)",
-      "parcelsLayerHint": "Ab Zoomstufe 17 sichtbar. Nur zur Orientierung, kein amtlicher Nachweis. Ohne Saarland.",
+      "parcelsLayerHint": "Nur zur Orientierung, kein amtlicher Nachweis. In allen Ländern außer dem Saarland.",
       "boundariesLayerLabel": "Grundstücksgrenzen",
       "nearbyInsuredLayerLabel": "Versicherte Nachbarn",
       "accumulationClustersLayerLabel": "Kumulationen",
@@ -1586,7 +1718,8 @@
       "detectionEditingActiveBadge": "aktiv",
       "editDetectionsButton": "Fahrzeuge prüfen",
       "saveDetectionEditsButton": "Prüfung speichern",
-      "cancelDetectionEditsButton": "Änderungen verwerfen",
+      "cancelDetectionEditsButton": "Verwerfen",
+      "detectionEditingInProgress": "Fahrzeuge werden geprüft. Mit „Prüfung speichern“ oder „Verwerfen“ im Hinweis oben auf der Karte abschließen.",
       "detectionEditingHint": "In die ausgewählte Fläche klicken, um ein Fahrzeug hinzuzufügen. Auf einen blauen Punkt klicken, um ihn zu entfernen, auf einen roten, um ihn wiederherzustellen.",
       "drawingBadge": "zeichnet",
       "saveMapTitle": "Karte als PNG speichern",
@@ -1602,13 +1735,13 @@
       "imageryVersionCountedTitle": "Bild der Fahrzeugzählung",
       "imageryVersionArchiveTitle": "Archivbild (Esri Wayback)",
       "imageryVersionArchiveGroup": "Esri-Archiv an der Kartenmitte",
-      "imageryVersionResolving": "wird ermittelt …",
-      "imageryVersionLoading": "Archivbilder werden gesucht …",
+      "imageryVersionResolving": "wird ermittelt…",
+      "imageryVersionLoading": "Archivbilder werden gesucht…",
       "imageryVersionNone": "An der Kartenmitte gibt es keine älteren Esri-Bilder.",
       "imageryVersionReset": "Zurücksetzen",
-      "countOnImageButton": "Fahrzeuge auf diesem Bild zählen",
-      "countOnImageRunning": "Zählt auf diesem Bild …",
-      "countOnImageHint": "Zählt die Fahrzeuge des gewählten Standorts auf dem gezeigten Bild neu und ersetzt die gespeicherte Zählung; das Risiko wird neu berechnet.",
+      "countOnImageButton": "Fahrzeuge neu zählen",
+      "countOnImageRunning": "Fahrzeuge werden gezählt…",
+      "countOnImageHint": "Zählt die Fahrzeuge auf dem gezeigten Bild neu. Die gespeicherte Zählung ändert sich erst nach einer Bestätigung.",
       "countOnImageDone": "Auf diesem Bild gezählt: {{to}} Fahrzeuge (vorher {{from}})",
       "countOnImageCoarse": "Das Bild ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
       "countOnImageManualKept": "Deine manuelle Zählung ({{formatted}}) bleibt maßgeblich.",
@@ -1619,9 +1752,9 @@
       "detectionLayerOffHint": "Blende die Ebene „Fahrzeuge“ ein, um Fahrzeuge zu prüfen.",
       "editSectionTitle": "Bearbeiten",
       "nearbyInsuredLayerHint": "Versicherte Standorte im Umkreis des gewählten Standorts",
-      "accumulationClustersLayerHint": "Nah beieinander liegende Standorte, die dasselbe Unwetter treffen kann",
+      "accumulationClustersLayerHint": "Standorte so nah beieinander, dass ein Hagelunwetter sie gemeinsam treffen kann",
       "imageryVersionAutoCounted": "Automatisch (Bild der Fahrzeugzählung)",
-      "imageryVersionStale": "Die Liste gilt noch für die vorige Kartenmitte; die Bildstände hier werden gesucht …",
+      "imageryVersionStale": "Die Liste gilt noch für die vorige Kartenmitte; die Bildstände hier werden gesucht…",
       "dotsOffImage": "Die Fahrzeugpunkte sind blass: Sie wurden auf einem anderen Bild gezählt ({{image}}) und liegen hier nicht unbedingt auf Fahrzeugen.",
       "countOnImageEal": "Hagel-EAL: {{from}} → {{to}}.",
       "countOnImageNoEal": "keine",
@@ -1630,10 +1763,10 @@
       "countOnImageUndo": "Rückgängig",
       "countOnImageUndone": "Vorherige Zählung wiederhergestellt",
       "countOnImageUndoStale": "Nicht rückgängig gemacht: Die Grenze wurde inzwischen geändert und neu gezählt.",
-      "countOnImageConfirmTitle": "Auf diesem Bild zählen?",
+      "countOnImageConfirmTitle": "Gespeicherte Fahrzeugzahl ersetzen?",
       "countOnImageConfirmIntro": "Die Zählung auf {{image}} ersetzt die gespeicherte und ändert die Hagel-EAL. Dieses Bild ist dafür weniger geeignet:",
       "countOnImageConcern": {
-        "older": "Es ist älter als das Bild der jetzigen Zählung ({{counted}}); der Bestand von damals sagt wenig über heute.",
+        "older": "Es ist älter als das Bild der jetzigen Zählung ({{counted}}); die Fahrzeuge darauf sagen wenig über heute.",
         "coarse": "Es ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
         "undated": "Sein Aufnahmedatum ist unbekannt."
       },
@@ -1645,16 +1778,33 @@
       "overlayGroupRisk": "Risiko & Portfolio",
       "overlayGroupOfficial": "Amtliche Karten",
       "thresholdPreview": {
-        "button": "Schwellwert auf diesem Bild prüfen",
+        "button": "Schwellwert prüfen",
         "running": "Zähle bei allen Schwellwerten…",
-        "hint": "Zählt dieses Bild einmal bei allen Schwellwerten. Mit dem Regler erscheinen und verschwinden die Markierungen; die gespeicherte Zählung bleibt.",
+        "hint": "Nur Vorschau: zeigt, welche Fahrzeuge bei einem anderen Erkennungs-Schwellwert zählen. Nichts wird gespeichert.",
         "count_one": "{{vehicles}} Fahrzeug auf diesem Bild",
         "count_other": "{{vehicles}} Fahrzeuge auf diesem Bild",
         "standard": "Standard {{value}}: {{vehicles}}",
-        "applies": "Der Schwellwert gilt auch für den Bestandsverlauf in der Bildhistorie und im Dashboard. Nur Ansicht: gespeicherte Zählung und Risiko bleiben beim Standard.",
         "end": "Vorschau beenden",
-        "failed": "Die Schwellwert-Vorschau ist fehlgeschlagen"
-      }
+        "failed": "Die Schwellwert-Vorschau ist fehlgeschlagen",
+        "applies_one": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeug) und Risiko bleiben unverändert. Bildhistorie und Fahrzeugverlauf im Dashboard nutzen diesen Schwellwert ebenfalls.",
+        "applies_other": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeuge) und Risiko bleiben unverändert. Bildhistorie und Fahrzeugverlauf im Dashboard nutzen diesen Schwellwert ebenfalls.",
+        "appliesNoCount": "Nur Vorschau: Gespeicherte Zählung und Risiko bleiben unverändert."
+      },
+      "parcelsStatus": {
+        "zoomIn": "Näher heranzoomen: Flurstücke erscheinen ab Zoomstufe 17.",
+        "noService": "Für diesen Bereich gibt es keine Flurstücksdaten (Saarland und Ausland nicht abgedeckt).",
+        "loading": "Flurstücke werden geladen…",
+        "failed": "Der Flurstücksdienst für diesen Bereich antwortet nicht. Später erneut versuchen."
+      },
+      "editingInProgress": "Grenzen werden bearbeitet. Mit „Fertig“ im Hinweis oben auf der Karte abschließen.",
+      "countOnImageConfirmBody_one": "Die Fahrzeuge von „{{name}}“ werden auf {{image}} neu gezählt. Das Ergebnis ersetzt die gespeicherte Zählung ({{formatted}} Fahrzeug), und die Hagel-EAL wird neu berechnet.",
+      "countOnImageConfirmBody_other": "Die Fahrzeuge von „{{name}}“ werden auf {{image}} neu gezählt. Das Ergebnis ersetzt die gespeicherte Zählung ({{formatted}} Fahrzeuge), und die Hagel-EAL wird neu berechnet.",
+      "countOnImageConfirmBodyNoCount": "Die Fahrzeuge von „{{name}}“ werden auf {{image}} gezählt, und die Hagel-EAL wird neu berechnet.",
+      "countOnImageConfirmConcerns": "Dieses Bild eignet sich weniger zum Zählen:",
+      "countOnImageConfirmAction": "Zählen und ersetzen",
+      "imageryVersionArchiveShort": "Archiv · {{date}}",
+      "reviewSaved": "Fahrzeugprüfung von {{name}} gespeichert",
+      "reviewSaveFailed": "Die Fahrzeugprüfung konnte nicht gespeichert werden"
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",
@@ -1663,7 +1813,7 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "emptyTitle": "Noch keine Standorte",
-      "emptyDescription": "Adresse links im Standorte-Dock hinzufügen oder CSV/Excel importieren.",
+      "emptyDescription": "Im Standorte-Bereich links eine Adresse hinzufügen oder eine Datei importieren.",
       "analyzingProgress": "{{done}} von {{total}} Standorten analysiert",
       "analyzingEstimating": "Restzeit wird geschätzt…",
       "analyzingRemaining": "noch ca. {{time}}",
@@ -1676,21 +1826,23 @@
       "boundaryEditsMore_one": "1 weiterer Standort mit ungespeicherter Grenze.",
       "boundaryEditsMore_other": "{{count}} weitere Standorte mit ungespeicherter Grenze.",
       "boundaryEditsNext": "Nächsten zeigen",
-      "saveBoundaryEdit": "Speichern & Fahrzeugerkennung aktualisieren",
+      "saveBoundaryEdit": "Speichern & Fahrzeuge neu zählen",
       "undoBoundaryEdit": "Rückgängig",
-      "revertBoundaryDefault": "Auf Standard zurücksetzen",
+      "revertBoundaryDefault": "Standard wiederherstellen",
       "boundaryWarningHint": "Geh sie einzeln durch: Bestätige eine Grenze, wenn sie das Autohaus-Gelände abdeckt, sonst korrigiere sie.",
       "dismissHint": "Hinweis ausblenden",
       "detectionWarning": "Fahrzeugzahlen für {{count}} von {{total}} Standorten nur geschätzt",
-      "detectionReviewSummary": "Maschine: {{machine}} · Hinzugefügt: +{{added}} · Entfernt: −{{removed}} · Geprüfte Summe: {{total}}",
+      "detectionReviewSummary": "Erkannt {{machine}} · hinzugefügt {{added}} · entfernt {{removed}} · gesamt {{total}}",
+      "noClustersInView_one": "Die Kumulation liegt nicht im Ausschnitt – zum Anzeigen herauszoomen.",
+      "noClustersInView_other": "Keine der {{count}} Kumulationen liegt im Ausschnitt – zum Anzeigen herauszoomen.",
       "noClustersInfo": "Keine Kumulationen – dafür braucht es mindestens 2 Standorte innerhalb von {{radius}} km zueinander.",
       "defaultScenarioName": "Hagelkorridor",
       "retryAnalysis": "Erneut versuchen",
       "editingTitle": "Grenzen bearbeiten",
       "editingHint": "Ziehe die Eckpunkte einer Grenze. Nach einer Änderung kannst du sie speichern und die Fahrzeuge neu zählen lassen; Strg+Z (auf dem Mac ⌘Z) macht die letzte Änderung rückgängig.",
       "editingDone": "Fertig",
-      "boundaryWarning_one": "1 Grenze muss geprüft werden",
-      "boundaryWarning_other": "{{count}} Grenzen müssen geprüft werden",
+      "boundaryWarning_one": "1 Grenze zu prüfen",
+      "boundaryWarning_other": "{{count}} Grenzen zu prüfen",
       "boundaryStartReview": "Prüfung starten",
       "boundaryReviewQuestion": "{{position}}/{{count}} · {{name}}: Deckt die Grenze das Autohaus-Gelände ab?",
       "boundaryConfirm": "Ja, bestätigen",
@@ -1724,11 +1876,13 @@
       "locatingTitle_one": "{{count}} Standort wird verortet…",
       "locatingTitle_other": "{{count}} Standorte werden verortet…",
       "locatingDescription": "Die Adressen werden gesucht. Jeder gefundene Standort erscheint sofort auf der Karte.",
-      "reanalyzing": "„{{name}}“ wird neu analysiert …",
+      "reanalyzing": "„{{name}}“ wird neu analysiert…",
       "reanalyzed": "„{{name}}“ neu analysiert",
       "reanalyzeFailed": "„{{name}}“ konnte nicht neu analysiert werden",
       "boundaryConfirmed": "Grenze von „{{name}}“ bestätigt",
-      "clusterMaxZone": "höchste Hagelzone {{zone}}"
+      "clusterMaxZone": "höchste Hagelzone {{zone}}",
+      "vertexLabel": "Grenzpunkt – zum Verschieben ziehen",
+      "vertexAddLabel": "Hier einen Grenzpunkt einfügen – ziehen"
     },
     "boundaryTools": {
       "toolLabel": "Bearbeitungswerkzeug",
@@ -1736,7 +1890,7 @@
       "address": "Adresse",
       "points": "Punkte",
       "selectSite": "Wähle einen Standort aus, um seine Flurstücke anzutippen oder eine Adresse hinzuzufügen.",
-      "parcelsLoading": "Flurstücke werden geladen …",
+      "parcelsLoading": "Flurstücke werden geladen…",
       "parcelsHint": "Tippe ein Flurstück an: Es kommt zur Grenze dazu oder wird herausgenommen. Das Flurstück unter dem Zeiger leuchtet grün, wenn ein Tipp es hinzufügt, rot, wenn er es herausnimmt. Strg+Z (auf dem Mac ⌘Z) macht den letzten Schritt rückgängig.",
       "parcelsPartial": "Das Kataster hat hier nicht alle Flurstücke geliefert; ein Tipp weiter außen lädt sie nach.",
       "parcelsTraced": "In Bayern sind die Flurstücke aus der Flurkarte nachgezeichnet, auf etwa einen halben Meter genau.",
@@ -1766,7 +1920,7 @@
       }
     },
     "buildings": {
-      "loading": "Gebäudeumrisse werden geladen …",
+      "loading": "Gebäudeumrisse werden geladen…",
       "loadFailed": "Die Gebäude-Ebene konnte nicht geladen werden",
       "needsSelection": "Wähle einen Standort, um seine Gebäude zu sehen.",
       "none": "Um diesen Standort wurden keine Gebäudeumrisse gefunden.",
@@ -1806,7 +1960,7 @@
     "result": "Ergebnis",
     "matches": "{{count}} Treffer",
     "exampleHighHail": "Alle Standorte mit hohem Hagelrisiko anzeigen",
-    "exampleUtilisation": "Welche Standorte haben eine Auslastung über 80 %?",
+    "exampleUtilisation": "Welche Standorte haben eine Auslastung über 80 %?",
     "exampleEal": "Standorte mit EAL über 100.000 €",
     "showInDashboard": "Im Dashboard anzeigen",
     "generate": "Generieren",
@@ -1951,15 +2105,15 @@
     "selectBaseline": "Vergleichsstand auswählen…",
     "hailRisk": "Hagelrisiko",
     "estimated": "geschätzt",
-    "boundaryReviewNeeded": "⚠ Grundstücksgrenze prüfen",
+    "boundaryReviewNeeded": "Grenze prüfen",
     "confirmBoundary": "Grenze bestätigen",
     "risk": "Risiko",
     "viewDetails": "Details anzeigen",
     "analyzing": "Wird analysiert…",
-    "vehicleCountEstimated": "⚠ Fahrzeugzahl geschätzt (keine Fahrzeugerkennung)",
+    "vehicleCountEstimated": "Fahrzeugzahl geschätzt (keine Fahrzeugerkennung)",
     "returnPeriod": "Wiederkehrperiode",
     "years": "Jahre",
-    "opacityEalShare": "Deckkraft ∝ EAL-Anteil",
+    "opacityEalShare": "Deckkraft: Anteil an der Hagel-EAL",
     "accumulationClusters": "Kumulationen",
     "showOnMap": "Auf Karte anzeigen",
     "subPortfolio": "Teilportfolio",
@@ -2017,12 +2171,12 @@
     "missingTitle": "KI-Assistent noch nicht eingerichtet",
     "missingDescription": "Lege in den Einstellungen einen KI-Anbieter (OpenAI, Claude, ein lokales Modell oder einen eigenen Endpunkt) und ein Modell fest, um KI-Funktionen zu nutzen.",
     "rejectedTitle": "Zugangsdaten abgelehnt",
-    "rejectedDescription": "Der KI-Endpunkt hat den API-Key nicht akzeptiert (401/403). Prüfe Key, Modell und Endpunkt in den Einstellungen.",
+    "rejectedDescription": "Der KI-Endpunkt hat den API-Key nicht akzeptiert. Prüfe Key, Modell und Endpunkt in den Einstellungen.",
     "openSettings": "KI einrichten"
   },
   "portfolioImport": {
     "title": "Portfolio importieren",
-    "summary": "{{file}}: {{imported}} von {{total}} Zeilen erkannt.",
+    "summary": "{{file}}: {{importable}} von {{total}} Zeilen lassen sich importieren.",
     "skipped_one": "{{count}} Zeile übersprungen.",
     "skipped_other": "{{count}} Zeilen übersprungen.",
     "issues_one": "{{count}} Hinweis – in der Vorschau unten bei der Zeile.",
@@ -2058,9 +2212,9 @@
     "businessExisting": "Gesamtes Portfolio ist Bestandsgeschäft",
     "businessExistingDesc": "Alle Standorte gelten als versichert und fließen in die Kumulation ein.",
     "businessNew": "Gesamtes Portfolio ist Neugeschäft",
-    "businessNewDesc": "Alle Standorte werden als Neugeschäft / Prospect bewertet.",
-    "businessRequired": "Bitte die Geschäftsart wählen – sie bestimmt Darstellung und Bewertung.",
-    "waitForAnalysis": "Bitte warten, bis die laufende Analyse abgeschlossen ist.",
+    "businessNewDesc": "Alle Standorte werden als Neugeschäft bewertet.",
+    "businessRequired": "Oben die Geschäftsart wählen – sie bestimmt Darstellung und Bewertung.",
+    "waitForAnalysis": "Erst nach Abschluss der laufenden Analyse möglich.",
     "cancel": "Abbrechen",
     "confirm_one": "{{count}} Standort importieren",
     "confirm_other": "{{count}} Standorte importieren",
@@ -2081,7 +2235,7 @@
       "title_one": "{{count}} weitere Spalte zuordnen",
       "title_other": "{{count}} weitere Spalten zuordnen",
       "description": "Diese Spalten hat die App nicht erkannt. Ordne sie einem Feld zu, das noch keine Spalte füllt.",
-      "unused": "nicht verwenden",
+      "unused": "Nicht verwenden",
       "fieldFor": "Feld für Spalte {{column}}",
       "apply": "Zuordnung übernehmen",
       "applyHint": "Die Datei wird neu eingelesen; Änderungen in der Vorschau beginnen neu.",
@@ -2103,8 +2257,30 @@
     },
     "notExcel": "Die Datei ist keine gültige Excel-Datei (.xlsx)",
     "notText": "Die Datei ist keine CSV- oder Textdatei",
+    "notTable": "Die Datei enthält keine Tabelle",
     "encodingWindows1252": "Zeichenkodierung: Windows-1252 erkannt (Excel-CSV) – Umlaute werden korrekt gelesen.",
-    "noHeader": "Keine Kopfzeile erkannt: Die erste Zeile wird als Standort gelesen, die Spalten heißen A, B, C … und lassen sich unten zuordnen."
+    "noHeader": "Keine Kopfzeile erkannt: Die erste Zeile wird als Standort gelesen, die Spalten heißen A, B, C … und lassen sich unten zuordnen.",
+    "unsupportedType": "Dieser Dateityp lässt sich nicht importieren",
+    "supportedTypes": "Möglich sind CSV-, TSV- und TXT-Dateien sowie Excel-Arbeitsmappen (.xlsx).",
+    "emptyFile": "Die Datei ist leer",
+    "noRows": "Keine Standortzeilen gefunden",
+    "noRowsHint": "Die Datei braucht eine Kopfzeile (zum Beispiel Name, Adresse) und je Standort eine Zeile.",
+    "allRowsSkipped_one": "Die {{count}} Zeile der Datei lässt sich nicht importieren",
+    "allRowsSkipped_other": "Keine der {{count}} Zeilen der Datei lässt sich importieren",
+    "allRowsSkippedHint": "Jeder Standort braucht mindestens einen Namen. Exakt wiederholte Zeilen werden ausgelassen.",
+    "noLocationColumn": "Keine Spalte mit Adresse oder Koordinaten gefunden",
+    "noLocationColumnHint": "Ohne Adresse oder Breite und Länge lässt sich keine Zeile auf der Karte verorten. Ordne unten eine solche Spalte zu.",
+    "noPlaceableRows": "Keine Zeile lässt sich verorten: Spalte mit Adresse oder Koordinaten zuordnen.",
+    "noneSelected": "Mindestens eine Zeile in der Vorschau auswählen.",
+    "confirmNone": "Importieren",
+    "nameTaken": "Ein Portfolio mit diesem Namen gibt es schon; der Import legt ein zweites an.",
+    "done_one": "{{count}} Standort in „{{name}}“ importiert",
+    "done_other": "{{count}} Standorte in „{{name}}“ importiert",
+    "analysisRunning": "Die Analyse läuft im Hintergrund.",
+    "analysisDone_one": "„{{name}}“: {{count}} Standort analysiert",
+    "analysisDone_other": "„{{name}}“: {{count}} Standorte analysiert",
+    "analysisFailedSome_one": "{{count}} Standort ließ sich nicht analysieren – siehe Standortliste.",
+    "analysisFailedSome_other": "{{count}} Standorte ließen sich nicht analysieren – siehe Standortliste."
   },
   "places": {
     "inPortfolio": "Im Portfolio: {{portfolio}}",
@@ -2121,8 +2297,7 @@
     "copied": "Antwort kopiert",
     "regenerate": "Antwort neu erzeugen",
     "stop": "Antwort stoppen",
-    "needsAi": "Für Fragen an die KI ist ein KI-Anbieter nötig",
-    "needsAiHint": "Richte ihn in den Einstellungen ein. Befehle wie „öffne …“ funktionieren auch ohne.",
+    "needsAi": "Für Fragen ist ein KI-Anbieter nötig. Befehle wie „öffne …“ funktionieren auch ohne.",
     "provenance": "Die KI antwortet auf Basis der Screening-Daten dieses Portfolios (Modell {{model}}; die Hagel-EAL nutzt noch Platzhalterwerte) und dieser Konversation. Die Antworten sind eine Einschätzung, keine Zeichnungsentscheidung.",
     "context_one": "Bezieht sich auf: {{portfolio}} · {{count}} Standort",
     "context_other": "Bezieht sich auf: {{portfolio}} · {{count}} Standorte",
@@ -2166,7 +2341,7 @@
     },
     "emptyChat": "Frag die KI zu deinem Portfolio – oder steuere die App direkt, z. B. „öffne Autohaus …“ oder „zeige Kumulationen auf der Karte“.",
     "lookups": {
-      "running": "Belege werden abgerufen …",
+      "running": "Belege werden abgerufen…",
       "used": "Abgerufene Belege:",
       "external": "Externe Quelle (verbundener MCP-Server):",
       "failed": "fehlgeschlagen",
@@ -2176,7 +2351,14 @@
         "radarHail": "Radar-Hagel",
         "imagery": "Luftbilder"
       }
-    }
+    },
+    "emptyTitle": "Noch keine Fragen",
+    "searchThreads": "Konversationen durchsuchen…",
+    "threadActionsFor": "Aktionen für {{name}}",
+    "rename": "Umbenennen",
+    "renameThreadTitle": "Konversation umbenennen",
+    "threadName": "Name",
+    "deleteThreadHint": "Die Konversation wird mit allen Nachrichten gelöscht. Das lässt sich nicht rückgängig machen."
   },
   "review": {
     "start": "Prüfen",
@@ -2315,7 +2497,7 @@
     "fromFile": "Koordinaten aus der Datei",
     "cannotPlace": "Weder Adresse noch Koordinaten",
     "willGeocode": "Wird über die Adresse verortet",
-    "checking": "Wird geprüft …",
+    "checking": "Wird geprüft…",
     "notFound": "Adresse nicht gefunden",
     "checkFailed": "Prüfung fehlgeschlagen",
     "coords": {
@@ -2323,11 +2505,16 @@
       "swapped": "Breite/Länge vertauscht? Vertauscht läge der Punkt in Deutschland (nicht ausgewählt)"
     },
     "postcodeDiffers": "Gefunden in PLZ {{found}} statt {{requested}} – bitte prüfen",
-    "streetOnly": "Nur die Straße gefunden, nicht Nr. {{number}} – der Standort wird ungenau verortet"
+    "streetOnly": "Nur die Straße gefunden, nicht Nr. {{number}} – der Standort wird ungenau verortet",
+    "fileRow": "Zeile in Datei",
+    "showMore": "{{count}} weitere anzeigen"
   },
   "a2ui": {
     "needsAi": "KI-Dashboards brauchen einen KI-Anbieter",
     "needsAiHint": "Der KI-Assistent baut sie. Richte dafür zuerst einen Anbieter ein.",
+    "templateCreated": "Vorlage „{{name}}“ angelegt",
+    "templateCreatedHint": "Von der App ohne KI gebaut. Mit einem KI-Anbieter baut und ändert der KI-Assistent Dashboards nach deinen Wünschen.",
+    "templateExists": "Vorlage „{{name}}“ ist schon vorhanden und jetzt geöffnet",
     "filter": {
       "all": "Gesamtes Portfolio",
       "zoneRange": "Zone {{min}}–{{max}}",
@@ -2396,8 +2583,8 @@
     },
     "newDraft": "Baue mir ein Dashboard zu ",
     "changeDraft": "Ändere das Dashboard: ",
-    "building": "Dashboard wird erstellt …",
-    "updating": "Dashboard wird angepasst …",
+    "building": "Dashboard wird erstellt…",
+    "updating": "Dashboard wird angepasst…",
     "selectionCount_one": "{{count}} von {{total}} Standorten",
     "selectionCount_other": "{{count}} von {{total}} Standorten",
     "emptyShort": "Keine Standorte in dieser Auswahl",
@@ -2410,7 +2597,8 @@
     "loading": "Radar-Hagelzellen werden geladen …",
     "syncing": "Archiv wird ergänzt",
     "failed": "Das Radar-Hagelarchiv konnte nicht gelesen werden.",
-    "empty": "Das lokale Archiv ist noch leer. Der DWD stellt nur die letzten 48 Stunden bereit; die App sammelt ab jetzt mit.",
+    "empty": "Das lokale Archiv ist noch leer",
+    "emptyHint": "Der DWD stellt nur die letzten 48 Stunden bereit; die App sammelt ab jetzt mit.",
     "none": "Seit {{from}} ist keine Hagelzelle näher als {{radius}} km am Standort vorbeigezogen.",
     "class": {
       "large": "Großhagel",
@@ -2421,7 +2609,7 @@
     "distance": "{{km}} km entfernt",
     "archive": "Lokales Archiv {{from}} bis {{to}}.",
     "offline": "Der DWD war nicht erreichbar; gezeigt wird das gespeicherte Archiv.",
-    "note": "Quelle: DWD-Zellverfolgung KONRAD3D. Der Umriss ist die ganze Gewitterzelle, Hagel fällt nur in einem Teil davon. Nur Kontext, geht nicht in die Hagel-EAL ein.",
+    "note": "Quelle: DWD-Zellverfolgung KONRAD3D. Der Umriss ist die ganze Unwetterzelle, Hagel fällt nur in einem Teil davon. Nur Kontext, geht nicht in die Hagel-EAL ein.",
     "summaryNone": "kein Treffer",
     "summaryDays_one": "{{count}} Hageltag",
     "summaryDays_other": "{{count}} Hageltage",
@@ -2524,8 +2712,8 @@
     "hitsList": "Erreichte Standorte",
     "title": "Hagel-Szenarien",
     "tabs": {
-      "create": "Neuer Sturm",
-      "open": "Echte & gespeicherte"
+      "create": "Neues Hagelunwetter",
+      "open": "Echte & gespeicherte Hagelunwetter"
     },
     "path": "Weg",
     "paths": {
@@ -2548,23 +2736,24 @@
       "s-n": "S → N",
       "nw-se": "NW → SO"
     },
-    "storms_one": "{{count}} Gewitter",
-    "storms_other": "{{count}} Gewitter",
+    "storms_one": "{{count}} Hagelunwetter",
+    "storms_other": "{{count}} Hagelunwetter",
     "simPortfolio": "Auf mein Portfolio",
     "simGermany": "Zufällig über Deutschland",
     "pickStart": "Startpunkt per Klick",
-    "noPortfolio": "Für Unwetter auf das Portfolio braucht es Standorte mit Koordinaten.",
+    "noPortfolio": "Für Hagelunwetter auf das Portfolio braucht es Standorte mit Koordinaten.",
     "speedKmh": "Zuggeschwindigkeit",
     "drawTrack": "Zugbahn einzeichnen",
-    "drawHint": "Klicke Punkte der Zugbahn in die Karte, Doppelklick beendet. Der Sturm zieht dann in 5-Minuten-Schritten entlang der Linie.",
+    "drawHint": "Klicke Punkte der Zugbahn in die Karte, Doppelklick beendet. Das Hagelunwetter zieht dann in 5-Minuten-Schritten entlang der Linie.",
     "historicIntro": "Echte Unwettertage seit 2001 aus der DWD-Radarklimatologie (RADKLIM). Die stärksten Niederschlagskerne dienen als Hagel-Indikator. Ein Tag sind 10–35 MB vom DWD.",
-    "presetAndreas": "„Andreas“ · 28.07.2013",
+    "presetAndreas": "„Andreas“ · {{date}}",
     "historicDay": "Echter Unwettertag",
     "historicLoad": "Laden",
     "historicLoading": "Lädt vom DWD und wertet 288 Radarbilder aus. Das dauert meist ein bis zwei Minuten.",
     "historicNone": "Am {{day}} gab es keine starken Gewitterkerne",
     "historicFailed": "Der Tag konnte nicht geladen werden",
-    "libraryEmpty": "Noch nichts gespeichert. Simulierte Stürme lassen sich mit dem Speichern-Symbol behalten.",
+    "libraryEmptyTitle": "Noch keine gespeicherten Hagelunwetter",
+    "libraryEmpty": "Simulierte Hagelunwetter lassen sich mit dem Speichern-Symbol behalten.",
     "sources": {
       "radar": "Radar",
       "radklim": "Historisch",
@@ -2572,34 +2761,34 @@
       "simulation": "Simuliert",
       "drawn": "Gezeichnet"
     },
-    "loadingEvent": "Ereignis wird geladen …",
+    "loadingEvent": "Ereignis wird geladen…",
     "saveScenario": "Als Szenario speichern",
     "saved": "„{{name}}“ gespeichert",
     "saveFailed": "Speichern fehlgeschlagen",
     "unload": "Ereignis entfernen",
     "figureReached": "Getroffen",
     "figureExposure": "Exposure",
-    "nearestMiss": "Kein Standort getroffen. Am nächsten kam der Sturm dem Standort „{{name}}“ ({{km}} km).",
+    "nearestMiss": "Kein Standort getroffen. Am nächsten kam das Hagelunwetter dem Standort „{{name}}“ ({{km}} km).",
     "radius": "Wirkradius: {{km}} km",
     "notes": {
-      "radar": "Quelle: DWD KONRAD3D. Der Umriss ist die ganze Gewitterzelle.",
+      "radar": "Quelle: DWD KONRAD3D. Der Umriss ist die ganze Unwetterzelle.",
       "radklim": "Quelle: DWD RADKLIM. Starkniederschlagskerne als Hagel-Indikator, kein Hagelnachweis.",
       "import": "Quelle: importierte Datei, nicht von der App geprüft.",
-      "simulation": "Synthetischer Sturm mit typischen Größen und Geschwindigkeiten, keine Beobachtung.",
-      "drawn": "Eingezeichneter Sturm mit typischen Größen, keine Beobachtung."
+      "simulation": "Synthetisches Hagelunwetter mit typischen Größen und Geschwindigkeiten, keine Beobachtung.",
+      "drawn": "Eingezeichnetes Hagelunwetter mit typischen Größen, keine Beobachtung."
     },
     "lossNote": "Schaden = Exposure × Schadensatz der Hagelklasse. Stresstest, nicht Teil der Hagel-EAL.",
     "simNamePortfolio": "Unwetter auf Portfolio #{{seed}}",
     "simNameGermany": "Unwetterlage #{{seed}}",
     "simNamePoint": "Einzelsturm #{{seed}}",
-    "drawnName": "Gezeichneter Sturm #{{seed}}",
+    "drawnName": "Gezeichnetes Hagelunwetter #{{seed}}",
     "drawDone_one": "Fertig ({{count}} Punkt)",
     "drawDone_other": "Fertig ({{count}} Punkte)",
     "drawCancel": "Abbrechen",
-    "pickStartHint": "Klicke in die Karte, wo der Sturm entstehen soll. Er zieht in der gewählten Richtung weiter.",
+    "pickStartHint": "Klicke in die Karte, wo das Hagelunwetter entstehen soll. Es zieht in der gewählten Richtung weiter.",
     "loadedBadge": "läuft",
     "details": "Details",
-    "dragHint": "Am Griff in der Karte ziehen, um den Sturm zu verschieben.",
+    "dragHint": "Am Griff in der Karte ziehen, um das Hagelunwetter zu verschieben.",
     "shiftedBy": "Verschoben: {{what}}",
     "ofTotal": "von {{total}}",
     "kmDir": "{{km}} km {{dir}}",
@@ -2611,7 +2800,7 @@
     "drawCorridor": "Korridor einzeichnen",
     "redrawCorridor": "Korridor neu zeichnen",
     "drawCorridorHint": "Klicke Punkte der Korridor-Mittellinie in die Karte, Doppelklick beendet. Breite und Stärke lassen sich danach im Panel ändern.",
-    "trackIntro": "Ein Sturm zieht in 5-Minuten-Schritten entlang der Linie und wird abgespielt.",
+    "trackIntro": "Ein Hagelunwetter zieht in 5-Minuten-Schritten entlang der Linie und wird abgespielt.",
     "corridorIntro": "Alle Standorte im Korridor gelten mit derselben Stärke als getroffen; nichts wird abgespielt.",
     "corridorWidth": "Breite: {{km}} km",
     "corridorExposure": "Exposure × {{value}}",
@@ -2620,7 +2809,7 @@
     "corridorHitsList": "Standorte im Korridor",
     "corridorNote": "Modell {{model}}, Exposure × {{multiplier}}. Schaden = Exposure × Schadensatz der Stärke (Parameter). Die Wiederkehrperiode beschreibt das Szenario und ändert die Zahlen nicht. Deterministischer Stresstest, keine Katastrophensimulation und nicht Teil der Hagel-EAL.",
     "corridorBadge": "Korridor",
-    "listLoading": "Gespeicherte Ereignisse werden geladen …",
+    "listLoading": "Gespeicherte Ereignisse werden geladen…",
     "libraryList": "Gespeicherte Ereignisse",
     "deleteEventNamed": "„{{name}}“ löschen",
     "speedShort": "Tempo",
@@ -2629,7 +2818,10 @@
     "importNotGeojson": "Erwartet wird eine GeoJSON-FeatureCollection oder ein Feature.",
     "importNoPolygons": "Die Datei enthält keine Polygon-Fußabdrücke in WGS84 (Länge/Breite).",
     "importTooManyPolygons": "Die Datei enthält zu viele Polygone.",
-    "intro": "Lass ein Hagelunwetter über die Karte ziehen und sieh, welche Standorte es trifft und was das kostet."
+    "intro": "Lass ein Hagelunwetter über die Karte ziehen und sieh, welche Standorte es trifft und was das kostet.",
+    "peakClass": "Höchstwert: {{hail}}",
+    "deleteConfirmTitle": "„{{name}}“ löschen?",
+    "deleteConfirmBody": "Das gespeicherte Hagelunwetter wird aus der Liste entfernt. Das lässt sich nicht rückgängig machen."
   },
   "aiInsight": {
     "copy": "Kopieren",
@@ -2649,21 +2841,21 @@
       "3": "tragend"
     },
     "effect": {
-      "unavailable": "Kein belastbarer EAL.",
-      "higher": "Der tatsächliche EAL kann höher liegen.",
-      "lower": "Der tatsächliche EAL kann niedriger liegen.",
-      "either": "Der EAL kann in beide Richtungen abweichen."
+      "unavailable": "Keine belastbare Hagel-EAL.",
+      "higher": "Die tatsächliche Hagel-EAL kann höher liegen.",
+      "lower": "Die tatsächliche Hagel-EAL kann niedriger liegen.",
+      "either": "Die Hagel-EAL kann in beide Richtungen abweichen."
     },
     "kind": {
       "notAnalyzed": "Der Standort ist noch nicht analysiert.",
       "noVehicleCount": "Auf dem Gelände wurden keine Fahrzeuge gezählt; ohne Zählung gibt es keinen Hagel-EAL.",
       "estimatedVehicles": "Die Fahrzeugzahl ist aus der Fläche geschätzt, nicht gezählt.",
       "syntheticBoundary": "Die Grundstücksgrenze ist ein Ersatzkreis um den Punkt mit angenommenem Radius.",
-      "boundaryReview": "Die Grundstücksgrenze ist zur Prüfung markiert (Konfidenz {{confidence}} %) und nicht bestätigt.",
+      "boundaryReview": "Die Grundstücksgrenze ist zur Prüfung markiert (Konfidenz {{confidence}} %) und nicht bestätigt.",
       "staleImagery": "Gezählt wurde auf einem Luftbild von {{year}}, rund {{age}} Jahre alt.",
       "stockSnapshot": "Auf {{images}} archivierten Bildern lag der Bestand zwischen {{low}} und {{high}} Fahrzeugen (Median {{median}}); die verwendete Zählung ist kein typischer Tag.",
       "singleImage": "Die Zählung stammt von einem einzigen Luftbild, also dem Bestand eines Tages.",
-      "lowDetectionConfidence": "Die Erkennung ist sich bei der Fahrzeugzahl nur zu {{confidence}} % sicher.",
+      "lowDetectionConfidence": "Die Erkennung ist sich bei der Fahrzeugzahl nur zu {{confidence}} % sicher.",
       "zoneEstimated": "Hagelzone {{zone}} ist aus Wetterdaten geschätzt, nicht aus der Postleitzahlentabelle oder von einem Anbieter.",
       "fallbackData": "Für diese Quellen wurden Ersatzdaten verwendet: {{sources}}.",
       "placeholderParameters": "Hagelhäufigkeit und Schaden je Fahrzeug sind unkalibrierte Platzhalterwerte.",
@@ -2758,6 +2950,26 @@
     "description": "Jede Anfrage, die die App an einen KI-Anbieter sendet: wann, wofür, an welches Modell, mit welchem Text und welcher Antwort. Das Protokoll bleibt auf diesem Computer.",
     "enable": "Protokoll führen",
     "enableHint": "Die letzten 500 Anfragen werden gespeichert. Bilder werden gezählt, nicht gespeichert.",
+    "feature": {
+      "dashboardSurface": "Dashboard aus einem Satz",
+      "chatIntent": "Chat: Frage verstehen",
+      "chatTools": "Chat: Nachschlagen",
+      "stream_chat": "Chat",
+      "stream_nlquery": "Frage zum Portfolio",
+      "reviewPlan": "Prüfreihenfolge",
+      "columnMapping": "Vorschläge für Importspalten",
+      "scenarioDraft": "Hagelszenario aus einem Satz",
+      "testConnection": "Verbindungstest",
+      "test": "Verbindungstest",
+      "listModels": "Modellliste",
+      "detectLocal": "Suche nach lokalen Modellen",
+      "siteCheck": "Standort-Fragen am Luftbild",
+      "boundaryOpinion": "Zweitmeinung zur Grenze",
+      "evidenceMemo": "Notiz mit geprüften Zahlen",
+      "questionnaireAnswers": "Antworten aus der Rückmeldung des Autohauses",
+      "hailNet": "Hagelnetz-Prüfung",
+      "other": "Sonstige Anfrage"
+    },
     "empty": "Noch keine KI-Anfrage protokolliert.",
     "col": {
       "time": "Zeit",
@@ -2792,6 +3004,9 @@
     "test": "Verbindung testen",
     "testFailed": "Verbindung fehlgeschlagen",
     "remove": "{{name}} entfernen",
+    "removeConfirm": "Entfernen",
+    "removeText": "Der Server und sein gespeichertes Zugangs-Token werden von diesem Computer gelöscht; der Chat nutzt ihn nicht mehr.",
+    "removeTitle": "„{{name}}“ entfernen?",
     "tokenPlaceholder": "Zugriffstoken (optional)",
     "tokenStored": "Token gespeichert",
     "tokenSave": "Token speichern",
@@ -2817,6 +3032,7 @@
     "description": "Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder ein eigener Agent, können das Portfolio lesen und, wenn du es erlaubst, die App bedienen. Nur von diesem Computer aus und nur mit Token, einer Art Passwort für Programme.",
     "enable": "Zugriff einschalten",
     "enableHint": "Startet einen lokalen Dienst auf 127.0.0.1. Ausgeschaltet ist nichts erreichbar.",
+    "enableFirst": "Aus: Nichts ist erreichbar. Die Schalter darunter gelten, sobald der Zugriff an ist.",
     "mcp": "MCP-Server",
     "mcpHint": "Werkzeuge für Assistenten wie Claude: Portfolios, Standorte, Belege. Mit Portfolio-Ansicht direkt im Chat (MCP App).",
     "control": "Bedienung erlauben",
@@ -2876,7 +3092,8 @@
     "currentValues": "Werte des geöffneten Portfolios",
     "invalid": "Bitte einen Wert zwischen {{min}} und {{max}} eingeben.",
     "more": "Alle weiteren Parameter (Hagel-EAL, PML, Schwellen) stehen auf der Seite „Parameter“ und lassen sich jederzeit ändern.",
-    "keepsParameters": "Die Standorte kommen in ein bestehendes Portfolio und werden mit dessen Parametern bewertet."
+    "keepsParameters": "Die Standorte kommen in ein bestehendes Portfolio und werden mit dessen Parametern bewertet.",
+    "zonePrefix": "Zone"
   },
   "siteQuestions": {
     "title": "Standort-Fragen",
@@ -2941,17 +3158,18 @@
     "ask": "Mit {{engine}} prüfen",
     "staysLocal": "Das Luftbild bleibt auf diesem Computer ({{model}}).",
     "leavesComputer": "Das Luftbild wird an {{engine}} gesendet ({{model}}).",
-    "noProbabilities": "Das KI-Modell antwortet in Worten, ohne Wahrscheinlichkeiten.",
-    "probabilitiesHidden": "Wahrscheinlichkeiten werden erst gezeigt, wenn für diese Engine gemessene Schwellen vorliegen (Einstellungen → KI → Standort-Fragen).",
-    "notSetUp": "Für die Standort-Fragen ist noch keine Engine eingerichtet. Einstellungen → KI → Standort-Fragen.",
+    "askLlm": "Mit KI prüfen",
+    "leavesComputerLlm": "Das Luftbild wird an den eingerichteten KI-Anbieter gesendet ({{model}}).",
+    "noProbabilities": "Die KI antwortet in Worten, ohne Wahrscheinlichkeiten.",
+    "probabilitiesHidden": "Wahrscheinlichkeiten werden erst gezeigt, wenn für dieses Modell gemessene Schwellen vorliegen (Einstellungen → KI → Standort-Fragen).",
     "imageUnusable": "Das Luftbild lässt keine Beurteilung zu (Wolken, Schnee, Schatten oder Unschärfe); alle Antworten sind „unklar“.",
     "tooLarge": "Das Modell passt nicht in den Arbeitsspeicher: Es braucht {{need}} GiB, frei sind {{free}} GiB. Bitte ein kleineres Modell wählen, etwa Liquid AI d1 2B.",
     "disclaimer": "Beobachtungen zum Gelände. Sie ändern weder Fahrzeugzahl noch Grenze noch Hagel-EAL; das Modell zählt jedes Fahrzeug auf dem Gelände als exponiert.",
     "run": {
       "button": "Standort-Fragen für alle prüfen",
-      "hint": "Fragt {{engine}} für jeden analysierten Standort ohne Antwort dieser Engine, höchste Hagel-EAL zuerst. Die Luftbilder werden dafür gesendet.",
-      "hintLocal": "Fragt das lokale Modell für jeden analysierten Standort ohne Antwort, höchste Hagel-EAL zuerst. Die Luftbilder bleiben auf diesem Computer.",
-      "nothing": "Alle analysierten Standorte haben schon Antworten dieser Engine",
+      "hint": "Höchste Hagel-EAL zuerst; die Luftbilder werden an {{engine}} gesendet.",
+      "hintLocal": "Höchste Hagel-EAL zuerst; die Luftbilder bleiben auf diesem Computer.",
+      "nothing": "Alle analysierten Standorte haben schon Antworten aus der eingestellten Quelle",
       "progress": "Standort-Fragen: {{done}} von {{total}} Standorten",
       "stop": "Anhalten",
       "failed": "Die Standort-Fragen konnten nicht beantwortet werden",
@@ -2961,11 +3179,12 @@
     },
     "settings": {
       "title": "Standort-Fragen am Luftbild",
-      "description": "Optional. Ein Bildmodell beantwortet die Standort-Fragen (etwa Hagelnetze, Carports, Parkdeck) am Luftbild vor. Decision-Modelle nennen dazu, wie wahrscheinlich „ja“ ist, und schreiben keinen Text; offene Modelle laufen lokal in Ollama. Ohne Modell beantwortest du die Fragen von Hand.",
+      "description": "Optional. Ein Bildmodell beantwortet die Standort-Fragen (etwa Hagelnetze, Carports, Parkdeck) am Luftbild vor. Entscheidungsmodelle nennen dazu, wie wahrscheinlich „ja“ ist, und schreiben keinen Text; offene Modelle laufen lokal in Ollama. Ohne Modell beantwortest du die Fragen von Hand.",
       "engine": "Wer antwortet",
       "answersLocal": "Aktuell antwortet {{engine}} ({{model}}). Das Luftbild bleibt auf diesem Computer.",
       "answersRemote": "Aktuell antwortet {{engine}} ({{model}}). Das Luftbild wird dorthin gesendet.",
       "noEngine": "Kein Modell eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet.",
+      "aiNotSetUp": "Der KI-Assistent ist noch nicht eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet. Richte ihn in der Karte oben ein.",
       "model": "Modell",
       "openaiHint": "Nutzt den OpenAI-Schlüssel aus den KI-Einstellungen. Verarbeitung in Europa lässt sich im OpenAI-Projekt einstellen.",
       "googleHint": "Gemini Decision 1 über die Gemini API. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte.",
@@ -2981,7 +3200,7 @@
       "ollamaUrlHint": "Nur auf diesem Computer. Leer: http://localhost:11434.",
       "ollamaUnreachable": "Ollama ist nicht erreichbar. Ollama installieren und starten (ollama.com), dann diese Seite neu öffnen.",
       "ollamaModel": "Modell in Ollama",
-      "ollamaModelHint": "Name eines installierten Decision-Modells, z. B. d1:2b.",
+      "ollamaModelHint": "Name eines installierten Entscheidungsmodells, z. B. d1:2b.",
       "otherInstalled": "Außerdem installiert: {{models}}",
       "modelNote": {
         "small": "Klein und schnell, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}.",
@@ -2993,14 +3212,14 @@
       "download": "Laden (~{{size}} GB)",
       "installed": "{{model}} installiert und gewählt",
       "llmHint": "Das KI-Modell aus den Einstellungen oben beantwortet die Fragen in Worten, ohne Wahrscheinlichkeiten. Es braucht ein Modell mit Bildeingabe.",
-      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Decision-Modelle (Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür oben „Open-Source-Modell in Ollama“ wählen.",
+      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Entscheidungsmodelle (Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür oben „Open-Source-Modell in Ollama“ wählen.",
       "test": "Verbindung testen",
-      "testOk": "Verbunden ({{model}}): Testfrage mit {{p}} % „ja“ beantwortet.",
+      "testOk": "Verbunden ({{model}}): Testfrage mit {{p}} % „ja“ beantwortet.",
       "testOkNoProbability": "Eingerichtet ({{model}}). Das KI-Modell antwortet ohne Wahrscheinlichkeiten.",
       "testFailed": "Test fehlgeschlagen: {{error}}",
       "calibrationTitle": "Abgleich mit deinen Antworten",
-      "calibrationHint": "Vergleicht die Wahrscheinlichkeiten jeder Engine mit den Antworten von Underwriter und Händler im offenen Portfolio. Ab 20 Standorten mit je mindestens 5 Ja- und 5 Nein-Antworten werden Schwellen vorgeschlagen, bei denen „ja“ und „nein“ in mindestens 90 % der Fälle stimmen. Übernommene Schwellen gelten für die Anzeige; Wahrscheinlichkeiten werden erst dann gezeigt.",
-      "calibrationEmpty": "Noch keine Standorte, an denen eine Engine mit Wahrscheinlichkeit und eine Person dieselbe Frage beantwortet haben.",
+      "calibrationHint": "Vergleicht die Wahrscheinlichkeiten jedes Modells mit den Antworten aus dem Underwriting und vom Händler im offenen Portfolio. Ab 20 Standorten mit je mindestens 5 Ja- und 5 Nein-Antworten werden Schwellen vorgeschlagen, bei denen „ja“ und „nein“ in mindestens 90 % der Fälle stimmen. Übernommene Schwellen gelten für die Anzeige; Wahrscheinlichkeiten werden erst dann gezeigt.",
+      "calibrationEmpty": "Noch keine Standorte, an denen ein Modell mit Wahrscheinlichkeit und eine Person dieselbe Frage beantwortet haben.",
       "question": "Frage",
       "labels": "Vergleiche",
       "brier": "Brier-Wert",

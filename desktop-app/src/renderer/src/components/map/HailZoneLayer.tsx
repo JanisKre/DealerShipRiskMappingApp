@@ -4,6 +4,7 @@ import L from "leaflet";
 import { notify } from "@renderer/lib/notify";
 import { hailZoneColor } from "@renderer/lib/riskColor";
 import { useMapStore } from "@renderer/store/mapStore";
+import { attributionHtml } from "./attributionHtml";
 import { useMap } from "./leaflet-react";
 
 const PANE = "hail-zone-pane";
@@ -73,7 +74,8 @@ export function HailZoneLayer(): null {
           return polygon;
         });
         group = L.layerGroup(layers).addTo(map);
-        attribution = overlay.attribution;
+        // A short linked name, not the raw URL of the data's credit line.
+        attribution = attributionHtml(overlay.attribution);
         map.attributionControl?.addAttribution(attribution);
       })
       .catch((error: unknown) => {

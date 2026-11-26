@@ -1,22 +1,23 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { FoldableSettingsCard } from "./FoldableSettingsCard";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import {
   Bot,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   HardDrive,
   Loader2,
   PlugZap,
   RefreshCw,
   Server,
   Sparkles,
+  Trash2,
+  TriangleAlert,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
 import { errorReason, notify } from "@renderer/lib/notify";
+import { markAutosaved } from "@renderer/lib/autosave";
 import type { LlmConnectionTest, LocalRuntimeStatus } from "@shared/ipc-schema";
 import {
   DEFAULT_LOCAL_BASE_URL,
@@ -27,8 +28,18 @@ import {
   type LocalRuntime,
 } from "@shared/llm-config";
 import type { LlmProvider, LlmSettings, Settings } from "@shared/types";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/components/ui/dialog";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
 import {
@@ -39,6 +50,7 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import { cn } from "@renderer/lib/utils";
+import { ChoiceCards } from "./ChoiceCards";
 import { HuggingFaceModelBrowser } from "./HuggingFaceModelBrowser";
 import { SettingInfo } from "./SettingInfo";
 import { validateLlmBaseUrl } from "./llmBaseUrl";
@@ -63,6 +75,21 @@ type ModelOption = { id: string; label?: string };
 /** The error's reason, or a general sentence when it carries none. */
 function ipcErrorMessage(error: unknown): string {
   return errorReason(error) || i18n.t("common.operationFailed");
+}
+
+/**
+ * Technical detail of a failed test for the second line, without an
+ * internal code ("LLM_NOT_CONFIGURED: …"); null when the translated line
+ * above already says everything.
+ */
+export function testDetail(result: LlmConnectionTest): string | null {
+  if (result.ok || result.code === "not_configured" || !result.detail)
+    return null;
+  const detail = result.detail.trim();
+  if (detail.startsWith(LLM_NOT_CONFIGURED)) return null;
+  // A leading SCREAMING_CODE: is for the logs.
+  const text = detail.replace(/^[A-Z][A-Z0-9_]{3,}:\s*/, "");
+  return text || null;
 }
 
 /** Preset whose base URL is configured (an empty URL means Ollama). */
@@ -93,10 +120,13 @@ export function LlmSettingsCard({
   settings,
   onSettingsChange,
   highlight,
+  onReadyChange,
   ref,
 }: Readonly<{
   settings: Settings;
   onSettingsChange: (next: Settings) => void;
+  /** The card's own verdict (a stored but rejected key is not ready). */
+  onReadyChange?: (ready: boolean) => void;
   /** Ring around the card when the user arrived from the setup prompt. */
   highlight: boolean;
   ref?: React.Ref<HTMLDivElement>;
@@ -119,6 +149,7 @@ export function LlmSettingsCard({
   const [manualModel, setManualModel] = useState("");
   const [manualEntry, setManualEntry] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState(false);
 
   const [models, setModels] = useState<ModelOption[] | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -127,6 +158,9 @@ export function LlmSettingsCard({
   const [modelsHint, setModelsHint] = useState<string | null>(null);
   const [accessRejected, setAccessRejected] = useState(false);
   const ready = configured && !accessRejected;
+  useEffect(() => {
+    onReadyChange?.(ready);
+  }, [ready, onReadyChange]);
   const [localStatus, setLocalStatus] = useState<LocalRuntimeStatus[] | null>(
     null,
   );
@@ -175,7 +209,7 @@ export function LlmSettingsCard({
         llm: { provider, model, ...llm, ...partial },
       });
       onSettingsChange(next);
-      notify.success(t("common.saved"));
+      markAutosaved();
       return true;
     } catch (err) {
       console.error("Saving LLM settings failed:", err);
@@ -191,10 +225,32 @@ export function LlmSettingsCard({
       setApiKey("");
       setAccessRejected(false);
       onSettingsChange(await window.api.getSettings());
-      notify.success(t("common.saved"));
+      notify.success(t("settings.apiKeySaved"));
     } catch (err) {
       console.error("Saving LLM API key failed:", err);
       notify.failed(err, t("common.saveFailed"));
+    }
+  }
+
+  async function removeApiKey(): Promise<void> {
+    try {
+      await window.api.deleteLlmApiKey(provider);
+      setApiKey("");
+      setAccessRejected(false);
+      const next = await window.api.getSettings();
+      onSettingsChange(next);
+      notify.success(
+        t(
+          next.llm?.hasApiKey
+            ? "settings.apiKeyRemovedEnvRemains"
+            : "settings.apiKeyRemoved",
+        ),
+      );
+    } catch (err) {
+      console.error("Removing LLM API key failed:", err);
+      notify.failed(err, t("settings.apiKeyRemoveFailed"));
+    } finally {
+      setConfirmRemoveKey(false);
     }
   }
 
@@ -220,14 +276,18 @@ export function LlmSettingsCard({
       if (setupError)
         setModelsHint(
           // Nothing entered yet, or the endpoint refused the access: two
-          // different things to do.
+          // different things to do. A refused stored key is already said
+          // at the key ("The provider rejected the stored key"), so the
+          // model field doesn't repeat it (R-AI-01).
           message.includes(LLM_NOT_CONFIGURED)
             ? t(
                 provider === "custom"
                   ? "settings.models.needBaseUrl"
                   : "settings.models.needKey",
               )
-            : t("aiSetup.rejectedDescription"),
+            : llm?.hasApiKey
+              ? null
+              : t("aiSetup.rejectedDescription"),
         );
       else if (
         /Unexpected token|not valid JSON|Unexpected end of JSON/i.test(message)
@@ -300,7 +360,7 @@ export function LlmSettingsCard({
   const apiKeyId = useId();
 
   return (
-    <FoldableSettingsCard
+    <FoldableCard
       ref={ref}
       className={cn(highlight && !ready && "ring-2 ring-primary")}
       // Open when the user came from the AI setup prompt.
@@ -315,44 +375,35 @@ export function LlmSettingsCard({
         />
       }
       badge={
-        <Badge variant={ready ? "secondary" : "outline"}>
+        <Badge
+          variant="secondary"
+          className={ready ? undefined : "text-muted-foreground"}
+        >
           {t(ready ? "settings.llmReady" : "settings.llmNotReady")}
         </Badge>
       }
       summary={t("settings.llmSummary")}
-      description={t("settings.llmDescription")}
+      // No long description under the title: the ⓘ holds it, the summary
+      // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-6"
     >
       {/* 1 — Provider */}
       <Step number={1} title={t("settings.steps.provider")}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PROVIDERS.map(({ id, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={provider === id}
-              onClick={() => {
-                // Endpoint and model belong to the previous provider.
-                if (id !== provider)
-                  void saveLlm({ provider: id, baseUrl: "", model: "" });
-              }}
-              className={cn(
-                "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                provider === id && "border-primary bg-primary/5",
-              )}
-            >
-              <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">
-                  {t(`settings.providers.${id}.title`)}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {t(`settings.providers.${id}.description`)}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <ChoiceCards
+          label={t("settings.steps.provider")}
+          value={provider}
+          onChange={(id) => {
+            // Endpoint and model belong to the previous provider.
+            if (id !== provider)
+              void saveLlm({ provider: id, baseUrl: "", model: "" });
+          }}
+          choices={PROVIDERS.map(({ id, icon }) => ({
+            value: id,
+            icon,
+            title: t(`settings.providers.${id}.title`),
+            description: t(`settings.providers.${id}.description`),
+          }))}
+        />
       </Step>
 
       {/* 2 — Access */}
@@ -404,9 +455,10 @@ export function LlmSettingsCard({
                   id={apiKeyId}
                   className="min-w-0 flex-1"
                   type="password"
+                  autoComplete="off"
                   value={apiKey}
                   placeholder={
-                    llm?.hasApiKey && !accessRejected
+                    llm?.hasApiKey
                       ? t("settings.apiKeySetPlaceholder")
                       : t("settings.apiKeyUnsetPlaceholder")
                   }
@@ -420,48 +472,68 @@ export function LlmSettingsCard({
                   {t("common.save")}
                 </Button>
               </form>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.apiKeyHint")}
-              </p>
+              {llm?.hasApiKey ? (
+                // The stored state, said in words, and the way to remove it.
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    className={cn(
+                      "flex items-center gap-1.5 text-xs",
+                      accessRejected ? "text-destructive" : "text-success",
+                    )}
+                  >
+                    {accessRejected ? (
+                      <TriangleAlert className="size-3.5 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                    )}
+                    {t(
+                      accessRejected
+                        ? "settings.apiKeyRejected"
+                        : "settings.apiKeyStored",
+                    )}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setConfirmRemoveKey(true)}
+                  >
+                    <Trash2 />
+                    {t("settings.apiKeyRemove")}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.apiKeyHint")}
+                </p>
+              )}
             </div>
           </>
         )}
 
         {provider !== "custom" && (
-          <div className="space-y-2">
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto gap-1 px-0 text-xs text-muted-foreground hover:text-foreground"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              {showAdvanced ? (
-                <ChevronDown className="size-3.5" />
-              ) : (
-                <ChevronRight className="size-3.5" />
+          <Disclosure
+            title={t("settings.advanced")}
+            summary={llm?.baseUrl?.trim() || undefined}
+            open={showAdvanced}
+            onOpenChange={setShowAdvanced}
+          >
+            <BaseUrlField
+              value={baseUrl}
+              placeholder={DEFAULT_BASE_URLS[provider]}
+              hint={t(
+                provider === "local"
+                  ? "settings.local.baseUrlHint"
+                  : "settings.baseUrlHint",
               )}
-              {t("settings.advanced")}
-            </Button>
-            {showAdvanced && (
-              <BaseUrlField
-                value={baseUrl}
-                placeholder={DEFAULT_BASE_URLS[provider]}
-                hint={t(
-                  provider === "local"
-                    ? "settings.local.baseUrlHint"
-                    : "settings.baseUrlHint",
-                )}
-                error={
-                  baseUrlCheck.ok
-                    ? null
-                    : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
-                }
-                onChange={setBaseUrl}
-                onCommit={commitBaseUrl}
-              />
-            )}
-          </div>
+              error={
+                baseUrlCheck.ok
+                  ? null
+                  : t(`settings.baseUrlErrors.${baseUrlCheck.problem}`)
+              }
+              onChange={setBaseUrl}
+              onCommit={commitBaseUrl}
+            />
+          </Disclosure>
         )}
       </Step>
 
@@ -544,7 +616,7 @@ export function LlmSettingsCard({
               <p className="text-xs text-muted-foreground">{modelsHint}</p>
             )}
             {modelsError && !localRuntimeMissing && (
-              <p className="text-xs text-destructive">
+              <p className="text-sm text-destructive">
                 {t("settings.models.failed", { error: modelsError })}
               </p>
             )}
@@ -584,6 +656,28 @@ export function LlmSettingsCard({
         {testResult && <ConnectionTestResult result={testResult} />}
       </Step>
 
+      <Dialog open={confirmRemoveKey} onOpenChange={setConfirmRemoveKey}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("settings.apiKeyRemoveTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("settings.apiKeyRemoveText", {
+                provider: t(`settings.providers.${provider}.title`),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">{t("common.cancel")}</Button>
+            </DialogClose>
+            <Button variant="destructive" onClick={() => void removeApiKey()}>
+              <Trash2 />
+              {t("settings.apiKeyRemove")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {provider === "local" && (
         <HuggingFaceModelBrowser
           canInstall={runtime !== "lmstudio" && runtime !== "llamacpp"}
@@ -593,7 +687,7 @@ export function LlmSettingsCard({
           }}
         />
       )}
-    </FoldableSettingsCard>
+    </FoldableCard>
   );
 }
 
@@ -656,7 +750,7 @@ function BaseUrlField({
         }}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-destructive">
+        <p id={`${id}-error`} className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -685,24 +779,18 @@ function LocalRuntimePicker({
       <p className="text-sm text-muted-foreground">
         {t("settings.local.description")}
       </p>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {(Object.keys(LOCAL_RUNTIMES) as LocalRuntime[]).map((key) => {
+      <ChoiceCards
+        label={t("settings.steps.access")}
+        value={selected}
+        className="sm:grid-cols-3"
+        onChange={onSelect}
+        choices={(Object.keys(LOCAL_RUNTIMES) as LocalRuntime[]).map((key) => {
           const s = status?.find((x) => x.runtime === key);
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={selected === key}
-              onClick={() => onSelect(key)}
-              className={cn(
-                "rounded-lg border p-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                selected === key && "border-primary bg-primary/5",
-              )}
-            >
-              <span className="block text-sm font-medium">
-                {LOCAL_RUNTIMES[key].label}
-              </span>
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          return {
+            value: key,
+            title: LOCAL_RUNTIMES[key].label,
+            description: (
+              <span className="flex items-center gap-1.5">
                 <span
                   className={cn(
                     "size-2 rounded-full",
@@ -715,10 +803,10 @@ function LocalRuntimePicker({
                     ? t("settings.local.running", { count: s.modelCount ?? 0 })
                     : t("settings.local.notFound")}
               </span>
-            </button>
-          );
+            ),
+          };
         })}
-      </div>
+      />
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="ghost"
@@ -732,14 +820,15 @@ function LocalRuntimePicker({
         {noneRunning && (
           <span className="text-xs text-muted-foreground">
             {t("settings.local.noneRunning")}{" "}
-            <a
-              href="https://ollama.com/download"
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline-offset-4 hover:underline"
-            >
-              ollama.com/download
-            </a>
+            <Button variant="link" size="xs" className="px-0" asChild>
+              <a
+                href="https://ollama.com/download"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ollama.com/download
+              </a>
+            </Button>
           </span>
         )}
       </div>
@@ -751,6 +840,7 @@ function ConnectionTestResult({
   result,
 }: Readonly<{ result: LlmConnectionTest }>): React.JSX.Element {
   const { t } = useTranslation();
+  const detail = testDetail(result);
   if (result.ok) {
     return (
       <p className="flex items-center gap-1.5 text-sm text-success">
@@ -765,10 +855,8 @@ function ConnectionTestResult({
         <XCircle className="mt-0.5 size-4 shrink-0" />
         {t(`settings.test.${result.code}`)}
       </p>
-      {result.detail && (
-        <p className="break-all font-mono text-[11px] text-muted-foreground">
-          {result.detail}
-        </p>
+      {detail && (
+        <p className="break-all text-xs text-muted-foreground">{detail}</p>
       )}
     </div>
   );

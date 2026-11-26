@@ -537,6 +537,9 @@ export const ipcRequest = {
     provider: LlmProviderSchema,
     apiKey: z.string().max(API_KEY_MAX_CHARS),
   }),
+  "settings:deleteLlmApiKey": z.object({
+    provider: LlmProviderSchema,
+  }),
   "settings:setNatCatApiKey": z.object({
     provider: NatCatApiProviderSchema,
     apiKey: z.string().min(1).max(API_KEY_MAX_CHARS),
@@ -772,6 +775,7 @@ export const ipcResponse = {
   "settings:get": SettingsSchema,
   "settings:set": SettingsSchema,
   "settings:setLlmApiKey": z.object({ ok: z.boolean() }),
+  "settings:deleteLlmApiKey": z.object({ ok: z.boolean() }),
   "settings:setNatCatApiKey": z.object({ ok: z.boolean() }),
   "settings:deleteNatCatApiKey": z.object({ ok: z.boolean() }),
   "map:capture": z.object({

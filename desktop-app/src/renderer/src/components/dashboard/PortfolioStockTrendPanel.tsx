@@ -20,6 +20,7 @@ import {
   type StockStatistic,
 } from "@shared/vehicle-timeline";
 import { Button } from "@renderer/components/ui/button";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import {
   Card,
   CardContent,
@@ -27,7 +28,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
-import { ChartContainer } from "@renderer/components/ui/chart";
+import {
+  CHART_FONT_SIZE,
+  CHART_GRID_OPACITY,
+  CHART_TICK,
+  ChartContainer,
+  ChartTooltipBox,
+} from "@renderer/components/ui/chart";
 import { num, pct } from "@renderer/lib/format";
 import { useMapStore } from "@renderer/store/mapStore";
 import { Choice, formatThreshold, ThresholdSlider } from "./StockControls";
@@ -108,7 +115,7 @@ export function PortfolioStockTrendPanel({
         </CardTitle>
         <CardDescription>
           {timelines.length === 0
-            ? t("dashboard.stockTrend.empty")
+            ? null
             : t("dashboard.stockTrend.description", {
                 count: trend.sites,
                 total: dealerships.length,
@@ -116,6 +123,13 @@ export function PortfolioStockTrendPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {timelines.length === 0 && (
+          <EmptyState
+            compact
+            icon={Car}
+            title={t("dashboard.stockTrend.empty")}
+          />
+        )}
         {timelines.length > 0 && (
           <>
             {sweepable && (
@@ -161,7 +175,10 @@ export function PortfolioStockTrendPanel({
                   data={rows}
                   margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
                 >
-                  <CartesianGrid vertical={false} strokeOpacity={0.15} />
+                  <CartesianGrid
+                    vertical={false}
+                    strokeOpacity={CHART_GRID_OPACITY}
+                  />
                   <XAxis
                     dataKey="at"
                     type="number"
@@ -176,15 +193,15 @@ export function PortfolioStockTrendPanel({
                     }
                     tickLine={false}
                     axisLine={false}
-                    fontSize={11}
+                    tick={CHART_TICK}
                   />
                   <YAxis
                     width={52}
                     domain={[0, (max: number) => Math.max(120, max)]}
-                    tickFormatter={(v: number) => `${Math.round(v)} %`}
+                    tickFormatter={(v: number) => pct(v / 100)}
                     tickLine={false}
                     axisLine={false}
-                    fontSize={11}
+                    tick={CHART_TICK}
                   />
                   <ReferenceLine
                     y={100}
@@ -193,7 +210,7 @@ export function PortfolioStockTrendPanel({
                     label={{
                       value: t("dashboard.stockTrend.typical"),
                       position: "insideTopRight",
-                      fontSize: 11,
+                      fontSize: CHART_FONT_SIZE,
                       className: "fill-muted-foreground",
                     }}
                   />
@@ -204,12 +221,13 @@ export function PortfolioStockTrendPanel({
                         PortfolioStockBucket | undefined;
                       if (!active || !row) return null;
                       return (
-                        <div className="rounded-lg border bg-background px-3 py-2 text-xs shadow-md">
-                          <div className="mb-1 font-medium">
-                            {row.fromYear === row.toYear
+                        <ChartTooltipBox
+                          title={
+                            row.fromYear === row.toYear
                               ? row.fromYear
-                              : `${row.fromYear}–${row.toYear}`}
-                          </div>
+                              : `${row.fromYear}–${row.toYear}`
+                          }
+                        >
                           <div>
                             {t("dashboard.stockTrend.tooltipIndex", {
                               statistic: statisticLabel(statistic),
@@ -229,7 +247,7 @@ export function PortfolioStockTrendPanel({
                               vehicles: num(row.vehicles),
                             })}
                           </div>
-                        </div>
+                        </ChartTooltipBox>
                       );
                     }}
                   />
@@ -264,14 +282,14 @@ export function PortfolioStockTrendPanel({
               </p>
             )}
             {trend.withoutSweep > 0 && (
-              <p className="text-[11px] leading-snug text-muted-foreground">
+              <p className="text-xs leading-snug text-muted-foreground">
                 {t("dashboard.stockTrend.withoutSweep", {
                   count: trend.withoutSweep,
                   value: formatThreshold(viewThreshold, i18n.language),
                 })}
               </p>
             )}
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               {t("dashboard.stockTrend.hint")}
             </p>
           </>
@@ -280,20 +298,19 @@ export function PortfolioStockTrendPanel({
           <Button
             variant="outline"
             size="sm"
-            className="h-8 gap-1 text-xs"
             disabled={stockCount.running || stockCount.available === false}
             onClick={stockCount.start}
           >
             {stockCount.running ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 className="animate-spin" />
             ) : (
-              <Car className="size-3.5" />
+              <Car />
             )}
             {timelines.length === 0
               ? t("dashboard.stockTrend.countFirst")
               : t("dashboard.stockTrend.countMore")}
           </Button>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {stockCount.available === false
               ? t("dashboard.stockCount.needsModel")
               : t("dashboard.stockCount.hint")}

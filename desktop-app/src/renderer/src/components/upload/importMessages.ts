@@ -37,3 +37,14 @@ export function isBrokenWorkbookError(message: string): boolean {
     message,
   );
 }
+
+/**
+ * Whether decoded text reads as a table: its first non-empty line holds a
+ * column separator (comma, semicolon, tab or pipe). A location needs at
+ * least a name and an address (or coordinates), so a file without any
+ * separator cannot be a portfolio, e.g. a note saved as .txt (R-SHELL-06).
+ */
+export function looksLikeTable(text: string): boolean {
+  const firstLine = text.split(/\r\n|\r|\n/).find((line) => line.trim());
+  return firstLine != null && /[,;\t|]/.test(firstLine);
+}

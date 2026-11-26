@@ -5,6 +5,7 @@ import type { ChatMessage } from "@shared/types";
 import { stripLocationLinks } from "@renderer/lib/chatAssist";
 import { cn } from "@renderer/lib/utils";
 import { Markdown } from "@renderer/components/ai/Markdown";
+import { HintButton } from "@renderer/components/ui/hint-button";
 
 /**
  * One chat message. Questions sit right in a compact bubble; answers run
@@ -73,23 +74,29 @@ export function MessageBubble({
               "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100",
           )}
         >
-          <button
+          <HintButton
             type="button"
-            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            variant="ghost"
+            size="icon-xs"
+            side="top"
+            className="text-muted-foreground"
             onClick={() => void copy()}
             aria-label={t("chat.copy")}
           >
-            <Copy className="size-3.5" />
-          </button>
+            <Copy />
+          </HintButton>
           {onRegenerate && (
-            <button
+            <HintButton
               type="button"
-              className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              variant="ghost"
+              size="icon-xs"
+              side="top"
+              className="text-muted-foreground"
               onClick={onRegenerate}
               aria-label={t("chat.regenerate")}
             >
-              <RotateCcw className="size-3.5" />
-            </button>
+              <RotateCcw />
+            </HintButton>
           )}
         </div>
       )}

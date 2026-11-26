@@ -174,12 +174,7 @@ export function ReviewStrip({
             aria-hidden
           />
         </span>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="-my-1 h-6 px-2 text-xs"
-          onClick={onSkip}
-        >
+        <Button size="xs" variant="ghost" className="-my-1" onClick={onSkip}>
           {t("review.skip")}
         </Button>
       </div>
@@ -230,60 +225,40 @@ export function ReviewStrip({
             return (
               <Button
                 key={reason}
-                size="sm"
+                size="xs"
                 variant="outline"
-                className="h-7 gap-1.5 px-2 text-xs"
                 onClick={action.run}
               >
-                <Eye className="size-3.5" />
+                <Eye />
                 {action.label}
               </Button>
             );
           })}
         {actions.includes("reanalyze") && !done && (
           <Button
-            size="sm"
+            size="xs"
             variant="outline"
-            className="h-7 gap-1.5 px-2 text-xs"
             disabled={reanalyzing}
             onClick={() => void reanalyze(d.id)}
           >
-            {reanalyzing ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
+            {reanalyzing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {t("review.reanalyze")}
           </Button>
         )}
         {confirmsBoundary && !done && onCorrectBoundary && d.boundary && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 gap-1.5 px-2 text-xs"
-            onClick={onCorrectBoundary}
-          >
-            <Pencil className="size-3.5" />
+          <Button size="xs" variant="outline" onClick={onCorrectBoundary}>
+            <Pencil />
             {t("review.correctBoundary")}
           </Button>
         )}
-        <Button
-          size="sm"
-          className="h-7 gap-1.5 px-2.5 text-xs"
-          disabled={busy}
-          onClick={() => void complete()}
-        >
-          {busy ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <Check className="size-3.5" />
-          )}
+        <Button size="xs" disabled={busy} onClick={() => void complete()}>
+          {busy ? <Loader2 className="animate-spin" /> : <Check />}
           {done
             ? t("review.next")
             : confirmsBoundary
               ? t("review.confirmBoundaryAndNext")
               : t("review.reviewedAndNext")}
-          <kbd className="rounded border border-primary-foreground/40 px-1 text-[10px] leading-4">
+          <kbd className="rounded border border-primary-foreground/40 px-1 text-xs leading-4">
             ↵
           </kbd>
         </Button>

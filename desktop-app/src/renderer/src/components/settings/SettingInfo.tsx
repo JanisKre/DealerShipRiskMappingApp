@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import { docsUrl } from "@shared/constants";
 import { TileInfo } from "@renderer/components/dashboard/TileInfo";
+import { Button } from "@renderer/components/ui/button";
 
 const SECTIONS = ["what", "when", "limits"] as const;
 
@@ -35,15 +36,12 @@ export function SettingInfo({
           </div>
         ),
       )}
-      <a
-        href={docsUrl(doc, i18n.language)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-      >
-        {t("settings.info.more")}
-        <ExternalLink className="size-3" />
-      </a>
+      <Button variant="link" size="xs" className="px-0" asChild>
+        <a href={docsUrl(doc, i18n.language)} target="_blank" rel="noreferrer">
+          {t("settings.info.more")}
+          <ExternalLink />
+        </a>
+      </Button>
     </TileInfo>
   );
 }

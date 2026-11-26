@@ -53,7 +53,7 @@ export function Choice<T extends string>({
         <ToggleGroupItem
           key={option}
           value={option}
-          className="h-7 flex-auto px-2 text-xs"
+          className="flex-auto px-2 text-xs"
         >
           {label(option)}
         </ToggleGroupItem>
@@ -87,7 +87,7 @@ export function ThresholdSlider({
   const offStandard = standard != null && Math.abs(value - standard) > 0.0005;
   return (
     <div className="space-y-1">
-      <div className="flex h-6 items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <Label htmlFor={id} className="whitespace-nowrap text-xs">
           {t("dashboard.detailDialog.imageryHistory.trend.threshold")}{" "}
           <span className="tabular-nums">
@@ -95,13 +95,8 @@ export function ThresholdSlider({
           </span>
         </Label>
         {offStandard && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 gap-1 whitespace-nowrap px-1.5 text-[11px]"
-            onClick={() => onChange(null)}
-          >
-            <RotateCcw className="size-3" />
+          <Button variant="ghost" size="xs" onClick={() => onChange(null)}>
+            <RotateCcw />
             {t("dashboard.detailDialog.imageryHistory.trend.reset", {
               value: formatThreshold(standard, i18n.language),
             })}

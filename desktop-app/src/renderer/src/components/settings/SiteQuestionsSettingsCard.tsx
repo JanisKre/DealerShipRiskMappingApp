@@ -1,5 +1,6 @@
+import { TileInfo } from "@renderer/components/dashboard/TileInfo";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FoldableSettingsCard } from "./FoldableSettingsCard";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { useTranslation } from "react-i18next";
 import { Download, Loader2, PlugZap } from "lucide-react";
 import type { Settings } from "@shared/types";
@@ -22,6 +23,7 @@ import {
   type ThresholdTable,
 } from "@shared/site-questions";
 import type { OllamaPullChunk } from "@shared/ipc-schema";
+import { isLlmConfigured } from "@shared/llm-config";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Input } from "@renderer/components/ui/input";
@@ -40,7 +42,8 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import { notify } from "@renderer/lib/notify";
+import { num, pct } from "@renderer/lib/format";
+import { errorReason, notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
 import { SettingInfo } from "./SettingInfo";
@@ -211,7 +214,7 @@ function LocalModels({
         onSave={(ollamaBaseUrl) => onUpdate({ ollamaBaseUrl })}
       />
       {state && !state.reachable && (
-        <p className="text-xs text-destructive">
+        <p className="text-sm text-destructive">
           {t("siteQuestions.settings.ollamaUnreachable")}
         </p>
       )}
@@ -247,7 +250,9 @@ function LocalModels({
                   })}
                 </p>
                 {pull?.model === m.name && pull.error && (
-                  <p className="text-xs text-destructive">{pull.error}</p>
+                  <p className="text-sm text-destructive">
+                    {errorReason(pull.error)}
+                  </p>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -309,12 +314,8 @@ function LocalModels({
   );
 }
 
-function fmt(value: number | null, locale: string, percent = false): string {
-  if (value == null) return "–";
-  return new Intl.NumberFormat(locale, {
-    style: percent ? "percent" : "decimal",
-    maximumFractionDigits: percent ? 0 : 3,
-  }).format(value);
+function fmt(value: number | null, percent = false): string {
+  return percent ? pct(value) : num(value, 3);
 }
 
 /**
@@ -328,7 +329,7 @@ function Calibration({
   thresholds: ThresholdTable | undefined;
   onSave: (next: ThresholdTable) => Promise<void>;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const dealerships = useAppStore((s) => s.dealerships);
   const rows = useMemo(() => calibrate(dealerships), [dealerships]);
   const byKey = useMemo(() => {
@@ -353,12 +354,16 @@ function Calibration({
 
   return (
     <div className="space-y-2 border-t pt-4">
-      <p className="text-sm font-medium">
-        {t("siteQuestions.settings.calibrationTitle")}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {t("siteQuestions.settings.calibrationHint")}
-      </p>
+      {/* The how-it-works text in the ⓘ, not as a paragraph (R-SET-05). */}
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm font-medium">
+          {t("siteQuestions.settings.calibrationTitle")}
+        </p>
+        <TileInfo
+          label={t("siteQuestions.settings.calibrationTitle")}
+          text={t("siteQuestions.settings.calibrationHint")}
+        />
+      </div>
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {t("siteQuestions.settings.calibrationEmpty")}
@@ -425,18 +430,14 @@ function Calibration({
                           yes: r.positives,
                         })}
                       </TableCell>
-                      <TableCell>{fmt(r.brier, i18n.language)}</TableCell>
-                      <TableCell>
-                        {fmt(r.accuracyDefault, i18n.language, true)}
-                      </TableCell>
-                      <TableCell>
-                        {fmt(r.unclearDefault, i18n.language, true)}
-                      </TableCell>
+                      <TableCell>{fmt(r.brier)}</TableCell>
+                      <TableCell>{fmt(r.accuracyDefault, true)}</TableCell>
+                      <TableCell>{fmt(r.unclearDefault, true)}</TableCell>
                       <TableCell>
                         {r.suggested
                           ? t("siteQuestions.settings.thresholdPair", {
-                              yes: fmt(r.suggested.yes, i18n.language, true),
-                              no: fmt(r.suggested.no, i18n.language, true),
+                              yes: fmt(r.suggested.yes, true),
+                              no: fmt(r.suggested.no, true),
                             })
                           : t("siteQuestions.settings.tooFewLabels")}
                       </TableCell>
@@ -465,9 +466,12 @@ function Calibration({
 export function SiteQuestionsSettingsCard({
   settings,
   onUpdate,
+  llmReady: llmReadyProp,
 }: Readonly<{
   settings: Settings;
   onUpdate: UpdateSettings;
+  /** The AI assistant card's verdict, so both cards say the same. */
+  llmReady?: boolean;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const decisions = settings.decisions;
@@ -490,7 +494,14 @@ export function SiteQuestionsSettingsCard({
     await load();
   }
 
-  const engine: DecisionEngine | null = choice === "auto" ? resolved : choice;
+  const chosenEngine: DecisionEngine | null =
+    choice === "auto" ? resolved : choice;
+  // The AI model answers only once the AI assistant is set up — the same
+  // predicate as its "Set up / Not set up" badge (useLlmReady).
+  const llmReady = llmReadyProp ?? isLlmConfigured(settings.llm);
+  const llmMissing = chosenEngine === "llm" && !llmReady;
+  const engine: DecisionEngine | null = llmMissing ? null : chosenEngine;
+  const answering = resolved === "llm" && !llmReady ? null : resolved;
 
   async function runTest(): Promise<void> {
     if (!engine) return;
@@ -513,9 +524,13 @@ export function SiteQuestionsSettingsCard({
                 const memory = localModelMemory(result.error ?? "");
                 return memory
                   ? t("siteQuestions.tooLarge", memory)
-                  : (result.error ?? "");
+                  : errorReason(result.error ?? "");
               })(),
             }),
+      );
+    } catch (error) {
+      setTest(
+        t("siteQuestions.settings.testFailed", { error: errorReason(error) }),
       );
     } finally {
       setTesting(false);
@@ -523,7 +538,7 @@ export function SiteQuestionsSettingsCard({
   }
 
   return (
-    <FoldableSettingsCard
+    <FoldableCard
       title={t("siteQuestions.settings.title")}
       titleExtra={
         <SettingInfo
@@ -532,8 +547,17 @@ export function SiteQuestionsSettingsCard({
           doc="settings#site-questions"
         />
       }
+      badge={
+        <Badge
+          variant="secondary"
+          className={answering ? undefined : "text-muted-foreground"}
+        >
+          {answering ? t("settings.llmReady") : t("settings.llmNotReady")}
+        </Badge>
+      }
       summary={t("siteQuestions.settings.summary")}
-      description={t("siteQuestions.settings.description")}
+      // No long description under the title: the ⓘ holds it, the summary
+      // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-4"
     >
       <label className="block space-y-1">
@@ -559,17 +583,19 @@ export function SiteQuestionsSettingsCard({
         </Select>
       </label>
       <p className="text-xs text-muted-foreground">
-        {resolved
+        {answering
           ? t(
               local
                 ? "siteQuestions.settings.answersLocal"
                 : "siteQuestions.settings.answersRemote",
               {
-                engine: t(`siteQuestions.engine.${resolved}`),
+                engine: t(`siteQuestions.engine.${answering}`),
                 model: resolvedModel,
               },
             )
-          : t("siteQuestions.settings.noEngine")}
+          : resolved === "llm" || llmMissing
+            ? t("siteQuestions.settings.aiNotSetUp")
+            : t("siteQuestions.settings.noEngine")}
       </p>
 
       {engine === "openai" && (
@@ -667,6 +693,6 @@ export function SiteQuestionsSettingsCard({
           )
         }
       />
-    </FoldableSettingsCard>
+    </FoldableCard>
   );
 }

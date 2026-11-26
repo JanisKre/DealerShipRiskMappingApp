@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@renderer/components/ui/button";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,7 @@ import {
   TabsTrigger,
 } from "@renderer/components/ui/tabs";
 import { useDashboardStore } from "@renderer/store/dashboardStore";
+import { dashboardDisplayName } from "./templateLabels";
 
 const STANDARD = "__standard__";
 
@@ -108,7 +110,8 @@ export function DashboardTabs({
   /** Controls of the open view, at the end of the row. */
   trailing?: React.ReactNode;
 }>): React.JSX.Element {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const shown = (name: string): string => dashboardDisplayName(name, i18n, t);
   const list = useDashboardStore((s) => s.list);
   const active = useDashboardStore((s) => s.active);
   const rename = useDashboardStore((s) => s.rename);
@@ -140,7 +143,7 @@ export function DashboardTabs({
             {list.map((d) => (
               <TabsTrigger key={d.id} value={d.id} className="max-w-56 gap-1.5">
                 <Sparkles className="size-3.5 text-primary" />
-                <span className="truncate">{d.name}</span>
+                <span className="truncate">{shown(d.name)}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -150,14 +153,13 @@ export function DashboardTabs({
       {active && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
+            <HintButton
               variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              aria-label={t("a2ui.tabs.more", { name: active.name })}
+              size="icon-sm"
+              aria-label={t("a2ui.tabs.more", { name: shown(active.name) })}
             >
-              <MoreHorizontal className="size-4" />
-            </Button>
+              <MoreHorizontal />
+            </HintButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onSelect={onChange}>
@@ -166,7 +168,7 @@ export function DashboardTabs({
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
-                setDraft(active.name);
+                setDraft(shown(active.name));
                 setRenaming(true);
               }}
             >
@@ -188,10 +190,10 @@ export function DashboardTabs({
       <Button
         variant="ghost"
         size="sm"
-        className="h-8 shrink-0 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
         onClick={onNew}
       >
-        <Plus className="size-4" />
+        <Plus />
         {t("a2ui.tabs.new")}
       </Button>
 
@@ -231,7 +233,9 @@ export function DashboardTabs({
           <DialogHeader>
             <DialogTitle>{t("a2ui.tabs.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              {t("a2ui.tabs.deleteText", { name: active?.name ?? "" })}
+              {t("a2ui.tabs.deleteText", {
+                name: active ? shown(active.name) : "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

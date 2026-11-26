@@ -57,6 +57,26 @@ export function TemplateControls({
       },
     );
   }
+  /** Deletes at once and offers Undo, as the reset to defaults does. */
+  async function deleteTemplate(templateName: string): Promise<void> {
+    const kept = parametersOf(templateName);
+    try {
+      await remove(templateName);
+      notify.success(
+        t("parameters.templates.deleted", { name: templateName }),
+        kept
+          ? {
+              action: {
+                label: t("parameters.resetUndo"),
+                onClick: () => void save(templateName, kept),
+              },
+            }
+          : undefined,
+      );
+    } catch (error) {
+      notify.failed(error, t("parameters.templates.deleteFailed"));
+    }
+  }
   async function confirmSave(): Promise<void> {
     if (!name.trim()) return;
     try {
@@ -76,7 +96,7 @@ export function TemplateControls({
         disabled={disabled}
       >
         <SelectTrigger
-          className="h-9 w-52"
+          className="w-52"
           aria-label={t("parameters.templates.apply")}
         >
           <SelectValue placeholder={t("parameters.templates.apply")} />
@@ -93,7 +113,7 @@ export function TemplateControls({
         </SelectContent>
       </Select>
       <Button variant="outline" onClick={() => setSaveOpen(true)}>
-        <Save className="mr-2 size-4" />
+        <Save />
         {t("parameters.templates.save")}
       </Button>
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
@@ -120,40 +140,59 @@ export function TemplateControls({
             />
           </div>
           {templates.length > 0 && (
-            <ul className="divide-y rounded-md border text-sm">
+            <ul
+              className="divide-y rounded-md border text-sm"
+              aria-label={t("parameters.templates.savedList")}
+            >
               {templates.map((tpl) => (
                 <li
                   key={tpl.name}
                   className="flex items-center justify-between gap-2 px-3 py-1.5"
                 >
-                  <button
+                  <Button
                     type="button"
-                    className="min-w-0 truncate text-left hover:underline"
+                    variant="link"
+                    size="xs"
+                    className="min-w-0 justify-start truncate px-0"
                     onClick={() => setName(tpl.name)}
                   >
                     {tpl.name}
-                  </button>
+                  </Button>
                   <HintButton
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    className="size-7"
+                    size="icon-xs"
                     aria-label={t("parameters.templates.delete", {
                       name: tpl.name,
                     })}
-                    onClick={() => void remove(tpl.name)}
+                    onClick={() => void deleteTemplate(tpl.name)}
                   >
-                    <Trash2 className="size-3.5" />
+                    <Trash2 />
                   </HintButton>
                 </li>
               ))}
             </ul>
           )}
-          <DialogFooter>
+          <DialogFooter className="sm:items-center">
+            {/* A disabled Save says why (FIX_RULES 7). */}
+            {!name.trim() && (
+              <p
+                id="parameter-template-name-required"
+                className="text-sm text-muted-foreground sm:mr-auto"
+              >
+                {t("parameters.templates.nameRequired")}
+              </p>
+            )}
             <Button variant="outline" onClick={() => setSaveOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={!name.trim()} onClick={() => void confirmSave()}>
+            <Button
+              disabled={!name.trim()}
+              aria-describedby={
+                name.trim() ? undefined : "parameter-template-name-required"
+              }
+              onClick={() => void confirmSave()}
+            >
               {t("parameters.templates.save")}
             </Button>
           </DialogFooter>

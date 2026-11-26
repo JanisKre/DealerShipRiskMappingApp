@@ -13,7 +13,7 @@
       "trigger": "Changer, renommer ou supprimer un portefeuille",
       "newPortfolio": "Nouveau portefeuille",
       "savedPortfolios": "Portefeuilles enregistrés",
-      "empty": "Aucun portefeuille enregistré pour l'instant.",
+      "empty": "Aucun portefeuille enregistré pour l’instant.",
       "newFailed": "Impossible de créer un nouveau portefeuille",
       "switchFailed": "Impossible de changer de portefeuille",
       "rename": "Renommer",
@@ -23,7 +23,7 @@
       "confirmDelete": "Supprimer « {{name}} » ? Cette action est irréversible.",
       "deleteConfirmButton": "Supprimer",
       "deleteFailed": "Impossible de supprimer le portefeuille",
-      "importFile": "Importer un fichier de portefeuille…",
+      "importFile": "Ouvrir un portefeuille enregistré (.drm)…",
       "importFailed": "Impossible de lire le fichier de portefeuille",
       "importInvalid": "Le fichier n’est pas un fichier de portefeuille lisible (endommagé, vide ou d’un autre format). Rien n’a été modifié.",
       "importFound_one": "« {{name}} » : {{count}} site, dont {{edited}} avec limite ou nombre de véhicules modifié manuellement.",
@@ -39,13 +39,26 @@
       "deletedOpen": "« {{name}} » supprimé",
       "deletedOpenSwitched": "« {{name}} » supprimé – « {{next}} » est maintenant ouvert",
       "snapshotBadge": "État enregistré",
-      "snapshotsHeading": "États enregistrés (points de comparaison)"
+      "snapshotsHeading": "États enregistrés (points de comparaison)",
+      "search": "Rechercher un portefeuille…",
+      "noMatch": "Aucun portefeuille trouvé.",
+      "openNow": "Ouvert · {{date}}",
+      "actionsFor": "Actions pour {{name}}",
+      "delete": "Supprimer",
+      "renamed": "Renommé en « {{name}} »",
+      "renameTitle": "Renommer le portefeuille",
+      "renameDescription": "Nouveau nom pour « {{name}} ».",
+      "nameRequired": "Saisis un nom.",
+      "deleteTitle": "Supprimer le portefeuille ?",
+      "deleteDescription": "« {{name}} » est supprimé avec tous ses sites. Cette action est irréversible.",
+      "deleteDescriptionCount_one": "« {{name}} » est supprimé avec son {{count}} site. Cette action est irréversible.",
+      "deleteDescriptionCount_other": "« {{name}} » est supprimé avec ses {{count}} sites. Cette action est irréversible."
     },
     "offline": "Hors ligne – données en cache",
     "toggleLocationsDock": "Afficher ou masquer le panneau des sites",
-    "toggleChatDock": "Afficher ou masquer l’assistant",
+    "toggleChatDock": "Afficher ou masquer l’assistant IA",
     "resizeLocations": "Redimensionner le panneau des sites",
-    "resizeChat": "Redimensionner l’assistant",
+    "resizeChat": "Redimensionner l’assistant IA",
     "openCommands": "Rechercher des commandes et des sites – {{shortcut}}",
     "ctrlK": "Ctrl+K",
     "boundaryImpact": {
@@ -55,7 +68,8 @@
       "vehiclesSame_other": "{{formatted}} véhicules (inchangés)",
       "eal": "EAL grêle maintenant {{value}}",
       "noEal": "pas encore d’EAL grêle"
-    }
+    },
+    "autosavedAt": "Dernier enregistrement automatique : {{date}}"
   },
   "start": {
     "title": "Portefeuille et analyse",
@@ -66,13 +80,25 @@
     "title": "Palette de commandes",
     "description": "Rechercher une commande à exécuter…",
     "placeholder": "Rechercher ou saisir une commande…",
-    "empty": "Aucun résultat trouvé.",
+    "empty": "Aucun résultat.",
     "navigation": "Navigation",
     "actions": "Actions",
     "theme": "Apparence",
-    "toggleTheme": "Changer l’apparence"
+    "toggleTheme": "Changer l’apparence",
+    "importPortfolio": "Importer un portefeuille (CSV / Excel)…",
+    "layers": "Couches de la carte",
+    "on": "Activé",
+    "languageFailed": "Impossible de changer la langue",
+    "keywords": {
+      "map": "sites adresses carte image aérienne",
+      "dashboard": "vue d’ensemble exposition grêle EAL cumul tableau export rapport",
+      "parameters": "grêle EAL valeur véhicule cumul rayon PML modèle hypothèses",
+      "settings": "IA langue thème sources de données imagerie détection modèle"
+    }
   },
   "common": {
+    "aiNotConfigured": "L'IA n'est pas encore configurée. Choisissez un fournisseur et un modèle dans Paramètres → IA.",
+    "pickDate": "Choisir une date",
     "loading": "Chargement…",
     "operationFailed": "L’opération n’a pas pu aboutir.",
     "save": "Enregistrer",
@@ -98,11 +124,25 @@
     "description": "Ajustez les paramètres de risque, d’exposition, de portefeuille et de qualité des données pour ce portefeuille. Les scores existants sont recalculés après la sortie d’un champ et les changements sont enregistrés automatiquement.",
     "reset": "Réinitialiser les valeurs",
     "resetDone": "Paramètres réinitialisés",
-    "recalculating": "Recalcul des scores…",
+    "recalculating": "Recalcul…",
     "startHereTitle": "Commencer ici",
     "startHereDescription": "Pour la plupart des portefeuilles, les champs marqués « important » suffisent. Ils influencent directement l’exposition, l’EAL ou les points à vérifier ; les autres ne servent que dans des cas particuliers. Toutes les valeurs de l’EAL grêle sont importantes.",
-    "fractionHint": "Les parts sont saisies en pourcentage (15 = 15 %). Les modifications s’appliquent en quittant le champ.",
+    "fractionHint": "Les parts sont saisies en pourcentage (15 = 15 %). Les modifications s’appliquent en quittant le champ.",
     "recommended": "important",
+    "pml": {
+      "title": "Avancé : PML pour le chat IA",
+      "summary": "4 valeurs",
+      "note": "Ces valeurs ne servent qu’au chat IA facultatif ; aucune vue de l’application n’affiche actuellement de PML."
+    },
+    "capacity": {
+      "title": "Capacité par zone de grêle",
+      "hint": "Exposition maximale à souscrire par zone de grêle. 0 = aucune capacité définie."
+    },
+    "changedCount_other": "{{count}} modifiés",
+    "changedCount_one": "{{count}} modifié",
+    "changed": "modifié",
+    "recommendedCount_other": "{{count}} importants",
+    "recommendedCount_one": "{{count}} important",
     "retry": "Recharger",
     "loadErrorTitle": "Impossible de charger les paramètres",
     "loadErrorDescription": "Le reste de l’application reste disponible. Essayez de recharger la page des paramètres.",
@@ -157,19 +197,19 @@
       },
       "pmlDamageFraction10": {
         "label": "Taux de dommage PML 10 ans",
-        "description": "Taux de dommage pour le PML à 10 ans. Utilisé uniquement dans le contexte du chat IA optionnel ; aucune vue de l’application n’affiche actuellement de valeur PML."
+        "description": "Taux de dommage pour le PML à 10 ans."
       },
       "pmlDamageFraction50": {
         "label": "Taux de dommage PML 50 ans",
-        "description": "Taux de dommage pour le PML à 50 ans. Utilisé uniquement dans le contexte du chat IA optionnel ; aucune vue de l’application n’affiche actuellement de valeur PML."
+        "description": "Taux de dommage pour le PML à 50 ans."
       },
       "pmlDamageFraction100": {
         "label": "Taux de dommage PML 100 ans",
-        "description": "Taux de dommage pour le PML à 100 ans. Utilisé uniquement dans le contexte du chat IA optionnel ; aucune vue de l’application n’affiche actuellement de valeur PML."
+        "description": "Taux de dommage pour le PML à 100 ans."
       },
       "pmlClusterRadiusKm": {
         "label": "Rayon de cluster PML",
-        "description": "Rayon pour la plus forte exposition PML. Utilisé uniquement dans le contexte du chat IA optionnel ; aucune vue de l’application n’affiche actuellement de valeur PML."
+        "description": "Rayon pour la plus forte exposition PML."
       },
       "accumulationRadiusKm": {
         "label": "Rayon de cumul",
@@ -224,7 +264,7 @@
       "alertOvercapacity": {
         "label": "Seuil d’alerte surcapacité",
         "description": "Une utilisation au-delà de ce facteur génère une alerte.",
-        "tip": "1,0 correspond à 100 % d’utilisation. Des valeurs supérieures à 1,0 autorisent la marge correspondante."
+        "tip": "1,0 correspond à 100 % d’utilisation. Des valeurs supérieures à 1,0 autorisent la marge correspondante."
       },
       "alertLowBoundaryConfidence": {
         "label": "Seuil d’alerte confiance de la limite",
@@ -339,10 +379,11 @@
     "resetConfirmDescription_one": "{{count}} valeur diffère des valeurs par défaut et sera écrasée. Tous les scores sont ensuite recalculés.",
     "resetConfirmDescription_other": "{{count}} valeurs diffèrent des valeurs par défaut et seront écrasées. Tous les scores sont ensuite recalculés.",
     "validation": {
-      "empty": "« {{label}} » ne peut pas être vide. La valeur précédente {{value}} est conservée.",
-      "notANumber": "« {{label}} » : saisissez un nombre. La valeur précédente {{value}} est conservée.",
-      "notInteger": "« {{label}} » : autorisé : {{rule}}. La valeur précédente {{value}} est conservée.",
-      "outOfRange": "« {{label}} » : autorisé : {{rule}}. La valeur précédente {{value}} est conservée.",
+      "empty": "« {{label}} » ne peut pas être vide. Le champ affiche de nouveau la valeur précédente {{value}}.",
+      "notANumber": "« {{label}} » : « {{typed}} » n’est pas un nombre. Le champ affiche de nouveau la valeur précédente {{value}}.",
+      "decimalComma": "« {{label}} » : « {{typed}} » n’est pas clair. Décimales avec une virgule (25,5), milliers avec une espace (25 500). Le champ affiche de nouveau la valeur précédente {{value}}.",
+      "notInteger": "« {{label}} » : {{typed}} n’est pas autorisé, autorisé : {{rule}}. Le champ affiche de nouveau la valeur précédente {{value}}.",
+      "outOfRange": "« {{label}} » : {{typed}} n’est pas autorisé, autorisé : {{rule}}. Le champ affiche de nouveau la valeur précédente {{value}}.",
       "rejected": "« {{label}} » n’a pas pu être appliqué : {{error}}",
       "between": "une valeur entre {{min}} et {{max}}",
       "atLeast": "une valeur d’au moins {{min}}",
@@ -350,11 +391,13 @@
     },
     "changedBadge": "modifié · défaut {{value}}",
     "resetField": "Rétablir la valeur par défaut de {{label}}",
+    "resetFieldTo": "Rétablir {{label}} à la valeur par défaut ({{value}})",
     "impact": {
       "title": "Avec ces valeurs :",
       "eal": "EAL grêle",
       "exposure": "Exposition",
-      "coverage": "{{counted}} sites sur {{analyzed}} avec un nombre de véhicules · variation depuis l’ouverture de la page entre parenthèses",
+      "coverage_one": "{{counted}} site sur {{analyzed}} avec un nombre de véhicules · entre parenthèses : variation depuis l’ouverture de la page",
+      "coverage_other": "{{counted}} sites sur {{analyzed}} avec un nombre de véhicules · entre parenthèses : variation depuis l’ouverture de la page",
       "titleStale": "Résultats enregistrés (ancien modèle de risque, recalculés à la prochaine modification) :"
     },
     "templates": {
@@ -366,7 +409,11 @@
       "saveDescription": "Les modèles valent pour toute l’application : applique-les ici ou à l’import. Un nom existant est remplacé.",
       "name": "Nom du modèle",
       "saved": "Modèle « {{name}} » enregistré",
-      "delete": "Supprimer le modèle « {{name}} »"
+      "savedList": "Modèles enregistrés",
+      "deleteFailed": "Impossible de supprimer le modèle",
+      "deleted": "Modèle « {{name}} » supprimé",
+      "delete": "Supprimer le modèle « {{name}} »",
+      "nameRequired": "Saisissez un nom pour enregistrer."
     }
   },
   "settings": {
@@ -393,7 +440,8 @@
       "statusLicensed": "Données sous licence actives",
       "reset": "Rétablir le mode par défaut",
       "resetHint": "Évaluer à nouveau la grêle avec le screening (zones de grêle propres par code postal, Open-Meteo). Les fournisseurs connectés restent enregistrés.",
-      "intro": "Origine du score grêle. Par défaut, le screening s’applique : zone de grêle propre selon le code postal, sinon une estimation à partir de données météo (Open-Meteo). Des données sous licence d’un fournisseur peuvent être connectées ci-dessous. L’application évalue uniquement la grêle.",
+      "intro": "Origine du score grêle : par défaut le screening, ou des données sous licence d’un fournisseur connecté ci-dessous. L’application évalue uniquement la grêle.",
+      "summary": "Screening par défaut ; des données sous licence peuvent être connectées.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – par défaut",
       "notConnected": "non connecté",
@@ -402,6 +450,8 @@
       "routing": {
         "primary": "Source grêle",
         "order": "Si le fournisseur choisi échoue ou ne fournit pas de valeur grêle, le screening s’applique.",
+        "connectFirst": "Seul le screening est disponible. Connectez un fournisseur ci-dessous pour choisir une autre source.",
+        "hint": "La source qui évalue la grêle dans les nouvelles analyses.",
         "applies": "Les modifications s’appliquent aux nouvelles analyses. Mettez à jour les sites existants via « Réanalyser » ou « Réinterroger les sources » dans le détail du site."
       },
       "catalog": {
@@ -431,7 +481,7 @@
       "connector": {
         "edit": "Modifier",
         "connect": "Connecter",
-        "contract": "L’endpoint reçoit POST {latitude, longitude, perils} avec un jeton Bearer et doit renvoyer {hazards: [{peril: \"hail\", score 0–100, …}]}. Seules les coordonnées du site sont transmises.",
+        "contract": "L’endpoint reçoit POST {latitude, longitude, perils} avec un jeton Bearer et doit renvoyer {hazards: [{peril: \"hail\", score 0–100,…}]}. Seules les coordonnées du site sont transmises.",
         "endpoint": "Endpoint (HTTPS)",
         "key": "Clé API",
         "save": "Enregistrer",
@@ -441,6 +491,9 @@
         "testFailed": "Échec du test : {{error}}",
         "invalidUrl": "Ce n’est pas une adresse valide. Exemple : https://api.example.com/hazard",
         "httpsOnly": "Le point d’accès doit commencer par https://.",
+        "needKey": "Saisissez la clé API pour enregistrer.",
+        "fixEndpoint": "Corrigez l’adresse ci-dessus pour enregistrer.",
+        "needEndpoint": "Saisissez l’adresse du point d’accès pour enregistrer.",
         "noCredentials": "L’adresse ne doit contenir ni nom d’utilisateur ni mot de passe ; la clé va dans le champ « Clé API ».",
         "saveBeforeTest": "Enregistrez d’abord – le test vérifie l’adresse enregistrée."
       }
@@ -448,15 +501,17 @@
     "satelliteSource": {
       "title": "Source d'imagerie aérienne",
       "description": "Imagerie aérienne pour la carte et le comptage des véhicules. Plus l’image est nette, plus le comptage est précis. La source utilisée est enregistrée avec chaque comptage.",
+      "summary": "Quelle image aérienne la carte et le comptage utilisent.",
       "autoOption": "Automatique (recommandé)",
       "autoShort": "Image récente la plus nette par site",
       "esriOption": "Esri World Imagery",
       "esriShort": "La même image satellite partout, souvent moins nette",
       "customOption": "Source personnelle",
       "customShort": "Votre service d’imagerie, sinon automatique",
+      "customNeedsConnect": "Connectez d’abord votre propre service d’imagerie sous Sources ci-dessous.",
       "modeHint": {
         "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Les véhicules ne sont comptés que sur des images à 25 cm ou mieux, car sur des images plus grossières la détection en manque. Parmi elles, l’application prend la plus récente ; une image plus nette ayant au plus six mois de plus passe avant.",
-        "esri": "Utilise l’image d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. En Allemagne, Esri n’a que 30–50 cm par pixel pour environ la moitié des concessionnaires ; la détection y compte environ 3 à 23 % de véhicules en moins selon la résolution.",
+        "esri": "Utilise l’image d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. En Allemagne, Esri n’a que 30–50 cm par pixel pour environ la moitié des concessionnaires ; la détection y compte environ 3 à 23 % de véhicules en moins selon la résolution.",
         "wms": "Utilise votre service d’imagerie partout où il fournit une image, sinon le choix automatique. La légende et chaque comptage indiquent la source utilisée."
       },
       "sources": {
@@ -516,9 +571,18 @@
     },
     "llmReady": "Configuré",
     "llmNotReady": "Non configuré",
+    "apiKeyRemoveFailed": "Impossible de supprimer la clé",
+    "apiKeyRemovedEnvRemains": "Clé supprimée. Une clé issue d’une variable d’environnement reste utilisée.",
+    "apiKeyRemoved": "Clé supprimée",
+    "apiKeyRemoveText": "La clé pour {{provider}} est supprimée de cet ordinateur. L’assistant IA ne fonctionne plus tant qu’aucune clé n’est enregistrée.",
+    "apiKeyRemoveTitle": "Supprimer la clé d’accès ?",
+    "apiKeyRemove": "Supprimer la clé",
+    "apiKeyRejected": "Le fournisseur a refusé la clé enregistrée. Collez une nouvelle clé ou supprimez-la.",
+    "apiKeyStored": "Clé stockée chiffrée dans le trousseau du système d’exploitation.",
+    "apiKeySaved": "Clé enregistrée",
     "local": {
       "description": "L’application recherche sur cet ordinateur un programme actif pour modèles locaux (Ollama, LM Studio, llama.cpp). Les données du portefeuille ne quittent pas l’appareil.",
-      "checking": "Vérification …",
+      "checking": "Vérification…",
       "running_one": "Actif · {{count}} modèle",
       "running_other": "Actif · {{count}} modèles",
       "notFound": "Introuvable",
@@ -533,7 +597,7 @@
       "failed": "Impossible de charger la liste des modèles : {{error}}",
       "needKey": "Enregistrez une clé API – les modèles disponibles apparaissent ensuite ici automatiquement.",
       "needBaseUrl": "Saisissez l’URL de base – les modèles disponibles apparaissent ensuite ici automatiquement.",
-      "loading": "Chargement des modèles …",
+      "loading": "Chargement des modèles…",
       "manualPlaceholderFor": {
         "openai": "Saisissez un ID de modèle, p. ex. gpt-5-mini",
         "claude": "Saisissez un ID de modèle, p. ex. claude-sonnet-5-5",
@@ -550,7 +614,7 @@
       "localSlow": "Les modèles locaux sont chargés au premier appel – cela peut prendre jusqu’à une minute.",
       "ok": "La connexion fonctionne – réponse en {{ms}} ms.",
       "not_configured": "Configuration incomplète : modèle et (pour OpenAI/Claude) clé API manquants.",
-      "auth": "Clé API refusée (401/403). Vérifiez la clé et enregistrez-la à nouveau.",
+      "auth": "Clé API refusée. Vérifiez la clé et enregistrez-la à nouveau.",
       "not_found": "Modèle ou endpoint introuvable (404). Vérifiez le nom du modèle et l’URL de base – « Charger les modèles » affiche les noms disponibles.",
       "unreachable": "Serveur injoignable. Le runtime local est-il démarré et l’URL de base correcte ?",
       "error": "Le fournisseur d’IA a signalé une erreur."
@@ -559,7 +623,7 @@
       "title": "Installer un modèle depuis Hugging Face",
       "description": "Liste en direct des modèles GGUF sur Hugging Face. « Installer » télécharge la variante choisie via Ollama. Seul le terme de recherche est envoyé à huggingface.co.",
       "otherRuntime": "L’installation depuis l’application fonctionne avec Ollama. Pour LM Studio ou llama.cpp, chargez le modèle dans ce runtime – cette liste sert d’orientation.",
-      "searchPlaceholder": "p. ex. qwen, llama, mistral …",
+      "searchPlaceholder": "p. ex. qwen, llama, mistral…",
       "search": "Rechercher",
       "sort": {
         "trending": "Tendances",
@@ -568,6 +632,11 @@
       },
       "searchFailed": "Échec de la recherche : {{error}}",
       "noResults": "Aucun modèle GGUF correspondant.",
+      "showUnfiltered_other": "Afficher {{count}} modèles sans filtres de sécurité",
+      "showUnfiltered_one": "Afficher {{count}} modèle sans filtres de sécurité",
+      "unfiltered": "Filtres de sécurité retirés",
+      "tooLarge16": "plus de 16 Go de mémoire",
+      "fitHint": "Les variantes jusqu’à environ 10 Go fonctionnent sur un ordinateur avec 16 Go de mémoire ; les plus grandes sont signalées. « Recommandé » est un bon compromis entre qualité et taille.",
       "filesFailed": "Impossible de charger les fichiers : {{error}}",
       "parameters": "{{value}} paramètres",
       "context": "{{value}} de contexte",
@@ -577,7 +646,7 @@
       "install": "Installer",
       "ollamaUnreachable": "Ollama est injoignable. Installez et démarrez Ollama, puis réessayez.",
       "pullFailed": "Échec de l’installation : {{error}}",
-      "starting": "Démarrage du téléchargement …"
+      "starting": "Démarrage du téléchargement…"
     },
     "steps": {
       "provider": "Choisir le fournisseur d’IA",
@@ -608,6 +677,7 @@
     "detectionModel": {
       "title": "Détection des véhicules",
       "description": "Un modèle de détection qui compte les véhicules sur l’image aérienne, sur cet ordinateur. Sans lui, l’application estime le nombre de véhicules à partir de la surface du terrain et le signale comme estimation.",
+      "summary": "Compte les véhicules sur l’image aérienne sur cet ordinateur.",
       "badgeInstalled": "Installé",
       "badgeMissing": "Non installé",
       "installed": "Le modèle de détection est installé ; les nouvelles analyses comptent les véhicules sur l’image aérienne. Les sites déjà estimés sont comptés lors d’une nouvelle analyse.",
@@ -617,14 +687,15 @@
     },
     "dealerDirectory": {
       "title": "Annuaire des concessionnaires (Overture Maps)",
-      "description": "Ajoute à la recherche environ 44 000 concessionnaires automobiles, motos, poids lourds et camping-cars en Allemagne issus d’Overture Maps (Meta, Microsoft, Foursquare, etc.), souvent absents d’OpenStreetMap. Utile si la recherche ne trouve pas certains concessionnaires. Téléchargement unique d’environ 500 Mo, quelques minutes ; seuls les concessionnaires sont stockés localement.",
+      "description": "Ajoute à la recherche environ 44 000 concessionnaires en Allemagne issus d’Overture Maps, souvent absents d’OpenStreetMap.",
+      "summary": "Plus de concessionnaires dans la recherche (Overture Maps). Facultatif.",
       "notLoaded": "Pas encore chargé — la recherche utilise uniquement OpenStreetMap.",
       "loaded": "{{total}} concessionnaires chargés · version Overture {{release}} · au {{date}}",
       "download": "Télécharger l’annuaire",
       "refresh": "Mettre à jour",
       "cancel": "Annuler",
       "discovering": "Recherche de la version Overture actuelle…",
-      "reading": "Chargement… {{pct}} % · {{found}} concessionnaires trouvés",
+      "reading": "Chargement… {{pct}} % · {{found}} concessionnaires trouvés",
       "backgroundHint": "Continue en arrière-plan — vous pouvez utiliser l’application.",
       "attribution": "Données : Overture Maps Foundation, CDLA Permissive 2.0. Contient des données de Foursquare : Copyright 2024 Foursquare Labs, Inc. All rights reserved.",
       "updateAvailable": "Nouvelle version Overture {{release}} disponible – Actualiser la télécharge.",
@@ -647,10 +718,11 @@
         "query-or-fragment": "Indiquez seulement l’adresse du serveur, sans « ? » ni « # »."
       },
       "description": "Bâtiments, surfaces et concessionnaires issus d’OpenStreetMap, la carte libre du monde. L’application les interroge via des serveurs publics ; un serveur propre n’intéresse que le service informatique.",
+      "summary": "Bâtiments et surfaces d’OpenStreetMap, via des serveurs publics.",
       "badgePublic": "Serveurs publics",
       "badgeOwn": "Serveur propre"
     },
-    "subtitle": "Ils s’appliquent à tous les portefeuilles sur cet ordinateur. Sans modification, l’application fonctionne avec les réglages recommandés.",
+    "subtitle": "Les paramètres s’appliquent à tous les portefeuilles sur cet ordinateur. Sans modification, l’application fonctionne avec les réglages recommandés.",
     "tabs": {
       "general": "Général",
       "ai": "IA (facultatif)",
@@ -658,11 +730,13 @@
     },
     "general": {
       "description": "Apparence et langue de l’application.",
+      "summary": "{{language}} · {{theme}}",
       "languageHint": "Langue de l’interface."
     },
     "detectionDisplay": {
       "title": "Véhicules sur la carte",
       "description": "Apparence des véhicules détectés sur la carte. S’applique uniquement à cet appareil.",
+      "summary": "{{shape}} · {{color}}",
       "shape": "Affichage",
       "shapeHint": "La boîte montre le contour détecté par le modèle, comme lors de l’annotation.",
       "shapes": {
@@ -672,7 +746,7 @@
       },
       "color": "Couleur",
       "colorHint": "Le vert correspond à la couleur de l’annotation.",
-      "colorHintConfidence": "Vert à partir de {{high}} %, jaune à partir de {{medium}} %, orange en dessous. Les véhicules ajoutés à la main restent bleus.",
+      "colorHintConfidence": "Vert à partir de {{high}} %, jaune à partir de {{medium}} %, orange en dessous. Les véhicules ajoutés à la main restent bleus.",
       "colors": {
         "blue": "Bleu",
         "green": "Vert",
@@ -698,17 +772,18 @@
     "support": {
       "title": "Application et support",
       "description": "Version, mises à jour, diagnostic pour le support et suppression de toutes les données locales.",
+      "summary": "Version, mises à jour, diagnostic, suppression des données.",
       "version": "Version {{version}}",
       "update": {
         "autoCheck": "Rechercher automatiquement les mises à jour",
         "autoCheckHint": "Interroge GitHub au démarrage et une fois par jour. Aucune donnée de portefeuille n’est envoyée.",
         "unsupported": "Version de développement : pas de recherche de mises à jour.",
         "idle": "Pas encore vérifié.",
-        "checking": "Recherche de mises à jour …",
+        "checking": "Recherche de mises à jour…",
         "upToDate": "L’application est à jour (vérifié le {{date}}).",
         "availableInstall": "La version {{version}} est disponible et peut être installée directement.",
         "availableManual": "La version {{version}} est disponible. Téléchargez-la depuis la page de publication (cette version n’est pas signée et ne peut pas se mettre à jour elle-même).",
-        "downloading": "Téléchargement de la mise à jour … {{pct}} %",
+        "downloading": "Téléchargement de la mise à jour… {{pct}} %",
         "ready": "La version {{version}} est téléchargée et sera installée au redémarrage",
         "error": "Échec de la recherche de mises à jour : {{message}}",
         "progressLabel": "Progression du téléchargement de la mise à jour",
@@ -741,13 +816,23 @@
       "when": "Quand le modifier ?",
       "limits": "Limites",
       "more": "En savoir plus dans la documentation",
+      "dealerDirectory": {
+        "what": "Un annuaire d’environ 44 000 concessionnaires automobiles, motos, poids lourds et camping-cars en Allemagne issu d’Overture Maps (Meta, Microsoft, Foursquare, etc.). Il ajoute à la recherche des concessionnaires absents d’OpenStreetMap.",
+        "when": "Lorsque la recherche ne trouve pas certains concessionnaires. Téléchargement unique d’environ 500 Mo, quelques minutes, en arrière-plan.",
+        "limits": "Seuls les concessionnaires sont stockés localement. Overture publie environ chaque mois ; l’application vérifie chaque jour s’il existe une nouvelle version."
+      },
+      "osm": {
+        "what": "OpenStreetMap est la carte libre du monde. L’application y lit les bâtiments, les surfaces et les concessionnaires pour trouver le terrain et masquer les toits.",
+        "when": "Uniquement si votre service informatique exploite son propre serveur Overpass, par exemple parce que les serveurs publics sont souvent saturés.",
+        "limits": "Les serveurs publics ont une capacité limitée ; lorsqu’ils sont saturés, l’application n’utilise que les données déjà enregistrées."
+      },
       "llm": {
         "what": "Un modèle de langage (large language model, LLM) est une IA qui comprend et écrit du texte, comme le modèle derrière ChatGPT. Dans l’application, il explique les résultats, rédige des notes et des messages aux concessionnaires et répond aux questions dans le chat. Le nombre de véhicules, les zones de grêle et l’EAL sont toujours calculés par l’application.",
         "when": "Si vous souhaitez des textes et des explications de l’IA. OpenAI et Claude sont rapides, facturés à l’usage et reçoivent les données nécessaires. Un modèle local ne coûte rien et garde tout sur cet ordinateur, mais il est plus lent. En cas de doute, le service informatique ou la protection des données décide si un fournisseur cloud est autorisé.",
         "limits": "L’IA peut se tromper. Les notes de souscription ne quittent jamais l’application. Ce que chaque fonction envoie figure dans la documentation, rubrique confidentialité ; le journal IA montre chaque requête."
       },
       "siteQuestions": {
-        "what": "Chaque site a des questions fixes, par exemple sur les filets anti-grêle, les carports ou la part de véhicules en plein air. Un modèle d’image peut y répondre à l’avance à partir de l’image aérienne. Au lieu d’un texte, un modèle de décision donne une probabilité pour « oui », par exemple 85 %.",
+        "what": "Chaque site a des questions fixes, par exemple sur les filets anti-grêle, les carports ou la part de véhicules en plein air. Un modèle d’image peut y répondre à l’avance à partir de l’image aérienne. Au lieu d’un texte, un modèle de décision donne une probabilité pour « oui », par exemple 85 %.",
         "when": "Si vous voulez pré-contrôler de nombreux sites. Pour quelques sites, répondre à la main suffit.",
         "limits": "L’application n’affiche les probabilités qu’une fois vérifiées sur vos propres réponses (comparaison ci-dessous). Une réponse donnée à la main l’emporte toujours."
       },
@@ -759,7 +844,7 @@
       "detectionModel": {
         "what": "Le modèle de détection trouve les véhicules sur l’image aérienne et les compte. Il fonctionne sur cet ordinateur ; aucune image ne quitte l’appareil pour le comptage.",
         "when": "À installer une fois, rien d’autre à faire. Sans lui, l’application estime le nombre de véhicules à partir de la surface du terrain et le signale comme estimation.",
-        "limits": "Sur 20 sites de concessionnaires annotés, le comptage s’écartait en moyenne de 5,7 véhicules (pour environ 150 véhicules par site), les 20 à moins de 10 % ; le modèle avait vu 9 de ces sites à l’entraînement. Il compte le stock à la date de prise de vue et ne voit pas les véhicules sous un toit ou des arbres."
+        "limits": "Sur 20 sites de concessionnaires annotés, le comptage s’écartait en moyenne de 5,7 véhicules (pour environ 150 véhicules par site), les 20 à moins de 10 % ; le modèle avait vu 9 de ces sites à l’entraînement. Il compte le stock à la date de prise de vue et ne voit pas les véhicules sous un toit ou des arbres."
       },
       "mcp": {
         "what": "MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. Ici, vous connectez un serveur MCP, par exemple votre base de sinistres ; le chat peut alors y faire des recherches.",
@@ -774,14 +859,15 @@
       "imagery": {
         "what": "L’application compte les véhicules sur une image aérienne par site. « Automatique » prend l’image récente la plus nette : dans 15 Länder, l’image aérienne officielle à 10–20 cm par pixel. En Allemagne, Esri montre lui-même des images aériennes officielles pour environ la moitié des concessionnaires, le plus souvent de 2020/21, et seulement des images à 30–50 cm pour l’autre moitié (échantillon de 200 sites, novembre 2026).",
         "when": "Presque jamais. « Esri World Imagery » pour comparer, ou brièvement si un service régional est en panne ; « Source personnelle » si vous disposez d’un service d’imagerie sous licence.",
-        "limits": "Plus l’image est grossière, moins la détection trouve de véhicules. Lors d’un test sur 20 terrains, par rapport aux images à 10 cm, l’application a compté environ 3 % de véhicules en moins à 30 cm, environ 10 % à 40 cm et environ 23 % à 50 cm. Les vraies images satellite sont en plus prises en oblique et peuvent s’écarter davantage."
+        "limits": "Plus l’image est grossière, moins la détection trouve de véhicules. Lors d’un test sur 20 terrains, par rapport aux images à 10 cm, l’application a compté environ 3 % de véhicules en moins à 30 cm, environ 10 % à 40 cm et environ 23 % à 50 cm. Les vraies images satellite sont en plus prises en oblique et peuvent s’écarter davantage."
       }
     }
   },
   "model": {
     "title": "Installer le modèle de détection des véhicules",
+    "statusTitle": "Modèle de détection des véhicules",
     "description": "Sans ce modèle, l’application estime seulement le nombre de véhicules d’après la surface du terrain, au lieu de compter les véhicules sur l’image aérienne.",
-    "ready": "Le modèle de détection est déjà installé. Vous pouvez utiliser l’application directement.",
+    "ready": "Le modèle de détection est installé et compte les véhicules sur l’image aérienne sur cet ordinateur.",
     "idle": "Le modèle de détection (environ 39 Mo) sera téléchargé une fois et stocké localement.",
     "done": "Modèle de détection installé – la détection des véhicules est maintenant active.",
     "downloadFailed": "Échec du téléchargement : {{error}}",
@@ -802,14 +888,14 @@
       "estimatedBasis": "À vérifier – données estimées"
     },
     "alert": {
-      "highEal": "Représente {{share}} % de l’EAL du portefeuille.",
-      "overcapacity": "Surcapacité ({{utilisation}} % de la capacité).",
+      "highEal": "Représente {{share}} % de l’EAL du portefeuille.",
+      "overcapacity": "Surcapacité ({{utilisation}} % de la capacité).",
       "lowBoundaryConfidence": "Limite du terrain incertaine – source : {{source}}.",
       "noDetection": "Aucun véhicule détecté — vérifier la limite et l’image aérienne.",
       "highHailZone": "Situé en zone de grêle {{zone}}.",
       "accumulation": "Cumul de {{count}} sites avec une exposition de {{exposure}}.",
       "estimatedHailZone": "Zone de grêle {{zone}} seulement estimée – vérifiez l’adresse et le code postal.",
-      "accumulationEstimated": "Cumul de {{count}} sites avec ≈{{exposure}} d’exposition · {{share}} % estimés."
+      "accumulationEstimated": "Cumul de {{count}} sites avec ≈{{exposure}} d’exposition · {{share}} % estimés."
     },
     "area": "Surface",
     "boundarySource": "Source de délimitation",
@@ -822,7 +908,7 @@
     "noTilesTitle": "Aucune tuile sélectionnée",
     "noTilesDescription": "Ajoutez des tuiles via « Personnaliser le tableau de bord ».",
     "openAssistant": "Assistant IA",
-    "closeAssistant": "Fermer l’assistant",
+    "closeAssistant": "Fermer l’assistant IA",
     "examplePromptTable": "Afficher le tableau des sites",
     "commandAdded": "Ajouté : {{tiles}}",
     "commandRemoved": "Supprimé : {{tiles}}",
@@ -857,7 +943,7 @@
         "total": "Total"
       },
       "boundaryTitle": "Limite de parcelle",
-      "boundaryReviewLabel": "Vérification requise",
+      "boundaryReviewLabel": "Vérifier la limite",
       "boundaryExcludePartAction": "Exclure la partie supplémentaire",
       "boundarySource": {
         "alkis": "Cadastre ALKIS",
@@ -893,6 +979,7 @@
         "syntheticBoundary": "Limite estimée (cercle) utilisée",
         "boundaryReviewRequired": "La limite doit être vérifiée avant son utilisation en souscription",
         "boundaryDisagreement": "Les sources de limites ne concordent pas suffisamment",
+        "boundaryDisagreementConfirmed": "Les sources de limites ne concordent pas suffisamment – la limite a ensuite été confirmée à la main",
         "noMlModel": "L’exposition des véhicules est estimée, car aucun modèle de détection n’est installé",
         "boundaryRole": "La limite décrit {{role}}, et non le site opérationnel confirmé",
         "hailZoneEstimated": "Zone de grêle estimée à partir des données météo ; aucune zone de grêle par code postal disponible",
@@ -921,7 +1008,7 @@
       "osmServices": "Services véhicules : {{services}}",
       "insuredLabel": "Portefeuille existant (assuré)",
       "insuredYesDesc": "Assuré – inclus dans le cumul",
-      "insuredNoDesc": "Affaire nouvelle / Prospect",
+      "insuredNoDesc": "Pas encore assuré – prospect",
       "salesPartnerLabel": "Partenaire commercial",
       "notesTitle": "Notes",
       "notesPlaceholder": "Notes de souscription, observations, points de suivi …",
@@ -959,7 +1046,10 @@
         "countBasis": "Base du comptage",
         "showOnMap": "Carte",
         "empty": "Aucune version d'image Esri archivée n'est disponible pour ce site.",
-        "hint": "Uniquement les versions où l'image a changé ici (zooms {{zoom}} et {{coarser}}). Les orthophotos des Länder ne sont pas incluses.",
+        "hint": "Versions de l'archive Esri (Wayback) où l'image a changé ici (zooms {{zoom}} et {{coarser}}). Les orthophotos des Länder n'ont pas d'archive de ce type et ne sont pas listées ; une plus récente est utilisée lors d'une nouvelle analyse.",
+        "noneQualifies": "Aucune de ces images ne peut être comptée : les véhicules ne sont comptés que sur des images datées de {{limit}} m ou plus fines. Une orthophoto des Länder plus récente et plus nette est utilisée lors d'une nouvelle analyse.",
+        "checkingVersions": "Vérification des images pouvant être comptées…",
+        "countFailedOther": "Les images d'archive n'ont pas pu être chargées ou comptées. Réessayez plus tard.",
         "truncated": "Les versions plus anciennes sont masquées.",
         "vehicles": "Véhicules",
         "countButton": "Compter les véhicules sur plusieurs versions d’image",
@@ -976,7 +1066,7 @@
         },
         "caveat": {
           "noRoofMask": "Compté sans masque de toits (données des bâtiments indisponibles) ; les détections sur les toits sont incluses.",
-          "incomplete": "Seuls {{share}} % de l’image ont été chargés ; des parties du terrain étaient vides.",
+          "incomplete": "Seuls {{share}} % de l’image ont été chargés ; des parties du terrain étaient vides.",
           "coarserZoom": "Image chargée seulement au zoom {{zoom}} (trop de tuiles manquantes) ; le nombre n’est pas comparable aux autres."
         },
         "trend": {
@@ -1012,7 +1102,7 @@
       "showOnMap": "Voir sur la carte",
       "moreActions": "Autres actions",
       "kpiHailEal": "Sinistre grêle / an (EAL)",
-      "kpiRank": "rang {{rank}} sur {{total}}",
+      "kpiRank": "rang {{rank}} sur {{total}} avec une EAL",
       "kpiVehiclesManual": "ajusté manuellement",
       "kpiVehiclesEstimated": "seulement estimé",
       "kpiVehiclesDetected": "issu de l’image aérienne",
@@ -1066,7 +1156,8 @@
       "boundaryAdoptWeaker": "Cette proposition est moins sûre que la limite actuelle.",
       "history": {
         "title": "Historique des modifications",
-        "empty": "Aucune modification enregistrée. Les analyses, limites confirmées ou modifiées et nombres de véhicules ajustés apparaissent ici.",
+        "empty": "Aucune modification enregistrée",
+        "emptyHint": "Les analyses, limites confirmées ou modifiées et nombres de véhicules ajustés apparaissent ici.",
         "analyzed": "Analysé",
         "vehicles_one": "{{count}} véhicule",
         "vehicles_other": "{{count}} véhicules",
@@ -1112,7 +1203,7 @@
         "staleImagery": "l’image aérienne date de plusieurs années – le site a pu changer",
         "pointOffSite": "le point se trouve en forêt ou en terrain ouvert, sans bâtiment ni véhicule – corrigez la position"
       },
-      "boundaryReviewBecause": "À vérifier car : {{reasons}}",
+      "boundaryReviewBecause": "Motif : {{reasons}}",
       "kpiNoRank": "pas de rang sans nombre de véhicules",
       "kpiVehiclesAreaEstimate": "estimation basée sur la surface",
       "vehicleCountSave": "Enregistrer le nombre de véhicules",
@@ -1125,6 +1216,7 @@
       "kpiExposure": "Valeur des véhicules",
       "kpiExposurePerVehicle": "Ø {{value}} par véhicule",
       "reanalyzingHint": "Image aérienne, limite, véhicules et EAL grêle sont recalculés. Cela prend en général 10 à 30 secondes.",
+      "reportPreparingHint": "Préparation du rapport – choisissez l’emplacement d’enregistrement dans la fenêtre qui s’ouvre.",
       "kpiExposureDeclared": "valeur déclarée à l’import",
       "previewCurrent": "Limite actuelle",
       "previewCompared": "Proposition comparée",
@@ -1133,6 +1225,8 @@
       "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survole une proposition pour la comparer sur l’image aérienne ci-dessus."
     },
     "hailEal": "EAL grêle",
+    "noMatchTitle": "Aucun site ne correspond aux filtres",
+    "noMatchDescription": "Modifiez ou réinitialisez les filtres ci-dessus pour revoir des chiffres.",
     "hailZone": "Zone de grêle",
     "hailZoneLabel": "Zone de grêle {{zone}}",
     "hailZoneEstimated": "Zone de grêle estimée à partir des données météo – aucune zone par code postal disponible",
@@ -1177,9 +1271,12 @@
     },
     "asIf": {
       "title": "Historique as-if",
-      "description_one": "{{count}} jour d’orage réel vérifié ; {{hitDays}} ont touché au moins un site. L’exposition actuelle de {{sites}} sites y est appliquée.",
-      "description_other": "{{count}} jours d’orage réels vérifiés ; {{hitDays}} ont touché au moins un site. L’exposition actuelle de {{sites}} sites y est appliquée.",
-      "empty": "Aucun jour d’orage réel n’est encore chargé. Chargez un jour ci-dessous ou faites-vous proposer des jours ; la tuile montre ensuite quels sites il aurait touchés.",
+      "description_one": "{{count}} jour d’orage réel vérifié ; {{hitDays}} a touché au moins un site.",
+      "description_other": "{{count}} jours d’orage réels vérifiés ; {{hitDays}} ont touché au moins un site.",
+      "appliedTo_one": "L’exposition actuelle de {{count}} site y est appliquée.",
+      "appliedTo_other": "L’exposition actuelle de {{count}} sites y est appliquée.",
+      "empty": "Aucun jour d’orage réel n’est encore chargé",
+      "emptyHint": "Chargez un jour ci-dessous ou faites-vous proposer des jours ; la tuile montre ensuite quels sites il aurait touchés.",
       "computing": "Calcul en cours …",
       "failed": "L’historique as-if n’a pas pu être calculé.",
       "worstDay": "Pire jour",
@@ -1211,7 +1308,9 @@
       "candidateSites": "Sites avec grêle à la station",
       "loaded": "chargé",
       "loadDay": "Charger le {{day}}",
-      "loadBatch": "Charger les {{days}} prochains jours"
+      "loadBatch": "Charger les {{days}} prochains jours",
+      "dayInput": "Jour d’orage réel",
+      "stationNote": "Un jour de la climatologie radar (« Historique ») ne compte un site que si un contour de cellule passe près de lui. La grêle à la station météo la plus proche n’est pas un impact sur le terrain : un tel jour peut donc afficher 0 site."
     },
     "zones": {
       "title": "Répartition par zone de grêle",
@@ -1340,8 +1439,28 @@
       },
       "stockTrend": {
         "what": "À quel point les parcs du portefeuille étaient remplis chaque année, par rapport au stock habituel de chaque site. Basé sur les comptages de véhicules sur des images aériennes archivées (« Stock dans le temps »).",
-        "how": "Pour chaque site, le comptage d’une période est divisé par la médiane de toutes ses images (100 % = habituel). Pour chaque période, la courbe montre la médiane ou la moyenne de ces valeurs sur les sites ayant une image dans la période. Le curseur de seuil recompte tous les sites à ce seuil, sans nouvelle détection.",
-        "limits": "Les sites sont photographiés à des années différentes ; une période ne montre que les sites ayant une image, souvent peu nombreux. Les images sont en général espacées de plusieurs années et souvent de saisons différentes. Une valeur inférieure à 100 % peut aussi refléter la qualité d’image, des ombres ou un réaménagement du site. Vue seulement : l’exposition et l’EAL grêle utilisent toujours le comptage actuel."
+        "how": "Pour chaque site, le comptage d’une période est divisé par la médiane de toutes ses images (100 % = habituel). Pour chaque période, la courbe montre la médiane ou la moyenne de ces valeurs sur les sites ayant une image dans la période. Le curseur de seuil recompte tous les sites à ce seuil, sans nouvelle détection.",
+        "limits": "Les sites sont photographiés à des années différentes ; une période ne montre que les sites ayant une image, souvent peu nombreux. Les images sont en général espacées de plusieurs années et souvent de saisons différentes. Une valeur inférieure à 100 % peut aussi refléter la qualité d’image, des ombres ou un réaménagement du site. Vue seulement : l’exposition et l’EAL grêle utilisent toujours le comptage actuel."
+      },
+      "locations": {
+        "what": "Nombre de sites affichés – tout le portefeuille ou ce que laissent les filtres ci-dessus.",
+        "how": "Compté à partir de la liste importée ; les filtres ci-dessus (zone de grêle, statut d’analyse, type d’affaire, …) s’appliquent à toutes les tuiles.",
+        "limits": "Les sites en cours d’analyse sont comptés mais n’ont pas encore de chiffres (voir « provisoire »)."
+      },
+      "vehicles": {
+        "what": "Véhicules stationnés sur les terrains des sites affichés.",
+        "how": "Par site, le nombre de véhicules saisi à la main, sinon le comptage de la détection sur l’image aérienne ; sans modèle de détection, il est estimé d’après la surface du terrain (≈).",
+        "limits": "Un instantané à la date de prise de vue ; le stock d’un terrain varie au cours de l’année. Les estimations par surface sont approximatives."
+      },
+      "exposure": {
+        "what": "Valeur des véhicules sur les terrains des sites affichés : le montant qu’un orage de grêle pourrait endommager.",
+        "how": "Par site : nombre de véhicules × valeur du véhicule (sous « Paramètres »), ou la valeur déclarée à l’import lorsqu’elle remplace une estimation par surface. Additionnée sur les sites affichés.",
+        "limits": "La valeur du véhicule est une moyenne, pas la valeur réelle du stock ; les chiffres marqués ≈ reposent sur des estimations. Pas une somme assurée."
+      },
+      "elevatedZones": {
+        "what": "Sites en zone de grêle {{zone}} ou plus et leur part de l’exposition.",
+        "how": "Zone de grêle d’après la table par code postal, sinon estimée à partir du score de grêle météorologique. Part = exposition de ces sites ÷ exposition totale.",
+        "limits": "Les zones de grêle décrivent l’aléa régional, pas l’état du site individuel."
       }
     },
     "table": {
@@ -1383,7 +1502,7 @@
         "tooltip": "Aucun véhicule n’a été compté sur l’image aérienne ; sans véhicules, pas d’EAL grêle. Vérifiez l’image (Couches → Version de l’image) ou saisissez le nombre de véhicules sous « Site & véhicules »."
       }
     },
-    "estimatedShare": "dont {{share}} % estimés",
+    "estimatedShare": "dont {{share}} % estimés",
     "completeness": {
       "provisional_one": "Provisoire : {{count}} site sur {{total}} n’a pas encore de nombre de véhicules",
       "provisional_other": "Provisoire : {{count}} sites sur {{total}} n’ont pas encore de nombre de véhicules",
@@ -1402,8 +1521,8 @@
     "stockTrend": {
       "title": "Stock dans le temps",
       "empty": "Aucun site n’a encore été compté sur plusieurs dates d’image.",
-      "description_one": "{{count}} site sur {{total}} compté sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
-      "description_other": "{{count}} sites sur {{total}} comptés sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
+      "description_one": "{{count}} site sur {{total}} compté sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
+      "description_other": "{{count}} sites sur {{total}} comptés sur plusieurs dates d’image. 100 % = le stock habituel de chaque site.",
       "chartLabel": "Stock du portefeuille par période par rapport au stock habituel des sites",
       "typical": "habituel",
       "tooltipIndex": "{{statistic}} : {{value}} du stock habituel",
@@ -1431,7 +1550,7 @@
       "boundaryManual": "Ajustée manuellement",
       "boundaryAutomatic": "Automatique, par source :",
       "vehicles": "Véhicules",
-      "carCategory": "Véhicule / Car",
+      "carCategory": "Véhicule",
       "imageryTitle": "Image aérienne (centre de la carte)",
       "imageryLoading": "Chargement des métadonnées…",
       "imageryNoMetadataWms": "La source WMS personnalisée ne fournit aucune métadonnée ; la date de prise de vue est inconnue.",
@@ -1479,16 +1598,18 @@
       "imageryWaybackVersion": "Version Wayback",
       "vehiclesByConfidence": "Véhicules selon la confiance",
       "confidence": {
-        "high": "à partir de {{min}} %",
-        "medium": "{{min}} à {{max}} %",
-        "low": "moins de {{max}} %"
+        "high": "à partir de {{min}} %",
+        "medium": "{{min}} à {{max}} %",
+        "low": "moins de {{max}} %"
       },
       "buildings": "Bâtiments (masque des toits)",
       "buildingRoof": "Toit, détections retirées",
       "buildingParking": "Parking couvert ou à étages, les véhicules comptent",
       "buildingCanopy": "Auvent ou débord de toit (données d’altitude), véhicules comptés",
       "buildingRemoved_one": "Le comptage de ce site a retiré {{count}} détection sur un toit.",
-      "buildingRemoved_other": "Le comptage de ce site a retiré {{count}} détections sur des toits."
+      "buildingRemoved_other": "Le comptage de ce site a retiré {{count}} détections sur des toits.",
+      "greyHint": "En gris : absent de la vue actuelle de la carte.",
+      "buildingDetails": "Sources et nombre"
     },
     "locationsPanel": {
       "toggleAriaLabel": "Afficher/masquer la liste des sites",
@@ -1504,8 +1625,8 @@
         "one": "1 voisin assuré dans un rayon de {{radius}} km",
         "other": "{{count}} voisins assurés dans un rayon de {{radius}} km"
       },
-      "insuredChip": "existant",
-      "notInsuredChip": "nouveau",
+      "insuredChip": "Portefeuille existant",
+      "notInsuredChip": "Affaire nouvelle",
       "sameGroupChip": "même groupe",
       "inRadiusChip": "dans le rayon",
       "viewDetails": "Voir les détails",
@@ -1547,6 +1668,7 @@
       "notAnalyzed": "Pas encore analysé",
       "selectFor": "Sélectionner {{name}}",
       "ealValue": "EAL grêle {{value}}",
+      "ealLabel": "EAL grêle",
       "unlocatedTitle_one": "{{count}} ligne pas encore sur la carte",
       "unlocatedTitle_other": "{{count}} lignes pas encore sur la carte",
       "unlocatedWaiting": "En file d’attente – sera localisé et analysé sous peu",
@@ -1558,7 +1680,17 @@
       "sortPaused": "Analyse en cours – tri suspendu",
       "searchBestFirst": "Meilleurs résultats d'abord, puis selon le tri choisi",
       "hiddenByFilters": "Masqués par les filtres : {{count}}",
-      "matchNote": "Note"
+      "matchNote": "Note",
+      "searchPlaceholder": "Rechercher un site…",
+      "emptyHint": "Ajoute une adresse ou importe un fichier CSV ou Excel.",
+      "importFileShort": "Importer un fichier",
+      "markAsMenu": "Type d’affaire",
+      "deleteSelected": "Supprimer les sites sélectionnés",
+      "andMore_one": "et {{count}} autre",
+      "andMore_other": "et {{count}} autres",
+      "inRadiusDistanceChip": "{{distance}} km · dans le rayon",
+      "added": "« {{name}} » ajouté et analysé",
+      "searchingPlaces": "Recherche…"
     },
     "hailZones": {
       "loading": "Chargement des contours des codes postaux…",
@@ -1575,7 +1707,7 @@
       "basemapOfficial": "Carte officielle (basemap.de)",
       "basemapTerrain": "Relief",
       "parcelsLayerLabel": "Parcelles cadastrales (ALKIS)",
-      "parcelsLayerHint": "Visibles à partir du zoom 17. À titre indicatif, sans valeur juridique. Hors Sarre.",
+      "parcelsLayerHint": "À titre indicatif, sans valeur juridique. Disponible dans tous les Länder sauf la Sarre.",
       "boundariesLayerLabel": "Limites de terrain",
       "nearbyInsuredLayerLabel": "Voisins assurés",
       "accumulationClustersLayerLabel": "Clusters de cumul",
@@ -1586,7 +1718,8 @@
       "detectionEditingActiveBadge": "actif",
       "editDetectionsButton": "Vérifier les véhicules",
       "saveDetectionEditsButton": "Enregistrer la vérification",
-      "cancelDetectionEditsButton": "Annuler les changements",
+      "cancelDetectionEditsButton": "Annuler",
+      "detectionEditingInProgress": "Vérification des véhicules en cours. Terminez avec « Enregistrer la vérification » ou « Annuler » dans l’avis en haut de la carte.",
       "detectionEditingHint": "Cliquez dans la parcelle sélectionnée pour ajouter un véhicule. Cliquez sur un point bleu pour le supprimer ou sur un point rouge pour le restaurer.",
       "drawingBadge": "dessin en cours",
       "saveMapTitle": "Enregistrer la carte en PNG",
@@ -1602,13 +1735,13 @@
       "imageryVersionCountedTitle": "Image du comptage des véhicules",
       "imageryVersionArchiveTitle": "Image d’archive (Esri Wayback)",
       "imageryVersionArchiveGroup": "Archive Esri au centre de la carte",
-      "imageryVersionResolving": "recherche en cours …",
-      "imageryVersionLoading": "Recherche des images d’archive …",
+      "imageryVersionResolving": "recherche en cours…",
+      "imageryVersionLoading": "Recherche des images d’archive…",
       "imageryVersionNone": "Aucune image Esri plus ancienne au centre de la carte.",
       "imageryVersionReset": "Réinitialiser",
-      "countOnImageButton": "Compter les véhicules sur cette image",
-      "countOnImageRunning": "Comptage sur cette image …",
-      "countOnImageHint": "Recompte les véhicules du site sélectionné sur l'image affichée et remplace le comptage enregistré ; le risque est recalculé.",
+      "countOnImageButton": "Recompter les véhicules",
+      "countOnImageRunning": "Comptage des véhicules…",
+      "countOnImageHint": "Recompte les véhicules sur l’image affichée. Le comptage enregistré ne change qu’après confirmation.",
       "countOnImageDone": "Compté sur cette image : {{to}} véhicules (avant {{from}})",
       "countOnImageCoarse": "L'image est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
       "countOnImageManualKept": "Votre comptage manuel ({{formatted}}) reste déterminant.",
@@ -1621,7 +1754,7 @@
       "nearbyInsuredLayerHint": "Sites assurés autour du site sélectionné",
       "accumulationClustersLayerHint": "Sites assez proches pour être touchés par un même orage",
       "imageryVersionAutoCounted": "Automatique (image du comptage)",
-      "imageryVersionStale": "La liste concerne encore le centre précédent de la carte ; recherche des versions ici …",
+      "imageryVersionStale": "La liste concerne encore le centre précédent de la carte ; recherche des versions ici…",
       "dotsOffImage": "Les points des véhicules sont pâles : ils ont été comptés sur une autre image ({{image}}) et ne tombent pas forcément sur des véhicules ici.",
       "countOnImageEal": "EAL grêle : {{from}} → {{to}}.",
       "countOnImageNoEal": "aucune",
@@ -1630,10 +1763,10 @@
       "countOnImageUndo": "Annuler",
       "countOnImageUndone": "Comptage précédent rétabli",
       "countOnImageUndoStale": "Non annulé : la limite a été modifiée et recomptée entre-temps.",
-      "countOnImageConfirmTitle": "Compter sur cette image ?",
+      "countOnImageConfirmTitle": "Remplacer le nombre de véhicules enregistré ?",
       "countOnImageConfirmIntro": "Le comptage sur {{image}} remplace celui enregistré et modifie l’EAL grêle. Cette image s’y prête moins bien :",
       "countOnImageConcern": {
-        "older": "Elle est plus ancienne que l’image du comptage actuel ({{counted}}) ; le stock d’alors dit peu de choses d’aujourd’hui.",
+        "older": "Elle est plus ancienne que l’image du comptage actuel ({{counted}}) ; les véhicules qu’elle montre disent peu de choses d’aujourd’hui.",
         "coarse": "Elle est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
         "undated": "Sa date de prise de vue est inconnue."
       },
@@ -1645,16 +1778,33 @@
       "overlayGroupRisk": "Risque et portefeuille",
       "overlayGroupOfficial": "Cartes officielles",
       "thresholdPreview": {
-        "button": "Vérifier le seuil sur cette image",
+        "button": "Vérifier le seuil",
         "running": "Comptage à tous les seuils…",
-        "hint": "Compte cette image une fois à tous les seuils. Le curseur affiche et masque les véhicules ; le comptage enregistré reste inchangé.",
+        "hint": "Aperçu seulement : montre quels véhicules comptent avec un autre seuil de détection. Rien n’est enregistré.",
         "count_one": "{{vehicles}} véhicule sur cette image",
         "count_other": "{{vehicles}} véhicules sur cette image",
         "standard": "par défaut {{value}} : {{vehicles}}",
-        "applies": "Le seuil s’applique aussi à l’évolution du stock dans l’historique des images et au tableau de bord. Vue seulement : le comptage enregistré et le risque gardent le seuil par défaut.",
         "end": "Terminer l’aperçu",
-        "failed": "L’aperçu du seuil a échoué"
-      }
+        "failed": "L’aperçu du seuil a échoué",
+        "applies_one": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicule) et le risque restent inchangés. L’historique des images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil.",
+        "applies_other": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicules) et le risque restent inchangés. L’historique des images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil.",
+        "appliesNoCount": "Aperçu seulement : le comptage enregistré et le risque restent inchangés."
+      },
+      "parcelsStatus": {
+        "zoomIn": "Zoomez davantage : les parcelles apparaissent à partir du niveau 17.",
+        "noService": "Pas de données parcellaires pour cette zone (ni en Sarre ni hors d’Allemagne).",
+        "loading": "Chargement des parcelles…",
+        "failed": "Le service parcellaire de cette zone ne répond pas. Réessayez plus tard."
+      },
+      "editingInProgress": "Modification des limites en cours. Terminez avec « Terminé » dans l’avis en haut de la carte.",
+      "countOnImageConfirmBody_one": "Les véhicules de « {{name}} » sont recomptés sur {{image}}. Le résultat remplace le comptage enregistré ({{formatted}} véhicule) et l’EAL grêle est recalculée.",
+      "countOnImageConfirmBody_other": "Les véhicules de « {{name}} » sont recomptés sur {{image}}. Le résultat remplace le comptage enregistré ({{formatted}} véhicules) et l’EAL grêle est recalculée.",
+      "countOnImageConfirmBodyNoCount": "Les véhicules de « {{name}} » sont comptés sur {{image}} et l’EAL grêle est recalculée.",
+      "countOnImageConfirmConcerns": "Cette image se prête moins au comptage :",
+      "countOnImageConfirmAction": "Compter et remplacer",
+      "imageryVersionArchiveShort": "Archive · {{date}}",
+      "reviewSaved": "Vérification des véhicules de {{name}} enregistrée",
+      "reviewSaveFailed": "La vérification des véhicules n’a pas pu être enregistrée"
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",
@@ -1663,7 +1813,7 @@
       "zoomIn": "Zoomer avant",
       "zoomOut": "Zoomer arrière",
       "emptyTitle": "Aucun site pour l'instant",
-      "emptyDescription": "Ajoutez une adresse dans le panneau des sites à gauche, ou importez un fichier CSV/Excel.",
+      "emptyDescription": "Ajoute une adresse ou importe un fichier dans le panneau des sites à gauche.",
       "analyzingProgress": "{{done}} sur {{total}} sites analysés",
       "analyzingEstimating": "Estimation du temps restant…",
       "analyzingRemaining": "encore env. {{time}}",
@@ -1676,13 +1826,15 @@
       "boundaryEditsMore_one": "1 autre site avec une limite non enregistrée.",
       "boundaryEditsMore_other": "{{count}} autres sites avec une limite non enregistrée.",
       "boundaryEditsNext": "Afficher le suivant",
-      "saveBoundaryEdit": "Enregistrer et actualiser la détection",
+      "saveBoundaryEdit": "Enregistrer et recompter",
       "undoBoundaryEdit": "Annuler",
-      "revertBoundaryDefault": "Rétablir la limite par défaut",
+      "revertBoundaryDefault": "Rétablir par défaut",
       "boundaryWarningHint": "Passez-les en revue une par une : confirmez un contour s’il couvre le terrain de la concession, sinon corrigez-le.",
       "dismissHint": "Masquer l'indication",
       "detectionWarning": "Nombre de véhicules seulement estimé pour {{count}} sites sur {{total}}",
-      "detectionReviewSummary": "Machine : {{machine}} · Ajoutés : +{{added}} · Supprimés : −{{removed}} · Total vérifié : {{total}}",
+      "detectionReviewSummary": "Détectés {{machine}} · ajoutés {{added}} · retirés {{removed}} · total {{total}}",
+      "noClustersInView_one": "Le cluster de cumul n’est pas dans la vue – dézoomez pour le voir.",
+      "noClustersInView_other": "Aucun des {{count}} clusters de cumul n’est dans la vue – dézoomez pour les voir.",
       "noClustersInfo": "Aucun cluster de cumul — il faut au moins 2 sites à moins de {{radius}} km l'un de l'autre",
       "defaultScenarioName": "Couloir de grêle",
       "retryAnalysis": "Réessayer",
@@ -1724,11 +1876,13 @@
       "locatingTitle_one": "Localisation de {{count}} site…",
       "locatingTitle_other": "Localisation de {{count}} sites…",
       "locatingDescription": "Les adresses sont recherchées. Chaque site apparaît sur la carte dès qu’il est trouvé.",
-      "reanalyzing": "Nouvelle analyse de « {{name}} » …",
+      "reanalyzing": "Nouvelle analyse de « {{name}} »…",
       "reanalyzed": "« {{name}} » réanalysé",
       "reanalyzeFailed": "« {{name}} » n’a pas pu être réanalysé",
       "boundaryConfirmed": "Limite de « {{name}} » confirmée",
-      "clusterMaxZone": "zone de grêle maximale {{zone}}"
+      "clusterMaxZone": "zone de grêle maximale {{zone}}",
+      "vertexLabel": "Sommet de la limite – faire glisser pour déplacer",
+      "vertexAddLabel": "Ajouter un sommet ici – faire glisser"
     },
     "boundaryTools": {
       "toolLabel": "Outil d’édition",
@@ -1736,7 +1890,7 @@
       "address": "Adresse",
       "points": "Points",
       "selectSite": "Sélectionnez un site pour toucher ses parcelles ou ajouter une adresse.",
-      "parcelsLoading": "Chargement des parcelles …",
+      "parcelsLoading": "Chargement des parcelles…",
       "parcelsHint": "Touchez une parcelle pour l’ajouter au contour ou l’en retirer : la parcelle sous le pointeur apparaît en vert si un toucher l’ajoute, en rouge s’il la retire. Ctrl+Z (⌘Z sur Mac) annule la dernière étape.",
       "parcelsPartial": "Le cadastre n’a pas renvoyé toutes les parcelles ici ; un clic plus loin charge les suivantes.",
       "parcelsTraced": "En Bavière, les parcelles sont tracées d’après le plan parcellaire, à environ un demi-mètre près.",
@@ -1766,7 +1920,7 @@
       }
     },
     "buildings": {
-      "loading": "Chargement des contours de bâtiments …",
+      "loading": "Chargement des contours de bâtiments…",
       "loadFailed": "La couche des bâtiments n’a pas pu être chargée",
       "needsSelection": "Sélectionnez un site pour voir ses bâtiments.",
       "none": "Aucun contour de bâtiment trouvé autour de ce site.",
@@ -1806,7 +1960,7 @@
     "result": "Résultat",
     "matches": "{{count}} résultats",
     "exampleHighHail": "Afficher tous les sites avec un risque de grêle élevé",
-    "exampleUtilisation": "Quels sites ont une utilisation supérieure à 80 % ?",
+    "exampleUtilisation": "Quels sites ont une utilisation supérieure à 80 % ?",
     "exampleEal": "Sites avec une EAL supérieure à 100 000 €",
     "showInDashboard": "Afficher dans le tableau de bord",
     "generate": "Générer",
@@ -1951,15 +2105,15 @@
     "selectBaseline": "Choisir un état de comparaison…",
     "hailRisk": "Risque de grêle",
     "estimated": "estimé",
-    "boundaryReviewNeeded": "⚠ Vérifier la limite du terrain",
+    "boundaryReviewNeeded": "Vérifier la limite",
     "confirmBoundary": "Confirmer la limite",
     "risk": "Risque",
     "viewDetails": "Voir les détails",
     "analyzing": "Analyse en cours…",
-    "vehicleCountEstimated": "⚠ Nombre de véhicules estimé (sans détection des véhicules)",
+    "vehicleCountEstimated": "Nombre de véhicules estimé (sans détection des véhicules)",
     "returnPeriod": "Période de retour",
     "years": "ans",
-    "opacityEalShare": "Opacité ∝ part de l'EAL",
+    "opacityEalShare": "Opacité : part de l’EAL grêle",
     "accumulationClusters": "Clusters de cumul",
     "showOnMap": "Afficher sur la carte",
     "subPortfolio": "Sous-portefeuille",
@@ -2017,12 +2171,12 @@
     "missingTitle": "Assistant IA pas encore configuré",
     "missingDescription": "Choisissez un fournisseur d’IA (OpenAI, Claude, un modèle local ou un endpoint personnalisé) et un modèle dans les réglages pour utiliser les fonctions d’IA.",
     "rejectedTitle": "Identifiants refusés",
-    "rejectedDescription": "L’endpoint IA n’a pas accepté la clé API (401/403). Vérifiez la clé, le modèle et l’endpoint dans les réglages.",
+    "rejectedDescription": "L’endpoint IA n’a pas accepté la clé API. Vérifiez la clé, le modèle et l’endpoint dans les réglages.",
     "openSettings": "Configurer l’IA"
   },
   "portfolioImport": {
     "title": "Importer un portefeuille",
-    "summary": "{{file}} : lignes reconnues : {{imported}} sur {{total}}.",
+    "summary": "{{file}} : {{importable}} lignes sur {{total}} peuvent être importées.",
     "skipped_one": "{{count}} ligne ignorée.",
     "skipped_other": "{{count}} lignes ignorées.",
     "issues_one": "{{count}} remarque – affichée avec sa ligne dans l’aperçu ci-dessous.",
@@ -2058,8 +2212,8 @@
     "businessExisting": "Tout le portefeuille est existant",
     "businessExistingDesc": "Tous les sites sont considérés comme assurés et inclus dans le cumul.",
     "businessNew": "Tout le portefeuille est une affaire nouvelle",
-    "businessNewDesc": "Tous les sites sont évalués comme affaire nouvelle / prospects.",
-    "businessRequired": "Veuillez choisir le type d’affaire – il détermine l’affichage et l’évaluation.",
+    "businessNewDesc": "Tous les sites sont évalués comme affaire nouvelle.",
+    "businessRequired": "Choisis le type d’affaire ci-dessus – il détermine l’affichage et l’évaluation.",
     "waitForAnalysis": "Veuillez attendre la fin de l’analyse en cours.",
     "cancel": "Annuler",
     "confirm_one": "Importer {{count}} site",
@@ -2081,7 +2235,7 @@
       "title_one": "Affecter {{count}} colonne supplémentaire",
       "title_other": "Affecter {{count}} colonnes supplémentaires",
       "description": "L’application n’a pas reconnu ces colonnes. Affecte-les à un champ qu’aucune colonne ne remplit encore.",
-      "unused": "ne pas utiliser",
+      "unused": "Ne pas utiliser",
       "fieldFor": "Champ pour la colonne {{column}}",
       "apply": "Appliquer l’affectation",
       "applyHint": "Le fichier est relu ; les modifications de l’aperçu recommencent.",
@@ -2103,8 +2257,30 @@
     },
     "notExcel": "Le fichier n’est pas un classeur Excel valide (.xlsx)",
     "notText": "Le fichier n’est pas un fichier CSV ou texte",
+    "notTable": "Le fichier ne contient pas de tableau",
     "encodingWindows1252": "Encodage : Windows-1252 détecté (CSV Excel) – les accents sont lus correctement.",
-    "noHeader": "Aucune ligne d’en-tête reconnue : la première ligne est lue comme un site ; les colonnes s’appellent A, B, C … et peuvent être attribuées ci-dessous."
+    "noHeader": "Aucune ligne d’en-tête reconnue : la première ligne est lue comme un site ; les colonnes s’appellent A, B, C … et peuvent être attribuées ci-dessous.",
+    "unsupportedType": "Ce type de fichier ne peut pas être importé",
+    "supportedTypes": "Utilise un fichier CSV, TSV ou TXT, ou un classeur Excel (.xlsx).",
+    "emptyFile": "Le fichier est vide",
+    "noRows": "Aucune ligne de site trouvée",
+    "noRowsHint": "Le fichier doit avoir une ligne d’en-tête (par exemple Nom, Adresse) et une ligne par site.",
+    "allRowsSkipped_one": "La {{count}} ligne du fichier ne peut pas être importée",
+    "allRowsSkipped_other": "Aucune des {{count}} lignes du fichier ne peut être importée",
+    "allRowsSkippedHint": "Chaque site doit avoir au moins un nom. Les lignes répétées à l’identique sont ignorées.",
+    "noLocationColumn": "Aucune colonne d’adresse ou de coordonnées trouvée",
+    "noLocationColumnHint": "Sans adresse ni latitude et longitude, aucune ligne ne peut être placée sur la carte. Attribue une telle colonne ci-dessous.",
+    "noPlaceableRows": "Aucune ligne ne peut être placée : attribue une colonne d’adresse ou de coordonnées.",
+    "noneSelected": "Coche au moins une ligne dans l’aperçu.",
+    "confirmNone": "Importer",
+    "nameTaken": "Un portefeuille porte déjà ce nom ; l’import en crée un second.",
+    "done_one": "{{count}} site importé dans « {{name}} »",
+    "done_other": "{{count}} sites importés dans « {{name}} »",
+    "analysisRunning": "L’analyse se poursuit en arrière-plan.",
+    "analysisDone_one": "« {{name}} » : {{count}} site analysé",
+    "analysisDone_other": "« {{name}} » : {{count}} sites analysés",
+    "analysisFailedSome_one": "{{count}} site n’a pas pu être analysé – voir la liste des sites.",
+    "analysisFailedSome_other": "{{count}} sites n’ont pas pu être analysés – voir la liste des sites."
   },
   "places": {
     "inPortfolio": "Dans le portefeuille : {{portfolio}}",
@@ -2121,8 +2297,7 @@
     "copied": "Réponse copiée",
     "regenerate": "Régénérer la réponse",
     "stop": "Arrêter la réponse",
-    "needsAi": "Les questions à l’IA nécessitent un fournisseur d’IA",
-    "needsAiHint": "Configurez-le dans les réglages. Les commandes comme « ouvrir … » fonctionnent sans.",
+    "needsAi": "Les questions nécessitent un fournisseur d’IA. Les commandes comme « ouvrir … » fonctionnent sans.",
     "provenance": "L’IA répond à partir des données de screening de ce portefeuille (modèle {{model}} ; l’EAL grêle utilise encore des valeurs provisoires) et de cette conversation. Les réponses sont une appréciation, pas une décision de souscription.",
     "context_one": "Concerne : {{portfolio}} · {{count}} site",
     "context_other": "Concerne : {{portfolio}} · {{count}} sites",
@@ -2166,7 +2341,7 @@
     },
     "emptyChat": "Interrogez l’IA sur votre portefeuille – ou pilotez l’application directement, p. ex. « ouvrir Autohaus … » ou « afficher les cumuls sur la carte ».",
     "lookups": {
-      "running": "Recherche des justificatifs …",
+      "running": "Recherche des justificatifs…",
       "used": "Justificatifs consultés :",
       "external": "Source externe (serveur MCP connecté) :",
       "failed": "échec",
@@ -2176,7 +2351,14 @@
         "radarHail": "Grêle radar",
         "imagery": "Images aériennes"
       }
-    }
+    },
+    "emptyTitle": "Aucune question pour l’instant",
+    "searchThreads": "Rechercher une conversation…",
+    "threadActionsFor": "Actions pour {{name}}",
+    "rename": "Renommer",
+    "renameThreadTitle": "Renommer la conversation",
+    "threadName": "Nom",
+    "deleteThreadHint": "La conversation et ses messages sont supprimés. Cette action est irréversible."
   },
   "review": {
     "start": "Vérifier",
@@ -2315,7 +2497,7 @@
     "fromFile": "Coordonnées du fichier",
     "cannotPlace": "Ni adresse ni coordonnées",
     "willGeocode": "Localisé par l'adresse",
-    "checking": "Vérification …",
+    "checking": "Vérification…",
     "notFound": "Adresse introuvable",
     "checkFailed": "Échec de la vérification",
     "coords": {
@@ -2323,11 +2505,16 @@
       "swapped": "Latitude/longitude inversées ? Inversé, le point serait en Allemagne (non sélectionné)"
     },
     "postcodeDiffers": "Trouvé dans le code postal {{found}} au lieu de {{requested}} – à vérifier",
-    "streetOnly": "Seule la rue a été trouvée, pas le n° {{number}} – le site est placé approximativement"
+    "streetOnly": "Seule la rue a été trouvée, pas le n° {{number}} – le site est placé approximativement",
+    "fileRow": "Ligne du fichier",
+    "showMore": "Afficher {{count}} de plus"
   },
   "a2ui": {
     "needsAi": "Les tableaux de bord IA nécessitent un fournisseur d’IA",
     "needsAiHint": "L’assistant IA les crée. Configurez d’abord un fournisseur.",
+    "templateCreated": "Modèle « {{name}} » créé",
+    "templateCreatedHint": "Construit par l’application sans IA. Avec un fournisseur d’IA, l’assistant IA construit et modifie les tableaux de bord selon vos souhaits.",
+    "templateExists": "Le modèle « {{name}} » existe déjà et est maintenant ouvert",
     "filter": {
       "all": "Portefeuille entier",
       "zoneRange": "Zone {{min}}–{{max}}",
@@ -2396,8 +2583,8 @@
     },
     "newDraft": "Crée-moi un tableau de bord sur ",
     "changeDraft": "Modifie le tableau de bord : ",
-    "building": "Création du tableau de bord …",
-    "updating": "Mise à jour du tableau de bord …",
+    "building": "Création du tableau de bord…",
+    "updating": "Mise à jour du tableau de bord…",
     "selectionCount_one": "{{count}} sur {{total}} sites",
     "selectionCount_other": "{{count}} sur {{total}} sites",
     "emptyShort": "Aucun site dans cette sélection",
@@ -2410,7 +2597,8 @@
     "loading": "Chargement des cellules de grêle radar …",
     "syncing": "Archive en cours de complément",
     "failed": "L’archive radar de grêle n’a pas pu être lue.",
-    "empty": "L’archive locale est encore vide. Le DWD ne fournit que les dernières 48 heures ; l’application collecte à partir de maintenant.",
+    "empty": "L’archive locale est encore vide",
+    "emptyHint": "Le DWD ne fournit que les dernières 48 heures ; l’application collecte à partir de maintenant.",
     "none": "Depuis le {{from}}, aucune cellule de grêle n’est passée à moins de {{radius}} km du site.",
     "class": {
       "large": "Grosse grêle",
@@ -2524,8 +2712,8 @@
     "hitsList": "Sites atteints",
     "title": "Scénarios de grêle",
     "tabs": {
-      "create": "Nouvel orage",
-      "open": "Réels et enregistrés"
+      "create": "Nouvel orage de grêle",
+      "open": "Orages réels et enregistrés"
     },
     "path": "Trajet",
     "paths": {
@@ -2558,13 +2746,14 @@
     "drawTrack": "Dessiner une trajectoire",
     "drawHint": "Cliquez les points de la trajectoire sur la carte, double-clic pour terminer. L’orage suit ensuite la ligne par pas de 5 minutes.",
     "historicIntro": "Vraies journées orageuses depuis 2001 issues de la climatologie radar du DWD (RADKLIM). Les noyaux de précipitation les plus intenses servent d’indicateur de grêle. Une journée représente 10 à 35 Mo du DWD.",
-    "presetAndreas": "« Andreas » · 28/07/2013",
+    "presetAndreas": "« Andreas » · {{date}}",
     "historicDay": "Vraie journée d’orage",
     "historicLoad": "Charger",
     "historicLoading": "Téléchargement depuis le DWD et lecture de 288 images radar. Cela prend en général une à deux minutes.",
     "historicNone": "Aucun noyau orageux intense le {{day}}",
     "historicFailed": "La journée n’a pas pu être chargée",
-    "libraryEmpty": "Rien d’enregistré. Gardez un orage simulé avec l’icône d’enregistrement.",
+    "libraryEmptyTitle": "Aucun orage de grêle enregistré",
+    "libraryEmpty": "Gardez un orage de grêle simulé avec l’icône d’enregistrement.",
     "sources": {
       "radar": "Radar",
       "radklim": "Historique",
@@ -2572,7 +2761,7 @@
       "simulation": "Simulé",
       "drawn": "Dessiné"
     },
-    "loadingEvent": "Chargement de l’événement …",
+    "loadingEvent": "Chargement de l’événement…",
     "saveScenario": "Enregistrer comme scénario",
     "saved": "« {{name}} » enregistré",
     "saveFailed": "Échec de l’enregistrement",
@@ -2620,7 +2809,7 @@
     "corridorHitsList": "Sites dans le corridor",
     "corridorNote": "Modèle {{model}}, exposition × {{multiplier}}. Dommage = exposition × taux de dommage de l'intensité (paramètres). La période de retour décrit le scénario et ne modifie pas les chiffres. Test de résistance déterministe, pas une simulation de catastrophe ni une partie de l'EAL grêle.",
     "corridorBadge": "Corridor",
-    "listLoading": "Chargement des événements enregistrés …",
+    "listLoading": "Chargement des événements enregistrés…",
     "libraryList": "Événements enregistrés",
     "deleteEventNamed": "Supprimer « {{name}} »",
     "speedShort": "Vitesse",
@@ -2629,7 +2818,10 @@
     "importNotGeojson": "Une FeatureCollection ou un Feature GeoJSON est attendu.",
     "importNoPolygons": "Le fichier ne contient aucune empreinte polygonale en WGS84 (lon/lat).",
     "importTooManyPolygons": "Le fichier contient trop de polygones.",
-    "intro": "Faites passer un orage de grêle sur la carte et voyez quels sites il touche et ce que cela coûte."
+    "intro": "Faites passer un orage de grêle sur la carte et voyez quels sites il touche et ce que cela coûte.",
+    "peakClass": "Maximum : {{hail}}",
+    "deleteConfirmTitle": "Supprimer « {{name}} » ?",
+    "deleteConfirmBody": "L’orage enregistré est retiré de la liste. Cette action est irréversible."
   },
   "aiInsight": {
     "copy": "Copier",
@@ -2659,11 +2851,11 @@
       "noVehicleCount": "Aucun véhicule n'a été compté sur le terrain ; sans comptage, pas d'EAL grêle.",
       "estimatedVehicles": "Le nombre de véhicules est estimé d'après la surface, pas compté.",
       "syntheticBoundary": "La limite du terrain est un cercle de repli autour du point, avec un rayon supposé.",
-      "boundaryReview": "La limite du terrain est à vérifier (confiance {{confidence}} %) et n'est pas confirmée.",
+      "boundaryReview": "La limite du terrain est à vérifier (confiance {{confidence}} %) et n'est pas confirmée.",
       "staleImagery": "Le comptage repose sur une image aérienne de {{year}}, vieille d'environ {{age}} ans.",
       "stockSnapshot": "Sur {{images}} images archivées, le stock variait de {{low}} à {{high}} véhicules (médiane {{median}}) ; le comptage utilisé n'est pas un jour typique.",
       "singleImage": "Le comptage provient d'une seule image aérienne, soit le stock d'un jour.",
-      "lowDetectionConfidence": "La détection n'est sûre du nombre de véhicules qu'à {{confidence}} %.",
+      "lowDetectionConfidence": "La détection n'est sûre du nombre de véhicules qu'à {{confidence}} %.",
       "zoneEstimated": "La zone de grêle {{zone}} est estimée d'après des données météo, pas issue de la table des codes postaux ni d'un fournisseur.",
       "fallbackData": "Des données de repli ont été utilisées pour : {{sources}}.",
       "placeholderParameters": "La fréquence de grêle et le sinistre par véhicule sont des valeurs provisoires non calibrées.",
@@ -2758,6 +2950,26 @@
     "description": "Chaque requête envoyée par l'application à un fournisseur d'IA : quand, pour quoi, à quel modèle, avec quel texte et quelle réponse. Le journal reste sur cet ordinateur.",
     "enable": "Tenir le journal",
     "enableHint": "Les 500 dernières requêtes sont conservées. Les images sont comptées, pas enregistrées.",
+    "feature": {
+      "dashboardSurface": "Tableau de bord à partir d’une phrase",
+      "chatIntent": "Chat : compréhension de la question",
+      "chatTools": "Chat : recherches",
+      "stream_chat": "Chat",
+      "stream_nlquery": "Question sur le portefeuille",
+      "reviewPlan": "Ordre de vérification",
+      "columnMapping": "Suggestions de colonnes d’import",
+      "scenarioDraft": "Scénario de grêle à partir d’une phrase",
+      "testConnection": "Test de connexion",
+      "test": "Test de connexion",
+      "listModels": "Liste des modèles",
+      "detectLocal": "Recherche de modèles locaux",
+      "siteCheck": "Questions sur le site (image aérienne)",
+      "boundaryOpinion": "Second avis sur la limite",
+      "evidenceMemo": "Note aux chiffres vérifiés",
+      "questionnaireAnswers": "Réponses tirées du retour du concessionnaire",
+      "hailNet": "Contrôle filet anti-grêle",
+      "other": "Autre requête"
+    },
     "empty": "Aucune requête IA enregistrée pour l'instant.",
     "col": {
       "time": "Heure",
@@ -2792,6 +3004,9 @@
     "test": "Tester la connexion",
     "testFailed": "Échec de la connexion",
     "remove": "Supprimer {{name}}",
+    "removeConfirm": "Supprimer",
+    "removeText": "Le serveur et son jeton d’accès enregistré sont supprimés de cet ordinateur ; le chat ne l’utilise plus.",
+    "removeTitle": "Supprimer « {{name}} » ?",
     "tokenPlaceholder": "Jeton d'accès (facultatif)",
     "tokenStored": "Jeton enregistré",
     "tokenSave": "Enregistrer le jeton",
@@ -2817,6 +3032,7 @@
     "description": "D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou votre propre agent, peuvent lire le portefeuille et, si vous l’autorisez, piloter l’application. Depuis cet ordinateur uniquement et avec le jeton, une sorte de mot de passe pour programmes.",
     "enable": "Activer l'accès",
     "enableHint": "Démarre un service local sur 127.0.0.1. Désactivé, rien n'est accessible.",
+    "enableFirst": "Désactivé : rien n’est accessible. Les interrupteurs ci-dessous s’appliquent une fois l’accès activé.",
     "mcp": "Serveur MCP",
     "mcpHint": "Outils pour des assistants comme Claude : portefeuilles, sites, justificatifs. Avec une vue du portefeuille directement dans le chat (MCP App).",
     "control": "Autoriser le pilotage",
@@ -2876,7 +3092,8 @@
     "currentValues": "Valeurs du portefeuille ouvert",
     "invalid": "Saisis une valeur entre {{min}} et {{max}}.",
     "more": "Tous les autres paramètres (EAL grêle, PML, seuils) se trouvent sur la page « Paramètres » et restent modifiables.",
-    "keepsParameters": "Les sites rejoignent un portefeuille existant et sont évalués avec ses paramètres."
+    "keepsParameters": "Les sites rejoignent un portefeuille existant et sont évalués avec ses paramètres.",
+    "zonePrefix": "Zone"
   },
   "siteQuestions": {
     "title": "Questions sur le site",
@@ -2941,17 +3158,18 @@
     "ask": "Vérifier avec {{engine}}",
     "staysLocal": "La photo aérienne reste sur cet ordinateur ({{model}}).",
     "leavesComputer": "La photo aérienne est envoyée à {{engine}} ({{model}}).",
-    "noProbabilities": "Le modèle d'IA répond en mots, sans probabilités.",
-    "probabilitiesHidden": "Les probabilités s'affichent une fois des seuils mesurés pour ce moteur (Paramètres → IA → Questions sur le site).",
-    "notSetUp": "Aucun moteur n'est configuré pour les questions sur le site. Paramètres → IA → Questions sur le site.",
+    "askLlm": "Vérifier avec l'IA",
+    "leavesComputerLlm": "La photo aérienne est envoyée à votre fournisseur d'IA ({{model}}).",
+    "noProbabilities": "L'IA répond en mots, sans probabilités.",
+    "probabilitiesHidden": "Les probabilités s'affichent une fois des seuils mesurés pour ce modèle (Paramètres → IA → Questions sur le site).",
     "imageUnusable": "La photo aérienne ne permet pas de juger (nuages, neige, ombre ou flou) ; toutes les réponses sont « incertain ».",
     "tooLarge": "Le modèle ne tient pas en mémoire : il lui faut {{need}} Gio, {{free}} Gio sont libres. Choisissez un modèle plus petit, par exemple Liquid AI d1 2B.",
     "disclaimer": "Observations sur le terrain. Elles ne modifient ni le nombre de véhicules, ni la limite, ni l'EAL grêle ; le modèle compte chaque véhicule du terrain comme exposé.",
     "run": {
       "button": "Questions sur le site pour tous",
-      "hint": "Interroge {{engine}} pour chaque site analysé sans réponse de ce moteur, EAL grêle la plus élevée d'abord. Les photos aériennes sont envoyées.",
-      "hintLocal": "Interroge le modèle local pour chaque site analysé sans réponse, EAL grêle la plus élevée d'abord. Les photos aériennes restent sur cet ordinateur.",
-      "nothing": "Tous les sites analysés ont déjà des réponses de ce moteur",
+      "hint": "EAL grêle la plus élevée d’abord ; les photos aériennes sont envoyées à {{engine}}.",
+      "hintLocal": "EAL grêle la plus élevée d’abord ; les photos aériennes restent sur cet ordinateur.",
+      "nothing": "Tous les sites analysés ont déjà des réponses de la source choisie",
       "progress": "Questions sur le site : {{done}} sur {{total}} sites",
       "stop": "Arrêter",
       "failed": "Les questions sur le site n'ont pas pu être traitées",
@@ -2966,6 +3184,7 @@
       "answersLocal": "{{engine}} répond actuellement ({{model}}). La photo aérienne reste sur cet ordinateur.",
       "answersRemote": "{{engine}} répond actuellement ({{model}}). La photo aérienne y est envoyée.",
       "noEngine": "Aucun modèle configuré : les questions se renseignent uniquement à la main.",
+      "aiNotSetUp": "L’assistant IA n’est pas encore configuré : les questions se renseignent uniquement à la main. Configurez-le dans la carte ci-dessus.",
       "model": "Modèle",
       "openaiHint": "Utilise la clé OpenAI des paramètres d'IA. Le traitement en Europe se règle dans le projet OpenAI.",
       "googleHint": "Gemini Decision 1 via l'API Gemini. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits.",
@@ -2995,11 +3214,11 @@
       "llmHint": "Le modèle d'IA des paramètres ci-dessus répond en mots, sans probabilités. Il faut un modèle qui accepte les images.",
       "openSourceHint": "Open source : avec Ollama, des modèles de décision ouverts (Liquid d1, Cloudflare Clef) se téléchargent et répondent localement avec des probabilités. Pour en utiliser un, choisissez « Modèle open source dans Ollama » ci-dessus.",
       "test": "Tester la connexion",
-      "testOk": "Connecté ({{model}}) : question test répondue « oui » à {{p}} %.",
+      "testOk": "Connecté ({{model}}) : question test répondue « oui » à {{p}} %.",
       "testOkNoProbability": "Configuré ({{model}}). Le modèle d'IA répond sans probabilités.",
       "testFailed": "Échec du test : {{error}}",
       "calibrationTitle": "Comparaison avec vos réponses",
-      "calibrationHint": "Compare les probabilités de chaque moteur aux réponses du souscripteur et du concessionnaire dans le portefeuille ouvert. À partir de 20 sites avec au moins 5 « oui » et 5 « non », des seuils sont proposés pour lesquels « oui » et « non » sont justes dans au moins 90 % des cas. Les seuils adoptés servent à l'affichage ; ce n'est qu'alors que les probabilités s'affichent.",
+      "calibrationHint": "Compare les probabilités de chaque moteur aux réponses du souscripteur et du concessionnaire dans le portefeuille ouvert. À partir de 20 sites avec au moins 5 « oui » et 5 « non », des seuils sont proposés pour lesquels « oui » et « non » sont justes dans au moins 90 % des cas. Les seuils adoptés servent à l'affichage ; ce n'est qu'alors que les probabilités s'affichent.",
       "calibrationEmpty": "Pas encore de sites où un moteur avec probabilités et une personne ont répondu à la même question.",
       "question": "Question",
       "labels": "Comparaisons",

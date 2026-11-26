@@ -60,12 +60,14 @@ export function App(): React.JSX.Element {
         </Route>
       </Routes>
       <UpdateNotifier />
-      {/* Top centre, below the header: at the bottom right the toasts
-          covered the chat composer, at the top right the toolbar buttons
-          (Export stayed blocked while the pointer rested on a toast). */}
+      {/* Bottom left: at the bottom right the toasts covered the chat
+          composer, at the top right the toolbar buttons, at the top centre
+          the Locations header and dialog headers (SHL-06, MAP-22,
+          DASH-19). Primary actions sit on the right everywhere (dialog
+          footers, toolbars, composer), so the bottom left hides the least. */}
       <Toaster
-        position="top-center"
-        offset={{ top: 64 }}
+        position="bottom-left"
+        offset={{ bottom: 16, left: 16 }}
         closeLabel={t("common.close")}
       />
     </HashRouter>

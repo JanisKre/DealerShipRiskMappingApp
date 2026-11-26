@@ -202,7 +202,13 @@ test("the chat builds a dashboard whose figures the app computes", async () => {
     "data-state",
     "active",
   );
-  await page.getByRole("button", { name: "KI-Assistent" }).click();
+  // One header toggle opens the assistant on every page; it remembers its
+  // state, so open it only when it is closed.
+  if (!(await composer().isVisible())) {
+    await page
+      .getByRole("button", { name: "KI-Assistent ein-/ausblenden" })
+      .click();
+  }
   await ask("Baue mir ein Dashboard zu allen Standorten ab Zone 4");
 
   await expect(

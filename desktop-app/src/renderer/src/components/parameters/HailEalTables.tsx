@@ -5,6 +5,7 @@ import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { meanHailSeverityEur } from "@shared/risk-math";
 import { eur } from "@renderer/lib/format";
+import { Badge } from "@renderer/components/ui/badge";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   formatParameterValue,
@@ -24,10 +25,14 @@ import {
   type ParameterField,
   type ParameterKey,
   displayValue,
+  isPercent,
 } from "./parameterFields";
 import { ParameterEditor } from "./ParameterEditor";
 
-/** Hail EAL parameters: the notice on placeholder values and the per-zone tables. */
+/**
+ * Hail EAL parameters: the notice on placeholder values and the per-zone
+ * tables; the table is also used for the capacity per hail zone.
+ */
 
 /** A warning sentence: the colour sits on the icon, the text stays readable. */
 function WarningLine({
@@ -133,11 +138,163 @@ export type EditorBindings = {
   disabled: boolean;
   label: (field: ParameterField) => string;
   onDraftChange: (key: ParameterKey, value: string) => void;
-  onCommit: (field: ParameterField, raw: string) => void;
+  onCommit: (
+    field: ParameterField,
+    raw: string,
+    source?: "blur" | "enter",
+  ) => void;
   onRevert: (field: ParameterField) => void;
   locale: string;
   errors: Partial<Record<ParameterKey, string>>;
 };
+
+const FIELD_BY_KEY = new Map(
+  GROUPS.flatMap((g) => g.fields).map((field) => [field.key, field]),
+);
+
+/**
+ * Reset for one value that differs from the default: the default is in its
+ * tooltip, so the row needs no "changed · default …" text (PAR-10).
+ */
+export function ResetToDefault({
+  field,
+  bindings,
+}: Readonly<{
+  field: ParameterField;
+  bindings: EditorBindings;
+}>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const standard = DEFAULT_RISK_PARAMETERS[field.key];
+  if (bindings.parameters[field.key] === standard) return null;
+  const shown = `${displayValue(field.key, standard, bindings.locale)}${isPercent(field) ? " %" : ""}`;
+  return (
+    <HintButton
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      disabled={bindings.disabled}
+      aria-label={t("parameters.resetFieldTo", {
+        label: bindings.label(field),
+        value: shown,
+      })}
+      onClick={() =>
+        bindings.onCommit(
+          field,
+          displayValue(field.key, standard, bindings.locale),
+        )
+      }
+    >
+      <RotateCcw />
+    </HintButton>
+  );
+}
+
+/**
+ * Several values of one kind (λ per zone, capacity per zone, p and S per
+ * class) as one compact table: a header row and one input row. Errors go
+ * under the table, so a message never widens a column.
+ */
+export function ParameterTable({
+  title,
+  unit,
+  hint,
+  columns,
+  bindings,
+}: Readonly<{
+  title: string;
+  unit: string;
+  hint: string;
+  columns: Array<{ id: string; label: string; key: ParameterKey }>;
+  bindings: EditorBindings;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const errors = columns.flatMap((c) =>
+    bindings.errors[c.key]
+      ? [{ key: c.key, text: bindings.errors[c.key]! }]
+      : [],
+  );
+  const changed = columns.some(
+    (c) => bindings.parameters[c.key] !== DEFAULT_RISK_PARAMETERS[c.key],
+  );
+  return (
+    <div className="space-y-1">
+      <h4 className="text-sm font-semibold">
+        {title}{" "}
+        <span className="font-normal text-muted-foreground">({unit})</span>
+        {changed && (
+          <Badge variant="outline" className="ml-2 align-middle">
+            {t("parameters.changed")}
+          </Badge>
+        )}
+      </h4>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+      <Table className="table-fixed">
+        <TableHeader>
+          <TableRow>
+            {columns.map((c) => (
+              <TableHead key={c.id} className="h-8 px-2 text-right">
+                {c.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow className="hover:bg-transparent">
+            {columns.map((c) => {
+              const field = FIELD_BY_KEY.get(c.key)!;
+              return (
+                <TableCell key={c.id} className="px-2 py-1.5 align-top">
+                  <ParameterEditor
+                    field={field}
+                    label={bindings.label(field)}
+                    unit=""
+                    value={
+                      bindings.draft[c.key] ??
+                      displayValue(
+                        c.key,
+                        bindings.parameters[c.key],
+                        bindings.locale,
+                      )
+                    }
+                    locale={bindings.locale}
+                    onDraftChange={(value) =>
+                      bindings.onDraftChange(c.key, value)
+                    }
+                    onCommit={(raw, source) =>
+                      bindings.onCommit(field, raw, source)
+                    }
+                    onRevert={() => bindings.onRevert(field)}
+                    disabled={bindings.disabled}
+                    error={bindings.errors[c.key]}
+                    compact
+                  />
+                  {/* Same height in every cell, so the row stays aligned;
+                      only while a value in the table differs, so an
+                      unchanged table has no empty band (R-PAR-03). */}
+                  {changed && (
+                    <div className="flex h-7 justify-end">
+                      <ResetToDefault field={field} bindings={bindings} />
+                    </div>
+                  )}
+                </TableCell>
+              );
+            })}
+          </TableRow>
+        </TableBody>
+      </Table>
+      {errors.map((e) => (
+        <p
+          key={e.key}
+          id={`parameter-${e.key}-error`}
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          {e.text}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Frequency (λ per zone), probability (p per class) and severity (S per
@@ -147,135 +304,47 @@ export function HailEalTables({
   bindings,
 }: Readonly<{ bindings: EditorBindings }>): React.JSX.Element {
   const { t } = useTranslation();
-  const riskFields = GROUPS.find((g) => g.id === "risk")!.fields;
-  const fieldOf = (key: ParameterKey): ParameterField =>
-    riskFields.find((f) => f.key === key)!;
-  const cell = (key: ParameterKey): React.JSX.Element => {
-    const field = fieldOf(key);
-    const standard = DEFAULT_RISK_PARAMETERS[key];
-    const changed = bindings.parameters[key] !== standard;
-    return (
-      <div className="space-y-0.5">
-        <ParameterEditor
-          field={field}
-          label={bindings.label(field)}
-          unit=""
-          value={
-            bindings.draft[key] ??
-            displayValue(key, bindings.parameters[key], bindings.locale)
-          }
-          locale={bindings.locale}
-          onDraftChange={(value) => bindings.onDraftChange(key, value)}
-          onCommit={(raw) => bindings.onCommit(field, raw)}
-          onRevert={() => bindings.onRevert(field)}
-          disabled={bindings.disabled}
-          error={bindings.errors[key]}
-          compact
-        />
-        {/* Like every other field: what the standard is, and a way back to
-          it for this value alone. */}
-        {changed && (
-          <div className="flex items-center justify-end gap-0.5 text-[10px] text-muted-foreground">
-            <span>
-              {t("parameters.changedBadge", {
-                value: displayValue(key, standard, bindings.locale),
-              })}
-            </span>
-            <HintButton
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-5"
-              disabled={bindings.disabled}
-              aria-label={t("parameters.resetField", {
-                label: bindings.label(field),
-              })}
-              onClick={() =>
-                bindings.onCommit(
-                  field,
-                  displayValue(key, standard, bindings.locale),
-                )
-              }
-            >
-              <RotateCcw className="size-3" />
-            </HintButton>
-          </div>
-        )}
-      </div>
-    );
-  };
   const classes = [
     { id: "small", label: t("parameters.hailEal.small") },
     { id: "medium", label: t("parameters.hailEal.medium") },
     { id: "large", label: t("parameters.hailEal.large") },
   ] as const;
-  const section = (
-    title: string,
-    unit: string,
-    hint: string,
-    columns: Array<{ id: string; label: string; key: ParameterKey }>,
-  ): React.JSX.Element => (
-    <div className="space-y-1">
-      <h4 className="text-sm font-semibold">
-        {title}{" "}
-        <span className="font-normal text-muted-foreground">({unit})</span>
-      </h4>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {columns.map((c) => (
-              <TableHead key={c.id} className="h-8 text-right">
-                {c.label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow className="hover:bg-transparent">
-            {columns.map((c) => (
-              <TableCell key={c.id} className="px-2 py-1.5">
-                {cell(c.key)}
-              </TableCell>
-            ))}
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
-  );
   return (
     <div className="space-y-4">
-      {section(
-        t("parameters.hailEal.frequency"),
-        t("parameters.units.eventsPerYear"),
-        t("parameters.hailEal.frequencyHint"),
-        [1, 2, 3, 4, 5, 6].map((zone) => ({
+      <ParameterTable
+        bindings={bindings}
+        title={t("parameters.hailEal.frequency")}
+        unit={t("parameters.units.eventsPerYear")}
+        hint={t("parameters.hailEal.frequencyHint")}
+        columns={[1, 2, 3, 4, 5, 6].map((zone) => ({
           id: `z${zone}`,
           label: t("dashboard.zoneShort", { zone }),
           key: `hailFrequencyZone${zone}` as ParameterKey,
-        })),
-      )}
+        }))}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
-        {section(
-          t("parameters.hailEal.probability"),
-          t("parameters.units.percent"),
-          t("parameters.hailEal.probabilityHint"),
-          classes.map((c) => ({
+        <ParameterTable
+          bindings={bindings}
+          title={t("parameters.hailEal.probability")}
+          unit={t("parameters.units.percent")}
+          hint={t("parameters.hailEal.probabilityHint")}
+          columns={classes.map((c) => ({
             id: c.id,
             label: c.label,
             key: `hailShare${c.id[0].toUpperCase()}${c.id.slice(1)}` as ParameterKey,
-          })),
-        )}
-        {section(
-          t("parameters.hailEal.severity"),
-          t("parameters.units.eurPerVehicle"),
-          t("parameters.hailEal.severityHint"),
-          classes.map((c) => ({
+          }))}
+        />
+        <ParameterTable
+          bindings={bindings}
+          title={t("parameters.hailEal.severity")}
+          unit={t("parameters.units.eurPerVehicle")}
+          hint={t("parameters.hailEal.severityHint")}
+          columns={classes.map((c) => ({
             id: c.id,
             label: c.label,
             key: `hailSeverity${c.id[0].toUpperCase()}${c.id.slice(1)}Eur` as ParameterKey,
-          })),
-        )}
+          }))}
+        />
       </div>
     </div>
   );

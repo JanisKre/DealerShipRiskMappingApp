@@ -19,7 +19,6 @@ import {
   Loader2,
   MapPin,
   RefreshCw,
-  TriangleAlert,
   X,
 } from "lucide-react";
 import type {
@@ -27,7 +26,15 @@ import type {
   HailHistory,
   HailHistoryStation,
 } from "@shared/types";
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+} from "@renderer/components/ui/alert";
+import { Badge } from "@renderer/components/ui/badge";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Button } from "@renderer/components/ui/button";
+import { HintButton } from "@renderer/components/ui/hint-button";
 import { ChartContainer } from "@renderer/components/ui/chart";
 import { TileInfo } from "./TileInfo";
 import { Disclosure } from "./detail/shared";
@@ -35,7 +42,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@renderer/components/ui/toggle-group";
-import { num, pct } from "@renderer/lib/format";
+import { isoDate, num, pct } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import {
   countTicks,
@@ -151,7 +158,7 @@ export function HailHistorySection({
 
   const summary = loading ? (
     <span className="inline-flex items-center gap-1.5">
-      <Loader2 className="size-3 animate-spin" />
+      <Loader2 className="size-3.5 animate-spin" />
       {t("hailHistory.summaryLoading")}
     </span>
   ) : error ? (
@@ -219,22 +226,21 @@ function HailHistoryBody({
           {t("hailHistory.loading")}
         </p>
       ) : error ? (
-        <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1">{t("hailHistory.failed")}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 gap-1 px-2 text-xs"
-            onClick={retry}
-          >
-            <RefreshCw className="size-3" />
-            {t("hailHistory.retry")}
-          </Button>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{t("hailHistory.failed")}</AlertDescription>
+          <AlertActions>
+            <Button size="xs" variant="outline" onClick={retry}>
+              <RefreshCw />
+              {t("hailHistory.retry")}
+            </Button>
+          </AlertActions>
+        </Alert>
       ) : !station ? (
-        <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-          {t("hailHistory.none", { radius })}
-        </p>
+        <EmptyState
+          compact
+          icon={CloudHail}
+          title={t("hailHistory.none", { radius })}
+        />
       ) : (
         <>
           <StationList
@@ -429,15 +435,16 @@ function StationHistory({
         />
         <Figure
           label={t("hailHistory.figure.last")}
-          value={
-            figures.lastHail ? formatDay(figures.lastHail, i18n.language) : "—"
-          }
+          value={figures.lastHail ? isoDate(figures.lastHail) : "—"}
           hint={
             figures.mainMonths.length === 0
               ? undefined
               : figures.mainMonths.length <= 3
                 ? t("hailHistory.figure.season", {
-                    months: figures.mainMonths.map((m) => months[m]).join(", "),
+                    // Full names: "Juni, Juli", not "Jun, Jul".
+                    months: figures.mainMonths
+                      .map((m) => monthNames[m])
+                      .join(", "),
                   })
                 : t("hailHistory.figure.seasonSpread")
           }
@@ -491,7 +498,7 @@ function StationHistory({
             </ToggleGroupItem>
           </ToggleGroup>
         )}
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground">
           {t("hailHistory.clickHint")}
         </span>
       </div>
@@ -568,25 +575,23 @@ function Figure({
           : "rounded-lg border px-2.5 py-2"
       }
     >
-      <dt className="text-[11px] leading-tight text-muted-foreground">
-        {label}
-      </dt>
+      <dt className="text-xs leading-tight text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 break-words text-base font-semibold leading-snug tabular-nums">
         {onClick ? (
-          <button
-            type="button"
+          <Button
+            variant="link"
             onClick={onClick}
             aria-label={[label, value, hint].filter(Boolean).join(", ")}
-            className="text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            className="h-auto whitespace-normal p-0 text-left text-base font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
           >
             {value}
-          </button>
+          </Button>
         ) : (
           value
         )}
       </dd>
       {hint && (
-        <dd className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
+        <dd className="mt-0.5 text-xs leading-tight text-muted-foreground">
           {hint}
         </dd>
       )}
@@ -617,7 +622,7 @@ function YearChart({
   selectedYear: number | null;
   onSelect: (year: number) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const max = Math.max(1, ...bars.map((b) => b.days ?? 0));
   const ticks = countTicks(max);
   const data = bars.map((b) => ({ ...b, value: b.days ?? 0 }));
@@ -700,9 +705,7 @@ function YearChart({
                     </span>
                     {bar.dates.length > 0 && (
                       <span className="text-muted-foreground">
-                        {bar.dates
-                          .map((date) => formatDayShort(date, i18n.language))
-                          .join(", ")}
+                        {bar.dates.map((date) => isoDate(date)).join(", ")}
                       </span>
                     )}
                   </>
@@ -847,7 +850,7 @@ function Legend({
 }: Readonly<{ showGap: boolean }>): React.JSX.Element {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         <span className="size-2.5 rounded-sm bg-[var(--chart-1)]" />
         {t("hailHistory.legend.days")}
@@ -890,7 +893,7 @@ function SelectionDetail({
   monthName: string;
   onClose: () => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
   const all = station.hailDates ?? [];
   const observed = station.hailDaysByYear.find(
@@ -930,32 +933,31 @@ function SelectionDetail({
         <CalendarDays className="size-3.5 text-muted-foreground" />
         <span className="font-medium">{title}</span>
         <span className="text-xs text-muted-foreground">{summary}</span>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="ml-auto size-6"
-          onClick={onClose}
-          aria-label={t("hailHistory.detail.close")}
-        >
-          <X className="size-3.5" />
-        </Button>
+        <span className="ml-auto">
+          <HintButton
+            size="icon-xs"
+            variant="ghost"
+            onClick={onClose}
+            aria-label={t("hailHistory.detail.close")}
+          >
+            <X />
+          </HintButton>
+        </span>
       </div>
       {dates.length > 0 && (
         <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {shown.map((date) => (
-            <li
-              key={date}
-              className="rounded-md border bg-background px-2 py-0.5 text-xs tabular-nums"
-            >
-              {formatDayLong(date, i18n.language)}
+            <li key={date}>
+              <Badge variant="outline" className="font-normal tabular-nums">
+                {isoDate(date)}
+              </Badge>
             </li>
           ))}
           {dates.length > shown.length && (
             <li>
               <Button
-                size="sm"
+                size="xs"
                 variant="ghost"
-                className="h-6 px-2 text-xs"
                 onClick={() => setShowAll(true)}
               >
                 {t("hailHistory.detail.more", {
@@ -1000,44 +1002,39 @@ function Notes({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   return (
-    <ul className="space-y-1 text-xs">
+    <ul className="space-y-1.5 text-xs">
+      {/* The app's one notice (`Alert`), with the action inside it. */}
       {notes.map((note) => (
-        <li
-          key={note.kind}
-          className={cn(
-            "flex items-start gap-2 rounded-md border-l-4 bg-muted/30 px-2.5 py-1.5",
-            note.kind === "ended" || note.kind === "far"
-              ? "border-l-warning"
-              : "border-l-sky-500",
-          )}
-        >
-          {note.kind === "ended" || note.kind === "far" ? (
-            <TriangleAlert className="mt-px size-3.5 shrink-0 text-warning-foreground" />
-          ) : (
-            <Info className="mt-px size-3.5 shrink-0 text-sky-500" />
-          )}
-          <span className="min-w-0 flex-1">
-            {noteText(t, note)}
+        <li key={note.kind}>
+          <Alert
+            variant={
+              note.kind === "ended" || note.kind === "far" ? "warning" : "info"
+            }
+          >
+            <AlertDescription className="text-foreground">
+              {noteText(t, note)}
+              {note.kind === "ended" && newer && (
+                <>
+                  {" "}
+                  {t("hailHistory.notes.newer", {
+                    name: newer.name,
+                    year: newer.lastYear,
+                  })}
+                </>
+              )}
+            </AlertDescription>
             {note.kind === "ended" && newer && (
-              <>
-                {" "}
-                {t("hailHistory.notes.newer", {
-                  name: newer.name,
-                  year: newer.lastYear,
-                })}
-              </>
+              <AlertActions>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => onSwitch(newer.stationId)}
+                >
+                  {t("hailHistory.notes.switch")}
+                </Button>
+              </AlertActions>
             )}
-          </span>
-          {note.kind === "ended" && newer && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6 shrink-0 px-2 text-xs"
-              onClick={() => onSwitch(newer.stationId)}
-            >
-              {t("hailHistory.notes.switch")}
-            </Button>
-          )}
+          </Alert>
         </li>
       ))}
       <li className="flex items-start gap-2 px-2.5 text-muted-foreground">
@@ -1046,28 +1043,4 @@ function Notes({
       </li>
     </ul>
   );
-}
-
-function formatDay(iso: string, locale: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, {
-    timeZone: "UTC",
-  });
-}
-
-function formatDayShort(iso: string, locale: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-}
-
-function formatDayLong(iso: string, locale: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }

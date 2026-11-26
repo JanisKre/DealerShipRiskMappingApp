@@ -120,6 +120,11 @@ type TileLayerProps = L.TileLayerOptions & {
    * of leaving a hole (archived imagery often ends above the map's max zoom).
    */
   ancestorFallback?: boolean;
+  /**
+   * Tile events (`loading`, `load`, `tileload`, `tileerror`), read when
+   * they fire: a new handler identity does not recreate the layer.
+   */
+  eventHandlers?: L.LeafletEventHandlerFnMap;
 };
 
 /** A replaced source is dropped at the latest after this long. */
@@ -179,9 +184,12 @@ export function TileLayer({
   opacity,
   attribution,
   ancestorFallback = false,
+  eventHandlers,
   ...options
 }: Readonly<TileLayerProps>): null {
   const map = useMap();
+  const handlersRef = useRef(eventHandlers);
+  handlersRef.current = eventHandlers;
   const layerRef = useRef<L.TileLayer | null>(null);
   // Layers of earlier URLs, kept under the current one until it has drawn.
   const retiredRef = useRef(new Set<L.TileLayer>());
@@ -197,11 +205,22 @@ export function TileLayer({
       ...initialOptions,
       attribution: attributionRef.current,
     };
-    const layer = (
-      ancestorFallback
-        ? new FallbackTileLayer(url, layerOptions)
-        : L.tileLayer(url, layerOptions)
-    ).addTo(map);
+    const layer = ancestorFallback
+      ? new FallbackTileLayer(url, layerOptions)
+      : L.tileLayer(url, layerOptions);
+    // Forwarded to the current handlers before the layer starts loading.
+    const forwarded = Object.fromEntries(
+      Object.keys(handlersRef.current ?? {}).map((type) => [
+        type,
+        (event: L.LeafletEvent) =>
+          (
+            handlersRef.current?.[type as keyof L.LeafletEventHandlerFnMap] as
+              ((e: L.LeafletEvent) => void) | undefined
+          )?.(event),
+      ]),
+    );
+    layer.on(forwarded);
+    layer.addTo(map);
     layerRef.current = layer;
     // Swapping the source must not blank the map while the new tiles load
     // (state WMS services take seconds): the old layer goes once the new one
@@ -215,6 +234,7 @@ export function TileLayer({
     if (retired.size > 0) layer.once("load", dropRetired);
     return () => {
       window.clearTimeout(timer);
+      layer.off(forwarded);
       layer.off("load", dropRetired);
       layerRef.current = null;
       retired.add(layer);

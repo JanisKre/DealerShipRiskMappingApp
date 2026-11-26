@@ -6,6 +6,7 @@ import {
   imageryAgeYears,
 } from "@shared/imagery-metadata";
 import { isAreaEstimatedDetection } from "@shared/risk-math";
+import { isoDate, num } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import { imageryDisplayName } from "@renderer/lib/imageryFormat";
 
@@ -32,17 +33,12 @@ export function DetectionImageryNote({
 
   const c = imagery.chosen;
   const date = c.capturedAt
-    ? new Intl.DateTimeFormat(i18n.language, {
-        dateStyle: "medium",
-        timeZone: "UTC",
-      }).format(new Date(`${c.capturedAt}T00:00:00Z`))
+    ? isoDate(c.capturedAt)
     : t("map.legend.imageryUnknown");
   const ageYears = c.capturedAt ? imageryAgeYears(c.capturedAt) : null;
   const stale = ageYears != null && ageYears >= IMAGERY_STALE_AFTER_YEARS;
   const resolution =
-    c.resolutionM != null
-      ? ` · ${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(c.resolutionM)} m`
-      : "";
+    c.resolutionM != null ? ` · ${num(c.resolutionM, 2)}\u00a0m` : "";
 
   return (
     <div className="flex items-start gap-1.5 text-xs">

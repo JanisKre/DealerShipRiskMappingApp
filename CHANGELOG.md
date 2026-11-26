@@ -62,6 +62,22 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **One UI system after a full live test.** Five test agents clicked through
+  every page, dialog and control (EN/DE, light/dark, wide and narrow map);
+  about 160 findings were fixed and re-tested in two rounds. The renderer now
+  uses shadcn/ui components only: every fold is the new `ui/collapsible`
+  (`common/FoldableCard` for cards, `common/Disclosure` for sections), with
+  one chevron; one-of-N choices are `RadioGroup`/`ToggleGroup`/`Select`;
+  the slider is Radix; dates are picked with `ui/date-picker` (no native
+  date field showing the system's format); menus, suggestion lists and the
+  marker popup are `DropdownMenu`, `Command` and React components. Raw
+  buttons, `<details>` and arbitrary font sizes are gone. Dates show in one
+  medium format per language (`isoDate`), numbers in the UI language, and
+  internal error codes never reach a toast. Field edits autosave with the
+  header's "Autosaved · time" and no toast. Map cards stack in one column on
+  a narrow map without covering each other or the attribution. A stored AI
+  key can be removed in Settings (new IPC `settings:deleteLlmApiKey`).
+
 - **AI settings without the "For IT and integration" group.** All five
   cards of the AI tab (language model, site questions, AI record book, MCP
   data sources, agent gateway) now sit on one level and start folded, with

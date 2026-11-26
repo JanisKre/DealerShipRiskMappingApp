@@ -46,3 +46,9 @@ export const SETTINGS_ITEM: NavItem = {
 
 /** Full nav list including settings — for title lookup & the command palette. */
 export const ALL_NAV_ITEMS: NavItem[] = [...NAV_ITEMS, SETTINGS_ITEM];
+
+/**
+ * Pages with the AI assistant panel; the header's one assistant toggle
+ * (`mapStore.chatPanelOpen`) is shown there.
+ */
+export const ASSISTANT_PATHS: readonly string[] = ["/", "/dashboard"];

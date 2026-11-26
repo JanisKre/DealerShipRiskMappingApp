@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Loader2, ScanSearch } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
-import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
 import {
   SITE_QUESTION_IDS,
   questionOptions,
@@ -14,7 +13,10 @@ import {
   type SiteQuestionId,
   type ThresholdTable,
 } from "@shared/site-questions";
-import { LlmErrorMessage } from "@renderer/components/ai/LlmSetupNotice";
+import {
+  LlmErrorMessage,
+  LlmSetupNotice,
+} from "@renderer/components/ai/LlmSetupNotice";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -24,7 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@renderer/components/ui/select";
+import { isoDate, pct } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
+import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useAppStore } from "@renderer/store/appStore";
 import {
   ensureDecisionState,
@@ -40,28 +44,17 @@ export function valueLabel(t: TFunction, value: string): string {
   return t(`siteQuestions.value.${value}`);
 }
 
-function percent(p: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    style: "percent",
-    maximumFractionDigits: 0,
-  }).format(p);
-}
-
 /** Who gave an answer, and for a model on which image. */
-export function answerOrigin(
-  t: TFunction,
-  a: SiteAnswer,
-  locale: string,
-): string {
+export function answerOrigin(t: TFunction, a: SiteAnswer): string {
   if (a.source !== "model") {
-    return t(`siteQuestions.source.${a.source}`, {
-      date: new Date(a.at).toLocaleDateString(locale),
-    });
+    return t(`siteQuestions.source.${a.source}`, { date: isoDate(a.at) });
   }
   return t("siteQuestions.source.model", {
     engine: t(`siteQuestions.engine.${a.engine ?? "llm"}`),
     model: a.model ?? "",
-    date: a.imageCapturedAt ?? t("siteCheck.dateUnknown"),
+    date: a.imageCapturedAt
+      ? isoDate(a.imageCapturedAt)
+      : t("siteCheck.dateUnknown"),
   });
 }
 
@@ -78,7 +71,7 @@ function ResolvedRow({
   answers: readonly SiteAnswer[];
   onChange: (question: SiteQuestionId, value: string | null) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = resolved.question;
   const own = answers.find((a) => a.question === id && a.source === source);
   const shown = resolved.answer;
@@ -127,10 +120,9 @@ function ResolvedRow({
                     value: valueLabel(t, resolved.value),
                   })
                 : valueLabel(t, resolved.value)}
-              {probability != null &&
-                ` · ${percent(probability, i18n.language)}`}
+              {probability != null && ` · ${pct(probability)}`}
             </Badge>
-            <span>{answerOrigin(t, shown, i18n.language)}</span>
+            <span>{answerOrigin(t, shown)}</span>
           </>
         ) : (
           <span>{t("siteQuestions.unanswered")}</span>
@@ -140,7 +132,7 @@ function ResolvedRow({
         <ul className="space-y-0.5 text-xs text-muted-foreground">
           {models.map((a) => (
             <li key={`${a.engine}-${a.at}`}>
-              {answerOrigin(t, a, i18n.language)}: {valueLabel(t, a.value)}
+              {answerOrigin(t, a)}: {valueLabel(t, a.value)}
             </li>
           ))}
         </ul>
@@ -161,6 +153,7 @@ export function SiteQuestionsSection({
   const { t } = useTranslation();
   const setSiteAnswer = useAppStore((s) => s.setSiteAnswer);
   const recordSiteAnswers = useAppStore((s) => s.recordSiteAnswers);
+  const loaded = useDecisionStore((s) => s.loaded);
   const engine = useDecisionStore((s) => s.engine);
   const model = useDecisionStore((s) => s.model);
   const local = useDecisionStore((s) => s.local);
@@ -168,6 +161,11 @@ export function SiteQuestionsSection({
   const [source, setSource] = useState<PersonSource>("underwriter");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "AI model from the settings" needs the same provider, model and key as
+  // every other AI feature; the decision engines are set up on their own.
+  const llmReady = useLlmReady();
+  const aiMissing =
+    loaded && (engine == null || (engine === "llm" && llmReady === false));
 
   useEffect(ensureDecisionState, []);
   useEffect(() => setError(null), [d.id]);
@@ -251,8 +249,9 @@ export function SiteQuestionsSection({
             />
           ))}
         </ul>
-        {engine && (
-          <div className="space-y-1.5 rounded-md border bg-muted/40 p-3">
+        {aiMissing && <LlmSetupNotice className="py-3" />}
+        {engine && !aiMissing && (
+          <div className="space-y-1.5">
             <Button
               size="sm"
               variant="outline"
@@ -260,29 +259,27 @@ export function SiteQuestionsSection({
               onClick={() => void ask()}
             >
               {busy ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-              {t("siteQuestions.ask", {
-                engine: t(`siteQuestions.engine.${engine}`),
-              })}
+              {engine === "llm"
+                ? t("siteQuestions.askLlm")
+                : t("siteQuestions.ask", {
+                    engine: t(`siteQuestions.engine.${engine}`),
+                  })}
             </Button>
             <p className="text-xs text-muted-foreground">
               {local
                 ? t("siteQuestions.staysLocal", { model })
-                : t("siteQuestions.leavesComputer", {
-                    engine: t(`siteQuestions.engine.${engine}`),
-                    model,
-                  })}{" "}
+                : engine === "llm"
+                  ? t("siteQuestions.leavesComputerLlm", { model })
+                  : t("siteQuestions.leavesComputer", {
+                      engine: t(`siteQuestions.engine.${engine}`),
+                      model,
+                    })}{" "}
               {engine === "llm"
                 ? t("siteQuestions.noProbabilities")
                 : t("siteQuestions.probabilitiesHidden")}
             </p>
-            {error &&
-              (error.includes(LLM_NOT_CONFIGURED) ? (
-                <p role="alert" className="text-xs text-destructive">
-                  {t("siteQuestions.notSetUp")}
-                </p>
-              ) : (
-                <LlmErrorMessage error={error} />
-              ))}
+            {/* A missing or refused key becomes the setup notice. */}
+            {error && <LlmErrorMessage error={error} />}
           </div>
         )}
         <p className="text-xs text-muted-foreground">

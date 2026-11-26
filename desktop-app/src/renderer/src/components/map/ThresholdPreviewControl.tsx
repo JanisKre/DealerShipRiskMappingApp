@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, SlidersHorizontal, X } from "lucide-react";
 import { sweepIndex } from "@shared/vehicle-timeline";
+import { effectiveVehicleCount } from "@shared/risk-math";
 import { Button } from "@renderer/components/ui/button";
 import {
   formatThreshold,
   ThresholdSlider,
 } from "@renderer/components/dashboard/StockControls";
+import { num } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
@@ -84,9 +86,9 @@ export function ThresholdPreviewControl({
           onClick={() => void run()}
         >
           {running ? (
-            <Loader2 className="size-3 animate-spin" />
+            <Loader2 className="animate-spin" />
           ) : (
-            <SlidersHorizontal className="size-3" />
+            <SlidersHorizontal />
           )}
           {running
             ? t("map.layerPanel.thresholdPreview.running")
@@ -106,8 +108,11 @@ export function ThresholdPreviewControl({
   const count = sweep.counts[index];
   const standardIndex = sweep.thresholds.indexOf(sweep.threshold);
   const standardCount = sweep.counts[Math.max(0, standardIndex)];
+  const savedCount = site.detection
+    ? effectiveVehicleCount(site.detection)
+    : null;
   return (
-    <div className="space-y-1.5 rounded-md border bg-background/60 p-2">
+    <div className="space-y-1.5 rounded-md border p-2.5">
       <ThresholdSlider
         value={sweep.thresholds[index]}
         standard={sweep.threshold}
@@ -119,7 +124,7 @@ export function ThresholdPreviewControl({
         <span className="font-medium tabular-nums">
           {t("map.layerPanel.thresholdPreview.count", {
             count,
-            vehicles: count.toLocaleString(i18n.language),
+            vehicles: num(count),
           })}
         </span>
         {index !== standardIndex && (
@@ -127,21 +132,21 @@ export function ThresholdPreviewControl({
             {" · "}
             {t("map.layerPanel.thresholdPreview.standard", {
               value: formatThreshold(sweep.threshold, i18n.language),
-              vehicles: standardCount.toLocaleString(i18n.language),
+              vehicles: num(standardCount),
             })}
           </span>
         )}
       </p>
       <p className={PANEL_HINT_CLASS}>
-        {t("map.layerPanel.thresholdPreview.applies")}
+        {savedCount != null
+          ? t("map.layerPanel.thresholdPreview.applies", {
+              count: savedCount,
+              formatted: num(savedCount),
+            })
+          : t("map.layerPanel.thresholdPreview.appliesNoCount")}
       </p>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 gap-1 px-1.5 text-[11px]"
-        onClick={() => setPreview(null)}
-      >
-        <X className="size-3" />
+      <Button variant="ghost" size="xs" onClick={() => setPreview(null)}>
+        <X />
         {t("map.layerPanel.thresholdPreview.end")}
       </Button>
     </div>

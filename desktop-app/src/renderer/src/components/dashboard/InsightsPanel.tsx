@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ClipboardCheck } from "lucide-react";
 import type { AnalyzedDealership, RiskParameters } from "@shared/types";
 import { generateAlerts, type Alert } from "@shared/analytics";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -62,7 +62,6 @@ export function InsightsPanel({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-1.5 text-base">
-          <ClipboardCheck className="size-4 text-warning-foreground" />
           {t("dashboard.review.title")}
           <TileInfo
             topic="review"
@@ -79,17 +78,15 @@ export function InsightsPanel({
       </CardHeader>
       <CardContent className="space-y-3">
         {alerts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboard.review.none")}
-          </p>
+          <EmptyState className="p-6" title={t("dashboard.review.none")} />
         ) : (
           <ul className="space-y-1">
             {visible.map((a, i) => (
               <li key={`${a.dealershipId}-${a.kind}-${i}`}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   onClick={() => open(a)}
-                  className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+                  className="h-auto w-full items-start justify-start px-2 py-1.5 text-left font-normal whitespace-normal"
                 >
                   <AlertBadge level={a.level} dataBasis={a.dataBasis} />
                   <span className="min-w-0 flex-1">
@@ -111,7 +108,7 @@ export function InsightsPanel({
                       )}
                     </span>
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -157,7 +154,7 @@ function AlertBadge({
   // Mostly estimated exposure: a data check, not a critical finding.
   if (dataBasis === "estimated")
     return (
-      <Badge variant="warning" className="shrink-0">
+      <Badge variant="outline" className="shrink-0">
         {t("dashboard.alertLevel.estimatedBasis")}
       </Badge>
     );
@@ -166,7 +163,7 @@ function AlertBadge({
       {t("dashboard.alertLevel.critical")}
     </Badge>
   ) : (
-    <Badge variant="secondary" className="shrink-0">
+    <Badge variant="warning" className="shrink-0">
       {t("dashboard.alertLevel.warning")}
     </Badge>
   );
@@ -178,7 +175,7 @@ function alertMessage(alert: Alert, t: TFunction): string {
       return t("dashboard.alert.highHailZone", { zone: alert.value ?? "–" });
     case "high-eal":
       return t("dashboard.alert.highEal", {
-        share: (alert.value ?? 0).toFixed(0),
+        share: num(alert.value ?? 0),
       });
     case "accumulation":
       return (alert.estimatedShare ?? 0) > 0

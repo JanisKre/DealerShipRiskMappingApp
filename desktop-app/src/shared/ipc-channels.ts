@@ -111,6 +111,7 @@ export const IPC = {
   getSettings: "settings:get",
   setSettings: "settings:set",
   setLlmApiKey: "settings:setLlmApiKey", // -> safeStorage
+  deleteLlmApiKey: "settings:deleteLlmApiKey",
   setNatCatApiKey: "settings:setNatCatApiKey", // -> safeStorage, per provider
   deleteNatCatApiKey: "settings:deleteNatCatApiKey",
 

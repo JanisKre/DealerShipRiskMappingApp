@@ -10,6 +10,7 @@ import {
   computeAccumulationClusters,
   dealershipHailZone,
 } from "@shared/risk-math";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
   Select,
@@ -87,6 +88,15 @@ const TRIGGER = "h-9 w-auto min-w-36 gap-2 bg-background text-sm";
 
 const ALL = "__all__";
 
+/**
+ * An option's label for the closed trigger: the count "(12)" belongs to
+ * the open list, where it helps to choose; on the trigger it only adds
+ * noise, and it would not follow the other filters.
+ */
+function withoutCount(label: string): string {
+  return label.replace(/\s*\([\d.,\s\u00a0\u202f]+\)$/u, "");
+}
+
 /** Sorted, unique, non-empty values of a metadata field. */
 function distinct(
   dealerships: AnalyzedDealership[],
@@ -105,13 +115,17 @@ function distinct(
  * sub-portfolio, sales partner, and group. Writes to the store's `filters` slice; the table, cluster view,
  * and map read from it. Only shown if at least one field has data.
  * `variant="panel"` stacks the selects full-width for the map layer panel.
+ * `showReset={false}` hides the reset button when the page already offers
+ * one (the dashboard's "no locations match" empty state).
  */
 export function PortfolioFilterBar({
   dealerships,
   variant = "bar",
+  showReset = true,
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   variant?: "bar" | "panel";
+  showReset?: boolean;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const filters = useAppStore((s) => s.filters);
@@ -226,7 +240,13 @@ export function PortfolioFilterBar({
             className={selectClass ?? TRIGGER}
             aria-label={t("dashboard.hailZone")}
           >
-            <SelectValue />
+            <SelectValue>
+              {filters.hailZone == null
+                ? t("ui.filter.allZones")
+                : filters.hailZone === "none"
+                  ? withoutCount(t("ui.filter.noZone", { count: 0 }))
+                  : t("dashboard.zoneShort", { zone: filters.hailZone })}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("ui.filter.allZones")}</SelectItem>
@@ -251,7 +271,15 @@ export function PortfolioFilterBar({
             className={selectClass ?? TRIGGER}
             aria-label={t("ui.filter.statusLabel")}
           >
-            <SelectValue />
+            <SelectValue>
+              {filters.status
+                ? withoutCount(
+                    t(`ui.filter.${filters.status}`, {
+                      count: counts.status[filters.status],
+                    }),
+                  )
+                : t("ui.filter.allStatus")}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("ui.filter.allStatus")}</SelectItem>
@@ -284,7 +312,15 @@ export function PortfolioFilterBar({
             className={selectClass ?? TRIGGER}
             aria-label={t("ui.filter.protectionLabel")}
           >
-            <SelectValue />
+            <SelectValue>
+              {filters.protection
+                ? withoutCount(
+                    t(`ui.filter.protection.${filters.protection}`, {
+                      count: protectionCounts[filters.protection],
+                    }),
+                  )
+                : t("ui.filter.allProtection")}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("ui.filter.allProtection")}</SelectItem>
@@ -339,7 +375,11 @@ export function PortfolioFilterBar({
             className={selectClass ?? TRIGGER}
             aria-label={t("ui.boundarySource")}
           >
-            <SelectValue placeholder={t("ui.boundarySource")} />
+            <SelectValue placeholder={t("ui.boundarySource")}>
+              {filters.boundarySource
+                ? t("ui.fallbackBoundary")
+                : t("ui.allBoundaries")}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("ui.allBoundaries")}</SelectItem>
@@ -350,15 +390,15 @@ export function PortfolioFilterBar({
         </Select>
       )}
       {filters.clusterId && (
-        <span className="rounded-md border bg-muted px-2 py-1 text-xs">
+        <Badge variant="secondary">
           {clusterName
             ? t("ui.clusterFilterLabel", { name: clusterName })
             : t("ui.clusterLabel", { id: filters.clusterId })}
-        </span>
+        </Badge>
       )}
-      {active && (
+      {active && showReset && (
         <Button variant="ghost" size="sm" onClick={resetFilters}>
-          <X className="size-4" /> {t("ui.resetFilters")}
+          <X /> {t("ui.resetFilters")}
         </Button>
       )}
     </div>
@@ -401,7 +441,13 @@ function BusinessTypeSelect({
       }
     >
       <SelectTrigger className={className} aria-label={t("ui.businessType")}>
-        <SelectValue placeholder={t("ui.businessType")} />
+        <SelectValue placeholder={t("ui.businessType")}>
+          {business === "existing"
+            ? t("ui.existingBusiness")
+            : business === "new"
+              ? t("ui.newBusiness")
+              : t("ui.allBusiness")}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL}>{t("ui.allBusiness")}</SelectItem>

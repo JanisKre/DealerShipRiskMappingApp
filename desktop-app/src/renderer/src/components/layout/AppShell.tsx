@@ -16,7 +16,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useAppStore } from "@renderer/store/appStore";
-import { eur, num } from "@renderer/lib/format";
+import { eur, formatDateTime, num, uiLocale } from "@renderer/lib/format";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { Badge } from "@renderer/components/ui/badge";
 import { WIDE_WINDOW_PX, useMapStore } from "@renderer/store/mapStore";
@@ -25,6 +25,7 @@ import { PageErrorBoundary } from "@renderer/components/common/PageErrorBoundary
 import { CommandPalette } from "@renderer/components/command/CommandPalette";
 import {
   ALL_NAV_ITEMS,
+  ASSISTANT_PATHS,
   NAV_ITEMS,
   SETTINGS_ITEM,
 } from "@renderer/components/layout/navigation";
@@ -33,7 +34,12 @@ import { PortfolioSwitcher } from "@renderer/components/layout/PortfolioSwitcher
 import { ThemeToggle } from "@renderer/components/theme/ThemeToggle";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Separator } from "@renderer/components/ui/separator";
-import { cn } from "@renderer/lib/utils";
+import { Toggle } from "@renderer/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import {
   Sidebar,
   SidebarContent,
@@ -243,7 +249,7 @@ function SessionLoader(): null {
 }
 
 export function AppShell(): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const online = useOnline();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -267,6 +273,9 @@ export function AppShell(): React.JSX.Element {
   const toggleLocationsPanel = useMapStore((s) => s.toggleLocationsPanel);
   const toggleChatPanel = useMapStore((s) => s.toggleChatPanel);
   const onWorkspace = pathname === "/";
+  // The one way to open and close the AI assistant: this toggle, on every
+  // page that has the assistant (R-UI-17).
+  const hasAssistant = ASSISTANT_PATHS.includes(pathname);
   const paletteShortcut = IS_MAC ? "⌘K" : t("shell.ctrlK");
 
   const activeItem = ALL_NAV_ITEMS.find((item) =>
@@ -350,7 +359,8 @@ export function AppShell(): React.JSX.Element {
                 SETTINGS_ITEM.to,
                 SETTINGS_ITEM.end,
               )}
-              tooltip={t(SETTINGS_ITEM.labelKey)}
+              // Folded to icons, the version line is hidden: the tooltip has it.
+              tooltip={`${t(SETTINGS_ITEM.labelKey)} · v${__APP_VERSION__}`}
               className="flex-1"
             >
               <NavLink to={SETTINGS_ITEM.to} end={SETTINGS_ITEM.end}>
@@ -364,7 +374,9 @@ export function AppShell(): React.JSX.Element {
             <ThemeToggle />
           </div>
         </SidebarFooter>
-        <SidebarRail />
+        {/* Mouse affordance only: the header trigger is the one "Toggle
+            sidebar" button for keyboard and screen readers (R-SHELL-09). */}
+        <SidebarRail aria-hidden />
       </Sidebar>
       <SidebarInset className="h-svh overflow-hidden">
         <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4 py-2">
@@ -404,60 +416,62 @@ export function AppShell(): React.JSX.Element {
                 {t("shell.saveFailed")}
               </Badge>
             ) : (
+              // Only after a real change was saved (see `saveSession`).
               lastSavedAt && (
-                <span
-                  className="hidden shrink-0 text-xs text-muted-foreground md:block"
-                  title={new Date(lastSavedAt).toLocaleString(i18n.language)}
-                >
-                  {t("shell.autosaved")} ·{" "}
-                  {new Date(lastSavedAt).toLocaleTimeString(i18n.language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+                <Tooltip delayDuration={150}>
+                  <TooltipTrigger asChild>
+                    <span
+                      role="status"
+                      className="hidden shrink-0 text-xs text-muted-foreground md:block"
+                    >
+                      {t("shell.autosaved")} ·{" "}
+                      {new Date(lastSavedAt).toLocaleTimeString(uiLocale(), {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t("shell.autosavedAt", {
+                      date: formatDateTime(lastSavedAt),
+                    })}
+                  </TooltipContent>
+                </Tooltip>
               )
             )}
             <HintButton
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
+              size="xs"
+              className="text-muted-foreground"
               onClick={() => setPaletteOpen(true)}
               aria-label={t("shell.openCommands", {
                 shortcut: paletteShortcut,
               })}
             >
               <Search className="size-3.5" />
-              <kbd className="hidden rounded border bg-muted px-1 font-sans text-[11px] lg:inline">
+              <kbd className="hidden rounded border bg-muted px-1 font-sans text-xs lg:inline">
                 {paletteShortcut}
               </kbd>
             </HintButton>
             {/* The docks can also be dragged shut; these bring them back. */}
             {onWorkspace && (
-              <>
-                <HintButton
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={cn("size-7", locationsPanelOpen && "bg-accent")}
-                  onClick={toggleLocationsPanel}
-                  aria-pressed={locationsPanelOpen}
-                  aria-label={t("shell.toggleLocationsDock")}
-                >
-                  <List className="size-4" />
-                </HintButton>
-                <HintButton
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={cn("size-7", chatPanelOpen && "bg-accent")}
-                  onClick={toggleChatPanel}
-                  aria-pressed={chatPanelOpen}
-                  aria-label={t("shell.toggleChatDock")}
-                >
-                  <MessageSquare className="size-4" />
-                </HintButton>
-              </>
+              <DockToggle
+                pressed={locationsPanelOpen}
+                onPressedChange={toggleLocationsPanel}
+                label={t("shell.toggleLocationsDock")}
+              >
+                <List />
+              </DockToggle>
+            )}
+            {hasAssistant && (
+              <DockToggle
+                pressed={chatPanelOpen}
+                onPressedChange={toggleChatPanel}
+                label={t("shell.toggleChatDock")}
+              >
+                <MessageSquare />
+              </DockToggle>
             )}
           </div>
         </header>
@@ -477,5 +491,34 @@ export function AppShell(): React.JSX.Element {
       </SidebarInset>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </SidebarProvider>
+  );
+}
+
+/** A dock's on/off button in the header: a Toggle with its tooltip. */
+function DockToggle({
+  pressed,
+  onPressedChange,
+  label,
+  children,
+}: Readonly<{
+  pressed: boolean;
+  onPressedChange: () => void;
+  label: string;
+  children: React.ReactNode;
+}>): React.JSX.Element {
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <Toggle
+          size="sm"
+          pressed={pressed}
+          onPressedChange={onPressedChange}
+          aria-label={label}
+        >
+          {children}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
   );
 }

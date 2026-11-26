@@ -10,6 +10,7 @@ import {
   type LocationChange,
 } from "@shared/change-report";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Button } from "@renderer/components/ui/button";
 import {
   Card,
@@ -19,6 +20,7 @@ import {
   CardTitle,
 } from "@renderer/components/ui/card";
 import { Progress } from "@renderer/components/ui/progress";
+import { isoDate } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 import { isReviewCurrent, reviewReasons } from "./reviewQueue";
 import { TileInfo } from "./TileInfo";
@@ -49,7 +51,7 @@ export function ChangeReportPanel({
   dealerships: AnalyzedDealership[];
   onSelect: (d: AnalyzedDealership) => void;
 }>): React.JSX.Element {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const parameters = useAppStore((s) => s.parameters);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -144,14 +146,12 @@ export function ChangeReportPanel({
       ? report.rows
       : report.rows.slice(0, INITIAL_ROWS)
     : [];
-  const date = (iso: string): string =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString(i18n.language);
+  const date = isoDate;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-1.5 text-base">
-          <History className="size-4 text-primary" />
           {t("changeReport.title")}
           <TileInfo topic="changes" label={t("changeReport.title")} />
         </CardTitle>
@@ -210,16 +210,14 @@ export function ChangeReportPanel({
               </p>
             )}
             {report.rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("changeReport.none")}
-              </p>
+              <EmptyState className="p-6" title={t("changeReport.none")} />
             ) : (
               <ul className="space-y-1">
                 {visible.map((row) => (
                   <li key={row.id}>
-                    <button
-                      type="button"
-                      className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+                    <Button
+                      variant="ghost"
+                      className="h-auto w-full flex-col items-start gap-0 px-2 py-1.5 text-left font-normal whitespace-normal"
                       onClick={() => {
                         const d = byId.get(row.id);
                         if (d) onSelect(d);
@@ -253,7 +251,7 @@ export function ChangeReportPanel({
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

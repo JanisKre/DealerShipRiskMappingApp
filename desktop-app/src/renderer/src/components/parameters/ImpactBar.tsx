@@ -94,6 +94,7 @@ export function ImpactBar(): React.JSX.Element | null {
           : t("parameters.impact.coverage", {
               counted: totals.counted,
               analyzed: totals.analyzed,
+              count: totals.analyzed,
             })}
       </span>
     </div>

@@ -23,7 +23,15 @@ function HintButton({
 >): React.JSX.Element {
   return (
     <Tooltip delayDuration={150}>
-      <TooltipTrigger asChild>
+      <TooltipTrigger
+        asChild
+        // Focus that returns to the button after a menu or dialog closed by
+        // pointer is no reason for a hint; keyboard focus still shows it.
+        onFocus={(event) => {
+          if (!(event.target as HTMLElement).matches(":focus-visible"))
+            event.preventDefault();
+        }}
+      >
         {/* span keeps the tooltip working while the button is disabled */}
         <span className="inline-flex shrink-0">
           <Button {...props} aria-label={label} />

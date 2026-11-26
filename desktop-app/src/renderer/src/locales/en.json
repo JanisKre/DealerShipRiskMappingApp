@@ -20,10 +20,10 @@
       "renameFor": "Rename {{name}}",
       "renameFailed": "Could not rename the portfolio",
       "deleteFor": "Delete {{name}}",
-      "confirmDelete": "Delete \"{{name}}\"? This can't be undone.",
+      "confirmDelete": "Delete “{{name}}”? This can’t be undone.",
       "deleteConfirmButton": "Delete",
       "deleteFailed": "Could not delete the portfolio",
-      "importFile": "Import portfolio file…",
+      "importFile": "Open saved portfolio (.drm)…",
       "importFailed": "Could not read the portfolio file",
       "importInvalid": "The file is not a readable portfolio file (damaged, empty or another format). Nothing was changed.",
       "importFound_one": "“{{name}}”: {{count}} location, {{edited}} with manually edited boundaries or vehicle counts.",
@@ -39,13 +39,26 @@
       "deletedOpen": "Deleted “{{name}}”",
       "deletedOpenSwitched": "Deleted “{{name}}” – “{{next}}” is open now",
       "snapshotBadge": "Saved state",
-      "snapshotsHeading": "Saved states (comparison points)"
+      "snapshotsHeading": "Saved states (comparison points)",
+      "search": "Search portfolios…",
+      "noMatch": "No portfolio found.",
+      "openNow": "Open now · {{date}}",
+      "actionsFor": "Actions for {{name}}",
+      "delete": "Delete",
+      "renamed": "Renamed to “{{name}}”",
+      "renameTitle": "Rename portfolio",
+      "renameDescription": "New name for “{{name}}”.",
+      "nameRequired": "Enter a name.",
+      "deleteTitle": "Delete portfolio?",
+      "deleteDescription": "“{{name}}” is deleted with all its locations. This cannot be undone.",
+      "deleteDescriptionCount_one": "“{{name}}” is deleted with its {{count}} location. This cannot be undone.",
+      "deleteDescriptionCount_other": "“{{name}}” is deleted with its {{count}} locations. This cannot be undone."
     },
     "offline": "Offline – using cached data",
     "toggleLocationsDock": "Show or hide the locations panel",
-    "toggleChatDock": "Show or hide the assistant",
+    "toggleChatDock": "Show or hide the AI assistant",
     "resizeLocations": "Resize the locations panel",
-    "resizeChat": "Resize the assistant",
+    "resizeChat": "Resize the AI assistant",
     "openCommands": "Search commands and locations – {{shortcut}}",
     "ctrlK": "Ctrl+K",
     "boundaryImpact": {
@@ -55,7 +68,8 @@
       "vehiclesSame_other": "{{formatted}} vehicles (unchanged)",
       "eal": "Hail EAL now {{value}}",
       "noEal": "no hail EAL yet"
-    }
+    },
+    "autosavedAt": "Last saved automatically: {{date}}"
   },
   "start": {
     "title": "Portfolio & Analysis",
@@ -63,16 +77,28 @@
     "duplicatesSkipped_other": "{{count}} duplicate locations detected and skipped"
   },
   "command": {
-    "title": "Command Palette",
+    "title": "Command palette",
     "description": "Search for a command to run…",
     "placeholder": "Search or type a command…",
-    "empty": "No results found.",
+    "empty": "No matches.",
     "navigation": "Navigation",
     "actions": "Actions",
     "theme": "Appearance",
-    "toggleTheme": "Change appearance"
+    "toggleTheme": "Change appearance",
+    "importPortfolio": "Import portfolio (CSV / Excel)…",
+    "layers": "Map layers",
+    "on": "On",
+    "languageFailed": "Could not change the language",
+    "keywords": {
+      "map": "locations addresses map aerial image",
+      "dashboard": "overview exposure hail EAL accumulation table export report",
+      "parameters": "hail EAL vehicle value accumulation radius PML template assumptions model",
+      "settings": "AI language theme data sources imagery detection model"
+    }
   },
   "common": {
+    "aiNotConfigured": "AI is not set up yet. Choose a provider and model in Settings → AI.",
+    "pickDate": "Pick a date",
     "loading": "Loading…",
     "operationFailed": "The operation could not be completed.",
     "save": "Save",
@@ -98,11 +124,25 @@
     "description": "Adjust risk, exposure, portfolio and data-quality parameters for this portfolio. Changes are applied to existing scores after leaving a field and saved automatically.",
     "reset": "Reset to defaults",
     "resetDone": "Parameters reset to defaults",
-    "recalculating": "Recalculating scores…",
+    "recalculating": "Recalculating…",
     "startHereTitle": "Start here",
     "startHereDescription": "For most portfolios, the fields marked “important” are enough. They directly affect exposure, EAL or review notes; the other fields are only needed in special cases. All hail EAL values are important.",
-    "fractionHint": "Shares are entered in percent (15 = 15 %). Changes apply when you leave a field.",
+    "fractionHint": "Shares are entered in percent (15 = 15%). Changes apply when you leave a field.",
     "recommended": "important",
+    "pml": {
+      "title": "Advanced: PML for the AI chat",
+      "summary": "4 values",
+      "note": "These values are used only by the optional AI chat; no view of the app shows a PML value at present."
+    },
+    "capacity": {
+      "title": "Capacity per hail zone",
+      "hint": "Highest exposure to be written per hail zone. 0 = no capacity set."
+    },
+    "changedCount_other": "{{count}} changed",
+    "changedCount_one": "{{count}} changed",
+    "changed": "changed",
+    "recommendedCount_other": "{{count}} important",
+    "recommendedCount_one": "{{count}} important",
     "retry": "Try again",
     "loadErrorTitle": "Parameters could not be loaded",
     "loadErrorDescription": "The rest of the app remains available. Try loading the parameters page again.",
@@ -157,19 +197,19 @@
       },
       "pmlDamageFraction10": {
         "label": "PML damage share, 10 years",
-        "description": "Damage share for the 10-year PML. Used only in the context of the optional AI chat; no view of the app shows a PML value at present."
+        "description": "Damage share for the 10-year PML."
       },
       "pmlDamageFraction50": {
         "label": "PML damage share, 50 years",
-        "description": "Damage share for the 50-year PML. Used only in the context of the optional AI chat; no view of the app shows a PML value at present."
+        "description": "Damage share for the 50-year PML."
       },
       "pmlDamageFraction100": {
         "label": "PML damage share, 100 years",
-        "description": "Damage share for the 100-year PML. Used only in the context of the optional AI chat; no view of the app shows a PML value at present."
+        "description": "Damage share for the 100-year PML."
       },
       "pmlClusterRadiusKm": {
         "label": "PML cluster radius",
-        "description": "Radius used for the largest PML exposure. Used only in the context of the optional AI chat; no view of the app shows a PML value at present."
+        "description": "Radius used for the largest PML exposure."
       },
       "accumulationRadiusKm": {
         "label": "Accumulation radius",
@@ -223,8 +263,8 @@
       },
       "alertOvercapacity": {
         "label": "Overcapacity alert threshold",
-        "description": "Utilisation above this factor creates an alert.",
-        "tip": "1.0 represents 100% utilisation. Values above 1.0 allow the corresponding buffer."
+        "description": "Utilization above this factor creates an alert.",
+        "tip": "1.0 represents 100% utilization.Values above 1.0 allow the corresponding buffer."
       },
       "alertLowBoundaryConfidence": {
         "label": "Boundary-confidence alert threshold",
@@ -325,7 +365,7 @@
       "large": "Large",
       "shareSum": "The shares p add up to {{sum}} instead of 1 – they are normalized to 1 for the calculation.",
       "frequencyHint": "How often per year a hail event hits a location in that zone.",
-      "probabilityHint": "Share of events per size class; the three shares are normalised to 1.",
+      "probabilityHint": "Share of events per size class; the three shares are normalized to 1.",
       "severityHint": "Damage per vehicle when an event of that class occurs.",
       "frequencyOrder_one": "λ in zone {{zones}} is lower than in the zone below – please check.",
       "frequencyOrder_other": "λ in zones {{zones}} is lower than in the zone below each – please check.",
@@ -339,10 +379,11 @@
     "resetConfirmDescription_one": "{{count}} value differs from the defaults and will be overwritten. All scores are then recalculated.",
     "resetConfirmDescription_other": "{{count}} values differ from the defaults and will be overwritten. All scores are then recalculated.",
     "validation": {
-      "empty": "“{{label}}” can't be empty. The previous value {{value}} is kept.",
-      "notANumber": "“{{label}}”: please enter a number. The previous value {{value}} is kept.",
-      "notInteger": "“{{label}}”: allowed is {{rule}}. The previous value {{value}} is kept.",
-      "outOfRange": "“{{label}}”: allowed is {{rule}}. The previous value {{value}} is kept.",
+      "empty": "“{{label}}” can't be empty. The field shows the previous value {{value}} again.",
+      "notANumber": "“{{label}}”: “{{typed}}” is not a number. The field shows the previous value {{value}} again.",
+      "decimalComma": "“{{label}}”: “{{typed}}” is unclear. Use a point for decimals (25.5); a comma only separates thousands (25,500). The field shows the previous value {{value}} again.",
+      "notInteger": "“{{label}}”: {{typed}} is not allowed, allowed is {{rule}}. The field shows the previous value {{value}} again.",
+      "outOfRange": "“{{label}}”: {{typed}} is not allowed, allowed is {{rule}}. The field shows the previous value {{value}} again.",
       "rejected": "“{{label}}” could not be applied: {{error}}",
       "between": "a value between {{min}} and {{max}}",
       "atLeast": "a value of at least {{min}}",
@@ -350,11 +391,13 @@
     },
     "changedBadge": "changed · default {{value}}",
     "resetField": "Reset {{label}} to the default",
+    "resetFieldTo": "Reset {{label}} to the default ({{value}})",
     "impact": {
       "title": "With these values:",
       "eal": "Hail EAL",
       "exposure": "Exposure",
-      "coverage": "{{counted}} of {{analyzed}} locations with a vehicle count · change since opening the page in brackets",
+      "coverage_one": "{{counted}} of {{analyzed}} location with a vehicle count · in brackets: change since this page was opened",
+      "coverage_other": "{{counted}} of {{analyzed}} locations with a vehicle count · in brackets: change since this page was opened",
       "titleStale": "Stored results (older risk model, recalculated with the next change):"
     },
     "templates": {
@@ -366,7 +409,11 @@
       "saveDescription": "Templates are app-wide: apply them to any portfolio here or when importing. An existing name is replaced.",
       "name": "Template name",
       "saved": "Template “{{name}}” saved",
-      "delete": "Delete template “{{name}}”"
+      "savedList": "Saved templates",
+      "deleteFailed": "Could not delete the template",
+      "deleted": "Template “{{name}}” deleted",
+      "delete": "Delete template “{{name}}”",
+      "nameRequired": "Enter a name to save."
     }
   },
   "settings": {
@@ -393,7 +440,8 @@
       "statusLicensed": "Licensed data active",
       "reset": "Reset to default",
       "resetHint": "Score hail with the screening again (own postcode hail zones, Open-Meteo). Connected providers stay saved.",
-      "intro": "Where the hail score comes from. The default is the screening: your own hail zone by postcode, otherwise an estimate from weather data (Open-Meteo). Licensed data from a provider can be connected below. The app assesses hail only.",
+      "intro": "Where the hail score comes from: by default the screening, or licensed data from a provider connected below. The app assesses hail only.",
+      "summary": "Screening by default; licensed provider data can be connected.",
       "screening": "Screening (Open-Meteo)",
       "screeningDefault": "Screening (Open-Meteo) – default",
       "notConnected": "not connected",
@@ -402,7 +450,9 @@
       "routing": {
         "primary": "Hail source",
         "order": "If the chosen provider fails or returns no hail value, the screening applies.",
-        "applies": "Changes apply to new analyses. Update existing locations via “Re-analyze” or “Re-query sources” in the location details."
+        "connectFirst": "Only the screening is available. Connect a provider below to choose another source.",
+        "hint": "The source that scores hail in new analyses.",
+        "applies": "Changes apply to new analyses. Update existing locations via “Reanalyze” or “Re-query sources” in the location details."
       },
       "catalog": {
         "title": "Providers",
@@ -431,7 +481,7 @@
       "connector": {
         "edit": "Edit",
         "connect": "Connect",
-        "contract": "The endpoint receives POST {latitude, longitude, perils} with a bearer token and must return {hazards: [{peril: \"hail\", score 0–100, …}]}. Only the location's coordinates are sent.",
+        "contract": "The endpoint receives POST {latitude, longitude, perils} with a bearer token and must return {hazards: [{peril: \"hail\", score 0–100,…}]}. Only the location's coordinates are sent.",
         "endpoint": "Endpoint (HTTPS)",
         "key": "API key",
         "save": "Save",
@@ -441,6 +491,9 @@
         "testFailed": "Test failed: {{error}}",
         "invalidUrl": "This is not a valid address. Example: https://api.example.com/hazard",
         "httpsOnly": "The endpoint must start with https://.",
+        "needKey": "Enter the API key to save.",
+        "fixEndpoint": "Correct the address above to save.",
+        "needEndpoint": "Enter the endpoint address to save.",
         "noCredentials": "The address must not contain a user name or password; the key belongs in the \"API key\" field.",
         "saveBeforeTest": "Save first – the test checks the saved address."
       }
@@ -448,15 +501,17 @@
     "satelliteSource": {
       "title": "Aerial imagery source",
       "description": "Aerial imagery for the map and the vehicle count. The sharper the image, the more accurately the app counts vehicles. The source used is stored with every count.",
+      "summary": "Which aerial image the map and the vehicle count use.",
       "autoOption": "Automatic (recommended)",
       "autoShort": "Sharpest recent image per location",
       "esriOption": "Esri World Imagery",
       "esriShort": "The same satellite image everywhere, usually coarser",
       "customOption": "Own source",
       "customShort": "Your own imagery service, otherwise automatic",
+      "customNeedsConnect": "Connect your own imagery service under Sources below first.",
       "modeHint": {
         "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicles are only counted on images at 25 cm or finer, because on coarser ones detection misses vehicles. Among those the app takes the newest; a sharper one at most half a year older takes precedence.",
-        "esri": "Uses the Esri image everywhere, also where an official aerial image is sharper or newer. In Germany, Esri only has 30–50 cm per pixel at about half of the dealerships; there detection counts about 3–23 % fewer vehicles, depending on the resolution.",
+        "esri": "Uses the Esri image everywhere, also where an official aerial image is sharper or newer. In Germany, Esri only has 30–50 cm per pixel at about half of the dealerships; there detection counts about 3–23% fewer vehicles, depending on the resolution.",
         "wms": "Uses your own imagery service wherever it has an image, otherwise the automatic choice. The legend and every count show which source applied."
       },
       "sources": {
@@ -489,7 +544,7 @@
         "unreachable": "The service cannot be reached: {{detail}}",
         "http-error": "The service answers with HTTP {{status}}.",
         "not-an-image": "The answer is not an image: {{detail}}",
-        "blank": "The service answers, but returns only a single flat colour here. The place is probably outside its coverage, or the layer is wrong. In such places the automatic choice applies.",
+        "blank": "The service answers, but returns only a single flat color here. The place is probably outside its coverage, or the layer is wrong. In such places the automatic choice applies.",
         "previewAlt": "Sample tile of the own source",
         "atSite": "Sample tile at the location “{{name}}”.",
         "atDefault": "Sample tile in Berlin, because the portfolio has no location."
@@ -516,9 +571,18 @@
     },
     "llmReady": "Set up",
     "llmNotReady": "Not set up",
+    "apiKeyRemoveFailed": "Could not remove the key",
+    "apiKeyRemovedEnvRemains": "Key removed. A key from an environment variable is still used.",
+    "apiKeyRemoved": "Key removed",
+    "apiKeyRemoveText": "The key for {{provider}} is deleted from this computer. The AI assistant stops working until you save a key again.",
+    "apiKeyRemoveTitle": "Remove the access key?",
+    "apiKeyRemove": "Remove key",
+    "apiKeyRejected": "The provider rejected the stored key. Paste a new key or remove it.",
+    "apiKeyStored": "Key stored encrypted in the operating system’s keychain.",
+    "apiKeySaved": "Key saved",
     "local": {
       "description": "The app looks for a running program for local models on this computer (Ollama, LM Studio, llama.cpp). Portfolio data never leaves the device.",
-      "checking": "Checking …",
+      "checking": "Checking…",
       "running_one": "Running · {{count}} model",
       "running_other": "Running · {{count}} models",
       "notFound": "Not found",
@@ -533,7 +597,7 @@
       "failed": "Could not load the model list: {{error}}",
       "needKey": "Save an API key – the available models then appear here automatically.",
       "needBaseUrl": "Enter the base URL – the available models then appear here automatically.",
-      "loading": "Loading models …",
+      "loading": "Loading models…",
       "manualPlaceholderFor": {
         "openai": "Enter a model ID, e.g. gpt-5-mini",
         "claude": "Enter a model ID, e.g. claude-sonnet-5-5",
@@ -550,7 +614,7 @@
       "localSlow": "Local models are loaded on first use – this can take up to a minute.",
       "ok": "Connection works – answered in {{ms}} ms.",
       "not_configured": "Not fully set up yet: model and (for OpenAI/Claude) API key are missing.",
-      "auth": "API key rejected (401/403). Check the key and save it again.",
+      "auth": "API key rejected. Check the key and save it again.",
       "not_found": "Model or endpoint not found (404). Check the model name and base URL – “Load models” shows the available names.",
       "unreachable": "Server not reachable. Is the local runtime running, and is the base URL correct?",
       "error": "The AI provider reported an error."
@@ -559,7 +623,7 @@
       "title": "Install a model from Hugging Face",
       "description": "Live list of GGUF models on Hugging Face. “Install” downloads the chosen variant through Ollama. Only the search term is sent to huggingface.co.",
       "otherRuntime": "Installing from the app works with Ollama. For LM Studio or llama.cpp, load the model there – this list is for orientation.",
-      "searchPlaceholder": "e.g. qwen, llama, mistral …",
+      "searchPlaceholder": "e.g. qwen, llama, mistral…",
       "search": "Search",
       "sort": {
         "trending": "Trending",
@@ -568,6 +632,11 @@
       },
       "searchFailed": "Search failed: {{error}}",
       "noResults": "No matching GGUF models found.",
+      "showUnfiltered_other": "Show {{count}} models whose safety filters were removed",
+      "showUnfiltered_one": "Show {{count}} model whose safety filters were removed",
+      "unfiltered": "Safety filters removed",
+      "tooLarge16": "more than 16 GB memory",
+      "fitHint": "Variants up to about 10 GB run on a computer with 16 GB of memory; larger ones are marked. “Recommended” is a good balance of quality and size.",
       "filesFailed": "Could not load files: {{error}}",
       "parameters": "{{value}} parameters",
       "context": "{{value}} context",
@@ -577,7 +646,7 @@
       "install": "Install",
       "ollamaUnreachable": "Ollama is not reachable. Install and start Ollama, then try again.",
       "pullFailed": "Installation failed: {{error}}",
-      "starting": "Starting download …"
+      "starting": "Starting download…"
     },
     "steps": {
       "provider": "Choose AI provider",
@@ -608,16 +677,18 @@
     "detectionModel": {
       "title": "Vehicle detection",
       "description": "A detection model that counts the vehicles on the aerial image on this computer. Without it, the app estimates the vehicle count from the lot area and marks it as an estimate.",
+      "summary": "Counts the vehicles on the aerial image on this computer.",
       "badgeInstalled": "Installed",
       "badgeMissing": "Not installed",
-      "installed": "The detection model is installed; new analyses count the vehicles on the aerial image. Sites already estimated are counted when you analyse them again.",
+      "installed": "The detection model is installed; new analyses count the vehicles on the aerial image. Sites already estimated are counted when you reanalyze them.",
       "missing": "No detection model installed: vehicle counts are area-based estimates.",
       "install": "Install detection model",
       "manage": "Show model status"
     },
     "dealerDirectory": {
       "title": "Dealer directory (Overture Maps)",
-      "description": "Adds about 44,000 car, motorcycle, truck and RV dealers in Germany from Overture Maps (Meta, Microsoft, Foursquare and others) to the location search — many are missing from OpenStreetMap. Worth it if the search does not find dealers. One-time download of about 500 MB that takes a few minutes; only the dealers are stored locally.",
+      "description": "Adds about 44,000 vehicle dealers in Germany from Overture Maps to the location search; many are missing from OpenStreetMap.",
+      "summary": "More dealers in the location search (Overture Maps). Optional.",
       "notLoaded": "Not loaded yet — search uses OpenStreetMap only.",
       "loaded": "{{total}} dealers loaded · Overture release {{release}} · as of {{date}}",
       "download": "Download dealer directory",
@@ -647,10 +718,11 @@
         "query-or-fragment": "Please enter the server address only, without “?” or “#”."
       },
       "description": "Buildings, land areas and dealer entries from OpenStreetMap, the free world map. The app queries them through public servers; your own server is only of interest to IT.",
+      "summary": "Buildings and land areas from OpenStreetMap, through public servers.",
       "badgePublic": "Public servers",
       "badgeOwn": "Own server"
     },
-    "subtitle": "They apply to every portfolio on this computer. Without changes, the app works with the recommended defaults.",
+    "subtitle": "Settings apply to every portfolio on this computer. Without changes, the app works with the recommended defaults.",
     "tabs": {
       "general": "General",
       "ai": "AI (optional)",
@@ -658,21 +730,23 @@
     },
     "general": {
       "description": "How the app looks and which language it uses.",
+      "summary": "{{language}} · {{theme}}",
       "languageHint": "Language of the interface."
     },
     "detectionDisplay": {
       "title": "Vehicles on the map",
       "description": "How detected vehicles appear on the map. Applies to this device only.",
+      "summary": "{{shape}} · {{color}}",
       "shape": "Display",
-      "shapeHint": "The box shows the outline the model detected, as in labeling.",
+      "shapeHint": "The box shows the outline the model detected, as in the training studio.",
       "shapes": {
         "dot": "Dot",
         "box": "Box",
         "boxAndDot": "Box + dot"
       },
-      "color": "Colour",
-      "colorHint": "Green matches the labeling colour.",
-      "colorHintConfidence": "Green from {{high}} %, yellow from {{medium}} %, orange below. Vehicles added by hand stay blue.",
+      "color": "Color",
+      "colorHint": "Green matches the color used when labeling.",
+      "colorHintConfidence": "Green from {{high}}%, yellow from {{medium}}%, orange below. Vehicles added by hand stay blue.",
       "colors": {
         "blue": "Blue",
         "green": "Green",
@@ -688,7 +762,7 @@
       "boxFill": "Fill boxes",
       "boxFillHint": "A light tint inside the box, otherwise only the outline.",
       "onlySelected": "Selected location only",
-      "onlySelectedHint": "Hide vehicles of neighbouring locations, also when zoomed in.",
+      "onlySelectedHint": "Hide vehicles of neighboring locations, also when zoomed in.",
       "note": "Display only: the vehicle count and the EAL (expected annual loss) stay the same. Older detections show axis-aligned boxes; after a new detection they are rotated like the vehicles.",
       "reset": "Default"
     },
@@ -698,17 +772,18 @@
     "support": {
       "title": "App & support",
       "description": "Version, updates, diagnostics for support and deleting all local data.",
+      "summary": "Version, updates, diagnostics, delete all data.",
       "version": "Version {{version}}",
       "update": {
         "autoCheck": "Check for updates automatically",
         "autoCheckHint": "Asks GitHub for a new version at start-up and once a day. No portfolio data is sent.",
         "unsupported": "Development build: no update checks.",
         "idle": "Not checked yet.",
-        "checking": "Checking for updates …",
+        "checking": "Checking for updates…",
         "upToDate": "The app is up to date (checked {{date}}).",
         "availableInstall": "Version {{version}} is available and can be installed right away.",
         "availableManual": "Version {{version}} is available. Download it from the release page (this build is unsigned and cannot update itself).",
-        "downloading": "Downloading the update … {{pct}} %",
+        "downloading": "Downloading the update… {{pct}}%",
         "ready": "Version {{version}} is downloaded and installs on restart",
         "error": "Update check failed: {{message}}",
         "progressLabel": "Update download progress",
@@ -741,13 +816,23 @@
       "when": "When to change it?",
       "limits": "Limits",
       "more": "More in the docs",
+      "dealerDirectory": {
+        "what": "A directory of about 44,000 car, motorcycle, truck and RV dealers in Germany from Overture Maps (Meta, Microsoft, Foursquare and others). It adds dealers to the location search that OpenStreetMap lacks.",
+        "when": "When the search does not find dealers. One-time download of about 500 MB that takes a few minutes; it keeps running in the background.",
+        "limits": "Only the dealers are stored locally. Overture publishes about monthly; the app checks daily whether a new version exists."
+      },
+      "osm": {
+        "what": "OpenStreetMap is the free world map. The app reads buildings, land areas and dealer entries from it to find the lot and to mask roofs.",
+        "when": "Only if your IT runs its own Overpass server, for example because the public ones are often busy.",
+        "limits": "The public servers have limited capacity; when they are busy, the app uses only the data it has already stored."
+      },
       "llm": {
         "what": "A language model (large language model, LLM) is an AI that understands and writes text, such as the model behind ChatGPT. In the app it explains results, writes memos and messages to dealers and answers questions in the chat. Vehicle counts, hail zones and EAL are always computed by the app.",
         "when": "When you want texts and explanations from the AI. OpenAI and Claude are fast, cost per use and receive the data they need. A local model costs nothing and keeps everything on this computer, but is slower. If in doubt, your IT or data protection team decides whether a cloud provider is allowed.",
         "limits": "The AI can be wrong. Underwriting notes never leave the app. What each feature sends is listed under privacy in the docs; the AI record book shows every single request."
       },
       "siteQuestions": {
-        "what": "Every location has fixed questions, for example about hail nets, carports or the share of vehicles in the open. An image model can pre-answer them on the aerial image. Instead of text, a decision model gives a probability for “yes”, such as 85 %.",
+        "what": "Every location has fixed questions, for example about hail nets, carports or the share of vehicles in the open. An image model can pre-answer them on the aerial image. Instead of text, a decision model gives a probability for “yes”, such as 85%.",
         "when": "When you want to pre-check many locations. For single locations, answering the questions by hand is enough.",
         "limits": "The app shows probabilities only once they were checked against your own answers (comparison below). An answer given by hand always wins."
       },
@@ -759,7 +844,7 @@
       "detectionModel": {
         "what": "The detection model finds vehicles on the aerial image and counts them. It runs on this computer; no image leaves the device for counting.",
         "when": "Install it once, nothing else to do. Without it, the app estimates the vehicle count from the lot area and marks it as an estimate.",
-        "limits": "On 20 labelled dealership sites the count was off by 5.7 vehicles on average (with about 150 vehicles per site), all 20 within 10 %; the model had seen 9 of the sites in training. It counts the stock on the capture date and cannot see vehicles under roofs or trees."
+        "limits": "On 20 labeled dealership sites the count was off by 5.7 vehicles on average (with about 150 vehicles per site), all 20 within 10%; the model had seen 9 of the sites in training. It counts the stock on the capture date and cannot see vehicles under roofs or trees."
       },
       "mcp": {
         "what": "MCP (Model Context Protocol) is an open standard through which AI assistants use tools and data of other programs. Here you connect an MCP server, such as your claims database; the chat can then look things up there.",
@@ -774,14 +859,15 @@
       "imagery": {
         "what": "The app counts vehicles on one aerial image per location. “Automatic” takes the sharpest recent image: in 15 German states the official aerial image at 10–20 cm per pixel. In Germany, Esri itself shows official aerial images at about half of the dealerships, mostly from 2020/21, and only images at 30–50 cm at the other half (sample of 200 locations, November 2026).",
         "when": "Hardly ever. “Esri World Imagery” to compare, or briefly when a state service is down; “Own source” if you license an imagery service.",
-        "limits": "The coarser the image, the fewer vehicles detection finds. In a test on 20 lots, compared with 10 cm images the app counted about 3 % fewer vehicles at 30 cm, about 10 % fewer at 40 cm and about 23 % fewer at 50 cm. Real satellite images are also taken at an angle and can differ more."
+        "limits": "The coarser the image, the fewer vehicles detection finds. In a test on 20 lots, compared with 10 cm images the app counted about 3% fewer vehicles at 30 cm, about 10% fewer at 40 cm and about 23% fewer at 50 cm. Real satellite images are also taken at an angle and can differ more."
       }
     }
   },
   "model": {
     "title": "Install vehicle-detection model",
+    "statusTitle": "Vehicle-detection model",
     "description": "Without this model, the app only estimates vehicle counts from the lot area instead of counting the vehicles on the aerial image.",
-    "ready": "The detection model is already installed. You can start using the app.",
+    "ready": "The detection model is installed and counts the vehicles on the aerial image on this computer.",
     "idle": "The detection model (approx. 39 MB) will be downloaded once and stored locally.",
     "done": "Detection model installed – vehicle detection is now active.",
     "downloadFailed": "Download failed: {{error}}",
@@ -792,9 +878,9 @@
     "continue": "Continue"
   },
   "dashboard": {
-    "title": "Portfolio Dashboard",
+    "title": "Portfolio dashboard",
     "locations": "Locations",
-    "totalExposure": "Total Exposure",
+    "totalExposure": "Total exposure",
     "totalEal": "Total EAL",
     "alertLevel": {
       "critical": "Critical",
@@ -822,7 +908,7 @@
     "noTilesTitle": "No dashboard tiles selected",
     "noTilesDescription": "Add tiles from Customize dashboard to build your view.",
     "openAssistant": "AI assistant",
-    "closeAssistant": "Close assistant",
+    "closeAssistant": "Close AI assistant",
     "examplePromptTable": "Show location table",
     "commandAdded": "Added: {{tiles}}",
     "commandRemoved": "Removed: {{tiles}}",
@@ -843,7 +929,7 @@
     "detailDialog": {
       "imageryCountedOn": "Vehicles counted on",
       "imageryOfLot": "Aerial image of the lot:",
-      "imageryUnrecorded": "Image source of the vehicle count not recorded (analysis predates automatic source selection) – re-analyse to get the capture date.",
+      "imageryUnrecorded": "Image source of the vehicle count not recorded (analysis predates automatic source selection) – re-analyze to get the capture date.",
       "machineVehicleCount": "Machine-detected vehicles",
       "estimatedVehicleCount": "Area-based estimate",
       "manualVehicleCount": "Human-adjusted vehicle count",
@@ -856,8 +942,8 @@
         "hail": "Hail",
         "total": "Total"
       },
-      "boundaryTitle": "Parcel Boundary",
-      "boundaryReviewLabel": "Review required",
+      "boundaryTitle": "Parcel boundary",
+      "boundaryReviewLabel": "Check boundary",
       "boundaryExcludePartAction": "Exclude extra part",
       "boundarySource": {
         "alkis": "ALKIS cadastre",
@@ -893,6 +979,7 @@
         "syntheticBoundary": "Estimated boundary (circle) used",
         "boundaryReviewRequired": "Boundary requires review before underwriting use",
         "boundaryDisagreement": "Boundary sources do not sufficiently agree",
+        "boundaryDisagreementConfirmed": "Boundary sources do not sufficiently agree – the boundary was then confirmed by hand",
         "noMlModel": "Vehicle exposure is estimated because no detection model is installed",
         "boundaryRole": "Boundary represents {{role}}, not a confirmed operational lot",
         "hailZoneEstimated": "Hail zone estimated from weather data; no postcode hail zone available",
@@ -921,8 +1008,8 @@
       "osmServices": "Vehicle services: {{services}}",
       "insuredLabel": "Existing business (insured)",
       "insuredYesDesc": "Insured – included in accumulation",
-      "insuredNoDesc": "New business / Prospect",
-      "salesPartnerLabel": "Sales Partner",
+      "insuredNoDesc": "Not insured yet – prospect",
+      "salesPartnerLabel": "Sales partner",
       "notesTitle": "Notes",
       "notesPlaceholder": "Underwriting notes, observations, follow-up points …",
       "notesUpdatedAt": "Last updated: {{date}}",
@@ -942,7 +1029,7 @@
       "websiteReset": "Use automatic",
       "subPortfolioLabel": "Sub-portfolio",
       "groupLabel": "Group",
-      "productLimitLabel": "Max. indemnity / Limit (EUR)",
+      "productLimitLabel": "Max. indemnity / limit (EUR)",
       "natCatTitle": "Hail data source",
       "natCatRefresh": "Re-query sources",
       "natCatRefreshing": "Querying sources…",
@@ -959,7 +1046,10 @@
         "countBasis": "Count basis",
         "showOnMap": "Map",
         "empty": "No archived Esri imagery versions are available for this location.",
-        "hint": "Only image versions in which the image changed here (zoom {{zoom}} and {{coarser}}). State orthophotos are not included.",
+        "hint": "Versions from the Esri archive (Wayback) in which the image changed here (zoom {{zoom}} and {{coarser}}). State orthophotos have no such archive and are not listed; a newer one is used when the location is reanalyzed.",
+        "noneQualifies": "None of these images can be counted: vehicles are counted only on dated images of {{limit}} m or finer. A newer, sharper state orthophoto is used when the location is reanalyzed.",
+        "checkingVersions": "Checking which images can be counted…",
+        "countFailedOther": "The archived images could not be loaded or counted. Try again later.",
         "truncated": "Older image versions are hidden.",
         "vehicles": "Vehicles",
         "countButton": "Count vehicles across image versions",
@@ -976,7 +1066,7 @@
         },
         "caveat": {
           "noRoofMask": "Counted without the roof mask (building data unavailable); detections on roofs are included.",
-          "incomplete": "Only {{share}} % of the image loaded; parts of the lot were blank.",
+          "incomplete": "Only {{share}}% of the image loaded; parts of the lot were blank.",
           "coarserZoom": "Image loaded only at zoom {{zoom}} (too many tiles failed); the number is not comparable with the others."
         },
         "trend": {
@@ -1012,12 +1102,12 @@
       "showOnMap": "Show on map",
       "moreActions": "More actions",
       "kpiHailEal": "Hail loss / year (EAL)",
-      "kpiRank": "rank {{rank}} of {{total}}",
+      "kpiRank": "rank {{rank}} of {{total}} with an EAL",
       "kpiVehiclesManual": "adjusted manually",
       "kpiVehiclesEstimated": "estimated only",
       "kpiVehiclesDetected": "from the aerial image",
       "boundaryStatusConfirmed": "Confirmed",
-      "attentionBoundaryTitle": "Check the boundary",
+      "attentionBoundaryTitle": "Check boundary",
       "attentionBoundaryDetail": "The boundary decides which vehicles count. Confirm it or pick another one.",
       "attentionBoundaryAction": "Go to boundary",
       "attentionModelTitle": "Vehicle count is estimated",
@@ -1048,13 +1138,13 @@
       "candidate": {
         "vehicleParcels": "Parcels of the site",
         "siteCore": "Sure parcels only",
-        "siteExtended": "With doubtful neighbouring parcels",
+        "siteExtended": "With doubtful neighboring parcels",
         "vehicleHull": "Vehicle outline",
         "parcel": "Parcel at the point",
         "osmDealerArea": "OSM dealer area",
         "synthetic": "Estimated boundary (circle)",
-        "parcelPlusVehicles_one": "Parcel at the point + {{count}} neighbouring parcel",
-        "parcelPlusVehicles_other": "Parcel at the point + {{count}} neighbouring parcels",
+        "parcelPlusVehicles_one": "Parcel at the point + {{count}} neighboring parcel",
+        "parcelPlusVehicles_other": "Parcel at the point + {{count}} neighboring parcels",
         "manualParcels": "Parcels picked by hand"
       },
       "boundaryAdopted": "“{{label}}” applied; the vehicles were recounted",
@@ -1066,8 +1156,9 @@
       "boundaryAdoptWeaker": "This suggestion is less certain than the current boundary.",
       "history": {
         "title": "Change history",
-        "empty": "No changes recorded yet. Analyses, confirmed or changed boundaries and adjusted vehicle counts appear here.",
-        "analyzed": "Analysed",
+        "empty": "No changes recorded yet",
+        "emptyHint": "Analyses, confirmed or changed boundaries and adjusted vehicle counts appear here.",
+        "analyzed": "Analyzed",
         "vehicles_one": "{{count}} vehicle",
         "vehicles_other": "{{count}} vehicles",
         "boundaryConfirmed": "Boundary confirmed",
@@ -1107,12 +1198,12 @@
         "cadastreIncomplete": "cadastre incomplete, the parcel at the point is missing",
         "noLotAtPoint": "no dealership vehicles at the point – check where the point is",
         "winterImagery": "winter image: vehicles in shadow may be missing",
-        "legacyEngine": "detected by an older version – re-analyse",
+        "legacyEngine": "detected by an older version – re-analyze",
         "anchorOffLot": "the point lies beside the vehicle lot – check the plot",
         "staleImagery": "the aerial image is several years old – the site may have changed",
         "pointOffSite": "the point lies in woodland or open land with no building or vehicles – correct the position"
       },
-      "boundaryReviewBecause": "Check because: {{reasons}}",
+      "boundaryReviewBecause": "Reason: {{reasons}}",
       "kpiNoRank": "no rank without a vehicle count",
       "kpiVehiclesAreaEstimate": "area-based estimate",
       "vehicleCountSave": "Save vehicle count",
@@ -1125,6 +1216,7 @@
       "kpiExposure": "Vehicle value (exposure)",
       "kpiExposurePerVehicle": "avg. {{value}} per vehicle",
       "reanalyzingHint": "Imagery, boundary, vehicles and hail EAL are being recalculated. This usually takes 10–30 seconds.",
+      "reportPreparingHint": "Preparing the report – choose where to save it in the window that opens.",
       "kpiExposureDeclared": "declared value from the import",
       "previewCurrent": "Current boundary",
       "previewCompared": "Suggestion compared",
@@ -1133,6 +1225,8 @@
       "boundaryHigherConfidenceNote": "The pick follows the order of the sources (parcels at the address point with vehicles first), not the highest percentage. The confidence rates each suggestion on its own – point at a suggestion to compare it on the aerial image above."
     },
     "hailEal": "Hail EAL",
+    "noMatchTitle": "No locations match the filters",
+    "noMatchDescription": "Change or reset the filters above to see figures again.",
     "hailZone": "Hail zone",
     "hailZoneLabel": "Hail zone {{zone}}",
     "hailZoneEstimated": "Hail zone estimated from weather data – no postcode hail zone available",
@@ -1141,10 +1235,10 @@
     "showLess": "Show less",
     "kpi": {
       "largestAccumulation": "Largest accumulation",
-      "accumulationHint_one": "{{count}} location · chained via neighbours ≤ {{radius}} km",
-      "accumulationHint_other": "{{count}} locations · chained via neighbours ≤ {{radius}} km",
+      "accumulationHint_one": "{{count}} location · chained via neighbors ≤ {{radius}} km",
+      "accumulationHint_other": "{{count}} locations · chained via neighbors ≤ {{radius}} km",
       "noAccumulation": "none within {{radius}} km",
-      "provisional": "provisional · {{analyzed}}/{{total}} analysed",
+      "provisional": "provisional · {{analyzed}}/{{total}} analyzed",
       "estimatedSites_one": "{{count}} site estimated",
       "estimatedSites_other": "{{count}} sites estimated",
       "elevatedZones": "In hail zone ≥ {{zone}}",
@@ -1155,8 +1249,8 @@
     },
     "accumulations": {
       "title": "Largest accumulations",
-      "description_one": "{{count}} accumulation: locations chained via neighbours ≤ {{radius}} km. Click a row for its locations.",
-      "description_other": "{{count}} accumulations: locations chained via neighbours ≤ {{radius}} km. Click a row for its locations.",
+      "description_one": "{{count}} accumulation: locations chained via neighbors ≤ {{radius}} km. Click a row for its locations.",
+      "description_other": "{{count}} accumulations: locations chained via neighbors ≤ {{radius}} km. Click a row for its locations.",
       "empty": "No accumulations: no location has a neighbor within {{radius}} km.",
       "clearFilter": "Clear accumulation filter",
       "name": "Accumulation (largest location)",
@@ -1167,7 +1261,7 @@
       "showOnMap": "Map",
       "expand": "Show the sites of “{{name}}”",
       "collapse": "Hide the sites of “{{name}}”",
-      "partial": "partly analysed ({{analyzed}}/{{total}})",
+      "partial": "partly analyzed ({{analyzed}}/{{total}})",
       "extent": "extent ≈ {{km}} km",
       "capacity": "Capacity",
       "capacityUsed": "{{share}} of the capacity used",
@@ -1177,9 +1271,12 @@
     },
     "asIf": {
       "title": "As-if history",
-      "description_one": "{{count}} real storm day checked; {{hitDays}} reached at least one location. Today's exposure of {{sites}} locations is applied to it.",
-      "description_other": "{{count}} real storm days checked; {{hitDays}} reached at least one location. Today's exposure of {{sites}} locations is applied to them.",
-      "empty": "No real storm day is loaded yet. Load a day below or have days proposed; the tile then shows which locations it would have reached.",
+      "description_one": "{{count}} real hailstorm day checked; {{hitDays}} reached at least one location.",
+      "description_other": "{{count}} real hailstorm days checked; {{hitDays}} reached at least one location.",
+      "appliedTo_one": "Today's exposure of {{count}} location is applied.",
+      "appliedTo_other": "Today's exposure of {{count}} locations is applied.",
+      "empty": "No real hailstorm day loaded yet",
+      "emptyHint": "Load a day below or have days proposed; the tile then shows which locations it would have reached.",
       "computing": "Calculating …",
       "failed": "The as-if history could not be calculated.",
       "worstDay": "Worst day",
@@ -1193,25 +1290,27 @@
       "yearWorst": "Largest day: {{day}} ({{loss}})",
       "yearUnchecked": "No day loaded: not checked",
       "coverageNote": "Only loaded days are checked. A year without a loaded day is not checked, which is not the same as loss-free; no annual mean follows from this. Years printed pale: no day loaded.",
-      "day": "Storm day",
+      "day": "Hailstorm day",
       "source": "Source",
       "exposureReached": "Exposure reached",
-      "showOnMap": "Replay storm day {{day}} on the map",
-      "loadTitle": "Load more storm days",
+      "showOnMap": "Replay hailstorm day {{day}} on the map",
+      "loadTitle": "Load more hailstorm days",
       "suggest": "Propose days",
       "suggesting": "Reading the hail days of the DWD stations near the locations …",
       "suggestFailed": "The proposals could not be loaded",
-      "loadHint": "A day is 10–35 MB from DWD (radar climatology RADKLIM, from 2001) and usually takes one to two minutes. There is no catalogue of all hail days: only what is loaded is checked.",
+      "loadHint": "A day is 10–35 MB from DWD (radar climatology RADKLIM, from 2001) and usually takes one to two minutes. There is no catalog of all hail days: only what is loaded is checked.",
       "loading": "Loading {{day}} from DWD (day {{index}} of {{total}}) …",
       "cancel": "Stop after this day",
       "loadFailed": "{{day}} could not be loaded",
-      "noStations": "No DWD station with hail observations from 2001 on within 30 km of the locations. Enter known storm days by date above.",
-      "candidatesBasis_one": "Hail days of {{count}} DWD station (nearest station per location, ≤ 30 km; {{covered}} of {{total}} locations covered), records {{first}}–{{last}}. Sorted by the exposure of the locations whose station reported hail. Most stations stopped observing hail around 2011; enter later storm days by date above.",
-      "candidatesBasis_other": "Hail days of {{count}} DWD stations (nearest station per location, ≤ 30 km; {{covered}} of {{total}} locations covered), records {{first}}–{{last}}. Sorted by the exposure of the locations whose station reported hail. Most stations stopped observing hail around 2011; enter later storm days by date above.",
+      "noStations": "No DWD station with hail observations from 2001 on within 30 km of the locations. Enter known hailstorm days by date above.",
+      "candidatesBasis_one": "Hail days of {{count}} DWD station (nearest station per location, ≤ 30 km; {{covered}} of {{total}} locations covered), records {{first}}–{{last}}. Sorted by the exposure of the locations whose station reported hail. Most stations stopped observing hail around 2011; enter later hailstorm days by date above.",
+      "candidatesBasis_other": "Hail days of {{count}} DWD stations (nearest station per location, ≤ 30 km; {{covered}} of {{total}} locations covered), records {{first}}–{{last}}. Sorted by the exposure of the locations whose station reported hail. Most stations stopped observing hail around 2011; enter later hailstorm days by date above.",
       "candidateSites": "Locations with hail at the station",
       "loaded": "loaded",
       "loadDay": "Load {{day}}",
-      "loadBatch": "Load the next {{days}} days"
+      "loadBatch": "Load the next {{days}} days",
+      "dayInput": "Real hailstorm day",
+      "stationNote": "A day from the radar climatology (“Historic”) counts a location only where a cell outline passes it. Hail at the nearest weather station is no hit at the lot, so such a day can show 0 locations."
     },
     "zones": {
       "title": "Hail zone distribution",
@@ -1243,8 +1342,8 @@
       "rules": {
         "high-hail-zone": "Hail zone ≥ {{zone}}",
         "high-eal": "Location causes ≥ {{share}} of the portfolio EAL (only sites with a vehicle count, once at least half the sites are counted)",
-        "accumulation": "Accumulation (chained via neighbours ≤ {{radius}} km) with exposure ≥ {{threshold}}; if more than half of the exposure is estimated: “Check – data mostly estimated”",
-        "overcapacity": "Utilisation > {{utilisation}} of the estimated parking capacity",
+        "accumulation": "Accumulation (chained via neighbors ≤ {{radius}} km) with exposure ≥ {{threshold}}; if more than half of the exposure is estimated: “Check – data mostly estimated”",
+        "overcapacity": "Utilization > {{utilisation}} of the estimated parking capacity",
         "low-boundary-confidence": "Lot boundary confidence ≤ {{confidence}}",
         "no-detection": "0 vehicles detected",
         "estimated-hail-zone": "No postcode hail zone – zone estimated from weather data"
@@ -1279,8 +1378,8 @@
       "legacy": "Scored with an older model ({{eal}}). Choose “Recalculate” on the dashboard to get the hail EAL.",
       "severityNote": "λ = hail events per year in the zone; damage per vehicle is the expected loss per event.",
       "stockSnapshot": {
-        "high": "The analysed image shows more vehicles than usual; the EAL above is likely too high.",
-        "low": "The analysed image shows fewer vehicles than usual; the EAL above is likely too low."
+        "high": "The analyzed image shows more vehicles than usual; the EAL above is likely too high.",
+        "low": "The analyzed image shows fewer vehicles than usual; the EAL above is likely too low."
       },
       "stockScaled": "The archived counts are scaled to the manually reviewed count.",
       "stockRangeMissing": "Range over time: count the stock on archived images under \"Imagery history\".",
@@ -1305,13 +1404,13 @@
       },
       "accumulations": {
         "what": "Groups of locations that a single hail event could hit together – sorted by exposure.",
-        "how": "Two locations belong together when they are at most {{radius}} km apart; neighbours form chains (single linkage), so an accumulation can be much larger than {{radius}} km (extent per row). Loss scenario = accumulation exposure × {{scenario}} damage ratio. “≈ … estimated” = share of the exposure from an area estimate or fallback boundary. Capacity = the accumulation's exposure relative to the reinsurance threshold ({{capacity}}); existing and new business both count.",
+        "how": "Two locations belong together when they are at most {{radius}} km apart; neighbors form chains (single linkage), so an accumulation can be much larger than {{radius}} km (extent per row). Loss scenario = accumulation exposure × {{scenario}} damage ratio. “≈ … estimated” = share of the exposure from an area estimate or fallback boundary. Capacity = the accumulation's exposure relative to the reinsurance threshold ({{capacity}}); existing and new business both count.",
         "limits": "The radius is an assumption about the typical size of a hail cell; storm tracks and weather situations are not modeled. The loss scenario is not a PML from a catastrophe model."
       },
       "asIf": {
-        "what": "The real storm days stored in the app (historic days from the DWD radar climatology, the radar archive, imports with a time) applied to the locations shown: what would such a day have cost today's portfolio?",
+        "what": "The real hailstorm days stored in the app (historic days from the DWD radar climatology, the radar archive, imports with a time) applied to the locations shown: what would such a day have cost today's portfolio?",
         "how": "A location counts as reached when a cell outline passes within {{radius}} km of it (the reach of the map replay). Loss = today's exposure × damage rate of the day's worst hail class (large hail {{high}}, hail {{medium}}, mixture {{low}}; scenario shares under “Parameters”). One loss counts per location and day; the days are summed per year.",
-        "limits": "Only loaded days are checked; there is no open catalogue of all hail days. The days are chosen, not a random sample: no annual mean, no return period. Historic days are a precipitation indicator for hail, not observed hail. Stock and values of the time are not known. Stress test: not part of the hail EAL and not a PML from a catastrophe model."
+        "limits": "Only loaded days are checked; there is no open catalog of all hail days. The days are chosen, not a random sample: no annual mean, no return period. Historic days are a precipitation indicator for hail, not observed hail. Stock and values of the time are not known. Stress test: not part of the hail EAL and not a PML from a catastrophe model."
       },
       "zones": {
         "what": "How locations or exposure spread across hail zones 1 (low) to 6 (very high).",
@@ -1325,7 +1424,7 @@
       },
       "review": {
         "what": "Locations an underwriter should look at more closely, with the rule that raised the note.",
-        "how": "Critical: hail zone ≥ {{zone}}; share of the portfolio EAL ≥ {{share}} (only once at least half the sites have a vehicle count); accumulation chained via neighbours ≤ {{radius}} km with exposure ≥ {{threshold}} – if more than half of that exposure is estimated, the note reads “Check – data mostly estimated”. Data quality: utilisation > {{utilisation}}, boundary confidence ≤ {{confidence}}, 0 detected vehicles, estimated hail zone. Thresholds under “Parameters”.",
+        "how": "Critical: hail zone ≥ {{zone}}; share of the portfolio EAL ≥ {{share}} (only once at least half the sites have a vehicle count); accumulation chained via neighbors ≤ {{radius}} km with exposure ≥ {{threshold}} – if more than half of that exposure is estimated, the note reads “Check – data mostly estimated”. Data quality: utilization > {{utilisation}}, boundary confidence ≤ {{confidence}}, 0 detected vehicles, estimated hail zone. Thresholds under “Parameters”.",
         "limits": "Rule-based and unweighted – a note is a request to review, not a decline."
       },
       "table": {
@@ -1334,14 +1433,34 @@
         "limits": "Vehicle count and exposure come from aerial detection or, without a detection model, from the lot area (marked ≈). A hail EAL exists only with a vehicle count; sorted by EAL, sites without one follow the counted sites, ordered by exposure. Screening estimates."
       },
       "changes": {
-        "what": "What changed at the locations since they were last analysed: newer aerial imagery, radar hail nearby, open review points.",
+        "what": "What changed at the locations since they were last analyzed: newer aerial imagery, radar hail nearby, open review points.",
         "how": "On request the app checks the available aerial imagery per location (only sources of 0.25 m or sharper, captured after the image the vehicles were counted on) and the local archive of DWD radar hail cells (cells within 1 km after the analysis date).",
         "limits": "The radar archive only holds days on which the app ran. A newer image changes the count only after a new analysis. Fully usable without AI; the AI summary is optional."
       },
       "stockTrend": {
         "what": "How full the portfolio's lots were in each year, measured against each location's usual stock. Based on the vehicle counts on archived aerial images (\"Stock over time\").",
-        "how": "Per location, the count in a period is divided by the median of all its images (100 % = usual). For each period the line shows the median or mean of these values over the locations with an image in it. The threshold slider recounts all locations at that threshold, without a new detector run.",
-        "limits": "Locations are imaged in different years; a period only shows the locations with an image in it, often few. Images are usually years apart and often in different seasons. A value below 100 % can also reflect image quality, shadows or a rebuilt site. View only: exposure and hail EAL keep using the current count."
+        "how": "Per location, the count in a period is divided by the median of all its images (100% = usual). For each period the line shows the median or mean of these values over the locations with an image in it. The threshold slider recounts all locations at that threshold, without a new detector run.",
+        "limits": "Locations are imaged in different years; a period only shows the locations with an image in it, often few. Images are usually years apart and often in different seasons. A value below 100% can also reflect image quality, shadows or a rebuilt site. View only: exposure and hail EAL keep using the current count."
+      },
+      "locations": {
+        "what": "Number of locations shown – the whole portfolio or what the filters above leave.",
+        "how": "Counted from the imported list; the filters above (hail zone, analysis status, business type, …) apply to every tile alike.",
+        "limits": "Locations still being analyzed are counted but have no figures yet (see “provisional”)."
+      },
+      "vehicles": {
+        "what": "Vehicles parked on the lots of the locations shown.",
+        "how": "Per location the vehicle count entered by hand, otherwise the count of the vehicle detection on the aerial image; without a detection model it is estimated from the lot area (≈).",
+        "limits": "A snapshot at the capture date of the aerial image; the stock on a lot varies over the year. Area estimates are rough."
+      },
+      "exposure": {
+        "what": "Value of the vehicles on the lots of the locations shown: the amount a hailstorm could damage.",
+        "how": "Per location: vehicle count × vehicle value (under “Parameters”), or the value declared in the import where it replaces an area estimate. Summed over the locations shown.",
+        "limits": "The vehicle value is an average, not the actual value of the stock; figures marked ≈ rest on estimates. Not an insured sum."
+      },
+      "elevatedZones": {
+        "what": "Locations in hail zone {{zone}} or higher and their share of the exposure.",
+        "how": "Hail zone from the postcode hail-zone table, otherwise estimated from the weather-based hail score. Share = exposure of these locations ÷ total exposure.",
+        "limits": "Hail zones describe regional hazard, not the condition of the individual site."
       }
     },
     "table": {
@@ -1402,8 +1521,8 @@
     "stockTrend": {
       "title": "Stock over time",
       "empty": "No location has been counted across image dates yet.",
-      "description_one": "{{count}} of {{total}} locations counted across image dates. 100 % = the usual stock of each location.",
-      "description_other": "{{count}} of {{total}} locations counted across image dates. 100 % = the usual stock of each location.",
+      "description_one": "{{count}} of {{total}} locations counted across image dates. 100% = the usual stock of each location.",
+      "description_other": "{{count}} of {{total}} locations counted across image dates. 100% = the usual stock of each location.",
       "chartLabel": "Portfolio stock per period relative to the locations' usual stock",
       "typical": "usual",
       "tooltipIndex": "{{statistic}}: {{value}} of the usual stock",
@@ -1427,12 +1546,12 @@
     "legend": {
       "title": "Legend",
       "risk": "Risk",
-      "boundarySource": "Boundary Source",
+      "boundarySource": "Boundary source",
       "boundaryManual": "Manually adjusted",
       "boundaryAutomatic": "Automatic, by source:",
       "vehicles": "Vehicles",
-      "carCategory": "Vehicle / Car",
-      "imageryTitle": "Aerial image (map centre)",
+      "carCategory": "Vehicle",
+      "imageryTitle": "Aerial image (map center)",
       "imageryLoading": "Loading metadata…",
       "imageryNoMetadataWms": "The custom WMS source provides no image metadata; the capture date is unknown.",
       "imageryDate": "Captured",
@@ -1448,7 +1567,7 @@
       "imageryZoom": "Zoom level",
       "imageryZoomRange": "{{zoom}} (source for z{{min}}–{{max}})",
       "imageryRelease": "Esri release",
-      "imageryHint": "Applies to the map centre at this zoom level only. “Automatic” shows the image vehicle detection counts on at this place: the newest source of 0.25 m or finer; a sharper source wins if it is at most 6 months older. Newer, coarser Esri images are listed in the Esri archive of the imagery version list.",
+      "imageryHint": "Applies to the map center at this zoom level only. “Automatic” shows the image vehicle detection counts on at this place: the newest source of 0.25 m or finer; a sharper source wins if it is at most 6 months older. Newer, coarser Esri images are listed in the Esri archive of the imagery version list.",
       "imageryMoreDetails": "More image details",
       "imagerySourceLabel": "Image source",
       "imageryDateSource": "Date source",
@@ -1479,16 +1598,18 @@
       "imageryWaybackVersion": "Wayback version",
       "vehiclesByConfidence": "Vehicles by confidence",
       "confidence": {
-        "high": "{{min}} % and above",
-        "medium": "{{min}} to {{max}} %",
-        "low": "below {{max}} %"
+        "high": "{{min}}% and above",
+        "medium": "{{min}} to {{max}}%",
+        "low": "below {{max}}%"
       },
       "buildings": "Buildings (roof mask)",
       "buildingRoof": "Roof, detections removed",
       "buildingParking": "Car park or parking deck, vehicles count",
       "buildingCanopy": "Canopy or roof overhang (height data), vehicles count",
       "buildingRemoved_one": "The count of this location removed {{count}} detection on a roof.",
-      "buildingRemoved_other": "The count of this location removed {{count}} detections on roofs."
+      "buildingRemoved_other": "The count of this location removed {{count}} detections on roofs.",
+      "greyHint": "Gray entries are not on the map in the current view.",
+      "buildingDetails": "Sources and counts"
     },
     "locationsPanel": {
       "toggleAriaLabel": "Toggle locations list",
@@ -1504,8 +1625,8 @@
         "one": "1 insured neighbor within {{radius}} km",
         "other": "{{count}} insured neighbors within {{radius}} km"
       },
-      "insuredChip": "existing",
-      "notInsuredChip": "new",
+      "insuredChip": "Existing business",
+      "notInsuredChip": "New business",
       "sameGroupChip": "same group",
       "inRadiusChip": "in radius",
       "viewDetails": "View details",
@@ -1518,8 +1639,8 @@
       "selectedCount_one": "{{count}} selected",
       "selectedCount_other": "{{count}} selected",
       "deleteSelectedConfirmTitle": "Delete selected locations?",
-      "deleteSelectedConfirmDescription_one": "This will permanently remove {{count}} location from the portfolio. This can't be undone.",
-      "deleteSelectedConfirmDescription_other": "This will permanently remove {{count}} locations from the portfolio. This can't be undone.",
+      "deleteSelectedConfirmDescription_one": "This permanently removes {{count}} location from the portfolio. This cannot be undone.",
+      "deleteSelectedConfirmDescription_other": "This permanently removes {{count}} locations from the portfolio. This cannot be undone.",
       "deleteSelectedToast_one": "Deleted {{count}} location",
       "deleteSelectedToast_other": "Deleted {{count}} locations",
       "markInsured": "Mark selected as existing business",
@@ -1547,10 +1668,11 @@
       "notAnalyzed": "Not analyzed yet",
       "selectFor": "Select {{name}}",
       "ealValue": "Hail EAL {{value}}",
+      "ealLabel": "Hail EAL",
       "unlocatedTitle_one": "{{count}} row not on the map yet",
       "unlocatedTitle_other": "{{count}} rows not on the map yet",
-      "unlocatedWaiting": "Queued – will be located and analysed shortly",
-      "unlocatedSearching": "Locating and analysing…",
+      "unlocatedWaiting": "Queued – will be located and analyzed shortly",
+      "unlocatedSearching": "Locating and analyzing…",
       "unlocatedFailed": "Not imported: {{reason}}",
       "unlocatedNotFound": "address not found",
       "unlocatedOther": "analysis failed",
@@ -1558,7 +1680,17 @@
       "sortPaused": "Analysis running – sorting paused",
       "searchBestFirst": "Best matches first, then by the chosen order",
       "hiddenByFilters": "Hidden by filters: {{count}}",
-      "matchNote": "Note"
+      "matchNote": "Note",
+      "searchPlaceholder": "Search locations…",
+      "emptyHint": "Add an address or import a CSV or Excel file.",
+      "importFileShort": "Import file",
+      "markAsMenu": "Business type",
+      "deleteSelected": "Delete selected locations",
+      "andMore_one": "and {{count}} more",
+      "andMore_other": "and {{count}} more",
+      "inRadiusDistanceChip": "{{distance}} km · in radius",
+      "added": "“{{name}}” added and analyzed",
+      "searchingPlaces": "Searching…"
     },
     "hailZones": {
       "loading": "Loading postcode outlines…",
@@ -1575,10 +1707,10 @@
       "basemapOfficial": "Official map (basemap.de)",
       "basemapTerrain": "Terrain",
       "parcelsLayerLabel": "Parcels (ALKIS)",
-      "parcelsLayerHint": "Shown from zoom 17. For orientation only, not a legal record. Not in Saarland.",
+      "parcelsLayerHint": "For orientation only, not a legal record. Available in every state except Saarland.",
       "boundariesLayerLabel": "Lot boundaries",
-      "nearbyInsuredLayerLabel": "Insured Neighbors",
-      "accumulationClustersLayerLabel": "Accumulation Clusters",
+      "nearbyInsuredLayerLabel": "Insured neighbors",
+      "accumulationClustersLayerLabel": "Accumulation clusters",
       "hailZonesLayerLabel": "Hail zones (postcodes)",
       "editingActiveBadge": "active",
       "editBoundariesButton": "Edit boundaries",
@@ -1586,7 +1718,8 @@
       "detectionEditingActiveBadge": "active",
       "editDetectionsButton": "Review vehicles",
       "saveDetectionEditsButton": "Save review",
-      "cancelDetectionEditsButton": "Cancel changes",
+      "cancelDetectionEditsButton": "Discard",
+      "detectionEditingInProgress": "Reviewing vehicles. Finish with “Save review” or “Discard” in the notice at the top of the map.",
       "detectionEditingHint": "Click inside the selected lot to add a vehicle. Click a blue dot to remove it; click a red dot to restore it.",
       "drawingBadge": "drawing",
       "saveMapTitle": "Save map as PNG",
@@ -1595,20 +1728,20 @@
       "imageryVersionLabel": "Imagery version",
       "imageryVersionAuto": "Automatic",
       "imageryVersionPublished": "Esri version of {{date}}",
-      "imageryVersionHint_one": "{{count}} Esri image version at the map centre (Esri World Imagery Wayback).",
-      "imageryVersionHint_other": "{{count}} Esri image versions at the map centre (Esri World Imagery Wayback).",
+      "imageryVersionHint_one": "{{count}} Esri image version at the map center (Esri World Imagery Wayback).",
+      "imageryVersionHint_other": "{{count}} Esri image versions at the map center (Esri World Imagery Wayback).",
       "imageryVersionZoomHint": "Zoom to level 15 or closer to choose older Esri images.",
       "imageryVersionPinnedBadge": "archive",
       "imageryVersionCountedTitle": "Vehicle count image",
       "imageryVersionArchiveTitle": "Archive image (Esri Wayback)",
-      "imageryVersionArchiveGroup": "Esri archive at the map centre",
-      "imageryVersionResolving": "looking it up …",
-      "imageryVersionLoading": "Looking up archive images …",
-      "imageryVersionNone": "No older Esri images at the map centre.",
+      "imageryVersionArchiveGroup": "Esri archive at the map center",
+      "imageryVersionResolving": "looking it up…",
+      "imageryVersionLoading": "Looking up archive images…",
+      "imageryVersionNone": "No older Esri images at the map center.",
       "imageryVersionReset": "Reset",
-      "countOnImageButton": "Count vehicles on this image",
-      "countOnImageRunning": "Counting on this image …",
-      "countOnImageHint": "Counts the selected site's vehicles again on the image shown and replaces the stored count; the risk is recalculated.",
+      "countOnImageButton": "Recount vehicles",
+      "countOnImageRunning": "Counting vehicles…",
+      "countOnImageHint": "Counts the vehicles again on the image shown. The saved count only changes after you confirm.",
       "countOnImageDone": "Counted on this image: {{to}} vehicles (before {{from}})",
       "countOnImageCoarse": "The image is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
       "countOnImageManualKept": "Your manual count ({{formatted}}) still applies.",
@@ -1621,7 +1754,7 @@
       "nearbyInsuredLayerHint": "Insured locations around the selected location",
       "accumulationClustersLayerHint": "Locations close enough for one storm to hit them all",
       "imageryVersionAutoCounted": "Automatic (vehicle count image)",
-      "imageryVersionStale": "The list still belongs to the previous map centre; looking up the versions here …",
+      "imageryVersionStale": "The list still belongs to the previous map center; looking up the versions here…",
       "dotsOffImage": "The vehicle dots are faint: they were counted on another image ({{image}}) and need not sit on vehicles here.",
       "countOnImageEal": "Hail EAL: {{from}} → {{to}}.",
       "countOnImageNoEal": "none",
@@ -1630,10 +1763,10 @@
       "countOnImageUndo": "Undo",
       "countOnImageUndone": "Previous count restored",
       "countOnImageUndoStale": "Not undone: the boundary has since been changed and recounted.",
-      "countOnImageConfirmTitle": "Count on this image?",
+      "countOnImageConfirmTitle": "Replace the saved vehicle count?",
       "countOnImageConfirmIntro": "The count on {{image}} replaces the stored one and changes the hail EAL. This image is less suited for it:",
       "countOnImageConcern": {
-        "older": "It is older than the image of the current count ({{counted}}); the stock back then says little about today.",
+        "older": "It is older than the image of the current count ({{counted}}); the vehicles on it say little about today.",
         "coarse": "It is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
         "undated": "Its capture date is unknown."
       },
@@ -1645,16 +1778,33 @@
       "overlayGroupRisk": "Risk & portfolio",
       "overlayGroupOfficial": "Official maps",
       "thresholdPreview": {
-        "button": "Check the threshold on this image",
+        "button": "Check threshold",
         "running": "Counting at every threshold…",
-        "hint": "Counts this image once at every threshold. The slider shows and hides the vehicles; the stored count stays as it is.",
+        "hint": "Preview only: shows which vehicles count at another detection threshold. Nothing is saved.",
         "count_one": "{{vehicles}} vehicle on this image",
         "count_other": "{{vehicles}} vehicles on this image",
         "standard": "default {{value}}: {{vehicles}}",
-        "applies": "The threshold also applies to the stock trend in the image history and on the dashboard. View only: the stored count and the risk keep the default.",
         "end": "End preview",
-        "failed": "The threshold preview failed"
-      }
+        "failed": "The threshold preview failed",
+        "applies_one": "Preview only: the saved count ({{formatted}} vehicle) and the risk stay as they are. The image history and the dashboard's vehicle trend use this threshold too.",
+        "applies_other": "Preview only: the saved count ({{formatted}} vehicles) and the risk stay as they are. The image history and the dashboard's vehicle trend use this threshold too.",
+        "appliesNoCount": "Preview only: the saved count and the risk stay as they are."
+      },
+      "parcelsStatus": {
+        "zoomIn": "Zoom in further: parcels appear from zoom level 17.",
+        "noService": "No parcel data for this area (none for Saarland or outside Germany).",
+        "loading": "Loading parcels…",
+        "failed": "The parcel service for this area does not respond. Try again later."
+      },
+      "editingInProgress": "Editing boundaries. Finish with “Done” in the notice at the top of the map.",
+      "countOnImageConfirmBody_one": "The vehicles of “{{name}}” are counted again on {{image}}. The result replaces the saved count ({{formatted}} vehicle), and the hail EAL is recalculated.",
+      "countOnImageConfirmBody_other": "The vehicles of “{{name}}” are counted again on {{image}}. The result replaces the saved count ({{formatted}} vehicles), and the hail EAL is recalculated.",
+      "countOnImageConfirmBodyNoCount": "The vehicles of “{{name}}” are counted on {{image}}, and the hail EAL is recalculated.",
+      "countOnImageConfirmConcerns": "This image is less suited for counting:",
+      "countOnImageConfirmAction": "Count and replace",
+      "imageryVersionArchiveShort": "Archive · {{date}}",
+      "reviewSaved": "Vehicle review of {{name}} saved",
+      "reviewSaveFailed": "The vehicle review could not be saved"
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",
@@ -1663,8 +1813,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "emptyTitle": "No locations yet",
-      "emptyDescription": "Add an address in the locations dock on the left, or import a CSV/Excel file.",
-      "analyzingProgress": "{{done}} of {{total}} locations analysed",
+      "emptyDescription": "Add an address or import a file in the Locations panel on the left.",
+      "analyzingProgress": "{{done}} of {{total}} locations analyzed",
       "analyzingEstimating": "Estimating time left…",
       "analyzingRemaining": "about {{time}} left",
       "durationMinutes": "{{minutes}} min",
@@ -1676,33 +1826,35 @@
       "boundaryEditsMore_one": "1 more location with an unsaved boundary.",
       "boundaryEditsMore_other": "{{count}} more locations with unsaved boundaries.",
       "boundaryEditsNext": "Show next",
-      "saveBoundaryEdit": "Save & update car detection",
+      "saveBoundaryEdit": "Save & recount vehicles",
       "undoBoundaryEdit": "Undo",
       "revertBoundaryDefault": "Revert to default",
       "boundaryWarningHint": "Go through them one by one: confirm an outline if it covers the dealership lot, otherwise correct it.",
       "dismissHint": "Dismiss hint",
       "detectionWarning": "Vehicle counts are only estimated for {{count}} of {{total}} locations",
-      "detectionReviewSummary": "Machine: {{machine}} · Added: +{{added}} · Removed: −{{removed}} · Reviewed total: {{total}}",
+      "detectionReviewSummary": "Detected {{machine}} · added {{added}} · removed {{removed}} · total {{total}}",
+      "noClustersInView_one": "The accumulation cluster is not in view – zoom out to see it.",
+      "noClustersInView_other": "None of the {{count}} accumulation clusters is in view – zoom out to see them.",
       "noClustersInfo": "No accumulation clusters — this requires at least 2 locations within {{radius}} km of each other",
       "defaultScenarioName": "Hail Corridor",
       "retryAnalysis": "Try again",
       "editingTitle": "Editing boundaries",
       "editingHint": "Drag the corner points of an outline. After a change you can save it and recount the vehicles; Ctrl+Z (⌘Z on a Mac) undoes the last change.",
       "editingDone": "Done",
-      "boundaryWarning_one": "1 boundary needs a check",
-      "boundaryWarning_other": "{{count}} boundaries need a check",
+      "boundaryWarning_one": "1 boundary to check",
+      "boundaryWarning_other": "{{count}} boundaries to check",
       "boundaryStartReview": "Start check",
       "boundaryReviewQuestion": "{{position}}/{{count}} · {{name}}: does the outline cover the dealership lot?",
       "boundaryConfirm": "Yes, confirm",
       "boundaryCorrect": "Correct",
       "boundaryNext": "Next",
-      "detectionWarningHint": "No detection model is installed. Set up vehicle detection in the settings, then re-analyse.",
+      "detectionWarningHint": "No detection model is installed. Set up vehicle detection in the settings, then re-analyze.",
       "openSettings": "Open settings",
       "deleteConfirmTitle": "Delete location?",
       "deleteConfirmDescription": "“{{name}}” is removed from this portfolio together with its analysis and notes. This cannot be undone.",
-      "resumeTitle_one": "{{count}} location not analysed yet",
-      "resumeTitle_other": "{{count}} locations not analysed yet",
-      "resumeDetail": "The analysis was interrupted. Locations already analysed are saved.",
+      "resumeTitle_one": "{{count}} location not analyzed yet",
+      "resumeTitle_other": "{{count}} locations not analyzed yet",
+      "resumeDetail": "The analysis was interrupted. Locations already analyzed are saved.",
       "resumeAction": "Continue analysis",
       "resumeDiscard": "Later",
       "undoBoundaryEditShortcut": "Undo the last change (Ctrl+Z, ⌘Z on a Mac)",
@@ -1718,17 +1870,19 @@
       "mapSaveFailed": "Couldn't save the map image",
       "durationRange": "{{low}}–{{high}}",
       "nextHint": "Next hint ({{current}} of {{total}})",
-      "detectionWarningReady": "The detection model is installed now. Re-analyse these locations so their vehicles are counted.",
-      "reanalyzeEstimated_one": "Re-analyse {{count}} location",
-      "reanalyzeEstimated_other": "Re-analyse {{count}} locations",
+      "detectionWarningReady": "The detection model is installed now. Re-analyze these locations so their vehicles are counted.",
+      "reanalyzeEstimated_one": "Reanalyze {{count}} location",
+      "reanalyzeEstimated_other": "Reanalyze {{count}} locations",
       "locatingTitle_one": "Locating {{count}} location…",
       "locatingTitle_other": "Locating {{count}} locations…",
       "locatingDescription": "The addresses are being looked up. Each location appears on the map as soon as it is found.",
-      "reanalyzing": "Re-analysing “{{name}}” …",
-      "reanalyzed": "“{{name}}” re-analysed",
-      "reanalyzeFailed": "“{{name}}” could not be re-analysed",
+      "reanalyzing": "Reanalyzing “{{name}}”…",
+      "reanalyzed": "“{{name}}” reanalyzed",
+      "reanalyzeFailed": "“{{name}}” could not be reanalyzed",
       "boundaryConfirmed": "Boundary of “{{name}}” confirmed",
-      "clusterMaxZone": "highest hail zone {{zone}}"
+      "clusterMaxZone": "highest hail zone {{zone}}",
+      "vertexLabel": "Boundary corner – drag to move",
+      "vertexAddLabel": "Add a corner here – drag"
     },
     "boundaryTools": {
       "toolLabel": "Editing tool",
@@ -1736,10 +1890,10 @@
       "address": "Address",
       "points": "Points",
       "selectSite": "Select a location to tap its parcels or add an address.",
-      "parcelsLoading": "Loading parcels …",
+      "parcelsLoading": "Loading parcels…",
       "parcelsHint": "Tap a parcel to add it to the boundary or take it out: the parcel under the pointer shows green when a tap adds it, red when it takes it out. Ctrl+Z (⌘Z on a Mac) undoes the last step.",
       "parcelsPartial": "The cadastre did not return every parcel here; a tap further out loads more.",
-      "parcelsTraced": "In Bavaria the parcels are traced from the parcel map, accurate to about half a metre.",
+      "parcelsTraced": "In Bavaria the parcels are traced from the parcel map, accurate to about half a meter.",
       "parcelsUnavailable": "The parcels could not be loaded. Drag the corner points instead.",
       "parcelsEmpty": "The cadastre has no parcels here. Drag the corner points instead.",
       "noParcelHere": "There is no parcel at this spot.",
@@ -1766,7 +1920,7 @@
       }
     },
     "buildings": {
-      "loading": "Loading building outlines …",
+      "loading": "Loading building outlines…",
       "loadFailed": "The building layer could not be loaded",
       "needsSelection": "Select a location to see its buildings.",
       "none": "No building outlines found around this location.",
@@ -1806,7 +1960,7 @@
     "result": "Result",
     "matches": "{{count}} matches",
     "exampleHighHail": "Show all locations with high hail risk",
-    "exampleUtilisation": "Which locations have utilisation above 80%?",
+    "exampleUtilisation": "Which locations have utilization above 80%?",
     "exampleEal": "Locations with EAL over €100,000",
     "showInDashboard": "Show in dashboard",
     "generate": "Generate",
@@ -1860,11 +2014,11 @@
         "partial": "Capacity half used or more",
         "exhausted": "Capacity exhausted"
       },
-      "detail": "Accumulation of {{sites}} locations (chained through neighbours ≤ {{radius}} km): {{with}} of {{capacity}} used ({{shareWith}}). Without this location it is {{without}} ({{shareWithout}}); it adds {{added}}.",
+      "detail": "Accumulation of {{sites}} locations (chained through neighbors ≤ {{radius}} km): {{with}} of {{capacity}} used ({{shareWith}}). Without this location it is {{without}} ({{shareWithout}}); it adds {{added}}.",
       "shareOfRemainder": "That is {{share}} of the {{remaining}} that were still free.",
       "noRemainder": "The capacity was already exhausted without it.",
       "bridge": "It links {{joins}} accumulations that are otherwise separate.",
-      "alone": "No neighbour within {{radius}} km: the location alone uses {{with}} of {{capacity}} ({{shareWith}}).",
+      "alone": "No neighbor within {{radius}} km: the location alone uses {{with}} of {{capacity}} ({{shareWith}}).",
       "zone": "Hail zone {{zone}}: {{used}} of {{capacity}} used ({{share}}), of which this location {{subject}}."
     },
     "reinsure": {
@@ -1951,22 +2105,22 @@
     "selectBaseline": "Select a snapshot to compare with…",
     "hailRisk": "Hail risk",
     "estimated": "estimated",
-    "boundaryReviewNeeded": "⚠ Review property boundary",
+    "boundaryReviewNeeded": "Check boundary",
     "confirmBoundary": "Confirm boundary",
     "risk": "Risk",
     "viewDetails": "View details",
     "analyzing": "Analyzing…",
-    "vehicleCountEstimated": "⚠ Vehicle count estimated (no vehicle detection)",
+    "vehicleCountEstimated": "Vehicle count estimated (no vehicle detection)",
     "returnPeriod": "Return period",
     "years": "years",
-    "opacityEalShare": "Opacity ∝ EAL share",
+    "opacityEalShare": "Fill opacity: share of the hail EAL",
     "accumulationClusters": "Accumulation clusters",
     "showOnMap": "Show on map",
     "subPortfolio": "Sub-portfolio",
     "group": "Group",
     "all": "All",
     "clusterLabel": "Cluster {{id}}",
-    "resetFilters": "Reset Filters",
+    "resetFilters": "Reset filters",
     "clusterId": "Cluster ID",
     "value": "Value",
     "natCatKpi": "Nat Cat KPI",
@@ -1990,7 +2144,7 @@
       "noZone": "No zone ({{count}})",
       "statusLabel": "Analysis status",
       "allStatus": "Any analysis status",
-      "analyzed": "Analysed ({{count}})",
+      "analyzed": "Analyzed ({{count}})",
       "pending": "Pending ({{count}})",
       "review": "Check boundary ({{count}})",
       "protectionLabel": "Hail protection",
@@ -2002,7 +2156,7 @@
         "unanswered": "Hail protection not answered ({{count}})"
       }
     },
-    "locationsPartlyAnalyzed": "{{analyzed}} of {{total}} analysed · {{pending}} pending",
+    "locationsPartlyAnalyzed": "{{analyzed}} of {{total}} analyzed · {{pending}} pending",
     "fallbackBoundaryReview": "Estimated boundary (circle) – review or edit for an accurate vehicle count",
     "compareTotals": "{{added}} added · {{removed}} removed · {{changed}} changed · {{unchanged}} unchanged",
     "compareExplain": "Explain the changes",
@@ -2017,12 +2171,12 @@
     "missingTitle": "AI assistant not set up yet",
     "missingDescription": "Choose an AI provider (OpenAI, Claude, a local model or a custom endpoint) and a model in the settings to use AI features.",
     "rejectedTitle": "Credentials rejected",
-    "rejectedDescription": "The AI endpoint did not accept the API key (401/403). Check the key, model and endpoint in the settings.",
+    "rejectedDescription": "The AI endpoint did not accept the API key. Check the key, model and endpoint in the settings.",
     "openSettings": "Set up AI"
   },
   "portfolioImport": {
     "title": "Import portfolio",
-    "summary": "{{file}}: {{imported}} of {{total}} rows recognised.",
+    "summary": "{{file}}: {{importable}} of {{total}} rows can be imported.",
     "skipped_one": "{{count}} row skipped.",
     "skipped_other": "{{count}} rows skipped.",
     "issues_one": "{{count}} note – shown with its row in the preview below.",
@@ -2045,7 +2199,7 @@
       "website": "Website",
       "street": "Street",
       "houseNumber": "House number",
-      "postalCode": "Postcode",
+      "postalCode": "Postal code",
       "city": "City"
     },
     "targetTitle": "Destination",
@@ -2058,14 +2212,14 @@
     "businessExisting": "Entire portfolio is existing business",
     "businessExistingDesc": "All locations count as insured and are included in accumulation.",
     "businessNew": "Entire portfolio is new business",
-    "businessNewDesc": "All locations are assessed as new business / prospects.",
-    "businessRequired": "Please choose the business type – it determines how locations are shown and assessed.",
-    "waitForAnalysis": "Please wait until the running analysis has finished.",
+    "businessNewDesc": "All locations are assessed as new business.",
+    "businessRequired": "Choose the business type above – it decides how the locations are shown and assessed.",
+    "waitForAnalysis": "Wait until the running analysis has finished.",
     "cancel": "Cancel",
     "confirm_one": "Import {{count}} location",
     "confirm_other": "Import {{count}} locations",
     "parseFailedTitle": "The file could not be read",
-    "parseFailedHint": "Please save it again in Excel as an .xlsx workbook or export it as CSV.",
+    "parseFailedHint": "Save it again in Excel as an .xlsx workbook or export it as CSV.",
     "hint": {
       "empty": "empty",
       "text": "text",
@@ -2080,8 +2234,8 @@
     "assign": {
       "title_one": "Assign {{count}} more column",
       "title_other": "Assign {{count}} more columns",
-      "description": "The app did not recognise these columns. Assign them to a field no column fills yet.",
-      "unused": "do not use",
+      "description": "The app did not recognize these columns. Assign them to a field no column fills yet.",
+      "unused": "Do not use",
       "fieldFor": "Field for column {{column}}",
       "apply": "Apply assignment",
       "applyHint": "The file is read again; edits in the preview start over.",
@@ -2099,12 +2253,34 @@
       "duplicateRow": "Duplicate row (same name and address) – skipped",
       "invalidNumber": "Invalid number “{{value}}” ignored",
       "invalidAmount": "Invalid amount “{{value}}” ignored",
-      "unknownBusiness": "Business type “{{value}}” not recognised – left unclassified"
+      "unknownBusiness": "Business type “{{value}}” not recognized – left unclassified"
     },
     "notExcel": "The file is not a valid Excel workbook (.xlsx)",
     "notText": "The file is not a CSV or text file",
+    "notTable": "The file does not contain a table",
     "encodingWindows1252": "Character encoding: Windows-1252 detected (Excel CSV) – accented characters are read correctly.",
-    "noHeader": "No header row recognised: the first row is read as a location; the columns are named A, B, C … and can be assigned below."
+    "noHeader": "No header row recognized: the first row is read as a location; the columns are named A, B, C … and can be assigned below.",
+    "unsupportedType": "This file type cannot be imported",
+    "supportedTypes": "Use a CSV, TSV or TXT file, or an Excel workbook (.xlsx).",
+    "emptyFile": "The file is empty",
+    "noRows": "No location rows found",
+    "noRowsHint": "The file needs a header row (for example Name, Address) and one row per location.",
+    "allRowsSkipped_one": "The {{count}} row of the file cannot be imported",
+    "allRowsSkipped_other": "None of the {{count}} rows of the file can be imported",
+    "allRowsSkippedHint": "Every location needs at least a name. Exact repeats of a row are left out.",
+    "noLocationColumn": "No address or coordinate column found",
+    "noLocationColumnHint": "Without an address or latitude and longitude no row can be placed on the map. Assign such a column below.",
+    "noPlaceableRows": "No row can be placed on the map: assign an address or coordinate column.",
+    "noneSelected": "Tick at least one row in the preview.",
+    "confirmNone": "Import",
+    "nameTaken": "A portfolio with this name already exists; the import creates a second one.",
+    "done_one": "{{count}} location imported into “{{name}}”",
+    "done_other": "{{count}} locations imported into “{{name}}”",
+    "analysisRunning": "The analysis runs in the background.",
+    "analysisDone_one": "“{{name}}”: {{count}} location analyzed",
+    "analysisDone_other": "“{{name}}”: {{count}} locations analyzed",
+    "analysisFailedSome_one": "{{count}} location could not be analyzed – see the location list.",
+    "analysisFailedSome_other": "{{count}} locations could not be analyzed – see the location list."
   },
   "places": {
     "inPortfolio": "In portfolio: {{portfolio}}",
@@ -2121,8 +2297,7 @@
     "copied": "Answer copied",
     "regenerate": "Regenerate answer",
     "stop": "Stop answer",
-    "needsAi": "Questions to the AI need an AI provider",
-    "needsAiHint": "Set one up in Settings. Commands like “open …” work without one.",
+    "needsAi": "Questions need an AI provider. Commands like “open …” work without one.",
     "provenance": "The AI answers from this portfolio's screening data (model {{model}}; the hail EAL still uses placeholder values) and this conversation. The answers are an assessment, not an underwriting decision.",
     "context_one": "About: {{portfolio}} · {{count}} location",
     "context_other": "About: {{portfolio}} · {{count}} locations",
@@ -2132,7 +2307,7 @@
       "whyLocation": "What is the hail risk of {{name}}?",
       "compareNeighbours": "Compare {{name}} with nearby locations",
       "topEal": "Which 3 locations drive the hail EAL?",
-      "summary": "Summarise the portfolio briefly",
+      "summary": "Summarize the portfolio briefly",
       "buildDashboard": "Build me a dashboard of all locations from zone 4",
       "editDashboard": "Add a table of the top 10 by exposure"
     },
@@ -2140,7 +2315,7 @@
       "opened": "Opened {{name}}.",
       "shown": "Showing {{name}} on the map.",
       "exported": "Report saved: {{path}}",
-      "exportCancelled": "Export cancelled.",
+      "exportCancelled": "Export canceled.",
       "failed": "That did not work: {{error}}",
       "layer": {
         "accumulationClusters": "Accumulations shown on the map.",
@@ -2166,7 +2341,7 @@
     },
     "emptyChat": "Ask the AI about your portfolio – or control the app directly, e.g. “open …” or “show accumulations on the map”.",
     "lookups": {
-      "running": "Looking up evidence …",
+      "running": "Looking up evidence…",
       "used": "Evidence looked up:",
       "external": "External source (connected MCP server):",
       "failed": "failed",
@@ -2176,7 +2351,14 @@
         "radarHail": "Radar hail",
         "imagery": "Aerial imagery"
       }
-    }
+    },
+    "emptyTitle": "No questions yet",
+    "searchThreads": "Search conversations…",
+    "threadActionsFor": "Actions for {{name}}",
+    "rename": "Rename",
+    "renameThreadTitle": "Rename conversation",
+    "threadName": "Name",
+    "deleteThreadHint": "The conversation and its messages are deleted. This cannot be undone."
   },
   "review": {
     "start": "Review",
@@ -2202,11 +2384,11 @@
     "recommendation": "Recommended:",
     "action": {
       "correctBoundary": "check or correct the boundary on the map",
-      "reanalyze": "re-analyse on the newest available aerial image",
+      "reanalyze": "re-analyze on the newest available aerial image",
       "compareImagery": "compare in the image history whether the site has changed (no newer aerial image sharp enough for counting is available)",
       "readUnderwriting": "read the underwriting notices in the dialog"
     },
-    "reanalyze": "Re-analyse",
+    "reanalyze": "Re-analyze",
     "aiOrder": "AI order",
     "aiOrderHint": "The AI orders the open review points so that the locations where a check is most likely to change the hail EAL come first. The review points and actions stay the same.",
     "aiOrderFailed": "AI order not available",
@@ -2222,7 +2404,7 @@
       "title": "Where the figures come from",
       "what": "Observations of the nearest German Weather Service stations within {{radius}} km that have at least ten years of records.",
       "hailDay": "A hail day is a day on which hail was observed at the station – regardless of stone size or damage. A year counts when at least 180 days were validly observed.",
-      "limits": "Point observations, not an event catalogue: hail that misses the station is missing. Many stations stopped observing around 2011.",
+      "limits": "Point observations, not an event catalog: hail that misses the station is missing. Many stations stopped observing around 2011.",
       "eal": "Context only – the figures do not enter the hail EAL.",
       "source": "Data basis: Deutscher Wetterdienst (Climate Data Center, daily weather phenomena)."
     },
@@ -2281,8 +2463,8 @@
       "far": "The station is {{distance}} km away – hail at the site can differ considerably.",
       "short_one": "Only {{count}} observed year – the mean is uncertain.",
       "short_other": "Only {{count}} observed years – the mean is uncertain.",
-      "gaps_one": "{{count}} year in the period without sufficient observation (grey).",
-      "gaps_other": "{{count}} years in the period without sufficient observation (grey).",
+      "gaps_one": "{{count}} year in the period without sufficient observation (gray).",
+      "gaps_other": "{{count}} years in the period without sufficient observation (gray).",
       "context": "Context for the assessment only – not used in the hail EAL.",
       "newer": "Station {{name}} has data up to {{year}}.",
       "switch": "Show station"
@@ -2315,7 +2497,7 @@
     "fromFile": "Coordinates from the file",
     "cannotPlace": "Neither address nor coordinates",
     "willGeocode": "Placed by its address",
-    "checking": "Checking …",
+    "checking": "Checking…",
     "notFound": "Address not found",
     "checkFailed": "Check failed",
     "coords": {
@@ -2323,11 +2505,16 @@
       "swapped": "Latitude/longitude swapped? Swapped, the point would lie in Germany (not selected)"
     },
     "postcodeDiffers": "Found in postcode {{found}} instead of {{requested}} – please check",
-    "streetOnly": "Only the street was found, not no. {{number}} – the site is placed roughly"
+    "streetOnly": "Only the street was found, not no. {{number}} – the site is placed roughly",
+    "fileRow": "Row in file",
+    "showMore": "Show {{count}} more"
   },
   "a2ui": {
     "needsAi": "AI dashboards need an AI provider",
     "needsAiHint": "The AI assistant builds them. Set up a provider first.",
+    "templateCreated": "Template “{{name}}” created",
+    "templateCreatedHint": "Built by the app without AI. With an AI provider, the AI assistant builds and changes dashboards to your wishes.",
+    "templateExists": "Template “{{name}}” is already there and now open",
     "filter": {
       "all": "Whole portfolio",
       "zoneRange": "Zone {{min}}–{{max}}",
@@ -2396,8 +2583,8 @@
     },
     "newDraft": "Build me a dashboard of ",
     "changeDraft": "Change the dashboard: ",
-    "building": "Building the dashboard …",
-    "updating": "Updating the dashboard …",
+    "building": "Building the dashboard…",
+    "updating": "Updating the dashboard…",
     "selectionCount_one": "{{count}} of {{total}} locations",
     "selectionCount_other": "{{count}} of {{total}} locations",
     "emptyShort": "No locations in this selection",
@@ -2410,7 +2597,8 @@
     "loading": "Loading radar hail cells …",
     "syncing": "Archive is being filled",
     "failed": "The radar hail archive could not be read.",
-    "empty": "The local archive is still empty. DWD provides only the last 48 hours; the app collects from now on.",
+    "empty": "The local archive is still empty",
+    "emptyHint": "DWD provides only the last 48 hours; the app collects from now on.",
     "none": "Since {{from}} no hail cell has passed closer than {{radius}} km to the location.",
     "class": {
       "large": "Large hail",
@@ -2443,7 +2631,7 @@
     "imagery": "newer image {{source}} from {{date}} (counted on {{previous}})",
     "review_one": "{{count}} open review point",
     "review_other": "{{count}} open review points",
-    "explain": "Summarise"
+    "explain": "Summarize"
   },
   "scenarioDraft": {
     "label": "Describe a scenario",
@@ -2489,7 +2677,7 @@
       "placeholder": "Paste the dealership's reply here …",
       "extract": "Assign answers",
       "none": "No statement on the questions could be found and backed by a quote in the reply.",
-      "disclaimer": "Summarised by the AI. Only answers whose quote appears word for word in the pasted reply are shown. Please check each summary against its quote.",
+      "disclaimer": "Summarized by the AI. Only answers whose quote appears word for word in the pasted reply are shown. Please check each summary against its quote.",
       "noteHeading": "Dealership's answers (assigned by the AI):"
     }
   },
@@ -2524,8 +2712,8 @@
     "hitsList": "Locations reached",
     "title": "Hail scenarios",
     "tabs": {
-      "create": "New storm",
-      "open": "Real & saved"
+      "create": "New hailstorm",
+      "open": "Real & saved hailstorms"
     },
     "path": "Path",
     "paths": {
@@ -2558,13 +2746,14 @@
     "drawTrack": "Draw a storm track",
     "drawHint": "Click the track's points on the map, double-click to finish. The storm then moves along the line in 5-minute steps.",
     "historicIntro": "Real storm days since 2001 from the DWD radar climatology (RADKLIM). The most intense precipitation cores serve as a hail indicator. One day is 10–35 MB from DWD.",
-    "presetAndreas": "“Andreas” · 28 Jul 2013",
+    "presetAndreas": "“Andreas” · {{date}}",
     "historicDay": "Real storm day",
     "historicLoad": "Load",
     "historicLoading": "Downloading from DWD and reading 288 radar images. This usually takes one to two minutes.",
     "historicNone": "There were no intense thunderstorm cores on {{day}}",
     "historicFailed": "The day could not be loaded",
-    "libraryEmpty": "Nothing saved yet. Keep a simulated storm with the save icon.",
+    "libraryEmptyTitle": "No saved hailstorms yet",
+    "libraryEmpty": "Keep a simulated hailstorm with the save icon.",
     "sources": {
       "radar": "Radar",
       "radklim": "Historic",
@@ -2572,7 +2761,7 @@
       "simulation": "Simulated",
       "drawn": "Drawn"
     },
-    "loadingEvent": "Loading event …",
+    "loadingEvent": "Loading event…",
     "saveScenario": "Save as scenario",
     "saved": "Saved “{{name}}”",
     "saveFailed": "Saving failed",
@@ -2610,7 +2799,7 @@
     "millions": "€{{value}}M",
     "drawCorridor": "Draw corridor",
     "redrawCorridor": "Redraw corridor",
-    "drawCorridorHint": "Click points of the corridor's centre line on the map; a double click finishes. Width and strength can be changed in the panel afterwards.",
+    "drawCorridorHint": "Click points of the corridor's center line on the map; a double click finishes. Width and strength can be changed in the panel afterwards.",
     "trackIntro": "A storm moves along the line in 5-minute steps and is played back.",
     "corridorIntro": "Every location inside the corridor counts as hit at the same strength; nothing is played back.",
     "corridorWidth": "Width: {{km}} km",
@@ -2620,7 +2809,7 @@
     "corridorHitsList": "Locations in the corridor",
     "corridorNote": "Model {{model}}, exposure × {{multiplier}}. Loss = exposure × damage rate of the strength (parameters). The return period describes the scenario and does not change the figures. Deterministic stress test, not a catastrophe simulation and not part of the hail EAL.",
     "corridorBadge": "Corridor",
-    "listLoading": "Loading saved events …",
+    "listLoading": "Loading saved events…",
     "libraryList": "Saved events",
     "deleteEventNamed": "Delete “{{name}}”",
     "speedShort": "Speed",
@@ -2629,7 +2818,10 @@
     "importNotGeojson": "Expected a GeoJSON FeatureCollection or Feature.",
     "importNoPolygons": "The file has no polygon footprints in WGS84 (lon/lat).",
     "importTooManyPolygons": "The file has too many polygons.",
-    "intro": "Send a hailstorm across the map and see which locations it hits and what that costs."
+    "intro": "Send a hailstorm across the map and see which locations it hits and what that costs.",
+    "peakClass": "Peak: {{hail}}",
+    "deleteConfirmTitle": "Delete “{{name}}”?",
+    "deleteConfirmBody": "The saved hailstorm is removed from the list. This cannot be undone."
   },
   "aiInsight": {
     "copy": "Copy",
@@ -2655,15 +2847,15 @@
       "either": "The EAL may be off in either direction."
     },
     "kind": {
-      "notAnalyzed": "The location has not been analysed yet.",
+      "notAnalyzed": "The location has not been analyzed yet.",
       "noVehicleCount": "No vehicles were counted on the lot; without a count there is no hail EAL.",
       "estimatedVehicles": "The vehicle figure is estimated from the lot area, not counted.",
       "syntheticBoundary": "The lot boundary is a fallback circle around the point with an assumed radius.",
-      "boundaryReview": "The lot boundary is flagged for review (confidence {{confidence}} %) and not confirmed.",
+      "boundaryReview": "The lot boundary is flagged for review (confidence {{confidence}}%) and not confirmed.",
       "staleImagery": "Vehicles were counted on an aerial image from {{year}}, about {{age}} years old.",
       "stockSnapshot": "On {{images}} archived images the stock ranged from {{low}} to {{high}} vehicles (median {{median}}); the count used is not a typical day.",
       "singleImage": "The count comes from a single aerial image, one day's stock.",
-      "lowDetectionConfidence": "The detector's confidence in the vehicle count is only {{confidence}} %.",
+      "lowDetectionConfidence": "The detector's confidence in the vehicle count is only {{confidence}}%.",
       "zoneEstimated": "Hail zone {{zone}} is estimated from weather data, not taken from the postcode table or a provider.",
       "fallbackData": "Fallback data was used for: {{sources}}.",
       "placeholderParameters": "Hail frequency and loss per vehicle are uncalibrated placeholder values.",
@@ -2698,7 +2890,7 @@
       "lotAreaSqm": "Lot area (m²)",
       "deductibleEur": "Deductible (€)",
       "productLimitEur": "Product limit (€)",
-      "analyzedOn": "Analysed on",
+      "analyzedOn": "Analyzed on",
       "modelVersion": "Model version"
     },
     "hint": "A short text on the location. Every figure is checked against the app’s values."
@@ -2758,6 +2950,26 @@
     "description": "Every request the app sends to an AI provider: when, for what, to which model, with which text and which answer. The record stays on this computer.",
     "enable": "Keep the record",
     "enableHint": "The last 500 requests are stored. Images are counted, not stored.",
+    "feature": {
+      "dashboardSurface": "Dashboard from a sentence",
+      "chatIntent": "Chat: understanding the question",
+      "chatTools": "Chat: lookups",
+      "stream_chat": "Chat",
+      "stream_nlquery": "Question about the portfolio",
+      "reviewPlan": "Review order",
+      "columnMapping": "Import column suggestions",
+      "scenarioDraft": "Hail scenario from a sentence",
+      "testConnection": "Connection test",
+      "test": "Connection test",
+      "listModels": "Model list",
+      "detectLocal": "Search for local models",
+      "siteCheck": "Site questions on the aerial image",
+      "boundaryOpinion": "Second opinion on the boundary",
+      "evidenceMemo": "Memo with checked figures",
+      "questionnaireAnswers": "Answers from the dealership's reply",
+      "hailNet": "Hail-net check",
+      "other": "Other request"
+    },
     "empty": "No AI request recorded yet.",
     "col": {
       "time": "Time",
@@ -2770,7 +2982,7 @@
     "status": {
       "ok": "ok",
       "error": "error",
-      "aborted": "cancelled"
+      "aborted": "canceled"
     },
     "more": "The newest {{shown}} of {{total}} entries. The export contains all of them.",
     "refresh": "Refresh",
@@ -2792,6 +3004,9 @@
     "test": "Test connection",
     "testFailed": "Connection failed",
     "remove": "Remove {{name}}",
+    "removeConfirm": "Remove",
+    "removeText": "The server and its stored access token are deleted from this computer; the chat no longer uses it.",
+    "removeTitle": "Remove “{{name}}”?",
     "tokenPlaceholder": "Access token (optional)",
     "tokenStored": "Token stored",
     "tokenSave": "Save token",
@@ -2817,6 +3032,7 @@
     "description": "Other AI programs on this computer, such as Claude Desktop or your own agent, can read the portfolio and, if you allow it, operate the app. From this computer only and only with the token, a kind of password for programs.",
     "enable": "Enable access",
     "enableHint": "Starts a local service on 127.0.0.1. Switched off, nothing is reachable.",
+    "enableFirst": "Off: nothing is reachable. The switches below apply once access is on.",
     "mcp": "MCP server",
     "mcpHint": "Tools for assistants such as Claude: portfolios, locations, evidence. With a portfolio view right in the chat (MCP App).",
     "control": "Allow operating the app",
@@ -2839,7 +3055,7 @@
     "tokenRotated": "New token created",
     "tokenRotatedHint": "The old one no longer works.",
     "privacy": "Passed on: names, postcode and town, hail zone, vehicle counts, EAL, exposure and source details. Never passed on: notes, street addresses, coordinates and lot boundaries. A connected tool may send this data to its own AI model.",
-    "claudePrompt": "Connect the desktop app “Dealership Risk Mapping” as an MCP server. Run this command in the terminal:\n\n{{command}}\n\nThen check with “claude mcp list” that “dealership-risk” is connected. Call the tool portfolio_summary and summarise my portfolio in three sentences. The app must be open while you do this. All amounts are screening estimates, not an underwriting decision.",
+    "claudePrompt": "Connect the desktop app “Dealership Risk Mapping” as an MCP server. Run this command in the terminal:\n\n{{command}}\n\nThen check with “claude mcp list” that “dealership-risk” is connected. Call the tool portfolio_summary and summarize my portfolio in three sentences. The app must be open while you do this. All amounts are screening estimates, not an underwriting decision.",
     "claude": {
       "title": "Connect to Claude",
       "description": "Three ways, depending on what you work with. The copied text contains the token; on screen it is hidden. Pass it only to programs you want to show your portfolio to.",
@@ -2870,13 +3086,14 @@
   "importAssumptions": {
     "title": "Assumptions for the analysis",
     "modelMissing": "No detection model installed",
-    "modelMissingHint": "Vehicles are only estimated from the area, so there is no hail EAL. You can still import and re-analyse after the setup – or set it up now (this cancels the import).",
+    "modelMissingHint": "Vehicles are only estimated from the area, so there is no hail EAL. You can still import and re-analyze after the setup – or set it up now (this cancels the import).",
     "modelReady": "Vehicle detection ready – vehicles are counted on the aerial image.",
     "template": "Parameter template",
     "currentValues": "Values of the open portfolio",
     "invalid": "Enter a value between {{min}} and {{max}}.",
     "more": "All other parameters (hail EAL, PML, thresholds) are on the Parameters page and can be changed at any time.",
-    "keepsParameters": "The locations go into an existing portfolio and are scored with its parameters."
+    "keepsParameters": "The locations go into an existing portfolio and are scored with its parameters.",
+    "zonePrefix": "Zone"
   },
   "siteQuestions": {
     "title": "Site questions",
@@ -2941,17 +3158,18 @@
     "ask": "Check with {{engine}}",
     "staysLocal": "The aerial image stays on this computer ({{model}}).",
     "leavesComputer": "The aerial image is sent to {{engine}} ({{model}}).",
-    "noProbabilities": "The AI model answers in words, without probabilities.",
-    "probabilitiesHidden": "Probabilities are shown once measured thresholds exist for this engine (Settings → AI → Site questions).",
-    "notSetUp": "No engine is set up for the site questions yet. Settings → AI → Site questions.",
+    "askLlm": "Check with AI",
+    "leavesComputerLlm": "The aerial image is sent to your AI provider ({{model}}).",
+    "noProbabilities": "The AI answers in words, without probabilities.",
+    "probabilitiesHidden": "Probabilities are shown once measured thresholds exist for this model (Settings → AI → Site questions).",
     "imageUnusable": "The aerial image does not allow a judgement (clouds, snow, shadow or blur); every answer is \"unclear\".",
     "tooLarge": "The model does not fit in memory: it needs {{need}} GiB, {{free}} GiB are free. Please choose a smaller model, such as Liquid AI d1 2B.",
     "disclaimer": "Observations about the lot. They change neither the vehicle count, the boundary nor the hail EAL; the model counts every vehicle on the lot as exposed.",
     "run": {
       "button": "Check site questions for all",
-      "hint": "Asks {{engine}} about every analysed location without an answer from this engine, highest hail EAL first. The aerial images are sent for this.",
-      "hintLocal": "Asks the local model about every analysed location without an answer, highest hail EAL first. The aerial images stay on this computer.",
-      "nothing": "Every analysed location already has answers from this engine",
+      "hint": "Highest hail EAL first; the aerial images are sent to {{engine}}.",
+      "hintLocal": "Highest hail EAL first; the aerial images stay on this computer.",
+      "nothing": "Every analyzed location already has answers from the selected source",
       "progress": "Site questions: {{done}} of {{total}} locations",
       "stop": "Stop",
       "failed": "The site questions could not be answered",
@@ -2966,6 +3184,7 @@
       "answersLocal": "{{engine}} answers now ({{model}}). The aerial image stays on this computer.",
       "answersRemote": "{{engine}} answers now ({{model}}). The aerial image is sent there.",
       "noEngine": "No model set up: the site questions are answered by hand only.",
+      "aiNotSetUp": "The AI assistant is not set up yet: the site questions are answered by hand only. Set it up in the card above.",
       "model": "Model",
       "openaiHint": "Uses the OpenAI key from the AI settings. Processing in Europe can be set in the OpenAI project.",
       "googleHint": "Gemini Decision 1 through the Gemini API. On the free tier Google uses the input to improve its products.",
@@ -2984,9 +3203,9 @@
       "ollamaModelHint": "Name of an installed decision model, e.g. d1:2b.",
       "otherInstalled": "Also installed: {{models}}",
       "modelNote": {
-        "small": "Small and fast, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}.",
-        "balanced": "Medium, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}.",
-        "large": "Large, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. Licence: {{licence}}."
+        "small": "Small and fast, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}.",
+        "balanced": "Medium, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}.",
+        "large": "Large, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}."
       },
       "chosen": "chosen",
       "use": "Use",
@@ -2995,12 +3214,12 @@
       "llmHint": "The AI model from the settings above answers the questions in words, without probabilities. It needs a model with image input.",
       "openSourceHint": "Open source: with Ollama, open decision models (Liquid d1, Cloudflare Clef) can be downloaded that answer locally with probabilities. To use one, choose \"Open-source model in Ollama\" above.",
       "test": "Test connection",
-      "testOk": "Connected ({{model}}): test question answered {{p}} % \"yes\".",
+      "testOk": "Connected ({{model}}): test question answered {{p}}% \"yes\".",
       "testOkNoProbability": "Set up ({{model}}). The AI model answers without probabilities.",
       "testFailed": "Test failed: {{error}}",
       "calibrationTitle": "Comparison with your answers",
-      "calibrationHint": "Compares each engine's probabilities with the underwriter's and the dealer's answers in the open portfolio. From 20 locations with at least 5 yes and 5 no answers, thresholds are suggested at which \"yes\" and \"no\" are right at least 90 % of the time. Adopted thresholds are used for display; only then are probabilities shown.",
-      "calibrationEmpty": "No locations yet where an engine with probabilities and a person answered the same question.",
+      "calibrationHint": "Compares each model's probabilities with the underwriter's and the dealer's answers in the open portfolio. From 20 locations with at least 5 yes and 5 no answers, thresholds are suggested at which “yes” and “no” are right at least 90% of the time. Adopted thresholds are used for display; only then are probabilities shown.",
+      "calibrationEmpty": "No locations yet where a model with probabilities and a person answered the same question.",
       "question": "Question",
       "labels": "Comparisons",
       "brier": "Brier score",

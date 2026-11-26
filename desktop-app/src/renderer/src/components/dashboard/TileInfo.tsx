@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@renderer/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -39,14 +40,18 @@ export function TileInfo({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        {/* No tooltip: the popover itself is the explanation. The negative
+            margin keeps a title row as high as its text. */}
+        <Button
           type="button"
-          className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          variant="ghost"
+          size="icon-xs"
+          className="-my-1.5 rounded-full text-muted-foreground"
           aria-label={name}
           onClick={(event) => event.stopPropagation()}
         >
-          <Info className="size-3.5" />
-        </button>
+          <Info />
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align={align}

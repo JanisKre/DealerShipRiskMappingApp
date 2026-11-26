@@ -7,7 +7,16 @@ import {
   type CadastreViewBounds,
 } from "@shared/cadastre-sources";
 import { tileBboxEpsg3857 } from "@shared/imagery-sources";
+import { useCallback, useEffect, useRef } from "react";
 import { TileLayer } from "./leaflet-react";
+
+/**
+ * What the parcel overlay is doing, for the line under its toggle: the
+ * overlay draws nothing below its zoom or outside every state service, and
+ * a slow or failing service otherwise looks like a broken layer.
+ */
+export type ParcelsStatus =
+  "zoomIn" | "noService" | "loading" | "shown" | "failed";
 
 /** Fills the `{bbox-epsg-3857}` placeholder of the WMS templates per tile. */
 const BBOX_TEMPLATE_OPTION = {
@@ -34,13 +43,48 @@ const RECOLOR_FILTER_ID = "cadastre-recolor";
  */
 export function CadastreLayer({
   bounds,
+  zoom,
   overImagery,
+  onStatus,
 }: Readonly<{
   bounds: CadastreViewBounds | null;
+  /** Current map zoom; below the services' minimum nothing is drawn. */
+  zoom: number;
   overImagery: boolean;
+  onStatus?: (status: ParcelsStatus) => void;
 }>): React.JSX.Element | null {
+  const services = bounds ? cadastreServicesInView(bounds) : [];
+  // Per service: still loading, and whether any tile came or all failed.
+  const loading = useRef(new Set<string>());
+  const tiles = useRef({ ok: 0, failed: 0 });
+  // Read by the tile events, which fire long after this render.
+  const latest = useRef({ onStatus, hasBounds: false, count: 0, zoom });
+  latest.current = {
+    onStatus,
+    hasBounds: bounds != null,
+    count: services.length,
+    zoom,
+  };
+  const report = useCallback((): void => {
+    const { onStatus: emit, hasBounds, count, zoom: at } = latest.current;
+    if (!emit || !hasBounds) return;
+    if (count === 0) emit("noService");
+    else if (at < CADASTRE_MIN_ZOOM) emit("zoomIn");
+    else if (loading.current.size > 0) emit("loading");
+    else if (tiles.current.ok === 0 && tiles.current.failed > 0) emit("failed");
+    else emit("shown");
+  }, []);
+  const serviceKey = services.map((s) => s.state).join(",");
+  const hasBounds = bounds != null;
+  useEffect(() => {
+    // A service that left the view stops loading with it.
+    const mounted = new Set(serviceKey.split(","));
+    for (const state of loading.current)
+      if (!mounted.has(state)) loading.current.delete(state);
+    report();
+  }, [serviceKey, zoom, hasBounds, report]);
+  useEffect(() => () => onStatus?.("shown"), [onStatus]);
   if (!bounds) return null;
-  const services = cadastreServicesInView(bounds);
   return (
     <>
       <svg
@@ -67,6 +111,23 @@ export function CadastreLayer({
             maxZoom={CADASTRE_MAX_ZOOM}
             zIndex={2}
             className={overImagery ? undefined : "cadastre-recolor"}
+            eventHandlers={{
+              loading: () => {
+                loading.current.add(service.state);
+                tiles.current = { ok: 0, failed: 0 };
+                report();
+              },
+              tileload: () => {
+                tiles.current.ok += 1;
+              },
+              tileerror: () => {
+                tiles.current.failed += 1;
+              },
+              load: () => {
+                loading.current.delete(service.state);
+                report();
+              },
+            }}
             {...BBOX_TEMPLATE_OPTION}
           />
         );

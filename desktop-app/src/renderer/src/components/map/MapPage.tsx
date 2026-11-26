@@ -13,10 +13,14 @@ import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
 import L from "leaflet";
 import "@geoman-io/leaflet-geoman-free";
-import { ArrowRight, Loader2, MapPinned } from "lucide-react";
+import { ArrowRight, MapPinned } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { computeAccumulationClusters } from "@shared/risk-math";
-import { EmptyState } from "@renderer/components/common/EmptyState";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { useModelAvailable } from "@renderer/lib/useModelAvailable";
 import { useAppStore } from "@renderer/store/appStore";
@@ -26,7 +30,7 @@ import { useMapStore } from "@renderer/store/mapStore";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { AccumulationClusterLayer } from "./AccumulationClusterLayer";
 import { BoundaryLayer } from "./BoundaryLayer";
-import { CadastreLayer } from "./CadastreLayer";
+import { CadastreLayer, type ParcelsStatus } from "./CadastreLayer";
 import { ClusteredMarkers } from "./ClusteredMarkers";
 import { DetectionOverlay, type DetectionPreview } from "./DetectionOverlay";
 import { HailstormScenarioLayer } from "./HailstormScenarioLayer";
@@ -40,7 +44,8 @@ import { DeleteSelectedDialog } from "./DeleteSelectedDialog";
 import { MapLegend } from "./MapLegend";
 import { legendPresence, type ViewBounds } from "@renderer/lib/legendPresence";
 import { NearbyInsuredLayer } from "./NearbyInsuredLayer";
-import { ViewPersistence } from "./ViewPersistence";
+import { DEFAULT_VIEW, ViewPersistence } from "./ViewPersistence";
+import type { PanObstacles } from "./popupPan";
 import {
   boundaryReviewQueue,
   geometryBounds,
@@ -88,10 +93,14 @@ import { keptAtIndex, sweepIndex } from "@shared/vehicle-timeline";
 L.PM?.setOptIn(true);
 
 /**
- * Narrower than this, the hail card (left, at least 18 rem from 4 rem) and
- * the layer panel (15 rem, right) overlap.
+ * Narrower than this, the left card column (22 rem: hail cards, legend) and
+ * the layer panel (18 rem, right) do not fit side by side: every card then
+ * stacks in one column instead of covering another's buttons.
  */
-const NARROW_MAP_PX = 640;
+const NARROW_MAP_PX = 680;
+
+/** Below the zoom control, when no notice is shown. */
+const CARDS_MIN_TOP_PX = 88;
 
 export function MapPage(): React.JSX.Element {
   const { t } = useTranslation();
@@ -118,10 +127,31 @@ export function MapPage(): React.JSX.Element {
     return () => observer.disconnect();
   }, [mapArea]);
   const [layersOpen, setLayersOpen] = useState(false);
+  // Where the card bar may start (below the notices) and end (above the
+  // map's attribution, which is a licence condition and must stay legible).
+  const [cardsTop, setCardsTop] = useState(CARDS_MIN_TOP_PX);
+  const [cardsBottom, setCardsBottom] = useState(24);
+  const [parcelsStatus, setParcelsStatus] = useState<ParcelsStatus>("shown");
   // What covers the map when a lot is framed: the notice stack at the top
   // and, when open, the layer panel at the right.
   const noticesRef = useRef<HTMLDivElement>(null);
   const layerPanelRef = useRef<HTMLDivElement>(null);
+  const cardColumnRef = useRef<HTMLDivElement>(null);
+  // What a marker popup must not open under: the notices at the top and the
+  // cards at the bottom, each by its own rectangle (screen coordinates).
+  const popupObstacles = useCallback((): PanObstacles => {
+    const rects = (el: HTMLElement | null): DOMRect[] =>
+      Array.from(el?.children ?? [])
+        .map((child) => child.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+    return {
+      top: rects(noticesRef.current),
+      bottom: [
+        ...rects(cardColumnRef.current),
+        ...rects(layerPanelRef.current),
+      ],
+    };
+  }, []);
   const mapOverlays = useCallback((): { top: number; right: number } => {
     const area = mapArea?.getBoundingClientRect();
     const notices = noticesRef.current?.getBoundingClientRect();
@@ -131,6 +161,28 @@ export function MapPage(): React.JSX.Element {
       right: area && panel && layersOpen ? area.right - panel.left : 0,
     };
   }, [mapArea, layersOpen]);
+  useEffect(() => {
+    const notices = noticesRef.current;
+    const attribution = mapArea?.querySelector<HTMLElement>(
+      ".leaflet-control-attribution",
+    );
+    if (!mapArea || !notices) return undefined;
+    const measure = (): void => {
+      const area = mapArea.getBoundingClientRect();
+      const stack = notices.getBoundingClientRect();
+      const used = notices.childElementCount > 0 ? stack.bottom - area.top : 0;
+      setCardsTop(Math.max(CARDS_MIN_TOP_PX, Math.round(used + 8)));
+      setCardsBottom(
+        Math.max(24, Math.round((attribution?.offsetHeight ?? 16) + 8)),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(notices);
+    observer.observe(mapArea);
+    if (attribution) observer.observe(attribution);
+    return () => observer.disconnect();
+  }, [mapArea]);
   const detectionUpdateIds = useAppStore((s) => s.detectionUpdateIds);
   const boundaryEditIds = useAppStore((s) => s.boundaryEditIds);
   const boundaryHistory = useAppStore((s) => s.boundaryHistory);
@@ -272,20 +324,47 @@ export function MapPage(): React.JSX.Element {
   // Same calculation as in AccumulationClusterLayer — just to detect
   // whether the layer is active but empty (e.g. only 1 location in the portfolio),
   // so that it doesn't look like a rendering bug.
-  const accumulationClusterCount = useMemo(
+  const accumulationClusters = useMemo(
     () =>
       computeAccumulationClusters(
         visibleDealerships,
         parameters.accumulationRadiusKm,
         parameters,
-      ).filter((c) => c.count > 1).length,
+      ).filter((c) => c.count > 1),
     [visibleDealerships, parameters],
   );
+  const accumulationClusterCount = accumulationClusters.length;
+  // Clusters exist but none reaches into the view (zoomed in elsewhere):
+  // say so, or the empty layer reads as broken.
+  const clustersInView = useMemo(() => {
+    if (!viewBounds) return accumulationClusterCount;
+    const radiusKm = parameters.accumulationRadiusKm;
+    return accumulationClusters.filter((c) => {
+      const dLat = radiusKm / 111;
+      const dLon =
+        radiusKm /
+        (111 * Math.max(0.1, Math.cos((c.centerLat * Math.PI) / 180)));
+      return (
+        c.centerLat + dLat >= viewBounds.south &&
+        c.centerLat - dLat <= viewBounds.north &&
+        c.centerLon + dLon >= viewBounds.west &&
+        c.centerLon - dLon <= viewBounds.east
+      );
+    }).length;
+  }, [
+    accumulationClusters,
+    accumulationClusterCount,
+    viewBounds,
+    parameters.accumulationRadiusKm,
+  ]);
 
+  // Without locations the map opens on Germany (an empty portfolio still
+  // shows the map, not a second empty card).
   const center: [number, number] =
     withCoords.length > 0
       ? [withCoords[0].lat, withCoords[0].lon]
-      : [51.0, 10.0];
+      : DEFAULT_VIEW.center;
+  const initialZoom = withCoords.length > 0 ? 10 : DEFAULT_VIEW.zoom;
 
   // Selected subject for the neighborhood/accumulation view.
   const selectedDealership = useMemo(
@@ -487,9 +566,10 @@ export function MapPage(): React.JSX.Element {
       !editing &&
       !clustersInfoDismissed &&
       visibleDealerships.length > 0 &&
-      accumulationClusterCount === 0 && (
+      (accumulationClusterCount === 0 || clustersInView === 0) && (
         <NoClustersHint
           radiusKm={parameters.accumulationRadiusKm}
+          outOfView={accumulationClusterCount}
           onDismiss={() => setClustersInfoDismissed(true)}
         />
       ),
@@ -510,40 +590,36 @@ export function MapPage(): React.JSX.Element {
     />
   );
 
-  if (withCoords.length === 0) {
-    // Only while the batch runs; a stopped one has the resume notice.
-    const pendingCount = analyzing ? pendingAnalysis.length : 0;
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
-        {/* Progress and "Stop" before the first row reaches the map too. */}
-        <AnalysisProgressNotice />
-        {errorNotice}
-        {resumeNotice}
-        {/* Imported rows still being located are no "empty" portfolio. */}
-        {pendingCount > 0 ? (
-          <EmptyState
-            icon={Loader2}
-            title={t("map.page.locatingTitle", { count: pendingCount })}
-            description={t("map.page.locatingDescription")}
-            className="bg-card/50 [&_svg]:animate-spin"
-          />
-        ) : (
-          <EmptyState
-            icon={MapPinned}
-            title={t("map.page.emptyTitle")}
-            description={t("map.page.emptyDescription")}
-            className="bg-card/50"
-          />
-        )}
-      </div>
+  // No location on the map yet: the map stays (on Germany) with one small
+  // hint; the Locations panel holds the real empty state and its actions.
+  // Imported rows still being located are no "empty" portfolio. Only while
+  // the batch runs; a stopped one has the resume notice.
+  const pendingCount = analyzing ? pendingAnalysis.length : 0;
+  const emptyHint =
+    withCoords.length > 0 ? null : pendingCount > 0 ? (
+      <Alert floating variant="info" busy className="max-w-[28rem]">
+        <AlertTitle>
+          {t("map.page.locatingTitle", { count: pendingCount })}
+        </AlertTitle>
+        <AlertDescription>{t("map.page.locatingDescription")}</AlertDescription>
+      </Alert>
+    ) : (
+      <Alert
+        floating
+        variant="neutral"
+        icon={MapPinned}
+        className="max-w-[28rem]"
+      >
+        <AlertTitle>{t("map.page.emptyTitle")}</AlertTitle>
+        <AlertDescription>{t("map.page.emptyDescription")}</AlertDescription>
+      </Alert>
     );
-  }
 
   return (
     <div ref={setMapArea} className="relative h-full w-full">
       <MapContainer
         center={center}
-        zoom={10}
+        zoom={initialZoom}
         // Explicit limits: Leaflet otherwise derives them from the layers
         // present and jumps the zoom when the basemap is swapped while only
         // an overlay with a narrower range (parcels, from z17) is left.
@@ -574,7 +650,9 @@ export function MapPage(): React.JSX.Element {
         {layers.parcels && (
           <CadastreLayer
             bounds={viewBounds}
+            zoom={mapView?.zoom ?? 0}
             overImagery={basemap === "satellite"}
+            onStatus={setParcelsStatus}
           />
         )}
         {layers.hailZones && <HailZoneLayer />}
@@ -630,6 +708,7 @@ export function MapPage(): React.JSX.Element {
 
         {/* Risk-colored markers with clustering (replaces the old <Marker>) */}
         <ClusteredMarkers
+          panObstacles={popupObstacles}
           dealerships={visibleDealerships}
           selectedId={selectedId}
           analyzingIds={analyzingIds}
@@ -654,113 +733,142 @@ export function MapPage(): React.JSX.Element {
         />
       </MapContainer>
 
-      {/* Status banner top center: analysis progress + data quality hints,
-          stacked; at most about half the map high, scrolling beyond that.
-          While the layer panel is open they keep left of it: it opens
-          upwards over the same area and hid the editing notice's "Done". */}
-      <div
-        ref={noticesRef}
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-3 z-[1000] flex max-h-[55%] flex-col items-center gap-2 overflow-y-auto px-14 pb-2 [&>*]:pointer-events-auto [&>*]:shrink-0",
-          layersOpen && "pr-[17rem]",
-        )}
-      >
-        {detectionEditing &&
-          detectionReview.draft &&
-          detectionReview.reviewed && (
-            <DetectionReviewNotice
-              dealership={detectionReview.reviewed}
-              draft={detectionReview.draft}
-            />
-          )}
-        {/* The tools first: the save prompt that the first edit brings
-            would otherwise push them down under the pointer. */}
-        <BoundaryEditingNotice
-          site={selectedDealership ?? null}
-          onFrame={(geometry) => {
-            const bounds = geometryBounds(geometry);
-            if (bounds) setFitRequest({ bounds });
-          }}
-        />
-        <BoundaryEditNotices />
-        <AnalysisProgressNotice />
-
-        {errorNotice}
-        {resumeNotice}
-
-        <PausedReviewNotice />
-
-        {passiveHints[hintPosition]}
-        {passiveHints.length > 1 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="h-6 text-xs shadow-sm"
-            onClick={() => setHintIndex((i) => i + 1)}
-          >
-            {t("map.page.nextHint", {
-              current: hintPosition + 1,
-              total: passiveHints.length,
-            })}
-            <ArrowRight className="size-3" />
-          </Button>
-        )}
-      </div>
-
-      {/* Hail simulation: the playing storm and its impact, right of the
-          zoom control and clear of the layer panel on the right. */}
-      {/* On a narrow map it steps back while the layer panel is open. */}
+      {/* Everything floating over the map. Wide: the notices at the top
+          centre; below them the card bar — hail cards and legend on the
+          left, the layer panel on the right — opening upwards and ending
+          above the attribution. Narrow (assistant open): one column, so no
+          card covers another's buttons; the scroll area itself ends above
+          the attribution, so no card ever covers it, scrolled or not. Same
+          tree in both, so a resize keeps every card's state. */}
       <div
         className={cn(
-          "pointer-events-none absolute bottom-24 left-16 top-3 z-[1001] flex w-[min(30rem,calc(100%-21rem))] min-w-72 flex-col items-stretch gap-2 [&>*]:pointer-events-auto",
-          narrowMap && layersOpen && "hidden",
+          "pointer-events-none absolute z-[1000]",
+          narrowMap
+            ? "inset-x-0 top-0 flex flex-col gap-2 overflow-y-auto pl-14 pr-3 pt-3"
+            : "inset-0",
         )}
+        style={narrowMap ? { bottom: cardsBottom } : undefined}
       >
-        <HailEventCard />
-      </div>
-
-      {/* Legend (left) and layer control (right) share one bottom bar: as
-          separate absolutely positioned boxes they overlapped on narrow
-          maps. Each shrinks to half the width at most and opens upwards,
-          stopping below the zoom control. */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-6 top-24 z-[1000] flex items-end justify-between gap-2">
-        <div className="flex max-h-full min-h-0 w-64 min-w-0 shrink flex-col justify-end">
-          <MapLegend
-            present={presence}
-            showClusterNote={layers.accumulationClusters}
-            buildings={layers.buildings ? buildings : undefined}
-            roofMask={selectedDealership?.detection?.roofMask}
-            imagery={imagery.shownImagery}
-            showImagery={basemap === "satellite"}
-          />
-        </div>
         <div
-          ref={layerPanelRef}
-          className="flex max-h-full min-h-0 w-60 min-w-0 shrink flex-col justify-end"
+          ref={noticesRef}
+          className={cn(
+            "flex flex-col gap-2 [&>*]:pointer-events-auto [&>*]:shrink-0",
+            narrowMap
+              ? "shrink-0"
+              : "absolute inset-x-0 top-3 max-h-[55%] items-center overflow-y-auto px-14 pb-2",
+          )}
         >
-          <LayerPanel
-            capturing={capturing}
-            onExport={exportMap}
-            selectedId={selectedId}
-            detectionEditing={detectionEditing}
-            onStartDetectionEditing={detectionReview.start}
-            onSaveDetectionEdits={() => void detectionReview.save()}
-            onCancelDetectionEdits={detectionReview.cancel}
-            imageryTimeline={imagery.timeline}
-            imageryTimelineLoading={imagery.timelineLoading}
-            imageryTimelineStale={imagery.timelineStale}
-            pinnedImage={imagery.pinnedImage}
-            shownImagery={imagery.shownImagery}
-            selectedOffImage={imagery.selectedOffImage}
-            imageryTimelineAvailable={imagery.timelineAvailable}
-            countedImagery={imagery.countedCandidate}
-            autoImagery={imagery.autoImagery}
-            recountImage={imagery.recountImage}
-            previewImage={imagery.previewImage}
-            narrowMap={narrowMap}
-            onOpenChange={setLayersOpen}
+          {detectionEditing &&
+            detectionReview.draft &&
+            detectionReview.reviewed && (
+              <DetectionReviewNotice
+                dealership={detectionReview.reviewed}
+                draft={detectionReview.draft}
+                onSave={() => void detectionReview.save()}
+                onDiscard={detectionReview.cancel}
+              />
+            )}
+          {/* The tools first: the save prompt that the first edit brings
+              would otherwise push them down under the pointer. */}
+          <BoundaryEditingNotice
+            site={selectedDealership ?? null}
+            onFrame={(geometry) => {
+              const bounds = geometryBounds(geometry);
+              if (bounds) setFitRequest({ bounds });
+            }}
           />
+          <BoundaryEditNotices />
+          <AnalysisProgressNotice />
+
+          {errorNotice}
+          {resumeNotice}
+
+          <PausedReviewNotice />
+
+          {emptyHint}
+
+          {passiveHints[hintPosition]}
+          {passiveHints.length > 1 && (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="self-center shadow-sm"
+              onClick={() => setHintIndex((i) => i + 1)}
+            >
+              {t("map.page.nextHint", {
+                current: hintPosition + 1,
+                total: passiveHints.length,
+              })}
+              <ArrowRight />
+            </Button>
+          )}
+        </div>
+
+        <div
+          className={cn(
+            "flex gap-2",
+            narrowMap
+              ? "mt-auto shrink-0 flex-col"
+              : "absolute inset-x-3 items-end justify-between",
+          )}
+          style={narrowMap ? undefined : { top: cardsTop, bottom: cardsBottom }}
+        >
+          {/* Narrow: every card spans the column, folded or open, so the
+              legend and the layer panel line up. */}
+          <div
+            ref={cardColumnRef}
+            className={cn(
+              "flex flex-col gap-2",
+              narrowMap
+                ? "items-stretch"
+                : "max-h-full min-h-0 w-[22rem] min-w-0 shrink items-start justify-end",
+            )}
+          >
+            {/* The played storm and the drawn corridor, above the key. */}
+            <HailEventCard />
+            <MapLegend
+              present={presence}
+              showClusterNote={layers.accumulationClusters}
+              buildings={layers.buildings ? buildings : undefined}
+              roofMask={selectedDealership?.detection?.roofMask}
+              imagery={imagery.shownImagery}
+              showImagery={basemap === "satellite"}
+              narrow={narrowMap}
+            />
+          </div>
+          <div
+            ref={layerPanelRef}
+            className={cn(
+              "flex flex-col",
+              narrowMap
+                ? "items-stretch"
+                : "max-h-full min-h-0 w-72 min-w-0 shrink items-end justify-end",
+            )}
+          >
+            <LayerPanel
+              capturing={capturing}
+              onExport={exportMap}
+              selectedId={selectedId}
+              detectionEditing={detectionEditing}
+              onStartDetectionEditing={detectionReview.start}
+              onCancelDetectionEdits={detectionReview.cancel}
+              imageryTimeline={imagery.timeline}
+              imageryTimelineLoading={imagery.timelineLoading}
+              imageryTimelineStale={imagery.timelineStale}
+              pinnedImage={imagery.pinnedImage}
+              shownImagery={imagery.shownImagery}
+              selectedOffImage={imagery.selectedOffImage}
+              imageryTimelineAvailable={imagery.timelineAvailable}
+              countedImagery={imagery.countedCandidate}
+              autoImagery={imagery.autoImagery}
+              recountImage={imagery.recountImage}
+              previewImage={imagery.previewImage}
+              parcelsStatus={layers.parcels ? parcelsStatus : undefined}
+              onOpenChange={setLayersOpen}
+              narrow={narrowMap}
+            />
+          </div>
         </div>
       </div>
 

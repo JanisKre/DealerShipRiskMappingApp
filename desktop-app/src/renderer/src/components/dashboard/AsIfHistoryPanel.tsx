@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Loader2, MapPin } from "lucide-react";
+import { CloudHail, Loader2, MapPin } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -19,7 +19,10 @@ import type {
   CandidateDays,
 } from "@shared/as-if-history";
 import { classDamageFromParameters } from "@shared/hail-events";
+import { Alert, AlertTitle } from "@renderer/components/ui/alert";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Badge } from "@renderer/components/ui/badge";
+import { Skeleton } from "@renderer/components/ui/skeleton";
 import { Button } from "@renderer/components/ui/button";
 import {
   Card,
@@ -28,9 +31,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@renderer/components/ui/card";
-import { ChartContainer } from "@renderer/components/ui/chart";
+import {
+  CHART_CURSOR,
+  CHART_FONT_SIZE,
+  CHART_GRID_OPACITY,
+  ChartContainer,
+  ChartTooltipBox,
+} from "@renderer/components/ui/chart";
+import { DatePicker } from "@renderer/components/ui/date-picker";
 import { HintButton } from "@renderer/components/ui/hint-button";
-import { Input } from "@renderer/components/ui/input";
 import { Label } from "@renderer/components/ui/label";
 import {
   Table,
@@ -157,7 +166,9 @@ export function AsIfHistoryPanel({
         const summary = await window.api.hailEventsLoadHistoric(day);
         loaded += 1;
         if (summary.cells === 0)
-          notify.info(t("hailReplay.historicNone", { day }));
+          notify.info(
+            t("hailReplay.historicNone", { day: dayLabel(day, uiLocale()) }),
+          );
         setCandidates((current) =>
           current
             ? {
@@ -231,21 +242,36 @@ export function AsIfHistoryPanel({
           />
         </CardTitle>
         <CardDescription>
-          {failed
-            ? t("dashboard.asIf.failed")
-            : !history
-              ? t("dashboard.asIf.computing")
-              : history.totals.days === 0
-                ? t("dashboard.asIf.empty")
-                : t("dashboard.asIf.description", {
-                    count: history.totals.days,
-                    years: history.years.length,
-                    hitDays: history.totals.hitDays,
-                    sites: history.totals.sites,
-                  })}
+          {!history
+            ? failed
+              ? null
+              : t("dashboard.asIf.computing")
+            : history.totals.days === 0
+              ? null
+              : `${t("dashboard.asIf.description", {
+                  count: history.totals.days,
+                  years: history.years.length,
+                  hitDays: history.totals.hitDays,
+                })} ${t("dashboard.asIf.appliedTo", {
+                  count: history.totals.sites,
+                })}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {failed && (
+          <Alert variant="destructive">
+            <AlertTitle>{t("dashboard.asIf.failed")}</AlertTitle>
+          </Alert>
+        )}
+        {!history && !failed && <Skeleton className="h-52 w-full" />}
+        {history && history.totals.days === 0 && (
+          <EmptyState
+            compact
+            icon={CloudHail}
+            title={t("dashboard.asIf.empty")}
+            description={t("dashboard.asIf.emptyHint")}
+          />
+        )}
         {history && history.totals.days > 0 && (
           <>
             <dl className="grid gap-3 text-sm @3xl:grid-cols-3">
@@ -288,7 +314,10 @@ export function AsIfHistoryPanel({
                 data={bars}
                 margin={{ top: 20, right: 16, left: 16 }}
               >
-                <CartesianGrid vertical={false} strokeOpacity={0.15} />
+                <CartesianGrid
+                  vertical={false}
+                  strokeOpacity={CHART_GRID_OPACITY}
+                />
                 <XAxis
                   dataKey="label"
                   tickLine={false}
@@ -300,7 +329,7 @@ export function AsIfHistoryPanel({
                       y={y}
                       dy={12}
                       textAnchor="middle"
-                      fontSize={11}
+                      fontSize={CHART_FONT_SIZE}
                       className={
                         checkedYears.has(String(payload.value))
                           ? "fill-foreground"
@@ -313,14 +342,13 @@ export function AsIfHistoryPanel({
                 />
                 <YAxis hide />
                 <Tooltip
-                  cursor={{ fillOpacity: 0.08 }}
+                  cursor={CHART_CURSOR}
                   content={({ active, payload }) => {
                     const row = payload?.[0]?.payload as
                       AsIfYearBar | undefined;
                     if (!active || !row) return null;
                     return (
-                      <div className="rounded-lg border bg-background px-3 py-2 text-xs shadow-md">
-                        <div className="mb-1 font-medium">{row.year}</div>
+                      <ChartTooltipBox title={row.year}>
                         {row.checked ? (
                           <>
                             <div>
@@ -346,7 +374,7 @@ export function AsIfHistoryPanel({
                             {t("dashboard.asIf.yearUnchecked")}
                           </div>
                         )}
-                      </div>
+                      </ChartTooltipBox>
                     );
                   }}
                 />
@@ -360,7 +388,7 @@ export function AsIfHistoryPanel({
                     dataKey="lossEur"
                     position="top"
                     className="fill-foreground"
-                    fontSize={11}
+                    fontSize={CHART_FONT_SIZE}
                     formatter={(value) =>
                       typeof value === "number" && value > 0
                         ? eurCompact(value)
@@ -374,99 +402,109 @@ export function AsIfHistoryPanel({
               {t("dashboard.asIf.coverageNote")}
             </p>
 
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-full min-w-48 whitespace-normal">
-                    {t("dashboard.asIf.day")}
-                  </TableHead>
-                  <TableHead className="hidden @4xl:table-cell">
-                    {t("dashboard.asIf.source")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dashboard.locations")}
-                  </TableHead>
-                  <TableHead className="hidden @4xl:table-cell text-right">
-                    {t("dashboard.asIf.exposureReached")}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t("dashboard.asIf.loss")}
-                  </TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((day) => {
-                  const label = dayLabel(day.day, locale);
-                  const named = day.hits
-                    .map((hit) => byId.get(hit.id))
-                    .filter((d): d is AnalyzedDealership => d != null);
-                  return (
-                    <TableRow key={day.day}>
-                      <TableCell className="max-w-0">
-                        <span className="font-medium tabular-nums">
-                          {label}
-                        </span>
-                        {day.maxClass && (
-                          <span className="text-muted-foreground">
-                            {" · "}
-                            {t(`radarHail.class.${day.maxClass}`)}
+            {/* Framed like the location table: one look for data tables. */}
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-full min-w-48 whitespace-normal">
+                      {t("dashboard.asIf.day")}
+                    </TableHead>
+                    <TableHead className="hidden @4xl:table-cell">
+                      {t("dashboard.asIf.source")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dashboard.locations")}
+                    </TableHead>
+                    <TableHead className="hidden @4xl:table-cell text-right">
+                      {t("dashboard.asIf.exposureReached")}
+                    </TableHead>
+                    <TableHead className="text-right">
+                      {t("dashboard.asIf.loss")}
+                    </TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((day) => {
+                    const label = dayLabel(day.day, locale);
+                    const named = day.hits
+                      .map((hit) => byId.get(hit.id))
+                      .filter((d): d is AnalyzedDealership => d != null);
+                    return (
+                      <TableRow key={day.day}>
+                        <TableCell className="max-w-0">
+                          <span className="font-medium tabular-nums">
+                            {label}
                           </span>
-                        )}
-                        {named.length > 0 && (
-                          <span className="block text-xs text-muted-foreground">
-                            {named.slice(0, 3).map((d, i) => (
-                              <span key={d.id}>
-                                {i > 0 && ", "}
-                                <button
-                                  type="button"
-                                  className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                  onClick={() => onSelect(d)}
-                                >
-                                  {d.name}
-                                </button>
-                              </span>
-                            ))}
-                            {day.hitCount > 3 &&
-                              ` ${t("dashboard.accumulations.more", { count: day.hitCount - 3 })}`}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="hidden @4xl:table-cell">
-                        {day.sources
-                          .map((source) => t(`hailReplay.sources.${source}`))
-                          .join(", ")}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {num(day.hitCount)}
-                      </TableCell>
-                      <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                        {day.hitCount > 0 ? eur(day.exposureEur) : "–"}
-                      </TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">
-                        {day.hitCount > 0 ? eur(day.lossEur) : "–"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <HintButton
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("dashboard.asIf.showOnMap", {
-                            day: label,
-                          })}
-                          side="left"
-                          onClick={() => void showOnMap(day)}
-                        >
-                          <MapPin />
-                          <span className="hidden @7xl:inline">
-                            {t("dashboard.accumulations.showOnMap")}
-                          </span>
-                        </HintButton>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                          {day.maxClass && (
+                            <span className="text-muted-foreground">
+                              {" · "}
+                              {t(`radarHail.class.${day.maxClass}`)}
+                            </span>
+                          )}
+                          {named.length > 0 && (
+                            <span className="block text-xs text-muted-foreground">
+                              {named.slice(0, 3).map((d, i) => (
+                                <span key={d.id}>
+                                  {i > 0 && ", "}
+                                  <Button
+                                    variant="link"
+                                    className="h-auto p-0 text-xs font-normal whitespace-normal text-muted-foreground"
+                                    onClick={() => onSelect(d)}
+                                  >
+                                    {d.name}
+                                  </Button>
+                                </span>
+                              ))}
+                              {day.hitCount > 3 &&
+                                ` ${t("dashboard.accumulations.more", { count: day.hitCount - 3 })}`}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="hidden @4xl:table-cell">
+                          {day.sources
+                            .map((source) => t(`hailReplay.sources.${source}`))
+                            .join(", ")}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {num(day.hitCount)}
+                        </TableCell>
+                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                          {day.hitCount > 0 ? eur(day.exposureEur) : "–"}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {day.hitCount > 0 ? eur(day.lossEur) : "–"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <HintButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t("dashboard.asIf.showOnMap", {
+                              day: label,
+                            })}
+                            side="left"
+                            onClick={() => void showOnMap(day)}
+                          >
+                            <MapPin />
+                            <span className="hidden @7xl:inline">
+                              {t("dashboard.accumulations.showOnMap")}
+                            </span>
+                          </HintButton>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+            {days.some(
+              (day) => day.hitCount === 0 && day.sources.includes("radklim"),
+            ) && (
+              <p className="text-xs text-muted-foreground">
+                {t("dashboard.asIf.stationNote")}
+              </p>
+            )}
             {days.length > INITIAL_ROWS && (
               <div className="flex justify-center">
                 <Button
@@ -490,16 +528,15 @@ export function AsIfHistoryPanel({
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
               <Label htmlFor="as-if-day" className="text-xs">
-                {t("hailReplay.historicDay")}
+                {t("dashboard.asIf.dayInput")}
               </Label>
-              <Input
+              <DatePicker
                 id="as-if-day"
-                type="date"
-                className="h-8 w-40"
+                className="h-8 w-44"
                 min="2001-01-01"
                 max={latestLoadableDay()}
-                value={dayInput}
-                onChange={(event) => setDayInput(event.target.value)}
+                value={dayInput || undefined}
+                onChange={setDayInput}
               />
             </div>
             <Button
@@ -558,56 +595,58 @@ export function AsIfHistoryPanel({
               </p>
               {proposed.length > 0 && (
                 <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-full whitespace-normal">
-                          {t("dashboard.asIf.day")}
-                        </TableHead>
-                        <TableHead className="text-right">
-                          {t("dashboard.asIf.candidateSites")}
-                        </TableHead>
-                        <TableHead className="hidden @4xl:table-cell text-right">
-                          {t("dashboard.totalExposure")}
-                        </TableHead>
-                        <TableHead />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {proposed.map((c) => (
-                        <TableRow key={c.day}>
-                          <TableCell className="font-medium tabular-nums">
-                            {dayLabel(c.day, locale)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {num(c.sites)}
-                          </TableCell>
-                          <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                            {eur(c.exposureEur)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {c.loaded ? (
-                              <Badge variant="secondary">
-                                {t("dashboard.asIf.loaded")}
-                              </Badge>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={loading != null}
-                                aria-label={t("dashboard.asIf.loadDay", {
-                                  day: dayLabel(c.day, locale),
-                                })}
-                                onClick={() => void loadDays([c.day])}
-                              >
-                                {t("hailReplay.historicLoad")}
-                              </Button>
-                            )}
-                          </TableCell>
+                  <div className="rounded-lg border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-full whitespace-normal">
+                            {t("dashboard.asIf.day")}
+                          </TableHead>
+                          <TableHead className="text-right">
+                            {t("dashboard.asIf.candidateSites")}
+                          </TableHead>
+                          <TableHead className="hidden @4xl:table-cell text-right">
+                            {t("dashboard.totalExposure")}
+                          </TableHead>
+                          <TableHead />
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {proposed.map((c) => (
+                          <TableRow key={c.day}>
+                            <TableCell className="font-medium tabular-nums">
+                              {dayLabel(c.day, locale)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {num(c.sites)}
+                            </TableCell>
+                            <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                              {eur(c.exposureEur)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {c.loaded ? (
+                                <Badge variant="secondary">
+                                  {t("dashboard.asIf.loaded")}
+                                </Badge>
+                              ) : (
+                                <Button
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={loading != null}
+                                  aria-label={t("dashboard.asIf.loadDay", {
+                                    day: dayLabel(c.day, locale),
+                                  })}
+                                  onClick={() => void loadDays([c.day])}
+                                >
+                                  {t("hailReplay.historicLoad")}
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                   {batch.length > 1 && (
                     <Button
                       size="sm"

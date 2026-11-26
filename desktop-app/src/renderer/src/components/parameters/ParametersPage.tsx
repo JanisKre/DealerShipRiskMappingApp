@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Loader2, RotateCcw } from "lucide-react";
-import { notify } from "@renderer/lib/notify";
+import { Loader2, RotateCcw } from "lucide-react";
+import { errorReason, notify } from "@renderer/lib/notify";
 import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { useAppStore } from "@renderer/store/appStore";
+import { Disclosure } from "@renderer/components/common/Disclosure";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { PageErrorBoundary } from "@renderer/components/common/PageErrorBoundary";
 import {
   Alert,
@@ -13,8 +15,6 @@ import {
 } from "@renderer/components/ui/alert";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import { Card } from "@renderer/components/ui/card";
-import { HintButton } from "@renderer/components/ui/hint-button";
 import { TileInfo } from "@renderer/components/dashboard/TileInfo";
 import {
   formatParameterValue,
@@ -36,10 +36,35 @@ import {
   type EditorBindings,
   HailEalNotice,
   HailEalTables,
+  ParameterTable,
+  ResetToDefault,
 } from "./HailEalTables";
-import { NativeDetails, ParameterEditor, ResetDialog } from "./ParameterEditor";
+import { ParameterEditor, ResetDialog } from "./ParameterEditor";
 import { ImpactBar } from "./ImpactBar";
 import { TemplateControls } from "./TemplateControls";
+
+/**
+ * How long a "not taken, the previous value is back" message stays once the
+ * field holds a valid value again (R-PAR-01). Typing in the field clears it
+ * at once.
+ */
+const REVERTED_MESSAGE_MS = 8000;
+
+/** Capacity per hail zone: one table like λ, not six identical rows. */
+const CAPACITY_KEYS = [1, 2, 3, 4, 5, 6].map(
+  (zone) => `capacityZone${zone}Eur` as ParameterKey,
+);
+/**
+ * Used only by the optional AI chat; no view shows a PML value. Kept, but
+ * under "Advanced" with one note in its intro instead of among the everyday
+ * fields.
+ */
+const PML_ONLY_KEYS: ParameterKey[] = [
+  "pmlDamageFraction10",
+  "pmlDamageFraction50",
+  "pmlDamageFraction100",
+  "pmlClusterRadiusKm",
+];
 
 export function ParametersPage(): React.JSX.Element {
   const { t } = useTranslation();
@@ -67,6 +92,11 @@ function ParametersContent(): React.JSX.Element {
     {},
   );
   const [confirmReset, setConfirmReset] = useState(false);
+  const clearTimers = useRef(new Map<ParameterKey, number>());
+  useEffect(() => {
+    const timers = clearTimers.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, []);
   useEffect(() => {
     setDraft(
       Object.fromEntries(
@@ -78,6 +108,11 @@ function ParametersContent(): React.JSX.Element {
     );
   }, [parameters, locale]);
   function setError(key: ParameterKey, message?: string): void {
+    const timer = clearTimers.current.get(key);
+    if (timer != null) {
+      window.clearTimeout(timer);
+      clearTimers.current.delete(key);
+    }
     setErrors((current) => {
       const next = { ...current };
       if (message) next[key] = message;
@@ -107,19 +142,34 @@ function ParametersContent(): React.JSX.Element {
   async function commitValue(
     field: ParameterField,
     raw: string,
+    source: "blur" | "enter" = "enter",
   ): Promise<void> {
     const error = parameterInputError(raw, displayRule(field), locale);
     if (error) {
-      // Keep what was typed and say, at this field, why it was not taken;
-      // Escape restores the stored value.
+      // Say, at this field, why it was not taken. Leaving the field puts
+      // the stored value back, so field and model never disagree; the
+      // message stays (with what was typed). Enter keeps the text to fix.
       setError(
         field.key,
         t(`parameters.validation.${error}`, {
           label: fieldLabel(field),
           rule: ruleText(field),
+          typed: raw.trim(),
           value: displayValue(field.key, parameters[field.key], locale),
         }),
       );
+      if (source === "blur") {
+        setDraft((current) => ({
+          ...current,
+          [field.key]: displayValue(field.key, parameters[field.key], locale),
+        }));
+        // The field holds a valid value again: the message goes after a
+        // moment instead of staying for good.
+        clearTimers.current.set(
+          field.key,
+          window.setTimeout(() => setError(field.key), REVERTED_MESSAGE_MS),
+        );
+      }
       return;
     }
     setError(field.key);
@@ -145,16 +195,27 @@ function ParametersContent(): React.JSX.Element {
         field.key,
         t("parameters.validation.rejected", {
           label: fieldLabel(field),
-          error: (err as Error).message,
+          error: errorReason(err),
         }),
       );
     }
   }
-  const changedFromDefaults = (
+  const differs = (key: ParameterKey): boolean =>
+    parameters[key] !== DEFAULT_RISK_PARAMETERS[key];
+  // As many as the page marks "changed": a hidden field that follows a
+  // shown one (the default vehicle value) is not counted twice.
+  const changedFields = GROUPS.flatMap((g) => g.fields).filter(
+    (field) => !hiddenField(field, parameters) && differs(field.key),
+  );
+  const anyChanged = (
     Object.keys(DEFAULT_RISK_PARAMETERS) as ParameterKey[]
-  ).filter((key) => parameters[key] !== DEFAULT_RISK_PARAMETERS[key]).length;
+  ).some(differs);
+  const changedFromDefaults = Math.max(
+    changedFields.length,
+    anyChanged ? 1 : 0,
+  );
   function requestReset(): void {
-    if (changedFromDefaults === 0) {
+    if (!anyChanged) {
       notify.info(t("parameters.resetNothing"));
       return;
     }
@@ -180,9 +241,12 @@ function ParametersContent(): React.JSX.Element {
     draft,
     disabled: parametersUpdating,
     label: fieldLabel,
-    onDraftChange: (key, value) =>
-      setDraft((current) => ({ ...current, [key]: value })),
-    onCommit: (field, raw) => void commitValue(field, raw),
+    onDraftChange: (key, value) => {
+      // The next edit answers the message; a new one comes on commit.
+      if (errors[key]) setError(key);
+      setDraft((current) => ({ ...current, [key]: value }));
+    },
+    onCommit: (field, raw, source) => void commitValue(field, raw, source),
     errors,
     onRevert: revertDraft,
     locale,
@@ -193,7 +257,7 @@ function ParametersContent(): React.JSX.Element {
           page has no Save button; only the recalculation state and reset. */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-semibold">{t("parameters.title")}</h2>
+          <h2 className="text-lg font-semibold">{t("parameters.title")}</h2>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             {t("parameters.description")}
           </p>
@@ -201,7 +265,7 @@ function ParametersContent(): React.JSX.Element {
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {parametersUpdating && (
             <Badge variant="secondary">
-              <Loader2 className="mr-1 size-3 animate-spin" />
+              <Loader2 className="animate-spin" />
               {t("parameters.recalculating")}
             </Badge>
           )}
@@ -211,7 +275,7 @@ function ParametersContent(): React.JSX.Element {
             onClick={requestReset}
             disabled={parametersUpdating}
           >
-            <RotateCcw className="mr-2 size-4" />
+            <RotateCcw />
             {t("parameters.reset")}
           </Button>
         </div>
@@ -225,149 +289,109 @@ function ParametersContent(): React.JSX.Element {
       </Alert>
       <div className="space-y-4">
         {GROUPS.map((group) => {
-          const recommendedFields = group.fields.filter(
-            (field) => field.recommended,
+          const visible = group.fields.filter(
+            (field) => !hiddenField(field, parameters),
           );
-          const advancedFields = group.fields.filter(
-            (field) => !field.recommended,
+          const recommendedCount = visible.filter((f) => f.recommended).length;
+          const changedCount = visible.filter((f) => differs(f.key)).length;
+          const rows = [
+            ...visible.filter((f) => f.recommended),
+            ...visible.filter((f) => !f.recommended),
+          ].filter(
+            (f) =>
+              !CAPACITY_KEYS.includes(f.key) && !PML_ONLY_KEYS.includes(f.key),
           );
-          const recommendedCount = recommendedFields.length;
+          const pmlRows = visible.filter((f) => PML_ONLY_KEYS.includes(f.key));
+          const hasCapacity = visible.some((f) =>
+            CAPACITY_KEYS.includes(f.key),
+          );
           return (
-            <Card key={group.id} className="overflow-hidden">
-              <NativeDetails initiallyOpen={group.defaultOpen}>
-                <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl p-5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                  <ChevronRight
-                    aria-hidden
-                    className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">
-                        {t(`parameters.groups.${group.id}.title`)}
-                      </span>
-                      {recommendedCount > 0 && group.id !== "risk" && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {recommendedCount} {t("parameters.recommended")}
-                        </Badge>
-                      )}
-                    </span>
-                    <span className="mt-1 block text-sm text-muted-foreground">
-                      {t(`parameters.groups.${group.id}.description`)}
-                    </span>
-                  </span>
-                </summary>
-                <div className="space-y-4 px-5 pb-5">
-                  {group.id === "risk" ? (
-                    <>
-                      <HailEalNotice parameters={parameters} />
-                      <HailEalTables bindings={bindings} />
-                    </>
-                  ) : (
-                    <div className="divide-y rounded-lg border">
-                      {[...recommendedFields, ...advancedFields]
-                        .filter((field) => !hiddenField(field, parameters))
-                        .map((field) => (
-                          <div
-                            key={field.key}
-                            className="grid gap-2 px-4 py-2.5 sm:grid-cols-[1fr_180px] sm:items-center"
-                          >
-                            <div className="min-w-0">
-                              {/* Tips sit behind an ⓘ popover: Electron
-                                  doesn't show native `title` tooltips. */}
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <label
-                                  htmlFor={`parameter-${field.key}`}
-                                  className="text-sm font-medium"
-                                >
-                                  {fieldLabel(field)}
-                                </label>
-                                {field.recommended && (
-                                  <Badge
-                                    variant="secondary"
-                                    className="text-[10px]"
-                                  >
-                                    {t("parameters.recommended")}
-                                  </Badge>
-                                )}
-                                {field.tip && (
-                                  <TileInfo
-                                    label={fieldLabel(field)}
-                                    text={t(
-                                      `parameters.parameterFields.${field.key}.tip`,
-                                    )}
-                                  />
-                                )}
-                                {parameters[field.key] !==
-                                  DEFAULT_RISK_PARAMETERS[field.key] && (
-                                  <>
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px]"
-                                    >
-                                      {t("parameters.changedBadge", {
-                                        value: `${displayValue(field.key, DEFAULT_RISK_PARAMETERS[field.key], locale)}${isPercent(field) ? " %" : ""}`,
-                                      })}
-                                    </Badge>
-                                    <HintButton
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="size-6"
-                                      disabled={parametersUpdating}
-                                      aria-label={t("parameters.resetField", {
-                                        label: fieldLabel(field),
-                                      })}
-                                      onClick={() =>
-                                        void commitValue(
-                                          field,
-                                          displayValue(
-                                            field.key,
-                                            DEFAULT_RISK_PARAMETERS[field.key],
-                                            locale,
-                                          ),
-                                        )
-                                      }
-                                    >
-                                      <RotateCcw className="size-3" />
-                                    </HintButton>
-                                  </>
-                                )}
-                              </div>
-                              <p className="text-xs text-muted-foreground">
-                                {fieldDescription(field)}
-                              </p>
-                            </div>
-                            <ParameterEditor
-                              field={field}
-                              label={fieldLabel(field)}
-                              unit={t(`parameters.units.${unitKey(field)}`)}
-                              value={
-                                draft[field.key] ??
-                                displayValue(
-                                  field.key,
-                                  parameters[field.key],
-                                  locale,
-                                )
-                              }
-                              locale={locale}
-                              onRevert={() => revertDraft(field)}
-                              onDraftChange={(value) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  [field.key]: value,
-                                }))
-                              }
-                              onCommit={(raw) => void commitValue(field, raw)}
-                              disabled={parametersUpdating}
-                              error={errors[field.key]}
-                            />
-                          </div>
-                        ))}
+            <FoldableCard
+              key={group.id}
+              title={t(`parameters.groups.${group.id}.title`)}
+              badge={
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {changedCount > 0 && (
+                    <Badge variant="outline">
+                      {t("parameters.changedCount", { count: changedCount })}
+                    </Badge>
+                  )}
+                  {recommendedCount > 0 && group.id !== "risk" && (
+                    <Badge variant="secondary">
+                      {t("parameters.recommendedCount", {
+                        count: recommendedCount,
+                      })}
+                    </Badge>
+                  )}
+                </span>
+              }
+              summary={t(`parameters.groups.${group.id}.description`)}
+              defaultOpen={group.defaultOpen}
+              contentClassName="space-y-4"
+            >
+              {group.id === "risk" ? (
+                <>
+                  <HailEalNotice parameters={parameters} />
+                  <HailEalTables bindings={bindings} />
+                </>
+              ) : (
+                <>
+                  {rows.length > 0 && (
+                    <div className="divide-y">
+                      {rows.map((field) => (
+                        <FieldRow
+                          key={field.key}
+                          field={field}
+                          bindings={bindings}
+                          description={fieldDescription(field)}
+                          unit={t(`parameters.units.${unitKey(field)}`)}
+                          onCommit={(raw, source) =>
+                            void commitValue(field, raw, source)
+                          }
+                        />
+                      ))}
                     </div>
                   )}
-                </div>
-              </NativeDetails>
-            </Card>
+                  {hasCapacity && (
+                    <ParameterTable
+                      bindings={bindings}
+                      title={t("parameters.capacity.title")}
+                      unit={t("parameters.units.eur")}
+                      hint={t("parameters.capacity.hint")}
+                      columns={CAPACITY_KEYS.map((key, i) => ({
+                        id: key,
+                        label: t("dashboard.zoneShort", { zone: i + 1 }),
+                        key,
+                      }))}
+                    />
+                  )}
+                  {pmlRows.length > 0 && (
+                    <Disclosure
+                      title={t("parameters.pml.title")}
+                      summary={t("parameters.pml.summary")}
+                    >
+                      <p className="pb-2 text-xs text-muted-foreground">
+                        {t("parameters.pml.note")}
+                      </p>
+                      <div className="divide-y">
+                        {pmlRows.map((field) => (
+                          <FieldRow
+                            key={field.key}
+                            field={field}
+                            bindings={bindings}
+                            description={fieldDescription(field)}
+                            unit={t(`parameters.units.${unitKey(field)}`)}
+                            onCommit={(raw, source) =>
+                              void commitValue(field, raw, source)
+                            }
+                          />
+                        ))}
+                      </div>
+                    </Disclosure>
+                  )}
+                </>
+              )}
+            </FoldableCard>
           );
         })}
       </div>
@@ -378,6 +402,92 @@ function ParametersContent(): React.JSX.Element {
         onOpenChange={setConfirmReset}
         onConfirm={() => void reset()}
       />
+    </div>
+  );
+}
+
+/**
+ * One parameter: label with its ⓘ (when it has a tip), one description
+ * line, "important" and "changed" as badges, reset in the tooltip button,
+ * and the field on the right — the same layout as a Settings row.
+ */
+function FieldRow({
+  field,
+  bindings,
+  description,
+  unit,
+  onCommit,
+}: Readonly<{
+  field: ParameterField;
+  bindings: EditorBindings;
+  description: string;
+  unit: string;
+  onCommit: (raw: string, source: "blur" | "enter") => void;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const label = bindings.label(field);
+  const changed =
+    bindings.parameters[field.key] !== DEFAULT_RISK_PARAMETERS[field.key];
+  const error = bindings.errors[field.key];
+  return (
+    <div className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[1fr_200px] sm:items-start">
+      <div className="min-w-0">
+        {/* Tips sit behind an ⓘ popover: Electron doesn't show native
+            `title` tooltips. */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            htmlFor={`parameter-${field.key}`}
+            className="text-sm font-medium"
+          >
+            {label}
+          </label>
+          {field.tip && (
+            <TileInfo
+              label={label}
+              text={t(`parameters.parameterFields.${field.key}.tip`)}
+            />
+          )}
+          {field.recommended && (
+            <Badge variant="secondary">{t("parameters.recommended")}</Badge>
+          )}
+          {changed && (
+            <Badge variant="outline">{t("parameters.changed")}</Badge>
+          )}
+          <ResetToDefault field={field} bindings={bindings} />
+        </div>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <ParameterEditor
+        field={field}
+        label={label}
+        unit={unit}
+        value={
+          bindings.draft[field.key] ??
+          displayValue(
+            field.key,
+            bindings.parameters[field.key],
+            bindings.locale,
+          )
+        }
+        locale={bindings.locale}
+        onRevert={() => bindings.onRevert(field)}
+        onDraftChange={(value) => bindings.onDraftChange(field.key, value)}
+        onCommit={onCommit}
+        disabled={bindings.disabled}
+        error={error}
+        showErrorText={false}
+      />
+      {/* Across the whole row: in the narrow field column a sentence
+          wrapped into many short lines. */}
+      {error && (
+        <p
+          id={`parameter-${field.key}-error`}
+          role="alert"
+          className="text-sm text-destructive sm:col-span-2"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }

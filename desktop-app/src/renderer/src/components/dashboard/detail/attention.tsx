@@ -1,9 +1,13 @@
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { type TFunction } from "i18next";
-import { ChevronDown, ChevronRight, TriangleAlert } from "lucide-react";
 import type { AnalyzedDealership, RiskParameters } from "@shared/types";
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
+import { isoDate } from "@renderer/lib/format";
 import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
@@ -25,63 +29,25 @@ interface Attention {
 }
 
 /**
- * One notice as a single line: what is wrong and what to do. The longer
- * explanation opens on demand instead of filling the dialog by default.
+ * One notice: what is wrong, why, and what to do — the app's one notice
+ * (`Alert`, as on the map and the dashboard banner), with the action inside
+ * it, so every notice of the dialog has the same width and look.
  */
 export function AttentionRow({
   item,
 }: Readonly<{ item: Attention }>): React.JSX.Element {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const danger = item.tone === "danger";
   return (
-    <div
-      className={`rounded-md border-l-4 bg-muted/30 px-2.5 py-1.5 text-sm ${
-        danger ? "border-l-destructive" : "border-l-warning"
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        <TriangleAlert
-          className={`size-3.5 shrink-0 ${
-            danger ? "text-destructive" : "text-warning-foreground"
-          }`}
-        />
-        <span className="min-w-0 flex-1 truncate font-medium">
-          {item.title}
-        </span>
-        {item.detail && (
-          <Button
-            variant="link"
-            size="sm"
-            className="h-6 shrink-0 gap-0.5 px-0 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-          >
-            {t("dashboard.detailDialog.attentionWhy")}
-            {open ? (
-              <ChevronDown className="size-3" />
-            ) : (
-              <ChevronRight className="size-3" />
-            )}
-          </Button>
-        )}
-        {item.action && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 shrink-0 px-2 text-xs"
-            onClick={item.action.run}
-          >
+    <Alert variant={item.tone === "danger" ? "destructive" : "warning"}>
+      <AlertTitle>{item.title}</AlertTitle>
+      {item.detail && <AlertDescription>{item.detail}</AlertDescription>}
+      {item.action && (
+        <AlertActions>
+          <Button size="xs" variant="outline" onClick={item.action.run}>
             {item.action.label}
           </Button>
-        )}
-      </div>
-      {open && item.detail && (
-        <p className="mt-1 pl-5.5 text-xs text-muted-foreground">
-          {item.detail}
-        </p>
+        </AlertActions>
       )}
-    </div>
+    </Alert>
   );
 }
 
@@ -94,7 +60,6 @@ export function vehicleHint(
   t: TFunction,
   source: HailVehicleSource,
   detection: AnalyzedDealership["detection"],
-  locale?: string,
 ): string | undefined {
   if (!detection) return undefined;
   if (source === "manual") return t("dashboard.detailDialog.kpiVehiclesManual");
@@ -104,11 +69,8 @@ export function vehicleHint(
     const date = capturedAt ? new Date(capturedAt) : null;
     return date && !Number.isNaN(date.getTime())
       ? t("dashboard.detailDialog.kpiVehiclesDetectedOn", {
-          date: date.toLocaleDateString(locale, {
-            month: "2-digit",
-            year: "numeric",
-            timeZone: "UTC",
-          }),
+          // The app's one date format, as everywhere in the dialog.
+          date: isoDate(capturedAt),
         })
       : t("dashboard.detailDialog.kpiVehiclesDetected");
   }
@@ -138,8 +100,10 @@ export function KeyFigure({
     >
       <div className="truncate text-xs text-muted-foreground">{label}</div>
       <div className="mt-0.5 truncate text-base font-semibold">{value}</div>
+      {/* Two lines: "estimate · rank 3 of 10 with an EAL" did not fit
+          one, and the cut-off part was the point of the hint. */}
       {hint && (
-        <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+        <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
           {hint}
         </div>
       )}
@@ -168,7 +132,7 @@ export function buildAttention(
       key: "boundary",
       tone: "warning",
       title: t("dashboard.detailDialog.attentionBoundaryTitle"),
-      // "Prüfen, weil: …" has no full stop of its own.
+      // "Grund: …" has no full stop of its own.
       detail: because
         ? `${because.replace(/([^.!?])$/u, "$1.")} ${t("dashboard.detailDialog.attentionBoundaryDetail")}`
         : t("dashboard.detailDialog.attentionBoundaryDetail"),

@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, Info, Satellite } from "lucide-react";
+import { List, Satellite } from "lucide-react";
+import { Disclosure } from "@renderer/components/common/Disclosure";
+import { isoDate } from "@renderer/lib/format";
 import { hailZoneColor } from "@renderer/lib/riskColor";
 import { cn } from "@renderer/lib/utils";
 import { boundarySourceLabel } from "@renderer/lib/boundarySource";
@@ -22,8 +24,16 @@ import {
   DETECTION_COLORS,
 } from "@renderer/lib/detectionDisplay";
 import { useMapStore } from "@renderer/store/mapStore";
+import { Badge } from "@renderer/components/ui/badge";
+import { MapCard } from "./MapCard";
 
 const HAIL_ZONES = [1, 2, 3, 4, 5, 6] as const;
+
+/**
+ * An entry not in view: its label turns muted, its swatch steps back only a
+ * little — dark zone and vehicle colours vanished on the dark card at 40 %.
+ */
+const MUTED_SWATCH = "opacity-55 dark:opacity-75";
 
 /** Sources the current boundary engine produces, in cascade order. */
 const CURRENT_SOURCES: BoundarySource[] = [
@@ -44,7 +54,8 @@ export function MapLegend({
   showClusterNote = false,
   buildings,
   roofMask,
-  present,
+  present: presentProp,
+  narrow = false,
 }: Readonly<{
   /** Metadata at the map centre; null while the first lookup is pending. */
   imagery?: ImagerySelection | null;
@@ -61,11 +72,30 @@ export function MapLegend({
    * older boundary sources are listed only then. Undefined: nothing greyed.
    */
   present?: LegendPresence;
+  /**
+   * The map is narrow (assistant open): the legend folds when the map gets
+   * narrow, so the column does not cover the map, and spans the column.
+   */
+  narrow?: boolean;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (narrow) setOpen(false);
+  }, [narrow]);
+  let present = presentProp;
   const detectionDisplay = useMapStore((s) => s.detectionDisplay);
   const byConfidence = detectionDisplay.color === "confidence";
+  // Nothing in view at all (zoomed into an empty area): a key in which every
+  // entry is greyed reads as disabled, so then nothing is greyed.
+  if (
+    present &&
+    present.hailZones.length === 0 &&
+    present.business.length === 0 &&
+    present.boundarySources.length === 0 &&
+    !present.vehicles
+  )
+    present = undefined;
   // Vehicles are listed the way the map draws them: dots or box outlines.
   const vehicleMark = {
     dot: detectionDisplay.shape === "dot",
@@ -89,25 +119,31 @@ export function MapLegend({
       (s) => s !== "manual" && !CURRENT_SOURCES.includes(s),
     ),
   ];
+  // The grey hint only when something is greyed.
+  const anyMuted =
+    HAIL_ZONES.some((zone) => absent.zone(zone)) ||
+    absent.business("existing") ||
+    absent.business("new") ||
+    absent.source("manual") ||
+    automaticSources.some((source) => absent.source(source)) ||
+    vehicleMark.muted;
 
   return (
-    <div className="pointer-events-auto flex max-h-full min-h-0 w-full flex-col rounded-lg border bg-card shadow-lg">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-expanded={open}
-      >
-        <Info className="size-4" />
-        {t("map.legend.title")}
-        {open ? (
-          <ChevronDown className="size-3.5 text-muted-foreground" />
-        ) : (
-          <ChevronRight className="size-3.5 text-muted-foreground" />
-        )}
-      </button>
-      {open && (
-        <div className="min-h-0 space-y-2 overflow-y-auto border-t px-3 py-2.5 text-xs">
+    <MapCard
+      // A plain list icon: ⓘ is the app's clickable explanation.
+      icon={<List />}
+      title={t("map.legend.title")}
+      open={open}
+      onOpenChange={setOpen}
+      // Folded, only as wide as its header; open (or in the narrow column,
+      // where the layer panel spans it too), the column's width.
+      className={open || narrow ? undefined : "w-auto"}
+      detailsClassName="space-y-2.5 text-xs"
+      details={
+        <>
+          {anyMuted && (
+            <p className="text-muted-foreground">{t("map.legend.greyHint")}</p>
+          )}
           <LegendGroup title={t("map.legend.risk")}>
             {HAIL_ZONES.map((zone) => (
               <LegendRow
@@ -118,7 +154,7 @@ export function MapLegend({
               />
             ))}
             {showClusterNote && (
-              <div className="col-span-2 text-muted-foreground">
+              <div className="col-span-2 mt-0.5 text-muted-foreground">
                 {t("ui.opacityEalShare")}
               </div>
             )}
@@ -209,22 +245,30 @@ export function MapLegend({
                   dashed
                 />
               )}
-              <BuildingSources state={buildings} />
-              {roofMask && (
-                <div className="mt-1 text-muted-foreground">
-                  {t("map.legend.buildingRemoved", { count: roofMask.removed })}
-                </div>
-              )}
+              <Disclosure
+                title={t("map.legend.buildingDetails")}
+                className="mt-1 text-xs"
+                contentClassName="p-2"
+              >
+                <BuildingSources state={buildings} />
+                {roofMask && (
+                  <div className="mt-1 text-muted-foreground">
+                    {t("map.legend.buildingRemoved", {
+                      count: roofMask.removed,
+                    })}
+                  </div>
+                )}
+              </Disclosure>
             </LegendGroup>
           )}
           {showImagery && (
-            <div className="border-t pt-2">
+            <div className="border-t pt-2.5">
               <ImageryDetails selection={imagery ?? null} />
             </div>
           )}
-        </div>
-      )}
-    </div>
+        </>
+      }
+    />
   );
 }
 
@@ -269,12 +313,7 @@ function ImageryDetails({
   // Non-breaking space keeps value and unit on one line in the narrow legend.
   const meters = (value: number): string =>
     `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value)}\u00a0m`;
-  // dateStyle "medium" is unambiguous in every UI language (no 02/04 vs 04/02).
-  const formatDate = (iso: string): string =>
-    new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeZone: "UTC",
-    }).format(new Date(`${iso}T00:00:00Z`));
+  const formatDate = (iso: string): string => isoDate(iso.slice(0, 10));
   const ageYears = chosen.capturedAt
     ? imageryAgeYears(chosen.capturedAt)
     : null;
@@ -309,18 +348,15 @@ function ImageryDetails({
       {title}
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
         <MetaRow label={t("map.legend.imageryDate")}>
-          <span
-            className={cn("font-semibold", stale && "text-warning-foreground")}
-          >
+          <span className="font-semibold">
             {chosen.capturedAt
               ? formatDate(chosen.capturedAt)
               : t("map.legend.imageryUnknown")}
           </span>
           {stale && (
-            <span className="text-warning-foreground">
-              {" "}
-              ({t("map.legend.imageryAge", { count: ageYears })})
-            </span>
+            <Badge variant="warning" className="ml-1 align-middle">
+              {t("map.legend.imageryAge", { count: ageYears })}
+            </Badge>
           )}
         </MetaRow>
         <MetaRow label={t("map.legend.imagerySourceLabel")}>
@@ -334,11 +370,12 @@ function ImageryDetails({
           })}
         </p>
       )}
-      <details className="mt-1 rounded-md border bg-muted/20">
-        <summary className="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
-          {t("map.legend.imageryMoreDetails")}
-        </summary>
-        <div className="space-y-1 border-t px-2 py-2">
+      <Disclosure
+        title={t("map.legend.imageryMoreDetails")}
+        className="mt-1.5 text-xs"
+        contentClassName="space-y-1 p-2"
+      >
+        <div className="space-y-1">
           {chosen.kind === "custom" ? (
             <p className="text-muted-foreground">
               {t("map.legend.imageryNoMetadataWms")}
@@ -420,11 +457,11 @@ function ImageryDetails({
               </ul>
             </div>
           )}
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+          <p className="mt-1 leading-snug text-muted-foreground">
             {t("map.legend.imageryHint")}
           </p>
         </div>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -487,7 +524,7 @@ function LegendRow({
     <div
       className={cn(
         "flex items-center gap-1.5",
-        muted && "text-muted-foreground opacity-60",
+        muted && "text-muted-foreground",
       )}
     >
       <span
@@ -496,6 +533,7 @@ function LegendRow({
         className={cn(
           "shrink-0",
           dot ? "size-2 rounded-full" : "size-3 rounded-sm",
+          muted && MUTED_SWATCH,
         )}
         style={
           outline
@@ -525,18 +563,22 @@ function BusinessLegendRow({
     <div
       className={cn(
         "flex items-center gap-1.5",
-        muted && "text-muted-foreground opacity-60",
+        muted && "text-muted-foreground",
       )}
     >
-      <span aria-hidden className="relative mx-0.5 inline-flex shrink-0">
+      <span
+        aria-hidden
+        className={cn(
+          "relative mx-0.5 inline-flex shrink-0",
+          muted && MUTED_SWATCH,
+        )}
+      >
         <span
           className="size-2.5 -rotate-45 border-2 border-card bg-muted-foreground shadow-sm"
           style={{ borderRadius: "50% 50% 50% 0" }}
         />
         {hollow && (
-          <span className="absolute -right-1.5 -top-1.5 flex size-2.5 items-center justify-center rounded-full border border-card bg-primary text-[7px] font-bold leading-none text-primary-foreground">
-            +
-          </span>
+          <span className="absolute -right-1.5 -top-1.5 size-2.5 rounded-full border border-card bg-primary" />
         )}
       </span>
       {label}

@@ -1,13 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { RotateCcw } from "lucide-react";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { Button } from "@renderer/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@renderer/components/ui/card";
 import { Switch } from "@renderer/components/ui/switch";
 import {
   ToggleGroup,
@@ -39,6 +33,7 @@ function Preview({
   return (
     <svg
       viewBox="0 0 160 56"
+      // A stand-in for the aerial image (data colour, same in both themes).
       className="h-14 w-40 shrink-0 rounded-md border bg-neutral-700"
       aria-hidden
     >
@@ -131,101 +126,97 @@ export function DetectionDisplayCard(): React.JSX.Element {
   ).every((key) => display[key] === DEFAULT_DETECTION_DISPLAY[key]);
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <CardTitle className="text-base">
-              {t("settings.detectionDisplay.title")}
-            </CardTitle>
-            <CardDescription>
-              {t("settings.detectionDisplay.description")}
-            </CardDescription>
-          </div>
-          <Preview display={display} />
-        </div>
-      </CardHeader>
-      <CardContent className="divide-y">
-        <SettingRow
-          label={t("settings.detectionDisplay.shape")}
-          hint={t("settings.detectionDisplay.shapeHint")}
+    <FoldableCard
+      title={t("settings.detectionDisplay.title")}
+      summary={t("settings.detectionDisplay.summary", {
+        shape: t(`settings.detectionDisplay.shapes.${display.shape}`),
+        color: t(`settings.detectionDisplay.colors.${display.color}`),
+      })}
+      description={t("settings.detectionDisplay.description")}
+      contentClassName="divide-y"
+    >
+      <div className="flex justify-end pb-4">
+        <Preview display={display} />
+      </div>
+      <SettingRow
+        label={t("settings.detectionDisplay.shape")}
+        hint={t("settings.detectionDisplay.shapeHint")}
+      >
+        <Choice
+          value={display.shape}
+          options={DETECTION_SHAPES}
+          label={(shape) => t(`settings.detectionDisplay.shapes.${shape}`)}
+          onChange={(shape) => setDisplay({ shape })}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t("settings.detectionDisplay.color")}
+        hint={t(
+          display.color === "confidence"
+            ? "settings.detectionDisplay.colorHintConfidence"
+            : "settings.detectionDisplay.colorHint",
+          {
+            high: Math.round(CONFIDENCE_BANDS[0].min * 100),
+            medium: Math.round(CONFIDENCE_BANDS[1].min * 100),
+          },
+        )}
+      >
+        <Choice
+          value={display.color}
+          options={DETECTION_COLOR_MODES}
+          label={(mode) => t(`settings.detectionDisplay.colors.${mode}`)}
+          onChange={(color) => setDisplay({ color })}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t("settings.detectionDisplay.dotSize")}
+        hint={t("settings.detectionDisplay.dotSizeHint")}
+      >
+        <Choice
+          value={display.dotSize}
+          options={DETECTION_DOT_SIZES}
+          label={(size) => t(`settings.detectionDisplay.dotSizes.${size}`)}
+          disabled={display.shape !== "dot"}
+          onChange={(dotSize) => setDisplay({ dotSize })}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t("settings.detectionDisplay.boxFill")}
+        hint={t("settings.detectionDisplay.boxFillHint")}
+        labelId="detection-box-fill-label"
+      >
+        <Switch
+          aria-labelledby="detection-box-fill-label"
+          checked={display.boxFill}
+          disabled={display.shape === "dot"}
+          onCheckedChange={(boxFill) => setDisplay({ boxFill })}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t("settings.detectionDisplay.onlySelected")}
+        hint={t("settings.detectionDisplay.onlySelectedHint")}
+        labelId="detection-only-selected-label"
+      >
+        <Switch
+          aria-labelledby="detection-only-selected-label"
+          checked={display.onlySelected}
+          onCheckedChange={(onlySelected) => setDisplay({ onlySelected })}
+        />
+      </SettingRow>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+        <p className="text-xs text-muted-foreground">
+          {t("settings.detectionDisplay.note")}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isDefault}
+          onClick={() => setDisplay(DEFAULT_DETECTION_DISPLAY)}
         >
-          <Choice
-            value={display.shape}
-            options={DETECTION_SHAPES}
-            label={(shape) => t(`settings.detectionDisplay.shapes.${shape}`)}
-            onChange={(shape) => setDisplay({ shape })}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("settings.detectionDisplay.color")}
-          hint={t(
-            display.color === "confidence"
-              ? "settings.detectionDisplay.colorHintConfidence"
-              : "settings.detectionDisplay.colorHint",
-            {
-              high: Math.round(CONFIDENCE_BANDS[0].min * 100),
-              medium: Math.round(CONFIDENCE_BANDS[1].min * 100),
-            },
-          )}
-        >
-          <Choice
-            value={display.color}
-            options={DETECTION_COLOR_MODES}
-            label={(mode) => t(`settings.detectionDisplay.colors.${mode}`)}
-            onChange={(color) => setDisplay({ color })}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("settings.detectionDisplay.dotSize")}
-          hint={t("settings.detectionDisplay.dotSizeHint")}
-        >
-          <Choice
-            value={display.dotSize}
-            options={DETECTION_DOT_SIZES}
-            label={(size) => t(`settings.detectionDisplay.dotSizes.${size}`)}
-            disabled={display.shape !== "dot"}
-            onChange={(dotSize) => setDisplay({ dotSize })}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("settings.detectionDisplay.boxFill")}
-          hint={t("settings.detectionDisplay.boxFillHint")}
-          labelId="detection-box-fill-label"
-        >
-          <Switch
-            aria-labelledby="detection-box-fill-label"
-            checked={display.boxFill}
-            disabled={display.shape === "dot"}
-            onCheckedChange={(boxFill) => setDisplay({ boxFill })}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("settings.detectionDisplay.onlySelected")}
-          hint={t("settings.detectionDisplay.onlySelectedHint")}
-          labelId="detection-only-selected-label"
-        >
-          <Switch
-            aria-labelledby="detection-only-selected-label"
-            checked={display.onlySelected}
-            onCheckedChange={(onlySelected) => setDisplay({ onlySelected })}
-          />
-        </SettingRow>
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-          <p className="text-xs text-muted-foreground">
-            {t("settings.detectionDisplay.note")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isDefault}
-            onClick={() => setDisplay(DEFAULT_DETECTION_DISPLAY)}
-          >
-            <RotateCcw className="size-4" />
-            {t("settings.detectionDisplay.reset")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+          <RotateCcw className="size-4" />
+          {t("settings.detectionDisplay.reset")}
+        </Button>
+      </div>
+    </FoldableCard>
   );
 }

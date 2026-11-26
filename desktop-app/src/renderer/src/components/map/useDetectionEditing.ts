@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { AnalyzedDealership } from "@shared/types";
+import { hasEalBasis } from "@shared/estimates";
 import { effectiveVehicleCount } from "@shared/risk-math";
+import { eur, num } from "@renderer/lib/format";
+import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import type { DetectionEditDraft } from "./DetectionOverlay";
@@ -23,6 +27,7 @@ export function useDetectionEditing(
   cancel: () => void;
   save: () => Promise<void>;
 } {
+  const { t } = useTranslation();
   const detectionEditing = useMapStore((s) => s.detectionEditing);
   const setDetectionEditing = useMapStore((s) => s.setDetectionEditing);
   const setEditing = useMapStore((s) => s.setEditing);
@@ -62,6 +67,11 @@ export function useDetectionEditing(
 
   async function save(): Promise<void> {
     if (!editId || !draft) return;
+    const before = withCoords.find((d) => d.id === editId);
+    const name = before?.name ?? "";
+    const from = before?.detection
+      ? effectiveVehicleCount(before.detection)
+      : null;
     try {
       await saveManualVehicleDetection(
         editId,
@@ -72,8 +82,29 @@ export function useDetectionEditing(
       setDetectionEditing(false);
       setEditId(null);
       setDraft(null);
+      // Same message as a saved boundary: what changed, and the new EAL.
+      const after = useAppStore
+        .getState()
+        .dealerships.find((d) => d.id === before?.id);
+      const to = draft.manualVehicleCount;
+      notify.success(t("map.layerPanel.reviewSaved", { name }), {
+        description: [
+          from == null || from === to
+            ? t("shell.boundaryImpact.vehiclesSame", {
+                count: to,
+                formatted: num(to),
+              })
+            : t("shell.boundaryImpact.vehiclesChanged", {
+                before: num(from),
+                after: num(to),
+              }),
+          after?.risk && hasEalBasis(after)
+            ? t("shell.boundaryImpact.eal", { value: eur(after.risk.eal) })
+            : t("shell.boundaryImpact.noEal"),
+        ].join(" · "),
+      });
     } catch (error) {
-      console.error("Saving manual vehicle review failed:", error);
+      notify.error(t("map.layerPanel.reviewSaveFailed"), { cause: error });
     }
   }
 

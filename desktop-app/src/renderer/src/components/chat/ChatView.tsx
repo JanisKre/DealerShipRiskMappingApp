@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Database, MessageSquare, Plus, X } from "lucide-react";
-import { fileNameOf, notify } from "@renderer/lib/notify";
-import { AI_SETTINGS_PATH } from "@renderer/components/ai/LlmSetupNotice";
+import { errorReason, fileNameOf } from "@renderer/lib/notify";
 import { RISK_MODEL_VERSION } from "@shared/constants";
 import { defaultDashboardSurface } from "@shared/a2ui";
 import { emptySelection, townValues, unappliedTowns } from "@shared/a2ui-data";
@@ -14,7 +13,14 @@ import {
 } from "@renderer/components/ai/LlmSetupNotice";
 import { LocationLinkContext } from "@renderer/components/ai/Markdown";
 import { TileInfo } from "@renderer/components/dashboard/TileInfo";
+import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
+import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Omnibox } from "@renderer/components/upload/Omnibox";
 import {
   linkifyLocations,
@@ -103,6 +109,9 @@ export function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   /** A local action (e.g. building a dashboard) is still running. */
   const [actionPending, setActionPending] = useState(false);
+  /** A question was sent without an AI provider (inline hint, see `submit`). */
+  const [needsAi, setNeedsAi] = useState(false);
+  const showNeedsAi = needsAi && llmReady === false;
   const shownDashboard = useDashboardStore((s) =>
     dashboardPage ? (s.active?.name ?? null) : null,
   );
@@ -245,6 +254,7 @@ export function ChatView({
   function submit(prompt: string): boolean {
     const text = prompt.trim();
     if (!text || streaming || actionPending) return false;
+    setNeedsAi(false);
     const commandReply = onCommand?.(text) ?? null;
     const action = commandReply
       ? null
@@ -264,13 +274,9 @@ export function ChatView({
       return true;
     }
     if (llmReady === false) {
-      notify.info(t("chat.needsAi"), {
-        description: t("chat.needsAiHint"),
-        action: {
-          label: t("aiSetup.openSettings"),
-          onClick: () => void navigate(AI_SETTINGS_PATH),
-        },
-      });
+      // Said once, under the composer: the setup card above already offers
+      // "Set up AI", a toast repeated it (R-SHELL-10). The draft stays.
+      setNeedsAi(true);
       return false;
     }
     // Wording alone was not clear: with a dashboard on screen (or when the
@@ -301,7 +307,7 @@ export function ChatView({
     setActionPending(true);
     void content
       .catch((err: unknown) =>
-        t("chat.actions.failed", { error: (err as Error).message }),
+        t("chat.actions.failed", { error: errorReason(err) }),
       )
       .then((text) => {
         useConversationStore
@@ -339,15 +345,17 @@ export function ChatView({
   const promptChips = (
     <div className="flex max-w-full flex-wrap justify-center gap-1.5">
       {prompts.map((prompt) => (
-        <button
+        // Suggestion chips: outline buttons, wrapping instead of cut off.
+        <Button
           key={prompt}
           type="button"
-          title={prompt}
-          className="max-w-full truncate rounded-full border bg-background px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          variant="outline"
+          size="xs"
+          className="h-auto max-w-full whitespace-normal rounded-full py-1 text-left font-normal text-muted-foreground"
           onClick={() => submit(prompt)}
         >
           {prompt}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -366,38 +374,40 @@ export function ChatView({
         <HintButton
           type="button"
           variant="ghost"
-          size="icon"
-          className="size-7 shrink-0"
+          size="icon-sm"
           onClick={newConversation}
           aria-label={t("ui.newChatThread")}
         >
-          <Plus className="size-4" />
+          <Plus />
         </HintButton>
         {onClose && (
           <HintButton
             type="button"
             variant="ghost"
-            size="icon"
-            className="size-7 shrink-0"
+            size="icon-sm"
             onClick={onClose}
             aria-label={t("dashboard.closeAssistant")}
           >
-            <X className="size-4" />
+            <X />
           </HintButton>
         )}
       </div>
 
       {/* What the AI sees, and — once, behind the ⓘ — what its answers rest
           on and what they are not, instead of a note under every answer. */}
-      <div className="flex shrink-0 items-start gap-1.5 border-b bg-muted/30 px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">
-        <Database className="mt-px size-3 shrink-0" />
+      <div className="flex shrink-0 items-start gap-1.5 border-b bg-muted/30 px-3 py-1.5 text-xs leading-snug text-muted-foreground">
+        <Database className="mt-px size-3.5 shrink-0" />
         {/* Long portfolio or site names are clamped, in full on hover. */}
-        <span
-          className="line-clamp-2 min-w-0 flex-1 break-words"
-          title={contextLine}
-        >
-          {contextLine}
-        </span>
+        <Tooltip delayDuration={300}>
+          <TooltipTrigger asChild>
+            <span className="line-clamp-2 min-w-0 flex-1 break-words">
+              {contextLine}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-72">
+            {contextLine}
+          </TooltipContent>
+        </Tooltip>
         <span className="-my-1 shrink-0">
           <TileInfo
             align="end"
@@ -428,13 +438,14 @@ export function ChatView({
             {promptChips}
           </div>
         ) : empty ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center">
-            <MessageSquare className="size-8 text-muted-foreground/40" />
-            <p className="text-xs text-muted-foreground">
-              {t("chat.emptyChat")}
-            </p>
-            {promptChips}
-          </div>
+          <EmptyState
+            compact
+            icon={MessageSquare}
+            title={t("chat.emptyTitle")}
+            description={t("chat.emptyChat")}
+            action={promptChips}
+            className="flex-1"
+          />
         ) : (
           <LocationLinkContext.Provider value={onOpenLocation}>
             {/* A chat log: new answers are announced once complete
@@ -546,6 +557,14 @@ export function ChatView({
           draft={draft}
           compact
         />
+        {showNeedsAi && (
+          <p
+            className="mt-1.5 px-1 text-xs text-muted-foreground"
+            role="status"
+          >
+            {t("chat.needsAi")}
+          </p>
+        )}
       </div>
     </div>
   );
