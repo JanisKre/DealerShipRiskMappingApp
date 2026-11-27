@@ -1,7 +1,7 @@
 import { basename, join } from "path";
 import { app, utilityProcess, type UtilityProcess } from "electron";
 import { createHash } from "crypto";
-import { existsSync, readFileSync, statSync } from "fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync } from "fs";
 import { cpus } from "os";
 import sharp from "sharp";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
@@ -169,30 +169,39 @@ export function modelMatchesManifest(
     );
     return true;
   }
-  let key: string;
+  // One open file for the cache key and the hash: with two calls by path a
+  // file swapped in between would be cached under the key of the old one.
+  let fd: number;
   try {
-    const stat = statSync(modelPath);
-    key = `${modelPath}:${stat.size}:${stat.mtimeMs}`;
+    fd = openSync(modelPath, "r");
   } catch {
     return false;
   }
-  const known = verifiedModels.get(key);
-  if (known !== undefined) return known;
-  let ok: boolean;
   try {
-    ok =
-      createHash("sha256").update(readFileSync(modelPath)).digest("hex") ===
-      manifest.sha256;
+    const stat = fstatSync(fd);
+    const key = `${modelPath}:${stat.size}:${stat.mtimeMs}`;
+    const known = verifiedModels.get(key);
+    if (known !== undefined) return known;
+    let ok: boolean;
+    try {
+      ok =
+        createHash("sha256").update(readFileSync(fd)).digest("hex") ===
+        manifest.sha256;
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      console.error(
+        `Model ${modelPath} does not match the checksum in its manifest; not loaded.`,
+      );
+    }
+    verifiedModels.set(key, ok);
+    return ok;
   } catch {
-    ok = false;
+    return false;
+  } finally {
+    closeSync(fd);
   }
-  if (!ok) {
-    console.error(
-      `Model ${modelPath} does not match the checksum in its manifest; not loaded.`,
-    );
-  }
-  verifiedModels.set(key, ok);
-  return ok;
 }
 
 function resolveModel(verify = false): ResolvedModel | null {

@@ -1,10 +1,12 @@
 import {
   appendFileSync,
+  closeSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
-  statSync,
 } from "node:fs";
 import { join } from "node:path";
 import { format } from "node:util";
@@ -79,13 +81,21 @@ export class FileLogger {
     )}\n`;
     try {
       mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-      if (
-        existsSync(this.path) &&
-        statSync(this.path).size + Buffer.byteLength(line) > this.maxBytes
-      ) {
-        renameSync(this.path, this.rotatedPath);
+      // The size is read from the open file, not by path: the file that is
+      // measured is the one that is written or rotated.
+      let fd = openSync(this.path, "a", 0o600);
+      try {
+        if (fstatSync(fd).size + Buffer.byteLength(line) > this.maxBytes) {
+          // Closed before the rename: Windows does not move an open file.
+          closeSync(fd);
+          fd = -1;
+          renameSync(this.path, this.rotatedPath);
+          fd = openSync(this.path, "a", 0o600);
+        }
+        appendFileSync(fd, line, "utf-8");
+      } finally {
+        if (fd !== -1) closeSync(fd);
       }
-      appendFileSync(this.path, line, { encoding: "utf-8", mode: 0o600 });
     } catch {
       // Logging must never take the app down (full disk, removed folder).
     }

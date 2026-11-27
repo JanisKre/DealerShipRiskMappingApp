@@ -21,6 +21,9 @@ the project follows [Semantic Versioning](https://semver.org/).
   as major updates; 15 minor/patch updates for the desktop app and the
   website, among them better-sqlite3 13.2; two GitHub Actions
   (dependency-review-action 5.0.1, scorecard-action 2.6.0).
+- Model check and log rotation read the size of the open file instead of
+  asking by path first, so the file that is checked is the one that is then
+  hashed, written or rotated (CodeQL `js/file-system-race`).
 
 ### Added
 
