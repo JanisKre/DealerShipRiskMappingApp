@@ -32,9 +32,9 @@ running training job; jobs run detached and log to `data/studio/`.
 Imagery and labels are never committed (they reveal dealership locations), so
 a clone starts with an empty `training/data/`. Get to the first labels:
 
-1. Dealer list: download a sample from the public repo
-   `JanisKre/dealership_dataset`, e.g. `data/car_dealerships_germany_100.csv`
-   (OSM, ODbL). Ask before downloading.
+1. Dealer list: take a sample from `datasets/data/` in this repository, e.g.
+   `datasets/data/car_dealerships_germany_100.csv` (OSM, ODbL). No download
+   needed.
 2. The studio's **Übersicht** then shows the setup steps one at a time
    ("Einrichten"): upload the CSV (**Standortliste anlegen**, runs
    `select_sites.py`), **Kacheln laden** (`fetch_tiles.py`, open state

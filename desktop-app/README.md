@@ -3,7 +3,7 @@
 Standalone Electron desktop app for hail-risk screening of dealership
 portfolios. A rebuild of the web platform as a single-user desktop app.
 
-Test data: the [German car dealership dataset](https://github.com/JanisKre/dealership_dataset)
+Test data: the [German car dealership dataset](../datasets/README.md)
 (OpenStreetMap, ODbL 1.0) has CSV and Excel files with 10, 50, 100, 250 and
 500 real locations that import as they are.
 

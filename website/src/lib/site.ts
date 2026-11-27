@@ -31,10 +31,10 @@ export function repoFile(path: string): string {
 
 /**
  * Sample portfolios: real dealership locations from OpenStreetMap (ODbL 1.0)
- * in a separate repository. Smaller sets are subsets of larger ones.
+ * in `datasets/` of the repository. Smaller sets are subsets of larger ones.
  */
-export const DATASET_REPO_URL = "https://github.com/JanisKre/dealership_dataset";
-const DATASET_FILE_BASE = `${DATASET_REPO_URL}/raw/main/data/car_dealerships_germany_`;
+export const DATASET_REPO_URL = `${REPO_URL}/tree/main/datasets`;
+const DATASET_FILE_BASE = `${REPO_URL}/raw/main/datasets/data/car_dealerships_germany_`;
 
 export interface SampleDataset {
   locations: number;

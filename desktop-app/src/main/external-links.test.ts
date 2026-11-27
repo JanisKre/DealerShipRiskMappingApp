@@ -10,8 +10,12 @@ describe("externalUrl", () => {
 
   it("passes https and mailto links", () => {
     expect(
-      externalUrl("https://github.com/JanisKre/dealership_dataset#files"),
-    ).toBe("https://github.com/JanisKre/dealership_dataset#files");
+      externalUrl(
+        "https://github.com/JanisKre/DealerShipRiskMappingApp/tree/main/datasets#files",
+      ),
+    ).toBe(
+      "https://github.com/JanisKre/DealerShipRiskMappingApp/tree/main/datasets#files",
+    );
     expect(externalUrl("mailto:info@example.org")).toBe(
       "mailto:info@example.org",
     );

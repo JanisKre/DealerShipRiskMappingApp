@@ -45,14 +45,14 @@ A fresh clone has no imagery or labels. The studio's Übersicht walks you
 through the first steps ("Einrichten"), one button each; the same steps
 work on the command line:
 
-1. Download a dealer list, for example
+1. Take a dealer list, for example
    `car_dealerships_germany_100.csv` from
-   [JanisKre/dealership_dataset](https://github.com/JanisKre/dealership_dataset)
+   [`datasets/data/`](../datasets/README.md) in this repository
    (OSM, ODbL 1.0).
 2. **Standortliste anlegen**: upload the CSV in the studio (stored as
    `data/dealers.csv`; it needs the columns `ID`, `OSM ID`, `Latitude`,
    `Longitude`, `Federal State`, `Dealership Name`, `City`), or run
-   `.venv/bin/python select_sites.py car_dealerships_germany_100.csv --count 80`.
+   `.venv/bin/python select_sites.py ../datasets/data/car_dealerships_germany_100.csv --count 80`.
    Either writes `data/sites.csv`.
 3. **Kacheln laden**: the studio's button, or
    `.venv/bin/python fetch_tiles.py data/sites.csv`, loads the tiles from
@@ -246,7 +246,7 @@ their names) and appends new sites at least 400 m from every existing one;
 `data/test_sites.txt`:
 
 ```bash
-python select_sites.py car_dealerships_germany_500.csv --extend --count 120 --test-share 0.5
+python select_sites.py ../datasets/data/car_dealerships_germany_500.csv --extend --count 120 --test-share 0.5
 python fetch_tiles.py data/sites.csv      # loads only the missing tiles
 ```
 

@@ -88,7 +88,7 @@ MAX_BODY = 2_000_000
 MIN_ROUND_SITES = 5
 # The start weights the studio can download for a fresh clone (Ultralytics release asset).
 DEFAULT_BASE = "yolo11s-obb.pt"
-# Columns select_sites.py reads from a dealer CSV (JanisKre/dealership_dataset layout).
+# Columns select_sites.py reads from a dealer CSV (layout of datasets/data/ in this repository).
 DEALER_COLUMNS = ("ID", "OSM ID", "Latitude", "Longitude", "Federal State", "Dealership Name", "City")
 ASSET = re.compile(r"^/assets/[A-Za-z0-9._-]+\.(js|css|svg|woff2?)$")
 CONTENT_TYPES = {"js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "woff": "font/woff", "woff2": "font/woff2"}

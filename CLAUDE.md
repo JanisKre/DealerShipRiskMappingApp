@@ -16,7 +16,8 @@ Renderer UI follows one shadcn/ui system: read `docs/ui-system.md` (skill
   handler, and a typed preload method. Validate the sender and payload in the
   main process; never use unchecked casts at the IPC boundary.
 - Never commit API keys, customer/dealership data, ONNX model binaries, or
-  generated build output.
+  generated build output. The one exception is `datasets/`: public sample
+  portfolios from OpenStreetMap (ODbL 1.0, see `datasets/README.md`).
 - Keep external URLs and Electron navigation allowlisted and validate custom
   provider URLs before fetching.
 - Preserve provenance, confidence, limitations, and fallback information in

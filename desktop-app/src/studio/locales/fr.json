@@ -79,7 +79,7 @@
   },
   "setup": {
     "dealersTitle": "Créer la liste des sites",
-    "dealersText": "Aucun site pour l’instant. Importez un CSV de concessionnaires (par exemple depuis JanisKre/dealership_dataset) ; le studio y choisit des sites.",
+    "dealersText": "Aucun site pour l’instant. Importez un CSV de concessionnaires (par exemple depuis datasets/data de ce dépôt) ; le studio y choisit des sites.",
     "dealersLabel": "Importer un CSV de concessionnaires",
     "fetchTitle": "Charger les tuiles",
     "fetchText_one": "{{count, number}} site dans la liste, mais pas encore d’images aériennes. Le studio les charge depuis les services ouverts des Länder.",
@@ -193,7 +193,7 @@
   },
   "sites": {
     "title": "Créer la liste des sites",
-    "description": "À partir d’un CSV de concessionnaires, le studio choisit des sites variés (uniquement dans les Länder aux images aériennes ouvertes, suffisamment éloignés, répartis sur tous les Länder). Des fichiers d’exemple se trouvent dans le dépôt JanisKre/dealership_dataset (OSM, ODbL).",
+    "description": "À partir d’un CSV de concessionnaires, le studio choisit des sites variés (uniquement dans les Länder aux images aériennes ouvertes, suffisamment éloignés, répartis sur tous les Länder). Des fichiers d’exemple se trouvent dans datasets/data de ce dépôt (OSM, ODbL).",
     "file": "CSV de concessionnaires",
     "count": "Sites",
     "tooBig": "Le fichier est trop volumineux ({{size}} Mo au maximum).",

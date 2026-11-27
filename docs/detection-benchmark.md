@@ -174,7 +174,7 @@ prompt "car, van, truck". Each model's input size and threshold are picked
 by MAE on val and scored on the test split.
 
 **Test split.** On 2026-11-19, 120 new sites were added from the 500-dealer
-list (JanisKre/dealership_dataset, OSM, ODbL). Each new site is at least
+list (`datasets/data/`, OSM, ODbL). Each new site is at least
 400 m from every existing site. 60 of them (half per state, seed 7) are
 test sites in `training/data/test_sites.txt`: they never go into train or
 val, and no threshold or checkpoint is chosen on them. The other 60 are

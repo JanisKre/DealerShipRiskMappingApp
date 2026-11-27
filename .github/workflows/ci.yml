@@ -59,6 +59,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: desktop-app/package-lock.json
+      # The sample datasets (datasets/) stay reproducible: the committed
+      # subsets must match what the script derives from the 500-record file.
+      - name: Verify sample dataset subsets
+        working-directory: datasets
+        run: python3 scripts/make_subsets.py --check
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

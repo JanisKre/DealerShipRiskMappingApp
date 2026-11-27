@@ -1,6 +1,6 @@
 """Pick a diverse set of dealership sites for labelling from an OSM dealer CSV.
 
-    python select_sites.py ~/Downloads/car_dealerships_germany_500.csv --count 80
+    python select_sites.py ../datasets/data/car_dealerships_germany_500.csv --count 80
 
 * keeps only states with an open orthophoto service (see fetch_tiles.SERVICES)
 * drops entries that are not car dealers with a lot (inspection, rental,
@@ -19,7 +19,7 @@ data/sites-added-<date>.txt: sites no model has seen yet, for a clean test.
 state) into data/test_sites.txt: make_dataset.py keeps them out of train and
 val for good, so they stay unseen.
 
-    python select_sites.py car_dealerships_germany_500.csv --extend --count 120 --test-share 0.5
+    python select_sites.py ../datasets/data/car_dealerships_germany_500.csv --extend --count 120 --test-share 0.5
 """
 
 from __future__ import annotations

@@ -25,7 +25,7 @@ const COLUMNS =
 
 /**
  * A fresh clone's first step: upload a dealer CSV (for example from
- * JanisKre/dealership_dataset); select_sites.py then writes data/sites.csv
+ * datasets/data/ in this repository); select_sites.py then writes data/sites.csv
  * as a job. Only the file's content is sent, never a path.
  */
 export function SitesDialog({

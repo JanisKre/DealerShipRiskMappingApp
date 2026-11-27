@@ -45,7 +45,7 @@ The smaller files are drawn from the 500-record file by [`scripts/make_subsets.p
 | Saarland | 7 | 3 | 1 | 1 | 0 |
 | Bremen | 7 | 3 | 1 | 1 | 0 |
 
-Regenerate or verify the subsets:
+Regenerate or verify the subsets (run from `datasets/`; CI runs the check on every push):
 
 ```bash
 python3 scripts/make_subsets.py          # rewrite data/*_{250,100,50,10}.*
@@ -54,7 +54,7 @@ python3 scripts/make_subsets.py --check  # exit code 1 if a file differs
 
 ## Use as test data
 
-The files import directly into [Dealership Risk Mapping](https://github.com/JanisKre/DealerShipRiskMappingApp): name, street, house number, postal code, city, coordinates and website are recognised automatically. They contain no portfolio terms (insured value, business type, limit, deductible); those fields stay empty, while vehicle counts, on-site exposure and the hail EAL are computed as usual. Start with the 10-record file for a quick run.
+The files import directly into [Dealership Risk Mapping](../README.md), the app in this repository: name, street, house number, postal code, city, coordinates and website are recognised automatically. They contain no portfolio terms (insured value, business type, limit, deductible); those fields stay empty, while vehicle counts, on-site exposure and the hail EAL are computed as usual. Start with the 10-record file for a quick run.
 
 ## Data source and attribution
 
@@ -76,4 +76,4 @@ The federal-state values retain their official German names.
 
 ## License
 
-The database files, including the subsets, are distributed under ODbL 1.0. Attribution and share-alike obligations apply to public reuse and derivative databases. See [LICENSE](LICENSE) for the applicable notice and links to the full legal terms.
+The database files, including the subsets, are distributed under ODbL 1.0. Attribution and share-alike obligations apply to public reuse and derivative databases. See [LICENSE](LICENSE) for the applicable notice and links to the full legal terms. That notice covers `data/` only; `scripts/make_subsets.py` is code and falls under the repository's [AGPL-3.0 licence](../LICENSE).

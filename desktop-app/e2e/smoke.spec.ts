@@ -101,7 +101,7 @@ test("an empty portfolio links the sample datasets", async () => {
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute(
     "href",
-    /^https:\/\/github\.com\/JanisKre\/dealership_dataset\b/,
+    /^https:\/\/github\.com\/JanisKre\/DealerShipRiskMappingApp\/tree\/main\/datasets\b/,
   );
 });
 

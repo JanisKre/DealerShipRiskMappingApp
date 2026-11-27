@@ -79,7 +79,7 @@
   },
   "setup": {
     "dealersTitle": "Standortliste anlegen",
-    "dealersText": "Noch keine Standorte. Lade eine Händler-CSV hoch (zum Beispiel aus JanisKre/dealership_dataset); das Studio wählt daraus Standorte aus.",
+    "dealersText": "Noch keine Standorte. Lade eine Händler-CSV hoch (zum Beispiel aus datasets/data in diesem Repository); das Studio wählt daraus Standorte aus.",
     "dealersLabel": "Händler-CSV hochladen",
     "fetchTitle": "Kacheln laden",
     "fetchText_one": "{{count, number}} Standort in der Liste, aber noch keine Luftbilder. Das Studio lädt sie von den offenen Diensten der Länder.",
@@ -193,7 +193,7 @@
   },
   "sites": {
     "title": "Standortliste anlegen",
-    "description": "Aus einer Händler-CSV wählt das Studio verschiedene Standorte aus (nur Länder mit offenen Luftbildern, weit genug auseinander, über alle Länder verteilt). Beispieldateien gibt es im Repository JanisKre/dealership_dataset (OSM, ODbL).",
+    "description": "Aus einer Händler-CSV wählt das Studio verschiedene Standorte aus (nur Länder mit offenen Luftbildern, weit genug auseinander, über alle Länder verteilt). Beispieldateien liegen in datasets/data in diesem Repository (OSM, ODbL).",
     "file": "Händler-CSV",
     "count": "Standorte",
     "tooBig": "Die Datei ist zu groß (höchstens {{size}} MB).",

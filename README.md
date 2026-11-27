@@ -60,10 +60,10 @@ assessment. Sources and limitations are described in the
 
 ## Sample data
 
-The [German car dealership dataset](https://github.com/JanisKre/dealership_dataset)
+The [German car dealership dataset](./datasets/README.md) in `datasets/`
 contains 500 dealership locations from OpenStreetMap, with subsets of 250,
 100, 50 and 10. The files import directly; for a first test use
-[`car_dealerships_germany_10.csv`](https://github.com/JanisKre/dealership_dataset/raw/main/data/car_dealerships_germany_10.csv).
+[`car_dealerships_germany_10.csv`](https://github.com/JanisKre/DealerShipRiskMappingApp/raw/main/datasets/data/car_dealerships_germany_10.csv).
 They contain no insurance terms such as insured value or deductible.
 Data: OpenStreetMap contributors, ODbL 1.0.
 
@@ -161,6 +161,8 @@ Third-party components keep their own licences:
   repository. The training data (VisDrone, DOTA, DLR 3K Munich) is released
   for research; check its terms before bundling the model or using it
   commercially. See [training/README.md](./training/README.md#licences).
+- Sample datasets: the files in `datasets/data/` are OpenStreetMap data under
+  ODbL 1.0, not AGPL; see [datasets/LICENSE](./datasets/LICENSE).
 - Data: OpenStreetMap (ODbL 1.0), Overture Maps (CDLA Permissive 2.0,
   Foursquare places Apache 2.0) and the state orthophoto services
   (dl-de/by-2-0, dl-de/zero-2-0, CC BY 4.0). The app shows the required

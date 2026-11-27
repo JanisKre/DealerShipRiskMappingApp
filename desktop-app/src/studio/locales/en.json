@@ -79,7 +79,7 @@
   },
   "setup": {
     "dealersTitle": "Create the site list",
-    "dealersText": "No sites yet. Upload a dealer CSV (for example from JanisKre/dealership_dataset); the studio picks sites from it.",
+    "dealersText": "No sites yet. Upload a dealer CSV (for example from datasets/data in this repository); the studio picks sites from it.",
     "dealersLabel": "Upload dealer CSV",
     "fetchTitle": "Load tiles",
     "fetchText_one": "{{count, number}} site in the list, but no aerial imagery yet. The studio loads it from the states’ open services.",
@@ -193,7 +193,7 @@
   },
   "sites": {
     "title": "Create the site list",
-    "description": "From a dealer CSV the studio picks a varied set of sites (only states with open aerial imagery, far enough apart, spread over all states). Sample files are in the repository JanisKre/dealership_dataset (OSM, ODbL).",
+    "description": "From a dealer CSV the studio picks a varied set of sites (only states with open aerial imagery, far enough apart, spread over all states). Sample files are in datasets/data of this repository (OSM, ODbL).",
     "file": "Dealer CSV",
     "count": "Sites",
     "tooBig": "The file is too large ({{size}} MB at most).",

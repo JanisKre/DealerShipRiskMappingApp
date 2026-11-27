@@ -7,6 +7,17 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Sample datasets live in this repository.** The German car dealership
+  dataset (10 to 500 OpenStreetMap locations as CSV and Excel, ODbL 1.0)
+  moved from the separate repository `JanisKre/dealership_dataset` to
+  [`datasets/`](./datasets/README.md), together with its subset script;
+  CI checks that the subsets still match the 500-record file. The app's
+  link in the empty location list, the website downloads, the READMEs and
+  the training studio texts point to the new place. Releases up to 0.7.0
+  still link the old repository.
+
 ### Added
 
 - **Canopies in the roof overlay from height data.** Where the state
@@ -1170,7 +1181,7 @@ without any of the protocols switched on.
 
 - Sample data: the docs (Import format → Sample datasets), the quick start
   and the READMEs link the
-  [German car dealership dataset](https://github.com/JanisKre/dealership_dataset)
+  [German car dealership dataset](./datasets/README.md)
   with 10, 50, 100, 250 and 500 real dealership locations from OpenStreetMap
   (ODbL 1.0) as CSV and Excel. The files import without changes. In the
   app, the empty location list links to them (opens in the browser).
