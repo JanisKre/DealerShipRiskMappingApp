@@ -9,7 +9,7 @@ Test data: the [German car dealership dataset](../datasets/README.md)
 
 ## Stack
 
-Electron 44 · electron-vite · React 19 · TypeScript · shadcn/ui + Tailwind CSS 4
+Electron 45 · electron-vite · React 19 · TypeScript · shadcn/ui + Tailwind CSS 4
 · Zustand · better-sqlite3 · onnxruntime-node · sharp · Leaflet · recharts ·
 @tanstack/react-table · Zod (IPC validation)
 

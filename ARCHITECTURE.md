@@ -7,7 +7,7 @@ For feature scope, see the [README](./README.md#what-it-does).
 
 | Area               | Choice                                                   |
 | ------------------ | ---------------------------------------------------------|
-| Runtime/Shell      | Electron 44                                              |
+| Runtime/Shell      | Electron 45                                              |
 | Build/Bundler      | electron-vite 6 + Vite 8                                 |
 | Language           | TypeScript 6 (strict), separate tsconfigs (node/web)      |
 | UI framework       | React 19                                                  |

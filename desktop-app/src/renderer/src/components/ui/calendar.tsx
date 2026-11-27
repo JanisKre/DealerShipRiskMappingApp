@@ -4,7 +4,7 @@ import { DayPicker } from "react-day-picker";
 import { cn } from "@renderer/lib/utils";
 import { buttonVariants } from "@renderer/components/ui/button";
 
-/** shadcn/ui Calendar (react-day-picker 9). */
+/** shadcn/ui Calendar (react-day-picker 10). */
 function Calendar({
   className,
   classNames,

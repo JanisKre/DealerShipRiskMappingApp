@@ -17,6 +17,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   link in the empty location list, the website downloads, the READMEs and
   the training studio texts point to the new place. Releases up to 0.7.0
   still link the old repository.
+- Dependencies: Electron 45 (Chromium 156, Node 24) and react-day-picker 10
+  as major updates; 15 minor/patch updates for the desktop app and the
+  website, among them better-sqlite3 13.2; two GitHub Actions
+  (dependency-review-action 5.0.1, scorecard-action 2.6.0).
 
 ### Added
 
