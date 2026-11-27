@@ -65,6 +65,12 @@ export function redactSecrets(text: string): string {
 export class FileLogger {
   readonly path: string;
   private readonly rotatedPath: string;
+  /**
+   * Size of the log file after this process's last write; null before the
+   * first one. Only the main process writes the file, so the next write can
+   * decide on rotation without asking the file system by path first.
+   */
+  private size: number | null = null;
 
   constructor(
     private readonly dir: string,
@@ -81,20 +87,25 @@ export class FileLogger {
     )}\n`;
     try {
       mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-      // The size is read from the open file, not by path: the file that is
-      // measured is the one that is written or rotated.
-      let fd = openSync(this.path, "a", 0o600);
-      try {
-        if (fstatSync(fd).size + Buffer.byteLength(line) > this.maxBytes) {
-          // Closed before the rename: Windows does not move an open file.
-          closeSync(fd);
-          fd = -1;
+      if (
+        this.size !== null &&
+        this.size + Buffer.byteLength(line) > this.maxBytes
+      ) {
+        try {
           renameSync(this.path, this.rotatedPath);
-          fd = openSync(this.path, "a", 0o600);
+        } catch {
+          // File gone or locked by a viewer: keep logging to this path.
         }
+      }
+      // One open file per line: the size comes from the file that was just
+      // written, never from a second look-up by path. A file left at the
+      // limit by an earlier run is rotated with the second line.
+      const fd = openSync(this.path, "a", 0o600);
+      try {
         appendFileSync(fd, line, "utf-8");
+        this.size = fstatSync(fd).size;
       } finally {
-        if (fd !== -1) closeSync(fd);
+        closeSync(fd);
       }
     } catch {
       // Logging must never take the app down (full disk, removed folder).

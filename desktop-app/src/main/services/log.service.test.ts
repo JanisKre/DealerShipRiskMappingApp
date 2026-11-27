@@ -91,6 +91,33 @@ describe("FileLogger", () => {
     expect(tail.trimEnd().endsWith(`line 19 ${"x".repeat(20)}`)).toBe(true);
   });
 
+  it("rotates a file left at the limit by an earlier run and survives its removal", () => {
+    const dir = tempDir();
+    const first = new FileLogger(dir, 200, now);
+    for (let i = 0; i < 3; i++)
+      first.write("info", [`old ${i} ${"x".repeat(20)}`]);
+    // A new process does not know the size yet: its second line rotates.
+    const second = new FileLogger(dir, 200, now);
+    second.write("info", [`new 0 ${"x".repeat(20)}`]);
+    second.write("info", [`new 1 ${"x".repeat(20)}`]);
+    expect(readFileSync(join(dir, ROTATED_LOG_FILE_NAME), "utf-8")).toContain(
+      "new 0",
+    );
+    expect(readFileSync(join(dir, LOG_FILE_NAME), "utf-8")).toMatch(
+      /^\S+ \[info\] new 1 x+\n$/,
+    );
+    // The folder is removed while the app runs: logging starts afresh.
+    rmSync(dir, { recursive: true, force: true });
+    for (let i = 0; i < 6; i++)
+      second.write("info", [`late ${i} ${"x".repeat(20)}`]);
+    expect(
+      second
+        .tail(10_000)
+        .trimEnd()
+        .endsWith(`late 5 ${"x".repeat(20)}`),
+    ).toBe(true);
+  });
+
   it("returns only whole lines when the tail is cut", () => {
     const dir = tempDir();
     const logger = new FileLogger(dir, 1024 * 1024, now);

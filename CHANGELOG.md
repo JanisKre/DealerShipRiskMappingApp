@@ -24,6 +24,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 - Model check and log rotation read the size of the open file instead of
   asking by path first, so the file that is checked is the one that is then
   hashed, written or rotated (CodeQL `js/file-system-race`).
+- CI installs the Electron binary once before the macOS and Windows tests.
+  The parallel test workers used to start that download at the same time,
+  which failed on Windows now and then ("Electron failed to install
+  correctly").
 
 ### Added
 

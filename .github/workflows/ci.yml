@@ -106,6 +106,11 @@ jobs:
           cache: npm
           cache-dependency-path: desktop-app/package-lock.json
       - run: npm ci
+      # Electron fetches its binary on first use, not during `npm ci`. The
+      # parallel test workers would each start that download and collide on
+      # Windows ("Electron failed to install correctly"), so it is done once.
+      - name: Install the Electron binary
+        run: node node_modules/electron/install.js
       - run: npm run test
       - run: npm run build
       - run: npm run test:e2e
