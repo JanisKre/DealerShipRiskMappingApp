@@ -19,6 +19,12 @@ env:
 permissions:
   contents: read
 
+# A newer push to the same pull request replaces the running check; runs on
+# main always finish, so every commit there keeps its own result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Second net behind the pre-commit hook (.githooks/pre-commit) and GitHub
   # push protection: gitleaks scans the whole history with .gitleaks.toml.
@@ -27,6 +33,7 @@ jobs:
   # both values together; Dependabot does not track this pin.
   secrets:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: .
@@ -50,6 +57,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,6 +95,7 @@ jobs:
         # windows-2022 for a node-gyp-compatible toolchain (see release.yml).
         os: [macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,53 @@
+# Repository rulesets
+
+The rulesets of this repository as they are set on GitHub. GitHub is the
+live state; these files are the reviewed copy. Change a file here first, then
+apply it, so that a change to the rules shows up in the history.
+
+| File                      | Ruleset on GitHub                   | Bypass      | What it enforces                                                                |
+| ------------------------- | ----------------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `main-integrity.json`     | Main: integrity (no bypass)         | nobody      | No force-push, no deletion, linear history on `main`                            |
+| `main-review-and-ci.json` | Main: review and CI                 | repo admins | Pull request, code-owner approval, required checks, CodeQL results, squash only |
+| `tags-immutable.json`     | Release tags: immutable (no bypass) | nobody      | `v*` and `model-*` tags cannot be moved or deleted                              |
+| `tags-creation.json`      | Protect release tags                | repo admins | Only admins create `v*` and `model-*` tags                                      |
+
+The split is deliberate. The maintainer pushes to `main` directly, so the
+review and CI rules carry an admin bypass. The rules that protect history do
+not: they bind the maintainer, every coding agent and every token alike.
+
+## Apply a change
+
+```bash
+gh api repos/JanisKre/DealerShipRiskMappingApp/rulesets --jq '.[] | "\(.id)\t\(.name)"'
+gh api -X PUT repos/JanisKre/DealerShipRiskMappingApp/rulesets/<id> --input .github/rulesets/<file>.json
+```
+
+A new ruleset is created with `-X POST` on `.../rulesets`. The files can also
+be imported under Settings → Rules → Rulesets → Import a ruleset.
+
+## Settings outside the rulesets
+
+These live in the repository settings and are not stored as files:
+
+- Actions: only GitHub-owned actions and `ossf/scorecard-action`, pinned to a
+  full commit SHA; the default `GITHUB_TOKEN` is read-only and cannot create
+  or approve pull requests.
+- Workflows of pull requests from forks run only after the maintainer
+  approves them ("Require approval for all external contributors").
+- Releases are immutable: once published, the tag and the assets are locked.
+- Environment `release`: the maintainer approves each publication; only `v*`
+  tags and `main` may deploy to it.
+- Environment `github-pages`: only `main` may deploy.
+- Pull requests merge by squash only.
+- Secret scanning with push protection, Dependabot alerts and security
+  updates, CodeQL default setup (extended query suite), private
+  vulnerability reporting.
+
+## Limits
+
+- An admin can edit or disable a ruleset. A token that carries the
+  repository's Administration permission can do the same, so day-to-day
+  tokens should not carry it.
+- Push rules (file size, file extensions, paths) are not available for
+  public repositories on a personal account. The pre-commit hook and CI
+  cover secrets; `.gitignore` covers model binaries and build output.

@@ -59,6 +59,14 @@ the studio on `http://127.0.0.1:8770`.
   and push straight to `main` instead of creating a feature branch or PR,
   after typecheck, lint, tests, and build pass. Do not modify security
   controls or branch-protection settings to make a check pass.
+- Some rules on `main` and on release tags have no bypass, not even for the
+  owner (`.github/rulesets/README.md`): no force-push, no deletion, linear
+  history; `v*` and `model-*` tags cannot be moved or deleted. Push
+  fast-forward commits only (rebase onto `origin/main`, never merge), and
+  check a tag before pushing it, because it cannot be taken back. A push
+  that these rules reject is reported to the owner, not worked around.
+  Rulesets, environments and Actions settings are changed only when the
+  owner asks for it, and the files in `.github/rulesets/` change with them.
 - The owner runs the app from the main checkout, which git does not update
   when a worktree pushes. After every successful push to `main`, run
   `desktop-app/scripts/update-local-app.sh` (it fast-forwards the main

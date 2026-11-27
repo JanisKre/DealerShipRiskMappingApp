@@ -95,6 +95,15 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
+Only repository admins can push a `v*` tag, and a pushed tag can be neither
+moved nor deleted. The workflow builds into a draft release; the maintainer
+then approves the `publish-release` job (environment `release`). Published
+releases are immutable: the tag and the assets are locked, so a faulty
+release is followed by a new version.
+
+Branch and tag rules are documented in
+[`.github/rulesets/README.md`](.github/rulesets/README.md).
+
 The release download buttons in the root [README](README.md) link to
 fixed filenames (`releases/latest/download/...`), so they always point to
 whatever the most recent release published — no manual link updates needed.

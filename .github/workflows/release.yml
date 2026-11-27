@@ -33,6 +33,7 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +56,7 @@ jobs:
   prepare-release:
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
@@ -88,6 +90,7 @@ jobs:
         # build; windows-2022 has a known-good, node-gyp-compatible toolchain.
         os: [macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,6 +154,12 @@ jobs:
     needs: release
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The "release" environment requires the maintainer's approval and only
+    # accepts v* tags and main. Until then the release stays a draft, so the
+    # built artifacts can be inspected first. Publishing is final: releases
+    # are immutable, the tag and the assets cannot be changed afterwards.
+    environment: release
     permissions:
       contents: write
     steps:

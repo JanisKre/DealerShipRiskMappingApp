@@ -145,7 +145,9 @@ Hardening of the packaged app and its supply chain:
   Until Windows code signing and macOS notarization are in place, that
   account needs a phishing-resistant second factor (passkey or security
   key); release tags can only be created by admins ("Protect release tags"
-  ruleset), and every release carries checksums, an SBOM and a
+  ruleset) and can be neither moved nor deleted, a release is published
+  only after the maintainer approves it and is immutable from then on (tag
+  and assets are locked), and every release carries checksums, an SBOM and a
   build-provenance attestation (`gh attestation verify <file> --repo
 JanisKre/DealerShipRiskMappingApp`). Once a certificate exists, set
   `win.signtoolOptions.publisherName` in `electron-builder.json` so
