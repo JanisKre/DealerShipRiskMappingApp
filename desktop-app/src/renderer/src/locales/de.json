@@ -1620,6 +1620,10 @@
       "searchFailedHint": "Versuche es erneut. Bleibt der Fehler, hilft der Diagnose-Export in den Einstellungen.",
       "empty": "Noch keine Standorte. Füge über das „+“ oben eine Adresse hinzu.",
       "sampleData": "Kein Portfolio zur Hand? Beispieldaten mit 10 bis 500 echten Autohäusern",
+      "sampleDataSource": "Deutschland, aus OpenStreetMap (ODbL)",
+      "sampleDataSize_one": "{{count}} Standort",
+      "sampleDataSize_other": "{{count}} Standorte",
+      "sampleDataFailed": "Die Beispieldaten konnten nicht geladen werden.",
       "neighborSummary": {
         "none": "Keine versicherten Nachbarn im {{radius}}‑km‑Radius",
         "one": "1 versicherter Nachbar im {{radius}}‑km‑Radius",

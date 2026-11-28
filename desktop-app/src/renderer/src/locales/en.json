@@ -1620,6 +1620,10 @@
       "searchFailedHint": "Try again. If it keeps failing, the diagnostics export in Settings helps.",
       "empty": "No locations yet. Add an address with the “+” above.",
       "sampleData": "No portfolio at hand? Sample data with 10 to 500 real dealerships",
+      "sampleDataSource": "Germany, from OpenStreetMap (ODbL)",
+      "sampleDataSize_one": "{{count}} location",
+      "sampleDataSize_other": "{{count}} locations",
+      "sampleDataFailed": "The sample data could not be loaded.",
       "neighborSummary": {
         "none": "No insured neighbors within {{radius}} km",
         "one": "1 insured neighbor within {{radius}} km",

@@ -62,8 +62,10 @@ assessment. Sources and limitations are described in the
 
 The [German car dealership dataset](./datasets/README.md) in `datasets/`
 contains 500 dealership locations from OpenStreetMap, with subsets of 250,
-100, 50 and 10. The files import directly; for a first test use
-[`car_dealerships_germany_10.csv`](https://github.com/JanisKre/DealerShipRiskMappingApp/raw/main/datasets/data/car_dealerships_germany_10.csv).
+100, 50 and 10. The CSV files ship with the app: with an empty portfolio,
+"No portfolio at hand?" in the location list imports one of them. They
+also import like any other file; for a first test use
+[`car_dealerships_germany_10.csv`](./datasets/data/car_dealerships_germany_10.csv).
 They contain no insurance terms such as insured value or deductible.
 Data: OpenStreetMap contributors, ODbL 1.0.
 

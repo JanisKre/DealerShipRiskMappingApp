@@ -17,6 +17,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   link in the empty location list, the website downloads, the READMEs and
   the training studio texts point to the new place. Releases up to 0.7.0
   still link the old repository.
+- **Sample data ships with the app.** "No portfolio at hand?" in the empty
+  location list no longer opens a GitHub page (unreachable while the
+  repository is private) but offers the five CSV samples from `datasets/`
+  and opens them in the usual import dialog, offline.
+- **Map overlays take less room.** The map attribution stays on one small
+  line and shows in full on hover or keyboard focus. With the assistant
+  open, the folded legend and layer panel sit left and right as small
+  headers instead of two full-width bars; an opened one spans the map.
 - Dependencies: Electron 45 (Chromium 156, Node 24) and react-day-picker 10
   as major updates; 15 minor/patch updates for the desktop app and the
   website, among them better-sqlite3 13.2; two GitHub Actions

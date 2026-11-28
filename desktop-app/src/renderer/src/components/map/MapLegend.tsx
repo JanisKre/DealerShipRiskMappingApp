@@ -135,9 +135,8 @@ export function MapLegend({
       title={t("map.legend.title")}
       open={open}
       onOpenChange={setOpen}
-      // Folded, only as wide as its header; open (or in the narrow column,
-      // where the layer panel spans it too), the column's width.
-      className={open || narrow ? undefined : "w-auto"}
+      // Folded, only as wide as its header; open, the column's width.
+      className={open ? undefined : "w-auto"}
       detailsClassName="space-y-2.5 text-xs"
       details={
         <>

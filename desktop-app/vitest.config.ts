@@ -7,6 +7,7 @@ export default defineConfig({
       "@shared": resolve(__dirname, "src/shared"),
       "@renderer": resolve(__dirname, "src/renderer/src"),
       "@studio": resolve(__dirname, "src/studio"),
+      "@datasets": resolve(__dirname, "../datasets/data"),
     },
   },
   test: {

@@ -344,6 +344,23 @@ details[open] > summary:not(.list-none)::before {
   text-decoration: underline;
 }
 
+/* The attribution is a licence condition, but over a large area it names
+   every state's survey office and would cover the bottom of the map. It
+   stays on one small line, cut off at the right; pointing at it or tabbing
+   to one of its links shows it in full. */
+.leaflet-container .leaflet-control-attribution {
+  max-width: calc(100% - 1.5rem);
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leaflet-container .leaflet-control-attribution:hover,
+.leaflet-container .leaflet-control-attribution:focus-within {
+  white-space: normal;
+}
+
 /* Windows contrast themes (forced colours) drop background colours. */
 @media (forced-colors: active) {
   /* Selected states that are shown by background only: the open tab, the

@@ -24,7 +24,11 @@ import {
   haversineKm,
   nearbyInsured,
 } from "@shared/risk-math";
-import { SAMPLE_DATASETS_URL } from "@shared/constants";
+import {
+  SAMPLE_SIZES,
+  loadSampleDataset,
+  type SampleSize,
+} from "@renderer/lib/sampleDatasets";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
@@ -269,6 +273,19 @@ export function LocationsPanel({
     const file = e.target.files?.[0];
     if (file && onUploadFile) await onUploadFile(file);
     if (uploadRef.current) uploadRef.current.value = "";
+  }
+
+  /** A bundled sample portfolio, through the same import as a picked file. */
+  async function importSample(size: SampleSize): Promise<void> {
+    if (!onUploadFile) return;
+    let file: File;
+    try {
+      file = await loadSampleDataset(size);
+    } catch (error) {
+      notify.error(t("map.locationsPanel.sampleDataFailed"), { cause: error });
+      return;
+    }
+    await onUploadFile(file);
   }
 
   const subject = useMemo(
@@ -840,20 +857,35 @@ export function LocationsPanel({
                           {t("map.locationsPanel.importFileShort")}
                         </Button>
                       )}
-                      <Button
-                        asChild
-                        variant="link"
-                        size="sm"
-                        className="h-auto w-full whitespace-normal"
-                      >
-                        <a
-                          href={SAMPLE_DATASETS_URL}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {t("map.locationsPanel.sampleData")}
-                        </a>
-                      </Button>
+                      {onUploadFile && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              className="h-auto w-full whitespace-normal"
+                            >
+                              {t("map.locationsPanel.sampleData")}
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="center">
+                            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                              {t("map.locationsPanel.sampleDataSource")}
+                            </DropdownMenuLabel>
+                            {SAMPLE_SIZES.map((size) => (
+                              <DropdownMenuItem
+                                key={size}
+                                onSelect={() => void importSample(size)}
+                              >
+                                {t("map.locationsPanel.sampleDataSize", {
+                                  count: size,
+                                })}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </>
                   }
                 />

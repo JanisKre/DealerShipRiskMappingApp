@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -77,7 +78,18 @@ export default defineConfig({
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src'),
-        '@shared': resolve('src/shared')
+        '@shared': resolve('src/shared'),
+        // The sample portfolios (lib/sampleDatasets.ts), outside desktop-app/.
+        '@datasets': resolve(__dirname, '../datasets/data')
+      }
+    },
+    // The dev server serves files outside the project only when allowed.
+    server: {
+      fs: {
+        allow: [
+          searchForWorkspaceRoot(process.cwd()),
+          resolve(__dirname, '../datasets/data')
+        ]
       }
     },
     plugins: [react(), tailwindcss()]

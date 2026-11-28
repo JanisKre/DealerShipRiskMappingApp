@@ -809,19 +809,22 @@ export function MapPage(): React.JSX.Element {
           className={cn(
             "flex gap-2",
             narrowMap
-              ? "mt-auto shrink-0 flex-col"
+              ? // Back to the map's left edge: the column's left padding
+                // only keeps the notices clear of the zoom control.
+                "-ml-11 mt-auto shrink-0 flex-wrap items-end justify-between"
               : "absolute inset-x-3 items-end justify-between",
           )}
           style={narrowMap ? undefined : { top: cardsTop, bottom: cardsBottom }}
         >
-          {/* Narrow: every card spans the column, folded or open, so the
-              legend and the layer panel line up. */}
+          {/* Narrow: folded cards stay as small as their headers, the legend
+              left and the layer panel right; a column with an open card
+              takes the whole row, so the card spans the map. */}
           <div
             ref={cardColumnRef}
             className={cn(
               "flex flex-col gap-2",
               narrowMap
-                ? "items-stretch"
+                ? "min-w-0 items-start has-[>[data-state=open]]:basis-full"
                 : "max-h-full min-h-0 w-[22rem] min-w-0 shrink items-start justify-end",
             )}
           >
@@ -842,7 +845,7 @@ export function MapPage(): React.JSX.Element {
             className={cn(
               "flex flex-col",
               narrowMap
-                ? "items-stretch"
+                ? "ml-auto min-w-0 items-end has-[>[data-state=open]]:basis-full"
                 : "max-h-full min-h-0 w-72 min-w-0 shrink items-end justify-end",
             )}
           >
