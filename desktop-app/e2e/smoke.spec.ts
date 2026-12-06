@@ -93,16 +93,27 @@ test("settings tabs switch", async () => {
   }
 });
 
-test("an empty portfolio links the sample datasets", async () => {
+test("an empty portfolio offers the bundled sample datasets", async () => {
   await page.getByRole("link", { name: "Karte" }).first().click();
-  const link = page.getByRole("link", { name: /Beispieldaten mit 10 bis 500/ });
-  await expect(link).toBeVisible();
-  // Opened by the window-open handler in the system browser, never in-app.
-  await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute(
-    "href",
-    /^https:\/\/github\.com\/JanisKre\/DealerShipRiskMappingApp\/tree\/main\/datasets\b/,
-  );
+  // The samples ship in the bundle and open in the usual import dialog,
+  // no download and no link out of the app.
+  await page
+    .getByRole("button", { name: /Beispieldaten mit 10 bis 500/ })
+    .click();
+  for (const size of [10, 50, 100, 250, 500]) {
+    await expect(
+      page.getByRole("menuitem", { name: `${size} Standorte`, exact: true }),
+    ).toBeVisible();
+  }
+  await page.getByRole("menuitem", { name: "10 Standorte" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Portfolio importieren")).toBeVisible();
+  await expect(dialog.getByText(/^Vorschau/)).toBeVisible();
+  await expectTranslated();
+
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("import preview lists rows before anything is analysed", async () => {
