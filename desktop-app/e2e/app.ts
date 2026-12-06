@@ -30,8 +30,15 @@ export async function launchApp(
   if (process.platform === "linux" && process.env.CI) args.push("--no-sandbox");
   // ELECTRON_RUN_AS_NODE would start Node instead of the app; the renderer
   // URL would point the build at a dev server.
+  // The window stays hidden unless DRM_E2E_SHOW=1, so a local run does not
+  // jump in front of other work (see DRM_E2E_HIDDEN in the main process).
+  const hidden = process.env["DRM_E2E_SHOW"] !== "1";
   const env = Object.fromEntries(
-    Object.entries({ ...process.env, DRM_E2E_USER_DATA: userData }).filter(
+    Object.entries({
+      ...process.env,
+      DRM_E2E_USER_DATA: userData,
+      ...(hidden ? { DRM_E2E_HIDDEN: "1" } : {}),
+    }).filter(
       (entry): entry is [string, string] =>
         entry[1] !== undefined &&
         entry[0] !== "ELECTRON_RUN_AS_NODE" &&

@@ -60,6 +60,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **End-to-end tests run in the background.** `npm run test:e2e` keeps the
+  app window hidden (no Dock icon, no focus change), so a run no longer
+  jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.
+
 - **Canopies in the roof overlay from height data.** Where the state
   publishes its surface and terrain models as a coverage service (NRW,
   Hessen, Berlin/Brandenburg), the buildings overlay adds canopies and roof

@@ -62,6 +62,10 @@ const e2eUserData = process.env["DRM_E2E_USER_DATA"];
 if (!app.isPackaged && e2eUserData) {
   app.setPath("userData", e2eUserData);
 }
+// They also run without a visible window by default, so a test run does not
+// take the screen and keyboard focus from whoever works on the machine
+// (DRM_E2E_SHOW=1 in the tests shows it). Unpackaged runs only.
+const e2eHidden = !app.isPackaged && process.env["DRM_E2E_HIDDEN"] === "1";
 
 // The renderer's own scheme must be known before the app is ready.
 registerAppScheme();
@@ -200,10 +204,15 @@ function createWindow(): BrowserWindow {
       // Release builds have no developer tools: they would give whoever
       // sits at the window (or a shortcut) a console in the app's origin.
       devTools: !app.isPackaged,
+      // A window that is never shown would otherwise throttle timers and
+      // animation frames like a background tab.
+      backgroundThrottling: !e2eHidden,
     },
   });
 
-  mainWindow.on("ready-to-show", () => mainWindow.show());
+  mainWindow.on("ready-to-show", () => {
+    if (!e2eHidden) mainWindow.show();
+  });
   watchRenderer(mainWindow);
   // Save pending changes before the window goes; a quit that was held for
   // this is resumed afterwards (macOS keeps the app open otherwise).
@@ -364,7 +373,9 @@ app.whenReady().then(() => {
     app.setAppUserModelId("io.github.janiskre.dealership-risk-mapping");
   }
   if (process.platform === "darwin" && !app.isPackaged) {
-    app.dock?.setIcon(appIcon);
+    // A hidden test run gets no Dock icon and never becomes the active app.
+    if (e2eHidden) app.setActivationPolicy("accessory");
+    else app.dock?.setIcon(appIcon);
   }
 
   // No page may embed a <webview> (a frame with its own preferences).
