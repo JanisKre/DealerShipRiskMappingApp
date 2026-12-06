@@ -37,6 +37,22 @@ the project follows [Semantic Versioning](https://semver.org/).
   The parallel test workers used to start that download at the same time,
   which failed on Windows now and then ("Electron failed to install
   correctly").
+- Dependencies (Dependabot, December): Electron 45.4.1, lucide-react 1.79.0
+  (app and website), recharts 3.11.1, fast-check 4.11.0, and
+  codeql-action/upload-sarif 4.39.4.
+
+### Security
+
+- DOMPurify 3.5.1 (used by jsPDF for the PDF report): two
+  `SAFE_FOR_TEMPLATES` bypasses.
+- minimatch 11.0.10: quadratic compile time, unbounded pattern cache and a
+  cache-key bypass (lint and packaging tools).
+- cross-spawn 7.1.2: command and argument injection on Windows (lint and
+  native-module rebuild).
+- tar 7.5.24: non-finite PAX size. The other tar advisories are fixed only
+  in tar 8, which node-gyp and electron-builder do not support yet; both
+  use tar at build time only, on checksummed downloads and our own build
+  output.
 
 ### Added
 
