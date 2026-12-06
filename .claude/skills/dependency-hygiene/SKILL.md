@@ -7,7 +7,11 @@ description: Review npm and GitHub Actions dependency changes and Dependabot upd
 
 - Keep `package.json` and `package-lock.json` synchronized.
 - Run `npm audit`, `npm outdated`, typecheck, lint, tests, and build after
-  dependency changes.
+  dependency changes. The CI and release gate is
+  `npm audit --omit=dev --audit-level=high`: it blocks on what ships in the
+  app. Advisories in build tools (electron-builder, node-gyp) come in as
+  Dependabot alerts; fix them when a compatible version exists, otherwise
+  dismiss them as tolerable risk with the reason and when to revisit.
 - Review transitive dependencies and lockfile integrity, not only direct
   versions.
 - Keep dependency-review checks on incoming PRs.

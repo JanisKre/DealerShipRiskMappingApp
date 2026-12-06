@@ -53,6 +53,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   in tar 8, which node-gyp and electron-builder do not support yet; both
   use tar at build time only, on checksummed downloads and our own build
   output.
+- The `npm audit` gate in CI and release checks the packages that ship in
+  the app (`--omit=dev`). Build-tool advisories are tracked as Dependabot
+  alerts; the tar ones are dismissed as tolerable risk until node-gyp
+  supports tar 8.
 
 ### Added
 
