@@ -55,7 +55,7 @@ npm run dev       # starts Main + Preload + Renderer with HMR
 | `npm run pack`          | Build unpacked app (release/)       |
 | `npm run dist`          | Build installer (dmg/nsis/AppImage) |
 
-`npm run test:e2e` runs the app without a visible window (no Dock icon on
+Locally, `npm run test:e2e` runs the app without a visible window (no Dock icon on
 macOS, no focus change), so other work on the machine goes on undisturbed.
 `DRM_E2E_SHOW=1 npm run test:e2e` shows the window to watch or debug a run.
 

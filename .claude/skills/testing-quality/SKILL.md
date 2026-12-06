@@ -17,7 +17,8 @@ description: Extend the repository's unit, coverage, smoke, and regression verif
 - Add an Electron smoke/E2E test when a user-visible workflow cannot be
   meaningfully verified by unit tests.
 - E2E tests start the app through `launchApp` in `e2e/app.ts`, which keeps
-  the window hidden (`DRM_E2E_HIDDEN`, honoured by unpackaged builds only)
-  so a run never takes the screen or keyboard focus; `DRM_E2E_SHOW=1` shows
-  it. Drive the UI through Playwright, not OS-level input, so tests keep
+  the window hidden on local runs (`DRM_E2E_HIDDEN`, honoured by unpackaged
+  builds only) so a run never takes the screen or keyboard focus;
+  `DRM_E2E_SHOW=1` shows it. CI keeps the window shown: under xvfb a hidden
+  window rendered the dark theme incompletely for the axe contrast checks. Drive the UI through Playwright, not OS-level input, so tests keep
   working without a visible, focused window.
