@@ -924,7 +924,8 @@
       "zones": "Hail zone distribution",
       "topLocations": "Top locations by hail EAL",
       "changes": "Changes since analysis",
-      "stockTrend": "Stock over time"
+      "stockTrend": "Stock over time",
+      "seriesRanking": "Stock on archived images"
     },
     "detailDialog": {
       "imageryCountedOn": "Vehicles counted on",
@@ -1632,6 +1633,30 @@
       "withoutSweep_other": "{{count}} locations are missing at threshold {{value}}: counted before thresholds were evaluated, count them again.",
       "hint": "Each point compares the locations imaged in that period with their own usual stock (median of all their images). Small points stand for fewer than three locations.",
       "scanPerSite": "The image series is scanned site by site: in the site details under “Imagery history”."
+    },
+    "seriesRanking": {
+      "title": "Stock on archived images",
+      "description_one": "{{count}} of {{total}} locations with a scanned image series: the highest count against the vehicles of the hail EAL or the declared value.",
+      "description_other": "{{count}} of {{total}} locations with a scanned image series: the highest count against the vehicles of the hail EAL or the declared value.",
+      "empty": "No location’s image series has been scanned yet.",
+      "loading": "Reading the image series …",
+      "failed": "The image series could not be read.",
+      "referenceLabel": "Compare the highest count with",
+      "reference": {
+        "basis": "Hail EAL vehicles",
+        "declared": "Declared value"
+      },
+      "referenceColumn": {
+        "basis": "EAL vehicles",
+        "declared": "Declared (vehicles)"
+      },
+      "images": "Comparable images",
+      "imagesValue": "{{comparable}} of {{counted}}",
+      "confirmed": "confirmed",
+      "single": "single image",
+      "excess": "Above",
+      "noDeclared": "None of these locations has a value declared in the import.",
+      "note": "Only locations whose image series was scanned by hand. Declared value ÷ vehicle value from the parameters. A view on archived images: the hail EAL keeps its own vehicle count. Open-air vehicles on the days an image exists; not a stock audit."
     }
   },
   "map": {

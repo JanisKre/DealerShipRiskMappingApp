@@ -50,6 +50,7 @@ export const IPC = {
   stockSeriesBoxes: "stockSeries:boxes",
   stockSeriesReview: "stockSeries:review",
   stockSeriesUsedArea: "stockSeries:usedArea",
+  stockSeriesSites: "stockSeries:sites",
   stockSeriesStockRange: "stockSeries:stockRange",
   stockSeriesProgress: "stockSeries:progress",
 

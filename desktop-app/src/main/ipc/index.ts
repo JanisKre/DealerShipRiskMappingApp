@@ -159,7 +159,9 @@ import {
 import {
   cancelStockScan,
   onStockScanProgress,
+  reportStockSeries,
   reviewStockScene,
+  scannedStockSites,
   startStockScan,
   stockRange,
   stockSceneBoxes,
@@ -283,6 +285,7 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     ({ lat, lon, outlines, threshold, ...site }) =>
       stockUsedArea(site, lat, lon, outlines, threshold),
   );
+  handle(IPC.stockSeriesSites, ({ sessionId }) => scannedStockSites(sessionId));
   handle(IPC.stockSeriesReview, ({ key, review, ...site }) =>
     reviewStockScene(site, key, review),
   );
@@ -408,7 +411,14 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     ),
   }));
   handle(IPC.exportLocationReport, async (input) => ({
-    path: rememberExport(await exportLocationReport(input)),
+    path: rememberExport(
+      await exportLocationReport(
+        input,
+        input.sessionId
+          ? reportStockSeries(input.sessionId, input.dealership)
+          : null,
+      ),
+    ),
   }));
   handle(IPC.exportReadonlyView, async ({ session, locale }) => ({
     path: rememberExport(await exportReadonlyView(session, locale)),

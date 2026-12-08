@@ -280,6 +280,33 @@ layer needs at least three such images and otherwise says how many there
 are. It shows where stock stood on the days photographed, not where it
 always stands, and does not enter any figure or the risk model.
 
+## Site report and ranking
+
+**Site report.** The location report PDF ("Report" in the site details)
+adds a section "Vehicle stock on archived state aerial images" when the
+site's series holds a counted state flight (`exportedSeries`). It lists
+the state flights, newest first, at each image's standard threshold (a
+hand count where the user gave one), with class and band, and the figures
+over these flights alone. Counts from Esri images, Esri's copies of state
+flights included, stay in the app (`exportableScene`): Esri's terms on
+passing on counts derived from Wayback imagery are not settled. The
+section says how many counted Esri images were left out and carries the
+attribution the state licences ask for (dl-de/zero-2-0, CC BY 4.0). The
+report request carries the portfolio id; the main process reads the
+stored series itself (`reportStockSeries`). The stock range line of the
+EAL derivation is unchanged.
+
+**Ranking.** The dashboard tile "Stock on archived images"
+(`SeriesRankingPanel.tsx`, IPC `stockSeries:sites`) lists the sites whose
+series was scanned by hand, with comparable images, typical stock, highest
+count (confirmed or single), evidence grade, and the highest count against
+a reference: the vehicles of the hail EAL (`hailVehicleBasis`) or the
+vehicles the declared portfolio value stands for (declared value ÷ vehicle
+value from the parameters). Sites are ordered by how far the highest count
+lies above the reference (`rankByRatio`); sites without one come last. The
+figures follow the stock view threshold. There is no portfolio-wide scan:
+a site enters the ranking once its series was scanned in its details.
+
 ## Filter order
 
 The roof mask keeps a roof whose detections are packed like a parking deck,
@@ -297,7 +324,8 @@ only where a roof straddles the outline.
 (fake archive and fake detector: discovery, resume, cancel, failure keeps a
 count, stale scenes, the queue, reviews kept through a recount, the used
 area), `stock-series.test.ts` (scene key, comparability, figures, evidence
-grade, confirmed peak, exclusion and hand count), and `vehicle-timeline.service.test.ts` for the
+grade, confirmed peak, exclusion and hand count, export extract, ranking
+order), `location-report.service.test.ts` (series section of the report), and `vehicle-timeline.service.test.ts` for the
 capture retry.
 
 ## Limits
@@ -310,6 +338,7 @@ differences mix stock variation with image quality, shadows, boundary fit
 and site changes. Only the context capture is counted (at most 190 m around
 the point, more for a large outline). Esri's terms on automated counting of
 Wayback imagery and storing derived boxes are not settled (plan, "Open
-decisions"); the series is therefore per site and not exported. This is a
+decisions"); counts from Esri images therefore stay in the app, and only
+the states' own flights reach the site report. This is a
 screening estimate, not a stock audit and not an engineering, legal or
 insurance decision.

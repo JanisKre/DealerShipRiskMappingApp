@@ -148,6 +148,17 @@ export function clearSeries({ sessionId, siteId }: SiteRef): void {
   })();
 }
 
+/** Ids of the portfolio's sites with at least one counted image. */
+export function listScannedSites(sessionId: string): string[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT DISTINCT site_id FROM stock_scenes
+       WHERE session_id = ? AND vehicles IS NOT NULL ORDER BY site_id`,
+    )
+    .all(sessionId) as Array<{ site_id: string }>;
+  return rows.map((row) => row.site_id);
+}
+
 /** Whether the portfolio is stored (the series rows reference it). */
 export function sessionExists(sessionId: string): boolean {
   return (

@@ -274,6 +274,63 @@ describe("location report", () => {
     expect(text).not.toContain("PRIVATE NOTE");
   });
 
+  it("prints the state flights of the image series and withholds Esri's", () => {
+    const figures = {
+      images: 2,
+      counted: 2,
+      comparable: 2,
+      failed: 0,
+      queued: 0,
+      excluded: 0,
+      typical: 48,
+      highest: { key: "b", capturedAt: "2010-04-17", count: 52 },
+      lowest: { key: "a", capturedAt: "2019-06-17", count: 44 },
+      peakConfirmed: true,
+      spanYears: 9.2,
+      grade: "insufficient" as const,
+    };
+    const text = Buffer.from(
+      buildLocationReportPdf(
+        { dealership: site, locale: "en", reviewNotes: [] },
+        null,
+        history,
+        new Date("2026-11-13T00:00:00Z"),
+        {
+          rows: [
+            {
+              capturedAt: "2019-06-17",
+              label: "Historische DOP NRW 2019",
+              resolutionM: 0.1,
+              comparability: "comparable",
+              count: 44,
+              band: { low: 40, high: 49 },
+              byHand: false,
+              excluded: false,
+            },
+            {
+              capturedAt: "2010-04-17",
+              label: "Historische DOP NRW 2010",
+              resolutionM: 0.1,
+              comparability: "comparable",
+              count: 52,
+              band: null,
+              byHand: true,
+              excluded: false,
+            },
+          ],
+          figures,
+          withheld: 7,
+          attributions: ["GeoBasis-DE / NRW (2019), dl-de/zero-2-0"],
+        },
+      ),
+    ).toString("latin1");
+    expect(text).toContain("Vehicle stock on archived state aerial images");
+    expect(text).toContain("Historische DOP NRW 2010");
+    expect(text).toContain(String.raw`52 \(by hand\)`);
+    expect(text).toContain("7 further images from Esri World Imagery Wayback");
+    expect(text).toContain(String.raw`GeoBasis-DE / NRW \(2019\)`);
+  });
+
   it("writes 'no vehicle count' instead of an EAL of 0", () => {
     const uncounted = {
       ...site,

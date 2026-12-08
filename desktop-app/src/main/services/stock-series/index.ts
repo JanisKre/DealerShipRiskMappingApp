@@ -1,12 +1,18 @@
-import type {
-  StockOutlines,
-  StockScanProgress,
-  StockSceneBoxes,
-  StockSceneReview,
-  StockSeries,
-  UsedArea,
+import {
+  exportedSeries,
+  type ExportedSeries,
+  type StockOutlines,
+  type StockScanProgress,
+  type StockSceneBoxes,
+  type StockSceneReview,
+  type StockSeries,
+  type UsedArea,
 } from "@shared/stock-series";
-import type { BoundaryResult, VehicleTimeline } from "@shared/types";
+import type {
+  AnalyzedDealership,
+  BoundaryResult,
+  VehicleTimeline,
+} from "@shared/types";
 import { osmWaitDeadline } from "../boundary/overpass-client";
 import {
   activeModelId,
@@ -19,7 +25,11 @@ import {
 import { stateArchiveCandidates } from "../imagery-source.service";
 import { completeCapture, timelineRadiusM } from "../vehicle-timeline.service";
 import { waybackSiteHistory } from "../wayback.service";
-import { writeSceneReview, type SiteRef } from "../../db/stock-series.repo";
+import {
+  listScannedSites,
+  writeSceneReview,
+  type SiteRef,
+} from "../../db/stock-series.repo";
 import { StockScanQueue, type ScanRequest } from "./scan.service";
 import {
   readSceneBoxes,
@@ -124,6 +134,37 @@ export function stockUsedArea(
     modelId: activeModelId(),
     radiusM: radiusFor(lat, lon, outlines),
   });
+}
+
+/**
+ * The state flights of a site's series for its report (`exportedSeries`);
+ * null without one or when the series cannot be read: the report is
+ * written without the section rather than not at all.
+ */
+export function reportStockSeries(
+  sessionId: string,
+  d: Pick<
+    AnalyzedDealership,
+    "id" | "lat" | "lon" | "boundary" | "boundaryPeriods"
+  >,
+): ExportedSeries | null {
+  try {
+    const outlines = {
+      current: d.boundary?.polygon ?? null,
+      periods: d.boundaryPeriods ?? [],
+    };
+    return exportedSeries(
+      stockSeries({ sessionId, siteId: d.id }, d.lat, d.lon, outlines).scenes,
+    );
+  } catch (err) {
+    console.warn("Location report: image series not readable:", err);
+    return null;
+  }
+}
+
+/** Sites of the portfolio with at least one counted image (ranking). */
+export function scannedStockSites(sessionId: string): string[] {
+  return listScannedSites(sessionId);
 }
 
 export function stockSceneBoxes(

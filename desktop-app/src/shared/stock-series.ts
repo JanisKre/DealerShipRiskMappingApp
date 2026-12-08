@@ -671,3 +671,123 @@ export function usedAreaScene(scene: StockSeriesScene): boolean {
     sceneFamily(scene.image).startsWith("survey")
   );
 }
+
+// --- Export and ranking -----------------------------------------------------------
+
+/**
+ * Whether an image's count may leave the app (site report): the states' own
+ * orthophotos, published under open licences (dl-de/zero-2-0 in NRW, CC BY
+ * 4.0 in Bavaria). Esri's terms on automated counting of Wayback imagery and
+ * on passing derived counts on are not settled, so counts from Esri images,
+ * Esri's copies of state flights included, stay in the app.
+ */
+export function exportableScene(
+  scene: Pick<StockSeriesScene, "image">,
+): boolean {
+  return scene.image.kind === "state-dop";
+}
+
+/** What a site's highest count is set against in the ranking. */
+export const SERIES_REFERENCES = ["basis", "declared"] as const;
+export type SeriesReference = (typeof SERIES_REFERENCES)[number];
+
+/**
+ * Vehicles a declared portfolio value stands for at the given value per
+ * vehicle; null without a declared value or a vehicle value.
+ */
+export function declaredVehicles(
+  assetValue: number | undefined,
+  vehicleValueEur: number,
+): number | null {
+  if (assetValue == null || assetValue <= 0 || vehicleValueEur <= 0) {
+    return null;
+  }
+  return assetValue / vehicleValueEur;
+}
+
+/** The highest count as a multiple of the reference; null without either. */
+export function highestAgainst(
+  highest: number | null,
+  reference: number | null,
+): number | null {
+  if (highest == null || reference == null || reference <= 0) return null;
+  return highest / reference;
+}
+
+/**
+ * Orders the ranking: the highest count furthest above its reference first
+ * (where the stock seen on archived images most exceeds what the hail EAL
+ * or the portfolio states), sites without a ratio last, by name.
+ */
+export function rankByRatio<T extends { ratio: number | null; name: string }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort((a, b) => {
+    if (a.ratio == null || b.ratio == null) {
+      if (a.ratio != null) return -1;
+      if (b.ratio != null) return 1;
+    } else if (a.ratio !== b.ratio) {
+      return b.ratio - a.ratio;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/** One state flight in the site report. */
+export interface ExportedSeriesRow {
+  capturedAt: string | null;
+  label: string;
+  resolutionM: number | null;
+  comparability: Comparability | null;
+  /** At the scene's own standard threshold, or the hand count. */
+  count: number | null;
+  band: { low: number; high: number } | null;
+  byHand: boolean;
+  excluded: boolean;
+}
+
+/** What the site report prints of a series: the state flights only. */
+export interface ExportedSeries {
+  rows: ExportedSeriesRow[];
+  /** Figures over the exported images alone. */
+  figures: SeriesFigures;
+  /** Counted images whose counts stay in the app (Esri). */
+  withheld: number;
+  /** Distinct attributions of the exported images, as their licence asks. */
+  attributions: string[];
+}
+
+/**
+ * The part of a series the site report may carry (`exportableScene`): the
+ * counted state flights, newest first, at each image's standard threshold,
+ * with figures over these images alone. Null when no state flight is
+ * counted.
+ */
+export function exportedSeries(
+  scenes: readonly StockSeriesScene[],
+): ExportedSeries | null {
+  const done = scenes.filter((s) => s.status === "done");
+  const exported = done
+    .filter(exportableScene)
+    .sort((a, b) =>
+      (b.image.capturedAt ?? "").localeCompare(a.image.capturedAt ?? ""),
+    );
+  if (exported.length === 0) return null;
+  return {
+    rows: exported.map((scene) => ({
+      capturedAt: scene.image.capturedAt,
+      label: scene.image.label,
+      resolutionM: scene.image.resolutionM,
+      comparability: sceneComparability(scene),
+      count: sceneCountAt(scene, null),
+      band: sceneBandAt(scene, null),
+      byHand: scene.review?.correctedCount != null,
+      excluded: scene.review?.excluded != null,
+    })),
+    figures: seriesFigures(exported, null),
+    withheld: done.length - exported.length,
+    attributions: [
+      ...new Set(exported.map((s) => s.image.attribution).filter(Boolean)),
+    ],
+  };
+}

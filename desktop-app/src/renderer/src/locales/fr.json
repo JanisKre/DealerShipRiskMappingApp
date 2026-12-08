@@ -924,7 +924,8 @@
       "zones": "Répartition par zone de grêle",
       "topLocations": "Principaux sites par EAL grêle",
       "changes": "Changements depuis l’analyse",
-      "stockTrend": "Stock dans le temps"
+      "stockTrend": "Stock dans le temps",
+      "seriesRanking": "Stock sur images d’archive"
     },
     "detailDialog": {
       "imageryCountedOn": "Véhicules comptés sur",
@@ -1632,6 +1633,30 @@
       "withoutSweep_other": "{{count}} sites manquent au seuil {{value}} : comptés avant l’évaluation des seuils, recomptez-les.",
       "hint": "Chaque point compare les sites photographiés pendant la période à leur propre stock habituel (médiane de toutes leurs images). Les petits points représentent moins de trois sites.",
       "scanPerSite": "La série d’images est analysée site par site : dans le détail du site, sous « Historique des images »."
+    },
+    "seriesRanking": {
+      "title": "Stock sur images d’archive",
+      "description_one": "{{count}} site sur {{total}} avec une série d’images analysée : le comptage le plus élevé face aux véhicules de l’EAL grêle ou à la valeur déclarée.",
+      "description_other": "{{count}} sites sur {{total}} avec une série d’images analysée : le comptage le plus élevé face aux véhicules de l’EAL grêle ou à la valeur déclarée.",
+      "empty": "Aucune série d’images n’a encore été analysée.",
+      "loading": "Lecture des séries d’images …",
+      "failed": "Les séries d’images n’ont pas pu être lues.",
+      "referenceLabel": "Comparer le comptage le plus élevé avec",
+      "reference": {
+        "basis": "Véhicules de l’EAL grêle",
+        "declared": "Valeur déclarée"
+      },
+      "referenceColumn": {
+        "basis": "Véhicules EAL",
+        "declared": "Déclarés (véhicules)"
+      },
+      "images": "Images comparables",
+      "imagesValue": "{{comparable}} sur {{counted}}",
+      "confirmed": "confirmé",
+      "single": "image unique",
+      "excess": "Au-dessus",
+      "noDeclared": "Aucun de ces sites n’a de valeur déclarée à l’import.",
+      "note": "Seuls les sites dont la série d’images a été analysée à la main. Valeur déclarée ÷ valeur du véhicule des paramètres. Une vue sur les images d’archive : l’EAL grêle garde son propre nombre de véhicules. Véhicules en plein air les jours où une image existe ; pas un audit de stock."
     }
   },
   "map": {

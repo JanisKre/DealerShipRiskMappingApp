@@ -197,6 +197,7 @@ function DetailBody({
   const navigate = useNavigate();
   const dealerships = useAppStore((s) => s.dealerships);
   const parameters = useAppStore((s) => s.parameters);
+  const sessionId = useAppStore((s) => s.sessionId);
   const reanalyze = useAppStore((s) => s.reanalyzeDealership);
   const reanalyzing = useAppStore((s) => s.analyzingIds.includes(d.id));
   const [exporting, setExporting] = useState(false);
@@ -341,6 +342,8 @@ function DetailBody({
         sourceLines: reportSourceLines(d).map((line) =>
           localizedReportLine(t, line).slice(0, 600),
         ),
+        // The site's image series: the report prints its state flights.
+        ...(sessionId ? { sessionId } : {}),
       });
       if (path) notify.exported("dashboard.detailDialog.reportSaved", path);
     } catch (err) {

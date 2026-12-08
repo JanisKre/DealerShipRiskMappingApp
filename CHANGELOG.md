@@ -109,6 +109,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   flight, the copy is shown but counts once. The stepper and the version
   list on the map show these flights ("State archive"). The stock range
   of the risk model reads the Esri images as before.
+- **Image series in the site report and a ranking of scanned sites.** The
+  location report adds the counted state flights (NRW, Bayern) with their
+  figures and licence attribution; counts from Esri images stay in the app
+  until Esri's terms are settled, and the report says how many were left
+  out. The new dashboard tile "Stock on archived images" ranks the sites
+  whose image series was scanned by how far the highest count lies above
+  the vehicles of the hail EAL or the declared value. Scanning stays per
+  site; the risk model is unchanged.
 - **Review images, evidence grade and used area.** Each counted image on
   the dashboard can be excluded with a reason, given a hand count or a
   note; reviews survive a recount. The figures add an evidence grade

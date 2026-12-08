@@ -510,6 +510,7 @@ export const ipcRequest = {
   "stockSeries:boxes": StockSceneBoxesRequestSchema,
   "stockSeries:review": StockSceneReviewRequestSchema,
   "stockSeries:usedArea": StockUsedAreaRequestSchema,
+  "stockSeries:sites": z.object({ sessionId: StockSiteIdSchema }),
   "stockSeries:stockRange": StockRangeRequestSchema,
   "weather:fetch": z.object({ lat: LatitudeSchema, lon: z.number() }),
   "risk:score": z.object({
@@ -612,6 +613,8 @@ export const ipcRequest = {
      * shows them; without it the report prints the stored English lines.
      */
     sourceLines: z.array(z.string().min(1).max(600)).max(16).optional(),
+    /** The portfolio: the report then prints the site's state flights. */
+    sessionId: StockSiteIdSchema.optional(),
   }),
   "llm:testConnection": z.void(),
   "llm:listModels": z.void(),
@@ -805,6 +808,8 @@ export const ipcResponse = {
   "stockSeries:boxes": StockSceneBoxesSchema.nullable(),
   "stockSeries:review": z.void(),
   "stockSeries:usedArea": UsedAreaSchema,
+  /** Sites of the portfolio with at least one counted image. */
+  "stockSeries:sites": z.array(StockSiteIdSchema).max(10_000),
   "stockSeries:stockRange": VehicleTimelineSchema.nullable(),
   "weather:fetch": z.record(z.string(), z.number()),
   "risk:score": RiskAssessmentSchema,

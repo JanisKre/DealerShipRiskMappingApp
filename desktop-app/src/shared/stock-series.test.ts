@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ImageryCandidate } from "./imagery-sources";
 import {
   capturePrecision,
+  declaredVehicles,
   distinctScenes,
+  exportableScene,
+  exportedSeries,
+  highestAgainst,
+  rankByRatio,
   edgeMarginM,
   sceneBandAt,
   outlineFor,
@@ -422,5 +427,93 @@ describe("duplicates", () => {
     });
     expect(sceneComparability(copy)).toBe("display");
     expect(seriesFigures([original, copy], null).comparable).toBe(1);
+  });
+});
+
+describe("export and ranking", () => {
+  it("exports counts from the states' own orthophotos only", () => {
+    const state: ImageryCandidate = {
+      id: "dop-archive:NW:2010",
+      kind: "state-dop",
+      label: "Historische DOP NRW 2010",
+      capturedAt: "2010-04-17",
+      dateSource: "state-flight-index",
+      resolutionM: 0.1,
+      zoom: 20,
+      attribution: "test",
+      state: "NW",
+      vintage: 2010,
+      archive: true,
+    };
+    expect(exportableScene({ image: state })).toBe(true);
+    // Esri's copy of a state flight stays in the app.
+    const copy = wayback(2011, "2010-01-01", "Geobasis NRW");
+    expect(exportableScene({ image: copy })).toBe(false);
+  });
+
+  it("sets the highest count against the basis or the declared value", () => {
+    expect(declaredVehicles(1_000_000, 25_000)).toBe(40);
+    expect(declaredVehicles(undefined, 25_000)).toBeNull();
+    expect(declaredVehicles(0, 25_000)).toBeNull();
+    expect(declaredVehicles(1_000_000, 0)).toBeNull();
+    expect(highestAgainst(60, 40)).toBe(1.5);
+    expect(highestAgainst(60, 0)).toBeNull();
+    expect(highestAgainst(null, 40)).toBeNull();
+  });
+
+  it("ranks the largest excess first and sites without a ratio last", () => {
+    const rows = [
+      { name: "B", ratio: null },
+      { name: "C", ratio: 1.2 },
+      { name: "A", ratio: null },
+      { name: "D", ratio: 1.8 },
+    ];
+    expect(rankByRatio(rows).map((r) => r.name)).toEqual(["D", "C", "A", "B"]);
+  });
+});
+
+describe("exportedSeries", () => {
+  const flight = (year: number, day: string): ImageryCandidate => ({
+    id: `dop-archive:NW:${year}`,
+    kind: "state-dop",
+    label: `Historische DOP NRW ${year}`,
+    capturedAt: `${year}-${day}`,
+    dateSource: "state-flight-index",
+    resolutionM: 0.1,
+    zoom: 20,
+    attribution: `© GeoBasis-DE / NRW (${year}), dl-de/zero-2-0`,
+    state: "NW",
+    vintage: year,
+    archive: true,
+  });
+
+  it("carries the counted state flights and withholds Esri's counts", () => {
+    const scenes = [
+      scene("2024-06-01|maxar", "2024-06-01", [40, 30, 20]),
+      scene("2019-06-17|survey:NW", "2019-06-17", [50, 44, 30], {
+        image: flight(2019, "06-17"),
+      }),
+      scene("2010-04-17|survey:NW", "2010-04-17", [60, 47, 33], {
+        image: flight(2010, "04-17"),
+        review: { correctedCount: 52, reviewedAt: "2026-12-08T10:00:00Z" },
+      }),
+      scene("2007-04-27|survey:NW", null, [], {
+        image: flight(2007, "04-27"),
+        status: "failed",
+      }),
+    ];
+    const out = exportedSeries(scenes)!;
+    expect(out.rows.map((r) => [r.capturedAt, r.count, r.byHand])).toEqual([
+      ["2019-06-17", 44, false],
+      ["2010-04-17", 52, true],
+    ]);
+    expect(out.withheld).toBe(1);
+    expect(out.figures.comparable).toBe(2);
+    expect(out.figures.highest?.count).toBe(52);
+    expect(out.attributions).toHaveLength(2);
+  });
+
+  it("is null without a counted state flight", () => {
+    expect(exportedSeries([scene("a", "2024-06-01", [1, 1, 1])])).toBeNull();
   });
 });

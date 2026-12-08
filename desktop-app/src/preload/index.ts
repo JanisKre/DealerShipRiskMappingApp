@@ -108,6 +108,11 @@ const api = {
     request: IpcRequest["stockSeries:usedArea"],
   ): Promise<IpcResponse["stockSeries:usedArea"]> =>
     ipcRenderer.invoke(IPC.stockSeriesUsedArea, request),
+  /** Ids of the portfolio's sites with at least one counted image. */
+  scannedStockSites: (
+    request: IpcRequest["stockSeries:sites"],
+  ): Promise<IpcResponse["stockSeries:sites"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesSites, request),
   /** Stores the user's review of one image (excluded, counted by hand). */
   reviewStockScene: (
     request: IpcRequest["stockSeries:review"],

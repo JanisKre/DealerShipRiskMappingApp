@@ -15,6 +15,7 @@ import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
 import { getHailHistory } from "./hail-history/hail-history.service";
 import { aerialImageForBbox, type AerialCapture } from "./tiles.service";
 import { siteProvenance } from "./export-content";
+import type { ExportedSeries } from "@shared/stock-series";
 
 /**
  * One-page PDF for a single location — what goes to a colleague or broker:
@@ -78,6 +79,47 @@ const LABELS = {
     hailHistoryFailed: "Hagelhistorie konnte nicht geladen werden.",
     hailHistoryNote:
       "Datenbasis: Deutscher Wetterdienst. Punktbeobachtungen, kein Ereigniskatalog; fließt nicht in die EAL ein.",
+    series: "Fahrzeugbestand auf historischen Landesluftbildern",
+    seriesHead: [
+      "Befliegung",
+      "Bild",
+      "Auflösung",
+      "Klasse",
+      "Fahrzeuge",
+      "Spanne",
+    ],
+    seriesClass: {
+      comparable: "vergleichbar",
+      coarse: "grob",
+      display: "nur gezeigt",
+    } as Record<string, string>,
+    seriesByHand: "von Hand",
+    seriesExcluded: "ausgeschlossen",
+    seriesFigures: (
+      typ: string,
+      n: number,
+      hi: string,
+      date: string,
+      peak: string,
+      grade: string,
+    ) =>
+      `Typischer Bestand ${typ} Fahrzeuge (Median von ${n} vergleichbaren Bildern) · höchste Zählung ${hi} am ${date} (${peak}) · Beleglage: ${grade}`,
+    seriesNoFigures: "Keine vergleichbare Befliegung: keine Kennzahlen.",
+    seriesPeak: {
+      confirmed: "bestätigt durch ein zweites Bild innerhalb 20 %",
+      single: "Einzelbeobachtung",
+      insufficient: "zu wenige Bilder für einen Spitzenwert",
+    },
+    seriesGrade: {
+      insufficient: "nicht ausreichend",
+      indicative: "Hinweis",
+      supported: "belastbar",
+    } as Record<string, string>,
+    seriesWithheld: (n: number) =>
+      `${n} weitere Bilder aus Esri World Imagery Wayback wurden in der App gezählt; ihre Zählungen stehen nicht in diesem Bericht, solange die Nutzungsbedingungen von Esri für abgeleitete Zählungen ungeklärt sind.`,
+    seriesNote:
+      "Zählung des Fahrzeugdetektors der App bei seiner Standardschwelle, innerhalb der zum Flugdatum gültigen Grundstücksgrenze, Dächer maskiert. Nur vergleichbare Bilder (≤ 0,25 m, vollständig, Dächer maskiert) gehen in die Kennzahlen ein. Gezählt werden Fahrzeuge unter freiem Himmel an den Flugtagen; keine Bestandsprüfung.",
+    seriesImages: "Luftbilder",
     review: "Offene Prüfpunkte",
     reviewNone: "Keine",
     sources: "Datenbasis und Einschränkungen",
@@ -136,6 +178,40 @@ const LABELS = {
     hailHistoryFailed: "The hail history could not be loaded.",
     hailHistoryNote:
       "Data basis: Deutscher Wetterdienst. Point observations, not an event catalogue; not used in the EAL.",
+    series: "Vehicle stock on archived state aerial images",
+    seriesHead: ["Flight", "Image", "Resolution", "Class", "Vehicles", "Range"],
+    seriesClass: {
+      comparable: "comparable",
+      coarse: "coarse",
+      display: "shown only",
+    } as Record<string, string>,
+    seriesByHand: "by hand",
+    seriesExcluded: "excluded",
+    seriesFigures: (
+      typ: string,
+      n: number,
+      hi: string,
+      date: string,
+      peak: string,
+      grade: string,
+    ) =>
+      `Typical stock ${typ} vehicles (median of ${n} comparable images) · highest count ${hi} on ${date} (${peak}) · evidence: ${grade}`,
+    seriesNoFigures: "No comparable flight: no figures.",
+    seriesPeak: {
+      confirmed: "confirmed by a second image within 20 %",
+      single: "single observation",
+      insufficient: "too few images for a peak",
+    },
+    seriesGrade: {
+      insufficient: "insufficient",
+      indicative: "indicative",
+      supported: "supported",
+    } as Record<string, string>,
+    seriesWithheld: (n: number) =>
+      `${n} further images from Esri World Imagery Wayback were counted in the app; their counts are not part of this report while Esri's terms of use for derived counts are unsettled.`,
+    seriesNote:
+      "Counts by the app's vehicle detector at its standard threshold, inside the lot outline valid at the flight date, roofs masked. Only comparable images (≤ 0.25 m, complete, roofs masked) enter the figures. Open-air vehicles on the flight days; not a stock audit.",
+    seriesImages: "Aerial images",
     review: "Open review points",
     reviewNone: "None",
     sources: "Data basis and limitations",
@@ -195,6 +271,40 @@ const LABELS = {
     hailHistoryFailed: "L'historique de grêle n'a pas pu être chargé.",
     hailHistoryNote:
       "Source : Deutscher Wetterdienst. Observations ponctuelles, pas un catalogue d'événements ; non utilisé dans l'EAL.",
+    series: "Stock de véhicules sur les orthophotos historiques des Länder",
+    seriesHead: ["Vol", "Image", "Résolution", "Classe", "Véhicules", "Plage"],
+    seriesClass: {
+      comparable: "comparable",
+      coarse: "grossière",
+      display: "affichée seulement",
+    } as Record<string, string>,
+    seriesByHand: "à la main",
+    seriesExcluded: "exclue",
+    seriesFigures: (
+      typ: string,
+      n: number,
+      hi: string,
+      date: string,
+      peak: string,
+      grade: string,
+    ) =>
+      `Stock typique ${typ} véhicules (médiane de ${n} images comparables) · comptage le plus élevé ${hi} le ${date} (${peak}) · base de preuve : ${grade}`,
+    seriesNoFigures: "Aucun vol comparable : pas de chiffres.",
+    seriesPeak: {
+      confirmed: "confirmé par une seconde image à moins de 20 %",
+      single: "observation unique",
+      insufficient: "trop peu d'images pour un pic",
+    },
+    seriesGrade: {
+      insufficient: "insuffisante",
+      indicative: "indicative",
+      supported: "étayée",
+    } as Record<string, string>,
+    seriesWithheld: (n: number) =>
+      `${n} autres images d'Esri World Imagery Wayback ont été comptées dans l'application ; leurs comptages ne figurent pas dans ce rapport tant que les conditions d'utilisation d'Esri pour les comptages dérivés ne sont pas clarifiées.`,
+    seriesNote:
+      "Comptage du détecteur de véhicules de l'application à son seuil standard, dans la limite de terrain valable à la date du vol, toits masqués. Seules les images comparables (≤ 0,25 m, complètes, toits masqués) entrent dans les chiffres. Véhicules en plein air les jours de vol ; pas un audit de stock.",
+    seriesImages: "Orthophotos",
     review: "Points à vérifier",
     reviewNone: "Aucun",
     sources: "Sources et limites",
@@ -223,10 +333,13 @@ export interface LocationReportInput {
   reviewNotes: string[];
   /** Sources and limitations translated by the renderer (see the IPC schema). */
   sourceLines?: string[];
+  /** The portfolio, to read the site's image series (state flights only). */
+  sessionId?: string;
 }
 
 export async function exportLocationReport(
   input: LocationReportInput,
+  series: ExportedSeries | null = null,
 ): Promise<string | null> {
   const { dealership } = input;
   const { canceled, filePath } = await dialog.showSaveDialog({
@@ -248,7 +361,7 @@ export async function exportLocationReport(
       return null;
     }),
   ]);
-  const pdf = buildLocationReportPdf(input, image, history, new Date());
+  const pdf = buildLocationReportPdf(input, image, history, new Date(), series);
   await writeFile(filePath, Buffer.from(pdf));
   return filePath;
 }
@@ -394,6 +507,7 @@ export function buildLocationReportPdf(
   image: ReportImage | null,
   history: HailHistory | null,
   now: Date,
+  series: ExportedSeries | null = null,
 ): ArrayBuffer {
   const { dealership: d, locale } = input;
   const L = LABELS[locale];
@@ -644,6 +758,71 @@ export function buildLocationReportPdf(
   }
   paragraph(L.hailHistoryNote, 100);
   y += 4;
+
+  if (series) {
+    section(L.series);
+    const date = (iso: string | null): string =>
+      iso
+        ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(intl, {
+            timeZone: "UTC",
+          })
+        : "-";
+    autoTable(doc, {
+      startY: y,
+      head: [[...L.seriesHead]],
+      body: series.rows.map((row) => [
+        date(row.capturedAt),
+        row.label,
+        row.resolutionM == null ? "-" : `${num(row.resolutionM, 2)} m`,
+        [
+          row.comparability ? L.seriesClass[row.comparability] : "-",
+          row.excluded ? L.seriesExcluded : "",
+        ]
+          .filter(Boolean)
+          .join(", "),
+        row.count == null
+          ? "-"
+          : `${num(row.count)}${row.byHand ? ` (${L.seriesByHand})` : ""}`,
+        row.band ? `${num(row.band.low)}-${num(row.band.high)}` : "-",
+      ]),
+      theme: "grid",
+      margin: { left: margin, right: margin, bottom: 60 },
+      styles: { fontSize: 7.5, cellPadding: 2.5, textColor: 20 },
+      headStyles: {
+        fillColor: [30, 41, 59],
+        textColor: 255,
+        fontStyle: "bold",
+      },
+      columnStyles: { 4: { halign: "right" }, 5: { halign: "right" } },
+    });
+    y =
+      ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+        ?.finalY ?? y) + 12;
+    const f = series.figures;
+    if (f.typical != null && f.highest) {
+      paragraph(
+        L.seriesFigures(
+          num(f.typical, 1),
+          f.comparable,
+          num(f.highest.count),
+          date(f.highest.capturedAt),
+          f.grade === "insufficient"
+            ? L.seriesPeak.insufficient
+            : f.peakConfirmed
+              ? L.seriesPeak.confirmed
+              : L.seriesPeak.single,
+          L.seriesGrade[f.grade],
+        ),
+      );
+    } else {
+      paragraph(L.seriesNoFigures, 100);
+    }
+    paragraph(L.seriesNote, 100, 7.5);
+    if (series.withheld > 0)
+      paragraph(L.seriesWithheld(series.withheld), 100, 7.5);
+    paragraph(`${L.seriesImages}: ${series.attributions.join("; ")}`, 100, 7.5);
+    y += 4;
+  }
 
   section(L.review);
   paragraph(

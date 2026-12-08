@@ -924,7 +924,8 @@
       "zones": "Hagelzonen-Verteilung",
       "topLocations": "Top-Standorte nach Hagel-EAL",
       "changes": "Änderungen seit der Analyse",
-      "stockTrend": "Bestand über die Zeit"
+      "stockTrend": "Bestand über die Zeit",
+      "seriesRanking": "Bestand auf Archivbildern"
     },
     "detailDialog": {
       "imageryCountedOn": "Fahrzeuge gezählt auf",
@@ -1632,6 +1633,30 @@
       "withoutSweep_other": "{{count}} Standorte fehlen bei Schwellwert {{value}}: vor der Schwellwert-Auswertung gezählt, bitte neu zählen.",
       "hint": "Jeder Punkt vergleicht die Standorte, die in diesem Zeitraum aufgenommen wurden, mit ihrem eigenen üblichen Bestand (Median aller ihrer Bildstände). Kleine Punkte stehen für weniger als drei Standorte.",
       "scanPerSite": "Die Bildreihe wird je Standort gescannt: in den Standortdetails unter „Bildhistorie“."
+    },
+    "seriesRanking": {
+      "title": "Bestand auf Archivbildern",
+      "description_one": "{{count}} von {{total}} Standorten mit gescannter Bildreihe: die höchste Zählung gegenüber den Fahrzeugen der Hagel-EAL oder dem angegebenen Wert.",
+      "description_other": "{{count}} von {{total}} Standorten mit gescannter Bildreihe: die höchste Zählung gegenüber den Fahrzeugen der Hagel-EAL oder dem angegebenen Wert.",
+      "empty": "Noch keine Bildreihe eines Standorts gescannt.",
+      "loading": "Bildreihen werden gelesen …",
+      "failed": "Die Bildreihen konnten nicht gelesen werden.",
+      "referenceLabel": "Höchste Zählung vergleichen mit",
+      "reference": {
+        "basis": "Fahrzeuge der Hagel-EAL",
+        "declared": "Angegebener Wert"
+      },
+      "referenceColumn": {
+        "basis": "EAL-Fahrzeuge",
+        "declared": "Angegeben (Fahrzeuge)"
+      },
+      "images": "Vergleichbare Bilder",
+      "imagesValue": "{{comparable}} von {{counted}}",
+      "confirmed": "bestätigt",
+      "single": "Einzelbild",
+      "excess": "Darüber",
+      "noDeclared": "Keiner dieser Standorte hat einen im Import angegebenen Wert.",
+      "note": "Nur Standorte, deren Bildreihe von Hand gescannt wurde. Angegebener Wert ÷ Fahrzeugwert aus den Parametern. Eine Sicht auf Archivbilder: Die Hagel-EAL behält ihre eigene Fahrzeugzahl. Fahrzeuge unter freiem Himmel an den Tagen, an denen ein Bild existiert; keine Bestandsprüfung."
     }
   },
   "map": {

@@ -188,3 +188,62 @@ export function useStockSeries(d: AnalyzedDealership | null): {
   }, [sessionId, id, lat, lon, outlines, revision]);
   return { series, loading, progress };
 }
+
+/** A scanned site with its series' images, for the portfolio ranking. */
+export interface ScannedSite {
+  d: AnalyzedDealership;
+  scenes: StockSeries["scenes"];
+}
+
+/**
+ * The image series of the portfolio's scanned sites (at least one counted
+ * image), read again whenever a scan makes progress. Sites are scanned by
+ * hand, one at a time, so this reads few series.
+ */
+export function useScannedSites(dealerships: readonly AnalyzedDealership[]): {
+  sites: ScannedSite[];
+  loading: boolean;
+  failed: boolean;
+} {
+  subscribe();
+  const sessionId = useAppStore((s) => s.sessionId);
+  const revision = useStockScanStore((s) => s.revision);
+  const [state, setState] = useState<{
+    sites: ScannedSite[];
+    loading: boolean;
+    failed: boolean;
+  }>({ sites: [], loading: false, failed: false });
+  useEffect(() => {
+    if (!sessionId) {
+      setState({ sites: [], loading: false, failed: false });
+      return;
+    }
+    let cancelled = false;
+    setState((s) => ({ ...s, loading: true }));
+    void (async () => {
+      try {
+        const ids = new Set(await window.api.scannedStockSites({ sessionId }));
+        const sites: ScannedSite[] = [];
+        for (const d of dealerships) {
+          if (!ids.has(d.id)) continue;
+          const series = await window.api.stockSeries({
+            sessionId,
+            siteId: d.id,
+            lat: d.lat,
+            lon: d.lon,
+            outlines: outlinesOf(d),
+          });
+          sites.push({ d, scenes: series.scenes });
+        }
+        if (!cancelled) setState({ sites, loading: false, failed: false });
+      } catch (error: unknown) {
+        console.error("Reading the scanned sites failed:", error);
+        if (!cancelled) setState({ sites: [], loading: false, failed: true });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, dealerships, revision]);
+  return state;
+}

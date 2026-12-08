@@ -41,6 +41,7 @@ describe("tile layout storage", () => {
       "changes",
       "asIf",
       "stockTrend",
+      "seriesRanking",
     ]);
   });
 
@@ -90,6 +91,10 @@ describe("parseDashboardCommand", () => {
     expect(parseDashboardCommand("Hide the stock over time")).toEqual({
       action: "hide",
       ids: ["stockTrend"],
+    });
+    expect(parseDashboardCommand("Zeige die Bildreihen")).toEqual({
+      action: "show",
+      ids: ["seriesRanking"],
     });
   });
 

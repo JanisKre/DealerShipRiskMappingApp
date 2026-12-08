@@ -59,6 +59,7 @@ import { DealershipDetailDialog } from "@renderer/components/dashboard/Dealershi
 import { DealershipTable } from "@renderer/components/dashboard/DealershipTable";
 import { AsIfHistoryPanel } from "@renderer/components/dashboard/AsIfHistoryPanel";
 import { PortfolioStockTrendPanel } from "@renderer/components/dashboard/PortfolioStockTrendPanel";
+import { SeriesRankingPanel } from "@renderer/components/dashboard/SeriesRankingPanel";
 import { HailZoneDistribution } from "@renderer/components/dashboard/HailZoneDistribution";
 import { InsightsPanel } from "@renderer/components/dashboard/InsightsPanel";
 import { ChangeReportPanel } from "@renderer/components/dashboard/ChangeReportPanel";
@@ -749,6 +750,13 @@ function renderTile(
       );
     case "stockTrend":
       return <PortfolioStockTrendPanel dealerships={props.filtered} />;
+    case "seriesRanking":
+      return (
+        <SeriesRankingPanel
+          dealerships={props.filtered}
+          onSelect={props.onSelect}
+        />
+      );
     case "zones":
       return <HailZoneDistribution dealerships={props.filtered} />;
     case "topLocations":
