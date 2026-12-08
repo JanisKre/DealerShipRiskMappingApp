@@ -56,10 +56,63 @@ DATASET_YAML = WORK / "dataset.yaml"
 # Test sites: never trained on, never used to pick a threshold or a checkpoint.
 # Kept outside data/dataset so rebuilding the dataset cannot move them.
 TEST_SITES = DATA / "test_sites.txt"
+# Validation sites: the canonical list, also outside data/dataset, so a dataset build
+# that fails half-way can never make the next build draw a fresh split.
+VAL_SITES = DATA / "val_sites.txt"
+# Older datasets kept the list inside the dataset folder; read as a fallback only.
+LEGACY_VAL_SITES = DATA / "dataset" / "val_sites.txt"
+# A data folder holding this file is a blind labelling folder (gold.py): no model
+# suggestions may be written into it.
+BLIND_MARKER = DATA / "BLIND"
 
 
 def test_sites() -> set[str]:
     return set(TEST_SITES.read_text().split()) if TEST_SITES.exists() else set()
+
+
+def val_sites() -> set[str]:
+    """The validation sites: data/val_sites.txt, else the list an older dataset build left."""
+    for path in (VAL_SITES, LEGACY_VAL_SITES):
+        if path.exists():
+            return set(path.read_text().split())
+    return set()
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """Writes through a unique temporary file and a rename: a crash or a parallel reader
+    never sees half a label file."""
+    import tempfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def write_json_atomic(path: Path, data, indent: int = 1) -> None:
+    write_text_atomic(path, json.dumps(data, indent=indent))
+
+
+def sha256_file(path: Path) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def blind_folder() -> bool:
+    return BLIND_MARKER.exists()
 
 
 def base_weight_dirs() -> list[Path]:

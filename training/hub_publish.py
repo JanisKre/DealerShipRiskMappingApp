@@ -1,0 +1,314 @@
+"""Checks, packs and uploads a release-candidate folder to the Hugging Face Hub.
+
+release_candidate.py writes export/candidates/<version>/hub/. This tool never changes
+that folder; it only reads it:
+
+    python hub_publish.py verify export/candidates/<version>/hub
+    python hub_publish.py smoke  export/candidates/<version>/hub      # needs onnxruntime + numpy
+    python hub_publish.py bundle export/candidates/<version>/hub      # → ../hub-bundle.tar.gz
+    python hub_publish.py unpack hub-bundle.tar.gz out/hub            # safe extraction (CI)
+    python hub_publish.py upload export/candidates/<version>/hub --repo-id <owner>/<repo> --tag model-...
+
+`verify` refuses a folder whose SHA256SUMS does not match, that holds files not listed
+there, whose report is not publishable, whose lineage contains a research-only or
+unknown source, whose manifest lacks what the app needs, or whose model card lacks its
+YAML header. `upload` runs `verify` first, needs `huggingface_hub>=1.19.0`
+(requirements-publish.txt) and a token in HF_TOKEN — locally a fine-grained write token
+for that one repo, in CI the short-lived token the "Publish model to Hugging Face"
+workflow gets through Trusted Publishing (OIDC). The repo must already exist: the
+OIDC token is scoped to it and cannot create one. A tag that exists on the Hub is never
+moved; the upload stops instead.
+
+Only the standard library and licences.py are imported at the top, so the CI job does
+not need the training environment.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import tarfile
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from licences import research_only  # noqa: E402
+
+MODEL = "dealer_vehicles"
+REQUIRED = (f"{MODEL}.onnx", f"{MODEL}.json", "best.pt", "passport.json", "eval/report.json", "LICENSE", "NOTICE", "CITATION.cff", "README.md")
+MANIFEST_KEYS = ("schemaVersion", "name", "version", "task", "imgsz", "gsdM", "classes", "vehicleClasses")
+CARD_KEYS = ("license: agpl-3.0", "library_name: ultralytics")
+TAG = re.compile(r"^model-[a-z0-9._-]{1,60}$")
+REPO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+MAX_BUNDLE_BYTES = 2 * 1024**3
+MAX_MEMBERS = 200
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_sums(hub: Path) -> dict[str, str]:
+    sums: dict[str, str] = {}
+    for line in (hub / "SHA256SUMS").read_text().splitlines():
+        if not line.strip():
+            continue
+        digest, _, name = line.partition("  ")
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not name or name.startswith("/") or ".." in Path(name).parts:
+            raise ValueError(f"bad SHA256SUMS line: {line!r}")
+        sums[name] = digest
+    return sums
+
+
+def verify(hub: Path) -> list[str]:
+    """Problems with the folder; empty when it may be published."""
+    problems: list[str] = []
+    if not (hub / "SHA256SUMS").is_file():
+        return [f"{hub} has no SHA256SUMS"]
+    try:
+        sums = read_sums(hub)
+    except ValueError as e:
+        return [str(e)]
+    present = {str(f.relative_to(hub)) for f in hub.rglob("*") if f.is_file() or f.is_symlink()} - {"SHA256SUMS"}
+    for f in hub.rglob("*"):
+        if f.is_symlink():
+            problems.append(f"symlink not allowed: {f.relative_to(hub)}")
+    for name in sorted(present - set(sums)):
+        problems.append(f"not in SHA256SUMS: {name}")
+    for name, digest in sorted(sums.items()):
+        path = hub / name
+        if not path.is_file():
+            problems.append(f"missing: {name}")
+        elif sha256(path) != digest:
+            problems.append(f"checksum mismatch: {name}")
+    for name in REQUIRED:
+        if name not in sums:
+            problems.append(f"required file missing: {name}")
+    if problems:
+        return problems
+
+    report = json.loads((hub / "eval" / "report.json").read_text())
+    if not report.get("publishable"):
+        failed = [g["gate"] for g in report.get("gates", []) if not g.get("passed")]
+        problems.append(f"report is not publishable (failed gates: {', '.join(failed) or 'unknown'})")
+    if report.get("testPartial"):
+        problems.append("scored on a partial test split")
+    passport = json.loads((hub / "passport.json").read_text())
+    lineage = passport.get("lineageSources") or []
+    bad = research_only(lineage) + [s for s in lineage if s == "unknown-ancestry"]
+    if not lineage:
+        problems.append("passport has no lineageSources")
+    if bad:
+        problems.append(f"lineage contains research-only or unknown sources: {', '.join(bad)}")
+    onnx_sha = sums[f"{MODEL}.onnx"]
+    if passport.get("weightsSha256") and passport["weightsSha256"] != sums["best.pt"]:
+        problems.append("passport weightsSha256 does not match best.pt")
+
+    manifest = json.loads((hub / f"{MODEL}.json").read_text())
+    for key in MANIFEST_KEYS:
+        if key not in manifest:
+            problems.append(f"manifest lacks {key}")
+    if manifest.get("schemaVersion") != 1:
+        problems.append("manifest schemaVersion is not 1")
+    if manifest.get("sha256") and manifest["sha256"] != onnx_sha:
+        problems.append("manifest sha256 does not match the ONNX file")
+    conf = manifest.get("defaultConfidence")
+    if conf is not None and not 0.05 <= conf <= 0.95:
+        problems.append(f"manifest defaultConfidence {conf} out of range")
+    if any("unknown ancestry" in str(s).lower() for s in manifest.get("trainingData", [])):
+        problems.append("manifest trainingData says unknown ancestry")
+
+    card = (hub / "README.md").read_text()
+    head = card.split("---", 2)
+    if not card.startswith("---\n") or len(head) < 3:
+        problems.append("model card has no YAML header")
+    else:
+        for key in CARD_KEYS:
+            if key not in head[1]:
+                problems.append(f"model card header lacks `{key}`")
+    if "<owner>" in card:
+        problems.append("model card still has the <owner> placeholder (pass --repo-id to release_candidate.py)")
+    return problems
+
+
+def smoke(hub: Path) -> str:
+    """Runs the ONNX file once on a blank image and checks the output layout."""
+    import numpy as np  # noqa: PLC0415
+    import onnxruntime as ort  # noqa: PLC0415
+
+    manifest = json.loads((hub / f"{MODEL}.json").read_text())
+    size = int(manifest["imgsz"])
+    session = ort.InferenceSession(str(hub / f"{MODEL}.onnx"), providers=["CPUExecutionProvider"])
+    inp = session.get_inputs()[0]
+    out = session.run(None, {inp.name: np.zeros((1, 3, size, size), dtype=np.float32)})[0]
+    nc = len(manifest["classes"])
+    fmt = manifest.get("outputFormat", "raw")
+    if fmt == "raw":
+        want = 4 + nc + (1 if manifest["task"] == "obb" else 0)
+        if out.ndim != 3 or out.shape[1] != want:
+            raise SystemExit(f"output shape {out.shape}, expected [1, {want}, N] for {nc} classes ({manifest['task']}, raw)")
+    else:
+        want = 7 if manifest["task"] == "obb" else 6
+        if out.ndim != 3 or out.shape[2] != want:
+            raise SystemExit(f"output shape {out.shape}, expected [1, N, {want}] (end2end)")
+    if not np.isfinite(out).all():
+        raise SystemExit("output holds NaN or infinity")
+    return f"ONNX ok: input {inp.name} {list(inp.shape)}, output {list(out.shape)}"
+
+
+def bundle(hub: Path, out: Path) -> Path:
+    """A reproducible tar.gz of the folder (sorted, fixed times and owners)."""
+    names = ["SHA256SUMS", *sorted(read_sums(hub))]
+    with out.open("wb") as raw:
+        import gzip  # noqa: PLC0415
+
+        with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
+            for name in names:
+                data = (hub / name).read_bytes()
+                info = tarfile.TarInfo(f"hub/{name}")
+                info.size, info.mtime, info.mode = len(data), 0, 0o644
+                info.uid = info.gid = 0
+                info.uname = info.gname = ""
+                tar.addfile(info, io.BytesIO(data))
+    return out
+
+
+def unpack(archive: Path, dest: Path) -> Path:
+    """Extracts a bundle, accepting regular files under hub/ only."""
+    if archive.stat().st_size > MAX_BUNDLE_BYTES:
+        raise SystemExit("bundle too large")
+    if dest.exists() and any(dest.iterdir()):
+        raise SystemExit(f"{dest} is not empty")
+    dest.mkdir(parents=True, exist_ok=True)
+    total = 0
+    with tarfile.open(archive, "r:gz") as tar:
+        members = tar.getmembers()
+        if len(members) > MAX_MEMBERS:
+            raise SystemExit("bundle has too many members")
+        for m in members:
+            parts = Path(m.name).parts
+            if not m.isfile() or not parts or parts[0] != "hub" or len(parts) < 2 or ".." in parts or m.name.startswith("/"):
+                raise SystemExit(f"refusing bundle member {m.name!r}")
+            total += m.size
+            if total > MAX_BUNDLE_BYTES:
+                raise SystemExit("bundle expands too large")
+            target = dest.joinpath(*parts[1:])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            src = tar.extractfile(m)
+            assert src is not None
+            with target.open("wb") as f:
+                while chunk := src.read(1 << 20):
+                    f.write(chunk)
+    return dest
+
+
+HF_TOKEN_URL = "https://huggingface.co/oauth/token"
+HF_AUDIENCE = "https://huggingface.co"
+
+
+def oidc_token(repo_id: str) -> str:
+    """Trades the GitHub Actions OIDC token for a short-lived Hub token scoped to repo_id
+    (Hugging Face Trusted Publishing). Needs `permissions: id-token: write`."""
+    import urllib.parse  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+
+    url, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not url or not bearer:
+        raise SystemExit("no GitHub OIDC token available (run in Actions with id-token: write)")
+    sep = "&" if "?" in url else "?"
+    req = urllib.request.Request(f"{url}{sep}audience={urllib.parse.quote(HF_AUDIENCE, safe='')}", headers={"Authorization": f"Bearer {bearer}"})
+    with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 — URL comes from the Actions runner
+        github_jwt = json.load(r)["value"]
+    body = json.dumps({
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+        "subject_token": github_jwt,
+        "resource": repo_id,
+    }).encode()
+    req = urllib.request.Request(HF_TOKEN_URL, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 — fixed https URL
+            token = json.load(r)["access_token"]
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"Hugging Face refused the token exchange ({e.code}); is a Trusted Publisher set up for {repo_id} with this repository, branch and workflow?") from None
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::add-mask::{token}")
+    return token
+
+
+def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
+    if not REPO_ID.fullmatch(repo_id):
+        raise SystemExit(f"invalid repo id {repo_id!r}")
+    if not TAG.fullmatch(tag):
+        raise SystemExit(f"invalid tag {tag!r} (expected model-...)")
+    token = oidc_token(repo_id) if use_oidc else os.environ.get("HF_TOKEN")
+    if not token:
+        raise SystemExit("HF_TOKEN is not set")
+    report = json.loads((hub / "eval" / "report.json").read_text())
+    if tag.removeprefix("model-dealer-vehicles-") != report["version"]:
+        raise SystemExit(f"tag {tag} does not belong to version {report['version']}")
+    from huggingface_hub import HfApi  # noqa: PLC0415
+
+    api = HfApi(token=token)
+    refs = api.list_repo_refs(repo_id, repo_type="model")
+    if any(t.name == tag for t in refs.tags):
+        raise SystemExit(f"tag {tag} already exists on {repo_id}; Hub tags are never moved")
+    info = api.upload_folder(
+        repo_id=repo_id,
+        repo_type="model",
+        folder_path=str(hub),
+        commit_message=f"Release {tag}",
+        commit_description=f"Files and checksums from GitHub release {tag}. See eval/report.json for the gates.",
+    )
+    revision = getattr(info, "oid", None)
+    api.create_tag(repo_id, tag=tag, tag_message=f"GitHub release {tag}", revision=revision, repo_type="model")
+    return f"uploaded to https://huggingface.co/{repo_id} at {revision}, tagged {tag}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("verify", "smoke"):
+        sub.add_parser(name).add_argument("hub", type=Path)
+    b = sub.add_parser("bundle")
+    b.add_argument("hub", type=Path)
+    b.add_argument("--out", type=Path, help="default: <hub>/../hub-bundle.tar.gz")
+    u = sub.add_parser("unpack")
+    u.add_argument("archive", type=Path)
+    u.add_argument("dest", type=Path)
+    p = sub.add_parser("upload")
+    p.add_argument("hub", type=Path)
+    p.add_argument("--repo-id", required=True)
+    p.add_argument("--tag", required=True)
+    p.add_argument("--oidc", action="store_true", help="get the token through Trusted Publishing (GitHub Actions only)")
+    args = ap.parse_args()
+
+    if args.cmd == "unpack":
+        print(unpack(args.archive, args.dest))
+        return
+    problems = verify(args.hub)
+    if problems:
+        for line in problems:
+            print(f"  FAIL  {line}")
+        raise SystemExit(1)
+    if args.cmd == "verify":
+        print(f"{args.hub}: checksums, report, lineage, manifest and card ok")
+    elif args.cmd == "smoke":
+        print(smoke(args.hub))
+    elif args.cmd == "bundle":
+        print(bundle(args.hub, args.out or args.hub.parent / "hub-bundle.tar.gz"))
+    elif args.cmd == "upload":
+        print(upload(args.hub, args.repo_id, args.tag, use_oidc=args.oidc))
+
+
+if __name__ == "__main__":
+    main()

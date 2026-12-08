@@ -30,39 +30,17 @@ import random
 import re
 from pathlib import Path
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 from autolabel import AUTOLABEL, AUTOLABEL_EVAL, BUCKETS, match, read_tile
-from common import DATA, RAW, corrected_labels
+from common import DATA, RAW, corrected_labels, test_sites, val_sites, write_json_atomic
+from sheets import CELL_PX, COLS, PER_SHEET, crop_cell
 
 CLAUDE = DATA / "claude"
 SHEETS = CLAUDE / "sheets"
 ANSWERS = CLAUDE / "answers"
-PER_SHEET = 20
-COLS = 5
-CROP_PX = 112  # 11.2 m at 0.10 m/px: a car plus its neighbours
-CELL_PX = 224
 ANSWER_WORDS = {"car": "car", "large": "large_vehicle", "no": "no", "unsure": "unsure"}
 LINE = re.compile(r"^\s*(\d+)\s*[:.)-]?\s*(car|large|no|unsure)\b", re.IGNORECASE)
-
-
-def crop_cell(tile: Image.Image, corners: list[list[float]], number: int) -> Image.Image:
-    c = np.array(corners)
-    cx, cy = c.mean(axis=0)
-    half = CROP_PX / 2
-    box = (round(cx - half), round(cy - half), round(cx + half), round(cy + half))
-    crop = Image.new("RGB", (CROP_PX, CROP_PX), (90, 90, 90))
-    crop.paste(tile.crop(box), (0, 0))  # PIL pads out-of-tile areas with black; grey frame shows the tile edge
-    scale = CELL_PX / CROP_PX
-    cell = crop.resize((CELL_PX, CELL_PX), Image.LANCZOS)
-    draw = ImageDraw.Draw(cell)
-    pts = [((x - box[0]) * scale, (y - box[1]) * scale) for x, y in corners]
-    draw.polygon(pts, outline=(255, 0, 255), width=2)
-    font = ImageFont.load_default(size=22)
-    draw.rectangle((0, 0, 40, 28), fill=(0, 0, 0))
-    draw.text((5, 2), str(number), fill=(255, 255, 0), font=font)
-    return cell
 
 
 def selected_boxes(src: Path, select: str, buckets: tuple[str, ...] = ("check", "candidate")):
@@ -135,6 +113,7 @@ def cmd_apply(args) -> None:
     if not answers:
         raise SystemExit(f"no answers for batch '{batch}' in {ANSWERS}")
     changed = decided = 0
+    protected = val_sites() | test_sites()
     for stem in sorted({t for t, _ in answers}):
         path = src / f"{stem}.json"
         tile = read_tile(path)
@@ -144,11 +123,13 @@ def cmd_apply(args) -> None:
                 continue
             b["claude"] = answer
             changed += 1
+            if args.auto and stem.split("__", 1)[0] in protected:
+                continue  # validation and test labels are always yours
             if args.auto and b.get("decision") is None and auto_decision(b) is not None:
                 b["decision"] = auto_decision(b)
                 b["decidedBy"] = "claude"
                 decided += 1
-        path.write_text(json.dumps(tile, indent=1))
+        write_json_atomic(path, tile)
     print(f"{changed} answers stored" + (f", {decided} questions decided by Claude" if args.auto else ""))
 
 

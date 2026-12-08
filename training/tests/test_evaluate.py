@@ -13,7 +13,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_studio  # noqa: E402,F401  (sets the one sandbox env before any training module loads)
-import evaluate  # noqa: E402
+
+try:
+    import evaluate  # noqa: E402
+except ModuleNotFoundError as e:  # CI installs no torch/ultralytics
+    raise unittest.SkipTest(f"evaluate.py needs {e.name}") from None
 import select_sites  # noqa: E402
 from common import DATA  # noqa: E402
 

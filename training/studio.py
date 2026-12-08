@@ -686,7 +686,10 @@ def build_job(step: str, opts: dict) -> dict:
         if not DEALERS_CSV.exists():
             raise ApiError("dealers_csv_missing")
         count = opt_int(opts, "count", 5, 2000, 80)
-        stages = [stage("select_sites", py("select_sites.py", str(DEALERS_CSV), "--count", str(count)))]
+        # An existing list is extended, never replaced: replacing it would forget the sites
+        # whose tiles and labels exist, and new sites could land on train, val or test sites.
+        extend = ["--extend"] if (DATA / "sites.csv").exists() else []
+        stages = [stage("select_sites", py("select_sites.py", str(DEALERS_CSV), "--count", str(count), *extend))]
         title = job_title("sites", count=count)
     elif step == "fetch":
         csv_name = "negatives.csv" if opt_bool(opts, "negatives") else "sites.csv"
@@ -1193,13 +1196,21 @@ def pin_release(source: str) -> dict:
 
 
 def release_commands(folder: Path, tag: str, repository: str) -> dict:
+    """Shell commands for the owner. Release tags and published releases cannot be
+    changed afterwards, so the first command stops when the tag already exists, the
+    release is tied to the commit on origin/main, and the Hub bundle of a release
+    candidate (release_candidate.py) goes into the same release."""
     stage = EXPORT / f"release-{tag}"
+    version = tag.removeprefix(f"model-{MODEL_NAME.replace('_', '-')}-")
+    bundle = EXPORT / "candidates" / version / "hub-bundle.tar.gz"
+    assets = f'"{stage}/{MODEL_NAME}.onnx" "{stage}/{MODEL_NAME}.json"' + (f' "{bundle}"' if bundle.exists() else "")
     return {
         "tag": tag,
         "commands": [
+            f'test -z "$(git ls-remote --tags origin refs/tags/{tag})" || {{ echo "tag {tag} exists — pick a new version"; false; }}',
             f'mkdir -p "{stage}" && cp "{folder / (MODEL_NAME + ".onnx")}" "{folder / (MODEL_NAME + ".json")}" "{stage}/"',
-            f'gh release create {tag} "{stage}/{MODEL_NAME}.onnx" "{stage}/{MODEL_NAME}.json" '
-            f'--repo {repository} --latest=false --title "Vehicle model {tag.removeprefix("model-")}" '
+            f'git fetch origin main && gh release create {tag} {assets} '
+            f'--repo {repository} --target "$(git rev-parse origin/main)" --latest=false --title "Vehicle model {tag.removeprefix("model-")}" '
             '--notes "Fine-tuned vehicle detector for the app (ONNX + manifest). Pinned by SHA-256 in desktop-app/src/shared/model-release.json."',
             "git add desktop-app/src/shared/model-release.json && git commit -m \"feat(model): ship " + tag + "\"",
         ],

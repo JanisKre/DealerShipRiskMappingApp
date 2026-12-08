@@ -73,6 +73,22 @@ the project follows [Semantic Versioning](https://semver.org/).
   the dashboard batch for 20 sites is gone. The risk model is unchanged:
   the hail EAL's stock range is rebuilt from the series by its old rules.
   See [docs/stock-over-time.md](./docs/stock-over-time.md).
+- **Release pipeline for the vehicle detector (training tools).** A fixed
+  evaluation protocol (`docs/detection-benchmark.md`, "Evaluation protocol
+  (2026-12)"): count error through the app's mosaic pipeline as WAPE with
+  site-level BCa intervals, paired comparisons with Holm correction, a
+  test ledger that scores a release candidate on the test split once, and
+  blind gold labels (`gold.py`) that check the model-assisted labels. A
+  git label history (`snapshot.py`), a model passport per run with its
+  lineage and data sources (`passport.py`, `licences.py`), an optional
+  second proposer and vision-language reviewers from several providers
+  that may only reject after they were scored (`vlm_review.py`), a release
+  training recipe with several seeds, seam crops and a GPU job package,
+  and `release_candidate.py`, which checks the release gates and writes a
+  Hugging Face folder with model card, NOTICE and checksums. The workflow
+  "Publish model to Hugging Face" mirrors a GitHub model release to the Hub
+  through Trusted Publishing; the app still downloads from GitHub. The
+  training tool tests now run in CI.
 - **End-to-end tests run in the background.** `npm run test:e2e` keeps the
   app window hidden (no Dock icon, no focus change), so a run no longer
   jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.

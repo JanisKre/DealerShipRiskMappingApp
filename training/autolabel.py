@@ -22,6 +22,23 @@ at all (a box on empty ground) become questions in `data/autolabel-audit/`
 for `review.py --audit`.
 Decisions you make in review.py are stored in the same file. Re-running keeps
 those decisions for boxes that are still found, unless --reset.
+
+Independent second proposer (`--second`): eight passes of one model agree with
+each other on what that model can see — a vehicle it cannot see gets 0 of 8 votes
+and never becomes a question. A second model of another lineage (default the
+public DOTA YOLO26x) is run once per tile and changes the queue:
+
+* a `sure` box the second model does not support becomes a `check` question;
+* a box only the second model finds (score ≥ --second-conf) becomes a `check`
+  question "missed vehicle?" (`proposedBy: "second"`).
+
+Test sites: no box is accepted without a question unless the second model
+supports it — without --second every `sure` box on a test site is a question.
+Every box records who proposed it (`proposedBy`) and the tile which weights
+(`proposers`). A folder with a BLIND marker (gold.py) is refused.
+
+    python autolabel.py --second yolo26x-obb.pt --second-dota
+    python autolabel.py --audit --second yolo26x-obb.pt --second-dota   # audit with both models
 """
 
 from __future__ import annotations
@@ -41,7 +58,7 @@ from ultralytics import YOLO  # noqa: E402
 from ultralytics.utils.metrics import batch_probiou  # noqa: E402
 from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
-from common import CLASS_NAMES, DATA, RAW, RUNS, TILE_PX, corrected_labels, reviewed_sites, site_of  # noqa: E402
+from common import CLASS_NAMES, DATA, RAW, RUNS, TILE_PX, blind_folder, corrected_labels, reviewed_sites, site_of, test_sites, write_json_atomic  # noqa: E402
 
 from tiles import (  # noqa: E402,F401 — re-exported for claude_review.py, harvest_app.py, measure_autolabel.py, analyze_errors.py
     AUTOLABEL,
@@ -183,6 +200,46 @@ def predict_tile(model: YOLO, image: Path, device: str, imgsz: int, dota: bool =
     return merge_passes(per_pass)
 
 
+# Second proposer: one pass, every hit down to this score is kept for "support".
+SECOND_PASS_CONF = 0.02
+# A box only the second model finds becomes a question from this score on.
+SECOND_QUESTION_CONF = 0.25
+
+
+def predict_second(model: YOLO, image: Path, device: str, imgsz: int, dota: bool) -> list[dict]:
+    """The second proposer's boxes for a tile: one pass, no test-time augmentation."""
+    img = cv2.imread(str(image))
+    res = model.predict(img, imgsz=imgsz, conf=SECOND_PASS_CONF, device=device, verbose=False)[0]
+    if res.obb is None or len(res.obb) == 0:
+        return []
+    corners = res.obb.xyxyxyxy.cpu().numpy()
+    scores, classes = res.obb.conf.cpu().numpy(), res.obb.cls.cpu().numpy().astype(int)
+    out = []
+    for c, sc, k in zip(corners, scores, classes):
+        if dota and k not in DOTA_TO_OURS:
+            continue
+        out.append({"cls": DOTA_TO_OURS.get(int(k), int(k)) if dota else int(k), "corners": [[round(float(x), 2), round(float(y), 2)] for x, y in c], "score": round(float(sc), 4)})
+    return sorted(out, key=lambda b: -b["score"])
+
+
+def with_second(boxes: list[dict], second: list[dict], question_conf: float) -> list[dict]:
+    """Marks each own box with the second model's support and adds the boxes only the
+    second model found (score ≥ question_conf) as `proposedBy: "second"`."""
+    own = [{**b, "proposedBy": "own"} for b in boxes]
+    if not second:
+        return [{**b, "support": None} for b in own]
+    hits = match([b["corners"] for b in own], [b["corners"] for b in second])
+    for b, j in zip(own, hits):
+        b["support"] = second[j]["score"] if j >= 0 else None
+    taken = {j for j in hits if j >= 0}
+    extra = [
+        {"cls": b["cls"], "corners": b["corners"], "score": b["score"], "votes": 0, "best": b["score"], "proposedBy": "second", "support": b["score"]}
+        for j, b in enumerate(second)
+        if j not in taken and b["score"] >= question_conf
+    ]
+    return own + extra
+
+
 def match(pred: list, gt: list, thr: float = MATCH_IOU) -> list[int]:
     """Greedy one-to-one matching of corner lists (pred sorted by score); the gt index per pred or -1."""
     if not pred or not gt:
@@ -207,14 +264,26 @@ def match(pred: list, gt: list, thr: float = MATCH_IOU) -> list[int]:
 AUDIT_MATCH_IOU = 0.2
 
 
-def audit_boxes(image: Path, boxes: list[dict], buckets: Buckets) -> list[dict]:
-    """Questions for a finished tile: model boxes no label covers, and labels no model box supports."""
+def audit_boxes(image: Path, boxes: list[dict], buckets: Buckets, second: list[dict] | None = None, second_conf: float = SECOND_QUESTION_CONF) -> list[dict]:
+    """Questions for a finished tile: model boxes no label covers, and labels no model box supports.
+    With a second proposer, its confident boxes no label covers are questions too, and a
+    label counts as supported when either model sees it."""
     labels = corrected_labels(image)
     corners = [c for _, c in labels]
     hits = match([b["corners"] for b in boxes], corners, AUDIT_MATCH_IOU)
     # Only confident boxes: on the validation sites about 3 in 4 unlabelled `sure` boxes
     # were real vehicles, while weaker ones are mostly not (measure_autolabel.py).
-    questions = [b for b, j in zip(boxes, hits) if j < 0 and b["score"] >= buckets.sure_score]
+    questions = [{**b, "proposedBy": "own"} for b, j in zip(boxes, hits) if j < 0 and b["score"] >= buckets.sure_score]
+    if second:
+        covered = match([b["corners"] for b in second], corners, AUDIT_MATCH_IOU)
+        asked = [q["corners"] for q in questions]
+        dup = match([b["corners"] for b in second], asked, AUDIT_MATCH_IOU) if asked else [-1] * len(second)
+        questions += [
+            {"cls": b["cls"], "corners": b["corners"], "score": b["score"], "votes": 0, "best": b["score"], "proposedBy": "second"}
+            for b, j, k in zip(second, covered, dup)
+            if j < 0 and k < 0 and b["score"] >= second_conf
+        ]
+        boxes = boxes + second
     # Labels the model does not see even weakly (any pass, any score) are worth a second look.
     support = match(corners, [b["corners"] for b in boxes], AUDIT_MATCH_IOU) if boxes else [-1] * len(labels)
     for j, ((cls, pts), s) in enumerate(zip(labels, support)):
@@ -226,14 +295,37 @@ def audit_boxes(image: Path, boxes: list[dict], buckets: Buckets) -> list[dict]:
 # --- per-tile files -----------------------------------------------------------
 
 
-def write_tile(out_dir: Path, image: Path, boxes: list[dict], weights: str, buckets: Buckets, reset: bool, audit: bool = False) -> dict:
+def bucket_for(b: dict, buckets: Buckets, audit: bool, strict: bool) -> str | None:
+    """The queue a box lands in. `strict` (a second proposer ran, or a test site): a `sure`
+    box needs the second model's support to be accepted without a question."""
+    if audit:
+        return "check"
+    if b.get("proposedBy") == "second":
+        return "check"
+    bucket = buckets.of(b["score"], b["votes"])
+    if bucket == "sure" and strict and b.get("support") is None:
+        return "check"
+    return bucket
+
+
+def write_tile(
+    out_dir: Path,
+    image: Path,
+    boxes: list[dict],
+    weights: str,
+    buckets: Buckets,
+    reset: bool,
+    audit: bool = False,
+    strict: bool = False,
+    second_weights: str | None = None,
+) -> dict:
     path = out_dir / f"{image.stem}.json"
     old = {} if reset or not path.exists() else json.loads(path.read_text())
     previous = {(b.get("origin"), box_key(b["corners"])): b for b in old.get("boxes", []) if b.get("origin") in ("model", "label")}
     kept_boxes = [b for b in old.get("boxes", []) if b.get("origin") == "manual"]  # boxes you added by hand
     rows = []
     for b in boxes:
-        bucket = "check" if audit else buckets.of(b["score"], b["votes"])
+        bucket = bucket_for(b, buckets, audit, strict)
         if bucket is None:
             continue
         before = previous.get((b.get("origin", "model"), box_key(b["corners"])), {})
@@ -244,7 +336,9 @@ def write_tile(out_dir: Path, image: Path, boxes: list[dict], weights: str, buck
                 "bucket": bucket,
                 "decision": before.get("decision"),
                 "decidedBy": before.get("decidedBy"),
+                "decidedAt": before.get("decidedAt"),
                 "claude": before.get("claude"),
+                "reviews": before.get("reviews"),
             }
         )
     rows.sort(key=lambda r: -r["score"])
@@ -256,12 +350,14 @@ def write_tile(out_dir: Path, image: Path, boxes: list[dict], weights: str, buck
         "image": image.name,
         "size": TILE_PX,
         "weights": weights,
+        "proposers": {"own": weights, "second": second_weights},
+        "strict": strict,
         "buckets": buckets.__dict__,
         "classes": {str(k): v for k, v in CLASS_NAMES.items()},
         "done": bool(old.get("done")) and not reset,
         "boxes": all_boxes,
     }
-    path.write_text(json.dumps(data, indent=1))
+    write_json_atomic(path, data)
     return data
 
 
@@ -275,7 +371,14 @@ def main() -> None:
     ap.add_argument("--dota", action="store_true", help="weights are DOTA start weights (yolo11s-obb.pt): keep vehicles only, default --imgsz 448")
     ap.add_argument("--imgsz", type=int, help=f"default {TILE_PX}, 448 with --dota (cars at the scale DOTA learned)")
     ap.add_argument("--device", default="mps")
+    ap.add_argument("--second", help="weights of an independent second proposer (e.g. yolo26x-obb.pt)")
+    ap.add_argument("--second-dota", action="store_true", help="the second proposer uses DOTA classes (keep vehicles only)")
+    ap.add_argument("--second-imgsz", type=int, default=448, help="input size of the second proposer (448 for DOTA weights at 0.10 m/px)")
+    ap.add_argument("--second-conf", type=float, default=SECOND_QUESTION_CONF, help="score from which a box only the second model finds becomes a question")
     args = ap.parse_args()
+
+    if blind_folder():
+        raise SystemExit(f"{DATA} is a blind labelling folder (gold.py): no model suggestions may be written into it")
 
     imgsz = args.imgsz or (448 if args.dota else TILE_PX)
     if not Path(args.weights).exists():
@@ -299,6 +402,12 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     model = YOLO(args.weights)
+    second = YOLO(args.second) if args.second else None
+    held_out = test_sites()
+    if args.audit:
+        import snapshot
+
+        snapshot.take_or_warn("autolabel.py --audit: before new audit questions")
     counts = {"sure": 0, "check": 0, "candidate": 0}
     if not args.reset and not args.eval:
         # Tiles you finished keep the boxes you confirmed; only open tiles get new suggestions.
@@ -307,12 +416,16 @@ def main() -> None:
             raise SystemExit("all tiles of these sites are finished")
     for n, image in enumerate(todo, 1):
         boxes = predict_tile(model, image, args.device, imgsz, args.dota)
+        second_boxes = predict_second(second, image, args.device, args.second_imgsz, args.second_dota) if second else []
         if args.audit:
-            boxes = audit_boxes(image, boxes, BUCKETS)
-        tile = write_tile(out_dir, image, boxes, args.weights, BUCKETS, args.reset, audit=args.audit)
+            boxes = audit_boxes(image, boxes, BUCKETS, second_boxes, args.second_conf)
+        else:
+            boxes = with_second(boxes, second_boxes, args.second_conf)
+        strict = second is not None or site_of(image) in held_out
+        tile = write_tile(out_dir, image, boxes, args.weights, BUCKETS, args.reset, audit=args.audit, strict=strict and not args.eval, second_weights=args.second)
         for b in tile["boxes"]:
             if b.get("origin") in ("model", "label"):
-                counts[b["bucket"]] += 1
+                counts[b["bucket"]] = counts.get(b["bucket"], 0) + 1
         if n % 20 == 0 or n == len(todo):
             print(f"  {n}/{len(todo)} tiles")
     print(f"{len(todo)} tiles of {len(wanted)} sites → {out_dir}")

@@ -43,5 +43,6 @@ def open_questions(tile: dict) -> list[dict]:
 
 
 def val_sites() -> set[str]:
-    path = DATA / "dataset" / "val_sites.txt"
-    return set(path.read_text().split()) if path.exists() else set()
+    from common import val_sites as canonical
+
+    return canonical()

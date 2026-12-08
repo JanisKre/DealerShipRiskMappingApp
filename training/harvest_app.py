@@ -17,7 +17,13 @@ state service may have been re-flown since the analysis; review.py shows the
 tile, so points that no longer fit are easy to spot and drop.
 
 Site ids are `<state>-app<hash>`: no dealership names or customer ids leave
-the database, and nothing here is committed (data/ is git-ignored).
+the database, and nothing here is committed (data/ is git-ignored). App sites
+are customer locations: release_candidate.py refuses to publish a model trained
+on them (gate `no-app-sites`), and they never go into a published dataset.
+
+An app site closer than MIN_DISTANCE_M to a site in data/sites.csv is dropped:
+it would put the same lot into training twice, or a held-out validation or test
+lot into training under another name.
 """
 
 from __future__ import annotations
@@ -31,13 +37,15 @@ import sqlite3
 from pathlib import Path
 
 from autolabel import AUTOLABEL, read_tile
-from common import APP_DB, DATA, TILE_PX, lonlat_to_3857
+from common import APP_DB, DATA, TILE_PX, lonlat_to_3857, write_json_atomic
 from fetch_tiles import SERVICES, site_grid
 
 DEFAULT_DB = APP_DB  # next to the app's models folder (TRAINING_APP_MODELS_DIR moves both)
 SITES_CSV = DATA / "app_sites.csv"
 FEEDBACK = DATA / "app_feedback.json"
 MIN_RADIUS_M = 80
+# Same rule as select_sites.py: sites closer than this share tiles or neighbouring lots.
+MIN_DISTANCE_M = 400
 MARGIN_M = 20
 CAR_PX = (46, 19)
 
@@ -90,11 +98,29 @@ def collect(dealerships: list[dict]) -> tuple[list[dict], dict, dict]:
     return sites, feedback, skipped
 
 
+def known_sites() -> list[tuple[float, float]]:
+    path = DATA / "sites.csv"
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return [(float(r["lat"]), float(r["lon"])) for r in csv.DictReader(f)]
+
+
+def drop_near_known(sites: list[dict], feedback: dict, known: list[tuple[float, float]]) -> int:
+    """Removes app sites within MIN_DISTANCE_M of a training, validation or test site."""
+    near = [s for s in sites if any(ground_distance_m(s["lat"], s["lon"], lat, lon) < MIN_DISTANCE_M for lat, lon in known)]
+    for s in near:
+        sites.remove(s)
+        feedback.pop(f"{s['state']}-{s['id']}", None)
+    return len(near)
+
+
 def cmd_sites(args) -> None:
     db = Path(args.db)
     if not db.exists():
         raise SystemExit(f"app database not found: {db}")
     sites, feedback, skipped = collect(read_dealerships(db))
+    skipped["near a site in sites.csv"] = drop_near_known(sites, feedback, known_sites())
     DATA.mkdir(exist_ok=True)
     with open(SITES_CSV, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["id", "lat", "lon", "state", "radius_m"])
@@ -104,7 +130,10 @@ def cmd_sites(args) -> None:
     n_add = sum(len(v["added"]) for v in feedback.values())
     n_rem = sum(len(v["removed"]) for v in feedback.values())
     print(f"{len(sites)} sites with corrections ({n_add} added, {n_rem} removed points) → {SITES_CSV}")
-    print(f"skipped: {skipped['no edits']} without edits, {skipped['not a state DOP']} not analysed on a state DOP")
+    print(
+        f"skipped: {skipped['no edits']} without edits, {skipped['not a state DOP']} not analysed on a state DOP, "
+        f"{skipped['near a site in sites.csv']} within {MIN_DISTANCE_M} m of a site in sites.csv"
+    )
 
 
 def to_tile(site: dict, lon: float, lat: float) -> tuple[int, int, float, float] | None:
@@ -180,7 +209,7 @@ def cmd_apply(_args) -> None:
                     stats["added"] += 1
             for i, b in enumerate(tile["boxes"]):
                 b["id"] = i
-            path.write_text(json.dumps(tile, indent=1))
+            write_json_atomic(path, tile)
     print(", ".join(f"{v} {k}" for k, v in stats.items()))
 
 

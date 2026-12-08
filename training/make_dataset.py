@@ -21,7 +21,7 @@ is shrunk to 0.18–0.25 m/px and scaled back up the way the app does it
 Validation tiles stay untouched, so scores remain comparable.
 
 Stable validation split: sites stay where they were in the previous dataset
-(data/dataset/val_sites.txt and the train images), so a model is never scored
+(data/val_sites.txt and the train images), so a model is never scored
 on sites it trained on. Newly finished sites go to validation until it has at
 least MIN_VAL_SITES sites and the --val-share, the rest to train. --resplit
 draws a fresh random split (scores are then not comparable with older models).
@@ -49,6 +49,20 @@ tile files; `--classes car-large` rebuilds the old two-class dataset.
     python make_dataset.py --val-share 0.2 --seed 7 --degrade 0.5
     python make_dataset.py --pseudo
     python make_dataset.py --val-share 0.25 --grow-val   # larger validation set, then train.py from yolo11s-obb.pt
+    python make_dataset.py --seam-crops                  # also train on crops across the tile seams
+
+Seam crops (`--seam-crops`): the app stitches a site's tiles into one mosaic and
+cuts it into overlapping windows, so it sees vehicles on the tile seams whole.
+The 640 px training tiles never do (a seam-cut vehicle is two clipped halves).
+With this option every train site also gives the (n-1)² crops centred on its
+seam crossings, with the two halves of a seam-cut vehicle joined into one box.
+
+Safety: the dataset is built in data/dataset.building and only replaces
+data/dataset when the build succeeded; the canonical split lists
+(data/val_sites.txt, data/test_sites.txt) live outside it. A missing
+val_sites.txt next to an existing dataset is refused instead of silently drawing a
+new split (pass --resplit to draw one on purpose). Before building, snapshot.py
+records the labels in the local label history (data/.label-history).
 """
 
 from __future__ import annotations
@@ -67,7 +81,10 @@ from common import (
     RAW,
     TARGET_GSD_M,
     TILE_PX,
+    VAL_SITES,
     test_sites,
+    val_sites as stored_val_sites,
+    write_text_atomic,
     corrected_labels,
     is_negative_site,
     label_path,
@@ -77,8 +94,12 @@ from common import (
     write_obb_labels,
 )
 
-DATASET = DATA / "dataset"
+FINAL_DATASET = DATA / "dataset"
+# Built here first; renamed to FINAL_DATASET only when the build succeeded.
+DATASET = DATA / "dataset.building"
 MIN_VAL_SITES = 15
+# Seam crops: a box enters a crop when at least this share of it is inside.
+SEAM_MIN_VISIBLE = 0.25
 # Tiles at least this sharp natively get degraded copies.
 SHARP_GSD_M = 0.13
 DEGRADED_GSD_M = (0.18, 0.25)
@@ -116,10 +137,74 @@ def add_degraded(img: Path, rng: random.Random) -> None:
 
 def previous_split() -> tuple[set[str], set[str]]:
     """(val, train) sites of the dataset on disk, before it is rebuilt."""
-    val_file = DATASET / "val_sites.txt"
-    val = set(val_file.read_text().split()) if val_file.exists() else set()
-    train = {site_of(p) for p in (DATASET / "images" / "train").glob("*.jpg")} - val
+    val = stored_val_sites()
+    train = {site_of(p) for p in (FINAL_DATASET / "images" / "train").glob("*.jpg")} - val
     return val, train
+
+
+def check_split_present(resplit: bool) -> None:
+    """A dataset with train images but no validation list means the list was lost:
+    drawing a fresh split would put sites a model trained on into validation."""
+    if resplit:
+        return
+    has_train = any((FINAL_DATASET / "images" / "train").glob("*.jpg"))
+    if has_train and not stored_val_sites():
+        raise SystemExit(
+            f"{VAL_SITES} is missing although data/dataset has train tiles: the validation split is lost. "
+            "Restore it from the label history (snapshot.py log / show) or pass --resplit to draw a new one on purpose."
+        )
+
+
+def add_seam_crops(sites: set[str]) -> tuple[int, int]:
+    """Crops centred on the seam crossings of every complete site in `sites` (train only).
+
+    The site's tiles are stitched in memory, its labels joined across seams
+    (geometry.merge_seam_boxes), and each (n-1)² crop gets the boxes that are at
+    least SEAM_MIN_VISIBLE inside it, cut to the crop along their own orientation."""
+    from geometry import angle, area, bounding_box_at, clip, merge_seam_boxes, rect
+
+    crops = boxes = 0
+    by_site: dict[str, list[Path]] = {}
+    for img in sorted(RAW.glob("*.jpg")):
+        if site_of(img) in sites:
+            by_site.setdefault(site_of(img), []).append(img)
+    for site, tiles in sorted(by_site.items()):
+        cells = {}
+        for t in tiles:
+            row, col = (int(v) for v in t.stem.split("__", 1)[1].split("_"))
+            cells[(row, col)] = t
+        n = max(max(r, c) for r, c in cells) + 1
+        if len(cells) != n * n or n < 2:
+            continue
+        mosaic = Image.new("RGB", (n * TILE_PX, n * TILE_PX))
+        labelled: list = []
+        for (row, col), t in cells.items():
+            with Image.open(t) as im:
+                mosaic.paste(im.convert("RGB"), (col * TILE_PX, row * TILE_PX))
+            for cls, pts in corrected_labels(t):
+                labelled.append((cls, [(x + col * TILE_PX, y + row * TILE_PX) for x, y in pts], (row, col)))
+        joined = merge_seam_boxes(labelled, TILE_PX)
+        half = TILE_PX // 2
+        for r in range(n - 1):
+            for c in range(n - 1):
+                x0, y0 = c * TILE_PX + half, r * TILE_PX + half
+                window = rect(x0, y0, x0 + TILE_PX, y0 + TILE_PX)
+                rows = []
+                for cls, poly in joined:
+                    inside = clip(poly, window)
+                    whole = area(poly)
+                    if whole <= 0 or area(inside) < SEAM_MIN_VISIBLE * whole:
+                        continue
+                    cut = bounding_box_at(inside, angle(poly)) if area(inside) < whole * 0.999 else poly
+                    rows.append((cls, [(x - x0, y - y0) for x, y in cut]))
+                stem = f"{site}__s{r}_{c}"
+                out = DATASET / "images" / "train" / f"{stem}.jpg"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                mosaic.crop((x0, y0, x0 + TILE_PX, y0 + TILE_PX)).save(out, quality=95)
+                write_obb_labels(DATASET / "labels" / "train" / f"{stem}.txt", rows)
+                crops += 1
+                boxes += len(rows)
+    return crops, boxes
 
 
 def split_sites(sites: list[str], val_share: float, seed: int, resplit: bool, grow: bool = False) -> set[str]:
@@ -190,7 +275,15 @@ def main() -> None:
     ap.add_argument("--grow-val", action="store_true", help="move train sites into val until --val-share is reached (models trained before have seen them)")
     ap.add_argument("--pseudo", action="store_true", help="add autolabel.py tiles of unfinished sites to train")
     ap.add_argument("--classes", choices=sorted(TRAIN_CLASSES), default="vehicle", help="vehicle (one class, default) or car-large (two classes)")
+    ap.add_argument("--seam-crops", action="store_true", help="also train on crops centred on the tile seams of train sites")
+    ap.add_argument("--no-snapshot", action="store_true", help="skip recording the labels in the label history first")
     args = ap.parse_args()
+
+    check_split_present(args.resplit)
+    if not args.no_snapshot:
+        import snapshot
+
+        snapshot.take_or_warn("make_dataset.py: before building the dataset")
 
     reviewed = reviewed_sites()
     held_out = test_sites()
@@ -230,21 +323,34 @@ def main() -> None:
             add_degraded(img, degrade_rng)
             degraded += 1
     pseudo_tiles, pseudo_boxes = add_pseudo(val_sites | held_out, reviewed) if args.pseudo else (0, 0)
+    train_sites = {site_of(img) for img in own} - val_sites - held_out
+    seam_crops, seam_boxes = add_seam_crops(train_sites) if args.seam_crops else (0, 0)
 
     if args.classes == "vehicle":
         merge_classes(DATASET / "labels")
     yaml = DATASET_YAML
     names = "\n".join(f"  {i}: {n}" for i, n in TRAIN_CLASSES[args.classes].items())
     test_line = "test: images/test\n" if test else ""
-    yaml.write_text(f"path: {DATASET}\ntrain: images/train\nval: images/val\n{test_line}names:\n{names}\n")
-    (DATASET / "val_sites.txt").write_text("\n".join(sorted(val_sites)) + "\n")
+    split_text = "\n".join(sorted(val_sites)) + "\n"
+    (DATASET / "val_sites.txt").write_text(split_text)  # a copy travels with the dataset
     n_train = len(list((DATASET / "images" / "train").glob("*.jpg")))
     n_val_tiles = len(list((DATASET / "images" / "val").glob("*.jpg")))
     boxes = sum(len(p.read_text().splitlines()) for p in (DATASET / "labels").rglob("*.txt"))
+    # The build succeeded: the split list first (atomic), then swap the folders.
+    write_text_atomic(VAL_SITES, split_text)
+    old = DATA / "dataset.old"
+    shutil.rmtree(old, ignore_errors=True)
+    if FINAL_DATASET.exists():
+        FINAL_DATASET.rename(old)
+    DATASET.rename(FINAL_DATASET)
+    shutil.rmtree(old, ignore_errors=True)
+    yaml.write_text(f"path: {FINAL_DATASET}\ntrain: images/train\nval: images/val\n{test_line}names:\n{names}\n")
     print(f"{len(sites) + len(test)} sites → {len(sites) - n_val} train / {n_val} val / {len(test)} test ({len(held_out) - len(test)} test sites not finished yet)")
     print(f"tiles: {n_train} train ({len(public)} public, {degraded} degraded copies, {pseudo_tiles} pseudo-labelled), {n_val_tiles} val, {boxes} vehicles → {yaml}")
     if pseudo_tiles:
         print(f"pseudo-labels: {pseudo_boxes} vehicles from autolabel.py, train only")
+    if seam_crops:
+        print(f"seam crops: {seam_crops} crops with {seam_boxes} vehicles, train only")
 
 
 if __name__ == "__main__":

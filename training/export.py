@@ -7,6 +7,14 @@ The manifest (`dealer_vehicles.json`) tells the app how to decode the output
 and at which resolution to feed imagery; schema in
 desktop-app/src/shared/model-manifest.ts. The output layout is read from the
 exported graph itself, so raw and NMS-free (end2end) exports both work.
+
+Provenance: the manifest's `trainingData` comes from the run's passport
+(passport.py), i.e. from everything the weights inherited through their start
+weights — a fine-tune of a model trained with DLR 3K lists DLR 3K. A run without
+a passport is exported with "Unknown ancestry (no passport)" next to what its
+dataset folder holds; `--training-data` overrides both. The passport is copied
+next to the ONNX (`dealer_vehicles.passport.json`). `--out-dir` writes somewhere
+other than export/ (release_candidate.py uses one folder per candidate).
 """
 
 from __future__ import annotations
@@ -21,6 +29,7 @@ from pathlib import Path
 import onnxruntime as ort
 from ultralytics import YOLO
 
+import passport
 from common import APP_MODELS_DIR, DATA, EXPORT, RUNS, TARGET_GSD_M
 
 NAME = "dealer_vehicles"
@@ -39,10 +48,8 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def training_data() -> list[str]:
-    """Sources actually in the dataset the model was trained on, for the manifest's provenance.
-    Public tiles are the DLR 3K Munich crops (`DLR-*`, see convert_public.py); a hard-coded
-    list would claim them even after `make_dataset.py --no-public`."""
+def dataset_training_data() -> list[str]:
+    """Sources in the dataset folder now — only a fallback for runs without a passport."""
     train = sorted((DATA / "dataset" / "images" / "train").glob("*.jpg"))
     if not train:
         raise SystemExit("no data/dataset/images/train — run make_dataset.py, or pass --training-data")
@@ -52,6 +59,22 @@ def training_data() -> list[str]:
     if any(p.name.startswith("DLR-") for p in train):
         sources.append("DLR 3K Munich Vehicle")
     return sources
+
+
+def run_of(weights: Path) -> str | None:
+    """The run a weights file belongs to (runs/<run>/weights/*.pt), if any."""
+    if weights.parent.name == "weights" and weights.parent.parent.parent.resolve() == RUNS.resolve():
+        return weights.parent.parent.name
+    return None
+
+
+def training_data(weights: Path) -> tuple[list[str], Path | None]:
+    """(manifest trainingData, passport file) from the run's passport lineage."""
+    run = run_of(weights)
+    if run and passport.load(run):
+        return passport.manifest_training_data(passport.lineage(run)), passport.path_of(run)
+    print("warning: no passport for these weights — their ancestry is unknown (passport.py backfill)")
+    return ["Unknown ancestry (no passport)", *dataset_training_data()], None
 
 
 def output_format(onnx_path: Path, task: str, nc: int) -> str:
@@ -76,6 +99,7 @@ def main() -> None:
         help="base confidence the counts were calibrated at on held-out sites (manifest defaultConfidence); "
         "the app uses it while its detection-confidence parameter is still the global default",
     )
+    ap.add_argument("--out-dir", default=str(EXPORT), help="folder for the ONNX, manifest and passport")
     ap.add_argument("--install", action="store_true")
     ap.add_argument("--install-dir", default=str(DEFAULT_INSTALL_DIR))
     args = ap.parse_args()
@@ -88,8 +112,9 @@ def main() -> None:
     imgsz = int(model.overrides.get("imgsz", 640))
 
     exported = Path(model.export(format="onnx", opset=17, imgsz=imgsz, simplify=True, dynamic=False))
-    out_dir = EXPORT
+    out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    lineage_data, passport_file = training_data(Path(args.weights))
     onnx_path = out_dir / f"{NAME}.onnx"
     shutil.copy2(exported, onnx_path)
 
@@ -105,7 +130,7 @@ def main() -> None:
         "vehicleClasses": {str(i): APP_CLASS[n] for i, n in names.items() if n in APP_CLASS},
         "classOffsets": {str(i): CLASS_OFFSETS[n] for i, n in names.items() if n in CLASS_OFFSETS},
         "sha256": sha256(onnx_path),
-        "trainingData": args.training_data if args.training_data is not None else training_data(),
+        "trainingData": args.training_data if args.training_data is not None else lineage_data,
         "license": "AGPL-3.0 (Ultralytics); training data licences apply",
         "limitations": [
             "Fine-tuned on a limited set of German dealership sites; validate on new regions before relying on counts",
@@ -119,6 +144,11 @@ def main() -> None:
         raise SystemExit(f"no class in {names} maps to an app vehicle class ({APP_CLASS})")
     manifest_path = out_dir / f"{NAME}.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    passport_copy = out_dir / f"{NAME}.passport.json"
+    if passport_file is not None:
+        shutil.copy2(passport_file, passport_copy)
+    elif passport_copy.exists():
+        passport_copy.unlink()  # never leave another model's passport next to this one
     print(f"wrote {onnx_path} and {manifest_path} ({manifest['task']}, {manifest['outputFormat']})")
 
     if args.install:

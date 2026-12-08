@@ -26,6 +26,7 @@ you confirm to the existing tile JSON.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import json
 import math
@@ -35,8 +36,8 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from tiles import AUTOLABEL, AUTOLABEL_AUDIT, accepted_boxes, open_questions, read_tile
-from common import CLASS_NAMES, RAW, ROOT, TILE_PX, corrected_labels, site_of, tile_checked
+from tiles import AUTOLABEL, AUTOLABEL_AUDIT, accepted_boxes, box_key, open_questions, read_tile
+from common import CLASS_NAMES, RAW, ROOT, TILE_PX, corrected_labels, site_of, tile_checked, write_json_atomic
 from label import GENERATED
 
 STEM = re.compile(r"^[A-Za-z0-9-]+__\d+_\d+$")
@@ -62,7 +63,29 @@ def direction(corners: list[list[float]]) -> float:
     return math.atan2(y1 - y0, x1 - x0) % (2 * math.pi)
 
 
-def shape(cls: int, corners: list[list[float]]) -> dict:
+def provenance(b: dict, weights: str | None = None) -> dict:
+    """Who put this box into the labels, kept in the shape's attributes (X-AnyLabeling
+    keeps unknown attributes): `by` human / auto-sure / reviewer:<id> / app, the
+    proposing model, and when it was decided."""
+    if b.get("origin") == "manual":
+        by = b.get("decidedBy") or "human"
+    elif b.get("decision") is None:
+        by = "auto-sure"
+    else:
+        by = b.get("decidedBy") or "human"
+    out = {"by": by, "origin": b.get("origin", "model")}
+    if b.get("origin") != "manual":
+        out["proposedBy"] = b.get("proposedBy", "own")
+        if weights:
+            out["weights"] = Path(weights).parent.parent.name if "/weights/" in weights else Path(weights).name
+        if b.get("support") is not None:
+            out["secondSupport"] = b["support"]
+    if b.get("decidedAt"):
+        out["at"] = b["decidedAt"]
+    return out
+
+
+def shape(cls: int, corners: list[list[float]], attributes: dict | None = None) -> dict:
     return {
         "label": CLASS_NAMES[cls],
         "score": None,
@@ -72,7 +95,7 @@ def shape(cls: int, corners: list[list[float]]) -> dict:
         "difficult": False,
         "shape_type": "rotation",
         "flags": {},
-        "attributes": {},
+        "attributes": attributes or {},
         "kie_linking": [],
         "direction": direction(corners),
     }
@@ -84,7 +107,7 @@ def write_xanylabeling(stem: str, tile: dict, audit: bool) -> None:
     Audit: your existing shapes stay; confirmed missing vehicles are appended,
     labels you rejected are dropped, a class you changed is updated."""
     path = RAW / f"{stem}.json"
-    new_shapes = [shape(b["cls"], b["corners"]) for b in accepted_boxes(tile) if b.get("origin") != "label"]
+    new_shapes = [shape(b["cls"], b["corners"], provenance(b, tile.get("weights"))) for b in accepted_boxes(tile) if b.get("origin") != "label"]
     if audit:
         data = json.loads(path.read_text())
         shapes = [s for s in data.get("shapes", []) if s.get("shape_type") == "rotation" and len(s.get("points", [])) == 4]
@@ -117,7 +140,46 @@ def write_xanylabeling(stem: str, tile: dict, audit: bool) -> None:
             "description": "",
         }
     data["checked"] = True
-    path.write_text(json.dumps(data, indent=2))
+    if audit:
+        data["auditMerged"] = dt.datetime.now().isoformat(timespec="seconds")
+    write_json_atomic(path, data, indent=2)
+    if audit:
+        sync_label_sidecar(stem, data)
+
+
+def sync_label_sidecar(stem: str, data: dict) -> None:
+    """After an audit merge the tile's labels are the X-AnyLabeling shapes, not what the
+    Labeln tab's sidecar (data/autolabel/<stem>.json) remembers. Without this, editing the
+    tile there again would rewrite the labels from the stale sidecar and silently undo the
+    audit. The sidecar's boxes become the merged labels, as decided boxes."""
+    path = AUTOLABEL / f"{stem}.json"
+    if not path.exists():
+        return
+    tile = read_tile(path)
+    names = {n: i for i, n in CLASS_NAMES.items()}
+    boxes = []
+    for s in data.get("shapes", []):
+        if s.get("shape_type") != "rotation" or len(s.get("points", [])) != 4 or s.get("label") not in names:
+            continue
+        attrs = s.get("attributes") or {}
+        boxes.append(
+            {
+                "cls": names[s["label"]],
+                "corners": [[float(x), float(y)] for x, y in s["points"]],
+                "origin": "manual",
+                "bucket": "manual",
+                "decision": s["label"],
+                "decidedBy": attrs.get("by", "audit"),
+                "decidedAt": attrs.get("at"),
+                "score": 1.0,
+                "votes": 0,
+            }
+        )
+    for i, b in enumerate(boxes):
+        b["id"] = i
+    tile["boxes"] = boxes
+    tile["auditMerged"] = data["auditMerged"]
+    write_json_atomic(path, tile)
 
 
 class TileError(ValueError):
@@ -151,6 +213,22 @@ def validate_boxes(boxes: object) -> list[dict]:
             raise TileError("boxes_invalid", "label box without labelIndex")
         out.append(b)
     return out
+
+
+def mark_human_decisions(before: list[dict], after: list[dict]) -> None:
+    """A decision the page changed is yours: `decidedBy: human` and the time. The page
+    sends back whatever `decidedBy` it loaded, so an earlier reviewer's or the app's
+    name would otherwise stay on a box you overruled."""
+    old = {(b.get("origin"), b.get("labelIndex"), box_key(b["corners"])): b for b in before}
+    stamp = dt.datetime.now().isoformat(timespec="seconds")
+    for b in after:
+        prev = old.get((b.get("origin"), b.get("labelIndex"), box_key(b["corners"])))
+        if prev is None:
+            if b.get("origin") == "manual":
+                b["decidedBy"], b["decidedAt"] = "human", b.get("decidedAt") or stamp
+            continue
+        if b.get("decision") != prev.get("decision"):
+            b["decidedBy"], b["decidedAt"] = "human", stamp
 
 
 def finalize(boxes: list[dict]) -> list[dict]:
@@ -207,6 +285,7 @@ class Store:
         tile = read_tile(path)
         if tile.get("done") and self.audit:
             raise TileError("audit_merged", "audit tile already merged")
+        mark_human_decisions(tile.get("boxes", []), boxes)
         done = done or bool(tile.get("done"))
         if done:
             boxes = finalize(boxes)
@@ -218,7 +297,7 @@ class Store:
                 b.setdefault("votes", 0)
         tile["boxes"] = boxes
         tile["done"] = done
-        path.write_text(json.dumps(tile, indent=1))
+        write_json_atomic(path, tile)
         if done:
             write_xanylabeling(stem, tile, self.audit)
         return {"done": done, "questions": len(open_questions(tile)) if not done else 0}

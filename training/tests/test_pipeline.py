@@ -1,0 +1,287 @@
+"""Checks of the evaluation, labelling and release tools that need no torch and no real data.
+
+    cd training && .venv/bin/python -m unittest discover -s tests
+
+Imports test_studio first, which points TRAINING_DATA_DIR at a throw-away sandbox.
+Tests of modules that import torch (autolabel.py) are skipped where torch is missing (CI).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import json
+import shutil
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_studio  # noqa: E402,F401  (sets the one sandbox env before any training module loads)
+import common  # noqa: E402
+import geometry  # noqa: E402
+import gold  # noqa: E402
+import hub_publish  # noqa: E402
+import licences  # noqa: E402
+import passport  # noqa: E402
+import snapshot  # noqa: E402
+import stats  # noqa: E402
+import test_ledger  # noqa: E402
+import vlm_review  # noqa: E402
+from reviewers.base import ReviewerError, check_url, parse_answers  # noqa: E402
+
+HAS_TORCH = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("ultralytics") is not None
+
+
+class Stats(unittest.TestCase):
+    def test_metrics_on_known_pairs(self):
+        m = stats.metrics([(10, 12), (20, 18), (30, 30)])
+        self.assertAlmostEqual(m["mae"], 4 / 3, places=6)
+        self.assertAlmostEqual(m["wape"], 4 / 60, places=6)
+        self.assertAlmostEqual(m["bias"], 0.0, places=6)
+
+    def test_clopper_pearson_all_successes(self):
+        lo, hi = stats.clopper_pearson(20, 20)
+        self.assertAlmostEqual(lo, 0.8316, places=3)
+        self.assertEqual(hi, 1.0)
+
+    def test_bca_is_deterministic_and_brackets_the_estimate(self):
+        pairs = [(10 + i, 10 + i + (i % 3) - 1) for i in range(30)]
+        stat = lambda ps: stats.metrics(ps)["wape"]  # noqa: E731
+        a = stats.bca_interval(pairs, stat, rounds=500)
+        self.assertEqual(a, stats.bca_interval(pairs, stat, rounds=500))
+        self.assertLessEqual(a[0], stat(pairs))
+        self.assertGreaterEqual(a[1], stat(pairs))
+
+    def test_paired_difference_of_identical_models_is_zero(self):
+        exp = {f"s{i}": 10 + i for i in range(12)}
+        pred = {s: v + (1 if i % 2 else -1) for i, (s, v) in enumerate(exp.items())}
+        d = stats.paired_difference(exp, pred, dict(pred), sorted(exp), rounds=300)
+        self.assertEqual(d["meanAbsErrorDifference"], 0)
+        self.assertGreaterEqual(d["pSignFlip"], 0.99)
+
+    def test_paired_difference_sees_a_clearly_better_model(self):
+        exp = {f"s{i}": 20 for i in range(20)}
+        good = {s: 20 for s in exp}
+        bad = {s: 26 for s in exp}
+        d = stats.paired_difference(exp, good, bad, sorted(exp), rounds=300)
+        self.assertLess(d["interval"][1], 0)
+        self.assertLess(d["pSignFlip"], 0.01)
+
+    def test_holm_is_stricter_than_unadjusted(self):
+        res = stats.holm({"a": 0.01, "b": 0.03, "c": 0.04})
+        self.assertEqual(res, {"a": True, "b": False, "c": False})
+
+    def test_lincoln_petersen(self):
+        self.assertAlmostEqual(stats.lincoln_petersen(100, 100, 90), (101 * 101) / 91 - 1, places=6)
+
+
+class Geometry(unittest.TestCase):
+    def test_area_iou_clip(self):
+        a = geometry.rect(0, 0, 10, 10)
+        self.assertAlmostEqual(geometry.area(a), 100)
+        self.assertAlmostEqual(geometry.iou(a, a), 1.0)
+        self.assertAlmostEqual(geometry.iou(a, geometry.rect(20, 20, 30, 30)), 0.0)
+        self.assertAlmostEqual(geometry.area(geometry.clip(a, geometry.rect(5, 5, 15, 15))), 25)
+
+    def test_greedy_match_pairs_each_truth_once(self):
+        truth = [geometry.rect(0, 0, 10, 10)]
+        pred = [geometry.rect(0, 0, 10, 10), geometry.rect(1, 0, 11, 10)]
+        self.assertEqual(geometry.greedy_match(pred, truth), [0, -1])
+
+    def test_seam_halves_become_one_vehicle(self):
+        left = geometry.rect(630, 100, 640, 120)  # tile (0, 0), reaches x = 640
+        right = geometry.rect(640, 101, 655, 119)  # tile (0, 1)
+        merged = geometry.merge_seam_boxes([(0, left, (0, 0)), (0, right, (0, 1))], 640)
+        self.assertEqual(len(merged), 1)
+        xs = [p[0] for p in merged[0][1]]
+        self.assertAlmostEqual(min(xs), 630, delta=0.5)
+        self.assertAlmostEqual(max(xs), 655, delta=0.5)
+
+    def test_boxes_apart_from_the_seam_stay_separate(self):
+        a = geometry.rect(600, 100, 620, 120)
+        b = geometry.rect(640, 100, 655, 120)
+        self.assertEqual(len(geometry.merge_seam_boxes([(0, a, (0, 0)), (0, b, (0, 1))], 640)), 2)
+
+
+class Reviewers(unittest.TestCase):
+    def test_parse_answers(self):
+        text = "1: car\n2) no\n3 - large\nnoise\n4. Unsure because shadow"
+        self.assertEqual(parse_answers(text), {1: "car", 2: "no", 3: "large_vehicle", 4: "unsure"})
+
+    def test_check_url_allows_https_and_local_http_only(self):
+        self.assertEqual(check_url("https://api.example.com/v1/"), "https://api.example.com/v1")
+        self.assertEqual(check_url("http://127.0.0.1:11434/v1"), "http://127.0.0.1:11434/v1")
+        self.assertEqual(check_url("http://localhost:1234"), "http://localhost:1234")
+        for bad in ("http://example.com/v1", "file:///etc/passwd", "ftp://localhost/"):
+            with self.assertRaises(ReviewerError):
+                check_url(bad)
+
+    def test_only_well_scored_no_answers_are_trusted(self):
+        vlm_review.REVIEWS.mkdir(parents=True, exist_ok=True)
+        rows = [
+            {"kind": "small", "answer": "no", "n": 40, "right": 40, "wilsonLower": 0.91},
+            {"kind": "large", "answer": "no", "n": 10, "right": 10, "wilsonLower": 0.72},
+            {"kind": "edge", "answer": "car", "n": 80, "right": 80, "wilsonLower": 0.95},
+        ]
+        (vlm_review.REVIEWS / "score-unit.json").write_text(json.dumps({"rows": rows}))
+        self.assertEqual(vlm_review.trusted_kinds("unit"), {"small"})
+        self.assertEqual(vlm_review.trusted_kinds("nobody"), set())
+
+
+class Ledger(unittest.TestCase):
+    def setUp(self):
+        test_ledger.LEDGER.unlink(missing_ok=True)
+
+    def test_every_look_is_recorded(self):
+        test_ledger.record(sha256="a" * 64, weights="x.onnx", purpose="release-candidate", sites=3, partial=True, pipeline="app-mosaic")
+        test_ledger.record(sha256="a" * 64, weights="x.onnx", purpose="compare", sites=3, partial=True, pipeline="ultralytics")
+        self.assertEqual(len(test_ledger.entries()), 2)
+        self.assertEqual(len(test_ledger.looks("a" * 64, "release-candidate")), 1)
+        self.assertEqual(test_ledger.looks("b" * 64), [])
+
+
+class Snapshot(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("git"), "git missing")
+    def test_take_commits_label_files(self):
+        common.RAW.mkdir(parents=True, exist_ok=True)
+        (common.RAW / "HE-osm1__0_0.json").write_text(json.dumps({"shapes": []}))
+        first = snapshot.take("unit 1")
+        self.assertRegex(first, r"^[0-9a-f]{40}$")
+        self.assertEqual(snapshot.current_id(), first)
+        (common.RAW / "HE-osm1__0_0.json").write_text(json.dumps({"shapes": [1]}))
+        self.assertNotEqual(snapshot.take("unit 2"), first)
+
+
+class Gold(unittest.TestCase):
+    def test_perfect_assisted_labels_have_no_miss_and_no_bias(self):
+        g = {f"HE-osm{i}__0_0": [geometry.rect(0, 0, 10, 20), geometry.rect(30, 0, 40, 20)] for i in range(5)}
+        r = gold.compare_passes(g, g)
+        self.assertEqual(r["missRate"], 0)
+        self.assertEqual(r["countBias"], 0)
+        self.assertEqual(r["f1"], 1.0)
+
+    def test_a_missed_vehicle_shows_as_miss_and_negative_bias(self):
+        g = {f"HE-osm{i}__0_0": [geometry.rect(0, 0, 10, 20), geometry.rect(30, 0, 40, 20)] for i in range(5)}
+        t = {k: v[:1] for k, v in g.items()}
+        r = gold.compare_passes(t, g)
+        self.assertAlmostEqual(r["missRate"], 0.5)
+        self.assertAlmostEqual(r["countBias"], -0.5)
+
+
+class Lineage(unittest.TestCase):
+    def test_research_only_sources(self):
+        self.assertEqual(licences.research_only(["state-dop", "dlr-3k", "osm-sites"]), ["dlr-3k"])
+
+    def test_unknown_base_weights_have_unknown_ancestry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "mystery.pt"
+            base.write_bytes(b"x")
+            parent = passport.parent_of(str(base))
+            self.assertIn("unknown-ancestry", parent.get("lineageSources", []))
+
+    def test_dota_obb_start_weights_are_named_as_such(self):
+        self.assertEqual(passport.parent_of("yolo11s-obb.pt")["lineageSources"], ["dota-pretraining"])
+
+
+def make_hub(folder: Path, *, lineage: list[str] | None = None, publishable: bool = True) -> Path:
+    """A minimal release-candidate hub folder with a valid SHA256SUMS."""
+    hub = folder / "hub"
+    (hub / "eval").mkdir(parents=True)
+    onnx = b"fake onnx"
+    (hub / "dealer_vehicles.onnx").write_bytes(onnx)
+    manifest = {
+        "schemaVersion": 1, "name": "dealer_vehicles", "version": "2026-12-08-unit", "task": "obb", "imgsz": 640, "gsdM": 0.1,
+        "classes": {"0": "car"}, "vehicleClasses": {"0": "car"}, "sha256": hashlib.sha256(onnx).hexdigest(), "defaultConfidence": 0.3,
+        "trainingData": ["state orthophotos"],
+    }
+    (hub / "dealer_vehicles.json").write_text(json.dumps(manifest))
+    (hub / "best.pt").write_bytes(b"weights")
+    (hub / "passport.json").write_text(json.dumps({"lineageSources": lineage if lineage is not None else ["state-dop", "osm-sites"], "weightsSha256": hashlib.sha256(b"weights").hexdigest()}))
+    gates = [{"gate": "wape", "passed": publishable}]
+    (hub / "eval" / "report.json").write_text(json.dumps({"version": "2026-12-08-unit", "publishable": publishable, "testPartial": False, "gates": gates}))
+    for name in ("LICENSE", "NOTICE", "CITATION.cff"):
+        (hub / name).write_text(name)
+    (hub / "README.md").write_text("---\nlicense: agpl-3.0\nlibrary_name: ultralytics\n---\n# card\n")
+    sums = {str(f.relative_to(hub)): common.sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
+    (hub / "SHA256SUMS").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
+    return hub
+
+
+class HubPublish(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="hub-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_good_folder_passes(self):
+        self.assertEqual(hub_publish.verify(make_hub(self.tmp)), [])
+
+    def test_a_changed_file_is_caught(self):
+        hub = make_hub(self.tmp)
+        (hub / "best.pt").write_bytes(b"other")
+        self.assertTrue(any("checksum mismatch: best.pt" in p for p in hub_publish.verify(hub)))
+
+    def test_an_extra_file_is_caught(self):
+        hub = make_hub(self.tmp)
+        (hub / "secret.txt").write_text("x")
+        self.assertIn("not in SHA256SUMS: secret.txt", hub_publish.verify(hub))
+
+    def test_research_only_lineage_is_refused(self):
+        problems = hub_publish.verify(make_hub(self.tmp, lineage=["state-dop", "dlr-3k"]))
+        self.assertTrue(any("research-only" in p for p in problems))
+
+    def test_unpublishable_report_is_refused(self):
+        problems = hub_publish.verify(make_hub(self.tmp, publishable=False))
+        self.assertTrue(any("not publishable" in p for p in problems))
+
+    def test_bundle_round_trip_is_reproducible(self):
+        hub = make_hub(self.tmp)
+        a = hub_publish.bundle(hub, self.tmp / "a.tar.gz")
+        b = hub_publish.bundle(hub, self.tmp / "b.tar.gz")
+        self.assertEqual(a.read_bytes(), b.read_bytes())
+        out = hub_publish.unpack(a, self.tmp / "out")
+        self.assertEqual(hub_publish.verify(out), [])
+
+    def test_unpack_refuses_paths_outside_hub(self):
+        archive = self.tmp / "evil.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            info = tarfile.TarInfo("hub/../../escape.txt")
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"x"))
+        with self.assertRaises(SystemExit):
+            hub_publish.unpack(archive, self.tmp / "out")
+        self.assertFalse((self.tmp / "escape.txt").exists())
+
+    def test_upload_checks_tag_and_token_before_any_network(self):
+        hub = make_hub(self.tmp)
+        with mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(SystemExit):
+                hub_publish.upload(hub, "owner/repo", "v1.0.0")
+            with self.assertRaises(SystemExit):
+                hub_publish.upload(hub, "owner/repo", "model-dealer-vehicles-2026-12-08-unit")  # no HF_TOKEN
+        with mock.patch.dict("os.environ", {"HF_TOKEN": "x"}):
+            with self.assertRaises(SystemExit):
+                hub_publish.upload(hub, "owner/repo", "model-dealer-vehicles-other-version")
+
+
+@unittest.skipUnless(HAS_TORCH, "torch/ultralytics missing")
+class Buckets(unittest.TestCase):
+    def test_strict_mode_needs_second_support_for_sure(self):
+        import autolabel  # noqa: PLC0415
+
+        buckets = autolabel.Buckets()
+        b = {"score": 0.99, "votes": 8}
+        self.assertEqual(autolabel.bucket_for(b, buckets, audit=False, strict=False), "sure")
+        self.assertEqual(autolabel.bucket_for(b, buckets, audit=False, strict=True), "check")
+        self.assertEqual(autolabel.bucket_for({**b, "support": 0.8}, buckets, audit=False, strict=True), "sure")
+        self.assertEqual(autolabel.bucket_for({**b, "proposedBy": "second"}, buckets, audit=False, strict=False), "check")
+
+
+if __name__ == "__main__":
+    unittest.main()

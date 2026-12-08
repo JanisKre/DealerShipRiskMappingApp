@@ -19,6 +19,12 @@
  * and roof mask are not applied in either, so the in-app count can be a
  * little lower. Every MAE comes with a seeded 90 % bootstrap interval over
  * sites.
+ *
+ * DETECTION_SWEEP_SPLIT picks the dataset split (`val`, default, or `test`);
+ * DETECTION_SWEEP_THRESHOLDS a comma-separated list of base confidences. The
+ * JSON carries the per-site counts of both pipelines (`perSite`), which
+ * training/release_candidate.py turns into the relative metrics, intervals and
+ * paired comparisons of the evaluation protocol (training/stats.py).
  */
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { join, resolve } from "path";
@@ -41,7 +47,13 @@ import {
 } from "./yolo";
 
 const modelPath = process.env.DETECTION_SWEEP_MODEL;
-const THRESHOLDS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+const DEFAULT_THRESHOLDS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+const THRESHOLDS = (process.env.DETECTION_SWEEP_THRESHOLDS ?? "")
+  .split(",")
+  .map((t) => Number(t.trim()))
+  .filter((t) => t > 0 && t < 1);
+if (THRESHOLDS.length === 0) THRESHOLDS.push(...DEFAULT_THRESHOLDS);
+const SPLIT = process.env.DETECTION_SWEEP_SPLIT === "test" ? "test" : "val";
 
 describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
   it(
@@ -60,8 +72,8 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
       const dataset = resolve(
         process.env.DETECTION_SWEEP_TILES ?? "../training/data/dataset",
       );
-      const imageDir = join(dataset, "images", "val");
-      const labelDir = join(dataset, "labels", "val");
+      const imageDir = join(dataset, "images", SPLIT);
+      const labelDir = join(dataset, "labels", SPLIT);
       const tiles = readdirSync(imageDir)
         .filter((f) => f.endsWith(".jpg"))
         .sort();
@@ -199,7 +211,10 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
             expectedCount: truth.get(id)!,
             predictedCount: counts.get(id) ?? 0,
           }));
-          const result = evaluateDetectionBenchmark(samples, "training-val");
+          const result = evaluateDetectionBenchmark(
+            samples,
+            `training-${SPLIT}`,
+          );
           const bias =
             samples.reduce(
               (s, x) => s + x.predictedCount - x.expectedCount,
@@ -222,6 +237,28 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
         (a, b) => a + b,
         0,
       );
+
+      const perSite = (
+        truth: Map<string, number>,
+        counted: Map<number, Map<string, number>>,
+      ): Record<
+        string,
+        { expected: number; predicted: Record<string, number> }
+      > =>
+        Object.fromEntries(
+          [...truth.keys()].sort().map((id) => [
+            id,
+            {
+              expected: truth.get(id)!,
+              predicted: Object.fromEntries(
+                THRESHOLDS.map((t) => [
+                  String(t),
+                  counted.get(t)!.get(id) ?? 0,
+                ]),
+              ),
+            },
+          ]),
+        );
 
       const show = (title: string, table: typeof rows): void => {
         console.log(title);
@@ -246,6 +283,7 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
           JSON.stringify(
             {
               pipeline: "app-inferWindow",
+              split: SPLIT,
               run: process.env.DETECTION_SWEEP_RUN ?? null,
               model: manifest.name,
               version: manifest.version,
@@ -254,11 +292,13 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
               vehicles: total,
               date: new Date().toISOString(),
               thresholds: rows,
+              perSite: perSite(expected, predicted),
               mosaic: {
                 pipeline: "app-mosaic-windows-nms",
                 sites: mosaicExpected.size,
                 vehicles: mosaicVehicles,
                 thresholds: mosaicRows,
+                perSite: perSite(mosaicExpected, mosaicPredicted),
               },
             },
             null,

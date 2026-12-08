@@ -498,6 +498,94 @@ sheets also show labels on empty asphalt or shadows; fix those with the
 audit. The burned-in attribution text of some state services
 ("© GeoBasis-DE/…") is sometimes detected as a vehicle; answer N.
 
+## Release pipeline (2026-12)
+
+The protocol behind these tools is in `docs/detection-benchmark.md`
+("Evaluation protocol (2026-12)"). In order:
+
+**Label history.** `python snapshot.py take "message"` commits the label
+files (raw labels, autolabel queues, gold, split lists, `sites.csv`, tile
+hashes, `tile_meta.csv`, rounds and the test ledger) to a private git
+repository in `data/.label-history`. `make_dataset.py`, `autolabel.py
+--audit` and `train.py` take a snapshot themselves; the id goes into the
+model passport. `snapshot.py log` and `snapshot.py show <id>` read it back.
+
+**Splits.** `data/val_sites.txt` is the canonical validation list (the copy
+inside `data/dataset/` is only a convenience). `make_dataset.py` builds into
+`data/dataset.building/` and swaps it in at the end, so an aborted build
+leaves the old dataset intact. `--seam-crops` adds training crops centred on
+the tile seams. `select_sites.py` refuses to overwrite `sites.csv` without
+`--extend` or `--replace`; Sachsen-Anhalt (ST) is available.
+
+**Imagery metadata and licences.** `fetch_tiles.py` appends one row per
+tile to `data/tile_meta.csv` (service, layer, native resolution, licence,
+fetch date); `fetch_tiles.py --backfill-meta` fills it for tiles fetched
+earlier. `licences.py` lists the licence and attribution of every state
+service and data source; entries marked unverified block a release until
+someone has checked them against the provider's page.
+
+**Blind gold labels.** `python gold.py draw` picks a stratified sample of
+finished test sites, `gold.py prepare --annotator a` builds a copy folder
+with empty label files and no model proposals (`autolabel.py` refuses to
+run there). Label it with X-AnyLabeling, ideally twice by different people,
+then `gold.py adjudicate a b` and `gold.py compare a [b]`, which writes
+`data/gold/report.json` for the release gate.
+
+**Second proposer.** `autolabel.py --second <weights>` runs a second,
+independently trained model (for example `yolo26x-obb.pt` from Ultralytics)
+over the same tiles. Boxes only the second model sees become questions; a
+`sure` box needs its support. On test sites this strict rule always applies.
+Every box keeps who proposed it and who decided it, and `review.py` writes
+that into the X-AnyLabeling attributes.
+
+**Vision-language models as reviewers.** `reviewers.toml` lists local
+(Ollama, LM Studio) and hosted reviewers; keys come only from environment
+variables, hosted ones need `--allow-remote`. `python vlm_review.py ask
+<reviewer> --eval` asks on validation tiles, `score <reviewer>` compares the
+answers with your labels, and only a "no" answer of a question kind with at
+least 30 scored answers and a 95 % lower bound ≥ 90 % may decide anything
+(`apply <reviewer> --auto`), never on validation or test sites. The app and
+the pipeline work without any of them.
+
+**Training a release model.** `python train.py --recipe release --seed 1
+--model yolo11s-obb.pt --name cand-a-s1` trains 120 epochs with a cosine
+schedule from the public start weights (never from a round that descends
+from research-only data). `train_candidates.py --tag a --seeds 1 2 3` trains
+several seeds and picks the best on validation. Every run gets a passport
+(`runs/<run>/passport.json`: start weights and their lineage, data sources,
+label snapshot, dataset hash, code commit, environment); `passport.py
+backfill <run> --start <weights> --data state-dop` writes one for older
+runs. `package_job.py pack --tag a --seeds 1 2 3` bundles code, the train and validation split
+and the start weights for a rented GPU (never the test split);
+`package_job.py import` brings the run back with its passport. Python
+versions are pinned in `requirements.lock.txt`.
+
+**Release candidate.** `python release_candidate.py <run> --repo-id
+<owner>/<repo>` exports the ONNX, chooses the base confidence on
+validation, scores test once through the app pipeline, compares with the
+shipped model on the same sites, checks the gates and writes
+`export/candidates/<version>/hub/` with the ONNX, manifest, `best.pt`,
+passport, evaluation JSONs, licence, NOTICE, CITATION.cff, a generated
+model card and SHA256SUMS. It exits non-zero when a gate fails.
+`--partial-test` is a dry run while test sites are open.
+
+**Publishing.** Releases and their tags cannot be changed afterwards, so
+check the tag first. `hub_publish.py verify` and `bundle` check and pack the
+hub folder; the GitHub release gets the ONNX, the manifest and
+`hub-bundle.tar.gz` in one go (`release_candidate.py` prints the commands).
+The workflow "Publish model to Hugging Face"
+(`.github/workflows/model-publish.yml`, run by hand on `main`) downloads the
+bundle, verifies it, runs the ONNX once and uploads it with a one-hour
+token from Hugging Face Trusted Publishing; the Hub repo gets the same tag.
+The app keeps downloading from the GitHub release.
+
+One-time setup for the Hub: create the model repo on huggingface.co, add
+this repository, branch `main` and `model-publish.yml` under its Settings →
+Trusted Publishers, and set the repository variable `HF_MODEL_REPO` to
+`<owner>/<repo>`. A local upload (`hub_publish.py upload --repo-id … --tag
+…`) takes a fine-grained write token from `HF_TOKEN` instead; it needs
+`pip install -r requirements-publish.txt`.
+
 ## Training on the MacBook Air M4 (16 GB)
 
 - Ultralytics trains on the Apple GPU with `device="mps"`. `batch 8` at 640 px
@@ -528,6 +616,10 @@ audit. The burned-in attribution text of some state services
 - **State orthophotos** in `fetch_tiles.py` are open data (dl-de/by-2-0,
   dl-de/zero-2-0, CC BY 4.0). Keep the attribution.
 - **Esri World Imagery** tiles are deliberately not used for training data.
+- `licences.py` holds the licence, attribution and verification state of
+  each source; the model passport and `release_candidate.py` read it. A
+  model whose lineage contains a research-only source (DLR 3K) or unknown
+  ancestry is never published.
 
 ## How the app uses the model
 

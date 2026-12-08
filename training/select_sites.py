@@ -48,6 +48,7 @@ STATE_CODES = {
     "Rheinland-Pfalz": "RP",
     "Saarland": "SL",
     "Sachsen": "SN",
+    "Sachsen-Anhalt": "ST",
     "Schleswig-Holstein": "SH",
     "Thüringen": "TH",
 }
@@ -99,9 +100,14 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--extend", action="store_true", help="keep data/sites.csv and append --count new sites")
     ap.add_argument("--test-share", type=float, default=0.0, help="with --extend: share of the new sites held out as test sites")
+    ap.add_argument("--replace", action="store_true", help="overwrite an existing data/sites.csv (its tiles and labels lose their site list)")
     args = ap.parse_args()
 
     out = DATA / "sites.csv"
+    if out.exists() and not args.extend and not args.replace:
+        # A new list would forget the old sites: --extend could then place new sites next
+        # to (or on) train, val or test sites, and their tiles would leak between splits.
+        raise SystemExit(f"{out} exists — pass --extend to add sites (keeps the old ones), or --replace to start over")
     existing = read_existing(out) if args.extend else []
     taken = {r["id"] for r in existing}
 

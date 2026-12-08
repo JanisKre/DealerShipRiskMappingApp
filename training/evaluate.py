@@ -17,7 +17,15 @@ are left out of those metrics and reported as false detections per tile instead.
 The count metrics come with 95 % intervals from a bootstrap over sites: with
 20 sites, one badly counted lot moves the MAE a lot, and the interval says how
 much. Metrics computed on a test set are only comparable between models
-evaluated on the same sites.
+evaluated on the same sites. The JSON also carries the relative metrics of the
+evaluation protocol (stats.py: WAPE, MAPE, pooled and mean bias, relative-error
+quantiles, BCa and Clopper–Pearson intervals) under `counts` per threshold.
+
+Test split: refused while test sites are unfinished (`--partial-test` scores the
+finished ones and marks the result partial), and every run is recorded in the
+test ledger (test_ledger.py). Compare models with `compare_models.py`, which
+pairs them site by site. These are tile counts through Ultralytics; the number a
+model card quotes comes from the app's mosaic pipeline (release_candidate.py).
 """
 
 from __future__ import annotations
@@ -37,7 +45,9 @@ from ultralytics import YOLO  # noqa: E402
 from ultralytics.utils.metrics import batch_probiou  # noqa: E402
 from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
-from common import DATA, DATASET_YAML, RUNS, SANDBOX, is_negative_site, native_gsd, read_obb_labels, site_of  # noqa: E402
+import stats  # noqa: E402
+import test_ledger  # noqa: E402
+from common import DATA, DATASET_YAML, RUNS, SANDBOX, is_negative_site, native_gsd, read_obb_labels, sha256_file, site_of  # noqa: E402
 
 DOTA_VEHICLES = {9, 10}
 BOOTSTRAP_ROUNDS = 2000
@@ -121,7 +131,21 @@ def main() -> None:
     ap.add_argument("--thresholds", help="comma-separated thresholds for --sweep (default 0.15–0.65)")
     ap.add_argument("--batch", type=int, default=16, help="tiles per predict call (1 for ONNX files exported with a fixed batch)")
     ap.add_argument("--split", choices=["val", "test"], default="val", help="test: the held-out test sites (data/test_sites.txt)")
+    ap.add_argument("--partial-test", action="store_true", help="with --split test: score the finished test sites although some are open (result marked partial)")
+    ap.add_argument("--purpose", default="evaluate.py", help="with --split test: why the test sites are looked at (recorded in the test ledger)")
     args = ap.parse_args()
+
+    weights_sha = sha256_file(Path(args.weights)) if Path(args.weights).is_file() else None
+    partial = False
+    if args.split == "test":
+        present = {site_of(p) for p in (DATA / "dataset" / "images" / "test").glob("*.jpg")}
+        _, missing = test_ledger.finished_test_sites(present)
+        if missing and not args.partial_test:
+            raise SystemExit(f"{len(missing)} test sites are not finished (or make_dataset.py has not run since): finish them, or pass --partial-test")
+        partial = bool(missing)
+        earlier = test_ledger.looks(weights_sha)
+        if earlier:
+            print(f"note: these weights were scored on test {len(earlier)} time(s) before (test_ledger.py)")
 
     model = YOLO(args.weights)
     if args.prompt:
@@ -129,6 +153,7 @@ def main() -> None:
     counted = vehicle_ids(model.names, args.classes, args.dota)
     report: dict = {
         "weights": args.weights,
+        "weightsSha256": weights_sha,
         "date": dt.datetime.now().isoformat(timespec="seconds"),
         "imgsz": args.imgsz,
         "classes": args.classes or ("small vehicle,large vehicle" if args.dota else None),
@@ -212,11 +237,15 @@ def main() -> None:
                 "ci95": bootstrap(expected, predicted[t], rows),
                 **detection_quality(expected, predicted[t], matched[t], rows),
                 "negFpPerTile": round(false_per_tile(predicted[t]), 3) if negatives else None,
+                "counts": stats.summary(expected, predicted[t], rows),
             }
         )
     report["perSite"] = {
         s: {"expected": expected[s], "predicted": {str(t): predicted[t][s] for t in thresholds}, "matched": {str(t): matched[t][s] for t in thresholds}} for s in rows
     }
+    report["partial"] = partial
+    if args.split == "test":
+        test_ledger.record(sha256=weights_sha, weights=args.weights, purpose=args.purpose, sites=len(rows), partial=partial, pipeline="ultralytics-tiles")
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json).write_text(json.dumps(report, indent=1) + "\n")

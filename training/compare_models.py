@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from common import DATA, ROOT, RUNS
+import stats
 from evaluate import bootstrap, count_metrics, detection_quality
 
 DOTA = "small vehicle,large vehicle"
@@ -75,6 +76,8 @@ def run(model: Model, imgsz: int, split: str, out: Path) -> Path:
     if target.exists():
         return target
     cmd = [sys.executable, str(ROOT / "evaluate.py"), "--weights", model.weights, "--imgsz", str(imgsz), "--split", split, "--sweep", "--thresholds", THRESHOLDS, "--no-map", "--json", str(target)]
+    if split == "test":
+        cmd += ["--purpose", "compare_models.py", *(["--partial-test"] if PARTIAL_TEST else [])]
     if model.classes:
         cmd += ["--classes", model.classes]
     if model.prompt:
@@ -83,6 +86,32 @@ def run(model: Model, imgsz: int, split: str, out: Path) -> Path:
     print(f"→ {model.name} @ {imgsz} on {split}", flush=True)
     subprocess.run(cmd, check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
     return target
+
+
+PARTIAL_TEST = False
+
+
+def paired_against(table: list[dict], report: dict[str, dict[int, dict]], reference: str, sites: list[str] | None) -> None:
+    """Adds to every row the paired per-site comparison with `reference` (stats.paired_difference),
+    and Holm-corrected significance over all comparisons: overlapping separate intervals say little,
+    the paired difference on the same sites is the test that decides."""
+    ref = next((r for r in table if r["model"] == reference), None)
+    if ref is None:
+        return
+    ref_rep = report[reference][ref["imgsz"]]["perSite"]
+    pvalues = {}
+    for r in table:
+        if r["model"] == reference:
+            continue
+        rep = report[r["model"]][r["imgsz"]]["perSite"]
+        common_sites = sorted(set(rep) & set(ref_rep) if sites is None else set(rep) & set(ref_rep) & set(sites))
+        expected = {s: rep[s]["expected"] for s in common_sites}
+        mine = {s: rep[s]["predicted"][str(r["conf"])] for s in common_sites}
+        theirs = {s: ref_rep[s]["predicted"][str(ref["conf"])] for s in common_sites}
+        r["vsReference"] = {"reference": reference, **stats.paired_difference(expected, mine, theirs, common_sites)}
+        pvalues[r["model"]] = r["vsReference"]["pSignFlip"]
+    for name, significant in stats.holm(pvalues).items():
+        next(r for r in table if r["model"] == name)["vsReference"]["holmSignificant"] = significant
 
 
 def scored(rep: dict, conf: float, sites: list[str] | None = None) -> dict:
@@ -124,7 +153,11 @@ def main() -> None:
     ap.add_argument("--out", help="result folder (default data/studio/evals/compare-<date>)")
     ap.add_argument("--sites", help="report only on these sites (one id per line), e.g. data/sites-added-<date>.txt")
     ap.add_argument("--no-test", action="store_true", help="ignore the test split: tune and report on val (optimistic)")
+    ap.add_argument("--partial-test", action="store_true", help="score on the finished test sites although some are open (marked partial)")
+    ap.add_argument("--reference", default="round-02", help="model every other one is compared with, site by site (paired)")
     args = ap.parse_args()
+    global PARTIAL_TEST
+    PARTIAL_TEST = args.partial_test
 
     out = Path(args.out) if args.out else DATA / "studio" / "evals" / f"compare-{dt.date.today().isoformat()}"
     out.mkdir(parents=True, exist_ok=True)
@@ -145,6 +178,7 @@ def main() -> None:
     meta = {m.name: m for m in models}
     for r in table:
         r.update(group=meta[r["model"]].group, source=meta[r["model"]].source, licence=meta[r["model"]].licence)
+    paired_against(table, report, args.reference, sites)
     split = "test" if has_test else "val (tuned on the same sites: optimistic)"
     (out / "summary.json").write_text(json.dumps({"date": dt.date.today().isoformat(), "reportedOn": split, "siteFilter": args.sites, "rows": table}, indent=1) + "\n")
     print(f"\nthreshold and input size picked on val, scored on {split}")
@@ -156,6 +190,14 @@ def main() -> None:
             f"{r['bias']:+7.1%} {r['within10']:6.0%} {r['precision']:6.1%} {r['recall']:6.1%}"
         )
     print(f"\n{table[0]['sites']} sites, {table[0]['vehicles']} vehicles → {out / 'summary.json'}")
+    paired = [r for r in table if "vsReference" in r]
+    if paired:
+        print(f"\npaired against {args.reference} (mean |error| difference per site, negative = better; Holm over {len(paired)} comparisons):")
+        for r in paired:
+            v = r["vsReference"]
+            lo, hi = v["interval"]
+            mark = "significant" if v.get("holmSignificant") else "not significant"
+            print(f"  {r['model']:14} {v['meanAbsErrorDifference']:+6.2f}  95 % {lo:+.2f} … {hi:+.2f}  p {v['pSignFlip']:.3f}  {mark}")
 
 
 if __name__ == "__main__":

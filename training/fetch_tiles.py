@@ -12,12 +12,21 @@ optionally `radius_m` (default 80). `select_sites.py` writes such a file.
 
 Open state services (licence in brackets — keep the attribution when you
 publish anything derived from them). Mirrors desktop-app/src/shared/imagery-sources.ts.
+
+Every fetched tile gets a row in data/tile_meta.csv: state, service, layer, native
+resolution, licence and fetch date. Several licences require the year of the data
+in the attribution, and dl-de/by-2-0 a note that the data was changed (resampled);
+release_candidate.py reads this file for the NOTICE and the model card. `--backfill-meta` writes rows
+for tiles fetched before the file existed (fetch date = file date, marked as such).
+The flight date itself is not offered by most services; the layer name often
+carries the year.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import io
 import math
 import time
@@ -49,6 +58,46 @@ SERVICES = {
 }
 
 USER_AGENT = "DealershipRiskMapping-training/1.0 (local research use)"
+TILE_META = DATA / "tile_meta.csv"
+META_COLUMNS = ["tile", "state", "kind", "service", "layer", "native_gsd_m", "licence", "fetched", "fetched_note"]
+
+
+def read_tile_meta() -> dict[str, dict]:
+    if not TILE_META.exists():
+        return {}
+    with TILE_META.open(newline="", encoding="utf-8") as f:
+        return {r["tile"]: r for r in csv.DictReader(f)}
+
+
+def append_tile_meta(rows: list[dict]) -> None:
+    if not rows:
+        return
+    new = not TILE_META.exists()
+    TILE_META.parent.mkdir(parents=True, exist_ok=True)
+    with TILE_META.open("a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=META_COLUMNS)
+        if new:
+            w.writeheader()
+        w.writerows(rows)
+
+
+def meta_row(tile: str, state: str, fetched: str, note: str = "") -> dict:
+    kind, url, layer, gsd, licence = SERVICES[state]
+    return {"tile": tile, "state": state, "kind": kind, "service": url.split("?", 1)[0], "layer": str(layer), "native_gsd_m": gsd, "licence": licence, "fetched": fetched, "fetched_note": note}
+
+
+def backfill_meta(folder: Path) -> int:
+    """Rows for tiles without one: fetch date taken from the file, marked as backfilled."""
+    known = read_tile_meta()
+    rows = []
+    for path in sorted(folder.glob("*.jpg")):
+        state = path.stem.split("-", 1)[0]
+        if path.name in known or state not in SERVICES:
+            continue
+        fetched = dt.datetime.fromtimestamp(path.stat().st_mtime).date().isoformat()
+        rows.append(meta_row(path.name, state, fetched, "backfilled from the file date"))
+    append_tile_meta(rows)
+    return len(rows)
 
 
 def http_image(url: str) -> Image.Image:
@@ -112,7 +161,8 @@ def looks_empty(img: Image.Image) -> bool:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("sites_csv")
+    ap.add_argument("sites_csv", nargs="?")
+    ap.add_argument("--backfill-meta", action="store_true", help="only write data/tile_meta.csv rows for tiles already in --out")
     ap.add_argument("--service", choices=sorted(SERVICES), help="override the per-row `state` column")
     ap.add_argument("--radius", type=float, default=80, help="default radius in metres when the CSV has none")
     ap.add_argument("--out", default=str(DATA / "raw"))
@@ -120,6 +170,12 @@ def main() -> None:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if args.backfill_meta:
+        print(f"{backfill_meta(out)} tiles got a row in {TILE_META}")
+        return
+    if not args.sites_csv:
+        ap.error("sites_csv is required")
+    today = dt.date.today().isoformat()
 
     with open(args.sites_csv, newline="") as f:
         sites = list(csv.DictReader(f))
@@ -146,6 +202,7 @@ def main() -> None:
                     if looks_empty(img):
                         raise RuntimeError("empty image (no coverage?)")
                     img.save(path, quality=95)
+                    append_tile_meta([meta_row(path.name, state, today)])
                 except Exception as err:  # noqa: BLE001 — keep going, report per tile
                     failed += 1
                     print(f"  {path.name}: {err}")

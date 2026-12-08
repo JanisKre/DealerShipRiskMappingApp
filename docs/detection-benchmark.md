@@ -410,6 +410,68 @@ here are optimistic. Boundary clip and roof mask are not applied (no
 boundary on training tiles). Only state orthophotos are measured; there is
 still no number for Esri or Wayback imagery.
 
+## Evaluation protocol (2026-12)
+
+From December 2026 a model that is released (GitHub release, Hugging Face)
+is scored by one fixed protocol. It exists because the earlier numbers had
+three weaknesses: the test labels came from the same model-assisted process
+they were meant to check, the headline number came from the tile pipeline
+the app does not use, and the test split could be looked at as often as one
+liked. The tools are in `training/`; `training/README.md` ("Release
+pipeline") has the commands.
+
+**Target.** The count error per site through the app's own mosaic pipeline
+(`npm run benchmark:detection` with `DETECTION_SWEEP_SPLIT=test`). Reported
+as WAPE (sum of absolute count errors divided by the sum of true counts)
+with the target WAPE ≤ 10 % and |bias| ≤ 5 %, plus MAE, the share of sites
+within 10 % and the 80th/90th/95th percentile of the relative error, so a
+large and a small lot are judged alike.
+
+**Intervals.** BCa bootstrap over sites (2,000 resamples, fixed seed,
+`training/stats.py`), because vehicles on one site are not independent.
+Precision-type rates get a Clopper–Pearson interval.
+
+**Comparisons.** Two models are compared on the same sites: the mean
+difference of their absolute errors with a paired bootstrap interval and a
+sign-flip permutation test. Several candidates at once are corrected with
+Holm. The report also gives the smallest difference the sites can show
+reliably (`detectableDifference`, from the spread of the paired
+differences); smaller gains are not claimed.
+
+**Threshold.** The base confidence is chosen on the validation sites (the
+lowest |bias| among thresholds whose WAPE is within 5 % of the best one)
+and written into the manifest before the test split is opened.
+
+**Test once.** `training/test_ledger.py` records every look at the test
+split (`data/studio/test-ledger.json`). `release_candidate.py` scores an
+ONNX file on test exactly once and refuses a second time; a new candidate
+needs new weights. Evaluation on test is refused while test sites are
+unfinished unless the run is marked a partial dry run, which is never
+publishable.
+
+**Independent labels.** The assisted labels (model proposals confirmed by a
+person) are checked against blind gold labels drawn without proposals on a
+stratified sample of test sites (`training/gold.py`). Two passes by
+different people are adjudicated; the assisted labels pass when the miss
+rate and the absolute count bias against gold are both below 1 % (point
+estimates; their bootstrap intervals are reported alongside).
+Until that check exists the `gold-labels` gate fails and no model is
+published.
+
+**Release gates.** `release_candidate.py` writes `report.json` with these
+gates, all of which must pass: open-data lineage (no research-only or
+unknown source in the model passport), complete test split, WAPE, bias, not
+worse than the shipped model (paired upper bound ≤ 1 vehicle per site),
+gold labels, no app-harvested sites in training, and verified imagery
+licences for every state in the training data.
+
+**Limitations.** 60 test sites in the states with open 0.10–0.20 m
+orthophotos; nothing here measures Esri or Wayback imagery, other countries
+or other seasons. Capture dates are recorded per tile
+(`data/tile_meta.csv`) but not yet stratified. The gold sample covers a part
+of the test sites only. A passing model is a screening estimate of vehicle
+counts, not an inventory.
+
 ## Benchmark runs
 
 | Date | Model | Imagery | Sites | Count MAE | Bias | Within 10 % |

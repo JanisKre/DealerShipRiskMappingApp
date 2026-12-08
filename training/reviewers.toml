@@ -1,0 +1,40 @@
+# Crop reviewers for vlm_review.py. No secrets here: `key_env` names the
+# environment variable that holds the key; it is read only for the request.
+# Prices (USD per million tokens) only feed the usage log; check them on the
+# provider's page. `model` must be one the provider currently serves — an empty
+# model is refused, so pick one from the provider's model list first.
+#
+# A reviewer whose base_url is not localhost sends the crops (open state
+# orthophotos of OSM sites) off the machine; vlm_review.py asks for
+# --allow-remote and logs every request.
+
+[reviewer.ollama-local]
+adapter = "openai"
+base_url = "http://localhost:11434/v1"
+model = "qwen2.5vl:7b"
+timeout = 300
+
+[reviewer.lmstudio-local]
+adapter = "openai"
+base_url = "http://localhost:1234/v1"
+model = ""
+
+[reviewer.claude]
+adapter = "anthropic"
+base_url = "https://api.anthropic.com"
+model = "claude-haiku-5-5"
+key_env = "ANTHROPIC_API_KEY"
+price_in = 0.10
+price_out = 0.50
+
+[reviewer.openai]
+adapter = "openai"
+base_url = "https://api.openai.com/v1"
+model = ""
+key_env = "OPENAI_API_KEY"
+
+[reviewer.gemini]
+adapter = "openai"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"
+model = ""
+key_env = "GEMINI_API_KEY"
