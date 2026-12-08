@@ -15,7 +15,6 @@ import {
   CUSTOM_IMAGERY_LABEL,
   IMAGERY_MIN_SELECTION_ZOOM,
   IMAGERY_TOLERANCE_DAYS,
-  resolveStateService,
   stateImageryDrawableAt,
   stateTileTemplate,
   type ImageryCandidate,
@@ -29,6 +28,7 @@ import {
   waybackCandidateForVersion,
   waybackTileTemplate,
 } from "@shared/imagery-wayback";
+import { candidateStateService } from "@shared/state-dop-archive";
 import { useMapStore, type Basemap } from "@renderer/store/mapStore";
 import {
   SITE_IN_VIEW_PX,
@@ -135,6 +135,7 @@ export function useMapImagery({
       ? null
       : resolvedImagery;
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
+  const pinnedArchiveImage = useMapStore((s) => s.pinnedArchive);
   const useCountedImage = useMapStore((s) => s.useCountedImage);
 
   // Custom tile source from the settings (only for the satellite basemap).
@@ -166,6 +167,10 @@ export function useMapImagery({
   const customActive =
     custom != null &&
     (resolvedImagery == null || resolvedImagery.chosen.kind === "custom");
+  // A state archive flight picked in the image series' stepper: drawn like
+  // a pinned version, from the state's archive service.
+  const pinnedArchive =
+    basemap === "satellite" && !customActive ? pinnedArchiveImage : null;
 
   // Wayback history at the map centre — only where a location-level choice
   // makes sense (same zoom floor as the automatic selection) and the own
@@ -219,8 +224,16 @@ export function useMapImagery({
             attribution: WAYBACK_ATTRIBUTION,
             wayback: pinnedWayback,
           }));
-  const legendImagery: ImagerySelection | null =
-    basemap === "satellite" && pinnedWayback && !customActive
+  const legendImagery: ImagerySelection | null = pinnedArchive
+    ? {
+        mode: imagery?.mode ?? "auto",
+        chosen: pinnedArchive,
+        reason: "pinned-archive",
+        candidates: [pinnedArchive, ...(imagery?.candidates ?? [])],
+        toleranceDays: imagery?.toleranceDays ?? IMAGERY_TOLERANCE_DAYS,
+        resolvedAt: imagery?.resolvedAt ?? new Date().toISOString(),
+      }
+    : basemap === "satellite" && pinnedWayback && !customActive
       ? pinnedCandidate
         ? {
             mode: imagery?.mode ?? "auto",
@@ -263,7 +276,10 @@ export function useMapImagery({
   // the own source is drawn or it is switched off in the version list), so the dots sit on the
   // cars they were counted from.
   const countedActive =
-    countedCandidate != null && useCountedImage && !pinnedWayback;
+    countedCandidate != null &&
+    useCountedImage &&
+    !pinnedWayback &&
+    !pinnedArchive;
   const countedSelection = countedActive ? countedAvailable : null;
   const countedOn = countedActive ? countedCandidate : null;
   const shownImagery = countedOn ? countedSelection : legendImagery;
@@ -274,9 +290,11 @@ export function useMapImagery({
   const countedImage = selected?.detection?.imagery?.chosen;
   const shownCandidate = pinnedWayback
     ? pinnedCandidate
-    : imageryLoading
-      ? null
-      : (imagery?.chosen ?? null);
+    : pinnedArchive
+      ? pinnedArchive
+      : imageryLoading
+        ? null
+        : (imagery?.chosen ?? null);
   // The zoom an archived version is seen at: a version can show another,
   // older image at a finer zoom.
   const pinnedSeen = pinnedWayback && {
@@ -289,6 +307,9 @@ export function useMapImagery({
     siteInView &&
     selected?.detection != null &&
     countedOn == null &&
+    // An archive flight is a view of the series: the site's count basis
+    // stays on the images the automatic choice can pick.
+    pinnedArchive == null &&
     // Offered once the shown image is known (the pinned version's own image
     // can take a moment), so the button never counts on a guess.
     shownCandidate != null &&
@@ -314,7 +335,7 @@ export function useMapImagery({
   const autoCandidate = imageryLoading ? null : (imagery?.chosen ?? null);
   const drawnCandidate = pinnedWayback
     ? pinnedCandidate
-    : (countedOn ?? autoCandidate);
+    : (pinnedArchive ?? countedOn ?? autoCandidate);
   let previewImage: RecountImage | null = null;
   if (
     basemap === "satellite" &&
@@ -330,6 +351,7 @@ export function useMapImagery({
         : null);
     const capturable =
       wayback != null ||
+      pinnedArchive != null ||
       countedOn == null ||
       (autoCandidate != null && isSameImage(countedOn, autoCandidate));
     if (capturable) {
@@ -348,13 +370,14 @@ export function useMapImagery({
   let offImageDetections: MapImagery["offImageDetections"] = null;
   let selectedOffImage: ImageryCandidate | null = null;
   if (basemap === "satellite" && !customActive) {
-    if (pinnedWayback) {
+    const pinnedShown = pinnedWayback ? pinnedCandidate : pinnedArchive;
+    if (pinnedWayback || pinnedArchive) {
       const selectedMatches =
         selected != null &&
         siteInView &&
-        pinnedCandidate != null &&
+        pinnedShown != null &&
         countedImage != null &&
-        isSameImage(pinnedCandidate, countedImage);
+        isSameImage(pinnedShown, countedImage);
       offImageDetections = {
         all: true,
         except: selectedMatches ? selected.id : null,
@@ -379,17 +402,20 @@ export function useMapImagery({
   let stateMaxZoom: number | undefined;
   if (basemap === "satellite") {
     const chosen = imagery?.chosen;
-    const service =
-      chosen?.kind === "state-dop" && chosen.state
-        ? resolveStateService(chosen.state, chosen.vintage)
-        : undefined;
-    const countedService =
-      countedOn?.kind === "state-dop" && countedOn.state
-        ? resolveStateService(countedOn.state, countedOn.vintage)
-        : undefined;
+    const service = chosen ? candidateStateService(chosen) : undefined;
+    const countedService = countedOn
+      ? candidateStateService(countedOn)
+      : undefined;
+    const archiveService = pinnedArchive
+      ? candidateStateService(pinnedArchive)
+      : undefined;
     if (custom && customActive) {
       tileUrl = custom.url;
       tileAttribution = custom.attribution;
+    } else if (archiveService && pinnedArchive) {
+      tileUrl = stateTileTemplate(archiveService);
+      tileAttribution = pinnedArchive.attribution;
+      stateMaxZoom = archiveService.maxZoom;
     } else if (pinnedWayback) {
       tileUrl = waybackTileTemplate(pinnedWayback.release);
       tileAttribution = `&copy; ${(pinnedCandidate?.attribution ?? WAYBACK_ATTRIBUTION).replace(/^© /, "")}`;

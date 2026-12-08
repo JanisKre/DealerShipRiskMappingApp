@@ -52,4 +52,32 @@ describe("stepImages", () => {
     expect(stepImages([scene(own, "a")], archive)).toEqual([own]);
     expect(stepImages([], archive)).toEqual(archive);
   });
+
+  it("includes the state archive flights of the series", () => {
+    const own = image(30, "2023-05-04");
+    const flight: ImageryCandidate = {
+      id: "dop-archive:NW:2019",
+      kind: "state-dop",
+      label: "Historische DOP NRW 2019",
+      capturedAt: "2019-06-17",
+      dateSource: "state-flight-index",
+      resolutionM: 0.1,
+      zoom: 20,
+      attribution: "",
+      state: "NW",
+      vintage: 2019,
+      archive: true,
+    };
+    const current: ImageryCandidate = {
+      ...flight,
+      id: "dop:NW",
+      archive: undefined,
+    };
+    expect(
+      stepImages(
+        [scene(own, "a"), scene(flight, "b"), scene(current, "c")],
+        [],
+      ),
+    ).toEqual([own, flight]);
+  });
 });

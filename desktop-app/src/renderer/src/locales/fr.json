@@ -1634,7 +1634,8 @@
         "no-sharp-source": "aucune source assez nette – Esri par défaut",
         "fixed-provider": "fixée dans les réglages",
         "overview-zoom": "zoom d'ensemble – mosaïque Esri",
-        "pinned-version": "version d’image Wayback choisie manuellement"
+        "pinned-version": "version d’image Wayback choisie manuellement",
+        "pinned-archive": "vol des archives du Land choisi manuellement"
       },
       "imageryAlternatives": "Alternatives vérifiées",
       "imageryOwnSourceGap": "La source personnelle « {{name}} » n'a pas d'image ici ; le choix automatique s'applique.",
@@ -1785,6 +1786,7 @@
       "imageryVersionCountedTitle": "Image du comptage des véhicules",
       "imageryVersionArchiveTitle": "Image d’archive (Esri Wayback)",
       "imageryVersionArchiveGroup": "Archive Esri au centre de la carte",
+      "imageryVersionStateArchiveGroup": "Archives du Land (série d’images du site)",
       "imageryVersionResolving": "recherche en cours…",
       "imageryVersionLoading": "Recherche des images d’archive…",
       "imageryVersionNone": "Aucune image Esri plus ancienne au centre de la carte.",
@@ -1853,6 +1855,7 @@
       "countOnImageConfirmConcerns": "Cette image se prête moins au comptage :",
       "countOnImageConfirmAction": "Compter et remplacer",
       "imageryVersionArchiveShort": "Archive · {{date}}",
+      "imageryVersionStateArchiveShort": "Archives du Land · {{date}}",
       "reviewSaved": "Vérification des véhicules de {{name}} enregistrée",
       "reviewSaveFailed": "La vérification des véhicules n’a pas pu être enregistrée",
       "series": {

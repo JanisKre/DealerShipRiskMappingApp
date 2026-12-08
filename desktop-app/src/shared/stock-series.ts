@@ -187,6 +187,9 @@ export function sceneCountAt(
  * zooms; the same pass must count once.
  */
 export function sceneFamily(image: ImageryCandidate): string {
+  // Kept apart from Esri's copy of the same flight ("survey"): the stock
+  // range reads the Esri scenes as before, the series marks the copy
+  // (`surveyCopyOf`).
   if (image.kind === "state-dop") return `survey:${image.state ?? "de"}`;
   const source = (image.esri?.source ?? "").toLowerCase();
   if (/vantor|maxar|digitalglobe|worldview|geoeye/.test(source)) return "maxar";
@@ -303,12 +306,44 @@ export function capturePrecision(
 ): CapturePrecision | null {
   const date = image.capturedAt;
   if (!date) return null;
-  const survey =
-    image.kind !== "state-dop" && sceneFamily(image).startsWith("survey");
-  if (!survey) return "day";
+  // The archives' flight indexes file a flight season as its first day
+  // now and then (NRW 2023: "2023-03-01"); the current services' dates
+  // are the day.
+  const nominalPossible =
+    image.kind === "state-dop"
+      ? image.archive === true
+      : sceneFamily(image) === "survey";
+  if (!nominalPossible) return "day";
   if (date.slice(5, 10) === "01-01") return "year";
   if (date.slice(8, 10) === "01") return "month";
   return "day";
+}
+
+/**
+ * The state archive flight an Esri survey image copies. Esri files the
+ * state's aerial under its day or, often, under the first day of a month
+ * or year, and that nominal month need not be the flight's (Siegburg:
+ * Esri "2023-03-01", the state's index 4 May 2023, the same 57 vehicles).
+ * The archive holds one flight per year at a point, so a nominal date
+ * matches the flight of its year and a day matches the same day. Counted
+ * both, one flight would weigh twice in the series.
+ */
+export function surveyCopyOf(
+  image: ImageryCandidate,
+  archive: readonly ImageryCandidate[],
+): ImageryCandidate | undefined {
+  if (image.kind === "state-dop" || sceneFamily(image) !== "survey") {
+    return undefined;
+  }
+  const precision = capturePrecision(image);
+  if (!precision) return undefined;
+  const prefix = image.capturedAt!.slice(0, precision === "day" ? 10 : 4);
+  return archive.find(
+    (a) =>
+      a.kind === "state-dop" &&
+      a.archive === true &&
+      a.capturedAt?.startsWith(prefix) === true,
+  );
 }
 
 /** Edge margin without a stated accuracy, and its bounds (metres). */

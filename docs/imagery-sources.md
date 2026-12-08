@@ -321,7 +321,9 @@ sweep `yolo.test.ts` ("sweeps every threshold in one pass") and
 it with a detector run per threshold.
 
 - **Images**: the full site history (z20 and z19 merged, up to 200
-  versions, `WAYBACK_FULL_LIMIT`), one image per captured scene: Esri
+  versions, `WAYBACK_FULL_LIMIT`) and, in NRW and Bayern, the flights of
+  the state's orthophoto archive since 2000 (stock-over-time.md, "State
+  archives"; not in the stock range), one image per captured scene: Esri
   versions and zooms that show the same capture (capture date and provider
   family) are counted once, on the sharpest copy. Each image is taken from
   its own Wayback version and counted like the analysis counts on the
@@ -396,8 +398,8 @@ it with a detector run per threshold.
   does not start scans.
 - **Stock range for the risk model**: when a scan ends,
   `DetectionResult.timeline` is rebuilt from the series by the rules it was
-  always made with (`stockRangeTimeline`): the eight newest dated images of
-  0.25 m or finer (`VEHICLE_TIMELINE_MAX_DATES`), today's outline, roof
+  always made with (`stockRangeTimeline`): the eight newest dated Esri
+  images of 0.25 m or finer (state archive flights are left out) (`VEHICLE_TIMELINE_MAX_DATES`), today's outline, roof
   mask on what is inside, the analysis's own threshold. It holds every
   count with its capture date, resolution and Wayback version, plus median,
   minimum and maximum. A one-line summary goes into
@@ -459,3 +461,10 @@ Each registry entry carries the attribution required by the provider, with the
 retrieval year inserted at runtime. The attribution is shown in the map and
 in the legend. Every state service is under dl-de/by-2-0, dl-de/zero-2-0 or
 CC BY 4.0, as stated in the provider's metadata (see `STATE_DOP_SERVICES`).
+
+The historical archives used for the image series (`STATE_DOP_ARCHIVES` in
+`shared/state-dop-archive.ts`) are NRW's `wms_nw_hist_dop` (flights from
+1970 under dl-de/zero-2-0; 1951–1969 under dl-de/by-2-0, not used: only
+flights from 2000 are scanned) and Bayern's `histdop` (CC BY 4.0, free of
+charge). Their attribution goes with each flight
+(stock-over-time.md, "State archives").

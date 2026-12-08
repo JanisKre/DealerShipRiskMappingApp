@@ -19,6 +19,13 @@ import {
   type OwnSourceGap,
 } from "@shared/imagery-sources";
 import { buildWaybackTileUrl } from "@shared/imagery-wayback";
+import {
+  archiveCandidate,
+  archiveInfoUrl,
+  archivesAt,
+  candidateStateService,
+  parseArchiveFlights,
+} from "@shared/state-dop-archive";
 import { isUsableTileTemplate } from "@shared/tile-template";
 import { cached, cacheKeyFragment, TTL } from "./cache.service";
 import { customImageryCoverage } from "./custom-imagery.service";
@@ -156,6 +163,38 @@ export async function getStateFlightDate(
   } catch {
     return null;
   }
+}
+
+/**
+ * The flights of the states' historical orthophoto archives over a point,
+ * newest first, as candidates for the image series (never for the
+ * automatic choice). An archive that is unreachable adds none; the
+ * answer is cached like the other imagery metadata.
+ */
+export async function stateArchiveCandidates(
+  lat: number,
+  lon: number,
+  zoom: number = DETECTION_ZOOM,
+): Promise<ImageryCandidate[]> {
+  const found = await Promise.all(
+    archivesAt(lat, lon).map(async (archive) => {
+      const key = `state-dop-archive:${archive.state}:${lat.toFixed(4)},${lon.toFixed(4)}`;
+      try {
+        const flights = await cached(key, TTL.imageryMetadata, async () => {
+          const res = await fetchWithResilience(
+            archiveInfoUrl(archive, lat, lon),
+          );
+          if (!res.ok)
+            throw new Error(`${archive.state} archive ${res.status}`);
+          return parseArchiveFlights(archive, await res.text());
+        });
+        return flights.map((f) => archiveCandidate(archive, f, zoom));
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return found.flat();
 }
 
 /**
@@ -389,7 +428,7 @@ export function tileSourceForCandidate(
   candidate: ImageryCandidate,
 ): TileSource {
   if (candidate.kind === "state-dop" && candidate.state) {
-    const service = resolveStateService(candidate.state, candidate.vintage);
+    const service = candidateStateService(candidate);
     if (service) {
       return {
         cacheId: `dop:${service.state}:${cacheKeyFragment(`${service.url}|${service.layer ?? ""}`)}`,

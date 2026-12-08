@@ -1634,7 +1634,8 @@
         "no-sharp-source": "keine ausreichend scharfe Quelle – Esri als Rückfall",
         "fixed-provider": "in den Einstellungen fest gewählt",
         "overview-zoom": "Übersichtszoom – Esri-Mosaik",
-        "pinned-version": "manuell gewählter Wayback-Bildstand"
+        "pinned-version": "manuell gewählter Wayback-Bildstand",
+        "pinned-archive": "Flug aus dem Landesarchiv, manuell gewählt"
       },
       "imageryAlternatives": "Geprüfte Alternativen",
       "imageryOwnSourceGap": "Die eigene Quelle „{{name}}“ liefert hier kein Bild; es gilt die automatische Auswahl.",
@@ -1785,6 +1786,7 @@
       "imageryVersionCountedTitle": "Bild der Fahrzeugzählung",
       "imageryVersionArchiveTitle": "Archivbild (Esri Wayback)",
       "imageryVersionArchiveGroup": "Esri-Archiv an der Kartenmitte",
+      "imageryVersionStateArchiveGroup": "Landesarchiv (Bildreihe des Standorts)",
       "imageryVersionResolving": "wird ermittelt…",
       "imageryVersionLoading": "Archivbilder werden gesucht…",
       "imageryVersionNone": "An der Kartenmitte gibt es keine älteren Esri-Bilder.",
@@ -1853,6 +1855,7 @@
       "countOnImageConfirmConcerns": "Dieses Bild eignet sich weniger zum Zählen:",
       "countOnImageConfirmAction": "Zählen und ersetzen",
       "imageryVersionArchiveShort": "Archiv · {{date}}",
+      "imageryVersionStateArchiveShort": "Landesarchiv · {{date}}",
       "reviewSaved": "Fahrzeugprüfung von {{name}} gespeichert",
       "reviewSaveFailed": "Die Fahrzeugprüfung konnte nicht gespeichert werden",
       "series": {

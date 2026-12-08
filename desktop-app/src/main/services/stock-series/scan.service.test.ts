@@ -119,7 +119,10 @@ function queueWith(
       }) as never,
     capture: async (img) => {
       options.onCapture?.();
-      if (img.wayback?.release === options.failRelease) {
+      if (
+        options.failRelease != null &&
+        img.wayback?.release === options.failRelease
+      ) {
         throw new Error("tiles unreachable");
       }
       return {
@@ -135,7 +138,8 @@ function queueWith(
         validTileCount: 4,
         tileCount: 4,
         // Which image: carried to the fake sweep below.
-        imagery: { release: img.wayback?.release } as never,
+        // An archive flight by its year.
+        imagery: { release: img.wayback?.release ?? img.vintage } as never,
       };
     },
     sweep: async (img) =>
@@ -200,6 +204,48 @@ describe("image series scan", () => {
     expect(series.scenes[0].edgeM).toBe(3);
     expect(series.scenes[0].edgeLow).toHaveLength(THRESHOLDS.length);
     expect(series.scenes[0].edgeHigh).toHaveLength(THRESHOLDS.length);
+  });
+
+  it("lets a state archive flight stand in for Esri's copy, outside the stock range", async () => {
+    // Esri's copy of the state's 2019 aerial, filed under 1 January.
+    const copy = {
+      ...image("2019-01-01", 0.2, 2020),
+      esri: { ...image("2019-01-01", 0.2, 2020).esri!, source: "Geobasis NRW" },
+    };
+    const flight: ImageryCandidate = {
+      id: "dop-archive:NW:2019",
+      kind: "state-dop",
+      label: "Historische DOP NRW 2019",
+      capturedAt: "2019-06-17",
+      dateSource: "state-flight-index",
+      resolutionM: 0.1,
+      zoom: 20,
+      attribution: "test",
+      state: "NW",
+      vintage: 2019,
+      archive: true,
+    };
+    const queue = queueWith([copy, flight], { 2020: 6, 2019: 9 });
+    run(queue);
+    await queue.idle();
+    const series = readSeries(site, { current: lot, periods: [] }, null, {
+      modelId: "fake@1",
+      radiusM: 125,
+    });
+    expect(series.scenes.map((s) => [s.key, s.duplicateOf ?? null])).toEqual([
+      ["2019-06-17|survey:NW", null],
+      ["2019-01-01|survey", "2019-06-17|survey:NW"],
+    ]);
+    // The risk model's stock range reads the Esri image as before.
+    const timeline = stockRangeTimeline(site, {
+      source: "manual",
+      polygon: lot,
+      areaSqm: 1,
+      confidence: 1,
+    })!;
+    expect(timeline.counts.map((c) => c.candidateId)).toEqual([
+      "wayback:2020:z20",
+    ]);
   });
 
   it("counts an image the map shows without looking up the archive", async () => {

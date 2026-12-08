@@ -2,11 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { num } from "@renderer/lib/format";
 import type { AnalyzedDealership, BoundaryGeometry } from "@shared/types";
-import {
-  resolveStateService,
-  stateTileTemplate,
-} from "@shared/imagery-sources";
+import { stateTileTemplate } from "@shared/imagery-sources";
 import { waybackTileTemplate } from "@shared/imagery-wayback";
+import { candidateStateService } from "@shared/state-dop-archive";
 import {
   CircleMarker,
   MapContainer,
@@ -48,7 +46,7 @@ function countedImageTiles(d: AnalyzedDealership): {
 } {
   const chosen = d.detection?.imagery?.chosen;
   if (chosen?.kind === "state-dop" && chosen.state) {
-    const service = resolveStateService(chosen.state, chosen.vintage);
+    const service = candidateStateService(chosen);
     if (service)
       return {
         url: stateTileTemplate(service),

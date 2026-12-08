@@ -492,6 +492,12 @@ export const ImageryCandidateSchema = z.object({
   state: z.enum(GERMAN_STATES).optional(),
   /** Flight year of a state service published per year (`vintages`). */
   vintage: z.number().int().optional(),
+  /**
+   * A flight of the state's historical archive (`STATE_DOP_ARCHIVES`,
+   * year in `vintage`): only for the image series, never chosen for a
+   * site's own count.
+   */
+  archive: z.literal(true).optional(),
   /** Full Esri record for Esri candidates. */
   esri: ImageryMetadataSchema.optional(),
   /** Archived World Imagery version, for `esri-wayback` candidates. */
@@ -556,6 +562,8 @@ export const ImagerySelectionReasonSchema = z.enum([
   "overview-zoom",
   /** A Wayback version chosen by the user for display. */
   "pinned-version",
+  /** A state archive flight of the image series chosen for display. */
+  "pinned-archive",
 ]);
 export type ImagerySelectionReason = z.infer<
   typeof ImagerySelectionReasonSchema

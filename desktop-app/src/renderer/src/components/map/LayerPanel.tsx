@@ -257,6 +257,8 @@ export interface LayerPanelProps {
 
 const AUTO_IMAGERY = "auto";
 const COUNTED_IMAGERY = "counted";
+/** Select value prefix of a state archive flight of the series. */
+const ARCHIVE_PREFIX = "archive:";
 
 /** Two-line entry: what it is, then the image it stands for. */
 function ImageryOption({
@@ -314,7 +316,9 @@ function ImageryVersionSelect({
 }>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const pinned = useMapStore((s) => s.pinnedWayback);
+  const pinnedArchive = useMapStore((s) => s.pinnedArchive);
   const setPinned = useMapStore((s) => s.setPinnedWayback);
+  const setPinnedArchive = useMapStore((s) => s.setPinnedArchive);
   const useCountedImage = useMapStore((s) => s.useCountedImage);
   const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
   const detectionsShown = useMapStore((s) => s.layers.detections);
@@ -327,7 +331,9 @@ function ImageryVersionSelect({
   );
   // The selected site's image series, while its lot is in view: the list
   // shows each archived image's stored count, the stepper walks through it.
-  const seriesShown = site != null && (previewImage != null || pinned != null);
+  const seriesShown =
+    site != null &&
+    (previewImage != null || pinned != null || pinnedArchive != null);
   const { series, progress } = useStockSeries(seriesShown ? site : null);
   // Vehicles of the image in view are drawn (threshold preview or the
   // series' stored ones): the site's own dots are not on the map then.
@@ -368,11 +374,17 @@ function ImageryVersionSelect({
   const pinnedListed = pinned
     ? candidates.find((c) => c.wayback?.release === pinned.release)
     : undefined;
-  const value = pinned
-    ? String(pinned.release)
-    : countedActive
-      ? COUNTED_IMAGERY
-      : AUTO_IMAGERY;
+  // The state archive's flights of the site's series (NRW, Bayern).
+  const stateFlights = (series?.scenes ?? [])
+    .map((s) => s.image)
+    .filter((image) => image.archive === true);
+  const value = pinnedArchive
+    ? `${ARCHIVE_PREFIX}${pinnedArchive.id}`
+    : pinned
+      ? String(pinned.release)
+      : countedActive
+        ? COUNTED_IMAGERY
+        : AUTO_IMAGERY;
   // Counted and automatic image are often the same (a state orthophoto):
   // one entry then, not two that read alike.
   const countedIsAuto =
@@ -383,27 +395,35 @@ function ImageryVersionSelect({
   const autoDetail = autoImagery
     ? summary(autoImagery)
     : t("map.layerPanel.imageryVersionResolving");
-  const current: { title: string; detail: string } = pinned
+  const current: { title: string; detail: string } = pinnedArchive
     ? {
-        title: t("map.layerPanel.imageryVersionArchiveShort", {
-          date: isoDate(pinnedImage?.capturedAt ?? pinned.publishedAt),
+        title: t("map.layerPanel.imageryVersionStateArchiveShort", {
+          date: isoDate(pinnedArchive.capturedAt ?? ""),
         }),
-        detail: pinnedImage
-          ? imageryCandidateSummary(pinnedImage, t, i18n.language)
-          : t("map.layerPanel.imageryVersionResolving"),
+        // The summary names the flight ("Historische DOP NRW 2010").
+        detail: summary(pinnedArchive),
       }
-    : countedActive
+    : pinned
       ? {
-          // Short in the field; the dropdown says what each one is.
-          title: countedIsAuto
-            ? t("map.layerPanel.imageryVersionAuto")
-            : t("map.layerPanel.imageryVersionCountedTitle"),
-          detail: summary(countedImagery),
+          title: t("map.layerPanel.imageryVersionArchiveShort", {
+            date: isoDate(pinnedImage?.capturedAt ?? pinned.publishedAt),
+          }),
+          detail: pinnedImage
+            ? imageryCandidateSummary(pinnedImage, t, i18n.language)
+            : t("map.layerPanel.imageryVersionResolving"),
         }
-      : {
-          title: t("map.layerPanel.imageryVersionAuto"),
-          detail: autoDetail,
-        };
+      : countedActive
+        ? {
+            // Short in the field; the dropdown says what each one is.
+            title: countedIsAuto
+              ? t("map.layerPanel.imageryVersionAuto")
+              : t("map.layerPanel.imageryVersionCountedTitle"),
+            detail: summary(countedImagery),
+          }
+        : {
+            title: t("map.layerPanel.imageryVersionAuto"),
+            detail: autoDetail,
+          };
 
   const archiveStatus = stale
     ? t("map.layerPanel.imageryVersionStale")
@@ -430,7 +450,7 @@ function ImageryVersionSelect({
             />
           )}
         </Label>
-        {pinned && (
+        {(pinned || pinnedArchive) && (
           <Button
             variant="ghost"
             size="xs"
@@ -449,6 +469,13 @@ function ImageryVersionSelect({
           if (v === AUTO_IMAGERY || v === COUNTED_IMAGERY) {
             setPinned(null);
             setUseCountedImage(v === COUNTED_IMAGERY);
+            return;
+          }
+          if (v.startsWith(ARCHIVE_PREFIX)) {
+            const flight = stateFlights.find(
+              (f) => f.id === v.slice(ARCHIVE_PREFIX.length),
+            );
+            if (flight) setPinnedArchive(flight, selectedId);
             return;
           }
           const c = candidates.find((x) => String(x.wayback?.release) === v);
@@ -523,6 +550,32 @@ function ImageryVersionSelect({
               </p>
             )}
           </SelectGroup>
+          {stateFlights.length > 0 && (
+            <SelectGroup>
+              <SelectLabel>
+                {t("map.layerPanel.imageryVersionStateArchiveGroup")}
+              </SelectLabel>
+              {stateFlights.map((f) => {
+                const count = seriesCount(f);
+                return (
+                  <SelectItem
+                    key={f.id}
+                    value={`${ARCHIVE_PREFIX}${f.id}`}
+                    className="text-xs"
+                  >
+                    <ImageryOption
+                      title={imageryCandidateSummary(f, t, i18n.language)}
+                      detail={
+                        count == null
+                          ? f.label
+                          : `${f.label} · ${t("map.layerPanel.series.countShort", { count, vehicles: num(count) })}`
+                      }
+                    />
+                  </SelectItem>
+                );
+              })}
+            </SelectGroup>
+          )}
         </SelectContent>
       </Select>
       <div className="space-y-1 text-xs leading-snug">
@@ -553,7 +606,11 @@ function ImageryVersionSelect({
         />
       )}
       {recountImage && <CountOnShownImage target={recountImage} />}
-      {previewImage && <ThresholdPreviewControl target={previewImage} />}
+      {previewImage && !previewImage.candidate.archive && (
+        // An archive flight shows its stored count; a live preview would
+        // count the automatic image instead.
+        <ThresholdPreviewControl target={previewImage} />
+      )}
     </div>
   );
 }

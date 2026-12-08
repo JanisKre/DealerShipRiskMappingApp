@@ -102,6 +102,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   count with the next older image and the count basis. An image not yet
   counted is counted in a few seconds ("Count this image"), and "Compare
   with the older image" switches the map between two images every second.
+- **State archive flights in the image series (NRW, Bayern).** Scanning
+  a site in North Rhine-Westphalia or Bavaria now also counts the state's
+  own archived aerial images since 2000 (up to 10 cm, with the flight
+  day), next to Esri's archive. Where Esri carries a copy of the same
+  flight, the copy is shown but counts once. The stepper and the version
+  list on the map show these flights ("State archive"). The stock range
+  of the risk model reads the Esri images as before.
 - **End-to-end tests run in the background.** `npm run test:e2e` keeps the
   app window hidden (no Dock icon, no focus change), so a run no longer
   jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.

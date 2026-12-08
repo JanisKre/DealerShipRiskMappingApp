@@ -14,6 +14,7 @@ import {
   OFFICIAL_BUILDINGS_WAIT_MS,
   roofFootprintsAt,
 } from "../detection/roof-mask.service";
+import { stateArchiveCandidates } from "../imagery-source.service";
 import { completeCapture, timelineRadiusM } from "../vehicle-timeline.service";
 import { waybackSiteHistory } from "../wayback.service";
 import type { SiteRef } from "../../db/stock-series.repo";
@@ -26,8 +27,15 @@ import {
 
 /** The app's one scan queue, wired to the archive, the tiles and the detector. */
 const queue = new StockScanQueue({
-  discover: async (lat, lon) =>
-    (await waybackSiteHistory(lat, lon, undefined, true)).candidates,
+  // Esri's archive and, in NRW and Bayern, the state's own archive of
+  // flights (docs/stock-over-time.md, "State archives").
+  discover: async (lat, lon) => {
+    const [state, wayback] = await Promise.all([
+      stateArchiveCandidates(lat, lon),
+      waybackSiteHistory(lat, lon, undefined, true),
+    ]);
+    return [...wayback.candidates, ...state];
+  },
   modelId: activeModelId,
   // The analysis's deadlines: OSM only where cached, the official
   // footprints for a few seconds (vehicle-timeline.service.ts).

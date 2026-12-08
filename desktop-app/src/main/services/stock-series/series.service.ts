@@ -1,6 +1,7 @@
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import {
   edgeMarginM,
+  surveyCopyOf,
   outlineFor,
   type StockOutlines,
   type StockSceneBoxes,
@@ -129,7 +130,9 @@ export function readSeries(
 const DUPLICATE_MIN_CANDIDATES = 5;
 
 /**
- * Marks an image that repeats a newer one: the same number of detections
+ * Marks an image that repeats another: Esri's nominal-dated copy of a
+ * state flight the series has from the state archive (`surveyCopyOf`), or
+ * the same number of detections
  * in the capture and the same count on the lot at every threshold. Esri
  * publishes one picture under two dates now and then (docs/imagery-
  * sources.md, "Limitations"); counting it twice would weight it double.
@@ -137,7 +140,20 @@ const DUPLICATE_MIN_CANDIDATES = 5;
  */
 export function markDuplicates(scenes: StockSeriesScene[]): StockSeriesScene[] {
   const seen = new Map<string, string>();
+  // Only a counted archive flight stands in for Esri's copy of it.
+  const archive = scenes.filter(
+    (s) => s.image.archive === true && s.status === "done",
+  );
   return scenes.map((scene) => {
+    // Esri's copy of a state flight the series has from the archive.
+    const copied = surveyCopyOf(
+      scene.image,
+      archive.map((s) => s.image),
+    );
+    if (copied) {
+      const original = archive.find((s) => s.image === copied);
+      if (original) return { ...scene, duplicateOf: original.key };
+    }
     if (
       scene.status !== "done" ||
       !scene.counts ||
@@ -223,6 +239,9 @@ export function stockRangeTimeline(
     .filter(
       (s) =>
         s.status === "done" &&
+        // The state archives are a series source only (stage 4): the
+        // stock range reads the Esri images it always read.
+        s.image.archive !== true &&
         s.image.capturedAt != null &&
         s.image.resolutionM != null &&
         s.image.resolutionM <= DETECTION_MAX_RESOLUTION_M &&

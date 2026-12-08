@@ -105,23 +105,34 @@ export function SeriesImageControl({
   const { t } = useTranslation();
   const sessionId = useAppStore((s) => s.sessionId);
   const pinned = useMapStore((s) => s.pinnedWayback);
+  const pinnedArchive = useMapStore((s) => s.pinnedArchive);
   const setPinned = useMapStore((s) => s.setPinnedWayback);
+  const setPinnedArchive = useMapStore((s) => s.setPinnedArchive);
   const setPreview = useMapStore((s) => s.setThresholdPreview);
   const setLayers = useMapStore((s) => s.setLayers);
   const viewThreshold = useMapStore((s) => s.stockViewThreshold);
   const [blink, setBlink] = useState<{
-    a: NonNullable<ImageryCandidate["wayback"]>;
-    b: NonNullable<ImageryCandidate["wayback"]>;
+    a: ImageryCandidate;
+    b: ImageryCandidate;
     /** Capture date of the other image, for the hint. */
     date: string | null;
   } | null>(null);
+  const anyPinned = pinned != null || pinnedArchive != null;
+
+  /** Draws an image of the series: an Esri version or an archive flight. */
+  function pin(image: ImageryCandidate | null): void {
+    if (image?.archive) setPinnedArchive(image, site.id);
+    else setPinned(image?.wayback ?? null, site.id);
+  }
 
   const scenes = series?.scenes ?? [];
   const scene = target
     ? sceneOfImage(scenes, target.candidate)
-    : pinned
-      ? scenes.find((s) => s.image.wayback?.release === pinned.release)
-      : undefined;
+    : pinnedArchive
+      ? sceneOfImage(scenes, pinnedArchive)
+      : pinned
+        ? scenes.find((s) => s.image.wayback?.release === pinned.release)
+        : undefined;
   const counted = scene?.status === "done" && !scene.stale;
   const previewKey = target ? thresholdPreviewKey(target) : null;
   const boundary = site.boundary;
@@ -162,32 +173,36 @@ export function SeriesImageControl({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counted, scene?.key, scene?.scannedAt, previewKey, boundary, sessionId]);
 
-  // Blinking: the map switches between the two versions.
+  // Blinking: the map switches between the two images.
   useEffect(() => {
     if (!blink) return;
     let showA = false;
     const timer = window.setInterval(() => {
-      setPinned(showA ? blink.a : blink.b, site.id);
+      pin(showA ? blink.a : blink.b);
       showA = !showA;
     }, BLINK_MS);
     return () => {
       window.clearInterval(timer);
-      setPinned(blink.a, site.id);
+      pin(blink.a);
     };
-  }, [blink, setPinned, site.id]);
+    // `pin` only reads the store's setters and the site.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blink, site.id]);
 
   const steps = stepImages(scenes, archive);
   const index = steps.findIndex((image) =>
-    pinned
-      ? image.wayback?.release === pinned.release
-      : target != null && sceneKey(image) === sceneKey(target.candidate),
+    pinnedArchive
+      ? image.id === pinnedArchive.id
+      : pinned
+        ? image.wayback?.release === pinned.release
+        : target != null && sceneKey(image) === sceneKey(target.candidate),
   );
   const older = index < 0 ? steps[0] : steps[index + 1];
   const newer = index > 0 ? steps[index - 1] : undefined;
 
   function show(image: ImageryCandidate | null): void {
     setBlink(null);
-    setPinned(image?.wayback ?? null, site.id);
+    pin(image);
     // Stepping is for looking at the vehicles of each image.
     setLayers({ detections: true });
   }
@@ -210,10 +225,14 @@ export function SeriesImageControl({
   const scanning = isScanning(progress);
   const countingThis = scanning && progress?.current === scene?.key;
   const partner = previous?.image ?? older ?? null;
+  const shownStep = anyPinned && index >= 0 ? steps[index] : null;
+  const drawable = (image: ImageryCandidate | null): boolean =>
+    image?.wayback != null || image?.archive === true;
   const canBlink =
-    pinned != null &&
-    partner?.wayback != null &&
-    partner.wayback.release !== pinned.release;
+    shownStep != null &&
+    drawable(partner) &&
+    partner != null &&
+    sceneKey(partner) !== sceneKey(shownStep);
 
   async function countThis(): Promise<void> {
     if (!target) return;
@@ -240,7 +259,7 @@ export function SeriesImageControl({
         </StepButton>
         <StepButton
           label={t("map.layerPanel.series.newer")}
-          disabled={index < 0 && !pinned}
+          disabled={index < 0 && !anyPinned}
           onClick={() => show(newer ?? null)}
         >
           <ChevronRight />
@@ -293,7 +312,7 @@ export function SeriesImageControl({
             {t("map.layerPanel.series.fromSeries")}
           </p>
         </div>
-      ) : target?.wayback ? (
+      ) : target && drawable(target.candidate) ? (
         <div>
           <Button
             variant="outline"
@@ -328,13 +347,9 @@ export function SeriesImageControl({
             size="xs"
             onClick={() =>
               setBlink(
-                blink || !pinned || !partner?.wayback
+                blink || !shownStep || !partner
                   ? null
-                  : {
-                      a: pinned,
-                      b: partner.wayback,
-                      date: partner.capturedAt,
-                    },
+                  : { a: shownStep, b: partner, date: partner.capturedAt },
               )
             }
           >

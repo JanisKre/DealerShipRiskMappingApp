@@ -208,6 +208,7 @@ export function ImageryHistorySection({
   const select = useAppStore((s) => s.select);
   const setBasemap = useMapStore((s) => s.setBasemap);
   const setPinnedWayback = useMapStore((s) => s.setPinnedWayback);
+  const setPinnedArchive = useMapStore((s) => s.setPinnedArchive);
   const viewThreshold = useMapStore((s) => s.stockViewThreshold);
   const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
   const { series, loading, progress } = useStockSeries(d);
@@ -264,8 +265,9 @@ export function ImageryHistorySection({
   }
 
   function showOnMap(image: ImageryCandidate): void {
-    if (!image.wayback) return;
-    setPinnedWayback(image.wayback, d.id);
+    if (image.archive) setPinnedArchive(image, d.id);
+    else if (image.wayback) setPinnedWayback(image.wayback, d.id);
+    else return;
     setBasemap("satellite");
     select(d.id);
     onClose();
@@ -572,7 +574,7 @@ export function ImageryHistorySection({
                   )}
                 </TableCell>
                 <TableCell>
-                  {scene.image.wayback && (
+                  {(scene.image.wayback || scene.image.archive) && (
                     <Tooltip delayDuration={150}>
                       <TooltipTrigger asChild>
                         <Button

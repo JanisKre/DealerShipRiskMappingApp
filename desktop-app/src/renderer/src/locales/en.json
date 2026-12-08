@@ -1634,7 +1634,8 @@
         "no-sharp-source": "no sufficiently sharp source – Esri as fallback",
         "fixed-provider": "fixed in settings",
         "overview-zoom": "overview zoom – Esri mosaic",
-        "pinned-version": "Wayback image version chosen manually"
+        "pinned-version": "Wayback image version chosen manually",
+        "pinned-archive": "state archive flight chosen manually"
       },
       "imageryAlternatives": "Alternatives checked",
       "imageryOwnSourceGap": "The own source “{{name}}” has no image here; the automatic choice applies.",
@@ -1785,6 +1786,7 @@
       "imageryVersionCountedTitle": "Vehicle count image",
       "imageryVersionArchiveTitle": "Archive image (Esri Wayback)",
       "imageryVersionArchiveGroup": "Esri archive at the map center",
+      "imageryVersionStateArchiveGroup": "State archive (site image series)",
       "imageryVersionResolving": "looking it up…",
       "imageryVersionLoading": "Looking up archive images…",
       "imageryVersionNone": "No older Esri images at the map center.",
@@ -1853,6 +1855,7 @@
       "countOnImageConfirmConcerns": "This image is less suited for counting:",
       "countOnImageConfirmAction": "Count and replace",
       "imageryVersionArchiveShort": "Archive · {{date}}",
+      "imageryVersionStateArchiveShort": "State archive · {{date}}",
       "reviewSaved": "Vehicle review of {{name}} saved",
       "reviewSaveFailed": "The vehicle review could not be saved",
       "series": {

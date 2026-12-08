@@ -1,5 +1,6 @@
 import { STATE_CADASTRE_SERVICES } from "./cadastre-sources";
 import { STATE_DOP_SERVICES } from "./imagery-sources";
+import { STATE_DOP_ARCHIVES } from "./state-dop-archive";
 import { WAYBACK_HOST } from "./imagery-wayback";
 import { isUsableTileTemplate } from "./tile-template";
 
@@ -9,8 +10,8 @@ import { isUsableTileTemplate } from "./tile-template";
  * own tile server; on its own that would let injected markup send data
  * anywhere as an image URL. The main process therefore lets a window
  * request through only to these hosts (`session.webRequest` in index.ts):
- * the basemaps, the state orthophoto and cadastre services, the Esri
- * Wayback archive and the user's own tile template.
+ * the basemaps, the state orthophoto services and archives, the cadastre
+ * services, the Esri Wayback archive and the user's own tile template.
  */
 
 /** Basemap tile servers (renderer `basemapTiles.ts`), matched exactly. */
@@ -53,6 +54,7 @@ const STATIC_HOSTS: ReadonlySet<string> = new Set(
   [
     ...BASEMAP_IMAGE_HOSTS,
     ...urlsIn(STATE_DOP_SERVICES).map(hostOf),
+    ...urlsIn(STATE_DOP_ARCHIVES).map(hostOf),
     ...urlsIn(STATE_CADASTRE_SERVICES).map(hostOf),
   ].filter((host): host is string => host != null),
 );

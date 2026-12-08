@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { ImageryCandidate } from "@shared/imagery-sources";
 import type { PinnedWayback } from "@shared/imagery-wayback";
 import type { BoundaryResult, VehicleSweep } from "@shared/types";
 import type { RiskLevel } from "@renderer/lib/riskColor";
@@ -83,6 +84,12 @@ interface MapState {
    */
   pinnedWayback: PinnedWayback | null;
   /**
+   * A flight of a state's orthophoto archive shown instead (the image
+   * series' stepper, `archive` candidates); one pin at a time, so it and
+   * `pinnedWayback` are never both set. Not persisted either.
+   */
+  pinnedArchive: ImageryCandidate | null;
+  /**
    * The site the version was picked for (`null`: none selected). Selecting
    * another site returns to the automatic image: a version chosen for one
    * place shows an unrelated, often much older image at the next.
@@ -133,6 +140,10 @@ interface MapState {
   setBasemap: (basemap: Basemap) => void;
   setSatelliteOpacity: (v: number) => void;
   setPinnedWayback: (v: PinnedWayback | null, siteId?: string | null) => void;
+  setPinnedArchive: (
+    v: ImageryCandidate | null,
+    siteId?: string | null,
+  ) => void;
   /** Back to the automatic image when `siteId` is not the pin's site. */
   releasePinForSite: (siteId: string) => void;
   setUseCountedImage: (v: boolean) => void;
@@ -232,6 +243,7 @@ export const useMapStore = create<MapState>()(
       basemap: "satellite",
       satelliteOpacity: 1,
       pinnedWayback: null,
+      pinnedArchive: null,
       pinnedForSite: null,
       useCountedImage: true,
       detectionDisplay: DEFAULT_DETECTION_DISPLAY,
@@ -254,13 +266,21 @@ export const useMapStore = create<MapState>()(
       setPinnedWayback: (pinnedWayback, siteId = null) =>
         set({
           pinnedWayback,
+          pinnedArchive: null,
           pinnedForSite: pinnedWayback ? siteId : null,
+        }),
+      setPinnedArchive: (pinnedArchive, siteId = null) =>
+        set({
+          pinnedArchive,
+          pinnedWayback: null,
+          pinnedForSite: pinnedArchive ? siteId : null,
         }),
       releasePinForSite: (siteId) =>
         set((s) =>
-          s.pinnedWayback && s.pinnedForSite !== siteId
+          (s.pinnedWayback || s.pinnedArchive) && s.pinnedForSite !== siteId
             ? {
                 pinnedWayback: null,
+                pinnedArchive: null,
                 pinnedForSite: null,
                 useCountedImage: true,
               }

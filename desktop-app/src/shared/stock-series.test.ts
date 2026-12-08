@@ -11,6 +11,7 @@ import {
   sceneFamily,
   sceneKey,
   seriesFigures,
+  surveyCopyOf,
   type StockSeriesScene,
 } from "./stock-series";
 import type { BoundaryPeriod, BoundaryResult } from "./types";
@@ -251,6 +252,62 @@ describe("capturePrecision", () => {
     // Satellite passes carry the day, even on the first.
     expect(capturePrecision(wayback(1, "2020-07-01", "Maxar"))).toBe("day");
     expect(capturePrecision(wayback(1, null, "Maxar"))).toBeNull();
+  });
+});
+
+describe("state archive flights", () => {
+  const flight = (capturedAt: string): ImageryCandidate => ({
+    id: `dop-archive:NW:${capturedAt.slice(0, 4)}`,
+    kind: "state-dop",
+    label: "Historische DOP NRW",
+    capturedAt,
+    dateSource: "state-flight-index",
+    resolutionM: 0.1,
+    zoom: 20,
+    attribution: "test",
+    state: "NW",
+    vintage: Number(capturedAt.slice(0, 4)),
+    archive: true,
+  });
+  const survey = (date: string): ImageryCandidate =>
+    wayback(1, date, "Geobasis NRW");
+
+  it("reads an archive flight on the first of a month as nominal", () => {
+    expect(capturePrecision(flight("2023-03-01"))).toBe("month");
+    expect(capturePrecision(flight("2021-06-02"))).toBe("day");
+    // The current orthophoto's date is the day.
+    expect(
+      capturePrecision({ ...flight("2023-03-01"), archive: undefined }),
+    ).toBe("day");
+  });
+
+  it("is its own scene beside Esri's copy of the flight", () => {
+    expect(sceneKey(flight("2019-06-17"))).toBe("2019-06-17|survey:NW");
+    expect(sceneKey(survey("2019-06-17"))).toBe("2019-06-17|survey");
+  });
+
+  it("finds the flight an Esri survey image copies", () => {
+    const archive = [flight("2019-06-17"), flight("2016-03-14")];
+    expect(surveyCopyOf(survey("2019-01-01"), archive)?.capturedAt).toBe(
+      "2019-06-17",
+    );
+    expect(surveyCopyOf(survey("2019-06-01"), archive)?.capturedAt).toBe(
+      "2019-06-17",
+    );
+    expect(surveyCopyOf(survey("2016-03-14"), archive)?.capturedAt).toBe(
+      "2016-03-14",
+    );
+    // A nominal month need not be the flight's (Esri "2023-03-01", the
+    // state's 4 May 2023): the year's flight.
+    expect(surveyCopyOf(survey("2019-03-01"), archive)?.capturedAt).toBe(
+      "2019-06-17",
+    );
+    // Another day, another year, a satellite pass: no copy.
+    expect(surveyCopyOf(survey("2019-06-18"), archive)).toBeUndefined();
+    expect(surveyCopyOf(survey("2018-01-01"), archive)).toBeUndefined();
+    expect(
+      surveyCopyOf(wayback(1, "2019-01-01", "Maxar"), archive),
+    ).toBeUndefined();
   });
 });
 

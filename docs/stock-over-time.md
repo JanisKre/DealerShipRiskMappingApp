@@ -56,7 +56,9 @@ use or its capture is too small for the outlines it is now counted with.
 `:get`, `:boxes`, `:stockRange`, progress on `stockSeries:progress`.
 
 1. **Discovery.** The full Wayback history of the site point (z20 and z19,
-   up to 200 versions, `waybackSiteHistory(…, full)`), reduced to one image
+   up to 200 versions, `waybackSiteHistory(…, full)`) and, in NRW and
+   Bayern, the flights of the state's orthophoto archive over the point
+   (`stateArchiveCandidates`, "State archives" below), reduced to one image
    per scene. New scenes are stored as `queued`.
 2. **Footprints once per scan.** The roof-mask footprints (OSM and official
    buildings) are fetched once, with the analysis's deadlines, and mask
@@ -76,6 +78,53 @@ use or its capture is too small for the outlines it is now counted with.
 
 When a scan ends, the site's stock range (`detection.timeline`) is rebuilt
 from the series (`stockRangeTimeline`) and the risk is rescored as before.
+
+## State archives
+
+NRW and Bayern publish every orthophoto flight since the 1950s (NRW) and
+2003 (Bayern) as open WMS layers, one per year, with an info layer that
+lists the flights over a point with their day (`shared/state-dop-archive.ts`,
+checked in December 2026):
+
+| State  | Service                                                              | Years scanned | Resolution                          | Licence        |
+| ------ | -------------------------------------------------------------------- | ------------- | ----------------------------------- | -------------- |
+| NRW    | `wms.nrw.de/geobasis/wms_nw_hist_dop`, `nw_hist_dop_{year}`          | 2000–2024     | from the info answer (0.1–0.3125 m) | dl-de/zero-2-0 |
+| Bayern | `geoservices.bayern.de/od/wms/histdop/v1/histdop`, `by_dop_{year}_h` | 2003–2025     | 0.4 m until 2005, 0.2 m since 2006  | CC BY 4.0      |
+
+- **Discovery**: one text/plain GetFeatureInfo per state and site
+  (`archiveInfoUrl`; NRW one layer in WMS 1.3.0, Bayern one info layer per
+  year in WMS 1.1.1), cached for seven days like the other imagery
+  metadata. Flights before 2000 (scanned film) and black-and-white flights
+  (NRW "Photometrie PAN") are left out; where two tiles of one year meet at
+  the point, the later day is kept. An archive that does not answer adds
+  no images; the scan goes on with Esri's.
+- **One scene per flight**: an archive flight is keyed `date|survey:NW`
+  (or `:BY`), apart from Esri's copy of the same flight (`date|survey`).
+  When a counted archive flight and an Esri survey image are both in the
+  series, the Esri image is marked as a copy and shown only, so the flight
+  weighs once (`surveyCopyOf`): a day-exact Esri date matches the flight of
+  that day, a nominal one (first of a month or year) the flight of its
+  year. The archive holds one flight per year at a point, and Esri's
+  nominal month need not be the flight's (Siegburg: Esri "2023-03-01", the
+  state's index 4 May 2023, both 57 vehicles). Esri's copy is still
+  counted: the stock range below reads it.
+- **Time**: an archive flight is captured from WMS tiles the state
+  renders on request. Measured on 8 December 2026: a Bavarian site with
+  10 flights and 5 Esri images took about 12 minutes (roughly 50 s per
+  flight, tiles not cached); in NRW the flights came at a pace similar to
+  Esri's images.
+- **Dates**: the state's own flight day. A date on the first of a month is
+  read as a month (NRW lists "2023-03-01" for its 2023 flight), like
+  Esri's nominal survey dates.
+- **Not in the stock range or the automatic choice**: archive flights are
+  candidates of the series only. `stockRangeTimeline` skips them, and
+  `selectImagery` never sees them, so a site's own count and its risk
+  figures stay as they were.
+- **On the map**: the stepper and the version list (group "State archive")
+  draw a flight from its year layer (`candidateStateService`). A flight
+  can be counted from the stepper; "Count vehicles on this image" and the
+  live threshold preview are not offered on it, because both would count
+  the automatic image.
 
 ## Which images enter the figures
 
