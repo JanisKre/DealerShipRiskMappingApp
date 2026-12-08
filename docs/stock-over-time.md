@@ -142,6 +142,25 @@ scenes it misses vehicles, so a coarse image would set a minimum by how it
 was captured, not by the stock. Coarse images may join after validation
 (plan, "Validation").
 
+## Review per image
+
+Every counted image can be reviewed by hand on the dashboard's image table
+(`SceneReviewForm.tsx`, IPC `stockSeries:review`, table
+`stock_scene_reviews`):
+
+- **Excluded**, with a reason: not the lot, obstructed (clouds, snow,
+  shadow), construction, miscounted or other. An excluded image is shown
+  only and leaves the figures and the used area.
+- **Hand count**: the number of vehicles counted by eye. It replaces the
+  detector's count at every threshold and has no band, since it does not
+  rest on borderline detections. A hand count counts even when the
+  detector's count is stale, and the image leaves the used area (its
+  vehicles are not placed).
+- **Note**, up to 500 characters.
+
+A review is stored per image key and survives a recount; an empty review
+is deleted. The stock range of the risk model does not read reviews.
+
 ## Quality record per image
 
 Besides the comparability class, every counted image carries what limits
@@ -191,8 +210,31 @@ model.
   fullest 10 % of days. The UI never calls it "maximum stock".
 - **Lowest count**: likewise, the lowest comparable count.
 
+- **Evidence** (`evidenceGrade`): fewer than 3 comparable images is
+  _insufficient_ (the figures are shown but rest on too few days, and the
+  highest count is not called confirmed or single); 3–7, or fewer than 5
+  years between the first and last, is _indicative_; 8 or more over at
+  least 5 years is _supported_. The grade describes how many days were
+  seen, not how good the detector is.
+- **Peak confirmed**: the highest count is called confirmed when a second
+  comparable image comes within 20 % of it (`PEAK_CONFIRM_SHARE`); a single
+  high image may be a sale event, a delivery or a miscount.
+
 All figures follow the session's stock view threshold (the slider); the
 risk model keeps the analysis's own threshold.
+
+## Earlier outlines
+
+A lot changes over twenty years: a showroom extension, a bought
+neighbouring plot, a new car park. Under the image table, "Earlier
+outlines" (`BoundaryPeriodsEditor.tsx`) lists the site's outline periods
+and adds one: the user picks a date and keeps today's outline for the
+images before it, then edits the outline for the newer images on the map
+as usual. An image is counted in the outline of the first period that ends
+after its capture date, otherwise in the current one (`outlineFor`). A new
+period must end after the latest existing one; at most
+`BOUNDARY_PERIODS_MAX` periods are kept. Changing periods saves the
+session without rescoring: the risk model reads the current outline only.
 
 ## On the map
 
@@ -225,6 +267,19 @@ image" (one detector run, confirmed, with undo): the series keeps no
 vehicle classes, and the hail EAL splits the stock by class, so a count
 basis from stored positions alone would lose the class split.
 
+### Used area
+
+The layer panel's "Used area" toggle (`UsedAreaLayer.tsx`, IPC
+`stockSeries:usedArea`) draws 5 m cells over the lot, shaded by the share
+of images in which a vehicle stood in the cell at the stock view
+threshold. Each image counts a cell once. Only comparable survey
+orthophotos enter (`usedAreaScene`: state archive flights and Esri's copies
+of survey flights, not stale, not excluded, no hand count); satellite
+scenes state 5–8.5 m positional accuracy, too coarse for 5 m cells. The
+layer needs at least three such images and otherwise says how many there
+are. It shows where stock stood on the days photographed, not where it
+always stands, and does not enter any figure or the risk model.
+
 ## Filter order
 
 The roof mask keeps a roof whose detections are packed like a parking deck,
@@ -240,8 +295,9 @@ only where a roof straddles the outline.
 `derive.test.ts` (both filter orders against `excludeRoofDetections` and
 `filterDetectionToBoundary`, outline periods, thresholds), `scan.service.test.ts`
 (fake archive and fake detector: discovery, resume, cancel, failure keeps a
-count, stale scenes, the queue), `stock-series.test.ts` (scene key,
-comparability, figures), and `vehicle-timeline.service.test.ts` for the
+count, stale scenes, the queue, reviews kept through a recount, the used
+area), `stock-series.test.ts` (scene key, comparability, figures, evidence
+grade, confirmed peak, exclusion and hand count), and `vehicle-timeline.service.test.ts` for the
 capture retry.
 
 ## Limits

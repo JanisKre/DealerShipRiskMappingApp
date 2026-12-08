@@ -75,6 +75,41 @@ export const StockOutlineSchema = z.object({
 export type StockOutline = z.infer<typeof StockOutlineSchema>;
 
 /** A scene with its counts, as the renderer reads the series. */
+/**
+ * Why the user took an image out of the figures: the capture shows
+ * another place or a shifted lot, clouds, shadows or snow hide the cars,
+ * the lot is a building site, the detector miscounted it, or another
+ * reason in the note.
+ */
+export const SCENE_EXCLUSION_REASONS = [
+  "not-the-lot",
+  "obstructed",
+  "construction",
+  "miscounted",
+  "other",
+] as const;
+export type SceneExclusionReason = (typeof SCENE_EXCLUSION_REASONS)[number];
+
+/**
+ * The user's review of one image, kept apart from the scan (table
+ * `stock_scene_reviews`), so it survives a recount: the image left out of
+ * the figures with a reason, or its count replaced by one made by hand.
+ * The stock range of the risk model does not read reviews.
+ */
+export const StockSceneReviewSchema = z.object({
+  excluded: z.enum(SCENE_EXCLUSION_REASONS).optional(),
+  /** Vehicles counted by hand on the lot in this image. */
+  correctedCount: z.number().int().min(0).max(100_000).optional(),
+  note: z.string().max(500).optional(),
+  reviewedAt: z.string().max(40),
+});
+export type StockSceneReview = z.infer<typeof StockSceneReviewSchema>;
+
+/** Whether a review says anything (an empty one is deleted). */
+export function reviewIsEmpty(review: Partial<StockSceneReview>): boolean {
+  return review.excluded == null && review.correctedCount == null;
+}
+
 export const StockSeriesSceneSchema = StockSceneSchema.extend({
   /** Count on the lot at each of `thresholds` (absent: not counted). */
   counts: z.array(z.number().int().nonnegative()).optional(),
@@ -96,6 +131,7 @@ export const StockSeriesSceneSchema = StockSceneSchema.extend({
   outline: StockOutlineSchema.optional(),
   /** Counted with another detector, or on a capture too small for the lot. */
   stale: z.boolean().optional(),
+  review: StockSceneReviewSchema.optional(),
 });
 export type StockSeriesScene = z.infer<typeof StockSeriesSceneSchema>;
 
@@ -157,11 +193,18 @@ export const STOCK_SCAN_NEEDS_MODEL = "STOCK_SCAN_NEEDS_MODEL";
 export const STOCK_SCAN_NO_IMAGES = "STOCK_SCAN_NO_IMAGES";
 export const STOCK_SCAN_BUSY = "STOCK_SCAN_BUSY";
 
-/** A scene's count at `threshold` (the nearest swept one), or null. */
+/**
+ * A scene's count at `threshold` (the nearest swept one), or null. A count
+ * made by hand (`review.correctedCount`) replaces the detector's at every
+ * threshold.
+ */
 export function sceneCountAt(
-  scene: Pick<StockSeriesScene, "counts" | "thresholds" | "standard">,
+  scene: Pick<StockSeriesScene, "counts" | "thresholds" | "standard"> & {
+    review?: StockSceneReview;
+  },
   threshold: number | null,
 ): number | null {
+  if (scene.review?.correctedCount != null) return scene.review.correctedCount;
   const { counts, thresholds } = scene;
   if (!counts || !thresholds || counts.length !== thresholds.length)
     return null;
@@ -263,10 +306,10 @@ export function sceneComparability(
   scene: Pick<
     StockScene,
     "image" | "status" | "tileCoverage" | "captureZoom" | "roofMask"
-  > & { duplicateOf?: string },
+  > & { duplicateOf?: string; review?: StockSceneReview },
 ): Comparability | null {
   if (scene.status !== "done") return null;
-  if (scene.duplicateOf) return "display";
+  if (scene.duplicateOf || scene.review?.excluded) return "display";
   const { image } = scene;
   const resolution = image.resolutionM;
   if (
@@ -378,7 +421,10 @@ export function edgeMarginM(image: ImageryCandidate): number {
 export const BAND_THRESHOLD_DELTA = 0.1;
 
 /** Index of the swept threshold nearest `wanted`. */
-function nearestIndex(thresholds: readonly number[], wanted: number): number {
+export function nearestIndex(
+  thresholds: readonly number[],
+  wanted: number,
+): number {
   let index = 0;
   for (let i = 1; i < thresholds.length; i++) {
     if (Math.abs(thresholds[i] - wanted) < Math.abs(thresholds[index] - wanted))
@@ -398,9 +444,11 @@ export function sceneBandAt(
   scene: Pick<
     StockSeriesScene,
     "counts" | "thresholds" | "standard" | "edgeLow" | "edgeHigh"
-  >,
+  > & { review?: StockSceneReview },
   threshold: number | null,
 ): { low: number; high: number } | null {
+  // A count by hand has no detector range.
+  if (scene.review?.correctedCount != null) return null;
   const { counts, thresholds } = scene;
   if (!counts || !thresholds || counts.length !== thresholds.length)
     return null;
@@ -460,6 +508,18 @@ export interface SeriesPoint {
   count: number;
 }
 
+/**
+ * How far the comparable images carry a statement about the stock:
+ * fewer than 3 not enough for a peak, 3–7 indicative, 8 or more spread
+ * over at least 5 years supported.
+ */
+export type EvidenceGrade = "insufficient" | "indicative" | "supported";
+export const EVIDENCE_MIN_IMAGES = 3;
+export const EVIDENCE_SUPPORTED_IMAGES = 8;
+export const EVIDENCE_SUPPORTED_YEARS = 5;
+/** A second image within this share below the highest confirms it. */
+export const PEAK_CONFIRM_SHARE = 0.2;
+
 export interface SeriesFigures {
   /** Images found, counted (done), comparable, failed, waiting. */
   images: number;
@@ -467,11 +527,38 @@ export interface SeriesFigures {
   comparable: number;
   failed: number;
   queued: number;
+  /** Images the user left out of the figures. */
+  excluded: number;
   /** Median count of the comparable images: the typical stock. */
   typical: number | null;
   /** Highest and lowest count among the comparable images. */
   highest: SeriesPoint | null;
   lowest: SeriesPoint | null;
+  /**
+   * Whether another comparable image comes within 20 % of the highest
+   * count: then it is a confirmed peak, otherwise a single observation.
+   * Null without a highest count.
+   */
+  peakConfirmed: boolean | null;
+  /** Years between the oldest and the newest comparable image. */
+  spanYears: number | null;
+  grade: EvidenceGrade;
+}
+
+/** The evidence grade of `n` comparable images over `spanYears`. */
+export function evidenceGrade(
+  n: number,
+  spanYears: number | null,
+): EvidenceGrade {
+  if (n < EVIDENCE_MIN_IMAGES) return "insufficient";
+  if (
+    n >= EVIDENCE_SUPPORTED_IMAGES &&
+    spanYears != null &&
+    spanYears >= EVIDENCE_SUPPORTED_YEARS
+  ) {
+    return "supported";
+  }
+  return "indicative";
 }
 
 function median(values: number[]): number {
@@ -496,7 +583,9 @@ export function seriesFigures(
   for (const scene of scenes) {
     if (scene.status !== "done") continue;
     counted++;
-    if (scene.stale || sceneComparability(scene) !== "comparable") continue;
+    // A count by hand does not go stale with the detector.
+    const stale = scene.stale && scene.review?.correctedCount == null;
+    if (stale || sceneComparability(scene) !== "comparable") continue;
     const count = sceneCountAt(scene, threshold);
     if (count == null) continue;
     points.push({ key: scene.key, capturedAt: scene.image.capturedAt, count });
@@ -508,14 +597,77 @@ export function seriesFigures(
       (best, p) => (best == null || better(p.count, best.count) ? p : best),
       null,
     );
+  const highest = pick((a, b) => a > b);
+  const peakConfirmed = highest
+    ? points.some(
+        (p) =>
+          p.key !== highest.key &&
+          p.count >= highest.count * (1 - PEAK_CONFIRM_SHARE),
+      )
+    : null;
+  const times = points
+    .map((p) => (p.capturedAt ? Date.parse(p.capturedAt) : NaN))
+    .filter((t) => Number.isFinite(t));
+  const spanYears =
+    times.length > 0
+      ? (Math.max(...times) - Math.min(...times)) / (365.25 * 86_400_000)
+      : null;
   return {
     images: scenes.length,
     counted,
     comparable: points.length,
     failed: scenes.filter((s) => s.status === "failed").length,
     queued: scenes.filter((s) => s.status === "queued").length,
+    excluded: scenes.filter((s) => s.review?.excluded).length,
     typical: points.length > 0 ? median(points.map((p) => p.count)) : null,
-    highest: pick((a, b) => a > b),
+    highest,
     lowest: pick((a, b) => a < b),
+    peakConfirmed,
+    spanYears,
+    grade: evidenceGrade(points.length, spanYears),
   };
+}
+
+// --- Used area -------------------------------------------------------------------
+
+/** Cell size of the used-area grid (metres): tolerates residual shift. */
+export const USED_AREA_CELL_M = 5;
+
+/**
+ * How often each 5 m cell of the lot held a vehicle, over the comparable
+ * orthophotos of the series. A plausibility check of where vehicles stand,
+ * never a capacity: it only sees the days an image exists.
+ */
+export const UsedAreaSchema = z.object({
+  cellM: z.number().positive(),
+  /** South-west corner of cell (0, 0): the site point. */
+  originLat: z.number().min(-90).max(90),
+  originLon: z.number().min(-180).max(180),
+  /** Orthophotos the grid counts. */
+  images: z.number().int().nonnegative(),
+  cells: z
+    .array(
+      z.object({
+        i: z.number().int(),
+        j: z.number().int(),
+        /** Images with at least one vehicle in the cell. */
+        hits: z.number().int().positive(),
+      }),
+    )
+    .max(50_000),
+});
+export type UsedArea = z.infer<typeof UsedAreaSchema>;
+
+/**
+ * Whether a scene enters the used-area grid: a comparable aerial survey
+ * (the state's or Esri's copy of one), counted by the detector. Satellite
+ * scenes are left out: their positions are too coarse for 5 m cells.
+ */
+export function usedAreaScene(scene: StockSeriesScene): boolean {
+  return (
+    sceneComparability(scene) === "comparable" &&
+    !scene.stale &&
+    scene.review?.correctedCount == null &&
+    sceneFamily(scene.image).startsWith("survey")
+  );
 }

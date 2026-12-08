@@ -159,10 +159,12 @@ import {
 import {
   cancelStockScan,
   onStockScanProgress,
+  reviewStockScene,
   startStockScan,
   stockRange,
   stockSceneBoxes,
   stockSeries,
+  stockUsedArea,
 } from "../services/stock-series";
 import {
   deleteSession,
@@ -275,6 +277,14 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   );
   handle(IPC.stockSeriesBoxes, ({ key, outlines, ...site }) =>
     stockSceneBoxes(site, key, outlines),
+  );
+  handle(
+    IPC.stockSeriesUsedArea,
+    ({ lat, lon, outlines, threshold, ...site }) =>
+      stockUsedArea(site, lat, lon, outlines, threshold),
+  );
+  handle(IPC.stockSeriesReview, ({ key, review, ...site }) =>
+    reviewStockScene(site, key, review),
   );
   handle(IPC.stockSeriesStockRange, ({ boundary, ...site }) =>
     stockRange(site, boundary),

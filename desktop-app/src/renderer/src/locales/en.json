@@ -1266,7 +1266,9 @@
           "coarse": "Resolution {{resolution}} m: coarser than the images the model is trained on; vehicles are more likely missed.",
           "nominalDate": "Nominal date ({{date}}): the survey gives only the flight season, not the day.",
           "accuracy": "Stated positional accuracy {{accuracy}} m: vehicles at the lot edge may fall in or out.",
-          "duplicate": "Same picture as a newer listed image (same vehicles at every threshold): counted once."
+          "duplicate": "Same picture as a newer listed image (same vehicles at every threshold): counted once.",
+          "excluded": "Excluded by you: {{reason}}.",
+          "archiveCopy": "Esri's copy of a state archive flight that is in the series: counted once, on the state's image."
         },
         "stale": "Counted with another detection model or a smaller image extent; count again.",
         "season": "Hail season (Apr–Sep)",
@@ -1280,7 +1282,56 @@
         "bandNoOutline": "Range {{low}}–{{high}} at threshold ±0.10.",
         "tooltipBand": "range {{low}}–{{high}}",
         "bandAssumed": "Range {{low}}–{{high}}: threshold ±0.10 and the lot edge ±{{edge}} m (no stated positional accuracy; assumed).",
-        "bandLegend": "range"
+        "bandLegend": "range",
+        "evidence": "Evidence",
+        "grade": {
+          "insufficient": "not enough",
+          "indicative": "indicative",
+          "supported": "supported"
+        },
+        "evidenceHint_one": "{{count}} comparable image over {{years}} years",
+        "evidenceHint_other": "{{count}} comparable images over {{years}} years",
+        "peakConfirmed": "confirmed: a second image within 20 %",
+        "peakSingle": "single observation, not a confirmed peak",
+        "peakInsufficient": "too few images for a peak",
+        "review": {
+          "title": "Review of the image of {{date}}",
+          "useLabel": "In the figures",
+          "inFigures": "Counted in the figures",
+          "excludedAs": "Excluded: {{reason}}",
+          "reason": {
+            "not-the-lot": "not the lot (other place, shifted)",
+            "obstructed": "vehicles hidden (clouds, shadow, snow)",
+            "construction": "building site",
+            "miscounted": "detector miscounted",
+            "other": "other reason"
+          },
+          "manualCount": "Count by hand",
+          "manualPlaceholder": "detector: {{count}}",
+          "manualInvalid": "Enter a whole number from 0.",
+          "manualTooltip": "Counted by hand; the detector found {{count}}.",
+          "note": "Note",
+          "hint": "Kept when the image is counted again. The site's count and the hail EAL's stock range stay as they are.",
+          "excludedBadge": "excluded",
+          "manualBadge": "by hand",
+          "failed": "The review could not be saved"
+        },
+        "periods": {
+          "title": "Earlier outlines",
+          "none": "none",
+          "summary_one": "{{count}} earlier outline",
+          "summary_other": "{{count}} earlier outlines",
+          "item": "Images before {{date}} · {{area}} m²",
+          "remove": "Remove the outline for images before {{date}}",
+          "untilLabel": "For images before",
+          "untilPlaceholder": "Pick a date",
+          "keep": "Keep today's outline for these images",
+          "needsOutline": "The site has no outline yet.",
+          "full": "At most {{count}} earlier outlines.",
+          "tooEarly": "Pick a date after {{date}}: earlier images already have an outline.",
+          "hint": "When the lot changed: keep today's outline for the images taken before the change, then redraw today's outline on the map. Older images stay counted inside the lot as it was. Only the image series uses earlier outlines; the risk keeps today's.",
+          "failed": "The outlines could not be saved"
+        }
       }
     },
     "hailEal": "Hail EAL",
@@ -1879,7 +1930,14 @@
         "compare": "Compare with the older image",
         "compareStop": "Stop comparing",
         "compareHint": "The map switches between this image and the one of {{date}} every second."
-      }
+      },
+      "usedAreaLayerLabel": "Used area (image series)",
+      "usedAreaLayerHint": "Where vehicles stood on the selected lot over its scanned aerial surveys, in 5 m cells: the darker, the more images. A plausibility check, not a capacity.",
+      "usedAreaFew_one": "Only {{count}} comparable aerial survey in the site's image series; at least 3 are needed. Scan the images on the site's detail page.",
+      "usedAreaFew_other": "Only {{count}} comparable aerial surveys in the site's image series; at least 3 are needed. Scan the images on the site's detail page.",
+      "usedAreaShown_one": "From {{count}} aerial survey, 5 m cells: the darker, the more images had a vehicle there. Not a capacity.",
+      "usedAreaShown_other": "From {{count}} aerial surveys, 5 m cells: the darker, the more images had a vehicle there. Not a capacity.",
+      "usedAreaFailed": "The used area could not be read."
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",

@@ -10,6 +10,7 @@ import {
   sceneCountAt,
   sceneFamily,
   sceneKey,
+  evidenceGrade,
   seriesFigures,
   surveyCopyOf,
   type StockSeriesScene,
@@ -239,6 +240,73 @@ describe("seriesFigures", () => {
       null,
     );
     expect(none).toMatchObject({ typical: null, highest: null, lowest: null });
+  });
+});
+
+describe("evidence and peak", () => {
+  const review = { reviewedAt: "2026-12-08T10:00:00Z" };
+
+  it("grades the comparable images by number and time span", () => {
+    expect(evidenceGrade(2, 9)).toBe("insufficient");
+    expect(evidenceGrade(3, 1)).toBe("indicative");
+    expect(evidenceGrade(8, 4.9)).toBe("indicative");
+    expect(evidenceGrade(8, 5)).toBe("supported");
+    const eight = Array.from({ length: 8 }, (_, i) =>
+      scene(String(i), `${2016 + i}-05-01`, [10, 10, 10]),
+    );
+    const figures = seriesFigures(eight, null);
+    expect(figures.spanYears).toBeCloseTo(7, 1);
+    expect(figures.grade).toBe("supported");
+  });
+
+  it("confirms the highest count only with a second image within 20 %", () => {
+    const single = seriesFigures(
+      [
+        scene("a", "2022-05-01", [50, 50, 50]),
+        scene("b", "2021-05-01", [39, 39, 39]),
+        scene("c", "2020-05-01", [30, 30, 30]),
+      ],
+      null,
+    );
+    expect(single.highest?.key).toBe("a");
+    expect(single.peakConfirmed).toBe(false);
+    const confirmed = seriesFigures(
+      [
+        scene("a", "2022-05-01", [50, 50, 50]),
+        scene("b", "2021-05-01", [40, 40, 40]),
+      ],
+      null,
+    );
+    expect(confirmed.peakConfirmed).toBe(true);
+    expect(seriesFigures([], null).peakConfirmed).toBeNull();
+  });
+
+  it("leaves an excluded image out and uses a count made by hand", () => {
+    const scenes = [
+      scene("a", "2022-05-01", [90, 90, 90], {
+        review: { ...review, excluded: "obstructed" },
+      }),
+      scene("b", "2021-05-01", [20, 20, 20], {
+        review: { ...review, correctedCount: 31 },
+      }),
+      scene("c", "2020-05-01", [30, 30, 30]),
+      // A count by hand stays when the detector changed.
+      scene("d", "2019-05-01", [5, 5, 5], {
+        stale: true,
+        review: { ...review, correctedCount: 28 },
+      }),
+    ];
+    expect(sceneComparability(scenes[0])).toBe("display");
+    expect(sceneCountAt(scenes[1], 0.4)).toBe(31);
+    expect(sceneBandAt(scenes[1], null)).toBeNull();
+    const figures = seriesFigures(scenes, null);
+    expect(figures).toMatchObject({
+      comparable: 3,
+      excluded: 1,
+      typical: 30,
+      peakConfirmed: true,
+    });
+    expect(figures.highest).toMatchObject({ key: "b", count: 31 });
   });
 });
 

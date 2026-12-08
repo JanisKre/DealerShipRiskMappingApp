@@ -69,9 +69,12 @@ import {
   StockOutlinesSchema,
   StockSceneBoxesSchema,
   StockSceneKeySchema,
+  StockSceneReviewSchema,
   StockScanProgressSchema,
   StockSeriesSchema,
+  UsedAreaSchema,
   type StockOutlines,
+  type StockSceneReview,
 } from "./stock-series";
 import { HF_REPO_ID_PATTERN, OLLAMA_HF_MODEL_PATTERN } from "./llm-config";
 import {
@@ -360,6 +363,24 @@ const StockSceneBoxesRequestSchema: z.ZodType<
   outlines: StockOutlinesSchema,
 });
 
+const StockUsedAreaRequestSchema: z.ZodType<
+  StockSeriesRequest & { threshold: number | null },
+  unknown
+> = StockSiteRequestSchema.extend({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  outlines: StockOutlinesSchema,
+  threshold: z.number().min(0).max(1).nullable(),
+});
+
+const StockSceneReviewRequestSchema: z.ZodType<
+  StockSiteRequest & { key: string; review: StockSceneReview | null },
+  unknown
+> = StockSiteRequestSchema.extend({
+  key: StockSceneKeySchema,
+  review: StockSceneReviewSchema.nullable(),
+});
+
 const StockRangeRequestSchema: z.ZodType<
   StockSiteRequest & { boundary?: BoundaryResult },
   unknown
@@ -487,6 +508,8 @@ export const ipcRequest = {
   "stockSeries:cancel": StockSiteRequestSchema,
   "stockSeries:get": StockSeriesRequestSchema,
   "stockSeries:boxes": StockSceneBoxesRequestSchema,
+  "stockSeries:review": StockSceneReviewRequestSchema,
+  "stockSeries:usedArea": StockUsedAreaRequestSchema,
   "stockSeries:stockRange": StockRangeRequestSchema,
   "weather:fetch": z.object({ lat: LatitudeSchema, lon: z.number() }),
   "risk:score": z.object({
@@ -780,6 +803,8 @@ export const ipcResponse = {
   "stockSeries:cancel": z.void(),
   "stockSeries:get": StockSeriesSchema,
   "stockSeries:boxes": StockSceneBoxesSchema.nullable(),
+  "stockSeries:review": z.void(),
+  "stockSeries:usedArea": UsedAreaSchema,
   "stockSeries:stockRange": VehicleTimelineSchema.nullable(),
   "weather:fetch": z.record(z.string(), z.number()),
   "risk:score": RiskAssessmentSchema,

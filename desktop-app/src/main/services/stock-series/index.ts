@@ -2,7 +2,9 @@ import type {
   StockOutlines,
   StockScanProgress,
   StockSceneBoxes,
+  StockSceneReview,
   StockSeries,
+  UsedArea,
 } from "@shared/stock-series";
 import type { BoundaryResult, VehicleTimeline } from "@shared/types";
 import { osmWaitDeadline } from "../boundary/overpass-client";
@@ -17,11 +19,12 @@ import {
 import { stateArchiveCandidates } from "../imagery-source.service";
 import { completeCapture, timelineRadiusM } from "../vehicle-timeline.service";
 import { waybackSiteHistory } from "../wayback.service";
-import type { SiteRef } from "../../db/stock-series.repo";
+import { writeSceneReview, type SiteRef } from "../../db/stock-series.repo";
 import { StockScanQueue, type ScanRequest } from "./scan.service";
 import {
   readSceneBoxes,
   readSeries,
+  readUsedArea,
   stockRangeTimeline,
 } from "./series.service";
 
@@ -92,6 +95,32 @@ export function stockSeries(
   outlines: StockOutlines,
 ): StockSeries {
   return readSeries(site, outlines, queue.progress(site), {
+    modelId: activeModelId(),
+    radiusM: radiusFor(lat, lon, outlines),
+  });
+}
+
+/**
+ * Stores the user's review of one image (excluded, or counted by hand);
+ * null or an empty review removes it. The stock range does not read it.
+ */
+export function reviewStockScene(
+  site: SiteRef,
+  key: string,
+  review: StockSceneReview | null,
+): void {
+  writeSceneReview(site, key, review);
+}
+
+/** The used-area grid of a site's comparable orthophotos (`readUsedArea`). */
+export function stockUsedArea(
+  site: SiteRef,
+  lat: number,
+  lon: number,
+  outlines: StockOutlines,
+  threshold: number | null,
+): UsedArea {
+  return readUsedArea(site, lat, lon, outlines, threshold, {
     modelId: activeModelId(),
     radiusM: radiusFor(lat, lon, outlines),
   });

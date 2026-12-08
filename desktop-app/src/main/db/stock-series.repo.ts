@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { StockSceneSchema, type StockScene } from "@shared/stock-series";
+import {
+  reviewIsEmpty,
+  StockSceneReviewSchema,
+  StockSceneSchema,
+  type StockScene,
+  type StockSceneReview,
+} from "@shared/stock-series";
 import { getDb } from "./database";
 
 /**
@@ -156,4 +162,42 @@ function safeJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+/** The user's reviews of the site's images, by scene key. */
+export function listSceneReviews({
+  sessionId,
+  siteId,
+}: SiteRef): Map<string, StockSceneReview> {
+  const rows = getDb()
+    .prepare(
+      "SELECT scene_key, data FROM stock_scene_reviews WHERE session_id = ? AND site_id = ?",
+    )
+    .all(sessionId, siteId) as Array<{ scene_key: string; data: string }>;
+  const reviews = new Map<string, StockSceneReview>();
+  for (const row of rows) {
+    const parsed = StockSceneReviewSchema.safeParse(safeJson(row.data));
+    if (parsed.success) reviews.set(row.scene_key, parsed.data);
+  }
+  return reviews;
+}
+
+/** Stores a review of one image; null or an empty one deletes it. */
+export function writeSceneReview(
+  site: SiteRef,
+  key: string,
+  review: StockSceneReview | null,
+): void {
+  const db = getDb();
+  if (!review || reviewIsEmpty(review)) {
+    db.prepare(
+      "DELETE FROM stock_scene_reviews WHERE session_id = ? AND site_id = ? AND scene_key = ?",
+    ).run(site.sessionId, site.siteId, key);
+    return;
+  }
+  db.prepare(
+    `INSERT INTO stock_scene_reviews (session_id, site_id, scene_key, data)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT (session_id, site_id, scene_key) DO UPDATE SET data = excluded.data`,
+  ).run(site.sessionId, site.siteId, key, JSON.stringify(review));
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalyzedDealership,
+  BoundaryPeriod,
   DealershipInput,
   Session,
 } from "@shared/types";
@@ -943,6 +944,48 @@ describe("dealership notes", () => {
     expect(one.notes).toBeUndefined();
     expect(one.notesUpdatedAt).toBeUndefined();
     expect(api.saveSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores earlier outlines sorted and saves without rescoring", async () => {
+    const original = {
+      ...firstInput,
+      risk: { score: 1 },
+    } as unknown as AnalyzedDealership;
+    useAppStore.setState({ dealerships: [original] });
+    const polygon: BoundaryPeriod["polygon"] = {
+      type: "Polygon",
+      coordinates: [
+        [
+          [7, 51],
+          [7.001, 51],
+          [7.001, 51.001],
+          [7, 51],
+        ],
+      ],
+    };
+    const period = (until: string): BoundaryPeriod => ({
+      until,
+      polygon,
+      areaSqm: 100,
+      createdAt: "2026-12-08T10:00:00Z",
+    });
+
+    await useAppStore
+      .getState()
+      .setBoundaryPeriods("one", [period("2021-01-01"), period("2018-05-01")]);
+
+    const [one] = useAppStore.getState().dealerships;
+    expect(one.boundaryPeriods?.map((p) => p.until)).toEqual([
+      "2018-05-01",
+      "2021-01-01",
+    ]);
+    expect(one.risk).toBe(original.risk);
+    expect(api.saveSession).toHaveBeenCalledTimes(1);
+
+    await useAppStore.getState().setBoundaryPeriods("one", []);
+    expect(
+      useAppStore.getState().dealerships[0].boundaryPeriods,
+    ).toBeUndefined();
   });
 
   it("does not save when the notes are unchanged", async () => {

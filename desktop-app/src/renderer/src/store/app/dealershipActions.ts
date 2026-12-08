@@ -14,6 +14,7 @@ export function dealershipActions(
   | "upsertDealership"
   | "updateDealershipMeta"
   | "updateDealershipNotes"
+  | "setBoundaryPeriods"
   | "setSiteAnswer"
   | "recordSiteAnswers"
   | "updateDealershipWebsite"
@@ -100,6 +101,24 @@ export function dealershipActions(
       set((s) => ({
         dealerships: s.dealerships.map((d) =>
           d.id === id ? { ...d, notes: next, notesUpdatedAt } : d,
+        ),
+      }));
+      await get().saveSession();
+    },
+
+    setBoundaryPeriods: async (id, periods) => {
+      if (!get().dealerships.some((d) => d.id === id)) return;
+      const sorted = [...periods].sort((a, b) =>
+        a.until.localeCompare(b.until),
+      );
+      set((s) => ({
+        dealerships: s.dealerships.map((d) =>
+          d.id === id
+            ? {
+                ...d,
+                boundaryPeriods: sorted.length > 0 ? sorted : undefined,
+              }
+            : d,
         ),
       }));
       await get().saveSession();

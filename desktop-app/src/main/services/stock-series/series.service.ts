@@ -1,7 +1,11 @@
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import {
   edgeMarginM,
+  nearestIndex,
   surveyCopyOf,
+  USED_AREA_CELL_M,
+  usedAreaScene,
+  type UsedArea,
   outlineFor,
   type StockOutlines,
   type StockSceneBoxes,
@@ -21,6 +25,7 @@ import {
 } from "@shared/vehicle-timeline";
 import {
   allSceneVehicles,
+  listSceneReviews,
   listScenes,
   readSeriesHeader,
   sceneVehicles,
@@ -28,6 +33,7 @@ import {
 } from "../../db/stock-series.repo";
 import { decodeVehicles, type StoredVehicles } from "./box-codec";
 import {
+  has,
   deriveEdgeBand,
   deriveOnLot,
   type DerivedLot,
@@ -92,6 +98,7 @@ export function readSeries(
 ): StockSeries {
   const header = readSeriesHeader(site);
   const blobs = allSceneVehicles(site);
+  const reviews = listSceneReviews(site);
   const scenes: StockSeriesScene[] = listScenes(site)
     .sort(byCapture)
     .map((scene) => {
@@ -117,6 +124,7 @@ export function readSeries(
         ...(isStale(scene, context.modelId, context.radiusM)
           ? { stale: true }
           : {}),
+        ...(reviews.has(scene.key) ? { review: reviews.get(scene.key)! } : {}),
       };
     });
   return {
@@ -167,6 +175,69 @@ export function markDuplicates(scenes: StockSeriesScene[]): StockSeriesScene[] {
     seen.set(signature, scene.key);
     return scene;
   });
+}
+
+/** Metres per degree of latitude (and of longitude at the equator). */
+const M_PER_DEG = 111_320;
+
+/**
+ * The used-area grid of a site (`UsedArea`): for every comparable
+ * orthophoto of the series (`usedAreaScene`), the 5 m cells that held a
+ * vehicle on the lot at `threshold` (each image's standard without one),
+ * counted once per image.
+ */
+export function readUsedArea(
+  site: SiteRef,
+  lat: number,
+  lon: number,
+  outlines: StockOutlines,
+  threshold: number | null,
+  context: { modelId: string | null; radiusM: number },
+): UsedArea {
+  const series = readSeries(site, outlines, null, context);
+  const blobs = allSceneVehicles(site);
+  const mPerLon = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
+  const hits = new Map<string, { i: number; j: number; hits: number }>();
+  let images = 0;
+  for (const scene of series.scenes) {
+    if (!usedAreaScene(scene) || !scene.thresholds) continue;
+    const blob = blobs.get(scene.key);
+    const stored = blob ? storeOf(site, scene, blob) : null;
+    const wanted = threshold ?? scene.standard;
+    if (!stored || wanted == null) continue;
+    const { polygon } = outlineFor(
+      scene.image.capturedAt,
+      outlines.current,
+      outlines.periods,
+    );
+    const lot = derived(stored, scene, polygon);
+    if (!lot) continue;
+    images++;
+    const index = nearestIndex(scene.thresholds, wanted);
+    const cells = new Set<string>();
+    stored.vehicles.forEach((v, n) => {
+      const kept = lot.kept[n];
+      if (!kept || !has(kept, index)) return;
+      const i = Math.floor(((v.lon - lon) * mPerLon) / USED_AREA_CELL_M);
+      const j = Math.floor(((v.lat - lat) * M_PER_DEG) / USED_AREA_CELL_M);
+      cells.add(`${i}|${j}`);
+    });
+    for (const key of cells) {
+      const cell = hits.get(key);
+      if (cell) cell.hits++;
+      else {
+        const [i, j] = key.split("|").map(Number);
+        hits.set(key, { i, j, hits: 1 });
+      }
+    }
+  }
+  return {
+    cellM: USED_AREA_CELL_M,
+    originLat: lat,
+    originLon: lon,
+    images,
+    cells: [...hits.values()],
+  };
 }
 
 /** One image's vehicles on the lot at every threshold, for the map. */

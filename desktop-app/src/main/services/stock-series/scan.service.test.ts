@@ -1,7 +1,7 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImageryCandidate } from "@shared/imagery-sources";
-import type { StockScanProgress } from "@shared/stock-series";
+import type { StockScanProgress, StockSeriesScene } from "@shared/stock-series";
 import type { BoundaryResult, DetectionResult } from "@shared/types";
 
 /** The repository runs against a real, migrated in-memory database. */
@@ -14,9 +14,10 @@ vi.mock("../../db/database", async (importOriginal) => ({
 const { default: Database } = await import("better-sqlite3");
 const { migrateDatabase } = await import("../../db/database");
 const { StockScanQueue } = await import("./scan.service");
-const { readSeries, readSceneBoxes, stockRangeTimeline } =
+const { readSeries, readSceneBoxes, readUsedArea, stockRangeTimeline } =
   await import("./series.service");
-const { listScenes } = await import("../../db/stock-series.repo");
+const { listScenes, writeSceneReview: reviewStockScene } =
+  await import("../../db/stock-series.repo");
 
 const LAT = 51;
 const LON = 7;
@@ -107,6 +108,8 @@ function queueWith(
     failRelease?: number;
     onCapture?: () => void;
     discover?: () => Promise<ImageryCandidate[]>;
+    /** One cadastre building well west of the vehicles: a roof mask. */
+    roofs?: boolean;
   } = {},
 ): InstanceType<typeof StockScanQueue> {
   return new StockScanQueue({
@@ -115,7 +118,24 @@ function queueWith(
     footprints: async () =>
       ({
         evidence: null,
-        official: { buildings: [], state: null, truncated: false },
+        official: {
+          buildings: options.roofs
+            ? [
+                {
+                  ring: [
+                    [LON - 0.0012, LAT],
+                    [LON - 0.001, LAT],
+                    [LON - 0.001, LAT + 0.0002],
+                    [LON - 0.0012, LAT],
+                  ],
+                  parkingRoof: false,
+                  functionKnown: true,
+                },
+              ]
+            : [],
+          state: options.roofs ? "NW" : null,
+          truncated: false,
+        },
       }) as never,
     capture: async (img) => {
       options.onCapture?.();
@@ -246,6 +266,85 @@ describe("image series scan", () => {
     expect(timeline.counts.map((c) => c.candidateId)).toEqual([
       "wayback:2020:z20",
     ]);
+  });
+
+  it("keeps the user's review of an image through a recount", async () => {
+    const queue = queueWith(IMAGES, { 2024: 9, 2021: 6, 2018: 3 });
+    run(queue);
+    await queue.idle();
+    const key = "2021-04-10|maxar";
+    reviewStockScene(site, key, {
+      excluded: "obstructed",
+      note: "snow",
+      reviewedAt: "2026-12-08T10:00:00Z",
+    });
+    // Counted again (another model would mark it stale): the review stays.
+    run(queue, [key]);
+    await queue.idle();
+    const read = (): StockSeriesScene | undefined =>
+      readSeries(site, { current: lot, periods: [] }, null, {
+        modelId: "fake@1",
+        radiusM: 125,
+      }).scenes.find((s) => s.key === key);
+    expect(read()?.review).toMatchObject({ excluded: "obstructed" });
+    // The stock range of the risk model does not read reviews.
+    const timeline = stockRangeTimeline(site, {
+      source: "manual",
+      polygon: lot,
+      areaSqm: 1,
+      confidence: 1,
+    })!;
+    expect(timeline.counts.map((c) => c.capturedAt)).toContain("2021-04-10");
+    // An empty review is removed.
+    reviewStockScene(site, key, { reviewedAt: "2026-12-08T10:01:00Z" });
+    expect(read()?.review).toBeUndefined();
+  });
+
+  it("maps the used area from survey flights only, each counted once", async () => {
+    const flight = (year: number, day: string): ImageryCandidate => ({
+      id: `dop-archive:NW:${year}`,
+      kind: "state-dop",
+      label: `Historische DOP NRW ${year}`,
+      capturedAt: `${year}-${day}`,
+      dateSource: "state-flight-index",
+      resolutionM: 0.1,
+      zoom: 20,
+      attribution: "test",
+      state: "NW",
+      vintage: year,
+      archive: true,
+    });
+    // A satellite image with more vehicles: too coarse for 5 m cells.
+    const images = [
+      image("2024-06-01", 0.15, 2024),
+      flight(2019, "06-17"),
+      flight(2016, "05-02"),
+    ];
+    const queue = queueWith(
+      images,
+      { 2024: 9, 2019: 6, 2016: 3 },
+      { roofs: true },
+    );
+    run(queue);
+    await queue.idle();
+    const outlines = { current: lot, periods: [] };
+    const context = { modelId: "fake@1", radiusM: 125 };
+    const area = readUsedArea(site, LAT, LON, outlines, null, context);
+    expect(area.images).toBe(2);
+    expect(area.cellM).toBe(5);
+    // Kept at the standard threshold: vehicles 3, 6, 12 and 15 m east in
+    // 2019, 3 and 6 m east in 2016.
+    const hits = Object.fromEntries(area.cells.map((c) => [c.i, c.hits]));
+    expect(hits).toEqual({ 0: 2, 1: 2, 2: 1, 3: 1 });
+    expect(area.cells.every((c) => c.j === 0)).toBe(true);
+    // An image the user excluded drops out of the used area.
+    reviewStockScene(site, "2016-05-02|survey:NW", {
+      excluded: "obstructed",
+      reviewedAt: "2026-12-08T10:00:00Z",
+    });
+    expect(readUsedArea(site, LAT, LON, outlines, null, context).images).toBe(
+      1,
+    );
   });
 
   it("counts an image the map shows without looking up the archive", async () => {

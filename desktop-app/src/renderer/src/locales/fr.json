@@ -1266,7 +1266,9 @@
           "coarse": "Résolution {{resolution}} m : plus grossière que les images d’entraînement du modèle ; des véhicules risquent d’être manqués.",
           "nominalDate": "Date nominale ({{date}}) : le levé n'indique que la saison de vol, pas le jour.",
           "accuracy": "Précision de position indiquée {{accuracy}} m : les véhicules au bord du terrain peuvent entrer ou sortir.",
-          "duplicate": "Même image qu'une image plus récente de la liste (mêmes véhicules à chaque seuil) : comptée une fois."
+          "duplicate": "Même image qu'une image plus récente de la liste (mêmes véhicules à chaque seuil) : comptée une fois.",
+          "excluded": "Exclue par vous : {{reason}}.",
+          "archiveCopy": "Copie Esri d’un vol des archives du Land présent dans la série : comptée une fois, sur l’image du Land."
         },
         "stale": "Compté avec un autre modèle de détection ou une emprise plus petite ; à recompter.",
         "season": "Saison de grêle (avr.–sept.)",
@@ -1280,7 +1282,56 @@
         "bandNoOutline": "Plage {{low}}–{{high}} au seuil ±0,10.",
         "tooltipBand": "plage {{low}}–{{high}}",
         "bandAssumed": "Plage {{low}}–{{high}} : seuil ±0,10 et bord du terrain ±{{edge}} m (aucune précision de position indiquée ; supposée).",
-        "bandLegend": "plage"
+        "bandLegend": "plage",
+        "evidence": "Fiabilité",
+        "grade": {
+          "insufficient": "insuffisante",
+          "indicative": "indicative",
+          "supported": "étayée"
+        },
+        "evidenceHint_one": "{{count}} image comparable sur {{years}} ans",
+        "evidenceHint_other": "{{count}} images comparables sur {{years}} ans",
+        "peakConfirmed": "confirmé : une deuxième image à 20 % près",
+        "peakSingle": "observation unique, pas un pic confirmé",
+        "peakInsufficient": "trop peu d’images pour un pic",
+        "review": {
+          "title": "Vérification de l’image du {{date}}",
+          "useLabel": "Dans les indicateurs",
+          "inFigures": "Prise en compte",
+          "excludedAs": "Exclue : {{reason}}",
+          "reason": {
+            "not-the-lot": "pas le terrain (autre lieu, décalé)",
+            "obstructed": "véhicules masqués (nuages, ombre, neige)",
+            "construction": "chantier",
+            "miscounted": "mal comptée par la détection",
+            "other": "autre raison"
+          },
+          "manualCount": "Compté à la main",
+          "manualPlaceholder": "détection : {{count}}",
+          "manualInvalid": "Saisissez un nombre entier à partir de 0.",
+          "manualTooltip": "Compté à la main ; la détection en a trouvé {{count}}.",
+          "note": "Note",
+          "hint": "Conservé lors d’un nouveau comptage. Le comptage du site et la fourchette de stock de l’EAL grêle restent inchangés.",
+          "excludedBadge": "exclue",
+          "manualBadge": "à la main",
+          "failed": "La vérification n’a pas pu être enregistrée"
+        },
+        "periods": {
+          "title": "Contours antérieurs",
+          "none": "aucun",
+          "summary_one": "{{count}} contour antérieur",
+          "summary_other": "{{count}} contours antérieurs",
+          "item": "Images avant le {{date}} · {{area}} m²",
+          "remove": "Supprimer le contour des images avant le {{date}}",
+          "untilLabel": "Pour les images avant le",
+          "untilPlaceholder": "Choisir une date",
+          "keep": "Garder le contour actuel pour ces images",
+          "needsOutline": "Le site n’a pas encore de contour.",
+          "full": "Au plus {{count}} contours antérieurs.",
+          "tooEarly": "Choisissez une date après le {{date}} : les images plus anciennes ont déjà un contour.",
+          "hint": "Si le terrain a changé : gardez le contour actuel pour les images prises avant le changement, puis redessinez le contour actuel sur la carte. Les images plus anciennes restent comptées dans le terrain d’alors. Seule la série d’images utilise les contours antérieurs ; le risque garde le contour actuel.",
+          "failed": "Les contours n’ont pas pu être enregistrés"
+        }
       }
     },
     "hailEal": "EAL grêle",
@@ -1879,7 +1930,14 @@
         "compare": "Comparer avec l'image plus ancienne",
         "compareStop": "Arrêter la comparaison",
         "compareHint": "La carte alterne chaque seconde entre cette image et celle du {{date}}."
-      }
+      },
+      "usedAreaLayerLabel": "Surface utilisée (série d’images)",
+      "usedAreaLayerHint": "Où des véhicules stationnaient sur le terrain sélectionné au fil de ses orthophotos comptées, en cellules de 5 m : plus c’est foncé, plus il y a d’images. Un contrôle de plausibilité, pas une capacité.",
+      "usedAreaFew_one": "Seulement {{count}} orthophoto comparable dans la série d’images du site ; il en faut au moins 3. Comptez les images sur la page de détail du site.",
+      "usedAreaFew_other": "Seulement {{count}} orthophotos comparables dans la série d’images du site ; il en faut au moins 3. Comptez les images sur la page de détail du site.",
+      "usedAreaShown_one": "D’après {{count}} orthophoto, cellules de 5 m : plus c’est foncé, plus souvent un véhicule s’y trouvait. Pas une capacité.",
+      "usedAreaShown_other": "D’après {{count}} orthophotos, cellules de 5 m : plus c’est foncé, plus souvent un véhicule s’y trouvait. Pas une capacité.",
+      "usedAreaFailed": "La surface utilisée n’a pas pu être lue."
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",

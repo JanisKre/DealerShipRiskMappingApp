@@ -57,6 +57,8 @@ import {
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { Figure } from "./Figure";
+import { BoundaryPeriodsEditor } from "./BoundaryPeriodsEditor";
+import { SceneReviewForm } from "./SceneReviewForm";
 import { StockSeriesChart } from "./StockSeriesChart";
 import { ThresholdSlider } from "./StockControls";
 
@@ -114,8 +116,17 @@ function caveats(scene: StockSeriesScene, t: TFunction): string[] {
           accuracy: num(statedAccuracyM(image), 1),
         })
       : null,
+    scene.review?.excluded
+      ? t("dashboard.detailDialog.stockSeries.caveat.excluded", {
+          reason: t(
+            `dashboard.detailDialog.stockSeries.review.reason.${scene.review.excluded}`,
+          ),
+        })
+      : null,
     scene.duplicateOf
-      ? t("dashboard.detailDialog.stockSeries.caveat.duplicate")
+      ? scene.duplicateOf.includes("|survey:")
+        ? t("dashboard.detailDialog.stockSeries.caveat.archiveCopy")
+        : t("dashboard.detailDialog.stockSeries.caveat.duplicate")
       : null,
     scene.stale ? t("dashboard.detailDialog.stockSeries.stale") : null,
   ].filter((c): c is string => c != null);
@@ -127,6 +138,12 @@ function bandText(
   threshold: number | null,
   t: TFunction,
 ): string {
+  if (scene.review?.correctedCount != null) {
+    const detected = sceneCountAt({ ...scene, review: undefined }, threshold);
+    return t("dashboard.detailDialog.stockSeries.review.manualTooltip", {
+      count: detected != null ? num(detected) : "–",
+    });
+  }
   const band = sceneBandAt(scene, threshold);
   if (!band) return "";
   if (scene.edgeM != null && statedAccuracyM(scene.image) == null)
@@ -379,11 +396,14 @@ export function ImageryHistorySection({
   }
 
   const highest = figures.highest;
+  const selectedScene = selectedKey
+    ? scenes.find((s) => s.key === selectedKey)
+    : undefined;
   return (
     <div ref={listRef} className="space-y-3 text-sm">
       {header}
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Figure
           label={t("dashboard.detailDialog.stockSeries.typical")}
           value={figures.typical != null ? num(figures.typical, 1) : "–"}
@@ -396,10 +416,16 @@ export function ImageryHistorySection({
           value={highest ? num(highest.count) : "–"}
           hint={
             highest
-              ? t("dashboard.detailDialog.stockSeries.highestHint", {
+              ? `${t("dashboard.detailDialog.stockSeries.highestHint", {
                   date: highest.capturedAt ? isoDate(highest.capturedAt) : "–",
                   count: figures.comparable,
-                })
+                })} · ${t(
+                  figures.grade === "insufficient"
+                    ? "dashboard.detailDialog.stockSeries.peakInsufficient"
+                    : figures.peakConfirmed
+                      ? "dashboard.detailDialog.stockSeries.peakConfirmed"
+                      : "dashboard.detailDialog.stockSeries.peakSingle",
+                )}`
               : t("dashboard.detailDialog.stockSeries.noComparable")
           }
           {...(highest ? { onClick: () => setSelectedKey(highest.key) } : {})}
@@ -412,6 +438,14 @@ export function ImageryHistorySection({
               ? isoDate(figures.lowest.capturedAt)
               : undefined
           }
+        />
+        <Figure
+          label={t("dashboard.detailDialog.stockSeries.evidence")}
+          value={t(`dashboard.detailDialog.stockSeries.grade.${figures.grade}`)}
+          hint={t("dashboard.detailDialog.stockSeries.evidenceHint", {
+            count: figures.comparable,
+            years: num(figures.spanYears ?? 0, 1),
+          })}
         />
       </dl>
 
@@ -482,6 +516,20 @@ export function ImageryHistorySection({
                     {scene.key === analysedKey && (
                       <Badge variant="outline" className="whitespace-nowrap">
                         {t("dashboard.detailDialog.imageryHistory.countBasis")}
+                      </Badge>
+                    )}
+                    {scene.review?.excluded && (
+                      <Badge variant="outline" className="whitespace-nowrap">
+                        {t(
+                          "dashboard.detailDialog.stockSeries.review.excludedBadge",
+                        )}
+                      </Badge>
+                    )}
+                    {scene.review?.correctedCount != null && (
+                      <Badge variant="outline" className="whitespace-nowrap">
+                        {t(
+                          "dashboard.detailDialog.stockSeries.review.manualBadge",
+                        )}
                       </Badge>
                     )}
                     {scene.key === highest?.key && (
@@ -602,6 +650,16 @@ export function ImageryHistorySection({
           })}
         </TableBody>
       </Table>
+
+      {selectedScene?.status === "done" && (
+        <SceneReviewForm
+          siteId={d.id}
+          scene={selectedScene}
+          threshold={viewThreshold}
+        />
+      )}
+
+      <BoundaryPeriodsEditor d={d} />
 
       <p className="text-xs leading-snug text-muted-foreground">
         {t("dashboard.detailDialog.stockSeries.figuresHint")}

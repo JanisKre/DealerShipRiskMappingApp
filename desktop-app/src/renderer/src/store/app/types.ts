@@ -3,6 +3,7 @@ import type {
   BoundaryEditState,
   BoundaryResult,
   DetectionResult,
+  BoundaryPeriod,
   DealershipInput,
   HailstormScenario,
   ImportReport,
@@ -236,6 +237,12 @@ export interface AppState {
    * change time and persists the session right away.
    */
   updateDealershipNotes: (id: string, notes: string) => Promise<void>;
+  /**
+   * Stores a location's earlier outlines (`boundaryPeriods`; empty clears
+   * them) and saves the session. Only the image series reads them: the
+   * risk and the stock range keep today's outline, so nothing is rescored.
+   */
+  setBoundaryPeriods: (id: string, periods: BoundaryPeriod[]) => Promise<void>;
   /**
    * The underwriter's or the dealer's answer to a site question; `null`
    * removes it. Saved right away.

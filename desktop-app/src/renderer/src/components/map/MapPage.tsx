@@ -37,6 +37,7 @@ import { HailstormScenarioLayer } from "./HailstormScenarioLayer";
 import { HailEventReplayLayer } from "./HailEventReplayLayer";
 import { HailEventCard } from "./HailEventCard";
 import { HailZoneLayer } from "./HailZoneLayer";
+import { UsedAreaLayer, useUsedArea } from "./UsedAreaLayer";
 import { BuildingLayer } from "./BuildingLayer";
 import { useBuildingOverlay } from "./useBuildingOverlay";
 import { LayerPanel } from "./LayerPanel";
@@ -373,6 +374,12 @@ export function MapPage(): React.JSX.Element {
   );
 
   const buildings = useBuildingOverlay(selectedDealership, layers.buildings, t);
+  const usedAreaThreshold = useMapStore((s) => s.stockViewThreshold);
+  const usedArea = useUsedArea(
+    selectedDealership ?? null,
+    layers.usedArea,
+    usedAreaThreshold,
+  );
 
   const imagery = useMapImagery({
     t,
@@ -656,6 +663,7 @@ export function MapPage(): React.JSX.Element {
           />
         )}
         {layers.hailZones && <HailZoneLayer />}
+        {layers.usedArea && <UsedAreaLayer area={usedArea.area} />}
         {layers.buildings && (
           <BuildingLayer
             overlay={buildings.overlay}
@@ -869,6 +877,9 @@ export function MapPage(): React.JSX.Element {
               recountImage={imagery.recountImage}
               previewImage={imagery.previewImage}
               parcelsStatus={layers.parcels ? parcelsStatus : undefined}
+              usedAreaStatus={
+                layers.usedArea ? (usedArea.status ?? undefined) : undefined
+              }
               onOpenChange={setLayersOpen}
               narrow={narrowMap}
             />

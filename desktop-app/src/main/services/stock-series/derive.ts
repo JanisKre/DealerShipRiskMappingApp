@@ -25,7 +25,7 @@ export interface DerivedLot {
 }
 
 /** Whether a sweep bitset holds threshold `index`. */
-function has(kept: readonly number[], index: number): boolean {
+export function has(kept: readonly number[], index: number): boolean {
   return (((kept[index >> 5] ?? 0) >>> (index & 31)) & 1) === 1;
 }
 

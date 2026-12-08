@@ -84,6 +84,7 @@ describe("countActiveLayers", () => {
     hailZones: false,
     parcels: false,
     buildings: false,
+    usedArea: false,
   };
 
   it("does not count the hidden satellite flag as an active layer", () => {

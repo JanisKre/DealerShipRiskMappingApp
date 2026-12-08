@@ -103,6 +103,16 @@ const api = {
     request: IpcRequest["stockSeries:boxes"],
   ): Promise<IpcResponse["stockSeries:boxes"]> =>
     ipcRenderer.invoke(IPC.stockSeriesBoxes, request),
+  /** Where vehicles stood on the lot over the series' orthophotos. */
+  stockUsedArea: (
+    request: IpcRequest["stockSeries:usedArea"],
+  ): Promise<IpcResponse["stockSeries:usedArea"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesUsedArea, request),
+  /** Stores the user's review of one image (excluded, counted by hand). */
+  reviewStockScene: (
+    request: IpcRequest["stockSeries:review"],
+  ): Promise<IpcResponse["stockSeries:review"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesReview, request),
   /** The stock range the hail EAL reads, from the series' counted images. */
   stockRangeFromSeries: (
     request: IpcRequest["stockSeries:stockRange"],

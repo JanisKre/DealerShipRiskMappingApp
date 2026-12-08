@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type {
   StockOutlines,
   StockScanProgress,
+  StockSceneReview,
   StockSeries,
 } from "@shared/stock-series";
 import type { ImageryCandidate } from "@shared/imagery-sources";
@@ -104,6 +105,23 @@ export async function startStockScan(
   });
   useStockScanStore.setState((s) => ({
     progress: { ...s.progress, [d.id]: progress },
+  }));
+}
+
+/**
+ * Stores the user's review of one image of a site's series (null clears
+ * it) and reads the series again.
+ */
+export async function reviewStockScene(
+  siteId: string,
+  key: string,
+  review: StockSceneReview | null,
+): Promise<void> {
+  const sessionId = useAppStore.getState().sessionId;
+  if (!sessionId) return;
+  await window.api.reviewStockScene({ sessionId, siteId, key, review });
+  useStockScanStore.setState((s) => ({
+    revision: { ...s.revision, [siteId]: (s.revision[siteId] ?? 0) + 1 },
   }));
 }
 

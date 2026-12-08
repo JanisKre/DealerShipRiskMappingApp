@@ -109,6 +109,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   flight, the copy is shown but counts once. The stepper and the version
   list on the map show these flights ("State archive"). The stock range
   of the risk model reads the Esri images as before.
+- **Review images, evidence grade and used area.** Each counted image on
+  the dashboard can be excluded with a reason, given a hand count or a
+  note; reviews survive a recount. The figures add an evidence grade
+  (insufficient, indicative, supported) and say whether the highest count
+  is confirmed by a second image within 20 %. "Earlier outlines" keeps
+  today's outline for older images before a chosen date. The map's new
+  "Used area" layer shades 5 m cells by how often a vehicle stood there on
+  the survey flights. None of this changes the risk model.
 - **End-to-end tests run in the background.** `npm run test:e2e` keeps the
   app window hidden (no Dock icon, no focus change), so a run no longer
   jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.

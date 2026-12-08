@@ -63,6 +63,7 @@ import {
   type Basemap,
 } from "@renderer/store/mapStore";
 import { HailSimSection } from "./HailSimSection";
+import type { UsedAreaStatus } from "./UsedAreaLayer";
 import { thresholdPreviewKey, type RecountImage } from "./useMapImagery";
 import { recountConcerns } from "./recountConcerns";
 import { ThresholdPreviewControl } from "./ThresholdPreviewControl";
@@ -246,6 +247,8 @@ export interface LayerPanelProps {
   previewImage?: RecountImage | null;
   /** What the parcel overlay is doing (shown under its toggle while on). */
   parcelsStatus?: ParcelsStatus;
+  /** What the used-area layer shows for the selected site, while on. */
+  usedAreaStatus?: UsedAreaStatus;
   /** Reports whether the panel is open (map fits keep clear of it). */
   onOpenChange?: (open: boolean) => void;
   /**
@@ -804,6 +807,7 @@ export function LayerPanel({
   recountImage,
   previewImage,
   parcelsStatus,
+  usedAreaStatus,
   onOpenChange,
   narrow = false,
 }: LayerPanelProps): React.JSX.Element {
@@ -947,6 +951,27 @@ export function LayerPanel({
                   }
                   checked={layers.buildings}
                   onChange={() => toggleLayer("buildings")}
+                />
+                <LayerToggle
+                  label={t("map.layerPanel.usedAreaLayerLabel")}
+                  hint={t("map.layerPanel.usedAreaLayerHint")}
+                  notice={
+                    !selectedId
+                      ? t("map.layerPanel.buildingsLayerNeedsSelection")
+                      : usedAreaStatus?.kind === "few"
+                        ? t("map.layerPanel.usedAreaFew", {
+                            count: usedAreaStatus.images,
+                          })
+                        : usedAreaStatus?.kind === "failed"
+                          ? t("map.layerPanel.usedAreaFailed")
+                          : usedAreaStatus?.kind === "shown"
+                            ? t("map.layerPanel.usedAreaShown", {
+                                count: usedAreaStatus.images,
+                              })
+                            : undefined
+                  }
+                  checked={layers.usedArea}
+                  onChange={() => toggleLayer("usedArea")}
                 />
               </ToggleGroup>
               {/* Hail exposure across the portfolio. */}

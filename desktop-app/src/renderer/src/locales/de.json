@@ -1266,7 +1266,9 @@
           "coarse": "Auflösung {{resolution}} m: gröber als die Bilder, auf denen das Modell trainiert ist; Fahrzeuge werden eher übersehen.",
           "nominalDate": "Nominelles Datum ({{date}}): Die Befliegung nennt nur die Flugsaison, nicht den Tag.",
           "accuracy": "Angegebene Lagegenauigkeit {{accuracy}} m: Fahrzeuge am Geländerand können hinein- oder herausfallen.",
-          "duplicate": "Dasselbe Bild wie ein neueres in der Liste (gleiche Fahrzeuge bei jeder Schwelle): einmal gezählt."
+          "duplicate": "Dasselbe Bild wie ein neueres in der Liste (gleiche Fahrzeuge bei jeder Schwelle): einmal gezählt.",
+          "excluded": "Von Ihnen ausgeschlossen: {{reason}}.",
+          "archiveCopy": "Esris Kopie eines Landesflugs, der in der Reihe ist: einmal gezählt, auf dem Bild des Landes."
         },
         "stale": "Mit einem anderen Erkennungsmodell oder einem kleineren Bildausschnitt gezählt; neu zählen.",
         "season": "Hagelsaison (Apr.–Sep.)",
@@ -1280,7 +1282,56 @@
         "bandNoOutline": "Spanne {{low}}–{{high}} bei Schwelle ±0,10.",
         "tooltipBand": "Spanne {{low}}–{{high}}",
         "bandAssumed": "Spanne {{low}}–{{high}}: Schwelle ±0,10 und Geländerand ±{{edge}} m (keine angegebene Lagegenauigkeit; angenommen).",
-        "bandLegend": "Spanne"
+        "bandLegend": "Spanne",
+        "evidence": "Belastbarkeit",
+        "grade": {
+          "insufficient": "nicht ausreichend",
+          "indicative": "Hinweis",
+          "supported": "belastbar"
+        },
+        "evidenceHint_one": "{{count}} vergleichbares Bild über {{years}} Jahre",
+        "evidenceHint_other": "{{count}} vergleichbare Bilder über {{years}} Jahre",
+        "peakConfirmed": "bestätigt: ein zweites Bild liegt höchstens 20 % darunter",
+        "peakSingle": "Einzelbeobachtung, kein bestätigter Höchststand",
+        "peakInsufficient": "zu wenige Bilder für einen Höchststand",
+        "review": {
+          "title": "Prüfung des Bilds vom {{date}}",
+          "useLabel": "In den Kennzahlen",
+          "inFigures": "Wird mitgezählt",
+          "excludedAs": "Ausgeschlossen: {{reason}}",
+          "reason": {
+            "not-the-lot": "nicht das Gelände (anderer Ort, verschoben)",
+            "obstructed": "Fahrzeuge verdeckt (Wolken, Schatten, Schnee)",
+            "construction": "Baustelle",
+            "miscounted": "Erkennung hat falsch gezählt",
+            "other": "anderer Grund"
+          },
+          "manualCount": "Von Hand gezählt",
+          "manualPlaceholder": "Erkennung: {{count}}",
+          "manualInvalid": "Bitte eine ganze Zahl ab 0 eingeben.",
+          "manualTooltip": "Von Hand gezählt; die Erkennung fand {{count}}.",
+          "note": "Notiz",
+          "hint": "Bleibt erhalten, wenn das Bild neu gezählt wird. Die Zählung des Standorts und die Bestandsspanne der Hagel-EAL bleiben unverändert.",
+          "excludedBadge": "ausgeschlossen",
+          "manualBadge": "von Hand",
+          "failed": "Die Prüfung konnte nicht gespeichert werden"
+        },
+        "periods": {
+          "title": "Frühere Grenzen",
+          "none": "keine",
+          "summary_one": "{{count}} frühere Grenze",
+          "summary_other": "{{count}} frühere Grenzen",
+          "item": "Bilder vor dem {{date}} · {{area}} m²",
+          "remove": "Grenze für Bilder vor dem {{date}} entfernen",
+          "untilLabel": "Für Bilder vor dem",
+          "untilPlaceholder": "Datum wählen",
+          "keep": "Heutige Grenze für diese Bilder behalten",
+          "needsOutline": "Der Standort hat noch keine Grenze.",
+          "full": "Höchstens {{count}} frühere Grenzen.",
+          "tooEarly": "Bitte ein Datum nach dem {{date}} wählen: ältere Bilder haben schon eine Grenze.",
+          "hint": "Wenn sich das Gelände verändert hat: die heutige Grenze für die Bilder vor der Änderung behalten und danach die heutige Grenze auf der Karte neu zeichnen. Ältere Bilder werden weiter im damaligen Gelände gezählt. Nur die Bildreihe nutzt frühere Grenzen; das Risiko behält die heutige.",
+          "failed": "Die Grenzen konnten nicht gespeichert werden"
+        }
       }
     },
     "hailEal": "Hagel-EAL",
@@ -1879,7 +1930,14 @@
         "compare": "Mit dem älteren Bild vergleichen",
         "compareStop": "Vergleich beenden",
         "compareHint": "Die Karte wechselt jede Sekunde zwischen diesem Bild und dem vom {{date}}."
-      }
+      },
+      "usedAreaLayerLabel": "Genutzte Fläche (Bildreihe)",
+      "usedAreaLayerHint": "Wo auf dem gewählten Gelände über die gezählten Luftbilder Fahrzeuge standen, in 5-m-Zellen: je dunkler, desto mehr Bilder. Eine Plausibilitätsprüfung, keine Kapazität.",
+      "usedAreaFew_one": "Nur {{count}} vergleichbares Luftbild in der Bildreihe des Standorts; mindestens 3 sind nötig. Die Bilder auf der Detailseite des Standorts zählen.",
+      "usedAreaFew_other": "Nur {{count}} vergleichbare Luftbilder in der Bildreihe des Standorts; mindestens 3 sind nötig. Die Bilder auf der Detailseite des Standorts zählen.",
+      "usedAreaShown_one": "Aus {{count}} Luftbild, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Kapazität.",
+      "usedAreaShown_other": "Aus {{count}} Luftbildern, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Kapazität.",
+      "usedAreaFailed": "Die genutzte Fläche konnte nicht gelesen werden."
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",

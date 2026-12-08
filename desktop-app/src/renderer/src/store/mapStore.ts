@@ -45,6 +45,8 @@ export interface MapLayers {
   parcels: boolean;
   /** Building footprints of the roof mask around the selected location. */
   buildings: boolean;
+  /** Where vehicles stood over the selected site's orthophotos (5 m grid). */
+  usedArea: boolean;
 }
 
 /** Search and filter options. */
@@ -175,6 +177,7 @@ export const PANEL_LAYER_KEYS: readonly (keyof MapLayers)[] = [
   "accumulationClusters",
   "hailZones",
   "buildings",
+  "usedArea",
 ];
 
 /** How many of the given toggles are on (default: all panel toggles). */
@@ -194,6 +197,7 @@ const DEFAULT_LAYERS: MapLayers = {
   hailZones: false,
   parcels: false,
   buildings: false,
+  usedArea: false,
 };
 
 /**

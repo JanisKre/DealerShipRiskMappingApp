@@ -48,6 +48,8 @@ export const IPC = {
   stockSeriesCancel: "stockSeries:cancel",
   stockSeriesGet: "stockSeries:get",
   stockSeriesBoxes: "stockSeries:boxes",
+  stockSeriesReview: "stockSeries:review",
+  stockSeriesUsedArea: "stockSeries:usedArea",
   stockSeriesStockRange: "stockSeries:stockRange",
   stockSeriesProgress: "stockSeries:progress",
 
