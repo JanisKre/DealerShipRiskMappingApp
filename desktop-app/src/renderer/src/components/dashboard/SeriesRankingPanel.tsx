@@ -34,6 +34,7 @@ import { useScannedSites } from "@renderer/lib/useStockSeries";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { Choice } from "./StockControls";
+import { SeriesValidation } from "./SeriesValidation";
 
 interface RankRow {
   d: AnalyzedDealership;
@@ -211,6 +212,7 @@ export function SeriesRankingPanel({
                 </p>
               )}
             <p className="text-xs text-muted-foreground">{t(`${k}.note`)}</p>
+            <SeriesValidation sites={sites} />
           </>
         )}
       </CardContent>

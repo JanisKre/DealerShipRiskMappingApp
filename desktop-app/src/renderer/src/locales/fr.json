@@ -1656,7 +1656,41 @@
       "single": "image unique",
       "excess": "Au-dessus",
       "noDeclared": "Aucun de ces sites n’a de valeur déclarée à l’import.",
-      "note": "Seuls les sites dont la série d’images a été analysée à la main. Valeur déclarée ÷ valeur du véhicule des paramètres. Une vue sur les images d’archive : l’EAL grêle garde son propre nombre de véhicules. Véhicules en plein air les jours où une image existe ; pas un audit de stock."
+      "note": "Seuls les sites dont la série d’images a été analysée à la main. Valeur déclarée ÷ valeur du véhicule des paramètres. Une vue sur les images d’archive : l’EAL grêle garde son propre nombre de véhicules. Véhicules en plein air les jours où une image existe ; pas un audit de stock.",
+      "validation": {
+        "title": "Détecteur face au comptage à la main",
+        "summary_one": "{{count}} image comptée à la main",
+        "summary_other": "{{count}} images comptées à la main",
+        "empty": "Aucune image comptée à la main pour l’instant. Dans « Historique d’images et autres versions » d’un site, choisir une image et saisir « Compté à la main ».",
+        "group": "Images",
+        "byClass": "Par classe",
+        "bySource": "Par source",
+        "images": "Images (sites)",
+        "imagesSites": "{{images}} ({{sites}})",
+        "bias": "Biais",
+        "meanError": "Erreur moyenne (véhicules)",
+        "within": "À 20 % près",
+        "bandHolds": "Plage juste",
+        "verdictLabel": "Résultat",
+        "verdict": {
+          "fewSites": "trop peu de sites",
+          "passes": "atteint le seuil",
+          "fails": "manque le seuil"
+        },
+        "class": {
+          "comparable": "Comparables",
+          "coarse": "Grossières",
+          "display": "Affichées seulement"
+        },
+        "source": {
+          "state": "Vols des Länder",
+          "esriSurvey": "Orthophotos Esri",
+          "satellite": "Images satellite"
+        },
+        "copies_one": "Même vol deux fois (image du Land et copie Esri) : {{count}} paire, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
+        "copies_other": "Même vol deux fois (image du Land et copie Esri) : {{count}} paires, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
+        "hint": "Biais = détecteur moins comptage à la main, additionné sur les images d’un groupe. Un groupe atteint le seuil à partir de {{sites}} sites avec un biais d’au plus ±10 % et 80 % de ses images à 20 % près. Les images grossières restent hors des chiffres jusqu’à ce qu’un changement de méthodologie les admette."
+      }
     }
   },
   "map": {

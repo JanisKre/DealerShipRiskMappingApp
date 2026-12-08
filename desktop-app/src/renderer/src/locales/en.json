@@ -1656,7 +1656,41 @@
       "single": "single image",
       "excess": "Above",
       "noDeclared": "None of these locations has a value declared in the import.",
-      "note": "Only locations whose image series was scanned by hand. Declared value ÷ vehicle value from the parameters. A view on archived images: the hail EAL keeps its own vehicle count. Open-air vehicles on the days an image exists; not a stock audit."
+      "note": "Only locations whose image series was scanned by hand. Declared value ÷ vehicle value from the parameters. A view on archived images: the hail EAL keeps its own vehicle count. Open-air vehicles on the days an image exists; not a stock audit.",
+      "validation": {
+        "title": "Detector against hand counts",
+        "summary_one": "{{count}} image counted by hand",
+        "summary_other": "{{count}} images counted by hand",
+        "empty": "No image counted by hand yet. In a location’s “Image history and other versions”, select an image and enter “Count by hand”.",
+        "group": "Images",
+        "byClass": "By class",
+        "bySource": "By source",
+        "images": "Images (sites)",
+        "imagesSites": "{{images}} ({{sites}})",
+        "bias": "Bias",
+        "meanError": "Mean error (vehicles)",
+        "within": "Within 20 %",
+        "bandHolds": "Range holds",
+        "verdictLabel": "Result",
+        "verdict": {
+          "fewSites": "too few sites",
+          "passes": "meets the bar",
+          "fails": "misses the bar"
+        },
+        "class": {
+          "comparable": "Comparable",
+          "coarse": "Coarse",
+          "display": "Shown only"
+        },
+        "source": {
+          "state": "State flights",
+          "esriSurvey": "Esri aerial images",
+          "satellite": "Satellite images"
+        },
+        "copies_one": "Same flight twice (state image and Esri copy): {{count}} pair, mean difference {{diff}} vehicles, {{within}} within 20 %.",
+        "copies_other": "Same flight twice (state image and Esri copy): {{count}} pairs, mean difference {{diff}} vehicles, {{within}} within 20 %.",
+        "hint": "Bias = detector minus hand count, summed over a group’s images. A group meets the bar from {{sites}} sites with at most ±10 % bias and 80 % of its images within 20 %. Coarse images stay out of the figures until a methodology change admits them."
+      }
     }
   },
   "map": {

@@ -109,6 +109,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   flight, the copy is shown but counts once. The stepper and the version
   list on the map show these flights ("State archive"). The stock range
   of the risk model reads the Esri images as before.
+- **Detector against hand counts.** The ranking tile measures how well
+  the detector counts per class and source of image (state flights, Esri
+  aerial, satellite) against the user's hand counts: bias, mean error,
+  share within 20 %, whether the range holds, and the plan's bar (12
+  sites, ±10 % bias, 80 % within 20 %). It also checks that a state flight
+  and Esri's copy of it give the same count. Coarse images stay out of
+  the figures; nothing enters the risk model.
 - **Image series in the site report and a ranking of scanned sites.** The
   location report adds the counted state flights (NRW, Bayern) with their
   figures and licence attribution; counts from Esri images stay in the app

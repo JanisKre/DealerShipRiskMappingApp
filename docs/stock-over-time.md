@@ -140,7 +140,7 @@ the typical and the highest count (`sceneComparability`):
 The detector is trained on 0.10–0.20 m orthophotos; on 0.3–0.5 m satellite
 scenes it misses vehicles, so a coarse image would set a minimum by how it
 was captured, not by the stock. Coarse images may join after validation
-(plan, "Validation").
+("Validation" below).
 
 ## Review per image
 
@@ -307,6 +307,50 @@ lies above the reference (`rankByRatio`); sites without one come last. The
 figures follow the stock view threshold. There is no portfolio-wide scan:
 a site enters the ranking once its series was scanned in its details.
 
+## Validation
+
+No number existed for how well the detector counts on Esri's archive or
+on satellite scenes; the benchmark covers state orthophotos only. The
+ranking tile's "Detector against hand counts" (`SeriesValidation.tsx`,
+`shared/stock-validation.ts`) measures it from the user's hand counts:
+every image of a scanned site that carries a hand count (and is neither
+excluded nor stale) is a sample, with the detector's own count at the
+image's standard threshold beside it. The hand count is made in the
+image table, inside the outline valid at the capture date, so both count
+the same vehicles.
+
+Per comparability class and per source (state flights, Esri aerial
+images, satellite images) it gives:
+
+- **Bias**: Σ(detector − hand count) / Σ hand count;
+- **Mean error** in vehicles;
+- **Within 20 %**: share of images the detector counts within 20 % of the
+  hand count;
+- **Range holds**: share of images whose uncertainty band contains the
+  hand count;
+- **Result**: a group meets the bar from 12 sites
+  (`VALIDATION_MIN_SITES`) with at most ±10 % bias and 80 % of its images
+  within 20 %. The plan counts the 80 % per site; per image is the same
+  with one hand-counted image per site and class, and stricter where a
+  site has several. With fewer sites the result says so.
+
+The **free check** pairs Esri's copy of a state flight with the state's
+own image (`copyPairs`, only `surveyCopyOf` links: Esri's "same picture
+twice" duplicates match by construction). One flight published twice
+should give the same count; on the first NRW site the five pairs differed
+by 0.8 vehicles on average, all within 20 %.
+
+The plan asked for 24 new labellings in the training studio. Box labels
+there need tile exports and the studio; a hand count per image measures
+the same quantity the series reports (vehicles on the lot), needs no new
+tool, and accumulates as the user reviews images, so it replaces them.
+Box-level labels for retraining stay with the training studio.
+
+**Coarse images stay out of the figures.** The readout does not change
+which images enter the typical and highest count: a class that meets the
+bar is admitted only by a methodology change with its own note and
+tests. Nothing here enters the risk model.
+
 ## Filter order
 
 The roof mask keeps a roof whose detections are packed like a parking deck,
@@ -325,7 +369,8 @@ only where a roof straddles the outline.
 count, stale scenes, the queue, reviews kept through a recount, the used
 area), `stock-series.test.ts` (scene key, comparability, figures, evidence
 grade, confirmed peak, exclusion and hand count, export extract, ranking
-order), `location-report.service.test.ts` (series section of the report), and `vehicle-timeline.service.test.ts` for the
+order), `stock-validation.test.ts` (samples, bias and the bar, copy
+pairs), `location-report.service.test.ts` (series section of the report), and `vehicle-timeline.service.test.ts` for the
 capture retry.
 
 ## Limits

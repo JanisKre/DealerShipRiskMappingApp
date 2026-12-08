@@ -132,6 +132,9 @@ sweep band holds the truth. A class enters the statistics at |bias| ≤ 10 %
 and 80 % of sites within 20 %. A free check: the same flight published twice
 must give the same count.
 
+Implemented (stage 7) with hand counts per image instead of studio
+labellings; see `stock-over-time.md`, "Validation".
+
 ## Decisions of the owner (December 2026)
 
 - **No portfolio-wide Wayback scan.** A scan is started by hand, site by

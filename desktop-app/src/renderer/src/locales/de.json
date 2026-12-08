@@ -1656,7 +1656,41 @@
       "single": "Einzelbild",
       "excess": "Darüber",
       "noDeclared": "Keiner dieser Standorte hat einen im Import angegebenen Wert.",
-      "note": "Nur Standorte, deren Bildreihe von Hand gescannt wurde. Angegebener Wert ÷ Fahrzeugwert aus den Parametern. Eine Sicht auf Archivbilder: Die Hagel-EAL behält ihre eigene Fahrzeugzahl. Fahrzeuge unter freiem Himmel an den Tagen, an denen ein Bild existiert; keine Bestandsprüfung."
+      "note": "Nur Standorte, deren Bildreihe von Hand gescannt wurde. Angegebener Wert ÷ Fahrzeugwert aus den Parametern. Eine Sicht auf Archivbilder: Die Hagel-EAL behält ihre eigene Fahrzeugzahl. Fahrzeuge unter freiem Himmel an den Tagen, an denen ein Bild existiert; keine Bestandsprüfung.",
+      "validation": {
+        "title": "Detektor gegenüber Handzählung",
+        "summary_one": "{{count}} Bild von Hand gezählt",
+        "summary_other": "{{count}} Bilder von Hand gezählt",
+        "empty": "Noch kein Bild von Hand gezählt. Unter „Bildhistorie und weitere Bildstände“ eines Standorts ein Bild wählen und „Von Hand gezählt“ eintragen.",
+        "group": "Bilder",
+        "byClass": "Nach Klasse",
+        "bySource": "Nach Quelle",
+        "images": "Bilder (Standorte)",
+        "imagesSites": "{{images}} ({{sites}})",
+        "bias": "Abweichung",
+        "meanError": "Mittlerer Fehler (Fahrzeuge)",
+        "within": "Innerhalb 20 %",
+        "bandHolds": "Spanne trifft",
+        "verdictLabel": "Ergebnis",
+        "verdict": {
+          "fewSites": "zu wenige Standorte",
+          "passes": "erfüllt die Schwelle",
+          "fails": "verfehlt die Schwelle"
+        },
+        "class": {
+          "comparable": "Vergleichbar",
+          "coarse": "Grob",
+          "display": "Nur gezeigt"
+        },
+        "source": {
+          "state": "Landesbefliegungen",
+          "esriSurvey": "Esri-Luftbilder",
+          "satellite": "Satellitenbilder"
+        },
+        "copies_one": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paar, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
+        "copies_other": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paare, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
+        "hint": "Abweichung = Detektor minus Handzählung, summiert über die Bilder einer Gruppe. Eine Gruppe erfüllt die Schwelle ab {{sites}} Standorten mit höchstens ±10 % Abweichung und 80 % ihrer Bilder innerhalb 20 %. Grobe Bilder bleiben aus den Kennzahlen, bis eine Methodikänderung sie aufnimmt."
+      }
     }
   },
   "map": {
