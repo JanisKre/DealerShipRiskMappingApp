@@ -72,6 +72,14 @@ jobs:
       - name: Verify sample dataset subsets
         working-directory: datasets
         run: python3 scripts/make_subsets.py --check
+      # Training tools: statistics, splits, label history, release gates and
+      # the Hub bundle checks. No torch here; tests that need it skip.
+      - name: Training tool tests
+        working-directory: training
+        run: |
+          python3 -m venv "$RUNNER_TEMP/training-venv"
+          "$RUNNER_TEMP/training-venv/bin/pip" install --disable-pip-version-check -q "$(grep -E '^numpy==' requirements.lock.txt)" "$(grep -E '^pillow==' requirements.lock.txt)"
+          "$RUNNER_TEMP/training-venv/bin/python" -m unittest discover -s tests
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

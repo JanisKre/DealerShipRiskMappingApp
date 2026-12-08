@@ -1,0 +1,80 @@
+name: Publish model to Hugging Face
+
+# Mirrors a model release that already exists on GitHub (tag model-*) to the
+# Hugging Face Hub. The GitHub release stays the source the app downloads from;
+# the Hub copy is for people who want the weights, the card and the evaluation.
+#
+# Runs only by hand, only from main, and only for a release whose
+# hub-bundle.tar.gz passes training/hub_publish.py verify (checksums, gates,
+# lineage, manifest, card) and an ONNX smoke run. The Hub token comes from
+# Trusted Publishing: GitHub's OIDC token is traded for a one-hour token that
+# can write to one repo. No long-lived Hub secret is stored here.
+#
+# One-time setup by the owner (see training/README.md, "Publishing to the Hub"):
+# create the Hub repo, add this repository, branch main and this workflow file
+# as its Trusted Publisher, and set the repository variable HF_MODEL_REPO.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "GitHub release tag to mirror (model-dealer-vehicles-...)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      HF_MODEL_REPO: ${{ vars.HF_MODEL_REPO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check inputs
+        run: |
+          [[ "$TAG" =~ ^model-[a-z0-9._-]{1,60}$ ]] || { echo "::error::tag must look like model-..."; exit 1; }
+          [[ "$HF_MODEL_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "::error::set the repository variable HF_MODEL_REPO to <owner>/<repo>"; exit 1; }
+
+      - name: Download the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release" \
+            --pattern hub-bundle.tar.gz --pattern dealer_vehicles.onnx --pattern dealer_vehicles.json
+
+      - name: Install publishing tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r training/requirements-publish.txt
+
+      - name: Unpack and verify
+        run: |
+          py="$RUNNER_TEMP/venv/bin/python"
+          "$py" training/hub_publish.py unpack "$RUNNER_TEMP/release/hub-bundle.tar.gz" "$RUNNER_TEMP/hub"
+          "$py" training/hub_publish.py verify "$RUNNER_TEMP/hub"
+          "$py" training/hub_publish.py smoke "$RUNNER_TEMP/hub"
+          # The Hub copy must be byte-identical to what the app downloads.
+          for f in dealer_vehicles.onnx dealer_vehicles.json; do
+            cmp "$RUNNER_TEMP/release/$f" "$RUNNER_TEMP/hub/$f" || { echo "::error::$f differs between the release and the hub bundle"; exit 1; }
+          done
+
+      - name: Upload to the Hub (Trusted Publishing)
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" training/hub_publish.py upload "$RUNNER_TEMP/hub" \
+            --repo-id "$HF_MODEL_REPO" --tag "$TAG" --oidc
