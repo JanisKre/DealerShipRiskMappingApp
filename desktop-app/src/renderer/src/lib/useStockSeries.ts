@@ -5,6 +5,7 @@ import type {
   StockScanProgress,
   StockSeries,
 } from "@shared/stock-series";
+import type { ImageryCandidate } from "@shared/imagery-sources";
 import type { AnalyzedDealership } from "@shared/types";
 import { useAppStore } from "@renderer/store/appStore";
 
@@ -77,11 +78,14 @@ export function isScanning(progress: StockScanProgress | undefined): boolean {
 
 /**
  * Starts the scan of a site's archived images (all due, or `keys` only).
- * The portfolio is saved first: the series is stored with it.
+ * `images` are added first (the one the map shows), so counting one of
+ * them needs no archive lookup. The portfolio is saved first: the series
+ * is stored with it.
  */
 export async function startStockScan(
   d: AnalyzedDealership,
   keys?: string[],
+  images?: ImageryCandidate[],
 ): Promise<void> {
   subscribe();
   const app = useAppStore.getState();
@@ -96,6 +100,7 @@ export async function startStockScan(
     outlines: outlinesOf(d),
     parameters: app.parameters,
     ...(keys && keys.length > 0 ? { keys } : {}),
+    ...(images && images.length > 0 ? { images } : {}),
   });
   useStockScanStore.setState((s) => ({
     progress: { ...s.progress, [d.id]: progress },
@@ -110,48 +115,45 @@ export async function cancelStockScan(siteId: string): Promise<void> {
 
 /**
  * The site's series, read again whenever its scan makes progress or its
- * outlines change. Null until the first answer, and for a portfolio not
- * saved yet (nothing can have been scanned).
+ * outlines change. Null until the first answer, without a site, and for a
+ * portfolio not saved yet (nothing can have been scanned).
  */
-export function useStockSeries(d: AnalyzedDealership): {
+export function useStockSeries(d: AnalyzedDealership | null): {
   series: StockSeries | null;
   loading: boolean;
   progress: StockScanProgress | undefined;
 } {
   subscribe();
   const sessionId = useAppStore((s) => s.sessionId);
-  const revision = useStockScanStore((s) => s.revision[d.id] ?? 0);
-  const progress = useStockScanStore((s) => s.progress[d.id]);
+  const id = d?.id ?? null;
+  const lat = d?.lat;
+  const lon = d?.lon;
+  const revision = useStockScanStore((s) => (id ? (s.revision[id] ?? 0) : 0));
+  const progress = useStockScanStore((s) => (id ? s.progress[id] : undefined));
+  const polygon = d?.boundary?.polygon ?? null;
+  const periods = d?.boundaryPeriods;
   const outlines = useMemo(
-    () => outlinesOf(d),
-    // The outlines change only with these.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [d.boundary?.polygon, d.boundaryPeriods],
+    (): StockOutlines => ({ current: polygon, periods: periods ?? [] }),
+    [polygon, periods],
   );
   const [series, setSeries] = useState<StockSeries | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
-    if (!sessionId) {
+    if (!sessionId || !id || lat == null || lon == null) {
       setSeries(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
     window.api
-      .stockSeries({
-        sessionId,
-        siteId: d.id,
-        lat: d.lat,
-        lon: d.lon,
-        outlines,
-      })
+      .stockSeries({ sessionId, siteId: id, lat, lon, outlines })
       .then((next) => {
         if (cancelled) return;
         setSeries(next);
         // A scan from before this window opened shows its last state.
-        if (next.job && !useStockScanStore.getState().progress[d.id]) {
+        if (next.job && !useStockScanStore.getState().progress[id]) {
           useStockScanStore.setState((s) => ({
-            progress: { ...s.progress, [d.id]: next.job! },
+            progress: { ...s.progress, [id]: next.job! },
           }));
         }
       })
@@ -165,6 +167,6 @@ export function useStockSeries(d: AnalyzedDealership): {
     return () => {
       cancelled = true;
     };
-  }, [sessionId, d.id, d.lat, d.lon, outlines, revision]);
+  }, [sessionId, id, lat, lon, outlines, revision]);
   return { series, loading, progress };
 }

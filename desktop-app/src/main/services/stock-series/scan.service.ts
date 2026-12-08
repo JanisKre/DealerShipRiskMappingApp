@@ -71,6 +71,12 @@ export interface ScanRequest extends SiteRef {
   parameters?: RiskParameters;
   /** Only these images (a retry, "count this image"); default: all due. */
   keys?: string[];
+  /**
+   * Images to add to the series before counting (the one the map shows).
+   * When every image in `keys` is then known, the archive is not looked up
+   * again: one image is counted in seconds, not after a minute of lookups.
+   */
+  images?: ImageryCandidate[];
 }
 
 /** Site point moves beyond this (metres) make the stored images another lot's. */
@@ -274,15 +280,36 @@ export class StockScanQueue {
     const footprintsReady = this.deps.footprints(lat, lon);
     footprintsReady.catch(() => undefined);
 
-    const found = distinctScenes(await this.deps.discover(lat, lon));
-    addFoundScenes(
-      site,
-      found.map((image) => ({ key: sceneKey(image), image, status: "queued" })),
-    );
+    if (request.images && request.images.length > 0) {
+      // Known scenes keep their image: the series' copy is the sharpest.
+      const known = new Set(listScenes(site).map((s) => s.key));
+      addFoundScenes(
+        site,
+        distinctScenes(request.images)
+          .filter((image) => !known.has(sceneKey(image)))
+          .map((image) => ({ key: sceneKey(image), image, status: "queued" })),
+      );
+    }
+    const knownKeys = new Set(listScenes(site).map((s) => s.key));
+    const lookup =
+      !request.keys || request.keys.some((key) => !knownKeys.has(key));
+    if (lookup) {
+      const found = distinctScenes(await this.deps.discover(lat, lon));
+      addFoundScenes(
+        site,
+        found.map((image) => ({
+          key: sceneKey(image),
+          image,
+          status: "queued",
+        })),
+      );
+    }
     writeSeriesHeader(site, {
       lat,
       lon,
-      discoveredAt: new Date().toISOString(),
+      discoveredAt: lookup
+        ? new Date().toISOString()
+        : (readSeriesHeader(site)?.discoveredAt ?? null),
     });
     const scenes = listScenes(site);
     if (scenes.length === 0) {

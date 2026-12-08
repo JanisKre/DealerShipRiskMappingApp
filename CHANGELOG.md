@@ -89,6 +89,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   "Publish model to Hugging Face" mirrors a GitHub model release to the Hub
   through Trusted Publishing; the app still downloads from GitHub. The
   training tool tests now run in CI.
+- **Image series on the map.** With a site selected, the layer panel
+  shows each archived version with its stored vehicle count, steps to the
+  older or newer image with two arrows, and draws the vehicles stored for
+  that image at once, without a new detection. A readout compares the
+  count with the next older image and the count basis. An image not yet
+  counted is counted in a few seconds ("Count this image"), and "Compare
+  with the older image" switches the map between two images every second.
 - **End-to-end tests run in the background.** `npm run test:e2e` keeps the
   app window hidden (no Dock icon, no focus change), so a run no longer
   jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.

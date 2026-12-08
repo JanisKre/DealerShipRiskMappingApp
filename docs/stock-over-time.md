@@ -107,6 +107,37 @@ was captured, not by the stock. Coarse images may join after validation
 All figures follow the session's stock view threshold (the slider); the
 risk model keeps the analysis's own threshold.
 
+## On the map
+
+With a site selected and its lot in view, the layer panel's image version
+section carries the series (`SeriesImageControl.tsx`):
+
+- **Counts in the version list.** Each archived version shows the stored
+  count of its image at the stock view threshold, where the series has
+  one.
+- **Stepper.** "Older image" and "Newer image" walk through the site's
+  images, newest capture first (the series where it was scanned, else the
+  archive list of the map centre); stepping past the newest returns to the
+  automatic image. The stepper stays while the map still looks a version
+  up.
+- **Stored vehicles at once.** For an image the series has counted, the
+  map draws its stored vehicles (IPC `stockSeries:boxes`) in place of the
+  site's own dots, without a detector run, and the threshold slider shows
+  and hides them as with the threshold preview. A readout gives the count,
+  the difference to the next older dated image and to the image of the
+  site's count, and the comparability class.
+- **Count this image.** An image the series has not counted is added and
+  counted in a few seconds: the scan request carries the image itself
+  (`images`), so the archive is not looked up again when every wanted key
+  is known.
+- **Compare.** "Compare with the older image" switches the map between the
+  image in view and the next older counted one every second.
+
+Making an archived image the count basis stays "Count vehicles on this
+image" (one detector run, confirmed, with undo): the series keeps no
+vehicle classes, and the hail EAL splits the stock by class, so a count
+basis from stored positions alone would lose the class split.
+
 ## Filter order
 
 The roof mask keeps a roof whose detections are packed like a parking deck,

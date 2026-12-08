@@ -13,7 +13,8 @@ const SeriesHeaderSchema = z.object({
   /** The site point the images were found and captured around. */
   lat: z.number(),
   lon: z.number(),
-  discoveredAt: z.string(),
+  /** When the archive was last looked up; null: images added one by one. */
+  discoveredAt: z.string().nullable(),
 });
 export type SeriesHeader = z.infer<typeof SeriesHeaderSchema>;
 

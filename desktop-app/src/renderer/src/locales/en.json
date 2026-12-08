@@ -1044,7 +1044,6 @@
         "source": "Source",
         "version": "Version",
         "countBasis": "Count basis",
-        "showOnMap": "Map",
         "empty": "No archived Esri imagery versions are available for this location.",
         "hint": "Versions from the Esri archive (Wayback) in which the image changed here (zoom {{zoom}} and {{coarser}}). State orthophotos have no such archive and are not listed; a newer one is used when the location is reanalyzed.",
         "noneQualifies": "None of these images can be counted: vehicles are counted only on dated images of {{limit}} m or finer. A newer, sharper state orthophoto is used when the location is reanalyzed.",
@@ -1272,7 +1271,8 @@
         "chartLabel": "Vehicles counted per archived image over time",
         "tooltipCount_one": "{{vehicles}} vehicle",
         "tooltipCount_other": "{{vehicles}} vehicles",
-        "analysed": "Image of the site's count"
+        "analysed": "Image of the site's count",
+        "showOnMap": "Show this image on the map"
       }
     },
     "hailEal": "Hail EAL",
@@ -1846,7 +1846,29 @@
       "countOnImageConfirmAction": "Count and replace",
       "imageryVersionArchiveShort": "Archive · {{date}}",
       "reviewSaved": "Vehicle review of {{name}} saved",
-      "reviewSaveFailed": "The vehicle review could not be saved"
+      "reviewSaveFailed": "The vehicle review could not be saved",
+      "series": {
+        "older": "Older image",
+        "newer": "Newer image",
+        "position": "Image {{index}} of {{total}} of the site",
+        "steps_one": "{{count}} archived image",
+        "steps_other": "{{count}} archived images",
+        "countShort_one": "{{vehicles}} vehicle",
+        "countShort_other": "{{vehicles}} vehicles",
+        "stored_one": "{{vehicles}} vehicle on the lot in this image",
+        "stored_other": "{{vehicles}} vehicles on the lot in this image",
+        "vsOlder": "{{delta}} vs. {{date}}",
+        "vsBasis": "{{delta}} vs. count basis",
+        "fromSeries": "From the site's image series, without a new detection. The site's count and risk stay as they are.",
+        "countThis": "Count this image",
+        "countAgain": "Count this image again",
+        "counting": "Counting this image…",
+        "countThisHint": "Adds the image to the site's image series (a few seconds). The site's count and risk stay as they are.",
+        "countFailed": "The image could not be counted",
+        "compare": "Compare with the older image",
+        "compareStop": "Stop comparing",
+        "compareHint": "The map switches between this image and the one of {{date}} every second."
+      }
     },
     "page": {
       "attributionOsm": "OpenStreetMap contributors",

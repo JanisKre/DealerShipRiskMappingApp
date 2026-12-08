@@ -531,7 +531,7 @@ export function ImageryHistorySection({
                           variant="ghost"
                           size="icon-xs"
                           aria-label={t(
-                            "dashboard.detailDialog.imageryHistory.showOnMap",
+                            "dashboard.detailDialog.stockSeries.showOnMap",
                           )}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -542,7 +542,7 @@ export function ImageryHistorySection({
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        {t("dashboard.detailDialog.imageryHistory.showOnMap")}
+                        {t("dashboard.detailDialog.stockSeries.showOnMap")}
                       </TooltipContent>
                     </Tooltip>
                   )}

@@ -368,6 +368,11 @@ it with a detector run per threshold.
   session's stock view threshold (`stockViewThreshold` in the map store,
   not persisted), shared with the map's threshold preview and the
   dashboard's stock trend.
+- **Series on the map**: with a site selected, the layer panel lists each
+  archived version with its stored count, steps older and newer through
+  the site's images, draws the stored vehicles of a counted image without
+  the detector, counts a missing image in a few seconds, and blinks
+  between two images (stock-over-time.md, "On the map").
 - **Threshold preview on the map**: under the image version in the layer
   panel, "Check the threshold on this image" counts the image the map shows
   (a pinned archived version, the counted image or the automatic choice) at

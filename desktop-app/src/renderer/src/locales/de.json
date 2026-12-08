@@ -1044,7 +1044,6 @@
         "source": "Quelle",
         "version": "Version",
         "countBasis": "Zählgrundlage",
-        "showOnMap": "Karte",
         "empty": "Für diesen Standort sind keine archivierten Esri-Bildstände verfügbar.",
         "hint": "Bildstände aus dem Esri-Archiv (Wayback), in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Für Landes-Orthofotos gibt es kein solches Archiv, sie fehlen hier; ein neueres wird bei einer Neuanalyse verwendet.",
         "noneQualifies": "Keines dieser Bilder lässt sich zählen: Fahrzeuge werden nur auf datierten Bildern mit {{limit}} m oder feiner gezählt. Ein neueres, schärferes Landes-Orthofoto wird bei einer Neuanalyse verwendet.",
@@ -1272,7 +1271,8 @@
         "chartLabel": "Gezählte Fahrzeuge je Archivbild über die Zeit",
         "tooltipCount_one": "{{vehicles}} Fahrzeug",
         "tooltipCount_other": "{{vehicles}} Fahrzeuge",
-        "analysed": "Bild der Standort-Zählung"
+        "analysed": "Bild der Standort-Zählung",
+        "showOnMap": "Dieses Bild auf der Karte zeigen"
       }
     },
     "hailEal": "Hagel-EAL",
@@ -1846,7 +1846,29 @@
       "countOnImageConfirmAction": "Zählen und ersetzen",
       "imageryVersionArchiveShort": "Archiv · {{date}}",
       "reviewSaved": "Fahrzeugprüfung von {{name}} gespeichert",
-      "reviewSaveFailed": "Die Fahrzeugprüfung konnte nicht gespeichert werden"
+      "reviewSaveFailed": "Die Fahrzeugprüfung konnte nicht gespeichert werden",
+      "series": {
+        "older": "Älteres Bild",
+        "newer": "Neueres Bild",
+        "position": "Bild {{index}} von {{total}} des Standorts",
+        "steps_one": "{{count}} Archivbild",
+        "steps_other": "{{count}} Archivbilder",
+        "countShort_one": "{{vehicles}} Fahrzeug",
+        "countShort_other": "{{vehicles}} Fahrzeuge",
+        "stored_one": "{{vehicles}} Fahrzeug auf dem Gelände in diesem Bild",
+        "stored_other": "{{vehicles}} Fahrzeuge auf dem Gelände in diesem Bild",
+        "vsOlder": "{{delta}} ggü. {{date}}",
+        "vsBasis": "{{delta}} ggü. Zählbasis",
+        "fromSeries": "Aus der Bildserie des Standorts, ohne neue Erkennung. Zählung und Risiko des Standorts bleiben unverändert.",
+        "countThis": "Dieses Bild zählen",
+        "countAgain": "Dieses Bild neu zählen",
+        "counting": "Bild wird gezählt…",
+        "countThisHint": "Nimmt das Bild in die Bildserie des Standorts auf (einige Sekunden). Zählung und Risiko des Standorts bleiben unverändert.",
+        "countFailed": "Das Bild konnte nicht gezählt werden",
+        "compare": "Mit dem älteren Bild vergleichen",
+        "compareStop": "Vergleich beenden",
+        "compareHint": "Die Karte wechselt jede Sekunde zwischen diesem Bild und dem vom {{date}}."
+      }
     },
     "page": {
       "attributionOsm": "OpenStreetMap-Mitwirkende",

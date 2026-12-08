@@ -63,9 +63,13 @@ import {
   type Basemap,
 } from "@renderer/store/mapStore";
 import { HailSimSection } from "./HailSimSection";
-import type { RecountImage } from "./useMapImagery";
+import { thresholdPreviewKey, type RecountImage } from "./useMapImagery";
 import { recountConcerns } from "./recountConcerns";
 import { ThresholdPreviewControl } from "./ThresholdPreviewControl";
+import { SeriesImageControl } from "./SeriesImageControl";
+import { sceneOfImage } from "./seriesSteps";
+import { useStockSeries } from "@renderer/lib/useStockSeries";
+import { sceneCountAt } from "@shared/stock-series";
 import { notify } from "@renderer/lib/notify";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
@@ -314,15 +318,48 @@ function ImageryVersionSelect({
   const useCountedImage = useMapStore((s) => s.useCountedImage);
   const setUseCountedImage = useMapStore((s) => s.setUseCountedImage);
   const detectionsShown = useMapStore((s) => s.layers.detections);
+  const viewThreshold = useMapStore((s) => s.stockViewThreshold);
+  const thresholdPreview = useMapStore((s) => s.thresholdPreview);
+  const site = useAppStore((s) =>
+    selectedId
+      ? (s.dealerships.find((d) => d.id === selectedId) ?? null)
+      : null,
+  );
+  // The selected site's image series, while its lot is in view: the list
+  // shows each archived image's stored count, the stepper walks through it.
+  const seriesShown = site != null && (previewImage != null || pinned != null);
+  const { series, progress } = useStockSeries(seriesShown ? site : null);
+  // Vehicles of the image in view are drawn (threshold preview or the
+  // series' stored ones): the site's own dots are not on the map then.
+  const previewShown =
+    previewImage != null &&
+    thresholdPreview != null &&
+    thresholdPreview.siteId === previewImage.siteId &&
+    thresholdPreview.imageKey === thresholdPreviewKey(previewImage) &&
+    thresholdPreview.boundary === site?.boundary;
+  const seriesCount = (c: ImageryCandidate): number | null => {
+    const scene = series ? sceneOfImage(series.scenes, c) : undefined;
+    return scene?.status === "done" && !scene.stale
+      ? sceneCountAt(scene, viewThreshold)
+      : null;
+  };
   // The list always shows what the map really draws: a pinned version, else
   // the counted image of the selected site, else the automatic choice.
   const countedActive = countedImagery != null && useCountedImage;
   const summary = (c: ImageryCandidate): string =>
     imageryFullSummary(c, t, i18n.language);
-  const published = (c: ImageryCandidate): string =>
-    t("map.layerPanel.imageryVersionPublished", {
+  const published = (c: ImageryCandidate): string => {
+    const date = t("map.layerPanel.imageryVersionPublished", {
       date: isoDate(c.wayback!.publishedAt),
     });
+    const count = seriesCount(c);
+    return count == null
+      ? date
+      : `${date} · ${t("map.layerPanel.series.countShort", {
+          count,
+          vehicles: num(count),
+        })}`;
+  };
   // Newest capture first: Esri's version order puts a re-published 2017
   // aerial before a 2019 satellite scene.
   const candidates = byCaptureDate(
@@ -496,7 +533,7 @@ function ImageryVersionSelect({
           <dd className="min-w-0">{current.detail}</dd>
         </dl>
         <p className="text-muted-foreground">{archiveStatus}</p>
-        {detectionsShown && selectedOffImage && (
+        {detectionsShown && selectedOffImage && !previewShown && (
           <Alert variant="warning" className="px-2.5 py-2">
             <AlertDescription className="text-foreground">
               {t("map.layerPanel.dotsOffImage", {
@@ -506,6 +543,15 @@ function ImageryVersionSelect({
           </Alert>
         )}
       </div>
+      {seriesShown && site && (
+        <SeriesImageControl
+          site={site}
+          target={previewImage ?? null}
+          series={series}
+          progress={progress}
+          archive={candidates}
+        />
+      )}
       {recountImage && <CountOnShownImage target={recountImage} />}
       {previewImage && <ThresholdPreviewControl target={previewImage} />}
     </div>

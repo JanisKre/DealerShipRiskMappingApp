@@ -1044,7 +1044,6 @@
         "source": "Source",
         "version": "Version",
         "countBasis": "Base du comptage",
-        "showOnMap": "Carte",
         "empty": "Aucune version d'image Esri archivée n'est disponible pour ce site.",
         "hint": "Versions de l'archive Esri (Wayback) où l'image a changé ici (zooms {{zoom}} et {{coarser}}). Les orthophotos des Länder n'ont pas d'archive de ce type et ne sont pas listées ; une plus récente est utilisée lors d'une nouvelle analyse.",
         "noneQualifies": "Aucune de ces images ne peut être comptée : les véhicules ne sont comptés que sur des images datées de {{limit}} m ou plus fines. Une orthophoto des Länder plus récente et plus nette est utilisée lors d'une nouvelle analyse.",
@@ -1272,7 +1271,8 @@
         "chartLabel": "Véhicules comptés par image archivée au fil du temps",
         "tooltipCount_one": "{{vehicles}} véhicule",
         "tooltipCount_other": "{{vehicles}} véhicules",
-        "analysed": "Image du comptage du site"
+        "analysed": "Image du comptage du site",
+        "showOnMap": "Afficher cette image sur la carte"
       }
     },
     "hailEal": "EAL grêle",
@@ -1846,7 +1846,29 @@
       "countOnImageConfirmAction": "Compter et remplacer",
       "imageryVersionArchiveShort": "Archive · {{date}}",
       "reviewSaved": "Vérification des véhicules de {{name}} enregistrée",
-      "reviewSaveFailed": "La vérification des véhicules n’a pas pu être enregistrée"
+      "reviewSaveFailed": "La vérification des véhicules n’a pas pu être enregistrée",
+      "series": {
+        "older": "Image plus ancienne",
+        "newer": "Image plus récente",
+        "position": "Image {{index}} sur {{total}} du site",
+        "steps_one": "{{count}} image d'archive",
+        "steps_other": "{{count}} images d'archive",
+        "countShort_one": "{{vehicles}} véhicule",
+        "countShort_other": "{{vehicles}} véhicules",
+        "stored_one": "{{vehicles}} véhicule sur le terrain dans cette image",
+        "stored_other": "{{vehicles}} véhicules sur le terrain dans cette image",
+        "vsOlder": "{{delta}} par rapport au {{date}}",
+        "vsBasis": "{{delta}} par rapport à la base de comptage",
+        "fromSeries": "Issu de la série d'images du site, sans nouvelle détection. Le comptage et le risque du site restent inchangés.",
+        "countThis": "Compter cette image",
+        "countAgain": "Recompter cette image",
+        "counting": "Comptage de l'image…",
+        "countThisHint": "Ajoute l'image à la série d'images du site (quelques secondes). Le comptage et le risque du site restent inchangés.",
+        "countFailed": "L'image n'a pas pu être comptée",
+        "compare": "Comparer avec l'image plus ancienne",
+        "compareStop": "Arrêter la comparaison",
+        "compareHint": "La carte alterne chaque seconde entre cette image et celle du {{date}}."
+      }
     },
     "page": {
       "attributionOsm": "contributeurs d'OpenStreetMap",

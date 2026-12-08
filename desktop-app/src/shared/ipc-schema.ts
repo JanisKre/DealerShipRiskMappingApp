@@ -78,6 +78,7 @@ import {
   ImageryCandidateSchema,
   ImagerySelectionSchema,
   ImageryViewRequestSchema,
+  type ImageryCandidate,
 } from "./imagery-sources";
 import {
   ImageryTimelineSchema,
@@ -329,6 +330,8 @@ interface StockScanRequest extends StockSeriesRequest {
   parameters?: RiskParameters;
   /** Only these images (a retry, "count this image"); default: all due. */
   keys?: string[];
+  /** Images to add first (the one the map shows), so no lookup is needed. */
+  images?: ImageryCandidate[];
 }
 
 // Explicitly typed like the detection request (TS7056).
@@ -346,6 +349,7 @@ const StockScanRequestSchema: z.ZodType<StockScanRequest, unknown> =
     outlines: StockOutlinesSchema,
     parameters: RiskParametersSchema.optional(),
     keys: z.array(StockSceneKeySchema).min(1).max(300).optional(),
+    images: z.array(ImageryCandidateSchema).min(1).max(10).optional(),
   });
 
 const StockSceneBoxesRequestSchema: z.ZodType<

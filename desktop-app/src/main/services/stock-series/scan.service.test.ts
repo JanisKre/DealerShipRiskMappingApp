@@ -103,10 +103,14 @@ const lot: BoundaryResult["polygon"] = {
 function queueWith(
   images: ImageryCandidate[],
   vehiclesByRelease: Record<number, number>,
-  options: { failRelease?: number; onCapture?: () => void } = {},
+  options: {
+    failRelease?: number;
+    onCapture?: () => void;
+    discover?: () => Promise<ImageryCandidate[]>;
+  } = {},
 ): InstanceType<typeof StockScanQueue> {
   return new StockScanQueue({
-    discover: async () => images,
+    discover: options.discover ?? (async () => images),
     modelId: () => "fake@1",
     footprints: async () =>
       ({
@@ -176,6 +180,47 @@ const IMAGES = [
 ];
 
 describe("image series scan", () => {
+  it("counts an image the map shows without looking up the archive", async () => {
+    const discover = vi.fn(async () => IMAGES);
+    const queue = queueWith(IMAGES, { 2021: 6 }, { discover });
+    const shown = IMAGES[2];
+    queue.start({
+      ...site,
+      lat: LAT,
+      lon: LON,
+      outlines: { current: lot, periods: [] },
+      keys: ["2021-04-10|maxar"],
+      images: [shown],
+    });
+    await queue.idle();
+    expect(discover).not.toHaveBeenCalled();
+    const scenes = listScenes(site);
+    expect(scenes.map((s) => [s.key, s.status])).toEqual([
+      ["2021-04-10|maxar", "done"],
+    ]);
+    const series = readSeries(site, { current: lot, periods: [] }, null, {
+      modelId: "fake@1",
+      radiusM: 125,
+    });
+    expect(series.discoveredAt).toBeNull();
+    // A full scan later looks the archive up and adds the rest.
+    run(queue);
+    await queue.idle();
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(listScenes(site)).toHaveLength(3);
+  });
+
+  it("looks the archive up when a wanted image is not known yet", async () => {
+    const discover = vi.fn(async () => IMAGES);
+    const queue = queueWith(IMAGES, { 2018: 3 }, { discover });
+    run(queue, ["2018-08-20|maxar"]);
+    await queue.idle();
+    expect(discover).toHaveBeenCalledTimes(1);
+    expect(
+      listScenes(site).find((s) => s.key === "2018-08-20|maxar")?.status,
+    ).toBe("done");
+  });
+
   it("counts every distinct image once and stores its vehicles", async () => {
     const queue = queueWith(IMAGES, { 2024: 9, 2021: 6, 2018: 3 });
     const events: StockScanProgress[] = [];
