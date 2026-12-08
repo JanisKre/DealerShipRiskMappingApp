@@ -78,6 +78,28 @@ export function pct(
  * "Sep 24, 2026", "24 sept. 2026" (no 02/04 vs 04/02 doubt in English).
  * Text that is no date is returned as it is.
  */
+/**
+ * A capture date as exact as it is known: the day, the month ("Jul 2018")
+ * or the year alone, for survey dates that only stand for the flight
+ * season (`capturePrecision`).
+ */
+export function captureDate(
+  value: string,
+  precision: "day" | "month" | "year" | null,
+): string {
+  if (precision === "year") return value.slice(0, 4);
+  if (precision === "month") {
+    const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+    if (!Number.isNaN(date.getTime()))
+      return date.toLocaleDateString(uiLocale(), {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+  }
+  return isoDate(value);
+}
+
 export function isoDate(
   value: string | number | Date | undefined | null,
 ): string {

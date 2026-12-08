@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ImageryCandidate } from "./imagery-sources";
 import {
+  capturePrecision,
   distinctScenes,
+  edgeMarginM,
+  sceneBandAt,
   outlineFor,
   sceneComparability,
   sceneCountAt,
@@ -235,5 +238,64 @@ describe("seriesFigures", () => {
       null,
     );
     expect(none).toMatchObject({ typical: null, highest: null, lowest: null });
+  });
+});
+
+describe("capturePrecision", () => {
+  it("reads a survey's first of month or year as nominal", () => {
+    const survey = (date: string): ImageryCandidate =>
+      wayback(1, date, "Geobasis-DE / LVermGeoRP");
+    expect(capturePrecision(survey("2018-07-01"))).toBe("month");
+    expect(capturePrecision(survey("2019-01-01"))).toBe("year");
+    expect(capturePrecision(survey("2016-08-16"))).toBe("day");
+    // Satellite passes carry the day, even on the first.
+    expect(capturePrecision(wayback(1, "2020-07-01", "Maxar"))).toBe("day");
+    expect(capturePrecision(wayback(1, null, "Maxar"))).toBeNull();
+  });
+});
+
+describe("edgeMarginM", () => {
+  const withAccuracy = (accuracyM: number | null): ImageryCandidate => {
+    const image = wayback(1, "2020-05-01", "Maxar");
+    return { ...image, esri: { ...image.esri!, accuracyM } };
+  };
+
+  it("uses the stated accuracy within 1–10 m, 3 m without one", () => {
+    expect(edgeMarginM(withAccuracy(5))).toBe(5);
+    expect(edgeMarginM(withAccuracy(0.4))).toBe(1);
+    expect(edgeMarginM(withAccuracy(25))).toBe(10);
+    // Esri's sentinel for an unknown accuracy.
+    expect(edgeMarginM(withAccuracy(99999))).toBe(3);
+    expect(edgeMarginM(withAccuracy(null))).toBe(3);
+  });
+});
+
+describe("sceneBandAt", () => {
+  const thresholds = [0.1, 0.2, 0.3, 0.4, 0.5];
+  const base = scene("a", "2022-05-01", [20, 16, 12, 9, 6], { thresholds });
+
+  it("spans threshold ±0.10 inside the shrunk and grown outline", () => {
+    expect(
+      sceneBandAt(
+        { ...base, edgeLow: [18, 14, 10, 7, 5], edgeHigh: [23, 19, 14, 11, 8] },
+        0.3,
+      ),
+    ).toEqual({ low: 7, high: 19 });
+  });
+
+  it("falls back to the threshold band without an outline", () => {
+    expect(sceneBandAt(base, 0.3)).toEqual({ low: 9, high: 16 });
+    expect(sceneBandAt({ ...base, counts: undefined }, 0.3)).toBeNull();
+  });
+});
+
+describe("duplicates", () => {
+  it("are shown only and stay out of the figures", () => {
+    const original = scene("2017-05-27", "2017-05-27", [10, 8, 6]);
+    const copy = scene("2017-03-25", "2017-03-25", [10, 8, 6], {
+      duplicateOf: "2017-05-27",
+    });
+    expect(sceneComparability(copy)).toBe("display");
+    expect(seriesFigures([original, copy], null).comparable).toBe(1);
   });
 });

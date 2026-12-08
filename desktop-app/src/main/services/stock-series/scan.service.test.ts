@@ -180,6 +180,28 @@ const IMAGES = [
 ];
 
 describe("image series scan", () => {
+  it("marks an older listing of the same picture and bands each count", async () => {
+    const images = [
+      image("2017-05-27", 0.15, 2019),
+      image("2017-03-25", 0.15, 2018),
+    ];
+    const queue = queueWith(images, { 2019: 9, 2018: 9 });
+    run(queue);
+    await queue.idle();
+    const series = readSeries(site, { current: lot, periods: [] }, null, {
+      modelId: "fake@1",
+      radiusM: 125,
+    });
+    expect(series.scenes.map((s) => s.duplicateOf ?? null)).toEqual([
+      null,
+      "2017-05-27|maxar",
+    ]);
+    // An edge band per threshold, from the default margin (no accuracy).
+    expect(series.scenes[0].edgeM).toBe(3);
+    expect(series.scenes[0].edgeLow).toHaveLength(THRESHOLDS.length);
+    expect(series.scenes[0].edgeHigh).toHaveLength(THRESHOLDS.length);
+  });
+
   it("counts an image the map shows without looking up the archive", async () => {
     const discover = vi.fn(async () => IMAGES);
     const queue = queueWith(IMAGES, { 2021: 6 }, { discover });

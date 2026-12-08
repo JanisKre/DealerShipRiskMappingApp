@@ -1,5 +1,6 @@
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import {
+  edgeMarginM,
   outlineFor,
   type StockOutlines,
   type StockSceneBoxes,
@@ -25,7 +26,12 @@ import {
   type SiteRef,
 } from "../../db/stock-series.repo";
 import { decodeVehicles, type StoredVehicles } from "./box-codec";
-import { deriveOnLot, type DerivedLot, type FilterOrder } from "./derive";
+import {
+  deriveEdgeBand,
+  deriveOnLot,
+  type DerivedLot,
+  type FilterOrder,
+} from "./derive";
 import { isStale } from "./scan.service";
 
 /**
@@ -97,16 +103,54 @@ export function readSeries(
       const stored =
         blob && scene.status === "done" ? storeOf(site, scene, blob) : null;
       const lot = stored ? derived(stored, scene, polygon) : null;
+      const edgeM = edgeMarginM(scene.image);
+      const edge =
+        stored && lot && polygon
+          ? deriveEdgeBand(stored, lot.counts.length, polygon, edgeM)
+          : null;
       return {
         ...scene,
         outline,
         ...(lot ? { counts: lot.counts } : {}),
+        ...(edge ? { edgeLow: edge.low, edgeHigh: edge.high, edgeM } : {}),
         ...(isStale(scene, context.modelId, context.radiusM)
           ? { stale: true }
           : {}),
       };
     });
-  return { scenes, discoveredAt: header?.discoveredAt ?? null, job };
+  return {
+    scenes: markDuplicates(scenes),
+    discoveredAt: header?.discoveredAt ?? null,
+    job,
+  };
+}
+
+/** Fewest detections for two images to be called the same picture. */
+const DUPLICATE_MIN_CANDIDATES = 5;
+
+/**
+ * Marks an image that repeats a newer one: the same number of detections
+ * in the capture and the same count on the lot at every threshold. Esri
+ * publishes one picture under two dates now and then (docs/imagery-
+ * sources.md, "Limitations"); counting it twice would weight it double.
+ * Scenes are newest first, so the older listing is the one marked.
+ */
+export function markDuplicates(scenes: StockSeriesScene[]): StockSeriesScene[] {
+  const seen = new Map<string, string>();
+  return scenes.map((scene) => {
+    if (
+      scene.status !== "done" ||
+      !scene.counts ||
+      (scene.candidates ?? 0) < DUPLICATE_MIN_CANDIDATES
+    ) {
+      return scene;
+    }
+    const signature = `${scene.candidates}|${scene.thresholds?.join(",")}|${scene.counts.join(",")}`;
+    const first = seen.get(signature);
+    if (first) return { ...scene, duplicateOf: first };
+    seen.set(signature, scene.key);
+    return scene;
+  });
 }
 
 /** One image's vehicles on the lot at every threshold, for the map. */

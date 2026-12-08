@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   CartesianGrid,
   ComposedChart,
+  ErrorBar,
   Line,
   ReferenceArea,
   ReferenceLine,
@@ -11,6 +12,8 @@ import {
   YAxis,
 } from "recharts";
 import {
+  capturePrecision,
+  sceneBandAt,
   sceneComparability,
   sceneCountAt,
   type Comparability,
@@ -23,7 +26,7 @@ import {
   ChartContainer,
   ChartTooltipBox,
 } from "@renderer/components/ui/chart";
-import { isoDate, num } from "@renderer/lib/format";
+import { captureDate, num } from "@renderer/lib/format";
 import { formatMeters } from "@renderer/lib/imageryFormat";
 
 /** One counted image on the chart. */
@@ -31,7 +34,13 @@ interface Row {
   at: number;
   key: string;
   capturedAt: string;
+  /** How the date reads: the day, or month or year for nominal dates. */
+  dateLabel: string;
   count: number;
+  /** Distance down and up to the uncertainty band (`sceneBandAt`). */
+  band?: [number, number];
+  low?: number;
+  high?: number;
   /** Comparable images only: the faint line runs through these. */
   line?: number;
   comparability: Comparability;
@@ -81,12 +90,24 @@ export function StockSeriesChart({
           const at = Date.parse(`${capturedAt.slice(0, 10)}T00:00:00Z`);
           if (!Number.isFinite(at)) return [];
           const counts = comparability === "comparable" && !scene.stale;
+          const band = sceneBandAt(scene, threshold);
           return [
             {
               at,
               key: scene.key,
               capturedAt,
+              dateLabel: captureDate(capturedAt, capturePrecision(scene.image)),
               count,
+              ...(band && (band.low < count || band.high > count)
+                ? {
+                    band: [count - band.low, band.high - count] as [
+                      number,
+                      number,
+                    ],
+                    low: band.low,
+                    high: band.high,
+                  }
+                : {}),
               ...(counts ? { line: count } : {}),
               comparability,
               resolutionM: scene.image.resolutionM,
@@ -136,6 +157,10 @@ export function StockSeriesChart({
             {t("dashboard.detailDialog.stockSeries.typical")}
           </span>
         )}
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 border-l-[1.5px] border-muted-foreground/50" />
+          {t("dashboard.detailDialog.stockSeries.bandLegend")}
+        </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-3 rounded-sm bg-chart-3/20" />
           {t("dashboard.detailDialog.stockSeries.season")}
@@ -201,13 +226,21 @@ export function StockSeriesChart({
               const row = payload?.[0]?.payload as Row | undefined;
               if (!active || !row) return null;
               return (
-                <ChartTooltipBox title={isoDate(row.capturedAt)}>
+                <ChartTooltipBox title={row.dateLabel}>
                   <div>
                     {t("dashboard.detailDialog.stockSeries.tooltipCount", {
                       count: row.count,
                       vehicles: num(row.count),
                     })}
                   </div>
+                  {row.low != null && row.high != null && (
+                    <div className="text-muted-foreground">
+                      {t("dashboard.detailDialog.stockSeries.tooltipBand", {
+                        low: num(row.low),
+                        high: num(row.high),
+                      })}
+                    </div>
+                  )}
                   <div className="text-muted-foreground">
                     {classLabel(row.comparability)}
                     {row.resolutionM != null &&
@@ -298,7 +331,18 @@ export function StockSeriesChart({
                 </g>
               );
             }}
-          />
+          >
+            {/* The band through each dot: borderline detections and the
+                lot edge (threshold ±0.10, outline ± the stated accuracy). */}
+            <ErrorBar
+              dataKey="band"
+              direction="y"
+              width={0}
+              strokeWidth={1.5}
+              stroke="var(--muted-foreground)"
+              strokeOpacity={0.45}
+            />
+          </Line>
         </ComposedChart>
       </ChartContainer>
     </div>

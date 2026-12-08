@@ -1263,7 +1263,10 @@
         },
         "caveat": {
           "undated": "Date de prise de vue inconnue.",
-          "coarse": "Résolution {{resolution}} m : plus grossière que les images d’entraînement du modèle ; des véhicules risquent d’être manqués."
+          "coarse": "Résolution {{resolution}} m : plus grossière que les images d’entraînement du modèle ; des véhicules risquent d’être manqués.",
+          "nominalDate": "Date nominale ({{date}}) : le levé n'indique que la saison de vol, pas le jour.",
+          "accuracy": "Précision de position indiquée {{accuracy}} m : les véhicules au bord du terrain peuvent entrer ou sortir.",
+          "duplicate": "Même image qu'une image plus récente de la liste (mêmes véhicules à chaque seuil) : comptée une fois."
         },
         "stale": "Compté avec un autre modèle de détection ou une emprise plus petite ; à recompter.",
         "season": "Saison de grêle (avr.–sept.)",
@@ -1272,7 +1275,12 @@
         "tooltipCount_one": "{{vehicles}} véhicule",
         "tooltipCount_other": "{{vehicles}} véhicules",
         "analysed": "Image du comptage du site",
-        "showOnMap": "Afficher cette image sur la carte"
+        "showOnMap": "Afficher cette image sur la carte",
+        "band": "Plage {{low}}–{{high}} : seuil ±0,10 et bord du terrain ±{{edge}} m (précision de position indiquée de l'image).",
+        "bandNoOutline": "Plage {{low}}–{{high}} au seuil ±0,10.",
+        "tooltipBand": "plage {{low}}–{{high}}",
+        "bandAssumed": "Plage {{low}}–{{high}} : seuil ±0,10 et bord du terrain ±{{edge}} m (aucune précision de position indiquée ; supposée).",
+        "bandLegend": "plage"
       }
     },
     "hailEal": "EAL grêle",

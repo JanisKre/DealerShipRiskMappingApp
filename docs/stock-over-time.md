@@ -93,6 +93,44 @@ scenes it misses vehicles, so a coarse image would set a minimum by how it
 was captured, not by the stock. Coarse images may join after validation
 (plan, "Validation").
 
+## Quality record per image
+
+Besides the comparability class, every counted image carries what limits
+its count, shown in the table's tooltip:
+
+- **Date precision** (`capturePrecision`): survey orthophotos in Esri's
+  archive often carry a nominal date, the first of a month (the flight
+  season) or of the year. Such dates read "Jul 2018" or "2018". Satellite
+  passes and the state flight indexes give the day.
+- **Stated positional accuracy** (`statedAccuracyM`, Esri's
+  `accuracyM`; 99999 means unknown): Maxar scenes state 5–8.5 m, state
+  orthophotos about 1 m.
+- **Same picture twice** (`markDuplicates`): Esri publishes one picture
+  under two dates now and then. An image with the same number of
+  detections and the same count at every threshold as a newer listed one
+  (at least five detections) is marked, shown only and kept out of the
+  figures, so the picture counts once.
+- Missing tiles, a coarser capture zoom, no roof mask, a stale count.
+
+## Uncertainty band
+
+Each count has a band (`sceneBandAt`), drawn as a bar through its dot and
+given in the count's tooltip:
+
+- **low**: the count at the threshold 0.10 higher, inside the outline
+  shrunk by the edge margin;
+- **high**: the count at the threshold 0.10 lower, inside the outline
+  grown by the edge margin.
+
+The edge margin (`edgeMarginM`) is the image's stated positional accuracy
+within 1–10 m, 3 m where none is stated. It replaces co-registering the
+images: a shift of the image by its accuracy moves vehicles within this
+margin into or out of the lot. Distances are measured to every ring of the
+outline (`distanceToOutlineM`). The band says how much of a count rests on
+borderline detections and vehicles at the lot edge; it is not a
+statistical confidence interval and does not enter the figures or the risk
+model.
+
 ## Figures
 
 - **Typical stock**: the median count of the comparable images at the

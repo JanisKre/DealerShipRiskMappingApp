@@ -1,4 +1,4 @@
-import { isoDate, num } from "@renderer/lib/format";
+import { captureDate, isoDate, num } from "@renderer/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,8 +16,11 @@ import type { AnalyzedDealership } from "@shared/types";
 import { DETECTION_ZOOM } from "@shared/constants";
 import type { ImageryCandidate } from "@shared/imagery-sources";
 import {
+  capturePrecision,
+  sceneBandAt,
   sceneComparability,
   sceneCountAt,
+  statedAccuracyM,
   sceneKey,
   seriesFigures,
   STOCK_SCAN_NEEDS_MODEL,
@@ -101,8 +104,47 @@ function caveats(scene: StockSeriesScene, t: TFunction): string[] {
           share: Math.round(scene.tileCoverage * 100),
         })
       : null,
+    capturePrecision(image) === "month" || capturePrecision(image) === "year"
+      ? t("dashboard.detailDialog.stockSeries.caveat.nominalDate", {
+          date: image.capturedAt,
+        })
+      : null,
+    statedAccuracyM(image) != null && statedAccuracyM(image)! > 2
+      ? t("dashboard.detailDialog.stockSeries.caveat.accuracy", {
+          accuracy: num(statedAccuracyM(image), 1),
+        })
+      : null,
+    scene.duplicateOf
+      ? t("dashboard.detailDialog.stockSeries.caveat.duplicate")
+      : null,
     scene.stale ? t("dashboard.detailDialog.stockSeries.stale") : null,
   ].filter((c): c is string => c != null);
+}
+
+/** The count's uncertainty band in words, for the count's tooltip. */
+function bandText(
+  scene: StockSeriesScene,
+  threshold: number | null,
+  t: TFunction,
+): string {
+  const band = sceneBandAt(scene, threshold);
+  if (!band) return "";
+  if (scene.edgeM != null && statedAccuracyM(scene.image) == null)
+    return t("dashboard.detailDialog.stockSeries.bandAssumed", {
+      low: num(band.low),
+      high: num(band.high),
+      edge: num(scene.edgeM, 1),
+    });
+  return scene.edgeM != null
+    ? t("dashboard.detailDialog.stockSeries.band", {
+        low: num(band.low),
+        high: num(band.high),
+        edge: num(scene.edgeM, 1),
+      })
+    : t("dashboard.detailDialog.stockSeries.bandNoOutline", {
+        low: num(band.low),
+        high: num(band.high),
+      });
 }
 
 /**
@@ -429,7 +471,10 @@ export function ImageryHistorySection({
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="whitespace-nowrap">
                       {scene.image.capturedAt
-                        ? isoDate(scene.image.capturedAt)
+                        ? captureDate(
+                            scene.image.capturedAt,
+                            capturePrecision(scene.image),
+                          )
                         : t("map.legend.imageryUnknown")}
                     </span>
                     {scene.key === analysedKey && (
@@ -494,13 +539,16 @@ export function ImageryHistorySection({
                       )}
                     />
                   ) : scene.status === "done" && count != null ? (
-                    <span
+                    <Hint
+                      text={bandText(scene, viewThreshold, t)}
                       className={
-                        scene.stale ? "text-muted-foreground" : undefined
+                        scene.stale || scene.duplicateOf
+                          ? "cursor-help text-muted-foreground"
+                          : "cursor-help"
                       }
                     >
                       {num(count)}
-                    </span>
+                    </Hint>
                   ) : scene.status === "failed" ? (
                     <Button
                       variant="ghost"

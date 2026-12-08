@@ -12,7 +12,7 @@ import {
   encodeVehicles,
   type StoredVehicles,
 } from "./box-codec";
-import { deriveOnLot } from "./derive";
+import { deriveEdgeBand, deriveOnLot, distanceToOutlineM } from "./derive";
 
 const LAT = 51.0;
 const LON = 7.0;
@@ -214,5 +214,46 @@ describe("deriveOnLot", () => {
     expect(total).toEqual(derived.counts);
     // The roof fixtures are never on the lot.
     expect(derived.kept.slice(0, 3)).toEqual([null, null, null]);
+  });
+});
+
+describe("edge band", () => {
+  // A 40 × 40 m lot; vehicles 1 m inside, 1 m outside, and deep inside.
+  const lot: BoundaryResult["polygon"] = {
+    type: "Polygon",
+    coordinates: [square(100, 100, 40)],
+  };
+  const vehicles: StoredVehicles = {
+    roofs: [],
+    vehicles: [
+      [101, 120],
+      [99, 120],
+      [120, 120],
+      [120, 141],
+    ].map(([e, n]) => ({
+      lon: at(e, n)[0],
+      lat: at(e, n)[1],
+      score: 0.5,
+      kept: [0b1],
+      roof: -1,
+    })),
+  };
+
+  it("measures the distance to the outline in metres", () => {
+    expect(distanceToOutlineM(...at(101, 120), lot)).toBeCloseTo(1, 1);
+    expect(distanceToOutlineM(...at(120, 120), lot)).toBeCloseTo(20, 1);
+  });
+
+  it("counts edge vehicles out when shrunk and in when grown", () => {
+    expect(deriveOnLot(vehicles, 1, lot).counts).toEqual([2]);
+    expect(deriveEdgeBand(vehicles, 1, lot, 2)).toEqual({
+      low: [1],
+      high: [4],
+    });
+    // A tighter margin than the offsets leaves the count as it is.
+    expect(deriveEdgeBand(vehicles, 1, lot, 0.5)).toEqual({
+      low: [2],
+      high: [2],
+    });
   });
 });

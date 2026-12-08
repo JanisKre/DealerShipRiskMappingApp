@@ -78,6 +78,21 @@ export type StockOutline = z.infer<typeof StockOutlineSchema>;
 export const StockSeriesSceneSchema = StockSceneSchema.extend({
   /** Count on the lot at each of `thresholds` (absent: not counted). */
   counts: z.array(z.number().int().nonnegative()).optional(),
+  /**
+   * Counts with the outline shrunk and grown by `edgeM` (the image's
+   * stated positional accuracy): vehicles that a shift of the image by its
+   * accuracy could move out of or into the lot. Per threshold, like
+   * `counts`; absent without an outline.
+   */
+  edgeLow: z.array(z.number().int().nonnegative()).optional(),
+  edgeHigh: z.array(z.number().int().nonnegative()).optional(),
+  /** The edge margin used, metres. */
+  edgeM: z.number().nonnegative().optional(),
+  /**
+   * Another listed image this one repeats (same vehicles at every
+   * threshold): Esri published one picture under two dates. Counted once.
+   */
+  duplicateOf: StockSceneKeySchema.optional(),
   outline: StockOutlineSchema.optional(),
   /** Counted with another detector, or on a capture too small for the lot. */
   stale: z.boolean().optional(),
@@ -245,9 +260,10 @@ export function sceneComparability(
   scene: Pick<
     StockScene,
     "image" | "status" | "tileCoverage" | "captureZoom" | "roofMask"
-  >,
+  > & { duplicateOf?: string },
 ): Comparability | null {
   if (scene.status !== "done") return null;
+  if (scene.duplicateOf) return "display";
   const { image } = scene;
   const resolution = image.resolutionM;
   if (
@@ -269,6 +285,99 @@ export function sceneComparability(
     return "coarse";
   }
   return "comparable";
+}
+
+// --- Date precision and positional accuracy ----------------------------------
+
+/** How exact a capture date is. */
+export type CapturePrecision = "day" | "month" | "year";
+
+/**
+ * How exact an image's capture date is. Survey orthophotos in Esri's
+ * archive often carry a nominal date: the first of a month (the flight
+ * season) or of the year. Satellite passes and the state flight indexes
+ * give the day. Null without a date.
+ */
+export function capturePrecision(
+  image: ImageryCandidate,
+): CapturePrecision | null {
+  const date = image.capturedAt;
+  if (!date) return null;
+  const survey =
+    image.kind !== "state-dop" && sceneFamily(image).startsWith("survey");
+  if (!survey) return "day";
+  if (date.slice(5, 10) === "01-01") return "year";
+  if (date.slice(8, 10) === "01") return "month";
+  return "day";
+}
+
+/** Edge margin without a stated accuracy, and its bounds (metres). */
+export const EDGE_MARGIN_DEFAULT_M = 3;
+export const EDGE_MARGIN_MIN_M = 1;
+export const EDGE_MARGIN_MAX_M = 10;
+/** Esri files an unknown accuracy as a large sentinel (99999). */
+const ACCURACY_UNKNOWN_ABOVE_M = 100;
+
+/** The image's stated positional accuracy in metres, or null. */
+export function statedAccuracyM(image: ImageryCandidate): number | null {
+  const accuracy = image.esri?.accuracyM;
+  return accuracy != null && accuracy > 0 && accuracy < ACCURACY_UNKNOWN_ABOVE_M
+    ? accuracy
+    : null;
+}
+
+/**
+ * How far a vehicle near the outline may lie on the wrong side of it: the
+ * image's stated positional accuracy, within 1–10 m (3 m without one).
+ * Replaces co-registering the images: a shift of the image by its accuracy
+ * moves vehicles within this margin in or out of the lot.
+ */
+export function edgeMarginM(image: ImageryCandidate): number {
+  const accuracy = statedAccuracyM(image) ?? EDGE_MARGIN_DEFAULT_M;
+  return Math.min(EDGE_MARGIN_MAX_M, Math.max(EDGE_MARGIN_MIN_M, accuracy));
+}
+
+// --- Uncertainty band ------------------------------------------------------------
+
+/** Threshold step either side of the shown one for the band. */
+export const BAND_THRESHOLD_DELTA = 0.1;
+
+/** Index of the swept threshold nearest `wanted`. */
+function nearestIndex(thresholds: readonly number[], wanted: number): number {
+  let index = 0;
+  for (let i = 1; i < thresholds.length; i++) {
+    if (Math.abs(thresholds[i] - wanted) < Math.abs(thresholds[index] - wanted))
+      index = i;
+  }
+  return index;
+}
+
+/**
+ * The range a scene's count could plausibly take: from the count at the
+ * threshold 0.10 higher inside the shrunk outline, to the count at the
+ * threshold 0.10 lower inside the grown outline. It says how much of the
+ * count rests on borderline detections and vehicles at the lot edge; it
+ * is not a statistical confidence interval.
+ */
+export function sceneBandAt(
+  scene: Pick<
+    StockSeriesScene,
+    "counts" | "thresholds" | "standard" | "edgeLow" | "edgeHigh"
+  >,
+  threshold: number | null,
+): { low: number; high: number } | null {
+  const { counts, thresholds } = scene;
+  if (!counts || !thresholds || counts.length !== thresholds.length)
+    return null;
+  const wanted = threshold ?? scene.standard;
+  if (wanted == null) return null;
+  const lows = scene.edgeLow?.length === counts.length ? scene.edgeLow : counts;
+  const highs =
+    scene.edgeHigh?.length === counts.length ? scene.edgeHigh : counts;
+  const low = lows[nearestIndex(thresholds, wanted + BAND_THRESHOLD_DELTA)];
+  const high = highs[nearestIndex(thresholds, wanted - BAND_THRESHOLD_DELTA)];
+  const count = counts[nearestIndex(thresholds, wanted)];
+  return { low: Math.min(low, count), high: Math.max(high, count) };
 }
 
 // --- Outlines over time --------------------------------------------------------

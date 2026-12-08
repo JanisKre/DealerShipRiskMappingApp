@@ -42,13 +42,97 @@ export function deriveOnLot(
   outline: BoundaryResult["polygon"] | null,
   order: FilterOrder = "mask-first",
 ): DerivedLot {
-  const { vehicles, roofs } = stored;
+  return countOnLot(
+    stored,
+    thresholdCount,
+    insideOutline(stored, outline),
+    order,
+  );
+}
+
+/** Per stored vehicle, whether it stands inside the outline (all without). */
+function insideOutline(
+  stored: StoredVehicles,
+  outline: BoundaryResult["polygon"] | null,
+): boolean[] {
   const feature = outline
     ? { type: "Feature" as const, properties: {}, geometry: outline }
     : null;
-  const inside = vehicles.map((v) =>
+  return stored.vehicles.map((v) =>
     feature ? booleanPointInPolygon(turfPoint([v.lon, v.lat]), feature) : true,
   );
+}
+
+const M_PER_DEG = 111_320;
+
+/** Distance in metres from a point to the outline's edges (all rings). */
+export function distanceToOutlineM(
+  lon: number,
+  lat: number,
+  outline: BoundaryResult["polygon"],
+): number {
+  const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180);
+  const polygons =
+    outline.type === "Polygon" ? [outline.coordinates] : outline.coordinates;
+  let best = Infinity;
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      for (let i = 1; i < ring.length; i++) {
+        const ax = (ring[i - 1][0] - lon) * kx;
+        const ay = (ring[i - 1][1] - lat) * M_PER_DEG;
+        const bx = (ring[i][0] - lon) * kx;
+        const by = (ring[i][1] - lat) * M_PER_DEG;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const length2 = dx * dx + dy * dy;
+        const t =
+          length2 > 0
+            ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2))
+            : 0;
+        best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * The counts with the outline shrunk and grown by `marginM`: vehicles
+ * within the margin of the edge count as outside (`low`) or inside
+ * (`high`). Mask first, like the series' own counts.
+ */
+export function deriveEdgeBand(
+  stored: StoredVehicles,
+  thresholdCount: number,
+  outline: BoundaryResult["polygon"],
+  marginM: number,
+): { low: number[]; high: number[] } {
+  const inside = insideOutline(stored, outline);
+  const near = stored.vehicles.map(
+    (v) => distanceToOutlineM(v.lon, v.lat, outline) <= marginM,
+  );
+  const low = countOnLot(
+    stored,
+    thresholdCount,
+    inside.map((value, i) => value && !near[i]),
+    "mask-first",
+  ).counts;
+  const high = countOnLot(
+    stored,
+    thresholdCount,
+    inside.map((value, i) => value || near[i]),
+    "mask-first",
+  ).counts;
+  return { low, high };
+}
+
+function countOnLot(
+  stored: StoredVehicles,
+  thresholdCount: number,
+  inside: readonly boolean[],
+  order: FilterOrder,
+): DerivedLot {
+  const { vehicles, roofs } = stored;
   const words = Math.ceil(thresholdCount / 32);
   const kept: (number[] | null)[] = vehicles.map(() => null);
   const counts: number[] = [];

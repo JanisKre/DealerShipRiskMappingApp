@@ -89,6 +89,12 @@ the project follows [Semantic Versioning](https://semver.org/).
   "Publish model to Hugging Face" mirrors a GitHub model release to the Hub
   through Trusted Publishing; the app still downloads from GitHub. The
   training tool tests now run in CI.
+- **Quality record and range per archived image.** The image history
+  shows nominal survey dates as month or year ("Jul 2018"), the stated
+  positional accuracy, and marks an image that repeats a newer one (the
+  same picture under two dates), which then counts once. Each count gets a
+  range from the threshold ±0.10 and the lot edge ± the image's stated
+  accuracy, drawn as a bar in the chart.
 - **Image series on the map.** With a site selected, the layer panel
   shows each archived version with its stored vehicle count, steps to the
   older or newer image with two arrows, and draws the vehicles stored for

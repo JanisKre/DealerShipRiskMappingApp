@@ -1263,7 +1263,10 @@
         },
         "caveat": {
           "undated": "Capture date unknown.",
-          "coarse": "Resolution {{resolution}} m: coarser than the images the model is trained on; vehicles are more likely missed."
+          "coarse": "Resolution {{resolution}} m: coarser than the images the model is trained on; vehicles are more likely missed.",
+          "nominalDate": "Nominal date ({{date}}): the survey gives only the flight season, not the day.",
+          "accuracy": "Stated positional accuracy {{accuracy}} m: vehicles at the lot edge may fall in or out.",
+          "duplicate": "Same picture as a newer listed image (same vehicles at every threshold): counted once."
         },
         "stale": "Counted with another detection model or a smaller image extent; count again.",
         "season": "Hail season (Apr–Sep)",
@@ -1272,7 +1275,12 @@
         "tooltipCount_one": "{{vehicles}} vehicle",
         "tooltipCount_other": "{{vehicles}} vehicles",
         "analysed": "Image of the site's count",
-        "showOnMap": "Show this image on the map"
+        "showOnMap": "Show this image on the map",
+        "band": "Range {{low}}–{{high}}: threshold ±0.10 and the lot edge ±{{edge}} m (stated positional accuracy of the image).",
+        "bandNoOutline": "Range {{low}}–{{high}} at threshold ±0.10.",
+        "tooltipBand": "range {{low}}–{{high}}",
+        "bandAssumed": "Range {{low}}–{{high}}: threshold ±0.10 and the lot edge ±{{edge}} m (no stated positional accuracy; assumed).",
+        "bandLegend": "range"
       }
     },
     "hailEal": "Hail EAL",
