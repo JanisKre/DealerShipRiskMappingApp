@@ -898,6 +898,18 @@ export function resetDetector(): void {
 }
 
 /** Whether a real ONNX model is currently available (for the installation wizard). */
+/**
+ * The detector counts are made with: the model's name and checksum. A
+ * count made with another model is not comparable (the image series
+ * offers to recount it). Null without a model.
+ */
+export function activeModelId(): string | null {
+  const model = resolveModel();
+  if (!model) return null;
+  const { name, sha256 } = model.manifest;
+  return sha256 ? `${name}@${sha256.slice(0, 12)}` : name;
+}
+
 export function isModelAvailable(): boolean {
   return resolveModel() !== null;
 }

@@ -270,22 +270,12 @@ export interface AppState {
     removedPoints: ManualVehiclePoint[],
   ) => Promise<void>;
   /**
-   * Counts vehicles on archived Esri images of the lot, stores the result
-   * on the detection and rescores, so the hail EAL detail carries the
-   * stock range. The point EAL keeps the current count.
+   * Takes the stock range the hail EAL reads from the site's image series
+   * (`stockRangeTimeline`: the newest sharp dated images, as before),
+   * stores it on the detection and rescores. Called when a scan of the
+   * series ends; the point EAL keeps the current count.
    */
-  countVehicleTimeline: (id: string) => Promise<void>;
-  /**
-   * Counts the stock over time for several locations, one after another
-   * (each is several detector runs). `onProgress` gets done/total after
-   * each; `shouldStop` is checked between locations. Returns how many were
-   * counted and how many failed.
-   */
-  countVehicleTimelines: (
-    ids: string[],
-    onProgress?: (done: number, total: number) => void,
-    shouldStop?: () => boolean,
-  ) => Promise<{ counted: number; failed: number }>;
+  refreshStockRange: (id: string) => Promise<void>;
   select: (id: string | null) => void;
   /**
    * Asks the map to fit these locations into view the next time it renders;

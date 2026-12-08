@@ -10,7 +10,7 @@ import { getCacheDb } from "./cache-database";
  * Tables are created by versioned, transactional migrations.
  */
 let db: Database.Database | null = null;
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 /** First schema without the API and tile cache (now `cache-database.ts`). */
 const SCHEMA_WITHOUT_CACHE = 5;
 
@@ -239,6 +239,43 @@ const MIGRATIONS: Record<number, Migration> = {
   `);
     splitSessionSites(database);
   },
+  // The image series of each site (stock-series.repo.ts): one row per
+  // archived image with the vehicles found on it, and the user's review of
+  // it. Rows go with their location (trigger) and their portfolio.
+  7: (database) =>
+    database.exec(`
+    CREATE TABLE IF NOT EXISTS stock_series (
+      session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+      site_id    TEXT NOT NULL,
+      data       TEXT NOT NULL,          -- JSON: anchor, discoveredAt
+      PRIMARY KEY (session_id, site_id)
+    );
+    CREATE TABLE IF NOT EXISTS stock_scenes (
+      session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+      site_id    TEXT NOT NULL,
+      scene_key  TEXT NOT NULL,
+      data       TEXT NOT NULL,          -- JSON: StockScene
+      vehicles   BLOB,                   -- box-codec.ts
+      PRIMARY KEY (session_id, site_id, scene_key)
+    );
+    CREATE TABLE IF NOT EXISTS stock_scene_reviews (
+      session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+      site_id    TEXT NOT NULL,
+      scene_key  TEXT NOT NULL,
+      data       TEXT NOT NULL,          -- JSON: StockSceneReview
+      PRIMARY KEY (session_id, site_id, scene_key)
+    );
+    CREATE TRIGGER IF NOT EXISTS stock_series_site_removed
+      AFTER DELETE ON session_sites
+    BEGIN
+      DELETE FROM stock_series
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+      DELETE FROM stock_scenes
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+      DELETE FROM stock_scene_reviews
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+    END;
+  `),
 };
 
 /**

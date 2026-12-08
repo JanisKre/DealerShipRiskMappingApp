@@ -1,24 +1,34 @@
 import { isoDate, num } from "@renderer/lib/format";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { errorReason, notify } from "@renderer/lib/notify";
-import { Car, ImageOff, Loader2, MapPin } from "lucide-react";
+import {
+  Car,
+  ImageOff,
+  Loader2,
+  MapPin,
+  RotateCcw,
+  Square,
+} from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { DETECTION_ZOOM } from "@shared/constants";
+import type { ImageryCandidate } from "@shared/imagery-sources";
 import {
-  DETECTION_MAX_RESOLUTION_M,
-  type ImageryCandidate,
-} from "@shared/imagery-sources";
-import type { VehicleTimelineCount } from "@shared/types";
-import {
-  timelineAtThreshold,
-  VEHICLE_TIMELINE_MAX_DATES,
-} from "@shared/vehicle-timeline";
+  sceneComparability,
+  sceneCountAt,
+  sceneKey,
+  seriesFigures,
+  STOCK_SCAN_NEEDS_MODEL,
+  STOCK_SCAN_NO_IMAGES,
+  type Comparability,
+  type StockSeriesScene,
+} from "@shared/stock-series";
 import { Badge } from "@renderer/components/ui/badge";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Button } from "@renderer/components/ui/button";
+import { Progress } from "@renderer/components/ui/progress";
 import { Skeleton } from "@renderer/components/ui/skeleton";
 import {
   Tooltip,
@@ -35,81 +45,64 @@ import {
 } from "@renderer/components/ui/table";
 import { formatMeters } from "@renderer/lib/imageryFormat";
 import { useImageryTimeline } from "@renderer/lib/useImageryTimeline";
+import {
+  cancelStockScan,
+  isScanning,
+  startStockScan,
+  useStockSeries,
+} from "@renderer/lib/useStockSeries";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
-import { StockTrendChart } from "./StockTrendChart";
-
-/** Same image as the one the vehicle count was made on (Esri-based counts only). */
-function isCountBasis(
-  c: ImageryCandidate,
-  basis: ImageryCandidate | undefined,
-): boolean {
-  if (!basis || (basis.kind !== "esri" && basis.kind !== "esri-wayback")) {
-    return false;
-  }
-  return (
-    c.capturedAt != null &&
-    c.capturedAt === basis.capturedAt &&
-    c.resolutionM === basis.resolutionM
-  );
-}
+import { Figure } from "./Figure";
+import { StockSeriesChart } from "./StockSeriesChart";
+import { ThresholdSlider } from "./StockControls";
 
 /**
- * Whether the run over the image versions can count on an image: dated and
- * sharp enough for the detector. The same rule as the main process
- * (vehicle-timeline.service.ts), so the button is only offered where the
- * run has something to count.
+ * Why a scan was refused, in the UI language. The main process starts a
+ * refusal with a code (stock-series.ts); anything else is told as one
+ * sentence, the detail goes to the log.
  */
-function countableVersion(c: ImageryCandidate): boolean {
-  return (
-    c.capturedAt != null &&
-    c.resolutionM != null &&
-    c.resolutionM <= DETECTION_MAX_RESOLUTION_M
-  );
-}
-
-/**
- * Why a run over the image versions counted nothing, in the UI language.
- * The main process starts a refusal with a code
- * (vehicle-timeline.service.ts); anything else (archive unreachable, a
- * failed inference) is told as one sentence, the detail goes to the log.
- */
-function countFailureText(t: TFunction, error: unknown): string {
+function scanFailureText(t: TFunction, error: unknown): string {
   const reason = errorReason(error);
-  if (reason.startsWith("VEHICLE_TIMELINE_NO_SHARP_IMAGE"))
-    return t("dashboard.detailDialog.imageryHistory.noneQualifies", {
-      limit: num(DETECTION_MAX_RESOLUTION_M, 2),
-    });
-  if (reason.startsWith("VEHICLE_TIMELINE_NEEDS_MODEL"))
-    return t("dashboard.detailDialog.imageryHistory.countNeedsModel");
-  return t("dashboard.detailDialog.imageryHistory.countFailedOther");
+  if (reason.includes(STOCK_SCAN_NEEDS_MODEL))
+    return t("dashboard.detailDialog.stockSeries.needsModel");
+  if (reason.includes(STOCK_SCAN_NO_IMAGES))
+    return t("dashboard.detailDialog.stockSeries.noImages");
+  return t("dashboard.detailDialog.stockSeries.scanFailedOther");
 }
 
 /**
- * Why a count is not comparable with the others: no roof mask, a coarser
- * capture than the image is listed at, or part of the image blank.
+ * Why a counted image is not comparable with the others: no roof mask, a
+ * coarser capture than the image's own, part of the image blank, coarse
+ * resolution, no date.
  */
-function countCaveats(
-  count: VehicleTimelineCount,
-  /** The zoom the image is listed at (counted there when all went well). */
-  imageZoom: number,
-  t: TFunction,
-): string[] {
+function caveats(scene: StockSeriesScene, t: TFunction): string[] {
+  const { image } = scene;
   return [
-    count.roofMask === false
+    !image.capturedAt
+      ? t("dashboard.detailDialog.stockSeries.caveat.undated")
+      : null,
+    image.resolutionM != null && image.resolutionM > 0.25
+      ? t("dashboard.detailDialog.stockSeries.caveat.coarse", {
+          resolution: num(image.resolutionM, 2),
+        })
+      : null,
+    scene.roofMask === null
       ? t("dashboard.detailDialog.imageryHistory.caveat.noRoofMask")
       : null,
-    count.zoom != null && count.zoom < Math.min(DETECTION_ZOOM, imageZoom)
+    scene.captureZoom != null &&
+    scene.captureZoom < Math.min(DETECTION_ZOOM, image.zoom)
       ? t("dashboard.detailDialog.imageryHistory.caveat.coarserZoom", {
-          zoom: count.zoom,
+          zoom: scene.captureZoom,
         })
       : null,
-    count.tileCoverage != null && count.tileCoverage < 1
+    scene.tileCoverage != null && scene.tileCoverage < 1
       ? t("dashboard.detailDialog.imageryHistory.caveat.incomplete", {
-          share: Math.round(count.tileCoverage * 100),
+          share: Math.round(scene.tileCoverage * 100),
         })
       : null,
-  ].filter((caveat): caveat is string => caveat != null);
+    scene.stale ? t("dashboard.detailDialog.stockSeries.stale") : null,
+  ].filter((c): c is string => c != null);
 }
 
 /**
@@ -140,45 +133,26 @@ function Hint({
   );
 }
 
-/**
- * One image's vehicle count in the history table: the number, with a mark
- * when the count is not comparable (no roof mask, part of the image blank),
- * or "–" with the reason the image was not counted.
- */
-function VehicleCountCell({
-  count,
-  imageZoom,
-  notCounted,
-}: Readonly<{
-  count: VehicleTimelineCount | undefined;
-  /** The zoom the image is listed at (counted there when all went well). */
-  imageZoom: number;
-  notCounted: string;
-}>): React.JSX.Element {
-  const { t } = useTranslation();
-  if (!count) {
-    return (
-      <Hint text={notCounted} className="cursor-help text-muted-foreground">
-        –
-      </Hint>
-    );
-  }
-  const caveats = countCaveats(count, imageZoom, t).join(" ");
+const CLASS_BADGE: Record<Comparability, "secondary" | "outline"> = {
+  comparable: "secondary",
+  coarse: "outline",
+  display: "outline",
+};
+
+/** Source line of an image: collection and vendor. */
+function sourceOf(image: ImageryCandidate): string {
   return (
-    <Hint text={caveats} className={caveats ? "cursor-help" : undefined}>
-      {num(count.vehicleCount)}
-      {caveats && (
-        <span className="ml-0.5 text-warning-foreground" aria-hidden>
-          *
-        </span>
-      )}
-    </Hint>
+    [image.esri?.collection, image.esri?.source].filter(Boolean).join(" · ") ||
+    image.label
   );
 }
 
 /**
- * Dated versions of the Esri satellite image at a location (Esri World
- * Imagery Wayback), with a jump to the map showing that version.
+ * The site's image series: every archived image of the lot, counted once
+ * by the detector and kept with its vehicles. A scan runs in the
+ * background (progress here, on the map and in any view), can be stopped
+ * and resumed, and counts only what is missing. The chart and the figures
+ * use comparable images only; the risk model keeps its own count.
  */
 export function ImageryHistorySection({
   d,
@@ -192,273 +166,396 @@ export function ImageryHistorySection({
   const select = useAppStore((s) => s.select);
   const setBasemap = useMapStore((s) => s.setBasemap);
   const setPinnedWayback = useMapStore((s) => s.setPinnedWayback);
+  const viewThreshold = useMapStore((s) => s.stockViewThreshold);
+  const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
+  const { series, loading, progress } = useStockSeries(d);
+  const scenes = useMemo(() => series?.scenes ?? [], [series]);
+  const scanning = isScanning(progress);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Before the first scan, the quick lookup lists the images.
   const point = useMemo(
     () => ({ lat: d.lat, lon: d.lon, zoom: DETECTION_ZOOM }),
     [d.lat, d.lon],
   );
-  // The versions first; their capture dates can take a while (Esri). Every
-  // image of the site: the detection zoom and one below, where Esri's
-  // satellite scenes end (the map lists the same images).
-  const { timeline, loading } = useImageryTimeline(point, true, true, true);
-  const waiting = new Set(timeline?.pendingIds);
-  const basis = d.detection?.imagery?.chosen;
-  const countVehicleTimeline = useAppStore((s) => s.countVehicleTimeline);
-  const [counting, setCounting] = useState(false);
-  const storedTimeline = d.detection?.timeline;
-  // The threshold the counts are shown at; null is the analysis's own. A
-  // view on the stored counts per threshold: nothing is saved or rescored.
-  // Shared with the map's threshold preview and the dashboard.
-  const viewThreshold = useMapStore((s) => s.stockViewThreshold);
-  const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
-  const vehicleTimeline = useMemo(
-    () =>
-      storedTimeline && viewThreshold != null
-        ? timelineAtThreshold(storedTimeline, viewThreshold)
-        : storedTimeline,
-    [storedTimeline, viewThreshold],
+  const neverScanned = series != null && scenes.length === 0;
+  const { timeline, loading: timelineLoading } = useImageryTimeline(
+    point,
+    neverScanned,
+    true,
+    true,
   );
-  const countByCandidate = new Map(
-    (vehicleTimeline?.counts ?? []).map((c) => [c.candidateId, c]),
+
+  const figures = useMemo(
+    () => seriesFigures(scenes, viewThreshold),
+    [scenes, viewThreshold],
   );
-  const notComparable = useMemo(() => {
-    const zoomById = new Map(
-      (timeline?.candidates ?? []).map((c) => [c.id, c.zoom]),
-    );
-    return new Set(
-      (storedTimeline?.counts ?? [])
-        .filter(
-          (c) =>
-            countCaveats(c, zoomById.get(c.candidateId) ?? DETECTION_ZOOM, t)
-              .length > 0,
-        )
-        .map((c) => c.candidateId),
-    );
-  }, [storedTimeline, timeline, t]);
-  // Why an image has no count: the run counts the newest few images sharp
-  // enough for the detector.
-  const counted = vehicleTimeline != null;
-  const notCountedReason = (c: ImageryCandidate): string => {
-    if (!c.capturedAt)
-      return t("dashboard.detailDialog.imageryHistory.notCounted.undated");
-    if (c.resolutionM == null || c.resolutionM > DETECTION_MAX_RESOLUTION_M)
-      return t("dashboard.detailDialog.imageryHistory.notCounted.coarse", {
-        limit: num(DETECTION_MAX_RESOLUTION_M, 2),
-      });
-    return t("dashboard.detailDialog.imageryHistory.notCounted.older", {
-      max: VEHICLE_TIMELINE_MAX_DATES,
-    });
-  };
-  // The area heuristic used without a model cannot tell images apart.
+  const chosen = d.detection?.imagery?.chosen;
+  const analysedKey =
+    chosen && (chosen.kind === "esri" || chosen.kind === "esri-wayback")
+      ? sceneKey(chosen)
+      : null;
+  const thresholds = scenes.find((s) => s.thresholds)?.thresholds ?? [];
+  const standard = scenes.find((s) => s.standard != null)?.standard ?? null;
+  const stale = scenes.filter((s) => s.stale).length;
+  const due = scenes.filter((s) => s.status !== "done" || s.stale).length;
   const canCount =
     d.detection != null && d.detection.model !== "stub-area-heuristic";
-  // The run only counts dated images sharp enough for the detector; while
-  // dates are still arriving it is not known yet whether one qualifies.
-  const countable = (timeline?.candidates ?? []).filter(
-    (c) => !waiting.has(c.id) && countableVersion(c),
-  ).length;
-  const checkingVersions = countable === 0 && waiting.size > 0;
 
-  async function countOverTime(): Promise<void> {
-    setCounting(true);
+  useEffect(() => {
+    if (!selectedKey) return;
+    listRef.current
+      ?.querySelector(`[data-scene="${CSS.escape(selectedKey)}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selectedKey]);
+
+  async function scan(keys?: string[]): Promise<void> {
     try {
-      await countVehicleTimeline(d.id);
+      await startStockScan(d, keys);
     } catch (error) {
-      console.error(`Counting across image versions failed (${d.id}):`, error);
-      notify.error(t("dashboard.detailDialog.imageryHistory.countFailed"), {
-        description: countFailureText(t, error),
+      console.error(`Scanning the image series failed (${d.id}):`, error);
+      notify.error(t("dashboard.detailDialog.stockSeries.scanFailed"), {
+        description: scanFailureText(t, error),
       });
-    } finally {
-      setCounting(false);
     }
   }
 
-  function showOnMap(c: ImageryCandidate): void {
-    if (!c.wayback) return;
-    setPinnedWayback(c.wayback, d.id);
+  function showOnMap(image: ImageryCandidate): void {
+    if (!image.wayback) return;
+    setPinnedWayback(image.wayback, d.id);
     setBasemap("satellite");
     select(d.id);
     onClose();
     navigate("/");
   }
 
-  return (
-    <div className="space-y-2 text-sm">
-      {loading && !timeline ? (
-        <div className="space-y-1.5">
-          <Skeleton className="h-6 w-full" />
-          <Skeleton className="h-6 w-full" />
-          <Skeleton className="h-6 w-2/3" />
+  const header = (
+    <div className="flex flex-wrap items-center gap-2">
+      {scenes.length > 0 && (
+        <Badge variant="outline" className="font-normal tabular-nums">
+          {t("dashboard.detailDialog.stockSeries.summary", {
+            images: scenes.length,
+            counted: figures.counted,
+            comparable: figures.comparable,
+          })}
+          {stale > 0 &&
+            ` · ${t("dashboard.detailDialog.stockSeries.staleCount", { count: stale })}`}
+        </Badge>
+      )}
+      {scanning ? (
+        <div className="flex min-w-56 flex-1 items-center gap-2">
+          <Progress
+            value={
+              progress && progress.total > 0
+                ? (progress.done / progress.total) * 100
+                : null
+            }
+            className="h-1.5 flex-1"
+            aria-label={t("dashboard.detailDialog.stockSeries.scanning")}
+          />
+          <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            {progress?.state === "discovering"
+              ? t("dashboard.detailDialog.stockSeries.discovering")
+              : t("dashboard.detailDialog.stockSeries.progress", {
+                  done: progress?.done ?? 0,
+                  total: progress?.total ?? 0,
+                })}
+          </span>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void cancelStockScan(d.id)}
+          >
+            <Square />
+            {t("dashboard.detailDialog.stockSeries.cancel")}
+          </Button>
         </div>
-      ) : !timeline || timeline.candidates.length === 0 ? (
-        <EmptyState
-          compact
-          icon={ImageOff}
-          title={t("dashboard.detailDialog.imageryHistory.empty")}
-        />
       ) : (
-        <>
-          <Table className="text-xs">
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  {t("dashboard.detailDialog.imageryHistory.captured")}
-                </TableHead>
-                <TableHead>
-                  {t("dashboard.detailDialog.imageryHistory.resolution")}
-                </TableHead>
-                <TableHead>
-                  {t("dashboard.detailDialog.imageryHistory.source")}
-                </TableHead>
-                <TableHead>
-                  {t("dashboard.detailDialog.imageryHistory.version")}
-                </TableHead>
-                {vehicleTimeline && (
-                  <TableHead className="text-right">
-                    {t("dashboard.detailDialog.imageryHistory.vehicles")}
-                  </TableHead>
-                )}
-                <TableHead className="w-0" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {timeline.candidates.map((c) => (
-                <TableRow key={c.id}>
-                  {waiting.has(c.id) ? (
-                    // Date, resolution and source arrive together.
-                    <TableCell colSpan={3}>
-                      <Skeleton className="h-4 w-full max-w-64" />
-                    </TableCell>
-                  ) : (
-                    <>
-                      <TableCell className="whitespace-nowrap font-medium">
-                        {/* Date and badge side by side, never glued. */}
-                        <span className="inline-flex items-center gap-1.5">
-                          {c.capturedAt
-                            ? isoDate(c.capturedAt)
-                            : t("map.legend.imageryUnknown")}
-                          {isCountBasis(c, basis) && (
-                            <Badge variant="outline">
-                              {t(
-                                "dashboard.detailDialog.imageryHistory.countBasis",
-                              )}
-                            </Badge>
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {c.resolutionM != null
-                          ? formatMeters(c.resolutionM, i18n.language)
-                          : "–"}
-                      </TableCell>
-                      <TableCell className="max-w-40">
-                        {/* The full name where the column cuts it. */}
-                        <Hint
-                          text={[c.esri?.collection, c.esri?.source]
-                            .filter(Boolean)
-                            .join(" · ")}
-                          className="block truncate"
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!canCount || (scenes.length > 0 && due === 0)}
+          onClick={() => void scan()}
+        >
+          <Car />
+          {scenes.length === 0
+            ? t("dashboard.detailDialog.stockSeries.scanAll")
+            : due > 0
+              ? t("dashboard.detailDialog.stockSeries.scanDue", { count: due })
+              : t("dashboard.detailDialog.stockSeries.allCounted")}
+        </Button>
+      )}
+      {!canCount && (
+        <span className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.stockSeries.needsModel")}
+        </span>
+      )}
+    </div>
+  );
+
+  if (!series && loading) {
+    return (
+      <div className="space-y-1.5">
+        <Skeleton className="h-6 w-full" />
+        <Skeleton className="h-6 w-2/3" />
+      </div>
+    );
+  }
+
+  if (scenes.length === 0) {
+    // Not scanned yet: the archive's images, and the button to count them.
+    const candidates = timeline?.candidates ?? [];
+    return (
+      <div className="space-y-2 text-sm">
+        {header}
+        {timelineLoading && !timeline ? (
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-2/3" />
+          </div>
+        ) : candidates.length === 0 ? (
+          <EmptyState
+            compact
+            icon={ImageOff}
+            title={t("dashboard.detailDialog.imageryHistory.empty")}
+          />
+        ) : (
+          <p className="text-xs leading-snug text-muted-foreground">
+            {t("dashboard.detailDialog.stockSeries.notScanned", {
+              count: candidates.length,
+            })}
+          </p>
+        )}
+        <p className="text-xs leading-snug text-muted-foreground">
+          {t("dashboard.detailDialog.stockSeries.hint")}
+        </p>
+      </div>
+    );
+  }
+
+  const highest = figures.highest;
+  return (
+    <div ref={listRef} className="space-y-3 text-sm">
+      {header}
+
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Figure
+          label={t("dashboard.detailDialog.stockSeries.typical")}
+          value={figures.typical != null ? num(figures.typical, 1) : "–"}
+          hint={t("dashboard.detailDialog.stockSeries.typicalHint", {
+            count: figures.comparable,
+          })}
+        />
+        <Figure
+          label={t("dashboard.detailDialog.stockSeries.highest")}
+          value={highest ? num(highest.count) : "–"}
+          hint={
+            highest
+              ? t("dashboard.detailDialog.stockSeries.highestHint", {
+                  date: highest.capturedAt ? isoDate(highest.capturedAt) : "–",
+                  count: figures.comparable,
+                })
+              : t("dashboard.detailDialog.stockSeries.noComparable")
+          }
+          {...(highest ? { onClick: () => setSelectedKey(highest.key) } : {})}
+        />
+        <Figure
+          label={t("dashboard.detailDialog.stockSeries.lowest")}
+          value={figures.lowest ? num(figures.lowest.count) : "–"}
+          hint={
+            figures.lowest?.capturedAt
+              ? isoDate(figures.lowest.capturedAt)
+              : undefined
+          }
+        />
+      </dl>
+
+      {thresholds.length > 1 && standard != null && (
+        <ThresholdSlider
+          value={viewThreshold ?? standard}
+          standard={standard}
+          min={thresholds[0]}
+          max={thresholds[thresholds.length - 1]}
+          onChange={setViewThreshold}
+        />
+      )}
+
+      <StockSeriesChart
+        scenes={scenes}
+        threshold={viewThreshold}
+        figures={figures}
+        analysedKey={analysedKey}
+        selectedKey={selectedKey}
+        onSelect={setSelectedKey}
+      />
+
+      <Table className="text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead>
+              {t("dashboard.detailDialog.imageryHistory.captured")}
+            </TableHead>
+            <TableHead>
+              {t("dashboard.detailDialog.imageryHistory.resolution")}
+            </TableHead>
+            <TableHead>
+              {t("dashboard.detailDialog.imageryHistory.source")}
+            </TableHead>
+            <TableHead>
+              {t("dashboard.detailDialog.stockSeries.quality")}
+            </TableHead>
+            <TableHead className="text-right">
+              {t("dashboard.detailDialog.imageryHistory.vehicles")}
+            </TableHead>
+            <TableHead className="w-0" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {scenes.map((scene) => {
+            const comparability = sceneComparability(scene);
+            const count = sceneCountAt(scene, viewThreshold);
+            const notes = caveats(scene, t).join(" ");
+            const current = progress?.current === scene.key && scanning;
+            return (
+              <TableRow
+                key={scene.key}
+                data-scene={scene.key}
+                data-state={scene.key === selectedKey ? "selected" : undefined}
+                className="cursor-pointer"
+                onClick={() => setSelectedKey(scene.key)}
+              >
+                <TableCell className="font-medium">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="whitespace-nowrap">
+                      {scene.image.capturedAt
+                        ? isoDate(scene.image.capturedAt)
+                        : t("map.legend.imageryUnknown")}
+                    </span>
+                    {scene.key === analysedKey && (
+                      <Badge variant="outline" className="whitespace-nowrap">
+                        {t("dashboard.detailDialog.imageryHistory.countBasis")}
+                      </Badge>
+                    )}
+                    {scene.key === highest?.key && (
+                      <Badge variant="secondary" className="whitespace-nowrap">
+                        {t("dashboard.detailDialog.stockSeries.highestBadge")}
+                      </Badge>
+                    )}
+                    {scene.outline?.kind === "period" && (
+                      <Hint
+                        text={t(
+                          "dashboard.detailDialog.stockSeries.periodOutline",
+                          {
+                            until: isoDate(scene.outline.until!),
+                          },
+                        )}
+                      >
+                        <Badge
+                          variant="outline"
+                          className="whitespace-nowrap font-normal"
                         >
-                          {[c.esri?.collection, c.esri?.source]
-                            .filter(Boolean)
-                            .join(" · ") || "–"}
-                        </Hint>
-                      </TableCell>
-                    </>
-                  )}
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {c.wayback ? isoDate(c.wayback.publishedAt) : "–"}
-                  </TableCell>
-                  {vehicleTimeline && (
-                    <TableCell className="whitespace-nowrap text-right font-mono">
-                      <VehicleCountCell
-                        count={countByCandidate.get(c.id)}
-                        imageZoom={c.zoom}
-                        notCounted={counted ? notCountedReason(c) : ""}
-                      />
-                    </TableCell>
-                  )}
-                  <TableCell>
+                          {t("dashboard.detailDialog.stockSeries.periodBadge")}
+                        </Badge>
+                      </Hint>
+                    )}
+                  </span>
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {scene.image.resolutionM != null
+                    ? formatMeters(scene.image.resolutionM, i18n.language)
+                    : "–"}
+                </TableCell>
+                <TableCell className="max-w-32">
+                  <Hint text={sourceOf(scene.image)} className="block truncate">
+                    {sourceOf(scene.image)}
+                  </Hint>
+                </TableCell>
+                <TableCell>
+                  {comparability ? (
+                    <Hint text={notes}>
+                      <Badge
+                        variant={CLASS_BADGE[comparability]}
+                        className="whitespace-nowrap font-normal"
+                      >
+                        {t(
+                          `dashboard.detailDialog.stockSeries.class.${comparability}`,
+                        )}
+                      </Badge>
+                    </Hint>
+                  ) : null}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right font-mono">
+                  {current ? (
+                    <Loader2
+                      className="ml-auto size-3.5 animate-spin"
+                      aria-label={t(
+                        "dashboard.detailDialog.stockSeries.scanning",
+                      )}
+                    />
+                  ) : scene.status === "done" && count != null ? (
+                    <span
+                      className={
+                        scene.stale ? "text-muted-foreground" : undefined
+                      }
+                    >
+                      {num(count)}
+                    </span>
+                  ) : scene.status === "failed" ? (
                     <Button
                       variant="ghost"
                       size="xs"
-                      onClick={() => showOnMap(c)}
+                      disabled={scanning || !canCount}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void scan([scene.key]);
+                      }}
                     >
-                      <MapPin className="size-3.5" />
-                      {t("dashboard.detailDialog.imageryHistory.showOnMap")}
+                      <RotateCcw />
+                      {t("dashboard.detailDialog.stockSeries.retry")}
                     </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {storedTimeline && vehicleTimeline && (
-            <StockTrendChart
-              stored={storedTimeline}
-              view={vehicleTimeline}
-              notComparable={notComparable}
-              onThresholdChange={setViewThreshold}
-            />
-          )}
-          {vehicleTimeline && (
-            <p className="text-xs">
-              {t("dashboard.detailDialog.imageryHistory.countSummary", {
-                count: vehicleTimeline.counts.length,
-                median: num(vehicleTimeline.median, 1),
-                min: num(vehicleTimeline.min),
-                max: num(vehicleTimeline.max),
-              })}
-            </p>
-          )}
-          {countable > 0 || checkingVersions ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!canCount || counting || countable === 0}
-                onClick={() => void countOverTime()}
-              >
-                {counting ? <Loader2 className="animate-spin" /> : <Car />}
-                {counting
-                  ? t("dashboard.detailDialog.imageryHistory.counting")
-                  : t("dashboard.detailDialog.imageryHistory.countButton")}
-              </Button>
-              {/* A disabled button says what it waits for. */}
-              {!canCount ? (
-                <span className="text-xs text-muted-foreground">
-                  {t("dashboard.detailDialog.imageryHistory.countNeedsModel")}
-                </span>
-              ) : checkingVersions ? (
-                <span className="text-xs text-muted-foreground">
-                  {t("dashboard.detailDialog.imageryHistory.checkingVersions")}
-                </span>
-              ) : null}
-            </div>
-          ) : (
-            // Nothing the run could count: no button that can only fail.
-            <p className="text-xs text-muted-foreground">
-              {t("dashboard.detailDialog.imageryHistory.noneQualifies", {
-                limit: num(DETECTION_MAX_RESOLUTION_M, 2),
-              })}
-            </p>
-          )}
-          {vehicleTimeline && (
-            <p className="text-xs leading-snug text-muted-foreground">
-              {t("dashboard.detailDialog.imageryHistory.countsHint", {
-                max: VEHICLE_TIMELINE_MAX_DATES,
-                limit: num(DETECTION_MAX_RESOLUTION_M, 2),
-              })}
-            </p>
-          )}
-          <p className="text-xs leading-snug text-muted-foreground">
-            {t("dashboard.detailDialog.imageryHistory.hint", {
-              zoom: timeline.zoom,
-              coarser: timeline.zoom - 1,
-            })}
-            {timeline.truncated &&
-              ` ${t("dashboard.detailDialog.imageryHistory.truncated")}`}
-          </p>
-        </>
-      )}
+                  ) : (
+                    <Hint
+                      text={t("dashboard.detailDialog.stockSeries.queued")}
+                      className="cursor-help text-muted-foreground"
+                    >
+                      –
+                    </Hint>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {scene.image.wayback && (
+                    <Tooltip delayDuration={150}>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t(
+                            "dashboard.detailDialog.imageryHistory.showOnMap",
+                          )}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            showOnMap(scene.image);
+                          }}
+                        >
+                          <MapPin />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {t("dashboard.detailDialog.imageryHistory.showOnMap")}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+
+      <p className="text-xs leading-snug text-muted-foreground">
+        {t("dashboard.detailDialog.stockSeries.figuresHint")}
+      </p>
     </div>
   );
 }

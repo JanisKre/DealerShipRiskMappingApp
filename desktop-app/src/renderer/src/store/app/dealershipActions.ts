@@ -20,8 +20,7 @@ export function dealershipActions(
   | "setInsuredForDealerships"
   | "updateManualVehicleCount"
   | "saveManualVehicleDetection"
-  | "countVehicleTimeline"
-  | "countVehicleTimelines"
+  | "refreshStockRange"
   | "removeDealership"
   | "removeDealerships"
 > {
@@ -221,15 +220,16 @@ export function dealershipActions(
       await get().saveSession();
     },
 
-    countVehicleTimeline: async (id) => {
+    refreshStockRange: async (id) => {
       const current = get().dealerships.find((d) => d.id === id);
-      if (!current?.detection) return;
-      const timeline = await window.api.countVehiclesOverTime(
-        current.lat,
-        current.lon,
-        current.boundary,
-        get().parameters,
-      );
+      const sessionId = get().sessionId;
+      if (!current?.detection || !sessionId) return;
+      const timeline = await window.api.stockRangeFromSeries({
+        sessionId,
+        siteId: id,
+        boundary: current.boundary,
+      });
+      if (!timeline) return;
       const latest = get().dealerships.find((d) => d.id === id);
       if (!latest?.detection) return;
       const detection = attachVehicleTimeline(latest.detection, timeline);
@@ -251,27 +251,10 @@ export function dealershipActions(
       }
       const after = get().dealerships.find((d) => d.id === id);
       if (!after?.detection) return;
-      // A re-detection meanwhile replaced the counts this timeline belongs to.
+      // A re-detection meanwhile replaced the counts this range belongs to.
       if (after.detection !== latest.detection) return;
       get().upsertDealership({ ...after, detection, risk });
       await get().saveSession();
-    },
-
-    countVehicleTimelines: async (ids, onProgress, shouldStop) => {
-      let counted = 0;
-      let failed = 0;
-      for (let i = 0; i < ids.length; i++) {
-        if (shouldStop?.()) break;
-        try {
-          await get().countVehicleTimeline(ids[i]);
-          counted++;
-        } catch (err) {
-          console.error(`Stock count failed (${ids[i]}):`, err);
-          failed++;
-        }
-        onProgress?.(i + 1, ids.length);
-      }
-      return { counted, failed };
     },
 
     removeDealership: (id) => get().removeDealerships([id]),

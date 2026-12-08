@@ -40,9 +40,16 @@ export const IPC = {
 
   // Vehicle detection
   detectVehicles: "detect:vehicles",
-  // Counts on archived Esri images of the same lot (evidence only)
-  detectVehiclesTimeline: "detect:vehiclesTimeline",
   detectVehiclesSweep: "detect:vehiclesSweep",
+  // Image series of a site: every archived image counted once, vehicles
+  // kept (shared/stock-series.ts). A scan runs in main and pushes its
+  // progress over `stockSeries:progress` (main -> renderer).
+  stockSeriesScan: "stockSeries:scan",
+  stockSeriesCancel: "stockSeries:cancel",
+  stockSeriesGet: "stockSeries:get",
+  stockSeriesBoxes: "stockSeries:boxes",
+  stockSeriesStockRange: "stockSeries:stockRange",
+  stockSeriesProgress: "stockSeries:progress",
 
   // Weather / Risk
   fetchWeather: "weather:fetch",

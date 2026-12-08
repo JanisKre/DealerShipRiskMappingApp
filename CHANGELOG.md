@@ -60,6 +60,19 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Stock over time from every archived image.** A site's detail page now
+  scans all archived Esri images of the lot ("Scan all images"), not eight:
+  in the background, with progress, stop, and resume that counts only
+  what is missing. Every vehicle the detector found is kept per image, so
+  the threshold slider and the outline change the counts without another
+  detector run. Copies of one capture are counted once. The chart shows
+  one dot per image, the typical stock (median) and the highest count;
+  only comparable images (0.25 m or finer, all tiles, roofs masked) enter
+  these figures. Older images are counted inside the outline that applied
+  when they were taken, where one is stored. Scans start per site only;
+  the dashboard batch for 20 sites is gone. The risk model is unchanged:
+  the hail EAL's stock range is rebuilt from the series by its old rules.
+  See [docs/stock-over-time.md](./docs/stock-over-time.md).
 - **End-to-end tests run in the background.** `npm run test:e2e` keeps the
   app window hidden (no Dock icon, no focus change), so a run no longer
   jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.

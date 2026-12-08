@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Car, Loader2 } from "lucide-react";
+import { Car } from "lucide-react";
 import type { AnalyzedDealership, VehicleTimeline } from "@shared/types";
 import {
   hasThresholdSweep,
@@ -19,7 +19,6 @@ import {
   type PortfolioStockBucket,
   type StockStatistic,
 } from "@shared/vehicle-timeline";
-import { Button } from "@renderer/components/ui/button";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import {
   Card,
@@ -39,7 +38,6 @@ import { num, pct } from "@renderer/lib/format";
 import { useMapStore } from "@renderer/store/mapStore";
 import { Choice, formatThreshold, ThresholdSlider } from "./StockControls";
 import { TileInfo } from "./TileInfo";
-import { useStockCount } from "./useStockCount";
 
 const RASTERS = ["1", "2"] as const;
 type Raster = (typeof RASTERS)[number];
@@ -73,7 +71,6 @@ export function PortfolioStockTrendPanel({
   const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
   const [raster, setRaster] = useState<Raster>("1");
   const [statistic, setStatistic] = useState<StockStatistic>("median");
-  const stockCount = useStockCount();
 
   const timelines = useMemo(
     () =>
@@ -294,28 +291,9 @@ export function PortfolioStockTrendPanel({
             </p>
           </>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={stockCount.running || stockCount.available === false}
-            onClick={stockCount.start}
-          >
-            {stockCount.running ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Car />
-            )}
-            {timelines.length === 0
-              ? t("dashboard.stockTrend.countFirst")
-              : t("dashboard.stockTrend.countMore")}
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            {stockCount.available === false
-              ? t("dashboard.stockCount.needsModel")
-              : t("dashboard.stockCount.hint")}
-          </span>
-        </div>
+        <p className="text-xs leading-snug text-muted-foreground">
+          {t("dashboard.stockTrend.scanPerSite")}
+        </p>
       </CardContent>
     </Card>
   );

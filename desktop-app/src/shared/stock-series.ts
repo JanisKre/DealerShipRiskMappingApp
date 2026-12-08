@@ -1,0 +1,377 @@
+import { z } from "zod";
+import { DETECTION_ZOOM } from "./constants";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  ImageryCandidateSchema,
+  type ImageryCandidate,
+} from "./imagery-sources";
+import {
+  BoundaryGeometrySchema,
+  BoundaryPeriodSchema,
+  BOUNDARY_PERIODS_MAX,
+  type BoundaryPeriod,
+  type BoundaryResult,
+  VehicleSweepBoxSchema,
+} from "./types";
+
+/**
+ * The image series of a site: every archived image of the lot, each counted
+ * once by the detector, with all vehicles it found kept per image. Counts
+ * at a threshold, inside an outline and with roofs masked are derived from
+ * the stored vehicles, so a threshold or outline change needs no detector
+ * run. The series is a view for the underwriter; the risk model reads only
+ * the site's own count and the stock range it always read
+ * (`detection.timeline`). Methodology: docs/stock-over-time.md.
+ */
+
+/** How a scene's scan ended. `queued`: found, not counted yet. */
+export const STOCK_SCENE_STATUSES = ["queued", "done", "failed"] as const;
+export type StockSceneStatus = (typeof STOCK_SCENE_STATUSES)[number];
+
+/** Longest scene key: capture date, provider family and resolution. */
+export const STOCK_SCENE_KEY_MAX = 200;
+export const StockSceneKeySchema = z.string().min(1).max(STOCK_SCENE_KEY_MAX);
+
+/** One captured image of the site, as stored (without its vehicles). */
+export const StockSceneSchema = z.object({
+  /** Scene identity (`sceneKey`): one row per capture, not per version. */
+  key: StockSceneKeySchema,
+  /** The image as the tile sources capture it. */
+  image: ImageryCandidateSchema,
+  status: z.enum(STOCK_SCENE_STATUSES),
+  /** Why the last scan of this image failed, for the logs and a retry. */
+  error: z.string().max(500).optional(),
+  /** When the image was counted. */
+  scannedAt: z.string().optional(),
+  /** Detector that counted it (`activeModelId`); another one makes it stale. */
+  model: z.string().max(200).optional(),
+  /** Half side of the capture around the site point, metres. */
+  radiusM: z.number().positive().optional(),
+  /** Zoom the capture was made at (below the image's own: tiles failed). */
+  captureZoom: z.number().int().optional(),
+  /** Share of tiles that loaded. */
+  tileCoverage: z.number().min(0).max(1).optional(),
+  /**
+   * Building footprints the roof mask used (sources line); null: none were
+   * at hand, so the count is not masked.
+   */
+  roofMask: z.string().max(200).nullable().optional(),
+  /** Vehicles the detector found anywhere in the capture, lowest threshold. */
+  candidates: z.number().int().nonnegative().optional(),
+  /** Base thresholds the image was counted at, ascending. */
+  thresholds: z.array(z.number().min(0).max(1)).max(256).optional(),
+  /** The analysis's own threshold at scan time; one of `thresholds`. */
+  standard: z.number().min(0).max(1).optional(),
+});
+export type StockScene = z.infer<typeof StockSceneSchema>;
+
+/** Which outline a scene is counted inside. */
+export const StockOutlineSchema = z.object({
+  /** `period`: an outline the user drew for older images; `current`: today's. */
+  kind: z.enum(["current", "period", "none"]),
+  /** For `period`: the outline applies to images taken before this date. */
+  until: z.string().optional(),
+});
+export type StockOutline = z.infer<typeof StockOutlineSchema>;
+
+/** A scene with its counts, as the renderer reads the series. */
+export const StockSeriesSceneSchema = StockSceneSchema.extend({
+  /** Count on the lot at each of `thresholds` (absent: not counted). */
+  counts: z.array(z.number().int().nonnegative()).optional(),
+  outline: StockOutlineSchema.optional(),
+  /** Counted with another detector, or on a capture too small for the lot. */
+  stale: z.boolean().optional(),
+});
+export type StockSeriesScene = z.infer<typeof StockSeriesSceneSchema>;
+
+/** States of a running or finished scan of one site. */
+export const STOCK_SCAN_STATES = [
+  "discovering",
+  "scanning",
+  "done",
+  "cancelled",
+  "failed",
+] as const;
+export type StockScanState = (typeof STOCK_SCAN_STATES)[number];
+
+const IdSchema = z.string().min(1).max(200);
+
+/** Progress of a scan, pushed to the renderer on every step. */
+export const StockScanProgressSchema = z.object({
+  sessionId: IdSchema,
+  siteId: IdSchema,
+  state: z.enum(STOCK_SCAN_STATES),
+  /** Images counted in this run, and how many it set out to count. */
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  /** The image being counted now. */
+  current: StockSceneKeySchema.optional(),
+  /** Why the run stopped (state `failed`): a code, then English detail. */
+  error: z.string().max(500).optional(),
+});
+export type StockScanProgress = z.infer<typeof StockScanProgressSchema>;
+
+/** The site's series with its scan state. */
+export const StockSeriesSchema = z.object({
+  /** Newest capture first. */
+  scenes: z.array(StockSeriesSceneSchema),
+  /** When the images were last looked up. */
+  discoveredAt: z.string().nullable(),
+  /** The scan of this site, while it runs or as it ended in this app run. */
+  job: StockScanProgressSchema.nullable(),
+});
+export type StockSeries = z.infer<typeof StockSeriesSchema>;
+
+/** The vehicles of one scene on the lot, per threshold, for the map. */
+export const StockSceneBoxesSchema = z.object({
+  key: StockSceneKeySchema,
+  thresholds: z.array(z.number().min(0).max(1)).min(1).max(256),
+  threshold: z.number().min(0).max(1),
+  boxes: z.array(VehicleSweepBoxSchema),
+  counts: z.array(z.number().int().nonnegative()),
+  image: ImageryCandidateSchema,
+});
+export type StockSceneBoxes = z.infer<typeof StockSceneBoxesSchema>;
+
+/**
+ * Codes that start the error of a refused scan, so the renderer can say in
+ * the UI language why nothing was counted ("CODE: English detail").
+ */
+export const STOCK_SCAN_NEEDS_MODEL = "STOCK_SCAN_NEEDS_MODEL";
+export const STOCK_SCAN_NO_IMAGES = "STOCK_SCAN_NO_IMAGES";
+export const STOCK_SCAN_BUSY = "STOCK_SCAN_BUSY";
+
+/** A scene's count at `threshold` (the nearest swept one), or null. */
+export function sceneCountAt(
+  scene: Pick<StockSeriesScene, "counts" | "thresholds" | "standard">,
+  threshold: number | null,
+): number | null {
+  const { counts, thresholds } = scene;
+  if (!counts || !thresholds || counts.length !== thresholds.length)
+    return null;
+  const wanted = threshold ?? scene.standard;
+  if (wanted == null) return null;
+  let index = 0;
+  for (let i = 1; i < thresholds.length; i++) {
+    if (
+      Math.abs(thresholds[i] - wanted) < Math.abs(thresholds[index] - wanted)
+    ) {
+      index = i;
+    }
+  }
+  return counts[index] ?? null;
+}
+
+// --- Scene identity ----------------------------------------------------------
+
+/**
+ * Who flew or shot an image, coarsely: one satellite operator under its
+ * changing names, a state survey, or the named source. Esri files one
+ * satellite pass under several collection names ("Vivid", "Metro") and
+ * zooms; the same pass must count once.
+ */
+export function sceneFamily(image: ImageryCandidate): string {
+  if (image.kind === "state-dop") return `survey:${image.state ?? "de"}`;
+  const source = (image.esri?.source ?? "").toLowerCase();
+  if (/vantor|maxar|digitalglobe|worldview|geoeye/.test(source)) return "maxar";
+  if (/airbus|pleiades|pléiades|spot/.test(source)) return "airbus";
+  if (
+    /geobasis|landesamt|land |vermessung|lgln|lvermgeo|ldbv|bkg|geoportal|dop/.test(
+      source,
+    )
+  )
+    return "survey";
+  const first = source
+    .replace(/[^a-z0-9 ]/g, " ")
+    .trim()
+    .split(/\s+/)[0];
+  return first || "unknown";
+}
+
+/**
+ * The identity of a captured image: its capture date and family. Two
+ * versions or zooms that show the same capture share it; an undated image
+ * is only itself (its version and zoom).
+ */
+export function sceneKey(image: ImageryCandidate): string {
+  if (image.capturedAt) return `${image.capturedAt}|${sceneFamily(image)}`;
+  if (image.wayback) return `release:${image.wayback.release}:z${image.zoom}`;
+  return `id:${image.id}`;
+}
+
+/** Whether `a` is the better copy of one capture: finer, then larger zoom. */
+function betterCopy(a: ImageryCandidate, b: ImageryCandidate): boolean {
+  const ra = a.resolutionM ?? Infinity;
+  const rb = b.resolutionM ?? Infinity;
+  if (ra !== rb) return ra < rb;
+  return a.zoom > b.zoom;
+}
+
+/** One image per capture (`sceneKey`), the sharpest copy, in input order. */
+export function distinctScenes(
+  candidates: readonly ImageryCandidate[],
+): ImageryCandidate[] {
+  const byKey = new Map<string, ImageryCandidate>();
+  for (const c of candidates) {
+    const key = sceneKey(c);
+    const held = byKey.get(key);
+    if (!held || betterCopy(c, held)) byKey.set(key, c);
+  }
+  const kept = new Set(byKey.values());
+  return candidates.filter((c) => kept.has(c));
+}
+
+// --- Comparability -----------------------------------------------------------
+
+/**
+ * Coarsest images that still count as "coarse" (comparable after
+ * validation); beyond this an image is shown only. The detector is trained
+ * on 0.10–0.20 m orthophotos; satellite scenes of 0.3–0.5 m lose vehicles.
+ */
+export const COARSE_MAX_RESOLUTION_M = 0.31;
+
+/**
+ * How far an image's count can be compared with the others:
+ * - `comparable`: sharp enough for the detector (≤ 0.25 m), every tile
+ *   loaded at the image's zoom, roofs masked: enters the figures;
+ * - `coarse`: up to 0.31 m, or counted without roof mask or a zoom below
+ *   the image's own: drawn, kept out of the figures;
+ * - `display`: coarser, undated or with tiles missing: shown only.
+ */
+export type Comparability = "comparable" | "coarse" | "display";
+
+export function sceneComparability(
+  scene: Pick<
+    StockScene,
+    "image" | "status" | "tileCoverage" | "captureZoom" | "roofMask"
+  >,
+): Comparability | null {
+  if (scene.status !== "done") return null;
+  const { image } = scene;
+  const resolution = image.resolutionM;
+  if (
+    !image.capturedAt ||
+    resolution == null ||
+    resolution > COARSE_MAX_RESOLUTION_M ||
+    (scene.tileCoverage != null && scene.tileCoverage < 1)
+  ) {
+    return "display";
+  }
+  const coarserZoom =
+    scene.captureZoom != null &&
+    scene.captureZoom < Math.min(DETECTION_ZOOM, image.zoom);
+  if (
+    resolution > DETECTION_MAX_RESOLUTION_M ||
+    scene.roofMask == null ||
+    coarserZoom
+  ) {
+    return "coarse";
+  }
+  return "comparable";
+}
+
+// --- Outlines over time --------------------------------------------------------
+
+/** The outlines a series is counted with: today's and earlier periods. */
+export const StockOutlinesSchema = z.object({
+  current: BoundaryGeometrySchema.nullable(),
+  periods: z.array(BoundaryPeriodSchema).max(BOUNDARY_PERIODS_MAX),
+});
+export type StockOutlines = z.infer<typeof StockOutlinesSchema>;
+
+/**
+ * The outline an image is counted inside: the earliest period whose end
+ * lies after the capture date, else today's. An undated image uses today's.
+ */
+export function outlineFor(
+  capturedAt: string | null,
+  current: BoundaryResult["polygon"] | null,
+  periods: readonly BoundaryPeriod[],
+): { polygon: BoundaryResult["polygon"] | null; outline: StockOutline } {
+  if (capturedAt) {
+    const day = capturedAt.slice(0, 10);
+    const period = [...periods]
+      .sort((a, b) => a.until.localeCompare(b.until))
+      .find((p) => day < p.until);
+    if (period) {
+      return {
+        polygon: period.polygon,
+        outline: { kind: "period", until: period.until },
+      };
+    }
+  }
+  return {
+    polygon: current,
+    outline: { kind: current ? "current" : "none" },
+  };
+}
+
+// --- Figures -------------------------------------------------------------------
+
+/** One counted image in the figures. */
+export interface SeriesPoint {
+  key: string;
+  capturedAt: string | null;
+  count: number;
+}
+
+export interface SeriesFigures {
+  /** Images found, counted (done), comparable, failed, waiting. */
+  images: number;
+  counted: number;
+  comparable: number;
+  failed: number;
+  queued: number;
+  /** Median count of the comparable images: the typical stock. */
+  typical: number | null;
+  /** Highest and lowest count among the comparable images. */
+  highest: SeriesPoint | null;
+  lowest: SeriesPoint | null;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * The series' figures at `threshold` (null: each image's own standard).
+ * Only comparable images enter typical, highest and lowest: a coarse or
+ * partial image would set them by how it was captured, not by the stock.
+ */
+export function seriesFigures(
+  scenes: readonly StockSeriesScene[],
+  threshold: number | null,
+): SeriesFigures {
+  const points: SeriesPoint[] = [];
+  let counted = 0;
+  for (const scene of scenes) {
+    if (scene.status !== "done") continue;
+    counted++;
+    if (scene.stale || sceneComparability(scene) !== "comparable") continue;
+    const count = sceneCountAt(scene, threshold);
+    if (count == null) continue;
+    points.push({ key: scene.key, capturedAt: scene.image.capturedAt, count });
+  }
+  const pick = (
+    better: (a: number, b: number) => boolean,
+  ): SeriesPoint | null =>
+    points.reduce<SeriesPoint | null>(
+      (best, p) => (best == null || better(p.count, best.count) ? p : best),
+      null,
+    );
+  return {
+    images: scenes.length,
+    counted,
+    comparable: points.length,
+    failed: scenes.filter((s) => s.status === "failed").length,
+    queued: scenes.filter((s) => s.status === "queued").length,
+    typical: points.length > 0 ? median(points.map((p) => p.count)) : null,
+    highest: pick((a, b) => a > b),
+    lowest: pick((a, b) => a < b),
+  };
+}

@@ -40,6 +40,7 @@ import {
   roofOverlay,
   roofRings,
   ROOF_INSET_M,
+  type RoofFootprint,
 } from "./roof-mask";
 import { roofExtensions } from "./roof-extension";
 
@@ -358,14 +359,16 @@ export async function maskRoofDetections(
 }
 
 /**
- * The roof mask with footprints already at hand. A detection carries
- * `roofMask` whenever there were footprints, so a count without a mask
- * (footprint services down) can be told from one where nothing was removed.
+ * The roofs the mask removes detections from, in the order it tests them,
+ * and the line naming their sources (null: no footprints at hand).
  */
-export function applyRoofMask(
-  detection: DetectionResult,
-  { evidence, official }: RoofFootprintSources,
-): DetectionResult {
+export function roofMaskFootprints({
+  evidence,
+  official,
+}: RoofFootprintSources): {
+  roofs: RoofFootprint[];
+  sources: string | null;
+} {
   const osm = roofRings(evidence);
   const cadastre = officialRoofRings(official.buildings, evidence);
   const fromTiles = official.buildings.some((b) => b.origin === "bkg");
@@ -377,15 +380,32 @@ export function applyRoofMask(
       ? [`ALKIS buildings ${official.state}`]
       : []),
   ];
-  const sourceLabel = sources.join(" + ") || "OSM buildings";
+  return {
+    roofs: [...osm, ...cadastre],
+    sources: sources.length > 0 ? sources.join(" + ") : null,
+  };
+}
+
+/**
+ * The roof mask with footprints already at hand. A detection carries
+ * `roofMask` whenever there were footprints, so a count without a mask
+ * (footprint services down) can be told from one where nothing was removed.
+ */
+export function applyRoofMask(
+  detection: DetectionResult,
+  footprints: RoofFootprintSources,
+): DetectionResult {
+  const { official } = footprints;
+  const { roofs, sources } = roofMaskFootprints(footprints);
+  const sourceLabel = sources ?? "OSM buildings";
   const excluded = excludeRoofDetections(
     detection,
-    [...osm, ...cadastre],
+    roofs,
     ROOF_INSET_M,
     sourceLabel,
   );
   const masked: DetectionResult =
-    sources.length > 0
+    sources != null
       ? {
           ...excluded,
           roofMask: {

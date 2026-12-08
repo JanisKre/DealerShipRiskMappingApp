@@ -1222,7 +1222,58 @@
       "previewCompared": "Proposition comparée",
       "previewVehicles_one": "{{formatted}} véhicule compté",
       "previewVehicles_other": "{{formatted}} véhicules comptés",
-      "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survole une proposition pour la comparer sur l’image aérienne ci-dessus."
+      "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survole une proposition pour la comparer sur l’image aérienne ci-dessus.",
+      "stockSeries": {
+        "summary": "{{images}} images · {{counted}} comptées · {{comparable}} comparables",
+        "staleCount_one": "{{count}} obsolète",
+        "staleCount_other": "{{count}} obsolètes",
+        "scanning": "Comptage des images",
+        "discovering": "Recherche des images archivées…",
+        "progress": "Image {{done}} sur {{total}}",
+        "cancel": "Arrêter",
+        "scanAll": "Analyser toutes les images",
+        "scanDue_one": "Compter {{count}} image",
+        "scanDue_other": "Compter {{count}} images",
+        "allCounted": "Toutes les images comptées",
+        "needsModel": "Nécessite la détection de véhicules (modèle de détection).",
+        "noImages": "L’archive d’images ne contient aucune image de ce site.",
+        "scanFailed": "L’analyse de la série d’images a échoué",
+        "scanFailedOther": "Les images archivées n’ont pas pu être chargées. Réessayer plus tard.",
+        "notScanned_one": "{{count}} image archivée trouvée, pas encore comptée.",
+        "notScanned_other": "{{count}} images archivées trouvées, pas encore comptées.",
+        "hint": "« Analyser toutes les images » compte une fois chaque image archivée du terrain (quelques secondes par image, plus si les tuiles ne sont pas en cache). L’analyse continue en arrière-plan, peut être arrêtée et ne compte la fois suivante que ce qui manque.",
+        "typical": "Stock typique",
+        "typicalHint_one": "Médiane de {{count}} image comparable",
+        "typicalHint_other": "Médiane de {{count}} images comparables",
+        "highest": "Comptage le plus élevé",
+        "highestHint_one": "le {{date}}, sur {{count}} image comparable",
+        "highestHint_other": "le {{date}}, le plus élevé de {{count}} images comparables",
+        "noComparable": "Aucune image comparable comptée",
+        "lowest": "Comptage le plus bas",
+        "quality": "Comparable",
+        "highestBadge": "Maximum",
+        "periodOutline": "Compté dans le contour valable pour les images antérieures au {{until}}.",
+        "periodBadge": "contour antérieur",
+        "retry": "Réessayer",
+        "queued": "Pas encore comptée.",
+        "figuresHint": "Les chiffres et la ligne n’utilisent que les images comparables (≤ 0,25 m, toutes les tuiles chargées, toits masqués). Le comptage le plus élevé est le maximum des images disponibles, pas du stock réel : la série ne voit pas les jours sans image. Les indicateurs de risque utilisent toujours le comptage du site ; la fourchette de stock de l’EAL grêle provient comme avant des images nettes les plus récentes.",
+        "class": {
+          "comparable": "comparable",
+          "coarse": "grossière",
+          "display": "affichage seul"
+        },
+        "caveat": {
+          "undated": "Date de prise de vue inconnue.",
+          "coarse": "Résolution {{resolution}} m : plus grossière que les images d’entraînement du modèle ; des véhicules risquent d’être manqués."
+        },
+        "stale": "Compté avec un autre modèle de détection ou une emprise plus petite ; à recompter.",
+        "season": "Saison de grêle (avr.–sept.)",
+        "vehicles": "Véhicules",
+        "chartLabel": "Véhicules comptés par image archivée au fil du temps",
+        "tooltipCount_one": "{{vehicles}} véhicule",
+        "tooltipCount_other": "{{vehicles}} véhicules",
+        "analysed": "Image du comptage du site"
+      }
     },
     "hailEal": "EAL grêle",
     "noMatchTitle": "Aucun site ne correspond aux filtres",
@@ -1482,18 +1533,6 @@
         "boundary": "Limite estimée (cercle autour du point d’adresse) ; la surface et le nombre de véhicules dépendent du rayon supposé."
       }
     },
-    "stockCount": {
-      "button": "Stock dans le temps",
-      "hint": "Compte les véhicules sur des images archivées pour les 20 sites à la plus forte EAL grêle qui n’ont pas encore de série d’images. Soit jusqu’à huit passes de détection par site.",
-      "needsModel": "Le comptage dans le temps nécessite le modèle de détection des véhicules",
-      "nothing": "Tous les sites éligibles ont déjà une série d’images",
-      "progress": "Stock dans le temps : {{done}} sur {{total}} sites comptés",
-      "stop": "Arrêter",
-      "done_one": "Stock compté pour {{count}} site ({{failed}} en échec)",
-      "done_other": "Stock compté pour {{count}} sites ({{failed}} en échec)",
-      "doneHint": "L’EAL grêle affiche maintenant la fourchette.",
-      "failed": "Le comptage dans le temps a échoué"
-    },
     "noEal": {
       "badge": "aucun nombre de véhicules",
       "tooltip": "Sans nombre de véhicules, pas d’EAL grêle (pas 0 €). Configurez la détection des véhicules ou saisissez le nombre de véhicules sous « Site & véhicules ».",
@@ -1533,8 +1572,7 @@
       "withoutSweep_one": "{{count}} site manque au seuil {{value}} : compté avant l’évaluation des seuils, recomptez-le.",
       "withoutSweep_other": "{{count}} sites manquent au seuil {{value}} : comptés avant l’évaluation des seuils, recomptez-les.",
       "hint": "Chaque point compare les sites photographiés pendant la période à leur propre stock habituel (médiane de toutes leurs images). Les petits points représentent moins de trois sites.",
-      "countFirst": "Compter le stock dans le temps",
-      "countMore": "Compter d’autres sites"
+      "scanPerSite": "La série d’images est analysée site par site : dans le détail du site, sous « Historique des images »."
     }
   },
   "map": {

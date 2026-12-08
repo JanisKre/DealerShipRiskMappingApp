@@ -65,6 +65,14 @@ import {
   SettingsSchema,
 } from "./types";
 import type { BoundaryResult, RiskParameters } from "./types";
+import {
+  StockOutlinesSchema,
+  StockSceneBoxesSchema,
+  StockSceneKeySchema,
+  StockScanProgressSchema,
+  StockSeriesSchema,
+  type StockOutlines,
+} from "./stock-series";
 import { HF_REPO_ID_PATTERN, OLLAMA_HF_MODEL_PATTERN } from "./llm-config";
 import {
   ImageryCandidateSchema,
@@ -285,7 +293,6 @@ export interface DetectVehiclesRequest {
    * Count on this archived Esri version instead of the automatic choice
    * (the image the map shows when a version is pinned). Only the version and
    * the zoom it is seen at are sent; the main process resolves its tiles.
-   * Ignored by the timeline.
    */
   wayback?: WaybackImage;
 }
@@ -301,6 +308,60 @@ const DetectVehiclesRequestSchema: z.ZodType<DetectVehiclesRequest, unknown> =
     parameters: RiskParametersSchema.optional(),
     wayback: WaybackImageSchema.optional(),
   });
+
+interface StockSiteRequest {
+  sessionId: string;
+  siteId: string;
+}
+const StockSiteIdSchema = z.string().min(1).max(200);
+const StockSiteRequestSchema = z.object({
+  sessionId: StockSiteIdSchema,
+  siteId: StockSiteIdSchema,
+});
+
+interface StockSeriesRequest extends StockSiteRequest {
+  lat: number;
+  lon: number;
+  outlines: StockOutlines;
+}
+
+interface StockScanRequest extends StockSeriesRequest {
+  parameters?: RiskParameters;
+  /** Only these images (a retry, "count this image"); default: all due. */
+  keys?: string[];
+}
+
+// Explicitly typed like the detection request (TS7056).
+const StockSeriesRequestSchema: z.ZodType<StockSeriesRequest, unknown> =
+  StockSiteRequestSchema.extend({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    outlines: StockOutlinesSchema,
+  });
+
+const StockScanRequestSchema: z.ZodType<StockScanRequest, unknown> =
+  StockSiteRequestSchema.extend({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    outlines: StockOutlinesSchema,
+    parameters: RiskParametersSchema.optional(),
+    keys: z.array(StockSceneKeySchema).min(1).max(300).optional(),
+  });
+
+const StockSceneBoxesRequestSchema: z.ZodType<
+  StockSiteRequest & { key: string; outlines: StockOutlines },
+  unknown
+> = StockSiteRequestSchema.extend({
+  key: StockSceneKeySchema,
+  outlines: StockOutlinesSchema,
+});
+
+const StockRangeRequestSchema: z.ZodType<
+  StockSiteRequest & { boundary?: BoundaryResult },
+  unknown
+> = StockSiteRequestSchema.extend({
+  boundary: BoundaryResultSchema.optional(),
+});
 
 /** Longest text the renderer may put on the clipboard (a long chat answer). */
 export const CLIPBOARD_TEXT_MAX_CHARS = 100_000;
@@ -417,8 +478,12 @@ export const ipcRequest = {
   "hailEvents:asIf": AsIfRequestSchema,
   "hailEvents:suggestDays": CandidateDaysRequestSchema,
   "detect:vehicles": DetectVehiclesRequestSchema,
-  "detect:vehiclesTimeline": DetectVehiclesRequestSchema,
   "detect:vehiclesSweep": DetectVehiclesRequestSchema,
+  "stockSeries:scan": StockScanRequestSchema,
+  "stockSeries:cancel": StockSiteRequestSchema,
+  "stockSeries:get": StockSeriesRequestSchema,
+  "stockSeries:boxes": StockSceneBoxesRequestSchema,
+  "stockSeries:stockRange": StockRangeRequestSchema,
   "weather:fetch": z.object({ lat: LatitudeSchema, lon: z.number() }),
   "risk:score": z.object({
     lat: LatitudeSchema,
@@ -706,8 +771,12 @@ export const ipcResponse = {
   "hailEvents:asIf": AsIfHistorySchema,
   "hailEvents:suggestDays": CandidateDaysSchema,
   "detect:vehicles": DetectionResultSchema,
-  "detect:vehiclesTimeline": VehicleTimelineSchema,
   "detect:vehiclesSweep": VehicleSweepSchema,
+  "stockSeries:scan": StockScanProgressSchema,
+  "stockSeries:cancel": z.void(),
+  "stockSeries:get": StockSeriesSchema,
+  "stockSeries:boxes": StockSceneBoxesSchema.nullable(),
+  "stockSeries:stockRange": VehicleTimelineSchema.nullable(),
   "weather:fetch": z.record(z.string(), z.number()),
   "risk:score": RiskAssessmentSchema,
   "natcat:resolve": NatCatAssessmentSchema.nullable(),

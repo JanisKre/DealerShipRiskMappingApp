@@ -200,14 +200,49 @@ function roofHits(
   }
   const decks = new Set(
     [...perRoof]
-      .filter(
-        ([roof, count]) =>
-          count >= DECK_MIN_VEHICLES &&
-          ringAreaSqm(roof.ring) / count <= DECK_MAX_SQM_PER_VEHICLE,
-      )
+      .filter(([roof, count]) => isParkingDeck(count, ringAreaSqm(roof.ring)))
       .map(([roof]) => roof),
   );
   return { roofByPoint, decks };
+}
+
+/**
+ * The roof each point stands on, by the rule of `excludeRoofDetections`
+ * (the first footprint it lies `insetM` inside), as an index into `areas`
+ * (m² of each roof hit; -1: open ground). Lets the image series apply the
+ * mask, parking-deck rule included, to any subset of the points later
+ * without the footprints.
+ */
+export function roofAssignments(
+  points: readonly (LonLat | null)[],
+  roofs: RoofFootprint[],
+  insetM = ROOF_INSET_M,
+): { roofByPoint: number[]; areas: number[] } {
+  if (roofs.length === 0) {
+    return { roofByPoint: points.map(() => -1), areas: [] };
+  }
+  const indexed = index(roofs);
+  const slot = new Map<IndexedRing, number>();
+  const areas: number[] = [];
+  const roofByPoint = points.map((point) => {
+    const roof = point ? roofOf(point, indexed, insetM) : undefined;
+    if (!roof) return -1;
+    let at = slot.get(roof);
+    if (at == null) {
+      at = areas.length;
+      slot.set(roof, at);
+      areas.push(ringAreaSqm(roof.ring));
+    }
+    return at;
+  });
+  return { roofByPoint, areas };
+}
+
+/** Whether `count` detections on a roof of `areaSqm` make it a parking deck. */
+export function isParkingDeck(count: number, areaSqm: number): boolean {
+  return (
+    count >= DECK_MIN_VEHICLES && areaSqm / count <= DECK_MAX_SQM_PER_VEHICLE
+  );
 }
 
 /**

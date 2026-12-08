@@ -44,6 +44,12 @@ export const WAYBACK_TIMELINE_LIMIT = 8;
 export const WAYBACK_QUICK_METADATA_MS = 1_500;
 /** Upper bound on tilemap requests per lookup, independent of the data. */
 const MAX_TILEMAP_STEPS = 24;
+/**
+ * Bounds of the full walk for the image series: every image the archive
+ * holds at a point. A tilemap is one small, cached request per image found
+ * (8–15 at z19 at the points measured), so the bound only stops a loop.
+ */
+export const WAYBACK_FULL_LIMIT = 200;
 
 export async function getWaybackReleases(): Promise<WaybackRelease[]> {
   return cached("wayback:config:v1", TTL.waybackConfig, async () => {
@@ -134,6 +140,7 @@ async function releasesWithLocalChanges(
   lon: number,
   zoom: number,
   limit: number,
+  maxSteps = MAX_TILEMAP_STEPS,
 ): Promise<{
   holders: WaybackRelease[];
   hasTile: boolean;
@@ -148,7 +155,7 @@ async function releasesWithLocalChanges(
   let hasTile = false;
   let i = 0;
   for (let step = 0; i < releases.length; step++) {
-    if (holders.length >= limit || step >= MAX_TILEMAP_STEPS) {
+    if (holders.length >= limit || step >= maxSteps) {
       return { holders, hasTile, truncated: true, stoppedAt: i };
     }
     const map = await tilemapAt(releases[i].release, zoom, y, x);
@@ -206,11 +213,27 @@ export async function waybackTimeline(
   metadataWithinMs?: number,
 ): Promise<ImageryTimeline> {
   const releases = await getWaybackReleases();
+  // The full walk may take as many steps as images it may list.
+  const maxSteps = Math.max(MAX_TILEMAP_STEPS, limit);
   let z = Math.min(23, Math.max(0, Math.round(zoom)));
-  let walk = await releasesWithLocalChanges(releases, lat, lon, z, limit);
+  let walk = await releasesWithLocalChanges(
+    releases,
+    lat,
+    lon,
+    z,
+    limit,
+    maxSteps,
+  );
   if (!walk.hasTile && z > 0) {
     z -= 1;
-    walk = await releasesWithLocalChanges(releases, lat, lon, z, limit);
+    walk = await releasesWithLocalChanges(
+      releases,
+      lat,
+      lon,
+      z,
+      limit,
+      maxSteps,
+    );
   }
 
   // Esri published z20 only from some year on: older versions still have
@@ -231,6 +254,7 @@ export async function waybackTimeline(
       lon,
       z - 1,
       limit - steps.length,
+      maxSteps,
     );
     for (const release of older.holders) steps.push({ release, zoom: z - 1 });
     truncated = older.truncated;
@@ -279,22 +303,13 @@ export async function waybackSiteHistory(
   lat: number,
   lon: number,
   metadataWithinMs?: number,
+  /** Every image the archive holds (the image series), not the newest few. */
+  full = false,
 ): Promise<ImageryTimeline> {
+  const limit = full ? WAYBACK_FULL_LIMIT : WAYBACK_TIMELINE_LIMIT;
   const [fine, coarse] = await Promise.all([
-    waybackTimeline(
-      lat,
-      lon,
-      DETECTION_ZOOM,
-      WAYBACK_TIMELINE_LIMIT,
-      metadataWithinMs,
-    ),
-    waybackTimeline(
-      lat,
-      lon,
-      DETECTION_ZOOM - 1,
-      WAYBACK_TIMELINE_LIMIT,
-      metadataWithinMs,
-    ),
+    waybackTimeline(lat, lon, DETECTION_ZOOM, limit, metadataWithinMs),
+    waybackTimeline(lat, lon, DETECTION_ZOOM - 1, limit, metadataWithinMs),
   ]);
   return mergeSiteTimelines(fine, coarse);
 }

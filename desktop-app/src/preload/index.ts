@@ -83,18 +83,44 @@ const api = {
       wayback,
     } satisfies IpcRequest["detect:vehicles"]),
 
-  countVehiclesOverTime: (
-    lat: number,
-    lon: number,
-    boundary?: IpcRequest["detect:vehiclesTimeline"]["boundary"],
-    parameters?: IpcRequest["detect:vehiclesTimeline"]["parameters"],
-  ): Promise<IpcResponse["detect:vehiclesTimeline"]> =>
-    ipcRenderer.invoke(IPC.detectVehiclesTimeline, {
-      lat,
-      lon,
-      boundary,
-      parameters,
-    } satisfies IpcRequest["detect:vehiclesTimeline"]),
+  /** Starts (queues) the scan of a site's archived images. */
+  scanStockSeries: (
+    request: IpcRequest["stockSeries:scan"],
+  ): Promise<IpcResponse["stockSeries:scan"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesScan, request),
+  /** Stops a site's scan after the image being counted. */
+  cancelStockScan: (
+    request: IpcRequest["stockSeries:cancel"],
+  ): Promise<IpcResponse["stockSeries:cancel"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesCancel, request),
+  /** The site's image series with each image's count on the lot. */
+  stockSeries: (
+    request: IpcRequest["stockSeries:get"],
+  ): Promise<IpcResponse["stockSeries:get"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesGet, request),
+  /** One image's vehicles on the lot at every threshold, for the map. */
+  stockSceneBoxes: (
+    request: IpcRequest["stockSeries:boxes"],
+  ): Promise<IpcResponse["stockSeries:boxes"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesBoxes, request),
+  /** The stock range the hail EAL reads, from the series' counted images. */
+  stockRangeFromSeries: (
+    request: IpcRequest["stockSeries:stockRange"],
+  ): Promise<IpcResponse["stockSeries:stockRange"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesStockRange, request),
+  /** Calls `onProgress` on every step of any scan; returns the unsubscribe. */
+  onStockScanProgress: (
+    onProgress: (progress: IpcResponse["stockSeries:scan"]) => void,
+  ): (() => void) => {
+    const listener = (
+      _e: unknown,
+      progress: IpcResponse["stockSeries:scan"],
+    ): void => onProgress(progress);
+    ipcRenderer.on(IPC.stockSeriesProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.stockSeriesProgress, listener);
+    };
+  },
 
   /** One image at every detection threshold, for the map's preview. */
   sweepVehiclesOnImage: (

@@ -1222,7 +1222,58 @@
       "previewCompared": "Vorschlag im Vergleich",
       "previewVehicles_one": "{{formatted}} gezähltes Fahrzeug",
       "previewVehicles_other": "{{formatted}} gezählte Fahrzeuge",
-      "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Konfidenz bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen."
+      "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Konfidenz bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen.",
+      "stockSeries": {
+        "summary": "{{images}} Bilder · {{counted}} gezählt · {{comparable}} vergleichbar",
+        "staleCount_one": "{{count}} veraltet",
+        "staleCount_other": "{{count}} veraltet",
+        "scanning": "Bilder werden gezählt",
+        "discovering": "Suche Archivbilder…",
+        "progress": "Bild {{done}} von {{total}}",
+        "cancel": "Anhalten",
+        "scanAll": "Alle Bilder scannen",
+        "scanDue_one": "{{count}} Bild zählen",
+        "scanDue_other": "{{count}} Bilder zählen",
+        "allCounted": "Alle Bilder gezählt",
+        "needsModel": "Erfordert die Fahrzeugerkennung (Erkennungsmodell).",
+        "noImages": "Das Bildarchiv hat für diesen Standort keine Bilder.",
+        "scanFailed": "Scan der Bildreihe fehlgeschlagen",
+        "scanFailedOther": "Die Archivbilder konnten nicht geladen werden. Später erneut versuchen.",
+        "notScanned_one": "{{count}} Archivbild gefunden, noch nicht gezählt.",
+        "notScanned_other": "{{count}} Archivbilder gefunden, noch nicht gezählt.",
+        "hint": "„Alle Bilder scannen“ zählt jedes archivierte Bild des Geländes einmal (je Bild einige Sekunden, ohne geladene Kacheln länger). Der Scan läuft im Hintergrund weiter, lässt sich anhalten und zählt beim nächsten Mal nur, was fehlt.",
+        "typical": "Typischer Bestand",
+        "typicalHint_one": "Median von {{count}} vergleichbaren Bild",
+        "typicalHint_other": "Median von {{count}} vergleichbaren Bildern",
+        "highest": "Höchste Zählung",
+        "highestHint_one": "am {{date}}, auf {{count}} vergleichbaren Bild",
+        "highestHint_other": "am {{date}}, höchste von {{count}} vergleichbaren Bildern",
+        "noComparable": "Kein vergleichbares Bild gezählt",
+        "lowest": "Niedrigste Zählung",
+        "quality": "Vergleichbar",
+        "highestBadge": "Höchstwert",
+        "periodOutline": "Gezählt in der Grenze, die für Bilder vor dem {{until}} gilt.",
+        "periodBadge": "frühere Grenze",
+        "retry": "Erneut",
+        "queued": "Noch nicht gezählt.",
+        "figuresHint": "Kennzahlen und Linie nutzen nur vergleichbare Bilder (≤ 0,25 m, alle Kacheln geladen, Dächer maskiert). Die höchste Zählung ist das Maximum der vorhandenen Bilder, nicht des tatsächlichen Bestands: Tage ohne Bild sieht die Reihe nicht. Die Risikowerte nutzen weiter die Zählung des Standorts; die Bestandsspanne der Hagel-EAL kommt wie bisher aus den neuesten scharfen Bildern.",
+        "class": {
+          "comparable": "vergleichbar",
+          "coarse": "grob",
+          "display": "nur Anzeige"
+        },
+        "caveat": {
+          "undated": "Aufnahmedatum unbekannt.",
+          "coarse": "Auflösung {{resolution}} m: gröber als die Bilder, auf denen das Modell trainiert ist; Fahrzeuge werden eher übersehen."
+        },
+        "stale": "Mit einem anderen Erkennungsmodell oder einem kleineren Bildausschnitt gezählt; neu zählen.",
+        "season": "Hagelsaison (Apr.–Sep.)",
+        "vehicles": "Fahrzeuge",
+        "chartLabel": "Gezählte Fahrzeuge je Archivbild über die Zeit",
+        "tooltipCount_one": "{{vehicles}} Fahrzeug",
+        "tooltipCount_other": "{{vehicles}} Fahrzeuge",
+        "analysed": "Bild der Standort-Zählung"
+      }
     },
     "hailEal": "Hagel-EAL",
     "noMatchTitle": "Kein Standort passt zu den Filtern",
@@ -1482,18 +1533,6 @@
         "boundary": "Geschätzte Grenze (Kreis um den Adresspunkt); Fläche und Fahrzeugzahl hängen vom angenommenen Radius ab."
       }
     },
-    "stockCount": {
-      "button": "Bestand über Zeit",
-      "hint": "Zählt die Fahrzeuge auf archivierten Luftbildern für die 20 Standorte mit der höchsten Hagel-EAL, die noch keine Bildreihe haben. Je Standort sind das bis zu acht Erkennungsläufe.",
-      "needsModel": "Für die Zählung über die Zeit wird das Fahrzeugerkennungsmodell benötigt",
-      "nothing": "Alle infrage kommenden Standorte haben schon eine Bildreihe",
-      "progress": "Bestand über Zeit: {{done}} von {{total}} Standorten gezählt",
-      "stop": "Anhalten",
-      "done_one": "Bestand für {{count}} Standort gezählt ({{failed}} fehlgeschlagen)",
-      "done_other": "Bestand für {{count}} Standorte gezählt ({{failed}} fehlgeschlagen)",
-      "doneHint": "Die Hagel-EAL zeigt jetzt die Spanne.",
-      "failed": "Die Zählung über die Zeit ist fehlgeschlagen"
-    },
     "noEal": {
       "badge": "keine Fahrzeugzahl",
       "tooltip": "Ohne Fahrzeugzahl gibt es keine Hagel-EAL (keine 0 €). Fahrzeugerkennung einrichten oder die Fahrzeugzahl im Standort unter „Gelände & Fahrzeuge“ eintragen.",
@@ -1533,8 +1572,7 @@
       "withoutSweep_one": "{{count}} Standort fehlt bei Schwellwert {{value}}: vor der Schwellwert-Auswertung gezählt, bitte neu zählen.",
       "withoutSweep_other": "{{count}} Standorte fehlen bei Schwellwert {{value}}: vor der Schwellwert-Auswertung gezählt, bitte neu zählen.",
       "hint": "Jeder Punkt vergleicht die Standorte, die in diesem Zeitraum aufgenommen wurden, mit ihrem eigenen üblichen Bestand (Median aller ihrer Bildstände). Kleine Punkte stehen für weniger als drei Standorte.",
-      "countFirst": "Bestand über Zeit zählen",
-      "countMore": "Weitere Standorte zählen"
+      "scanPerSite": "Die Bildreihe wird je Standort gescannt: in den Standortdetails unter „Bildhistorie“."
     }
   },
   "map": {

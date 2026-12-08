@@ -453,6 +453,24 @@ export const BoundaryResultSchema = z.object({
 });
 export type BoundaryResult = z.infer<typeof BoundaryResultSchema>;
 
+/**
+ * The lot's outline in an earlier period, drawn by the user on an archived
+ * image: the image series counts images taken before `until` inside it
+ * instead of today's outline. Only the series reads it; the risk model
+ * keeps today's outline.
+ */
+export const BoundaryPeriodSchema = z.object({
+  /** Images taken before this date (YYYY-MM-DD) are counted inside it. */
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  polygon: BoundaryGeometrySchema,
+  areaSqm: z.number().nonnegative(),
+  createdAt: z.string(),
+});
+export type BoundaryPeriod = z.infer<typeof BoundaryPeriodSchema>;
+
+/** Earlier outlines kept per site. */
+export const BOUNDARY_PERIODS_MAX = 12;
+
 // --- Additional OSM info (location details from OpenStreetMap tags) -------
 
 export const OsmDetailsSchema = z.object({
@@ -812,6 +830,11 @@ export const AnalyzedDealershipSchema = DealershipInputSchema.extend({
   boundary: BoundaryResultSchema.optional(),
   /** Original boundary kept so a manual edit can be reverted after restart. */
   boundaryBeforeManualEdit: BoundaryResultSchema.optional(),
+  /** Outlines of earlier periods, for the image series (oldest first). */
+  boundaryPeriods: z
+    .array(BoundaryPeriodSchema)
+    .max(BOUNDARY_PERIODS_MAX)
+    .optional(),
   detection: DetectionResultSchema.optional(),
   risk: RiskAssessmentSchema.optional(),
   /** Hail zone (comprehensive/K-Kasko cover, 1-6) from the postal-code zoning table. */

@@ -12,7 +12,6 @@ import {
   ArrowDown,
   ArrowUp,
   GripVertical,
-  History,
   ScanSearch,
   LayoutGrid,
   Loader2,
@@ -73,7 +72,6 @@ import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import { useReviewRun } from "./useReviewRun";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
 import { ealCoverage } from "@shared/estimates";
-import { useStockCount } from "./useStockCount";
 import { useSiteQuestionsRun } from "./useSiteQuestionsRun";
 import { A2uiSurfaceView } from "./a2ui/A2uiSurfaceView";
 import { defaultDashboardSurface, type A2uiSurface } from "@shared/a2ui";
@@ -940,7 +938,6 @@ function Actions({
   const { t } = useTranslation();
   const [compareOpen, setCompareOpen] = useState(false);
   const snapshot = useSaveSnapshot();
-  const stockCount = useStockCount();
   const siteRun = useSiteQuestionsRun();
   const llmReady = useLlmReady();
   const navigate = useNavigate();
@@ -1038,24 +1035,6 @@ function Actions({
     <>
       <DropdownMenuItem onSelect={() => setCompareOpen(true)}>
         <GitCompare /> {t("ui.compare")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={stockCount.running || stockCount.available === false}
-        onSelect={stockCount.start}
-      >
-        {stockCount.running ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <History />
-        )}
-        <MenuItemText
-          label={t("dashboard.stockCount.button")}
-          hint={
-            stockCount.available === false
-              ? t("dashboard.stockCount.needsModel")
-              : undefined
-          }
-        />
       </DropdownMenuItem>
       {siteRun.engine && (
         <DropdownMenuItem

@@ -156,7 +156,14 @@ import {
   waybackTimeline,
   waybackVersionImage,
 } from "../services/wayback.service";
-import { countVehiclesOverTime } from "../services/vehicle-timeline.service";
+import {
+  cancelStockScan,
+  onStockScanProgress,
+  startStockScan,
+  stockRange,
+  stockSceneBoxes,
+  stockSeries,
+} from "../services/stock-series";
 import {
   deleteSession,
   listSessions,
@@ -254,8 +261,23 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.detectVehicles, ({ lat, lon, boundary, parameters, wayback }) =>
     recountVehicles(lat, lon, boundary, parameters, wayback),
   );
-  handle(IPC.detectVehiclesTimeline, ({ lat, lon, boundary, parameters }) =>
-    countVehiclesOverTime(lat, lon, boundary, parameters),
+  // Scan progress goes to the window whichever view started the scan.
+  onStockScanProgress((progress) => {
+    const window = mainWindowProvider();
+    if (window && !window.webContents.isDestroyed()) {
+      window.webContents.send(IPC.stockSeriesProgress, progress);
+    }
+  });
+  handle(IPC.stockSeriesScan, (request) => startStockScan(request));
+  handle(IPC.stockSeriesCancel, (site) => cancelStockScan(site));
+  handle(IPC.stockSeriesGet, ({ lat, lon, outlines, ...site }) =>
+    stockSeries(site, lat, lon, outlines),
+  );
+  handle(IPC.stockSeriesBoxes, ({ key, outlines, ...site }) =>
+    stockSceneBoxes(site, key, outlines),
+  );
+  handle(IPC.stockSeriesStockRange, ({ boundary, ...site }) =>
+    stockRange(site, boundary),
   );
   handle(
     IPC.detectVehiclesSweep,

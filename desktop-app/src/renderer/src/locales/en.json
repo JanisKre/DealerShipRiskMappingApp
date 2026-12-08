@@ -1222,7 +1222,58 @@
       "previewCompared": "Suggestion compared",
       "previewVehicles_one": "{{formatted}} counted vehicle",
       "previewVehicles_other": "{{formatted}} counted vehicles",
-      "boundaryHigherConfidenceNote": "The pick follows the order of the sources (parcels at the address point with vehicles first), not the highest percentage. The confidence rates each suggestion on its own – point at a suggestion to compare it on the aerial image above."
+      "boundaryHigherConfidenceNote": "The pick follows the order of the sources (parcels at the address point with vehicles first), not the highest percentage. The confidence rates each suggestion on its own – point at a suggestion to compare it on the aerial image above.",
+      "stockSeries": {
+        "summary": "{{images}} images · {{counted}} counted · {{comparable}} comparable",
+        "staleCount_one": "{{count}} outdated",
+        "staleCount_other": "{{count}} outdated",
+        "scanning": "Counting the images",
+        "discovering": "Looking up archived images…",
+        "progress": "Image {{done}} of {{total}}",
+        "cancel": "Stop",
+        "scanAll": "Scan all images",
+        "scanDue_one": "Count {{count}} image",
+        "scanDue_other": "Count {{count}} images",
+        "allCounted": "All images counted",
+        "needsModel": "Requires vehicle detection (detection model).",
+        "noImages": "The image archive holds no image of this location.",
+        "scanFailed": "Scanning the image series failed",
+        "scanFailedOther": "The archived images could not be loaded. Try again later.",
+        "notScanned_one": "{{count}} archived image found, not counted yet.",
+        "notScanned_other": "{{count}} archived images found, not counted yet.",
+        "hint": "“Scan all images” counts every archived image of the lot once (a few seconds per image, longer when the tiles are not cached). The scan keeps running in the background, can be stopped, and next time counts only what is missing.",
+        "typical": "Typical stock",
+        "typicalHint_one": "Median of {{count}} comparable image",
+        "typicalHint_other": "Median of {{count}} comparable images",
+        "highest": "Highest count",
+        "highestHint_one": "on {{date}}, on {{count}} comparable image",
+        "highestHint_other": "on {{date}}, highest of {{count}} comparable images",
+        "noComparable": "No comparable image counted",
+        "lowest": "Lowest count",
+        "quality": "Comparable",
+        "highestBadge": "Highest",
+        "periodOutline": "Counted inside the outline that applies to images before {{until}}.",
+        "periodBadge": "earlier outline",
+        "retry": "Retry",
+        "queued": "Not counted yet.",
+        "figuresHint": "Figures and line use comparable images only (≤ 0.25 m, all tiles loaded, roofs masked). The highest count is the maximum of the images that exist, not of the actual stock: the series does not see days without an image. The risk figures keep using the site's count; the hail EAL's stock range comes from the newest sharp images as before.",
+        "class": {
+          "comparable": "comparable",
+          "coarse": "coarse",
+          "display": "shown only"
+        },
+        "caveat": {
+          "undated": "Capture date unknown.",
+          "coarse": "Resolution {{resolution}} m: coarser than the images the model is trained on; vehicles are more likely missed."
+        },
+        "stale": "Counted with another detection model or a smaller image extent; count again.",
+        "season": "Hail season (Apr–Sep)",
+        "vehicles": "Vehicles",
+        "chartLabel": "Vehicles counted per archived image over time",
+        "tooltipCount_one": "{{vehicles}} vehicle",
+        "tooltipCount_other": "{{vehicles}} vehicles",
+        "analysed": "Image of the site's count"
+      }
     },
     "hailEal": "Hail EAL",
     "noMatchTitle": "No locations match the filters",
@@ -1482,18 +1533,6 @@
         "boundary": "Estimated boundary (circle around the address point); area and vehicle count depend on the assumed radius."
       }
     },
-    "stockCount": {
-      "button": "Stock over time",
-      "hint": "Counts the vehicles on archived images for the 20 locations with the highest hail EAL that have no image series yet. That is up to eight detector runs per location.",
-      "needsModel": "Counting over time needs the vehicle detection model",
-      "nothing": "Every eligible location already has an image series",
-      "progress": "Stock over time: {{done}} of {{total}} locations counted",
-      "stop": "Stop",
-      "done_one": "Stock counted for {{count}} location ({{failed}} failed)",
-      "done_other": "Stock counted for {{count}} locations ({{failed}} failed)",
-      "doneHint": "The hail EAL now shows the range.",
-      "failed": "Counting over time failed"
-    },
     "noEal": {
       "badge": "no vehicle count",
       "tooltip": "Without a vehicle count there is no hail EAL (not €0). Set up vehicle detection or enter the vehicle count under “Site & vehicles” for this location.",
@@ -1533,8 +1572,7 @@
       "withoutSweep_one": "{{count}} location is missing at threshold {{value}}: counted before thresholds were evaluated, count it again.",
       "withoutSweep_other": "{{count}} locations are missing at threshold {{value}}: counted before thresholds were evaluated, count them again.",
       "hint": "Each point compares the locations imaged in that period with their own usual stock (median of all their images). Small points stand for fewer than three locations.",
-      "countFirst": "Count stock over time",
-      "countMore": "Count more locations"
+      "scanPerSite": "The image series is scanned site by site: in the site details under “Imagery history”."
     }
   },
   "map": {

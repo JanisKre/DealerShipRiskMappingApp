@@ -302,85 +302,72 @@ Licence and attribution are the same as for Esri World Imagery.
 
 ## Vehicle stock across image dates
 
-One image is a snapshot of a stock that turns over within weeks. On
-request (detail dialog, "Count stock across image dates"), the detector
-runs on up to eight archived Esri images of the lot (four until 25
-November 2026) and reports the median and the range of the counts. The
-image history then shows them as a chart over time, with a threshold
-slider and a time raster.
+One image is a snapshot of a stock that turns over within weeks. Since
+December 2026 a site's detail page counts **every** archived image of the
+lot ("Scan all images") and keeps what the detector found per image: the
+image series. Methodology, comparability classes and figures:
+[stock-over-time.md](stock-over-time.md). Until then the dialog counted up
+to eight images (four until 25 November 2026) and the dashboard could start
+a batch for 20 sites; both are gone, a scan is started per site.
 
-Implementation: `desktop-app/src/main/services/vehicle-timeline.service.ts`
-and `desktop-app/src/shared/vehicle-timeline.ts`, IPC
-`detect:vehiclesTimeline`. Tests: `vehicle-timeline.service.test.ts`,
-`vehicle-timeline.test.ts`, and for the sweep `yolo.test.ts` ("sweeps every
-threshold in one pass") and `detection.service.test.ts`
-("OnnxYoloDetector.detectSweep"), which compare it with a detector run per
-threshold.
+Implementation: `desktop-app/src/main/services/stock-series/`,
+`desktop-app/src/shared/stock-series.ts`, IPC `stockSeries:*`, tables
+`stock_series` and `stock_scenes` (migration 7). The capture helpers are
+still in `vehicle-timeline.service.ts` (`completeCapture`,
+`timelineRadiusM`). Tests: `scan.service.test.ts`, `derive.test.ts`,
+`stock-series.test.ts`, `vehicle-timeline.service.test.ts`, and for the
+sweep `yolo.test.ts` ("sweeps every threshold in one pass") and
+`detection.service.test.ts` ("OnnxYoloDetector.detectSweep"), which compare
+it with a detector run per threshold.
 
-- **Images**: the site history (z20 and z19 merged, see above), newest
-  capture first. Each image is captured at the zoom it was found at. Only
-  dated images with a resolution of
-  0.25 m or finer (`DETECTION_MAX_RESOLUTION_M`) are counted, the same limit
-  as the automatic selection uses. Each image is taken from its own Wayback
-  version and counted exactly like the analysis counts on the current image:
-  the same context capture around the geocoded point (125 m radius, 190 m
-  when the lot reaches beyond it, as in the analysis),
-  the same model, and the current boundary as a filter afterwards. The counts
-  are therefore comparable with the stored one. Without a model the app
-  refuses, because the area heuristic would repeat one estimate.
+- **Images**: the full site history (z20 and z19 merged, up to 200
+  versions, `WAYBACK_FULL_LIMIT`), one image per captured scene: Esri
+  versions and zooms that show the same capture (capture date and provider
+  family) are counted once, on the sharpest copy. Each image is taken from
+  its own Wayback version and counted like the analysis counts on the
+  current image: the same context capture around the geocoded point
+  (125 m radius, more when an outline reaches beyond it), the same model,
+  and the outline as a filter afterwards. Without a model the app refuses,
+  because the area heuristic would repeat one estimate.
+- **Historical outlines**: an image is counted inside the outline that
+  applied when it was taken (`boundaryPeriods`, earlier outlines with an
+  end date); without them, today's outline.
 - **Same conditions per run**: the building footprints for the roof mask
-  (OSM and ALKIS) are fetched once per run and mask every image alike;
-  before, an OSM answer that arrived mid-run left the first images
-  unmasked. They are asked with the analysis's deadlines (OSM only where
-  cached unless an own Overpass server is set, the official footprints
-  for 5 s) at the start of the run, in parallel with the image history.
-  Until 25 November 2026 the run waited for OSM without a deadline, which
-  cost about a minute per site while the public Overpass servers were
-  busy. Measured that day: a site with six images took 12 s with its
-  tiles cached (73 s before), a large lot with eight images 184 s with
-  none cached, of which about 18 s per image were the 400 tiles of the
-  capture. The counts on the sites measured before and after were the
-  same. An image whose tiles partly failed, or whose capture fell back
-  to a coarser zoom because too many tiles failed, is captured once more
-  (the loaded tiles come from the cache). Each count records whether the
-  roof mask applied (`roofMask`), the share of tiles that loaded
-  (`tileCoverage`) and the capture zoom (`zoom`); the image history marks a
-  count with `*` and a tooltip where it is not comparable. In Berlin the
-  first run of a fresh session had counted 18/13/27 and later runs
-  16/11/22 on the same images; with these changes repeated runs agree.
-- **Not counted**: images beyond the eight newest suitable ones
-  (`VEHICLE_TIMELINE_MAX_DATES`), coarser than 0.25 m or undated show "–"
-  with the reason as a tooltip.
+  (OSM and ALKIS) are fetched once per scan and mask every image alike.
+  They are asked with the analysis's deadlines (OSM only where cached
+  unless an own Overpass server is set, the official footprints for 5 s).
+  Measured on 25 November 2026 for the former eight-image count: a site
+  with six images took 12 s with its tiles cached, a large lot with eight
+  images 184 s with none cached, of which about 18 s per image were the
+  400 tiles of the capture. An image whose tiles partly failed, or whose
+  capture fell back to a coarser zoom, is captured once more (the loaded
+  tiles come from the cache). Each image records whether the roof mask
+  applied, the share of tiles that loaded and the capture zoom; these set
+  its comparability class.
 - **Every threshold from one run**: the detector runs once per image and
-  yields the count at each base confidence threshold from 0.10 to 0.80 in
-  steps of 0.01, plus the analysis's own threshold where it lies off that
-  grid (`sweepThresholds`). The windows are decoded at the lowest threshold
-  and every candidate keeps the set of thresholds it survives at, through
-  the NMS of its window and the NMS across windows (`nmsSweep` in
-  `detection/yolo.ts`). At each threshold the result equals a separate
+  yields the vehicles at each base confidence threshold from 0.10 to 0.80
+  in steps of 0.01, plus the analysis's own threshold where it lies off
+  that grid (`sweepThresholds`). The windows are decoded at the lowest
+  threshold and every candidate keeps the set of thresholds it survives
+  at, through the NMS of its window and the NMS across windows (`nmsSweep`
+  in `detection/yolo.ts`). At each threshold the result equals a separate
   detector run at that threshold. Filtering one low-threshold result by
   score would not: with per-class offsets a large-vehicle candidate can
   suppress a lower-scoring car candidate and then fail its own stricter
-  threshold, which loses the car. The boundary filter and the roof mask run
-  per threshold as well, because the roof mask keeps a roof whose
-  detections are packed like a parking deck, and how many there are depends
-  on the threshold. On a site with six images (25 November 2026) the sweep
-  took about 2 s per image, the same as a single count.
-- **Trend view**: the image history draws the counts over time
-  (`StockTrendChart.tsx`): a dot per image, and a line through each image,
-  or through the median or mean per calendar year or per two years
-  (`bucketVehicleCounts`; buckets start with the year of the oldest image
-  and are drawn at the mean capture date of their images). Years without
-  an image have no point. The threshold slider recounts table, chart and
-  summary from the stored counts per threshold (`timelineAtThreshold`),
-  without the detector. It is a view: nothing is saved, and the risk model
-  keeps the counts at the analysis's own threshold. One threshold applies
-  to all images of the series, so the chart shows the lot and not a
-  setting that differs per image. The slider is the session's stock view
-  threshold (`stockViewThreshold` in the map store, not persisted): the
-  map's threshold preview, every site's chart and the dashboard's stock
-  trend show the same value, so a threshold checked on one image applies
-  to all of them.
+  threshold, which loses the car. The series stores these vehicles with
+  their roof; the outline filter and the roof mask are applied when the
+  series is read, per threshold, because the roof mask keeps a roof whose
+  detections are packed like a parking deck, and how many there are
+  depends on the threshold.
+- **Chart**: the image history draws one dot per image
+  (`StockSeriesChart.tsx`): filled for comparable images, hollow for coarse
+  ones, small for images shown only; the typical stock as a dashed line,
+  the highest count ringed, the image of the site's count highlighted, the
+  hail seasons shaded. The threshold slider recounts table, chart and
+  figures from the stored vehicles, without the detector. It is the
+  session's stock view threshold (`stockViewThreshold` in the map store,
+  not persisted), shared with the map's threshold preview and the
+  dashboard's stock trend.
 - **Threshold preview on the map**: under the image version in the layer
   panel, "Check the threshold on this image" counts the image the map shows
   (a pinned archived version, the counted image or the automatic choice) at
@@ -400,43 +387,29 @@ threshold.
   Each site's median or mean count in a period is divided by the site's
   own median over all its images, and the period takes the median or mean
   of these indices over the sites imaged in it (100 % = as usual at those
-  sites). Periods are calendar years or two years from the oldest image of
-  all sites. At a threshold off the standard each site is recounted there;
-  a site counted before thresholds were swept is then left out and the
-  tile says how many. Points of fewer than three sites are drawn small. The
-  tile also starts the count of the 20 sites with the highest EAL.
-- **Result**: `DetectionResult.timeline` holds every count with its capture
-  date, resolution and Wayback version, plus median, minimum and maximum,
-  all at the analysis's own threshold (`threshold`). `thresholds` lists the
-  swept thresholds and each count carries `thresholdCounts`, its count at
-  each of them. A timeline counted before 25 November 2026 has neither and
-  shows the chart without the slider until it is counted again.
-  A one-line summary goes into `evidence.limitations`, so reports and memos
-  carry it.
-- **Risk model**: exposure and the point EAL still use the current count.
-  Since November 2026 the hail EAL detail also carries the EAL at the
-  lowest, median and highest archived count (docs/risk-model.md, "Stock
-  range"); the dashboard can count the 20 locations with the highest EAL
-  in one run ("Stock over time").
+  sites). The tile reads the stock range of each scanned site (below) and
+  does not start scans.
+- **Stock range for the risk model**: when a scan ends,
+  `DetectionResult.timeline` is rebuilt from the series by the rules it was
+  always made with (`stockRangeTimeline`): the eight newest dated images of
+  0.25 m or finer (`VEHICLE_TIMELINE_MAX_DATES`), today's outline, roof
+  mask on what is inside, the analysis's own threshold. It holds every
+  count with its capture date, resolution and Wayback version, plus median,
+  minimum and maximum. A one-line summary goes into
+  `evidence.limitations`, so reports and memos carry it. Exposure and the
+  point EAL use the current count; the hail EAL detail carries the EAL at
+  the lowest, median and highest of these counts (docs/risk-model.md,
+  "Stock range").
 
 Limitations: the images are typically one to several years apart and are
-often taken in different seasons, so a bucket of the time raster usually
-holds a single image and a yearly median or mean is that one count (the
-tooltip says how many images a bucket holds). Two listed images can be the
-same picture: at one test site the images dated 2017-03-25 and 2017-05-27
-gave identical counts at all 71 thresholds. Both are counted and drawn,
-which weights that picture twice in a median or mean. In the portfolio
-trend a period often holds few sites, and a value below 100 % can also
-come from image quality, shadows or a rebuilt site. A range shows stock
+often taken in different seasons. A difference between images shows stock
 variability, but also differences in boundary fit, shadows, image quality
-and possible site changes (new buildings, re-paved lots). The current
-boundary is
-applied to older images too. Like the analysis itself, the count only sees
-the context capture (at most 190 m): parts of a very large lot beyond that
-radius are missing from every count. Counts on 0.2 m orthophotos that Esri took
+and site changes (new buildings, re-paved lots). Like the analysis itself,
+the count only sees the context capture: parts of a very large lot beyond
+it are missing from every count. Counts on 0.2 m orthophotos that Esri took
 over from the states are comparable to the main count; satellite scenes are
-excluded by the resolution limit. This is a screening estimate, not a stock
-audit.
+coarse or shown only and stay out of the figures. This is a screening
+estimate, not a stock audit.
 
 ## Counting on the image the map shows
 

@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useState } from "react";
+import { create } from "zustand";
+import type {
+  StockOutlines,
+  StockScanProgress,
+  StockSeries,
+} from "@shared/stock-series";
+import type { AnalyzedDealership } from "@shared/types";
+import { useAppStore } from "@renderer/store/appStore";
+
+/**
+ * The image series of the sites (shared/stock-series.ts) in the renderer:
+ * scans run in the main process and push their progress; this store keeps
+ * the latest progress per site, so the detail page, the map and a toast
+ * show the same scan whichever started it.
+ */
+
+interface StockScanState {
+  /** Latest progress per site id (current portfolio). */
+  progress: Record<string, StockScanProgress>;
+  /** Bumped on every progress step of a site: its series has changed. */
+  revision: Record<string, number>;
+}
+
+export const useStockScanStore = create<StockScanState>(() => ({
+  progress: {},
+  revision: {},
+}));
+
+let subscribed = false;
+
+/** Listens to the main process once; later calls do nothing. */
+function subscribe(): void {
+  if (subscribed || typeof window === "undefined" || !window.api) return;
+  subscribed = true;
+  window.api.onStockScanProgress((progress) => {
+    if (progress.sessionId !== useAppStore.getState().sessionId) return;
+    const before = useStockScanStore.getState().progress[progress.siteId];
+    useStockScanStore.setState((s) => ({
+      progress: { ...s.progress, [progress.siteId]: progress },
+      revision: {
+        ...s.revision,
+        [progress.siteId]: (s.revision[progress.siteId] ?? 0) + 1,
+      },
+    }));
+    // A scan that counted something feeds the stock range the hail EAL
+    // reads, by the rules it always had (newest sharp images).
+    const ended =
+      progress.state === "done" ||
+      (progress.state === "cancelled" && progress.done > 0);
+    if (ended && before?.state !== progress.state) {
+      void useAppStore
+        .getState()
+        .refreshStockRange(progress.siteId)
+        .catch((error: unknown) =>
+          console.error(
+            `Stock range update failed (${progress.siteId}):`,
+            error,
+          ),
+        );
+    }
+  });
+}
+
+/** The outlines a site's images are counted inside: today's and earlier. */
+export function outlinesOf(d: AnalyzedDealership): StockOutlines {
+  return {
+    current: d.boundary?.polygon ?? null,
+    periods: d.boundaryPeriods ?? [],
+  };
+}
+
+/** Whether a scan of the site runs or waits. */
+export function isScanning(progress: StockScanProgress | undefined): boolean {
+  return progress?.state === "discovering" || progress?.state === "scanning";
+}
+
+/**
+ * Starts the scan of a site's archived images (all due, or `keys` only).
+ * The portfolio is saved first: the series is stored with it.
+ */
+export async function startStockScan(
+  d: AnalyzedDealership,
+  keys?: string[],
+): Promise<void> {
+  subscribe();
+  const app = useAppStore.getState();
+  if (!app.sessionId) await app.saveSession();
+  const sessionId = useAppStore.getState().sessionId;
+  if (!sessionId) throw new Error("The portfolio could not be saved.");
+  const progress = await window.api.scanStockSeries({
+    sessionId,
+    siteId: d.id,
+    lat: d.lat,
+    lon: d.lon,
+    outlines: outlinesOf(d),
+    parameters: app.parameters,
+    ...(keys && keys.length > 0 ? { keys } : {}),
+  });
+  useStockScanStore.setState((s) => ({
+    progress: { ...s.progress, [d.id]: progress },
+  }));
+}
+
+export async function cancelStockScan(siteId: string): Promise<void> {
+  const sessionId = useAppStore.getState().sessionId;
+  if (!sessionId) return;
+  await window.api.cancelStockScan({ sessionId, siteId });
+}
+
+/**
+ * The site's series, read again whenever its scan makes progress or its
+ * outlines change. Null until the first answer, and for a portfolio not
+ * saved yet (nothing can have been scanned).
+ */
+export function useStockSeries(d: AnalyzedDealership): {
+  series: StockSeries | null;
+  loading: boolean;
+  progress: StockScanProgress | undefined;
+} {
+  subscribe();
+  const sessionId = useAppStore((s) => s.sessionId);
+  const revision = useStockScanStore((s) => s.revision[d.id] ?? 0);
+  const progress = useStockScanStore((s) => s.progress[d.id]);
+  const outlines = useMemo(
+    () => outlinesOf(d),
+    // The outlines change only with these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [d.boundary?.polygon, d.boundaryPeriods],
+  );
+  const [series, setSeries] = useState<StockSeries | null>(null);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!sessionId) {
+      setSeries(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    window.api
+      .stockSeries({
+        sessionId,
+        siteId: d.id,
+        lat: d.lat,
+        lon: d.lon,
+        outlines,
+      })
+      .then((next) => {
+        if (cancelled) return;
+        setSeries(next);
+        // A scan from before this window opened shows its last state.
+        if (next.job && !useStockScanStore.getState().progress[d.id]) {
+          useStockScanStore.setState((s) => ({
+            progress: { ...s.progress, [d.id]: next.job! },
+          }));
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled)
+          console.error("Reading the image series failed:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, d.id, d.lat, d.lon, outlines, revision]);
+  return { series, loading, progress };
+}

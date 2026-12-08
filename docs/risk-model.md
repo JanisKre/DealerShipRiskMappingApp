@@ -282,9 +282,14 @@ highest archived count, with the same λ_z and Σ p·S.
 - The point EAL, the exposure and every portfolio sum keep the current N.
   The hail EAL tile adds the portfolio range: locations with a range
   contribute their low and high EAL, the others their point EAL.
-- Counting is on request (detail dialog, or "Stock over time" on the
-  dashboard for the 20 locations with the highest EAL and no count yet), as
-  each location takes up to eight detector runs.
+- Counting is on request, site by site: "Scan all images" on the detail
+  page counts the site's image series (docs/stock-over-time.md). When the
+  scan ends, the range is rebuilt from the series by the same rules as
+  before: the eight newest dated images of 0.25 m or finer, today's
+  outline, the analysis's threshold. The series' own figures (typical and
+  highest count over all images, historical outlines) are a view and do
+  not enter the risk model. The dashboard batch for 20 locations was
+  removed in December 2026.
 - Since 25 November 2026 a count covers up to eight archived images
   instead of four, so a range counted from then on can reach further back
   and be wider; a site that was rebuilt in between shows as stock
@@ -293,7 +298,8 @@ highest archived count, with the same λ_z and Σ p·S.
   threshold. The threshold slider of the image history is a view and does
   not enter the risk model.
 
-The implementation is `stockRangeVehicles` in `shared/vehicle-timeline.ts`
+The implementation is `stockRangeVehicles` in `shared/vehicle-timeline.ts`,
+`stockRangeTimeline` in `main/services/stock-series/series.service.ts`
 and `computeEalBreakdown` in `risk/financial-loss.ts`; deterministic
 fixtures in `financial-loss.test.ts`. Limitations: the archived images are
 years apart and from different seasons; the range mixes stock variation with
