@@ -2,9 +2,10 @@
 
 release_candidate.py writes these into the model card and the NOTICE file; the
 dataset card uses the same table. Wording follows each provider's own note
-(WMS capabilities or licence page) as read on 2026-12-08. `verified` is False
-where the licence was taken from a secondary source and must be checked on the
-provider's page before a publication. Not legal advice.
+(WMS capabilities or licence page) as read on 2026-12-08; HB, MV, BY, SN and SL
+were checked on the providers' own pages on 2026-12-12 (see VERIFIED_FROM).
+`verified` is False where the licence was taken from a secondary source and must
+be checked on the provider's page before a publication. Not legal advice.
 
 `{year}` is replaced by the year(s) the tiles were fetched (data/tile_meta.csv).
 dl-de/by-2-0 requires a note that the data was changed: the tiles are resampled to
@@ -24,12 +25,26 @@ IMAGERY = {
     "NI": ("CC BY 4.0", "LGLN ({year}), CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
     "SH": ("CC BY 4.0", "© GeoBasis-DE/LVermGeo SH/CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
     "TH": ("CC BY 4.0", "© GDI-Th, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
-    "HB": ("CC BY 4.0", "Landesamt GeoInformation Bremen, CC BY", "https://creativecommons.org/licenses/by/4.0/", False),
-    "MV": ("CC BY 4.0", "© GeoBasis-DE/M-V {year}, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", False),
-    "BY": ("CC BY 4.0", "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", False),
-    "SN": ("dl-de/by-2-0", "© GeoSN ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", False),
-    "SL": ("dl-de/by-2-0", "© GeoBasis DE/LVGL-SL ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", False),
+    "HB": ("CC BY 4.0", "© GeoBasis-DE / Landesamt GeoInformation Bremen ({year}), CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
+    "MV": ("CC BY 4.0", "© GeoBasis-DE/M-V {year}, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
+    "BY": ("CC BY 4.0", "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
+    "SN": ("dl-de/by-2-0", "© GeoSN ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", True),
+    "SL": ("dl-de/by-2-0", "© GeoBasis DE/LVGL-SL ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", True),
     "ST": ("dl-de/by-2-0", "© GeoBasis-DE / LVermGeo ST ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", False),
+}
+
+# Where a licence was verified (provider's own page or service metadata, 2026-12-12).
+VERIFIED_FROM = {
+    "HB": "https://www.geo.bremen.de/sixcms/detail.php?gsid=bremen04.c.15613.de (open data from 9 June 2024, CC BY 4.0; "
+    "orthophotos named on https://www.geo.bremen.de/produkte/luftbildprodukte-11703)",
+    "MV": "WMS capabilities of https://www.geodaten-mv.de/dienste/adv_dop (AccessConstraints: CC BY 4.0, "
+    "© GeoBasis-DE/M-V <year of the last data delivery>)",
+    "BY": "https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html and "
+    "https://www.ldbv.bayern.de/produkte/nutzungsrechte_kosten/kosten.html (OpenData products: CC BY 4.0)",
+    "SN": "http://www.landesvermessung.sachsen.de/allgemeine-nutzungsbedingungen-8954.html, linked from the WMS "
+    "capabilities (dl-de/by-2-0, source note GeoSN)",
+    "SL": "https://geoportal.saarland.de/app-article/geobasisdatenuebersicht/ (DOP20: dl-de/by-2-0, "
+    "© GeoBasis DE/LVGL-SL (Jahr))",
 }
 
 # Everything a model can inherit through its start weights or training data.

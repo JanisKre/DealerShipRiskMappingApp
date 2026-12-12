@@ -78,7 +78,8 @@ export const STATE_DOP_ARCHIVES: Partial<Record<GermanState, StateDopArchive>> =
       lastYear: 2025,
       bbox: [8.97, 47.27, 13.84, 50.57],
       resolutionFor: (year) => (year >= 2006 ? 0.2 : 0.4),
-      attribution: "© Bayerische Vermessungsverwaltung ({year}), CC BY 4.0",
+      attribution:
+        "© Bayerische Vermessungsverwaltung – www.geodaten.bayern.de ({year}), CC BY 4.0",
       license: "CC BY 4.0",
     },
   };

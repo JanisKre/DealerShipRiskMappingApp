@@ -107,7 +107,8 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
       kind: "xyz",
       url: "https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}",
       resolutionM: 0.2,
-      attribution: "© Bayerische Vermessungsverwaltung ({year}), CC BY 4.0",
+      attribution:
+        "© Bayerische Vermessungsverwaltung – www.geodaten.bayern.de ({year}), CC BY 4.0",
       license: "CC BY 4.0",
       // z20 answers HTTP 400, z19 serves the 20 cm image (November 2026).
       maxZoom: 19,
@@ -159,7 +160,8 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
       // Bremen and Bremerhaven are separate layers of the same flight.
       layer: "dop10_2025_HB,dop10_2025_BHV",
       resolutionM: 0.1,
-      attribution: "© Landesamt GeoInformation Bremen ({year}), CC BY 4.0",
+      attribution:
+        "© GeoBasis-DE / Landesamt GeoInformation Bremen ({year}), CC BY 4.0",
       license: "CC BY 4.0",
       vintageYear: 2025,
       vintages: [

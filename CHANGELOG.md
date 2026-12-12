@@ -9,6 +9,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Imagery licences of Bremen, Mecklenburg-Vorpommern, Bayern, Sachsen
+  and Saarland verified.** The orthophoto licences were checked on the
+  providers' own pages and service metadata (2026-12-12) and are now marked
+  verified in `training/licences.py`, with the source of each check, so
+  the licence gate of a model release no longer blocks on them. Bremen's
+  source note now reads "© GeoBasis-DE / Landesamt GeoInformation Bremen",
+  and Bayern's orthophotos name "www.geodaten.bayern.de" as the provider
+  asks, in the training notice and in the app.
 - **Sample datasets live in this repository.** The German car dealership
   dataset (10 to 500 OpenStreetMap locations as CSV and Excel, ODbL 1.0)
   moved from the separate repository `JanisKre/dealership_dataset` to
