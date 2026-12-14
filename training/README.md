@@ -580,9 +580,12 @@ token from Hugging Face Trusted Publishing; the Hub repo gets the same tag.
 The app keeps downloading from the GitHub release.
 
 One-time setup for the Hub: create the model repo on huggingface.co, add
-this repository, branch `main` and `model-publish.yml` under its Settings →
-Trusted Publishers, and set the repository variable `HF_MODEL_REPO` to
-`<owner>/<repo>`. A local upload (`hub_publish.py upload --repo-id … --tag
+this repository, branch `main`, `model-publish.yml` and, where the form asks
+for one, the environment `model-publish` under its Settings → Trusted
+Publishers, and set the repository variable `HF_MODEL_REPO` to
+`<owner>/<repo>`. The workflow runs in the GitHub environment
+`model-publish`, which accepts only `main` and waits for the maintainer's
+approval. A local upload (`hub_publish.py upload --repo-id … --tag
 …`) takes a fine-grained write token from `HF_TOKEN` instead; it needs
 `pip install -r requirements-publish.txt`.
 

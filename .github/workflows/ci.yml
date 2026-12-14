@@ -80,7 +80,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/training-venv"
           "$RUNNER_TEMP/training-venv/bin/pip" install --disable-pip-version-check -q "$(grep -E '^numpy==' requirements.lock.txt)" "$(grep -E '^pillow==' requirements.lock.txt)"
           "$RUNNER_TEMP/training-venv/bin/python" -m unittest discover -s tests
-      - run: npm ci
+      # Dependency install scripts stay off. CI's npm 10 does not read the
+      # allowScripts list in package.json, so every script in the tree would
+      # run here, with this job's token. None is needed: better-sqlite3 loads
+      # its bundled N-API prebuild, sharp and Electron fetch nothing at
+      # install, and onnxruntime-node's script only fetches GPU providers.
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
@@ -93,8 +98,8 @@ jobs:
       # import preview, on a throw-away profile.
       - run: xvfb-run --auto-servernum npm run test:e2e
       # The gate covers what ships in the app. Build tools (electron-builder,
-      # node-gyp) are watched by Dependabot alerts, triaged by hand; their tar
-      # advisories have no fix node-gyp can use yet.
+      # node-gyp) are watched by Dependabot alerts and fixed through
+      # overrides in package.json where upstream lags.
       - run: npm audit --omit=dev --audit-level=high
 
   # The app ships for macOS and Windows: unit tests, build and the end-to-end
@@ -116,7 +121,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: desktop-app/package-lock.json
-      - run: npm ci
+      # Install scripts off (see verify).
+      - run: npm ci --ignore-scripts
       # Electron fetches its binary on first use, not during `npm ci`. The
       # parallel test workers would each start that download and collide on
       # Windows ("Electron failed to install correctly"), so it is done once.

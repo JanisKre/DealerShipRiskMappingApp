@@ -37,6 +37,8 @@ These live in the repository settings and are not stored as files:
 - Releases are immutable: once published, the tag and the assets are locked.
 - Environment `release`: the maintainer approves each publication; only `v*`
   tags and `main` may deploy to it.
+- Environment `model-publish`: the maintainer approves each upload to the
+  Hugging Face Hub; only `main` may deploy to it.
 - Environment `github-pages`: only `main` may deploy.
 - Pull requests merge by squash only.
 - Secret scanning with push protection, Dependabot alerts and security
@@ -48,6 +50,14 @@ These live in the repository settings and are not stored as files:
 - An admin can edit or disable a ruleset. A token that carries the
   repository's Administration permission can do the same, so day-to-day
   tokens should not carry it.
+- Anyone with write access can start a workflow from their own branch,
+  including a changed one, and give it a write token and an OIDC token.
+  Environments protect the workflows on `main`, not that. Collaborators
+  who do not need to push get the Triage role, and a release attestation
+  is checked against its tag (`--source-ref`), which only admins create.
+- CI and release installs run with `--ignore-scripts`: the runners' npm 10
+  does not read `allowScripts` in package.json. No check needs a script;
+  the release builds the native modules for Electron with `npm run rebuild`.
 - Push rules (file size, file extensions, paths) are not available for
   public repositories on a personal account. The pre-commit hook and CI
   cover secrets; `.gitignore` covers model binaries and build output.

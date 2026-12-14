@@ -11,8 +11,9 @@ name: Publish model to Hugging Face
 # can write to one repo. No long-lived Hub secret is stored here.
 #
 # One-time setup by the owner (see training/README.md, "Publishing to the Hub"):
-# create the Hub repo, add this repository, branch main and this workflow file
-# as its Trusted Publisher, and set the repository variable HF_MODEL_REPO.
+# create the Hub repo, add this repository, branch main, this workflow file
+# and, where the form asks for one, the environment model-publish as its
+# Trusted Publisher, and set the repository variable HF_MODEL_REPO.
 
 on:
   workflow_dispatch:
@@ -34,6 +35,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The "model-publish" environment accepts only main and waits for the
+    # maintainer's approval, so a collaborator who can start workflows still
+    # cannot push weights to the Hub on their own.
+    environment: model-publish
     permissions:
       contents: read
       id-token: write

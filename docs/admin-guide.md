@@ -18,8 +18,15 @@ GitHub build-provenance attestation. Check a file before you deploy it:
 ```bash
 shasum -a 256 -c SHA256SUMS-windows-2022.txt --ignore-missing
 gh attestation verify dealership-risk-desktop-win-x64.msi \
-  --repo JanisKre/DealerShipRiskMappingApp
+  --repo JanisKre/DealerShipRiskMappingApp \
+  --signer-workflow JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.7.0 \
+  --deny-self-hosted-runners
 ```
+
+Use the tag of the release you downloaded in `--source-ref`. Release tags
+can only be created by the maintainer and never moved, so this rejects an
+attestation that a workflow on any other branch could have produced.
 
 | Platform | File                                         | Scope                         | Use for                                             |
 | -------- | -------------------------------------------- | ----------------------------- | --------------------------------------------------- |

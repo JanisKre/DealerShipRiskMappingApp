@@ -177,7 +177,9 @@ Hardening of the packaged app and its supply chain:
   only after the maintainer approves it and is immutable from then on (tag
   and assets are locked), and every release carries checksums, an SBOM and a
   build-provenance attestation (`gh attestation verify <file> --repo
-JanisKre/DealerShipRiskMappingApp`). Once a certificate exists, set
+JanisKre/DealerShipRiskMappingApp --signer-workflow
+JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml --source-ref
+refs/tags/<tag>`; see docs/admin-guide.md). Once a certificate exists, set
   `win.signtoolOptions.publisherName` in `electron-builder.json` so
   electron-updater also checks the publisher.
 - The local database is not encrypted beyond the OS keychain secrets; it
