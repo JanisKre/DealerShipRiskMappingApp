@@ -26,15 +26,10 @@ import {
 } from "@renderer/components/ui/tooltip";
 import { isoDate, num } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
-import {
-  isScanning,
-  outlinesOf,
-  startStockScan,
-} from "@renderer/lib/useStockSeries";
-import { useAppStore } from "@renderer/store/appStore";
+import { isScanning, startStockScan } from "@renderer/lib/useStockSeries";
 import { useMapStore } from "@renderer/store/mapStore";
 import { PANEL_ACTION_CLASS, PANEL_HINT_CLASS } from "./panelStyles";
-import { thresholdPreviewKey, type RecountImage } from "./useMapImagery";
+import type { RecountImage } from "./useMapImagery";
 import { sceneOfImage, stepImages } from "./seriesSteps";
 
 /** How long each image shows while two are compared (ms). */
@@ -78,8 +73,8 @@ function signed(value: number): string {
 
 /**
  * The selected site's image series on the map: steps through its archived
- * images, draws the vehicles stored for the image in view at once (no
- * detector run), says how its count compares with the next older image
+ * images (the map draws the vehicles stored for the image in view, see
+ * useSeriesImageVehicles), says how its count compares with the next older image
  * and the count basis, counts an image that is not in the series yet, and
  * blinks between two images. A view: the site's count and risk stay as
  * they are.
@@ -103,12 +98,10 @@ export function SeriesImageControl({
   archive: readonly ImageryCandidate[];
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const sessionId = useAppStore((s) => s.sessionId);
   const pinned = useMapStore((s) => s.pinnedWayback);
   const pinnedArchive = useMapStore((s) => s.pinnedArchive);
   const setPinned = useMapStore((s) => s.setPinnedWayback);
   const setPinnedArchive = useMapStore((s) => s.setPinnedArchive);
-  const setPreview = useMapStore((s) => s.setThresholdPreview);
   const setLayers = useMapStore((s) => s.setLayers);
   const viewThreshold = useMapStore((s) => s.stockViewThreshold);
   const [blink, setBlink] = useState<{
@@ -134,44 +127,9 @@ export function SeriesImageControl({
         ? scenes.find((s) => s.image.wayback?.release === pinned.release)
         : undefined;
   const counted = scene?.status === "done" && !scene.stale;
-  const previewKey = target ? thresholdPreviewKey(target) : null;
-  const boundary = site.boundary;
 
-  // The stored vehicles of the image in view, drawn in place of the site's
-  // own dots: from the series, without the detector.
-  useEffect(() => {
-    if (!counted || !scene || !sessionId || !previewKey) return;
-    let cancelled = false;
-    window.api
-      .stockSceneBoxes({
-        sessionId,
-        siteId: site.id,
-        key: scene.key,
-        outlines: outlinesOf(site),
-      })
-      .then((boxes) => {
-        if (cancelled || !boxes) return;
-        setPreview({
-          siteId: site.id,
-          imageKey: previewKey,
-          boundary,
-          sweep: {
-            thresholds: boxes.thresholds,
-            threshold: boxes.threshold,
-            boxes: boxes.boxes,
-            counts: boxes.counts,
-          },
-        });
-      })
-      .catch((error: unknown) =>
-        console.error("Reading the stored vehicles failed:", error),
-      );
-    return () => {
-      cancelled = true;
-    };
-    // Read again when the image, its scan or the outline changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [counted, scene?.key, scene?.scannedAt, previewKey, boundary, sessionId]);
+  // The stored vehicles of the image in view are drawn by the map itself
+  // (useSeriesImageVehicles), so they show with this panel closed too.
 
   // Blinking: the map switches between the two images.
   useEffect(() => {

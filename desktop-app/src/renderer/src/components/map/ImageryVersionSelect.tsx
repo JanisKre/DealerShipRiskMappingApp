@@ -365,15 +365,22 @@ export function ImageryVersionSelect({
           <dd className="min-w-0">{current.detail}</dd>
         </dl>
         <p className="text-muted-foreground">{archiveStatus}</p>
-        {detectionsShown && selectedOffImage && !previewShown && (
-          <Alert variant="warning" className="px-2.5 py-2">
-            <AlertDescription className="text-foreground">
-              {t("map.layerPanel.dotsOffImage", {
-                image: summary(selectedOffImage),
-              })}
-            </AlertDescription>
-          </Alert>
-        )}
+        {/* With an archived image pinned the site's own dots are not
+            drawn at all (useSeriesImageVehicles); the stepper says
+            whether the image has its own vehicles. */}
+        {detectionsShown &&
+          selectedOffImage &&
+          !previewShown &&
+          pinned == null &&
+          pinnedArchive == null && (
+            <Alert variant="warning" className="px-2.5 py-2">
+              <AlertDescription className="text-foreground">
+                {t("map.layerPanel.dotsOffImage", {
+                  image: summary(selectedOffImage),
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
       </div>
       {seriesShown && site && (
         <SeriesImageControl

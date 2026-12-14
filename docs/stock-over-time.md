@@ -131,11 +131,11 @@ checked in December 2026):
 Every counted image is listed and drawn. Only **comparable** images enter
 the typical and the highest count (`sceneComparability`):
 
-| Class      | Rule                                                                   | In the figures   |
-| ---------- | ---------------------------------------------------------------------- | ---------------- |
-| comparable | ≤ 0.25 m, dated, every tile loaded at the image's zoom, roofs masked   | yes              |
-| coarse     | up to 0.31 m, or no roof mask, or a capture zoom below the image's own | no, drawn hollow |
-| shown only | coarser than 0.31 m, undated, or tiles missing                         | no, drawn small  |
+| Class      | Rule                                                                   | In the figures |
+| ---------- | ---------------------------------------------------------------------- | -------------- |
+| comparable | ≤ 0.25 m, dated, every tile loaded at the image's zoom, roofs masked   | yes            |
+| coarse     | up to 0.31 m, or no roof mask, or a capture zoom below the image's own | no, pale bar   |
+| shown only | coarser than 0.31 m, undated, or tiles missing                         | no, pale bar   |
 
 The detector is trained on 0.10–0.20 m orthophotos; on 0.3–0.5 m satellite
 scenes it misses vehicles, so a coarse image would set a minimum by how it
@@ -208,7 +208,21 @@ model.
   maximum of the images that exist, not of the stock: a lot photographed
   three times has a 73 % chance that none of the three caught one of its
   fullest 10 % of days. The UI never calls it "maximum stock".
-- **Lowest count**: likewise, the lowest comparable count.
+- **Range**: the lowest and highest comparable count, in the typical
+  stock's hint.
+- **Development** (`stockTrend`): the highest comparable count of the
+  first year with one against that of the last, as a change in percent;
+  within ±10 % (`TREND_STEADY_SHARE`) it reads "steady". A plain
+  comparison of two years, not a fitted trend: one busy or empty day at
+  either end moves it. Shown only from the _indicative_ grade on (at least
+  3 comparable images, two years).
+
+**Year view.** The chart has one bar per calendar year (`stockByYear`),
+up to the year's highest comparable count; a year with only coarse or
+shown-only images gets a pale bar, a year without an image an empty slot,
+so gaps in the archive stay visible. A bar selects its image; "Show this
+image on the map" opens it there with its stored vehicles. The full list
+with classes, bands, review and retry is folded under "All images".
 
 - **Evidence** (`evidenceGrade`): fewer than 3 comparable images is
   _insufficient_ (the figures are shown but rest on too few days, and the
@@ -252,7 +266,12 @@ section carries the series (`SeriesImageControl.tsx`):
 - **Stored vehicles at once.** For an image the series has counted, the
   map draws its stored vehicles (IPC `stockSeries:boxes`) in place of the
   site's own dots, without a detector run, and the threshold slider shows
-  and hides them as with the threshold preview. A readout gives the count,
+  and hides them as with the threshold preview. The map loads them itself
+  (`useSeriesImageVehicles`), so they show with the layer panel closed,
+  for an image opened from the detail dialog too. While an archived image
+  without stored vehicles is shown, the site's own dots are not drawn at
+  all: they were counted on another image and would sit on empty stalls.
+  An image opened from the dialog is framed on its lot. A readout gives the count,
   the difference to the next older dated image and to the image of the
   site's count, and the comparability class.
 - **Count this image.** An image the series has not counted is added and

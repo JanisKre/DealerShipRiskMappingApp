@@ -91,6 +91,7 @@ import { ParcelPickerLayer } from "./ParcelPickerLayer";
 import { useParcelPickerStore } from "./parcelPickerStore";
 import { useMapExport } from "./useMapExport";
 import { thresholdPreviewKey, useMapImagery } from "./useMapImagery";
+import { useSeriesImageVehicles } from "./useSeriesImageVehicles";
 import { keptAtIndex, sweepIndex } from "@shared/vehicle-timeline";
 
 // Geoman works on opted-in layers only (`pmIgnore: false`): the map and the
@@ -108,6 +109,9 @@ const NARROW_MAP_PX = 680;
 
 /** Below the zoom control, when no notice is shown. */
 const CARDS_MIN_TOP_PX = 88;
+
+/** Below this zoom an opened series image is framed on its lot. */
+const SERIES_IMAGE_MIN_ZOOM = 17;
 
 export function MapPage(): React.JSX.Element {
   const { t } = useTranslation();
@@ -444,7 +448,22 @@ export function MapPage(): React.JSX.Element {
       visible: sweep.boxes.map((box) => keptAtIndex(box.kept, index)),
     };
   }, [thresholdPreview, previewTarget, selectedDealership, stockViewThreshold]);
+  // An image of the site's series picked in the detail dialog or the
+  // stepper: its stored vehicles replace the site's own dots. Those were
+  // counted on another (newer) image, so they are not drawn over this one,
+  // not even faintly, until the image's own vehicles are there.
+  const seriesImage = useSeriesImageVehicles(selectedDealership, previewTarget);
   const offImage = imagery.offImageDetections;
+  const hiddenDetectionsId =
+    seriesImage.active &&
+    detectionPreview == null &&
+    selectedDealership != null &&
+    offImage != null &&
+    (offImage.all
+      ? selectedDealership.id !== offImage.except
+      : selectedDealership.id === offImage.only)
+      ? selectedDealership.id
+      : null;
   const isOffImage = useCallback(
     (id: string): boolean =>
       offImage != null &&
@@ -479,6 +498,20 @@ export function MapPage(): React.JSX.Element {
   useEffect(() => {
     frameSelectedLot();
   }, [editing, selectedId]);
+
+  // An image of the series opened for the selected site (detail dialog,
+  // version list): the map frames the lot, where its vehicles can be
+  // checked. Not again while stepping through the images, and not when the
+  // user is already close.
+  const frameSeriesImage = useEffectEvent(() => {
+    if (!seriesImage.active || !selectedBoundary) return;
+    if ((mapView?.zoom ?? 0) >= SERIES_IMAGE_MIN_ZOOM) return;
+    const bounds = geometryBounds(selectedBoundary);
+    if (bounds) setFitRequest({ bounds });
+  });
+  useEffect(() => {
+    frameSeriesImage();
+  }, [seriesImage.active, selectedId]);
 
   // Parcels and Address act on the selected location. With none selected
   // (a fresh start, editing started from the layer panel) they take the one
@@ -729,6 +762,7 @@ export function MapPage(): React.JSX.Element {
             onDraftChange={detectionReview.setDraft}
             isOffImage={isOffImage}
             preview={detectionPreview}
+            hiddenId={hiddenDetectionsId}
           />
         )}
 

@@ -361,11 +361,14 @@ it with a detector run per threshold.
   series is read, per threshold, because the roof mask keeps a roof whose
   detections are packed like a parking deck, and how many there are
   depends on the threshold.
-- **Chart**: the image history draws one dot per image
-  (`StockSeriesChart.tsx`): filled for comparable images, hollow for coarse
-  ones, small for images shown only; the typical stock as a dashed line,
-  the highest count ringed, the image of the site's count highlighted, the
-  hail seasons shaded. The threshold slider recounts table, chart and
+- **Chart**: the image history draws one bar per year
+  (`StockSeriesChart.tsx`, `stockByYear`): up to the year's highest
+  comparable count, labelled with the number; the year of the highest
+  count full, the others lighter, a year with only coarse or shown-only
+  images pale, a year without an image empty; the typical stock as a
+  dashed line. A bar selects its image, which can be opened on the map.
+  The uncertainty band and the classes stay in the image list ("All
+  images"). The threshold slider recounts table, chart and
   figures from the stored vehicles, without the detector. It is the
   session's stock view threshold (`stockViewThreshold` in the map store,
   not persisted), shared with the map's threshold preview and the

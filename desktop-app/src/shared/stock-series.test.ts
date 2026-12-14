@@ -17,6 +17,8 @@ import {
   sceneKey,
   evidenceGrade,
   seriesFigures,
+  stockByYear,
+  stockTrend,
   surveyCopyOf,
   type StockSeriesScene,
 } from "./stock-series";
@@ -245,6 +247,68 @@ describe("seriesFigures", () => {
       null,
     );
     expect(none).toMatchObject({ typical: null, highest: null, lowest: null });
+  });
+});
+
+describe("stockByYear and stockTrend", () => {
+  it("groups the counted images by year and keeps empty years", () => {
+    const scenes = [
+      scene("a", "2024-06-01", [40, 38, 30]),
+      scene("b", "2024-03-01", [52, 50, 44]),
+      // Coarse: shown with its year, never its highest.
+      scene("c", "2022-05-01", [90, 90, 90], { roofMask: null }),
+      scene("d", "2021-05-01", [20, 20, 18]),
+      scene("u", null, [70, 70, 70]),
+      scene("q", "2019-05-01", [], { status: "queued", counts: undefined }),
+    ];
+    const years = stockByYear(scenes, null);
+    expect(years.map((y) => y.year)).toEqual([2021, 2022, 2023, 2024]);
+    expect(years[0].highest?.count).toBe(20);
+    expect(years[1]).toMatchObject({ highest: null });
+    expect(years[1].other.map((p) => p.key)).toEqual(["c"]);
+    expect(years[2]).toMatchObject({
+      comparable: [],
+      other: [],
+      highest: null,
+    });
+    expect(years[3].comparable.map((p) => p.key)).toEqual(["b", "a"]);
+    expect(years[3].highest).toEqual({
+      key: "b",
+      capturedAt: "2024-03-01",
+      count: 50,
+    });
+  });
+
+  it("compares the first and the last year with a comparable image", () => {
+    const up = stockTrend(
+      stockByYear(
+        [
+          scene("a", "2016-05-01", [40, 40, 40]),
+          scene("b", "2020-05-01", [90, 90, 90]),
+          scene("c", "2025-05-01", [60, 60, 60]),
+        ],
+        null,
+      ),
+    );
+    expect(up).toEqual({
+      from: { year: 2016, count: 40 },
+      to: { year: 2025, count: 60 },
+      change: 0.5,
+      direction: "up",
+    });
+    const steady = stockTrend(
+      stockByYear(
+        [
+          scene("a", "2016-05-01", [100, 100, 100]),
+          scene("b", "2025-05-01", [95, 95, 95]),
+        ],
+        null,
+      ),
+    );
+    expect(steady?.direction).toBe("steady");
+    expect(
+      stockTrend(stockByYear([scene("a", "2016-05-01", [5, 5, 5])], null)),
+    ).toBeNull();
   });
 });
 

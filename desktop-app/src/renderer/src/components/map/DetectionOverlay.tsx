@@ -76,6 +76,7 @@ export function DetectionOverlay({
   onDraftChange,
   isOffImage,
   preview = null,
+  hiddenId = null,
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   selectedId: string | null;
@@ -90,6 +91,12 @@ export function DetectionOverlay({
   isOffImage?: (id: string) => boolean;
   /** Threshold preview of the selected site; not while reviewing. */
   preview?: DetectionPreview | null;
+  /**
+   * A site whose dots are not drawn: the selected site while an older image
+   * of its series is shown that has no stored vehicles (yet). A review
+   * still draws them.
+   */
+  hiddenId?: string | null;
 }>): React.JSX.Element {
   const display = useMapStore((s) => s.detectionDisplay);
   const selected = dealerships.find((d) => d.id === selectedId);
@@ -174,13 +181,15 @@ export function DetectionOverlay({
     !display.onlySelected && view.zoom >= ALL_DETECTIONS_MIN_ZOOM
       ? view.bounds.pad(0.2)
       : null;
+  const hidden = activeDraft ? null : hiddenId;
   const drawn = dealerships.filter(
     (d) =>
-      d.id === selected?.id ||
-      (neighbours != null &&
-        d.lat != null &&
-        d.lon != null &&
-        neighbours.contains([d.lat, d.lon])),
+      d.id !== hidden &&
+      (d.id === selected?.id ||
+        (neighbours != null &&
+          d.lat != null &&
+          d.lon != null &&
+          neighbours.contains([d.lat, d.lon]))),
   );
 
   function removePoint(
@@ -293,6 +302,7 @@ export function DetectionOverlay({
 
       {selected &&
         !activePreview &&
+        selected.id !== hidden &&
         manualPoints.map((p, i) => {
           const faint = !activeDraft && (isOffImage?.(selected.id) ?? false);
           return (

@@ -628,6 +628,111 @@ export function seriesFigures(
   };
 }
 
+/** One calendar year of the series, for the year-by-year view. */
+export interface StockYear {
+  year: number;
+  /** Comparable images of the year, oldest first: they set the figures. */
+  comparable: SeriesPoint[];
+  /** Other counted images of the year: coarse, partial or outdated. */
+  other: SeriesPoint[];
+  /** Highest comparable count of the year; null without one. */
+  highest: SeriesPoint | null;
+}
+
+/**
+ * The counted images by year of capture, at `threshold`, with the same
+ * rules as `seriesFigures`: every year from the oldest to the newest dated
+ * image, years without an image included (empty), so gaps stay visible.
+ * Undated images have no year and are left out.
+ */
+export function stockByYear(
+  scenes: readonly StockSeriesScene[],
+  threshold: number | null,
+): StockYear[] {
+  const byYear = new Map<number, StockYear>();
+  for (const scene of scenes) {
+    if (scene.status !== "done") continue;
+    const comparability = sceneComparability(scene);
+    const count = sceneCountAt(scene, threshold);
+    const capturedAt = scene.image.capturedAt;
+    if (comparability == null || count == null || !capturedAt) continue;
+    const year = Number(capturedAt.slice(0, 4));
+    if (!Number.isInteger(year)) continue;
+    const entry = byYear.get(year) ?? {
+      year,
+      comparable: [],
+      other: [],
+      highest: null,
+    };
+    const point = { key: scene.key, capturedAt, count };
+    const stale = scene.stale && scene.review?.correctedCount == null;
+    if (comparability === "comparable" && !stale) {
+      entry.comparable.push(point);
+      if (!entry.highest || count > entry.highest.count) entry.highest = point;
+    } else {
+      entry.other.push(point);
+    }
+    byYear.set(year, entry);
+  }
+  if (byYear.size === 0) return [];
+  const byDate = (a: SeriesPoint, b: SeriesPoint): number =>
+    (a.capturedAt ?? "").localeCompare(b.capturedAt ?? "");
+  const years = [...byYear.keys()];
+  const out: StockYear[] = [];
+  for (let y = Math.min(...years); y <= Math.max(...years); y++) {
+    const entry = byYear.get(y);
+    out.push(
+      entry
+        ? {
+            ...entry,
+            comparable: entry.comparable.sort(byDate),
+            other: entry.other.sort(byDate),
+          }
+        : { year: y, comparable: [], other: [], highest: null },
+    );
+  }
+  return out;
+}
+
+/** Within this share either way, the stock counts as unchanged. */
+export const TREND_STEADY_SHARE = 0.1;
+
+/** How the highest comparable count of the first year compares with the last. */
+export interface StockTrend {
+  from: { year: number; count: number };
+  to: { year: number; count: number };
+  /** Change as a share of the first year (0.25: +25 %); null from zero. */
+  change: number | null;
+  direction: "up" | "down" | "steady";
+}
+
+/**
+ * The first and the last year with a comparable image, compared by their
+ * highest count. A plain comparison of two years, not a fitted trend: one
+ * busy or empty day at either end moves it. Null with fewer than two such
+ * years.
+ */
+export function stockTrend(years: readonly StockYear[]): StockTrend | null {
+  const withCount = years.filter((y) => y.highest != null);
+  if (withCount.length < 2) return null;
+  const first = withCount[0];
+  const last = withCount[withCount.length - 1];
+  const from = { year: first.year, count: first.highest!.count };
+  const to = { year: last.year, count: last.highest!.count };
+  const change = from.count > 0 ? (to.count - from.count) / from.count : null;
+  const direction =
+    change == null
+      ? to.count > 0
+        ? "up"
+        : "steady"
+      : Math.abs(change) <= TREND_STEADY_SHARE
+        ? "steady"
+        : change > 0
+          ? "up"
+          : "down";
+  return { from, to, change, direction };
+}
+
 // --- Used area -------------------------------------------------------------------
 
 /** Cell size of the used-area grid (metres): tolerates residual shift. */

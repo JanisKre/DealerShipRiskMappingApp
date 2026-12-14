@@ -1,4 +1,4 @@
-import { captureDate, isoDate, num } from "@renderer/lib/format";
+import { captureDate, isoDate, num, pct } from "@renderer/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -23,12 +23,15 @@ import {
   statedAccuracyM,
   sceneKey,
   seriesFigures,
+  stockByYear,
+  stockTrend,
   STOCK_SCAN_NEEDS_MODEL,
   STOCK_SCAN_NO_IMAGES,
   type Comparability,
   type StockSeriesScene,
 } from "@shared/stock-series";
 import { Badge } from "@renderer/components/ui/badge";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Button } from "@renderer/components/ui/button";
 import { Progress } from "@renderer/components/ui/progress";
@@ -226,6 +229,7 @@ export function ImageryHistorySection({
   const setBasemap = useMapStore((s) => s.setBasemap);
   const setPinnedWayback = useMapStore((s) => s.setPinnedWayback);
   const setPinnedArchive = useMapStore((s) => s.setPinnedArchive);
+  const setLayers = useMapStore((s) => s.setLayers);
   const viewThreshold = useMapStore((s) => s.stockViewThreshold);
   const setViewThreshold = useMapStore((s) => s.setStockViewThreshold);
   const { series, loading, progress } = useStockSeries(d);
@@ -250,6 +254,15 @@ export function ImageryHistorySection({
   const figures = useMemo(
     () => seriesFigures(scenes, viewThreshold),
     [scenes, viewThreshold],
+  );
+  // Two years of a thin series say little: the comparison waits for the
+  // evidence a peak needs as well.
+  const trend = useMemo(
+    () =>
+      figures.grade === "insufficient"
+        ? null
+        : stockTrend(stockByYear(scenes, viewThreshold)),
+    [scenes, viewThreshold, figures.grade],
   );
   const chosen = d.detection?.imagery?.chosen;
   const analysedKey =
@@ -286,8 +299,12 @@ export function ImageryHistorySection({
     else if (image.wayback) setPinnedWayback(image.wayback, d.id);
     else return;
     setBasemap("satellite");
-    select(d.id);
+    // The image is opened to look at its vehicles.
+    setLayers({ detections: true });
+    // Close first: the dashboard clears the selection when its dialog
+    // closes, and the map would then draw no site's vehicles for the image.
     onClose();
+    select(d.id);
     navigate("/");
   }
 
@@ -410,9 +427,19 @@ export function ImageryHistorySection({
         <Figure
           label={t("dashboard.detailDialog.stockSeries.typical")}
           value={figures.typical != null ? num(figures.typical, 1) : "–"}
-          hint={t("dashboard.detailDialog.stockSeries.typicalHint", {
-            count: figures.comparable,
-          })}
+          hint={[
+            t("dashboard.detailDialog.stockSeries.typicalHint", {
+              count: figures.comparable,
+            }),
+            figures.lowest && highest && figures.lowest.count !== highest.count
+              ? t("dashboard.detailDialog.stockSeries.rangeHint", {
+                  low: num(figures.lowest.count),
+                  high: num(highest.count),
+                })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         />
         <Figure
           label={t("dashboard.detailDialog.stockSeries.highest")}
@@ -434,12 +461,25 @@ export function ImageryHistorySection({
           {...(highest ? { onClick: () => setSelectedKey(highest.key) } : {})}
         />
         <Figure
-          label={t("dashboard.detailDialog.stockSeries.lowest")}
-          value={figures.lowest ? num(figures.lowest.count) : "–"}
+          label={t("dashboard.detailDialog.stockSeries.trend")}
+          value={
+            !trend
+              ? "–"
+              : trend.direction === "steady"
+                ? t("dashboard.detailDialog.stockSeries.trendSteady")
+                : trend.change == null
+                  ? t("dashboard.detailDialog.stockSeries.trendFromZero")
+                  : `${trend.change > 0 ? "+" : "−"}${pct(Math.abs(trend.change))}`
+          }
           hint={
-            figures.lowest?.capturedAt
-              ? isoDate(figures.lowest.capturedAt)
-              : undefined
+            trend
+              ? t("dashboard.detailDialog.stockSeries.trendHint", {
+                  from: num(trend.from.count),
+                  fromYear: trend.from.year,
+                  to: num(trend.to.count),
+                  toYear: trend.to.year,
+                })
+              : t("dashboard.detailDialog.stockSeries.trendNone")
           }
         />
         <Figure
@@ -460,207 +500,261 @@ export function ImageryHistorySection({
         />
       </dl>
 
-      {thresholds.length > 1 && standard != null && (
-        <ThresholdSlider
-          value={viewThreshold ?? standard}
-          standard={standard}
-          min={thresholds[0]}
-          max={thresholds[thresholds.length - 1]}
-          onChange={setViewThreshold}
-        />
-      )}
-
       <StockSeriesChart
         scenes={scenes}
         threshold={viewThreshold}
         figures={figures}
-        analysedKey={analysedKey}
         selectedKey={selectedKey}
         onSelect={setSelectedKey}
       />
 
-      <Table className="text-xs">
-        <TableHeader>
-          <TableRow>
-            <TableHead>
-              {t("dashboard.detailDialog.imageryHistory.captured")}
-            </TableHead>
-            <TableHead>
-              {t("dashboard.detailDialog.imageryHistory.resolution")}
-            </TableHead>
-            <TableHead>
-              {t("dashboard.detailDialog.imageryHistory.source")}
-            </TableHead>
-            <TableHead>
-              {t("dashboard.detailDialog.stockSeries.quality")}
-            </TableHead>
-            <TableHead className="text-right">
-              {t("dashboard.detailDialog.imageryHistory.vehicles")}
-            </TableHead>
-            <TableHead className="w-0" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {scenes.map((scene) => {
-            const comparability = sceneComparability(scene);
-            const count = sceneCountAt(scene, viewThreshold);
-            const notes = caveats(scene, t).join(" ");
-            const current = progress?.current === scene.key && scanning;
-            return (
-              <TableRow
-                key={scene.key}
-                data-scene={scene.key}
-                data-state={scene.key === selectedKey ? "selected" : undefined}
-                className="cursor-pointer"
-                onClick={() => setSelectedKey(scene.key)}
-              >
-                <TableCell className="font-medium">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="whitespace-nowrap">
-                      {scene.image.capturedAt
-                        ? captureDate(
-                            scene.image.capturedAt,
-                            capturePrecision(scene.image),
-                          )
-                        : t("map.legend.imageryUnknown")}
-                    </span>
-                    {scene.key === analysedKey && (
-                      <Badge variant="outline" className="whitespace-nowrap">
-                        {t("dashboard.detailDialog.imageryHistory.countBasis")}
-                      </Badge>
-                    )}
-                    {scene.review?.excluded && (
-                      <Badge variant="outline" className="whitespace-nowrap">
-                        {t(
-                          "dashboard.detailDialog.stockSeries.review.excludedBadge",
-                        )}
-                      </Badge>
-                    )}
-                    {scene.review?.correctedCount != null && (
-                      <Badge variant="outline" className="whitespace-nowrap">
-                        {t(
-                          "dashboard.detailDialog.stockSeries.review.manualBadge",
-                        )}
-                      </Badge>
-                    )}
-                    {scene.key === highest?.key && (
-                      <Badge variant="secondary" className="whitespace-nowrap">
-                        {t("dashboard.detailDialog.stockSeries.highestBadge")}
-                      </Badge>
-                    )}
-                    {scene.outline?.kind === "period" && (
-                      <Hint
-                        text={t(
-                          "dashboard.detailDialog.stockSeries.periodOutline",
-                          {
-                            until: isoDate(scene.outline.until!),
-                          },
-                        )}
-                      >
+      {selectedScene && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="font-medium">
+            {selectedScene.image.capturedAt
+              ? captureDate(
+                  selectedScene.image.capturedAt,
+                  capturePrecision(selectedScene.image),
+                )
+              : t("map.legend.imageryUnknown")}
+          </span>
+          {selectedScene.status === "done" &&
+            sceneCountAt(selectedScene, viewThreshold) != null && (
+              <span className="tabular-nums text-muted-foreground">
+                {t("dashboard.detailDialog.stockSeries.tooltipCount", {
+                  count: sceneCountAt(selectedScene, viewThreshold)!,
+                  vehicles: num(sceneCountAt(selectedScene, viewThreshold)),
+                })}
+              </span>
+            )}
+          {(selectedScene.image.wayback || selectedScene.image.archive) && (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => showOnMap(selectedScene.image)}
+            >
+              <MapPin />
+              {t("dashboard.detailDialog.stockSeries.showOnMap")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <Disclosure
+        title={t("dashboard.detailDialog.stockSeries.listTitle")}
+        summary={t("dashboard.detailDialog.stockSeries.listSummary", {
+          count: scenes.length,
+        })}
+        // Open while an image needs a retry.
+        defaultOpen={figures.failed > 0}
+        contentClassName="space-y-3"
+      >
+        {thresholds.length > 1 && standard != null && (
+          <ThresholdSlider
+            value={viewThreshold ?? standard}
+            standard={standard}
+            min={thresholds[0]}
+            max={thresholds[thresholds.length - 1]}
+            onChange={setViewThreshold}
+          />
+        )}
+
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>
+                {t("dashboard.detailDialog.imageryHistory.captured")}
+              </TableHead>
+              <TableHead>
+                {t("dashboard.detailDialog.imageryHistory.resolution")}
+              </TableHead>
+              <TableHead>
+                {t("dashboard.detailDialog.imageryHistory.source")}
+              </TableHead>
+              <TableHead>
+                {t("dashboard.detailDialog.stockSeries.quality")}
+              </TableHead>
+              <TableHead className="text-right">
+                {t("dashboard.detailDialog.imageryHistory.vehicles")}
+              </TableHead>
+              <TableHead className="w-0" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {scenes.map((scene) => {
+              const comparability = sceneComparability(scene);
+              const count = sceneCountAt(scene, viewThreshold);
+              const notes = caveats(scene, t).join(" ");
+              const current = progress?.current === scene.key && scanning;
+              return (
+                <TableRow
+                  key={scene.key}
+                  data-scene={scene.key}
+                  data-state={
+                    scene.key === selectedKey ? "selected" : undefined
+                  }
+                  className="cursor-pointer"
+                  onClick={() => setSelectedKey(scene.key)}
+                >
+                  <TableCell className="font-medium">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="whitespace-nowrap">
+                        {scene.image.capturedAt
+                          ? captureDate(
+                              scene.image.capturedAt,
+                              capturePrecision(scene.image),
+                            )
+                          : t("map.legend.imageryUnknown")}
+                      </span>
+                      {scene.key === analysedKey && (
+                        <Badge variant="outline" className="whitespace-nowrap">
+                          {t(
+                            "dashboard.detailDialog.imageryHistory.countBasis",
+                          )}
+                        </Badge>
+                      )}
+                      {scene.review?.excluded && (
+                        <Badge variant="outline" className="whitespace-nowrap">
+                          {t(
+                            "dashboard.detailDialog.stockSeries.review.excludedBadge",
+                          )}
+                        </Badge>
+                      )}
+                      {scene.review?.correctedCount != null && (
+                        <Badge variant="outline" className="whitespace-nowrap">
+                          {t(
+                            "dashboard.detailDialog.stockSeries.review.manualBadge",
+                          )}
+                        </Badge>
+                      )}
+                      {scene.key === highest?.key && (
                         <Badge
-                          variant="outline"
+                          variant="secondary"
+                          className="whitespace-nowrap"
+                        >
+                          {t("dashboard.detailDialog.stockSeries.highestBadge")}
+                        </Badge>
+                      )}
+                      {scene.outline?.kind === "period" && (
+                        <Hint
+                          text={t(
+                            "dashboard.detailDialog.stockSeries.periodOutline",
+                            {
+                              until: isoDate(scene.outline.until!),
+                            },
+                          )}
+                        >
+                          <Badge
+                            variant="outline"
+                            className="whitespace-nowrap font-normal"
+                          >
+                            {t(
+                              "dashboard.detailDialog.stockSeries.periodBadge",
+                            )}
+                          </Badge>
+                        </Hint>
+                      )}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {scene.image.resolutionM != null
+                      ? formatMeters(scene.image.resolutionM, i18n.language)
+                      : "–"}
+                  </TableCell>
+                  {/* Wraps instead of cutting "Vivid Advanced · Van…": the
+                    date column had room to spare. */}
+                  <TableCell className="min-w-32 whitespace-normal break-words">
+                    {sourceOf(scene.image)}
+                  </TableCell>
+                  <TableCell>
+                    {comparability ? (
+                      <Hint text={notes}>
+                        <Badge
+                          variant={CLASS_BADGE[comparability]}
                           className="whitespace-nowrap font-normal"
                         >
-                          {t("dashboard.detailDialog.stockSeries.periodBadge")}
+                          {t(
+                            `dashboard.detailDialog.stockSeries.class.${comparability}`,
+                          )}
                         </Badge>
                       </Hint>
-                    )}
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {scene.image.resolutionM != null
-                    ? formatMeters(scene.image.resolutionM, i18n.language)
-                    : "–"}
-                </TableCell>
-                {/* Wraps instead of cutting "Vivid Advanced · Van…": the
-                    date column had room to spare. */}
-                <TableCell className="min-w-32 whitespace-normal break-words">
-                  {sourceOf(scene.image)}
-                </TableCell>
-                <TableCell>
-                  {comparability ? (
-                    <Hint text={notes}>
-                      <Badge
-                        variant={CLASS_BADGE[comparability]}
-                        className="whitespace-nowrap font-normal"
-                      >
-                        {t(
-                          `dashboard.detailDialog.stockSeries.class.${comparability}`,
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-mono">
+                    {current ? (
+                      <Loader2
+                        className="ml-auto size-3.5 animate-spin"
+                        aria-label={t(
+                          "dashboard.detailDialog.stockSeries.scanning",
                         )}
-                      </Badge>
-                    </Hint>
-                  ) : null}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-right font-mono">
-                  {current ? (
-                    <Loader2
-                      className="ml-auto size-3.5 animate-spin"
-                      aria-label={t(
-                        "dashboard.detailDialog.stockSeries.scanning",
-                      )}
-                    />
-                  ) : scene.status === "done" && count != null ? (
-                    <Hint
-                      text={bandText(scene, viewThreshold, t)}
-                      className={
-                        scene.stale || scene.duplicateOf
-                          ? "cursor-help text-muted-foreground"
-                          : "cursor-help"
-                      }
-                    >
-                      {num(count)}
-                    </Hint>
-                  ) : scene.status === "failed" ? (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      disabled={scanning || !canCount}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void scan([scene.key]);
-                      }}
-                    >
-                      <RotateCcw />
-                      {t("dashboard.detailDialog.stockSeries.retry")}
-                    </Button>
-                  ) : (
-                    <Hint
-                      text={t("dashboard.detailDialog.stockSeries.queued")}
-                      className="cursor-help text-muted-foreground"
-                    >
-                      –
-                    </Hint>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {(scene.image.wayback || scene.image.archive) && (
-                    <Tooltip delayDuration={150}>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={t(
-                            "dashboard.detailDialog.stockSeries.showOnMap",
-                          )}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            showOnMap(scene.image);
-                          }}
-                        >
-                          <MapPin />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {t("dashboard.detailDialog.stockSeries.showOnMap")}
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                      />
+                    ) : scene.status === "done" && count != null ? (
+                      <Hint
+                        text={bandText(scene, viewThreshold, t)}
+                        className={
+                          scene.stale || scene.duplicateOf
+                            ? "cursor-help text-muted-foreground"
+                            : "cursor-help"
+                        }
+                      >
+                        {num(count)}
+                      </Hint>
+                    ) : scene.status === "failed" ? (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={scanning || !canCount}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void scan([scene.key]);
+                        }}
+                      >
+                        <RotateCcw />
+                        {t("dashboard.detailDialog.stockSeries.retry")}
+                      </Button>
+                    ) : (
+                      <Hint
+                        text={t("dashboard.detailDialog.stockSeries.queued")}
+                        className="cursor-help text-muted-foreground"
+                      >
+                        –
+                      </Hint>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {(scene.image.wayback || scene.image.archive) && (
+                      <Tooltip delayDuration={150}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t(
+                              "dashboard.detailDialog.stockSeries.showOnMap",
+                            )}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              showOnMap(scene.image);
+                            }}
+                          >
+                            <MapPin />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t("dashboard.detailDialog.stockSeries.showOnMap")}
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+
+        <p className="text-xs leading-snug text-muted-foreground">
+          {t("dashboard.detailDialog.stockSeries.figuresHint")}
+        </p>
+      </Disclosure>
 
       {selectedScene?.status === "done" && (
         <SceneReviewForm
@@ -671,10 +765,6 @@ export function ImageryHistorySection({
       )}
 
       <BoundaryPeriodsEditor d={d} />
-
-      <p className="text-xs leading-snug text-muted-foreground">
-        {t("dashboard.detailDialog.stockSeries.figuresHint")}
-      </p>
     </div>
   );
 }
