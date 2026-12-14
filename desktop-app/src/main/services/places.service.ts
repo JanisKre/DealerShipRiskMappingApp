@@ -30,6 +30,7 @@ import {
   searchDealerDirectory,
 } from "./dealer-directory.service";
 import { fetchWithResilience, HttpRequestError } from "./http.service";
+import { photonApiUrl } from "./policy.service";
 import {
   normalisePlaceQuery,
   parsePlaceQuery,
@@ -49,7 +50,8 @@ import {
 
 export { normalisePlaceQuery, similarBusinessNames };
 
-const PHOTON_URL = "https://photon.komoot.io/api";
+/** The public instance; the policy (`geocoding.photonUrl`) can replace it. */
+export const PUBLIC_PHOTON_URL = "https://photon.komoot.io/api";
 
 /** Bias used without a map position: Germany as a whole. */
 const DEFAULT_BIAS = { lat: 51.16, lon: 10.45, zoom: 6 };
@@ -210,7 +212,7 @@ async function photonFetch(
   let res: Response;
   try {
     res = await fetchWithResilience(
-      `${PHOTON_URL}?${params}`,
+      `${photonApiUrl(PUBLIC_PHOTON_URL)}?${params}`,
       {},
       { retries: 0, timeoutMs: PHOTON_TIMEOUT_MS },
     );

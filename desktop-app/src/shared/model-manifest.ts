@@ -91,6 +91,17 @@ export const LEGACY_VISDRONE_MANIFEST: VehicleModelManifest = {
   ],
 };
 
+/**
+ * Evidence limitation on every count made with a model that is not the
+ * release model pinned in the app (@shared/model-release), typically one
+ * the training studio installed (`training/export.py --install`). The file
+ * matches the checksum in its own manifest, but no one except its maker
+ * checked the model. The renderer shows it as "Eigenes Modell, nicht
+ * geprüft".
+ */
+export const CUSTOM_MODEL_LIMITATION =
+  "Custom vehicle model, not the app's release model; not verified";
+
 /** Parses a manifest file's JSON, returning null when it is not a valid manifest. */
 export function parseVehicleModelManifest(
   json: unknown,

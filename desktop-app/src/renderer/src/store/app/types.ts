@@ -8,10 +8,12 @@ import type {
   HailstormScenario,
   ImportReport,
   ManualVehiclePoint,
+  ReviewStatus,
   RiskParameters,
   Session,
 } from "@shared/types";
 import { type PortfolioMergeResult } from "@shared/portfolio-merge";
+import type { RenewalMatchBy } from "@shared/renewal";
 import type { WaybackImage } from "@shared/imagery-wayback";
 import type {
   ProtectionState,
@@ -111,9 +113,6 @@ export interface AppState {
   // Map: active hailstorm scenario (corridor) + comparison session
   scenario: HailstormScenario | null;
   comparison: Session | null;
-
-  // NL query: filtered hit IDs highlighted in the dashboard
-  nlQueryMatchedIds: string[] | null;
 
   /** Structured portfolio filters (sub-portfolio, partner, group, cluster). */
   filters: PortfolioFilters;
@@ -233,10 +232,28 @@ export interface AppState {
     >,
   ) => void;
   /**
+   * Sets a location's declared value (sum insured) or its own vehicle
+   * value (undefined clears it), rescores an analysed location and saves.
+   */
+  updateDealershipValues: (
+    id: string,
+    patch: Partial<Pick<AnalyzedDealership, "assetValue" | "vehicleValueEur">>,
+  ) => Promise<void>;
+  /**
    * Saves a location's free-text notes (empty clears them), stamps the
    * change time and persists the session right away.
    */
   updateDealershipNotes: (id: string, notes: string) => Promise<void>;
+  /**
+   * Records the underwriter's own review decision (status, optional
+   * reason, the editor's short name) for one or more locations, writes it
+   * into their history and saves. A decision record, not an app verdict.
+   */
+  setReviewDecision: (
+    ids: string[],
+    status: ReviewStatus,
+    reason?: string,
+  ) => Promise<void>;
   /**
    * Stores a location's earlier outlines (`boundaryPeriods`; empty clears
    * them) and saves the session. Only the image series reads them: the
@@ -322,7 +339,6 @@ export interface AppState {
 
   setScenario: (s: HailstormScenario | null) => void;
   setComparison: (s: Session | null) => void;
-  setNlQueryMatchedIds: (ids: string[] | null) => void;
   setFilters: (patch: Partial<PortfolioFilters>) => void;
   resetFilters: () => void;
 
@@ -352,7 +368,16 @@ export type ImportBusinessMode = "file" | "existing" | "new";
 
 export interface PortfolioImportOptions {
   rows: DealershipInput[];
-  target: "new" | "current";
+  /**
+   * `renew` ("Bestand aktualisieren"): rows matching a site update its
+   * contract data (see `shared/renewal.ts`); the others are added.
+   */
+  target: "new" | "current" | "renew";
+  /**
+   * Renewal only: the matches the preview showed (row id → site and how it
+   * was matched); the import updates exactly these sites.
+   */
+  renewMatches?: Record<string, { existingId: string; by: RenewalMatchBy }>;
   /**
    * Name of the new portfolio. For `target: "current"` it only names an
    * empty current portfolio (the first import of a fresh start).

@@ -55,7 +55,8 @@ describe("boundaryEditFocus", () => {
     const seen: string[] = [];
     let selected: string | null = null;
     for (let i = 0; i < 3; i++) {
-      const focus = boundaryEditFocus(selected, ids)!;
+      const focus: NonNullable<ReturnType<typeof boundaryEditFocus>> =
+        boundaryEditFocus(selected, ids)!;
       seen.push(focus.id);
       selected = focus.next;
     }

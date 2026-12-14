@@ -6,6 +6,12 @@ import type {
   RiskEvidence,
 } from "@shared/types";
 import { RISK_MODEL_VERSION } from "./financial-loss";
+import {
+  hailCalibration,
+  UNCALIBRATED_CONFIDENCE_CAP,
+  type HailCalibration,
+} from "@shared/risk-math";
+import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
 
 export function riskEvidence(
   boundary: BoundaryResult | undefined,
@@ -83,23 +89,42 @@ export function riskEvidence(
 }
 
 /** Version of the static postcode table in `shared/hail-zones.ts`. */
-export const HAIL_ZONE_TABLE_VERSION =
-  "own postcode zoning model, as of 2024 (8,183 postcodes)";
+export const HAIL_ZONE_TABLE_VERSION = HAIL_ZONE_MODEL.dataVersion;
 export const HAIL_ZONE_REGIONAL =
   "Postcode hail zone describes regional hazard, not the individual site";
 export const HAIL_ZONE_ESTIMATED =
   "Hail zone estimated from weather data; no postcode hail zone available";
 export const HAIL_EAL_PLACEHOLDERS =
   "Hail EAL frequency and severity parameters are uncalibrated placeholders";
+export const HAIL_EAL_OWN_VALUES =
+  "Hail EAL frequency and severity parameters are own values, not calibrated against loss data";
+/** Prefix of the limitation for calibrated values; source and date follow. */
+export const HAIL_EAL_CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";
+
+/** The limitation that states the calibration status of λ, p and S. */
+export function hailCalibrationLimitation(
+  calibration: HailCalibration,
+): string {
+  if (calibration.status === "placeholder") return HAIL_EAL_PLACEHOLDERS;
+  const documented = [calibration.source, calibration.date]
+    .filter(Boolean)
+    .join(", ");
+  if (calibration.status === "own")
+    return documented
+      ? `${HAIL_EAL_OWN_VALUES} (${documented})`
+      : HAIL_EAL_OWN_VALUES;
+  return `${HAIL_EAL_CALIBRATED_PREFIX}${documented || "source not stated"}`;
+}
 export const HAIL_VEHICLES_FROM_ASSET_VALUE =
   "Hail EAL vehicle count derived from the declared asset value";
 
 /**
- * Upper bound of the overall confidence while λ, p and S are uncalibrated
- * placeholders: a reviewed boundary or a checked vehicle count must not
- * make the hail EAL look more certain than its parameters are.
+ * Upper bound of the overall confidence while λ, p and S are not
+ * calibrated (placeholders or own values): a reviewed boundary or a checked
+ * vehicle count must not make the hail EAL look more certain than its
+ * parameters are. Calibrated values lift the cap.
  */
-export const PLACEHOLDER_CONFIDENCE_CAP = 0.6;
+export const PLACEHOLDER_CONFIDENCE_CAP = UNCALIBRATED_CONFIDENCE_CAP;
 
 /** Evidence entries that belong to the hail chain (hazard and zone). */
 const HAIL_CHAIN_SOURCES = new Set(["Open-Meteo", "Postcode hail zones"]);
@@ -107,12 +132,14 @@ const HAIL_CHAIN_SOURCES = new Set(["Open-Meteo", "Postcode hail zones"]);
 /**
  * Overall confidence of an assessment: the mean of all evidence, but never
  * above the weakest link of the hail chain (provider, zone or weather
- * proxy) and never above `PLACEHOLDER_CONFIDENCE_CAP`. Averaging alone let
- * a confirmed boundary lift the confidence of an estimated hail zone.
+ * proxy) and, until λ, p and S are calibrated, never above
+ * `PLACEHOLDER_CONFIDENCE_CAP`. Averaging alone let a confirmed boundary
+ * lift the confidence of an estimated hail zone.
  */
 export function overallConfidence(
   evidence: RiskEvidence[],
   hazardSource?: string,
+  calibration: HailCalibration = hailCalibration(),
 ): number {
   if (evidence.length === 0) return 0;
   const mean =
@@ -124,7 +151,11 @@ export function overallConfidence(
   const weakest = chain.length
     ? Math.min(...chain.map((item) => item.confidence))
     : 1;
-  return Math.min(mean, weakest, PLACEHOLDER_CONFIDENCE_CAP);
+  return Math.min(
+    mean,
+    weakest,
+    calibration.capsConfidence ? PLACEHOLDER_CONFIDENCE_CAP : 1,
+  );
 }
 
 export const STOCK_SNAPSHOT_PREFIX = "Stock snapshot not typical: ";
@@ -134,11 +165,12 @@ export function riskLimitations(
   detection: DetectionResult | undefined,
   natCat?: NatCatAssessment,
   hailDetail?: HailEalDetail,
+  calibration: HailCalibration = hailCalibration(),
 ): string[] {
   const limitations = [
     `Risk model ${RISK_MODEL_VERSION} is a screening model`,
     "Hazard values are location-level proxies and should be validated before underwriting decisions",
-    HAIL_EAL_PLACEHOLDERS,
+    hailCalibrationLimitation(calibration),
   ];
   if (hailDetail?.zoneSource === "estimated")
     limitations.push(HAIL_ZONE_ESTIMATED);

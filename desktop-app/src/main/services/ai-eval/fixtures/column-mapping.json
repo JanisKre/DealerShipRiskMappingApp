@@ -1,0 +1,537 @@
+{
+  "task": "columnMapping",
+  "version": 1,
+  "note": "Invented header lists with local type hints (no cell values). `expected` maps field -> column after cleanMappingSuggestion; columns with a field are already recognised by the parser.",
+  "cases": [
+    {
+      "id": "cm01-de-address-value",
+      "columns": [
+        {
+          "name": "Händlername",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Anschrift komplett",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Fahrzeugbestand Wert",
+          "hint": "amount",
+          "field": null
+        },
+        {
+          "name": "Interne Nr.",
+          "hint": "number",
+          "field": null
+        }
+      ],
+      "expected": {
+        "address": "Anschrift komplett",
+        "assetValue": "Fahrzeugbestand Wert"
+      }
+    },
+    {
+      "id": "cm02-de-split-address",
+      "columns": [
+        {
+          "name": "Betrieb",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Str.",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Hausnr",
+          "hint": "number",
+          "field": null
+        },
+        {
+          "name": "Postleitzahl",
+          "hint": "postcode",
+          "field": "postalCode"
+        },
+        {
+          "name": "Gemeinde",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "street": "Str.",
+        "houseNumber": "Hausnr",
+        "city": "Gemeinde"
+      }
+    },
+    {
+      "id": "cm03-en-coordinates",
+      "columns": [
+        {
+          "name": "Dealer",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Full address",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Y_WGS84",
+          "hint": "latitude",
+          "field": null
+        },
+        {
+          "name": "X_WGS84",
+          "hint": "longitude",
+          "field": null
+        }
+      ],
+      "expected": {
+        "lat": "Y_WGS84",
+        "lon": "X_WGS84"
+      }
+    },
+    {
+      "id": "cm04-fr-basic",
+      "columns": [
+        {
+          "name": "Raison sociale",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Adresse postale",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Valeur du stock",
+          "hint": "amount",
+          "field": null
+        },
+        {
+          "name": "Franchise",
+          "hint": "amount",
+          "field": null
+        }
+      ],
+      "expected": {
+        "name": "Raison sociale",
+        "address": "Adresse postale",
+        "assetValue": "Valeur du stock",
+        "deductibleEur": "Franchise"
+      }
+    },
+    {
+      "id": "cm05-de-insured-broker",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Address",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Bestandskunde J/N",
+          "hint": "yesNo",
+          "field": null
+        },
+        {
+          "name": "Vermittler",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "insured": "Bestandskunde J/N",
+        "salesPartner": "Vermittler"
+      }
+    },
+    {
+      "id": "cm06-de-group-segment",
+      "columns": [
+        {
+          "name": "Firma",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Konzern",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Sparte",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "group": "Konzern",
+        "subPortfolio": "Sparte"
+      }
+    },
+    {
+      "id": "cm07-de-limits",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Höchstentschädigung",
+          "hint": "amount",
+          "field": null
+        },
+        {
+          "name": "SB je Schaden",
+          "hint": "amount",
+          "field": null
+        }
+      ],
+      "expected": {
+        "productLimitEur": "Höchstentschädigung",
+        "deductibleEur": "SB je Schaden"
+      }
+    },
+    {
+      "id": "cm08-de-website",
+      "columns": [
+        {
+          "name": "Autohaus",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Homepage",
+          "hint": "url",
+          "field": null
+        },
+        {
+          "name": "Bemerkung",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "website": "Homepage"
+      }
+    },
+    {
+      "id": "cm09-distractors-only",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Schadenquote",
+          "hint": "number",
+          "field": null
+        },
+        {
+          "name": "Bearbeiter",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Erstellt am",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "id": "cm10-address-already-mapped",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Anschrift",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Ort",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "id": "cm11-name-already-mapped",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Firmenname 2",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Lagerwert Fahrzeuge",
+          "hint": "amount",
+          "field": null
+        }
+      ],
+      "expected": {
+        "assetValue": "Lagerwert Fahrzeuge"
+      }
+    },
+    {
+      "id": "cm12-en-broker-segment",
+      "columns": [
+        {
+          "name": "Site name",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Location address",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Broker",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Segment",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "name": "Site name",
+        "address": "Location address",
+        "salesPartner": "Broker",
+        "subPortfolio": "Segment"
+      }
+    },
+    {
+      "id": "cm13-fr-coordinates",
+      "columns": [
+        {
+          "name": "Nom",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Coord Y",
+          "hint": "latitude",
+          "field": null
+        },
+        {
+          "name": "Coord X",
+          "hint": "longitude",
+          "field": null
+        }
+      ],
+      "expected": {
+        "lat": "Coord Y",
+        "lon": "Coord X"
+      }
+    },
+    {
+      "id": "cm14-en-split-address",
+      "columns": [
+        {
+          "name": "Company",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Road",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "No.",
+          "hint": "number",
+          "field": null
+        },
+        {
+          "name": "ZIP",
+          "hint": "postcode",
+          "field": null
+        },
+        {
+          "name": "Town",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "street": "Road",
+        "houseNumber": "No.",
+        "postalCode": "ZIP",
+        "city": "Town"
+      }
+    },
+    {
+      "id": "cm15-de-value-new-business",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Ø Bestandswert EUR",
+          "hint": "amount",
+          "field": null
+        },
+        {
+          "name": "Neugeschäft",
+          "hint": "yesNo",
+          "field": null
+        }
+      ],
+      "expected": {
+        "assetValue": "Ø Bestandswert EUR",
+        "insured": "Neugeschäft"
+      }
+    },
+    {
+      "id": "cm16-empty-column-group",
+      "columns": [
+        {
+          "name": "Name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Spalte7",
+          "hint": "empty",
+          "field": null
+        },
+        {
+          "name": "Gruppe/Verbund",
+          "hint": "text",
+          "field": null
+        }
+      ],
+      "expected": {
+        "group": "Gruppe/Verbund"
+      }
+    },
+    {
+      "id": "cm17-fr-dealer-broker-limit",
+      "columns": [
+        {
+          "name": "Concession",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Adresse",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Courtier",
+          "hint": "text",
+          "field": null
+        },
+        {
+          "name": "Plafond d'indemnisation",
+          "hint": "amount",
+          "field": null
+        }
+      ],
+      "expected": {
+        "name": "Concession",
+        "salesPartner": "Courtier",
+        "productLimitEur": "Plafond d'indemnisation"
+      }
+    },
+    {
+      "id": "cm18-en-web-phone",
+      "columns": [
+        {
+          "name": "Dealer name",
+          "hint": "text",
+          "field": "name"
+        },
+        {
+          "name": "Address",
+          "hint": "text",
+          "field": "address"
+        },
+        {
+          "name": "Web",
+          "hint": "url",
+          "field": null
+        },
+        {
+          "name": "Phone",
+          "hint": "number",
+          "field": null
+        }
+      ],
+      "expected": {
+        "website": "Web"
+      }
+    }
+  ]
+}

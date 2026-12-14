@@ -2,10 +2,16 @@ import { cached, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
 import type { HazardProvider } from "./hazard-provider";
 import type { RiskEvidence } from "@shared/types";
+import { openMeteoPolicy } from "./policy.service";
+import { getSettings, getWeatherApiKey } from "./settings.service";
 
 /**
- * Weather data via Open-Meteo (no API key needed), fetched directly in the
- * main process and cached persistently.
+ * Weather data via Open-Meteo, fetched directly in the main process and
+ * cached persistently. The free API needs no key but is for non-commercial
+ * use only; with a key stored in the settings the commercial customer API
+ * is used instead. Both can be switched off (setting or machine-wide
+ * policy); then no coordinates are sent and the hail score falls back to a
+ * neutral placeholder with provenance "no zone, no weather service".
  *
  * Provides the screening hail proxy used when neither a postcode hail zone
  * nor a licensed provider is available: the frequency of convectively
@@ -59,18 +65,103 @@ export function hailProxyFromDailyCape(dailyMaxCape: number[]): number {
   return clamp(hailDayFrac * 3 + thunderDayFrac * 0.3, 0.05, 0.9);
 }
 
+/** Free API (non-commercial use only). */
+export const OPEN_METEO_FREE_BASE =
+  "https://historical-forecast-api.open-meteo.com/v1/forecast";
+/**
+ * Commercial customer API: the same API on a `customer-` host, with the key
+ * in `apikey`. Host scheme taken from Open-Meteo's own documentation page
+ * builder ("https://customer-<api>.open-meteo.com/v1/…") and pricing page
+ * ("requests include &apikey=…"), checked December 2026.
+ */
+export const OPEN_METEO_CUSTOMER_BASE =
+  "https://customer-historical-forecast-api.open-meteo.com/v1/forecast";
+
+/** Which Open-Meteo endpoint is used, or why none is. */
+export type WeatherService =
+  | { use: "free" }
+  | { use: "commercial"; apiKey: string }
+  | { use: "none"; reason: "policy" | "setting" | "no-key" };
+
+/**
+ * The policy first (off / commercial only / allowed), then the user's
+ * switch; a stored key selects the customer API. Pure, for the tests.
+ */
+export function resolveWeatherService(input: {
+  policy: "off" | "commercial-only" | "allowed";
+  enabled: boolean;
+  apiKey: () => string | null;
+}): WeatherService {
+  if (input.policy === "off") return { use: "none", reason: "policy" };
+  if (input.policy === "allowed" && !input.enabled) {
+    return { use: "none", reason: "setting" };
+  }
+  const apiKey = input.apiKey();
+  if (apiKey) return { use: "commercial", apiKey };
+  if (input.policy === "commercial-only") {
+    return { use: "none", reason: "no-key" };
+  }
+  return { use: "free" };
+}
+
+/** The weather service for the current policy and settings. */
+export function currentWeatherService(): WeatherService {
+  let enabled = true;
+  try {
+    enabled = getSettings().weather?.openMeteo !== false;
+  } catch {
+    // Unreadable settings: the default (on), unless the policy says off.
+  }
+  return resolveWeatherService({
+    policy: openMeteoPolicy(),
+    enabled,
+    apiKey: () => {
+      try {
+        return getWeatherApiKey();
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
+/** The request URL for one site (exported for the tests). */
+export function openMeteoUrl(
+  service: Extract<WeatherService, { use: "free" | "commercial" }>,
+  lat: number,
+  lon: number,
+  first: number,
+  last: number,
+): string {
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    start_date: `${first}-04-01`,
+    end_date: `${last}-09-30`,
+    hourly: "cape",
+    timezone: "auto",
+  });
+  if (service.use === "commercial") params.set("apikey", service.apiKey);
+  const base =
+    service.use === "commercial"
+      ? OPEN_METEO_CUSTOMER_BASE
+      : OPEN_METEO_FREE_BASE;
+  return `${base}?${params}`;
+}
+
 async function fetchOpenMeteoWeather(
   lat: number,
   lon: number,
 ): Promise<WeatherMetrics> {
+  const service = currentWeatherService();
+  // Switched off: no request, a neutral placeholder; the evidence says so.
+  if (service.use === "none") return NEUTRAL_WEATHER_METRICS;
   const seasons = capeSeasons();
   const first = seasons[0];
   const last = seasons[seasons.length - 1];
   const key = `weather:hail-seasons:${first}-${last}:${lat.toFixed(3)},${lon.toFixed(3)}`;
   return cached(key, TTL.weather, async () => {
-    const url =
-      `https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&start_date=${first}-04-01&end_date=${last}-09-30&hourly=cape&timezone=auto`;
+    const url = openMeteoUrl(service, lat, lon, first, last);
     const res = await fetchWithResilience(url);
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
     const data = (await res.json()) as {
@@ -87,22 +178,58 @@ export const openMeteoProvider: HazardProvider = {
   id: "open-meteo",
   getWeather: fetchOpenMeteoWeather,
   evidence: (): RiskEvidence => {
+    const service = currentWeatherService();
+    if (service.use === "none") return noWeatherServiceEvidence(service.reason);
     const seasons = capeSeasons();
     return {
       source: "Open-Meteo",
       retrievedAt: new Date().toISOString(),
-      dataVersion: `historical-forecast-api ${seasons[0]}–${seasons[seasons.length - 1]} (Apr–Sep)`,
+      dataVersion: `${service.use === "commercial" ? "customer " : ""}historical-forecast-api ${seasons[0]}–${seasons[seasons.length - 1]} (Apr–Sep)`,
       spatialResolution: "model grid",
       method: CAPE_PROXY_METHOD,
       confidence: 0.55,
       fallbackUsed: false,
       limitations: [
         "Not a catastrophe-model or engineering assessment",
-        "Open-Meteo free API: non-commercial use only; data CC BY 4.0",
+        service.use === "commercial"
+          ? "Open-Meteo customer API (commercial licence); data CC BY 4.0"
+          : "Open-Meteo free API: non-commercial use only; data CC BY 4.0",
       ],
     };
   },
 };
+
+/** Source name and method of the evidence when no weather service is used. */
+export const NO_WEATHER_SERVICE_SOURCE = "No weather service";
+export const NO_WEATHER_SERVICE_METHOD =
+  "no postcode hail zone, no weather service: neutral placeholder";
+export const NO_WEATHER_SERVICE_LIMITATION =
+  "Hail score is a neutral placeholder, not an estimate: the site has no postcode hail zone and the weather service is switched off";
+
+/**
+ * Evidence for a site without a postcode zone while Open-Meteo is switched
+ * off: the same neutral values and confidence as a failed lookup, and a
+ * provenance that says why ("keine Zone, kein Wetterdienst").
+ */
+export function noWeatherServiceEvidence(
+  reason: "policy" | "setting" | "no-key",
+): RiskEvidence {
+  return {
+    source: NO_WEATHER_SERVICE_SOURCE,
+    retrievedAt: new Date().toISOString(),
+    dataVersion:
+      reason === "policy"
+        ? "switched off by policy"
+        : reason === "no-key"
+          ? "policy requires the customer API; no key stored"
+          : "switched off in the settings",
+    spatialResolution: "none",
+    method: NO_WEATHER_SERVICE_METHOD,
+    confidence: 0.15,
+    fallbackUsed: true,
+    limitations: [NO_WEATHER_SERVICE_LIMITATION],
+  };
+}
 
 export function fetchWeather(
   lat: number,

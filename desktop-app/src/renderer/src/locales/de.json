@@ -1,4 +1,102 @@
 {
+  "workflow": {
+    "renewal": {
+      "target": "Bestand aktualisieren",
+      "targetDesc": "Vertragsdaten passender Standorte überschreiben; Grenzen, Zählungen und Korrekturen bleiben.",
+      "done_one": "{{count}} Standort aktualisiert ({{changed}} mit Änderungen), {{added}} neu",
+      "done_other": "{{count}} Standorte aktualisiert ({{changed}} mit Änderungen), {{added}} neu",
+      "ambiguous": {
+        "address_one": "Passt zu {{count}} Standort mit dieser Adresse – nicht zugeordnet",
+        "address_other": "Passt zu {{count}} Standorten mit dieser Adresse – nicht zugeordnet",
+        "name_one": "Passt zu {{count}} Standort mit diesem Namen – nicht zugeordnet",
+        "name_other": "Passt zu {{count}} Standorten mit diesem Namen – nicht zugeordnet"
+      },
+      "matchedBy": {
+        "id": "Aktualisiert „{{name}}“ (gleiche ID)",
+        "address": "Aktualisiert „{{name}}“ (gleiche Adresse)",
+        "name": "Aktualisiert „{{name}}“ (gleicher Name)"
+      },
+      "noChanges": "Keine Änderung der Vertragsdaten"
+    },
+    "business": {
+      "existing": "Bestand",
+      "new": "Neugeschäft"
+    },
+    "history": {
+      "contract": "{{field}}: {{from}} → {{to}}",
+      "contractRenewal": "{{field}}: {{from}} → {{to}} (Bestandsaktualisierung)",
+      "reviewStatus": "Prüfstatus: {{status}}"
+    },
+    "review": {
+      "title": "Prüfstatus",
+      "hint": "Deine eigene Entscheidung für die Akte – die App empfiehlt nichts.",
+      "status": {
+        "open": "offen",
+        "write": "zeichnen",
+        "conditions": "mit Auflagen",
+        "decline": "ablehnen"
+      },
+      "reason": "Begründung",
+      "reasonPlaceholder": "Warum so entschieden? Auflagen, Rückfragen …",
+      "editor": "Kürzel",
+      "editorPlaceholder": "z. B. JK",
+      "decided": "Entschieden {{date}} · {{editor}}",
+      "noEditor": "ohne Kürzel",
+      "undecided": "Noch nicht entschieden."
+    },
+    "comparison": {
+      "export": "Als Excel exportieren",
+      "exported": "Vergleich gespeichert: {{name}}",
+      "accumulationChange": "Kumul {{from}} → {{to}}",
+      "termChange": "{{term}} {{from}} → {{to}}",
+      "terms": {
+        "assetValue": "Wert",
+        "limit": "Limit",
+        "deductible": "Selbstbehalt"
+      },
+      "totals": "Portfolio",
+      "before": "Vorher",
+      "after": "Nachher",
+      "figures": {
+        "sites": "Standorte",
+        "exposure": "Exposure",
+        "eal": "Hagel-EAL",
+        "assetValue": "Deklarierter Wert",
+        "limit": "Summe Limits",
+        "accumulations": "Kumulationen",
+        "largestAccumulation": "Größte Kumulation (Exposure)"
+      }
+    },
+    "export": {
+      "scope": "Umfang",
+      "filtered_one": "Gefilterte Auswahl ({{count}})",
+      "filtered_other": "Gefilterte Auswahl ({{count}})",
+      "all_one": "Ganzes Portfolio ({{count}})",
+      "all_other": "Ganzes Portfolio ({{count}})",
+      "includeNotes": "Notizen und Verlauf in Bericht und Excel aufnehmen"
+    },
+    "table": {
+      "columns": "Spalten",
+      "ealRate": "EAL ‰ Exposure",
+      "postcode": "PLZ",
+      "limit": "Limit",
+      "deductible": "Selbstbehalt",
+      "reviewStatus": "Prüfstatus",
+      "imageDate": "Bilddatum"
+    },
+    "bulk": {
+      "reanalyze": "Neu analysieren",
+      "reanalyzeBusy": "Neu analysieren – eine Analyse läuft gerade",
+      "reanalyzeStarted_one": "{{count}} Standort wird neu analysiert",
+      "reanalyzeStarted_other": "{{count}} Standorte werden neu analysiert",
+      "reviewStatus": "Prüfstatus setzen",
+      "reviewStatusSet_one": "Prüfstatus „{{status}}“ für {{count}} Standort gesetzt",
+      "reviewStatusSet_other": "Prüfstatus „{{status}}“ für {{count}} Standorte gesetzt",
+      "reports": "Standortberichte exportieren",
+      "reportsExported": "Standortberichte gespeichert in {{name}}",
+      "reportsTooMany": "Höchstens {{max}} Standortberichte auf einmal – wähle weniger Standorte."
+    }
+  },
   "nav": {
     "import": "Start",
     "map": "Karte",
@@ -98,6 +196,7 @@
   },
   "common": {
     "aiNotConfigured": "KI ist noch nicht eingerichtet. Anbieter und Modell unter Einstellungen → KI wählen.",
+    "aiBlockedByPolicy": "Deine IT erlaubt diese KI-Anfrage auf diesem Rechner nicht (Richtlinie).",
     "pickDate": "Datum wählen",
     "loading": "Lädt…",
     "operationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",
@@ -135,8 +234,8 @@
       "note": "Diese Werte nutzt nur der optionale KI-Chat; keine Ansicht der App zeigt derzeit einen PML-Wert."
     },
     "capacity": {
-      "title": "Kapazität je Hagelzone",
-      "hint": "Höchstes Exposure, das je Hagelzone gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+      "title": "Zeichnungskapazität je Hagelzone",
+      "hint": "Höchstes Exposure, das je Hagelzone gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
     },
     "changedCount_other": "{{count}} geändert",
     "changedCount_one": "{{count}} geändert",
@@ -148,7 +247,7 @@
     "loadErrorDescription": "Die übrige App bleibt verfügbar. Versuche, die Parameterseite erneut zu laden.",
     "groups": {
       "exposure": {
-        "title": "Exposure & Kapazität",
+        "title": "Exposure & Zeichnungskapazität",
         "description": "Werte und Flächenannahmen, die das finanzielle Exposure bestimmen."
       },
       "risk": {
@@ -182,18 +281,18 @@
     },
     "parameterFields": {
       "vehicleValueCarEur": {
-        "label": "Fahrzeugwert",
+        "label": "Wert je Fahrzeug",
         "description": "Durchschnittlicher Wert je Fahrzeug auf dem Gelände.",
         "tip": "Anpassen, wenn der typische Fahrzeugmix deutlich vom Standardwert abweicht."
       },
       "vehicleValueDefaultEur": {
-        "label": "Standard-Fahrzeugwert",
+        "label": "Standard-Wert je Fahrzeug",
         "description": "Gilt, wenn keine Fahrzeugklasse bekannt ist."
       },
       "capacitySqmPerVehicle": {
         "label": "Fläche pro Fahrzeug",
-        "description": "Annahme für die Grundstücks-Kapazität.",
-        "tip": "Der wichtigste Hebel für die geschätzte Kapazität, wenn keine verlässliche Fahrzeugzählung vorliegt."
+        "description": "Annahme für die Stellplatzkapazität des Grundstücks.",
+        "tip": "Der wichtigste Hebel für die geschätzte Stellplatzkapazität, wenn keine verlässliche Fahrzeugzählung vorliegt."
       },
       "pmlDamageFraction10": {
         "label": "PML-Schadenquote 10 Jahre",
@@ -218,31 +317,31 @@
       },
       "accumulationReinsureThresholdEur": {
         "label": "Rückversicherungs-Schwelle",
-        "description": "Ab diesem Exposure einer Kumulation wird Rückversicherung empfohlen. Gilt zugleich als Kapazität je Kumulation: Das Dashboard zeigt, wie viel davon belegt ist.",
+        "description": "Ab diesem Exposure einer Kumulation wird Rückversicherung empfohlen. Gilt zugleich als Zeichnungskapazität je Kumulation: Das Dashboard zeigt, wie viel davon belegt ist.",
         "tip": "Dient als organisatorischer Schwellenwert für die Rückversicherungswarnung."
       },
       "capacityZone1Eur": {
-        "label": "Kapazität Hagelzone 1",
+        "label": "Zeichnungskapazität Hagelzone 1",
         "description": "Höchstes Exposure, das in Hagelzone 1 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "capacityZone2Eur": {
-        "label": "Kapazität Hagelzone 2",
+        "label": "Zeichnungskapazität Hagelzone 2",
         "description": "Höchstes Exposure, das in Hagelzone 2 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "capacityZone3Eur": {
-        "label": "Kapazität Hagelzone 3",
+        "label": "Zeichnungskapazität Hagelzone 3",
         "description": "Höchstes Exposure, das in Hagelzone 3 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "capacityZone4Eur": {
-        "label": "Kapazität Hagelzone 4",
+        "label": "Zeichnungskapazität Hagelzone 4",
         "description": "Höchstes Exposure, das in Hagelzone 4 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "capacityZone5Eur": {
-        "label": "Kapazität Hagelzone 5",
+        "label": "Zeichnungskapazität Hagelzone 5",
         "description": "Höchstes Exposure, das in Hagelzone 5 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "capacityZone6Eur": {
-        "label": "Kapazität Hagelzone 6",
+        "label": "Zeichnungskapazität Hagelzone 6",
         "description": "Höchstes Exposure, das in Hagelzone 6 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
       },
       "scenarioDamageLow": {
@@ -267,7 +366,7 @@
         "tip": "1,0 entspricht 100 % Auslastung. Werte über 1,0 erlauben den entsprechenden Puffer."
       },
       "alertLowBoundaryConfidence": {
-        "label": "Warnschwelle Konfidenz Grundstücksgrenze",
+        "label": "Warnschwelle Sicherheit der Grundstücksgrenze",
         "description": "Darunter gilt die Grundstücksgrenze als unsicher."
       },
       "alertEalPortfolioShare": {
@@ -275,8 +374,8 @@
         "description": "Portfolioanteil, ab dem ein Standort hervorgehoben wird."
       },
       "boundaryReviewConfidence": {
-        "label": "Prüfschwelle Konfidenz Grundstücksgrenze",
-        "description": "Unterhalb dieser Konfidenz muss die Grundstücksgrenze geprüft werden."
+        "label": "Prüfschwelle Sicherheit der Grundstücksgrenze",
+        "description": "Unterhalb dieser Sicherheit muss die Grundstücksgrenze geprüft werden."
       },
       "boundaryReviewTop2Margin": {
         "label": "Prüfschwelle Abstand zum zweitbesten Vorschlag",
@@ -295,8 +394,8 @@
         "description": "Kreisradius um den Adresspunkt, wenn keine Grundstücksgeometrie gefunden wird."
       },
       "detectionConfidence": {
-        "label": "Erkennungs-Konfidenz",
-        "description": "Basis-Mindestkonfidenz des Erkennungsmodells; große Fahrzeuge brauchen etwas mehr. Beim Standardwert gilt die kalibrierte Schwelle des Modells, wenn es eine mitbringt.",
+        "label": "Erkennungssicherheit",
+        "description": "Erkennungsschwelle: Basis-Mindestsicherheit des Erkennungsmodells (0–100 %), ab der ein Treffer als Fahrzeug zählt; große Fahrzeuge brauchen etwas mehr. Beim Standardwert gilt die kalibrierte Schwelle des Modells, wenn es eine mitbringt.",
         "tip": "Niedriger findet mehr Fahrzeuge, kann aber mehr Fehlalarme erzeugen; höher ist konservativer."
       },
       "hailFrequencyZone1": {
@@ -356,6 +455,21 @@
     "hailEal": {
       "formula": "N = auf dem Gelände gezählte Fahrzeuge (keine Schätzung für Fahrzeuge im Gebäude), λ = Ereignisse pro Jahr in der Hagelzone, p·S = erwarteter Schaden je Fahrzeug und Ereignis.",
       "placeholders": "Platzhalterwerte – die Kalibrierung durch das Underwriting steht aus. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
+      "ownValues": "Eigene Werte – nicht an Schadendaten kalibriert. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
+      "calibrated": "Kalibrierte Werte ({{source}}). Die EAL bleibt eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
+      "calibration": {
+        "title": "Kalibrierungsstatus von λ, p und S",
+        "hint": "Bestimmt den Hinweis oben, die Obergrenze der Konfidenz ({{cap}}, bis „Kalibriert“ gewählt ist) und die Angabe in Berichten und Exporten. Eine Änderung berechnet alle Standorte neu.",
+        "placeholder": "Platzhalter",
+        "own": "Eigene Werte",
+        "calibrated": "Kalibriert",
+        "source": "Quelle",
+        "sourcePlaceholder": "z. B. Schadenstatistik 2019–2025 des Underwritings",
+        "sourceMissing": "Quelle nicht angegeben",
+        "date": "Stand",
+        "datePlaceholder": "Datum wählen",
+        "editedHint": "λ, p oder S weichen von den Standardwerten ab: Sie gelten als eigene Werte, solange nicht „Kalibriert“ gewählt ist."
+      },
       "meanSeverity": "Erwarteter Schaden je exponiertem Fahrzeug und Ereignis (Σ p·S): {{value}}",
       "frequency": "Häufigkeit λ",
       "probability": "Wahrscheinlichkeit p",
@@ -371,7 +485,7 @@
       "frequencyOrder_other": "λ in den Zonen {{zones}} ist kleiner als in der jeweils niedrigeren Zone – bitte prüfen.",
       "frequencyHigh_one": "λ in Zone {{zones}} liegt über 1 Ereignis pro Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
       "frequencyHigh_other": "λ in den Zonen {{zones}} liegt über 1 Ereignis pro Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
-      "severityCapped": "Schadenhöhen über dem Fahrzeugwert werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert."
+      "severityCapped": "Schadenhöhen über dem Wert je Fahrzeug werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert."
     },
     "resetUndo": "Rückgängig",
     "resetNothing": "Alle Werte entsprechen bereits den Standardwerten",
@@ -417,6 +531,63 @@
     }
   },
   "settings": {
+    "managed": {
+      "locked": "Von deiner IT festgelegt",
+      "aiOff": "Deine IT hat die KI-Funktionen auf diesem Rechner abgeschaltet. Alle anderen Funktionen arbeiten wie gewohnt.",
+      "aiLocalOnly": "Deine IT erlaubt nur KI-Modelle auf diesem Rechner (lokal). Cloud-Anbieter werden nicht angefragt.",
+      "aiAllowedHosts": "Deine IT erlaubt KI-Anfragen nur an diesen Rechner und an: {{hosts}}"
+    },
+    "backup": {
+      "title": "Datensicherung",
+      "summary": "Backup erstellen und wiederherstellen, Geocoding-Cache leeren",
+      "description": "Sichert die lokale Datenbank in eine Datei deiner Wahl und stellt sie wieder her.",
+      "create": {
+        "title": "Backup erstellen",
+        "hint": "Speichert Portfolios, Chats, Dashboards, Einstellungen und das KI-Protokoll. API-Keys bleiben verschlüsselt und sind nur auf diesem Rechner lesbar. Der Cache ist nicht enthalten.",
+        "button": "Backup erstellen",
+        "saved": "Backup gespeichert: {{name}}",
+        "failed": "Backup fehlgeschlagen"
+      },
+      "restore": {
+        "title": "Backup wiederherstellen",
+        "hint": "Ersetzt alle Daten durch ein Backup dieser App. Die aktuelle Datenbank bleibt als Kopie im Datenordner, die App startet neu.",
+        "button": "Wiederherstellen",
+        "rejected": "Backup nicht wiederhergestellt",
+        "failed": "Wiederherstellen fehlgeschlagen",
+        "problems": {
+          "not-a-database": "Die Datei ist keine Datenbank.",
+          "not-this-app": "Die Datei ist keine Datenbank dieser App.",
+          "newer-schema": "Das Backup stammt aus einer neueren App-Version. Aktualisiere zuerst die App.",
+          "damaged": "Die Datenbank in der Datei ist beschädigt."
+        }
+      },
+      "geocodingCache": {
+        "title": "Geocoding-Cache leeren",
+        "hint": "Löscht gespeicherte Adresssuchen (Adressen und Händlernamen); sie werden bei Bedarf neu abgefragt. Ältere Einträge löscht die App nach {{days}} Tagen von selbst.",
+        "button": "Leeren",
+        "cleared_one": "{{count}} Eintrag gelöscht",
+        "cleared_other": "{{count}} Einträge gelöscht"
+      }
+    },
+    "weather": {
+      "title": "Wetterdienst (Open-Meteo)",
+      "summary": "Hagel-Näherung für Standorte ohne PLZ-Hagelzone",
+      "description": "Für Standorte ohne PLZ-Hagelzone schätzt die App die Hagelneigung aus Open-Meteo-Wetterdaten. Dafür gehen die Koordinaten des Standorts an Open-Meteo.",
+      "enabled": "Open-Meteo verwenden",
+      "enabledHint": "Aus: keine Anfrage. Standorte ohne Zone bekommen einen neutralen Platzhalter mit dem Hinweis „keine Zone, kein Wetterdienst“.",
+      "commercialOnly": "Deine IT erlaubt Open-Meteo nur über die Kunden-API mit eigenem Key.",
+      "apiKey": "API-Key für die Kunden-API (kommerzielle Nutzung)",
+      "apiKeyHint": "Die kostenlose API ist nur für nicht-kommerzielle Nutzung. Mit Key fragt die App die Kunden-API von Open-Meteo an. Der Key liegt verschlüsselt im Schlüsselbund des Betriebssystems.",
+      "keySet": "Key gespeichert – zum Ersetzen neu eingeben",
+      "keyUnset": "Kein Key gespeichert",
+      "saveKey": "Key speichern",
+      "removeKey": "Key entfernen",
+      "keySaved": "Open-Meteo-Key gespeichert",
+      "keyRemoved": "Open-Meteo-Key entfernt",
+      "badgeOff": "Aus",
+      "badgeFree": "Kostenlose API",
+      "badgeCommercial": "Kunden-API"
+    },
     "title": "Einstellungen",
     "language": "Sprache",
     "llmProvider": "KI-Assistent",
@@ -617,7 +788,19 @@
       "auth": "API-Key abgelehnt. Bitte Key prüfen und neu speichern.",
       "not_found": "Modell oder Endpunkt nicht gefunden (404). Modellnamen und Base-URL prüfen – „Modelle laden“ zeigt die verfügbaren Namen.",
       "unreachable": "Server nicht erreichbar. Läuft die lokale Laufzeit bzw. stimmt die Base-URL?",
-      "error": "Der KI-Anbieter hat einen Fehler gemeldet."
+      "error": "Der KI-Anbieter hat einen Fehler gemeldet.",
+      "caps": {
+        "context": "Kontext: {{tokens}} Tokens ({{source}}).",
+        "contextReported": "vom Server gemeldet",
+        "contextDefault": "angenommen, der Server meldet ihn nicht",
+        "locations": "Der Chat schickt die {{count}} Standorte mit dem höchsten Hagel-EAL einzeln mit, den Rest zusammengefasst.",
+        "visionYes": "Liest Bilder: Luftbild-Check und Zweitmeinung zur Grenze sind verfügbar.",
+        "visionNo": "Liest keine Bilder: Luftbild-Check und Zweitmeinung zur Grenze sind ausgeblendet.",
+        "visionUnknown": "Ob das Modell Bilder liest, ließ sich nicht prüfen.",
+        "jsonYes": "Antwortet in JSON: Die KI-Vorschläge sind verfügbar.",
+        "jsonNo": "Hat nicht in JSON geantwortet: KI-Memo, Zuordnung der Händlerantwort und Spaltenvorschlag sind ausgeblendet.",
+        "jsonUnknown": "Ob das Modell in JSON antwortet, ließ sich nicht prüfen."
+      }
     },
     "hf": {
       "title": "Modell von Hugging Face installieren",
@@ -880,16 +1063,16 @@
   "dashboard": {
     "title": "Portfolio-Dashboard",
     "locations": "Standorte",
-    "totalExposure": "Gesamt-Exposure",
-    "totalEal": "Gesamt-EAL",
+    "totalExposure": "Exposure",
+    "totalEal": "Hagel-EAL",
     "alertLevel": {
       "critical": "Kritisch",
       "warning": "Warnung",
       "estimatedBasis": "Prüfen – Datenbasis geschätzt"
     },
     "alert": {
-      "highEal": "Verursacht {{share}} % der Portfolio-EAL.",
-      "overcapacity": "Überkapazität ({{utilisation}} % der Kapazität).",
+      "highEal": "Verursacht {{share}} % der Hagel-EAL des Portfolios.",
+      "overcapacity": "Stellplätze überbelegt ({{utilisation}} % der Stellplatzkapazität).",
       "lowBoundaryConfidence": "Unsichere Grundstücksgrenze – Quelle: {{source}}.",
       "noDetection": "Keine Fahrzeuge erkannt – Grenze und Luftbild prüfen.",
       "highHailZone": "Liegt in Hagelzone {{zone}}.",
@@ -938,7 +1121,7 @@
       "manualVehicleCountSaved": "Gespeicherte Zahl: {{count}}",
       "manualCountInvalid": "Ganze Zahl ≥ 0 eingeben.",
       "exposureLabel": "Exposure",
-      "hailZoneKasko": "K-Kasko · {{tier}}",
+      "hailZoneKasko": "Gefährdungsstufe {{tier}} (aus der Zone abgeleitet, keine Tarifklasse)",
       "ealPeril": {
         "hail": "Hagel",
         "total": "Summe"
@@ -968,9 +1151,11 @@
         "hazardProxy": "Gefahrenwerte sind standortbezogene Näherungen und sollten vor Underwriting-Entscheidungen geprüft werden",
         "notEngineeringAssessment": "Kein Katastrophenmodell und keine ingenieurtechnische Bewertung",
         "weatherWindow": "92-Tage-Wetterfenster mit Screening-Näherungen",
-        "weatherSeasons": "CAPE-Häufigkeit über feste Sommerhalbjahre (April–September) mit Screening-Näherungen",
+        "weatherSeasons": "Häufigkeit gewittertauglicher Wetterlagen (CAPE) über feste Sommerhalbjahre (April–September) mit Screening-Näherungen",
         "hailZoneRegional": "Die PLZ-Hagelzone beschreibt die regionale Gefährdung, nicht den einzelnen Standort",
         "openMeteoLicence": "Kostenlose Open-Meteo-API nur für nicht-kommerzielle Nutzung; Daten CC BY 4.0",
+        "noWeatherMethod": "Keine PLZ-Hagelzone, kein Wetterdienst: neutraler Platzhalter",
+        "noWeatherLimitation": "Der Hagelwert ist ein neutraler Platzhalter, keine Schätzung: Der Standort hat keine PLZ-Hagelzone und der Wetterdienst ist abgeschaltet.",
         "syntheticBoundaryMethod": "Geschätzte Grenze (Kreis um den Adresspunkt)",
         "boundaryLookupMethod": "Geodatenbasierte Grenzermittlung",
         "manualBoundaryReview": "Manuelle Prüfung der Grundstücksgrenze empfohlen",
@@ -985,7 +1170,10 @@
         "boundaryRole": "Grenze beschreibt {{role}}, nicht das bestätigte Betriebsgelände",
         "hailZoneEstimated": "Hagelzone aus Wetterdaten geschätzt; keine PLZ-Hagelzone verfügbar",
         "hailEalPlaceholders": "Frequenz- und Schadenparameter der Hagel-EAL sind unkalibrierte Platzhalter",
-        "hailVehiclesFromAssetValue": "Fahrzeugzahl der Hagel-EAL aus dem angegebenen Asset-Wert abgeleitet",
+        "hailEalOwnValues": "Frequenz- und Schadenparameter der Hagel-EAL sind eigene Werte, nicht an Schadendaten kalibriert",
+        "hailEalCalibrated": "Frequenz- und Schadenparameter der Hagel-EAL sind kalibriert: {{source}}",
+        "hailZoneModel": "eigenes Zonierungsmodell, Stand {{date}} – keine GDV- oder Tarifzone",
+        "hailVehiclesFromAssetValue": "Fahrzeugzahl der Hagel-EAL aus dem angegebenen Wert aus dem Import abgeleitet",
         "postcodeHailZones": "PLZ-Hagelzonen",
         "postcodeHailZoneMethod": "Hagelzonen-Abfrage per PLZ",
         "estimatedHailZoneMethod": "Hagelzone aus wetterbasiertem Hagel-Score geschätzt",
@@ -999,7 +1187,8 @@
         "anchorOfficial": "amtliche Hauskoordinate ({{register}})",
         "boundaryConfirmed": "Grenze am {{date}} visuell bestätigt, keine Katastervermessung",
         "vehicleDetectorSource": "Fahrzeugerkennung (lokales Erkennungsmodell)",
-        "vehicleDetectorMethod": "Fahrzeuge im Luftbild erkannt ({{resolution}} m pro Pixel)"
+        "vehicleDetectorMethod": "Fahrzeuge im Luftbild erkannt ({{resolution}} m pro Pixel)",
+        "customModel": "Eigenes Modell, nicht geprüft"
       },
       "osmLoading": "OSM-Infos werden geladen…",
       "osmHeading": "Aus OpenStreetMap",
@@ -1030,34 +1219,52 @@
       "websiteReset": "Automatisch verwenden",
       "subPortfolioLabel": "Teilportfolio",
       "groupLabel": "Gruppe",
-      "productLimitLabel": "Höchstentschädigung / Limit (EUR)",
+      "productLimitLabel": "Höchstentschädigung (EUR)",
       "natCatTitle": "Hagel-Datenquelle",
       "natCatRefresh": "Quellen neu abfragen",
       "natCatRefreshing": "Quellen werden abgefragt…",
       "natCatHazard": "{{peril}}: Zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}}: {{value}}",
       "deductibleLabel": "Selbstbehalt (EUR)",
+      "declaredValueLabel": "Versicherungssumme (EUR)",
+      "vehicleValueLabel": "Wert je Fahrzeug hier (EUR)",
+      "vehicleValuePlaceholder": "Parameter: {{value}}",
+      "valueSourceSite": "Wert dieses Standorts",
+      "valueSourceParameter": "Parameter",
+      "exposureSource": {
+        "manual": "Exposure {{exposure}}: {{vehicles}} manuell geprüfte Fahrzeuge × {{value}} ({{valueSource}}).",
+        "detected": "Exposure {{exposure}}: {{vehicles}} erkannte Fahrzeuge × {{value}} ({{valueSource}}).",
+        "declared": "Exposure {{exposure}}: die angegebene Versicherungssumme, keine Fahrzeugzählung.",
+        "areaEstimate": "Exposure {{exposure}}: aus der Flächenschätzung (≈{{vehicles}} Fahrzeuge × {{value}}, {{valueSource}}).",
+        "none": "Noch kein Exposure: keine Fahrzeugzahl und keine Versicherungssumme."
+      },
+      "countedVsDeclared": {
+        "under": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} mehr gezählt ({{ratio}} der Versicherungssumme) – Hinweis auf mögliche Unterversicherung.",
+        "over": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} weniger gezählt ({{ratio}} der Versicherungssumme) – die Versicherungssumme liegt über dem gezählten Bestand.",
+        "match": "Gezählt {{counted}} gegenüber angegeben {{declared}}: im Rahmen (±{{tolerance}}).",
+        "note": "Screening-Hinweis aus Zählung und Durchschnittswert je Fahrzeug, keine Feststellung von Unter- oder Überversicherung."
+      },
       "amountInvalid": "Kein lesbarer Betrag – der bisherige Wert bleibt. Beispiel: 2.000.000",
       "imageryHistory": {
-        "title": "Bildhistorie (Esri Wayback)",
+        "title": "Bildreihe (Esri Wayback)",
         "captured": "Aufnahme",
         "resolution": "Auflösung",
         "source": "Quelle",
         "version": "Version",
         "countBasis": "Zählgrundlage",
-        "empty": "Für diesen Standort sind keine archivierten Esri-Bildstände verfügbar.",
-        "hint": "Bildstände aus dem Esri-Archiv (Wayback), in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Für Landes-Orthofotos gibt es kein solches Archiv, sie fehlen hier; ein neueres wird bei einer Neuanalyse verwendet.",
+        "empty": "Für diesen Standort sind keine archivierten Esri-Bilder verfügbar.",
+        "hint": "Bilder aus dem Esri-Archiv (Wayback), in denen sich das Bild hier geändert hat (Zoomstufen {{zoom}} und {{coarser}}). Für Landes-Orthofotos gibt es kein solches Archiv, sie fehlen hier; ein neueres wird bei einer Neuanalyse verwendet.",
         "noneQualifies": "Keines dieser Bilder lässt sich zählen: Fahrzeuge werden nur auf datierten Bildern mit {{limit}} m oder feiner gezählt. Ein neueres, schärferes Landes-Orthofoto wird bei einer Neuanalyse verwendet.",
         "checkingVersions": "Wird geprüft, welche Bilder sich zählen lassen…",
         "countFailedOther": "Die Archivbilder konnten nicht geladen oder gezählt werden. Später erneut versuchen.",
-        "truncated": "Ältere Bildstände sind ausgeblendet.",
+        "truncated": "Ältere Bilder sind ausgeblendet.",
         "vehicles": "Fahrzeuge",
-        "countButton": "Fahrzeuge auf mehreren Bildständen zählen",
+        "countButton": "Fahrzeuge auf mehreren Bildern zählen",
         "counting": "Zähle auf archivierten Bildern…",
-        "countFailed": "Zählung über mehrere Bildstände fehlgeschlagen",
+        "countFailed": "Zählung über mehrere Bilder fehlgeschlagen",
         "countNeedsModel": "Erfordert die Fahrzeugerkennung (Erkennungsmodell).",
-        "countSummary_one": "{{count}} Bildstand gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
-        "countSummary_other": "{{count}} Bildstände gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
+        "countSummary_one": "{{count}} Bild gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
+        "countSummary_other": "{{count}} Bilder gezählt: Median {{median}}, Spanne {{min}}–{{max}} Fahrzeuge. Nur Evidenz – das Exposure nutzt die aktuelle Zählung.",
         "countsHint": "Gezählt werden die {{max}} neuesten Bilder mit höchstens {{limit}} m; bei „–“ steht der Grund im Tooltip. Die Zahlen stammen aus einem eigenen Durchlauf und können von der gespeicherten Zählung leicht abweichen.",
         "notCounted": {
           "undated": "Nicht gezählt: Aufnahmedatum unbekannt.",
@@ -1070,10 +1277,11 @@
           "coarserZoom": "Bild nur in Zoomstufe {{zoom}} geladen (zu viele Kacheln fehlten); die Zahl ist nicht mit den übrigen vergleichbar."
         },
         "trend": {
-          "threshold": "Schwellwert",
+          "threshold": "Erkennungsschwelle",
+          "advanced": "Erweitert",
           "reset": "Standard ({{value}})",
-          "viewOnly": "Ansicht bei Schwellwert {{value}}: Tabelle, Diagramm und Kennzahlen zeigen die Zählung bei diesem Wert. Risikowerte und Bestandsspanne rechnen weiter mit dem Standard {{standard}}.",
-          "needsRecount": "Diese Zählung stammt aus einer früheren Version. Für den Schwellwert-Regler die Bildstände neu zählen.",
+          "viewOnly": "Ansicht bei Erkennungsschwelle {{value}}: Tabelle, Diagramm und Kennzahlen zeigen die Zählung bei diesem Wert. Risikowerte und Bestandsspanne rechnen weiter mit dem Standard {{standard}}.",
+          "needsRecount": "Diese Zählung stammt aus einer früheren Version. Für den Regler der Erkennungsschwelle die Bilder neu zählen.",
           "rasterLabel": "Zeitraster",
           "raster": {
             "0": "Jedes Bild",
@@ -1101,7 +1309,7 @@
       "nextLocation": "Nächster Standort",
       "showOnMap": "Auf Karte zeigen",
       "moreActions": "Weitere Aktionen",
-      "kpiHailEal": "Hagelschaden / Jahr (EAL)",
+      "kpiHailEal": "Erwarteter Hagelschaden pro Jahr (EAL)",
       "kpiRank": "Rang {{rank}} von {{total}} mit EAL",
       "kpiVehiclesManual": "manuell angepasst",
       "kpiVehiclesEstimated": "nur geschätzt",
@@ -1115,15 +1323,16 @@
       "attentionModelAction": "Fahrzeugerkennung einrichten",
       "attentionImageryTitle_one": "Luftbild ist {{count}} Jahr alt",
       "attentionImageryTitle_other": "Luftbild ist {{count}} Jahre alt",
-      "attentionImageryDetail": "Auf dem Gelände kann es heute anders aussehen. In der Bildhistorie lassen sich die Fahrzeuge auf anderen Bildständen zählen.",
-      "attentionImageryAction": "Bildhistorie ansehen",
+      "attentionImageryDetail": "Auf dem Gelände kann es heute anders aussehen. In der Bildreihe lassen sich die Fahrzeuge auf anderen Bildern zählen.",
+      "attentionImageryAction": "Bildreihe ansehen",
       "tabOverview": "Risiko",
       "tabSite": "Gelände & Fahrzeuge",
       "tabContract": "Vertrag & Notizen",
       "tabSources": "Quellen & Verlauf",
-      "imageryHistoryToggle": "Bildhistorie und weitere Bildstände",
+      "imageryHistoryToggle": "Bildreihe und weitere Bilder",
       "boundaryNone": "Für diesen Standort gibt es noch keine Grenze.",
-      "confidenceValue": "{{value}} Konfidenz",
+      "confidenceValue": "Sicherheit {{value}}",
+      "boundaryConfidenceLabel": "Sicherheit der Grenze",
       "boundaryConfirm": "Grenze bestätigen",
       "boundaryEditOnMap": "Auf Karte bearbeiten",
       "boundaryAdopt": "Übernehmen",
@@ -1199,7 +1408,7 @@
         "noLotAtPoint": "am Punkt stehen keine Fahrzeuge eines Betriebs – Lage des Punkts prüfen",
         "winterImagery": "Winterbild: Fahrzeuge im Schatten können fehlen",
         "legacyEngine": "mit einer älteren Version erkannt – neu analysieren",
-        "anchorOffLot": "der Punkt liegt neben dem Fahrzeug-Lot – Grundstück prüfen",
+        "anchorOffLot": "der Punkt liegt neben dem Gelände mit den Fahrzeugen – Grundstück prüfen",
         "staleImagery": "Luftbild ist mehrere Jahre alt – das Gelände kann sich verändert haben",
         "pointOffSite": "der Punkt liegt im Wald oder auf freiem Feld, ohne Gebäude oder Fahrzeuge – Position korrigieren"
       },
@@ -1213,7 +1422,7 @@
       "aiMemoGroup": "KI-Memo",
       "kpiEstimate": "Schätzung",
       "kpiVehiclesDetectedOn": "gezählt · Luftbild {{date}}",
-      "kpiExposure": "Fahrzeugwert (Exposure)",
+      "kpiExposure": "Exposure (Fahrzeugbestand)",
       "kpiExposurePerVehicle": "Ø {{value}} je Fahrzeug",
       "reanalyzingHint": "Luftbild, Grundstücksgrenze, Fahrzeuge und Hagel-EAL werden neu berechnet. Das dauert meist 10–30 Sekunden.",
       "reportPreparingHint": "Der Bericht wird erstellt – im sich öffnenden Fenster den Speicherort wählen.",
@@ -1222,7 +1431,7 @@
       "previewCompared": "Vorschlag im Vergleich",
       "previewVehicles_one": "{{formatted}} gezähltes Fahrzeug",
       "previewVehicles_other": "{{formatted}} gezählte Fahrzeuge",
-      "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Konfidenz bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen.",
+      "boundaryHigherConfidenceNote": "Gewählt wird nach der Reihenfolge der Quellen (Flurstücke am Adresspunkt mit Fahrzeugen zuerst), nicht nach der höchsten Prozentzahl. Die Sicherheit (in %) bewertet jeden Vorschlag für sich – zeig auf einen Vorschlag, um ihn oben im Luftbild zu vergleichen.",
       "stockSeries": {
         "summary": "{{images}} Bilder · {{counted}} gezählt · {{comparable}} vergleichbar",
         "staleCount_one": "{{count}} veraltet",
@@ -1268,7 +1477,7 @@
           "nominalDate": "Nominelles Datum ({{date}}): Die Befliegung nennt nur die Flugsaison, nicht den Tag.",
           "accuracy": "Angegebene Lagegenauigkeit {{accuracy}} m: Fahrzeuge am Geländerand können hinein- oder herausfallen.",
           "duplicate": "Dasselbe Bild wie ein neueres in der Liste (gleiche Fahrzeuge bei jeder Schwelle): einmal gezählt.",
-          "excluded": "Von Ihnen ausgeschlossen: {{reason}}.",
+          "excluded": "Von dir ausgeschlossen: {{reason}}.",
           "archiveCopy": "Esris Kopie eines Landesflugs, der in der Reihe ist: einmal gezählt, auf dem Bild des Landes."
         },
         "stale": "Mit einem anderen Erkennungsmodell oder einem kleineren Bildausschnitt gezählt; neu zählen.",
@@ -1354,9 +1563,14 @@
       "estimatedSites_other": "davon {{count}} Standorte geschätzt",
       "elevatedZones": "In Hagelzone ≥ {{zone}}",
       "exposureShare": "{{share}} des Exposures",
-      "ealStockRange_one": "Spanne {{low}}–{{high}} über den Bestand von {{count}} Standort mit Bildreihe",
-      "ealStockRange_other": "Spanne {{low}}–{{high}} über den Bestand von {{count}} Standorten mit Bildreihe",
-      "ealCoverage": "aus {{withBasis}} von {{analyzed}} Standorten mit Fahrzeugzahl"
+      "hailEalPerYear": "Hagel-EAL pro Jahr",
+      "ealStockRange_one": "Mit dem Bestand auf archivierten Bildern ({{count}} Standort mit Bildreihe): {{low}}–{{high}}. Der Wert oben rechnet mit der aktuellen Zählung.",
+      "ealStockRange_other": "Mit dem Bestand auf archivierten Bildern ({{count}} Standorte mit Bildreihe): {{low}}–{{high}}. Der Wert oben rechnet mit der aktuellen Zählung.",
+      "ealCoverage": "aus {{withBasis}} von {{analyzed}} Standorten mit Fahrzeugzahl",
+      "ealCalibration": {
+        "placeholder": "Platzhalter-Parameter",
+        "own": "eigene, nicht kalibrierte Parameter"
+      }
     },
     "accumulations": {
       "title": "Größte Kumulationen",
@@ -1374,10 +1588,10 @@
       "collapse": "Standorte von „{{name}}“ ausblenden",
       "partial": "teilweise analysiert ({{analyzed}}/{{total}})",
       "extent": "Ausdehnung ≈ {{km}} km",
-      "capacity": "Kapazität",
-      "capacityUsed": "{{share}} der Kapazität belegt",
+      "capacity": "Zeichnungskapazität",
+      "capacityUsed": "{{share}} der Zeichnungskapazität belegt",
       "capacityFree": "frei {{amount}}",
-      "capacityOver": "{{amount}} über der Kapazität",
+      "capacityOver": "{{amount}} über der Zeichnungskapazität",
       "capacityProspect": "davon Neugeschäft {{amount}}"
     },
     "asIf": {
@@ -1433,29 +1647,29 @@
       "unknown_one": "{{count}} Standort ohne Risikoergebnis ist nicht enthalten.",
       "unknown_other": "{{count}} Standorte ohne Risikoergebnis sind nicht enthalten.",
       "byExposure": "Exposure",
-      "capacityTitle": "Kapazität je Hagelzone",
+      "capacityTitle": "Zeichnungskapazität je Hagelzone",
       "capacityRow": "{{used}} von {{capacity}}",
-      "capacityUsed": "Hagelzone {{zone}}: {{share}} der Kapazität belegt"
+      "capacityUsed": "Hagelzone {{zone}}: {{share}} der Zeichnungskapazität belegt"
     },
     "topLocations": {
       "title": "Top-Standorte nach Hagel-EAL",
       "empty": "Noch keine Standorte mit Hagel-EAL.",
-      "share": "{{share}} der Portfolio-EAL",
+      "share": "{{share}} der Hagel-EAL des Portfolios",
       "description_one": "Der Standort mit dem höchsten erwarteten Hagelschaden pro Jahr.",
       "description_other": "Die {{count}} Standorte mit dem höchsten erwarteten Hagelschaden pro Jahr.",
       "emptyNoCount": "Noch keine Standorte mit Fahrzeugzahl – ohne Fahrzeugzahl gibt es keine Hagel-EAL."
     },
     "review": {
       "title": "Prüfhinweise",
-      "summary": "{{critical}} kritisch · {{warnings}} zur Datenqualität",
+      "summary": "{{critical}} kritisch · {{warnings}} weitere Hinweise",
       "none": "Keine Prüfhinweise – alle Regeln unauffällig.",
       "ruleLabel": "Regel:",
       "rules": {
         "high-hail-zone": "Hagelzone ≥ {{zone}}",
-        "high-eal": "Standort verursacht ≥ {{share}} der Portfolio-EAL (nur Standorte mit Fahrzeugzahl, ab der Hälfte gezählter Standorte)",
+        "high-eal": "Standort verursacht ≥ {{share}} der Hagel-EAL des Portfolios (nur Standorte mit Fahrzeugzahl; erst ab 5 gezählten Standorten, von denen mindestens die Hälfte gezählt ist)",
         "accumulation": "Kumulation (verkettet über Nachbarn ≤ {{radius}} km) mit Exposure ≥ {{threshold}}; ist mehr als die Hälfte des Exposures geschätzt: „Prüfen – Datenbasis geschätzt“",
         "overcapacity": "Auslastung > {{utilisation}} der geschätzten Stellplatzkapazität",
-        "low-boundary-confidence": "Konfidenz der Grundstücksgrenze ≤ {{confidence}}",
+        "low-boundary-confidence": "Sicherheit der Grundstücksgrenze ≤ {{confidence}}",
         "no-detection": "0 Fahrzeuge erkannt",
         "estimated-hail-zone": "Keine PLZ-Hagelzone – Zone aus Wetterdaten geschätzt"
       }
@@ -1478,11 +1692,11 @@
         "manual": "Fahrzeugzahl manuell geprüft.",
         "detected": "Fahrzeugzahl aus der Luftbild-Erkennung.",
         "estimated": "Fahrzeugzahl aus der Grundstücksfläche geschätzt (keine Fahrzeugerkennung).",
-        "assetValue": "Fahrzeugzahl aus dem angegebenen Asset-Wert abgeleitet.",
+        "assetValue": "Fahrzeugzahl aus dem angegebenen Wert aus dem Import abgeleitet.",
         "none": "Keine Fahrzeugzahl verfügbar."
       },
       "zoneSource": {
-        "postcode": "Hagelzone aus der PLZ-Tabelle.",
+        "postcode": "Hagelzone aus dem eigenen PLZ-Zonierungsmodell (Stand {{date}}) – keine GDV- oder Tarifzone.",
         "provider": "Hagelzone aus dem NatCat-Anbieter-Score abgeleitet.",
         "estimated": "Hagelzone aus Wetterdaten geschätzt (keine PLZ-Zone)."
       },
@@ -1493,12 +1707,22 @@
         "low": "Das ausgewertete Bild zeigt weniger Fahrzeuge als üblich; die EAL oben liegt eher zu niedrig."
       },
       "stockScaled": "Die archivierten Zählungen sind auf die manuell geprüfte Zahl skaliert.",
-      "stockRangeMissing": "Spanne über die Zeit: unter „Bildhistorie“ den Bestand auf archivierten Bildern zählen.",
+      "stockRangeMissing": "Spanne über die Zeit: unter „Bildreihe“ den Bestand auf archivierten Bildern zählen.",
       "stockRange_one": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbild standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
       "stockRange_other": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbildern standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
       "screeningShort": "Screening-Schätzung mit Platzhalterwerten – keine Tarif- oder Zeichnungsentscheidung.",
       "inputsToggle": "Woher die Werte kommen",
       "placeholdersShort": "Häufigkeit und Schaden je Fahrzeug sind Platzhalterwerte; die Kalibrierung durch das Underwriting steht aus.",
+      "screeningShortOwn": "Screening-Schätzung mit eigenen, nicht kalibrierten Werten – keine Tarif- oder Zeichnungsentscheidung.",
+      "screeningShortCalibrated": "Screening-Schätzung mit kalibrierten Werten – keine Tarif- oder Zeichnungsentscheidung.",
+      "calibrationOwn": "Häufigkeit und Schaden je Fahrzeug sind eigene Werte, nicht an Schadendaten kalibriert.",
+      "calibrationCalibrated": "Häufigkeit und Schaden je Fahrzeug sind kalibriert: {{source}}.",
+      "net": {
+        "eal": "Netto nach Selbstbehalt und Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
+        "noTerms": "Kein Selbstbehalt und keine Höchstentschädigung erfasst: netto gleich brutto.",
+        "scenario": "Schadenszenario {{pct}}: brutto {{gross}}, netto {{net}}.",
+        "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr."
+      },
       "noCountedVehicles": "Noch keine Hagel-EAL: Die EAL rechnet nur mit gezählten Fahrzeugen. Die ≈{{estimate}} Fahrzeuge aus der Flächenschätzung fließen nicht ein.",
       "noVehicles": "Noch keine Hagel-EAL: Auf dem Gelände wurden keine Fahrzeuge gezählt."
     },
@@ -1508,14 +1732,19 @@
       "what": "Was zeigt das?",
       "how": "Wie wird es berechnet?",
       "limits": "Einschränkungen",
+      "boundaryConfidence": {
+        "what": "Wie sicher das Verfahren ist, dass diese Grenze das Autohaus-Gelände trifft – ein Vergleichswert zwischen den Vorschlägen, keine Wahrscheinlichkeit.",
+        "how": "Jedes Verfahren der Grenzsuche (Flurstücke mit Fahrzeugen, Gebäude- und Landnutzungsflächen, Fahrzeughülle, Ersatzkreis) hat einen festen Ausgangswert. Er sinkt, wenn Fahrzeuge außerhalb liegen, der Adresspunkt nicht auf dem Gelände liegt oder die Katasterdaten unvollständig sind.",
+        "limits": "Die Werte sind feste Annahmen je Verfahren, nicht an gemessenen Treffern kalibriert. 75 % heißt nicht, dass drei von vier Grenzen stimmen. Bei „zu prüfen“ entscheidet der Blick auf das Luftbild."
+      },
       "hailEal": {
-        "what": "Erwarteter jährlicher Hagelschaden (Expected Annual Loss, EAL) für die angezeigten Standorte.",
+        "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",
         "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell eingetragen) – ohne Fahrzeugzahl keine Hagel-EAL; eine flächenbasierte Schätzung geht nicht in N ein. λ = Hagelereignisse pro Jahr je Hagelzone, p = Anteil kleiner/mittlerer/großer Ereignisse, S = Schaden je Fahrzeug. Werte unter „Parameter → Hagel-EAL“.",
         "limits": "λ, p und S sind unkalibrierte Platzhalter. Die Summe umfasst nur Standorte mit Fahrzeugzahl (siehe „aus X von Y Standorten“). Screening-Schätzung, keine Tarif-, Zeichnungs- oder Versicherungsentscheidung."
       },
       "accumulations": {
         "what": "Gruppen von Standorten, die ein einzelnes Hagelereignis gemeinsam treffen könnte – sortiert nach Exposure.",
-        "how": "Zwei Standorte gehören zusammen, wenn sie höchstens {{radius}} km voneinander entfernt sind; über Nachbarn entstehen Ketten (Single Linkage), eine Kumulation kann daher deutlich größer als {{radius}} km sein (Ausdehnung je Zeile). Schadenszenario = Exposure der Kumulation × {{scenario}} Schadenquote. „≈ … geschätzt“ = Anteil des Exposures aus Flächenschätzung oder Ersatzgrenze. Kapazität = Exposure der Kumulation im Verhältnis zur Rückversicherungs-Schwelle ({{capacity}}); Bestands- und Neugeschäft zählen beide.",
+        "how": "Zwei Standorte gehören zusammen, wenn sie höchstens {{radius}} km voneinander entfernt sind; über Nachbarn entstehen Ketten, eine Kumulation kann daher deutlich größer als {{radius}} km sein (Ausdehnung je Zeile). Schadenszenario = Exposure der Kumulation × {{scenario}} Schadenquote. „≈ … geschätzt“ = Anteil des Exposures aus Flächenschätzung oder Ersatzgrenze. Zeichnungskapazität = Exposure der Kumulation im Verhältnis zur Rückversicherungs-Schwelle ({{capacity}}); Bestands- und Neugeschäft zählen beide.",
         "limits": "Der Radius ist eine Annahme zur typischen Größe einer Hagelzelle; Zugbahnen und Wetterlagen werden nicht modelliert. Das Schadenszenario ist kein PML aus einem Katastrophenmodell."
       },
       "asIf": {
@@ -1525,7 +1754,7 @@
       },
       "zones": {
         "what": "Verteilung der Standorte bzw. des Exposures auf die Hagelzonen 1 (gering) bis 6 (sehr hoch).",
-        "how": "Zone aus der PLZ-Hagelzonentabelle; fehlt die PLZ, wird sie aus dem wetterbasierten Hagel-Score geschätzt (im Tooltip ausgewiesen). Ist unter „Parameter“ eine Kapazität je Hagelzone gesetzt, zeigt die Kachel darunter, wie viel davon das Exposure der Zone belegt.",
+        "how": "Zone aus der PLZ-Hagelzonentabelle; fehlt die PLZ, wird sie aus dem wetterbasierten Hagel-Score geschätzt (im Tooltip ausgewiesen). Ist unter „Parameter“ eine Zeichnungskapazität je Hagelzone gesetzt, zeigt die Kachel darunter, wie viel davon das Exposure der Zone belegt.",
         "limits": "Hagelzonen beschreiben die regionale Gefährdung, nicht den Zustand des einzelnen Standorts."
       },
       "topLocations": {
@@ -1535,7 +1764,7 @@
       },
       "review": {
         "what": "Standorte, die ein Underwriter genauer ansehen sollte, mit der Regel, die den Hinweis ausgelöst hat.",
-        "how": "Kritisch: Hagelzone ≥ {{zone}}; Anteil an der Portfolio-EAL ≥ {{share}} (nur wenn mindestens die Hälfte der Standorte eine Fahrzeugzahl hat); Kumulation, verkettet über Nachbarn ≤ {{radius}} km, mit Exposure ≥ {{threshold}} – ist mehr als die Hälfte dieses Exposures geschätzt, lautet der Hinweis „Prüfen – Datenbasis geschätzt“. Datenqualität: Auslastung > {{utilisation}}, Grenz-Konfidenz ≤ {{confidence}}, 0 erkannte Fahrzeuge, geschätzte Hagelzone. Schwellen unter „Parameter“.",
+        "how": "Kritisch: Hagelzone ≥ {{zone}}; Kumulation, verkettet über Nachbarn ≤ {{radius}} km, mit Exposure ≥ {{threshold}} – ist mehr als die Hälfte dieses Exposures geschätzt, lautet der Hinweis „Prüfen – Datenbasis geschätzt“. Warnung zur Konzentration: Standort mit Anteil an der Hagel-EAL des Portfolios ≥ {{share}} (nur Standorte mit Fahrzeugzahl, erst ab 5 gezählten Standorten und wenn mindestens die Hälfte der Standorte eine Fahrzeugzahl hat). Datenqualität: Stellplätze zu mehr als {{utilisation}} ausgelastet, Sicherheit der Grundstücksgrenze ≤ {{confidence}}, 0 erkannte Fahrzeuge, geschätzte Hagelzone. Schwellen unter „Parameter“.",
         "limits": "Regelbasiert und ohne Gewichtung – ein Hinweis ist ein Prüfauftrag, keine Ablehnung."
       },
       "table": {
@@ -1550,7 +1779,7 @@
       },
       "stockTrend": {
         "what": "Wie voll die Höfe des Portfolios in den einzelnen Jahren waren, gemessen am üblichen Bestand der jeweiligen Standorte. Grundlage sind die Fahrzeugzählungen auf archivierten Luftbildern („Bestand über Zeit“).",
-        "how": "Je Standort wird die Zählung eines Zeitraums durch den Median aller seiner Bildstände geteilt (100 % = üblich). Für jeden Zeitraum zeigt die Linie den Median oder Mittelwert dieser Werte über die Standorte, die in diesem Zeitraum ein Bild haben. Mit dem Schwellwert-Regler werden alle Standorte bei diesem Schwellwert neu gezählt, ohne neuen Erkennungslauf.",
+        "how": "Je Standort wird die Zählung eines Zeitraums durch den Median aller seiner Bilder geteilt (100 % = üblich). Für jeden Zeitraum zeigt die Linie den Median oder Mittelwert dieser Werte über die Standorte, die in diesem Zeitraum ein Bild haben. Mit dem Schwellwert-Regler werden alle Standorte bei diesem Schwellwert neu gezählt, ohne neuen Erkennungslauf.",
         "limits": "Die Standorte sind in verschiedenen Jahren aufgenommen; ein Zeitraum zeigt nur die Standorte mit Bild darin, oft wenige. Zwischen zwei Bildern liegen meist Jahre und oft verschiedene Jahreszeiten. Ein Wert unter 100 % kann auch Bildqualität, Schatten oder einen Umbau des Geländes zeigen. Nur Ansicht: Exposure und Hagel-EAL nutzen weiter die aktuelle Zählung."
       },
       "locations": {
@@ -1565,12 +1794,12 @@
       },
       "exposure": {
         "what": "Wert der Fahrzeuge auf den Grundstücken der angezeigten Standorte: der Betrag, den ein Hagelunwetter beschädigen kann.",
-        "how": "Je Standort: Fahrzeugzahl × Fahrzeugwert (unter „Parameter“) oder der im Import angegebene Wert, wo er eine Flächenschätzung ersetzt. Summiert über die angezeigten Standorte.",
-        "limits": "Der Fahrzeugwert ist ein Durchschnitt, nicht der tatsächliche Wert des Bestands; mit ≈ markierte Zahlen beruhen auf Schätzungen. Keine Versicherungssumme."
+        "how": "Je Standort: Fahrzeugzahl × Wert je Fahrzeug (unter „Parameter“) oder der im Import angegebene Wert, wo er eine Flächenschätzung ersetzt. Summiert über die angezeigten Standorte.",
+        "limits": "Der Wert je Fahrzeug ist ein Durchschnitt, nicht der tatsächliche Wert des Bestands; mit ≈ markierte Zahlen beruhen auf Schätzungen. Keine Versicherungssumme."
       },
       "elevatedZones": {
         "what": "Standorte in Hagelzone {{zone}} oder höher und ihr Anteil am Exposure.",
-        "how": "Hagelzone aus der PLZ-Hagelzonentabelle, sonst aus dem wetterbasierten Hagel-Score geschätzt. Anteil = Exposure dieser Standorte ÷ Gesamt-Exposure.",
+        "how": "Hagelzone aus der PLZ-Hagelzonentabelle, sonst aus dem wetterbasierten Hagel-Score geschätzt. Anteil = Exposure dieser Standorte ÷ Exposure aller Standorte.",
         "limits": "Hagelzonen beschreiben die regionale Gefährdung, nicht den Zustand des einzelnen Standorts."
       }
     },
@@ -1619,20 +1848,20 @@
     },
     "stockTrend": {
       "title": "Bestand über die Zeit",
-      "empty": "Noch kein Standort ist auf mehreren Bildständen gezählt.",
-      "description_one": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
-      "description_other": "{{count}} von {{total}} Standorten über mehrere Bildstände gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
+      "empty": "Noch kein Standort ist auf mehreren Bildern gezählt.",
+      "description_one": "{{count}} von {{total}} Standorten über mehrere Bilder gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
+      "description_other": "{{count}} von {{total}} Standorten über mehrere Bilder gezählt. 100 % = der übliche Bestand der jeweiligen Standorte.",
       "chartLabel": "Bestand des Portfolios je Zeitraum im Verhältnis zum üblichen Bestand der Standorte",
       "typical": "üblich",
       "tooltipIndex": "{{statistic}}: {{value}} des üblichen Bestands",
       "tooltipSites_one": "{{count}} Standort · Bilder: {{images}} · Spanne {{min}}–{{max}}",
       "tooltipSites_other": "{{count}} Standorte · Bilder: {{images}} · Spanne {{min}}–{{max}}",
       "tooltipVehicles": "zusammen {{vehicles}} Fahrzeuge",
-      "noBuckets": "Keine datierten Bildstände für diese Auswahl.",
-      "withoutSweep_one": "{{count}} Standort fehlt bei Schwellwert {{value}}: vor der Schwellwert-Auswertung gezählt, bitte neu zählen.",
-      "withoutSweep_other": "{{count}} Standorte fehlen bei Schwellwert {{value}}: vor der Schwellwert-Auswertung gezählt, bitte neu zählen.",
-      "hint": "Jeder Punkt vergleicht die Standorte, die in diesem Zeitraum aufgenommen wurden, mit ihrem eigenen üblichen Bestand (Median aller ihrer Bildstände). Kleine Punkte stehen für weniger als drei Standorte.",
-      "scanPerSite": "Die Bildreihe wird je Standort gescannt: in den Standortdetails unter „Bildhistorie“."
+      "noBuckets": "Keine datierten Bilder für diese Auswahl.",
+      "withoutSweep_one": "{{count}} Standort fehlt bei Erkennungsschwelle {{value}}: vor der Auswertung der Erkennungsschwelle gezählt, bitte neu zählen.",
+      "withoutSweep_other": "{{count}} Standorte fehlen bei Erkennungsschwelle {{value}}: vor der Auswertung der Erkennungsschwelle gezählt, bitte neu zählen.",
+      "hint": "Jeder Punkt vergleicht die Standorte, die in diesem Zeitraum aufgenommen wurden, mit ihrem eigenen üblichen Bestand (Median aller ihrer Bilder). Kleine Punkte stehen für weniger als drei Standorte.",
+      "scanPerSite": "Die Bildreihe wird je Standort gescannt: in den Standortdetails unter „Bildreihe“."
     },
     "seriesRanking": {
       "title": "Bestand auf Archivbildern",
@@ -1656,12 +1885,12 @@
       "single": "Einzelbild",
       "excess": "Darüber",
       "noDeclared": "Keiner dieser Standorte hat einen im Import angegebenen Wert.",
-      "note": "Nur Standorte, deren Bildreihe von Hand gescannt wurde. Angegebener Wert ÷ Fahrzeugwert aus den Parametern. Eine Sicht auf Archivbilder: Die Hagel-EAL behält ihre eigene Fahrzeugzahl. Fahrzeuge unter freiem Himmel an den Tagen, an denen ein Bild existiert; keine Bestandsprüfung.",
+      "note": "Nur Standorte, deren Bildreihe von Hand gescannt wurde. Angegebener Wert ÷ Wert je Fahrzeug aus den Parametern. Eine Sicht auf Archivbilder: Die Hagel-EAL behält ihre eigene Fahrzeugzahl. Fahrzeuge unter freiem Himmel an den Tagen, an denen ein Bild existiert; keine Bestandsprüfung.",
       "validation": {
-        "title": "Detektor gegenüber Handzählung",
+        "title": "Fahrzeugerkennung gegenüber Handzählung",
         "summary_one": "{{count}} Bild von Hand gezählt",
         "summary_other": "{{count}} Bilder von Hand gezählt",
-        "empty": "Noch kein Bild von Hand gezählt. Unter „Bildhistorie und weitere Bildstände“ eines Standorts ein Bild wählen und „Von Hand gezählt“ eintragen.",
+        "empty": "Noch kein Bild von Hand gezählt. Unter „Bildreihe und weitere Bilder“ eines Standorts ein Bild wählen und „Von Hand gezählt“ eintragen.",
         "group": "Bilder",
         "byClass": "Nach Klasse",
         "bySource": "Nach Quelle",
@@ -1689,7 +1918,7 @@
         },
         "copies_one": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paar, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
         "copies_other": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paare, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
-        "hint": "Abweichung = Detektor minus Handzählung, summiert über die Bilder einer Gruppe. Eine Gruppe erfüllt die Schwelle ab {{sites}} Standorten mit höchstens ±10 % Abweichung und 80 % ihrer Bilder innerhalb 20 %. Grobe Bilder bleiben aus den Kennzahlen, bis eine Methodikänderung sie aufnimmt."
+        "hint": "Abweichung = Fahrzeugerkennung minus Handzählung, summiert über die Bilder einer Gruppe. Eine Gruppe erfüllt die Schwelle ab {{sites}} Standorten mit höchstens ±10 % Abweichung und 80 % ihrer Bilder innerhalb 20 %. Grobe Bilder bleiben aus den Kennzahlen, bis eine Methodikänderung sie aufnimmt."
       }
     }
   },
@@ -1701,7 +1930,7 @@
     "clusters": "Cluster-Heatmap",
     "legend": {
       "title": "Legende",
-      "risk": "Risiko",
+      "risk": "Hagelzone",
       "boundarySource": "Grenzquelle",
       "boundaryManual": "Manuell angepasst",
       "boundaryAutomatic": "Automatisch, nach Quelle:",
@@ -1753,7 +1982,7 @@
       "existingBusiness": "Bestandsgeschäft",
       "newBusiness": "Neugeschäft (+)",
       "imageryWaybackVersion": "Wayback-Version",
-      "vehiclesByConfidence": "Fahrzeuge nach Konfidenz",
+      "vehiclesByConfidence": "Fahrzeuge nach Erkennungssicherheit",
       "confidence": {
         "high": "ab {{min}} %",
         "medium": "{{min}} bis {{max}} %",
@@ -1884,14 +2113,15 @@
       "detectionEditingHint": "In die ausgewählte Fläche klicken, um ein Fahrzeug hinzuzufügen. Auf einen blauen Punkt klicken, um ihn zu entfernen, auf einen roten, um ihn wiederherzustellen.",
       "drawingBadge": "zeichnet",
       "saveMapTitle": "Karte als PNG speichern",
-      "copyButton": "Kopieren",
+      "saveImageButton": "Bild speichern",
+      "copyButton": "Bild kopieren",
       "copyTitle": "In Zwischenablage",
       "imageryVersionLabel": "Bildstand",
       "imageryVersionAuto": "Automatisch",
       "imageryVersionPublished": "Esri-Version vom {{date}}",
       "imageryVersionHint_one": "{{count}} Esri-Bildstand an der Kartenmitte (Esri World Imagery Wayback).",
-      "imageryVersionHint_other": "{{count}} Esri-Bildstände an der Kartenmitte (Esri World Imagery Wayback).",
-      "imageryVersionZoomHint": "Ab Zoomstufe 15 lassen sich ältere Esri-Bildstände wählen.",
+      "imageryVersionHint_other": "{{count}} Esri-Bilder an der Kartenmitte (Esri World Imagery Wayback).",
+      "imageryVersionZoomHint": "Ab Zoomstufe 15 lassen sich ältere Esri-Bilder wählen.",
       "imageryVersionPinnedBadge": "Archiv",
       "imageryVersionCountedTitle": "Bild der Fahrzeugzählung",
       "imageryVersionArchiveTitle": "Archivbild (Esri Wayback)",
@@ -1916,7 +2146,7 @@
       "nearbyInsuredLayerHint": "Versicherte Standorte im Umkreis des gewählten Standorts",
       "accumulationClustersLayerHint": "Standorte so nah beieinander, dass ein Hagelunwetter sie gemeinsam treffen kann",
       "imageryVersionAutoCounted": "Automatisch (Bild der Fahrzeugzählung)",
-      "imageryVersionStale": "Die Liste gilt noch für die vorige Kartenmitte; die Bildstände hier werden gesucht…",
+      "imageryVersionStale": "Die Liste gilt noch für die vorige Kartenmitte; die Bilder hier werden gesucht…",
       "dotsOffImage": "Die Fahrzeugpunkte sind blass: Sie wurden auf einem anderen Bild gezählt ({{image}}) und liegen hier nicht unbedingt auf Fahrzeugen.",
       "countOnImageEal": "Hagel-EAL: {{from}} → {{to}}.",
       "countOnImageNoEal": "keine",
@@ -1940,16 +2170,16 @@
       "overlayGroupRisk": "Risiko & Portfolio",
       "overlayGroupOfficial": "Amtliche Karten",
       "thresholdPreview": {
-        "button": "Schwellwert prüfen",
-        "running": "Zähle bei allen Schwellwerten…",
-        "hint": "Nur Vorschau: zeigt, welche Fahrzeuge bei einem anderen Erkennungs-Schwellwert zählen. Nichts wird gespeichert.",
+        "button": "Erkennungsschwelle prüfen",
+        "running": "Zähle bei allen Erkennungsschwellen…",
+        "hint": "Nur Vorschau: zeigt, welche Fahrzeuge bei einer anderen Erkennungsschwelle zählen. Die Erkennungsschwelle legt fest, ab welcher Sicherheit ein Treffer als Fahrzeug gilt. Nichts wird gespeichert.",
         "count_one": "{{vehicles}} Fahrzeug auf diesem Bild",
         "count_other": "{{vehicles}} Fahrzeuge auf diesem Bild",
         "standard": "Standard {{value}}: {{vehicles}}",
         "end": "Vorschau beenden",
-        "failed": "Die Schwellwert-Vorschau ist fehlgeschlagen",
-        "applies_one": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeug) und Risiko bleiben unverändert. Bildhistorie und Fahrzeugverlauf im Dashboard nutzen diesen Schwellwert ebenfalls.",
-        "applies_other": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeuge) und Risiko bleiben unverändert. Bildhistorie und Fahrzeugverlauf im Dashboard nutzen diesen Schwellwert ebenfalls.",
+        "failed": "Die Vorschau der Erkennungsschwelle ist fehlgeschlagen",
+        "applies_one": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeug) und Risiko bleiben unverändert. Bildreihe und Fahrzeugverlauf im Dashboard nutzen diese Erkennungsschwelle ebenfalls.",
+        "applies_other": "Nur Vorschau: Gespeicherte Zählung ({{formatted}} Fahrzeuge) und Risiko bleiben unverändert. Bildreihe und Fahrzeugverlauf im Dashboard nutzen diese Erkennungsschwelle ebenfalls.",
         "appliesNoCount": "Nur Vorschau: Gespeicherte Zählung und Risiko bleiben unverändert."
       },
       "parcelsStatus": {
@@ -1991,11 +2221,11 @@
         "compareHint": "Die Karte wechselt jede Sekunde zwischen diesem Bild und dem vom {{date}}."
       },
       "usedAreaLayerLabel": "Genutzte Fläche (Bildreihe)",
-      "usedAreaLayerHint": "Wo auf dem gewählten Gelände über die gezählten Luftbilder Fahrzeuge standen, in 5-m-Zellen: je dunkler, desto mehr Bilder. Eine Plausibilitätsprüfung, keine Kapazität.",
+      "usedAreaLayerHint": "Wo auf dem gewählten Gelände über die gezählten Luftbilder Fahrzeuge standen, in 5-m-Zellen: je dunkler, desto mehr Bilder. Eine Plausibilitätsprüfung, keine Stellplatzkapazität.",
       "usedAreaFew_one": "Nur {{count}} vergleichbares Luftbild in der Bildreihe des Standorts; mindestens 3 sind nötig. Die Bilder auf der Detailseite des Standorts zählen.",
       "usedAreaFew_other": "Nur {{count}} vergleichbare Luftbilder in der Bildreihe des Standorts; mindestens 3 sind nötig. Die Bilder auf der Detailseite des Standorts zählen.",
-      "usedAreaShown_one": "Aus {{count}} Luftbild, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Kapazität.",
-      "usedAreaShown_other": "Aus {{count}} Luftbildern, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Kapazität.",
+      "usedAreaShown_one": "Aus {{count}} Luftbild, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Stellplatzkapazität.",
+      "usedAreaShown_other": "Aus {{count}} Luftbildern, 5-m-Zellen: je dunkler, desto öfter stand dort ein Fahrzeug. Keine Stellplatzkapazität.",
       "usedAreaFailed": "Die genutzte Fläche konnte nicht gelesen werden."
     },
     "page": {
@@ -2033,9 +2263,7 @@
       "editingTitle": "Grenzen bearbeiten",
       "editingHint": "Ziehe die Eckpunkte einer Grenze. Nach einer Änderung kannst du sie speichern und die Fahrzeuge neu zählen lassen; Strg+Z (auf dem Mac ⌘Z) macht die letzte Änderung rückgängig.",
       "editingDone": "Fertig",
-      "boundaryWarning_one": "1 Grenze zu prüfen",
-      "boundaryWarning_other": "{{count}} Grenzen zu prüfen",
-      "boundaryStartReview": "Prüfung starten",
+      "boundaryReviewOnMap": "Grenzen auf der Karte prüfen",
       "boundaryReviewQuestion": "{{position}}/{{count}} · {{name}}: Deckt die Grenze das Autohaus-Gelände ab?",
       "boundaryConfirm": "Ja, bestätigen",
       "boundaryCorrect": "Korrigieren",
@@ -2173,57 +2401,53 @@
   },
   "underwriting": {
     "systemMessages": "Systemmeldungen",
-    "pricing": {
-      "high": "hoher Preis",
-      "normal": "normaler Preis",
-      "low": "günstiger Preis"
-    },
+    "screeningNote": "Screening-Hinweise, keine Zeichnungs- oder Preisentscheidung.",
     "hail": {
       "highTitle": "Hohes Hagelrisiko",
-      "highDetail": "Hagelzone {{zone}} — Gebiet mit hoher Hagelgefahr. Deckung nur mit Zuschlag/Selbstbehalt empfehlen.",
+      "highDetail": "Hagelzone {{zone}} — Gebiet mit hoher Hagelgefahr. Erhöhte Hagelexposition – Konditionen prüfen.",
       "lowTitle": "Geringes Hagelrisiko",
       "lowDetail": "Hagelzone {{zone}} — Gebiet mit geringer Hagelgefahr.",
       "mediumTitle": "Mittleres Hagelrisiko",
       "mediumDetail": "Hagelzone {{zone}}."
     },
     "limit": {
-      "breachTitle": "Produktlimit erreicht",
-      "breachDetail": "Exposure {{exposure}} erreicht/überschreitet das Produktlimit ({{limit}}). Bei einem mittelgroßen Nat-Cat-Ereignis droht ein Verlust von {{loss}}.",
-      "warningTitle": "Produktlimit knapp",
-      "warningDetail": "Exposure {{exposure}} nähert sich dem Produktlimit ({{limit}}). Ein mittelgroßes Nat-Cat-Ereignis würde einen Verlust von {{loss}} verursachen."
+      "breachTitle": "Höchstentschädigung erreicht",
+      "breachDetail": "Exposure {{exposure}} erreicht/überschreitet die Höchstentschädigung ({{limit}}). Bei einem mittelgroßen Nat-Cat-Ereignis droht ein Verlust von {{loss}}.",
+      "warningTitle": "Höchstentschädigung fast erreicht",
+      "warningDetail": "Exposure {{exposure}} nähert sich der Höchstentschädigung ({{limit}}). Ein mittelgroßes Nat-Cat-Ereignis würde einen Verlust von {{loss}} verursachen."
     },
     "accumulation": {
-      "noneTitle": "Kein Kumulrisiko in der Nähe",
-      "noneDetail": "Keine versicherten Standorte innerhalb von {{radius}} km. Rückversicherung nicht erforderlich — Pricing kann günstiger ausfallen.",
-      "highTitle": "Hohes Kumulrisiko — Rückversicherung empfohlen",
-      "nearbyTitle": "Kumulrisiko in der Nähe",
-      "detail_one": "{{count}} versicherter Standort innerhalb von {{radius}} km, kumuliertes Exposure {{exposure}}. {{reinsureText}} Pricing: {{pricing}}.",
-      "detail_other": "{{count}} versicherte Standorte innerhalb von {{radius}} km, kumuliertes Exposure {{exposure}}. {{reinsureText}} Pricing: {{pricing}}."
+      "noneTitle": "Keine Kumulation in der Nähe",
+      "noneDetail": "Kein weiterer Standort im Umkreis von {{radius}} km.",
+      "highTitle": "Kumulation über der Schwelle — Rückversicherungsbedarf prüfen",
+      "nearbyTitle": "Kumulation in der Nähe",
+      "detail_one": "Kumulation aus {{count}} Standort (verkettet über Nachbarn ≤ {{radius}} km, neue Standorte eingerechnet), Exposure {{exposure}}. {{reinsureText}}",
+      "detail_other": "Kumulation aus {{count}} Standorten (verkettet über Nachbarn ≤ {{radius}} km, neue Standorte eingerechnet), Exposure {{exposure}}. {{reinsureText}}"
     },
     "capacity": {
       "title": {
-        "free": "Kapazität ausreichend",
-        "partial": "Kapazität zur Hälfte oder mehr belegt",
-        "exhausted": "Kapazität ausgeschöpft"
+        "free": "Zeichnungskapazität ausreichend",
+        "partial": "Zeichnungskapazität zur Hälfte oder mehr belegt",
+        "exhausted": "Zeichnungskapazität ausgeschöpft"
       },
       "detail": "Kumulation mit {{sites}} Standorten (verkettet über Nachbarn ≤ {{radius}} km): {{with}} von {{capacity}} belegt ({{shareWith}}). Ohne diesen Standort sind es {{without}} ({{shareWithout}}); er fügt {{added}} hinzu.",
-      "shareOfRemainder": "Das sind {{share}} der zuvor freien Kapazität von {{remaining}}.",
-      "noRemainder": "Die Kapazität war schon ohne ihn ausgeschöpft.",
+      "shareOfRemainder": "Das sind {{share}} der zuvor freien Zeichnungskapazität von {{remaining}}.",
+      "noRemainder": "Die Zeichnungskapazität war schon ohne ihn ausgeschöpft.",
       "bridge": "Er verbindet {{joins}} sonst getrennte Kumulationen.",
       "alone": "Kein Nachbar im Umkreis von {{radius}} km: Der Standort allein belegt {{with}} von {{capacity}} ({{shareWith}}).",
       "zone": "Hagelzone {{zone}}: {{used}} von {{capacity}} belegt ({{share}}), davon dieser Standort {{subject}}."
     },
     "reinsure": {
-      "yes": "Rückversichern: ja.",
-      "no": "Rückversichern: nein.",
-      "yesWord": "ja",
-      "noWord": "nein"
+      "yes": "Über der Schwelle von {{threshold}}: Rückversicherungsbedarf prüfen.",
+      "no": "Unter der Schwelle von {{threshold}}.",
+      "yesWord": "Bedarf prüfen",
+      "noWord": "unter der Schwelle"
     },
     "group": {
       "title": "Gruppe „{{group}}“ — {{count}} Standorte",
-      "breachNote_one": " {{count}} Standort über dem Produktlimit.",
-      "breachNote_other": " {{count}} Standorte über dem Produktlimit.",
-      "detail": "{{insured}}/{{total}} versichert, kumuliertes Exposure {{exposure}}, {{vehicles}} Fahrzeuge. Max. Hagelzone {{maxZone}}.{{breachNote}} Rückversichern (Gruppe): {{reinsureWord}}. Pricing (Gruppe): {{pricing}}."
+      "breachNote_one": " {{count}} Standort über der Höchstentschädigung.",
+      "breachNote_other": " {{count}} Standorte über der Höchstentschädigung.",
+      "detail": "{{insured}}/{{total}} versichert, kumuliertes Exposure {{exposure}}, {{vehicles}} Fahrzeuge. Max. Hagelzone {{maxZone}}.{{breachNote}} Rückversicherung (Gruppe): {{reinsureWord}}."
     }
   },
   "upload": {
@@ -2263,7 +2487,7 @@
     "dismiss": "Ausblenden",
     "answering": "Antwortet…",
     "error": "Fehler: {{error}}",
-    "modelConfidence": "Konfidenz des Risikomodells",
+    "modelConfidence": "Sicherheit des Risikomodells",
     "noAnalysis": "Noch keine Analyse",
     "importPortfolio": "Portfolio importieren",
     "importDescription": "Importiere zuerst ein Portfolio, um Kennzahlen, Diagramme und die Standorttabelle zu sehen.",
@@ -2274,8 +2498,6 @@
     "noRowsFound": "Keine importierbaren Zeilen gefunden",
     "website": "Website",
     "reportExported": "Bericht exportiert: {{name}}",
-    "exportWholePortfolio_one": "Der Export enthält das gesamte Portfolio ({{count}} Standort); der Filter des Dashboards gilt für die Datei nicht.",
-    "exportWholePortfolio_other": "Der Export enthält das gesamte Portfolio ({{count}} Standorte); der Filter des Dashboards gilt für die Datei nicht.",
     "portfolioExported": "Portfolio exportiert: {{name}}",
     "viewExported": "Ansicht exportiert: {{name}}",
     "exportFailed": "Export fehlgeschlagen",
@@ -2316,6 +2538,8 @@
     "clusterId": "Cluster-ID",
     "value": "Wert",
     "natCatKpi": "Nat-Cat-KPI",
+    "scenarioLoss": "Schadenszenario {{pct}}",
+    "scenarioLossNet": "netto {{value}}",
     "salesPartner": "Vertriebspartner",
     "name": "Name",
     "boundarySource": "Grenzquelle",
@@ -2381,10 +2605,10 @@
       "address": "Adresse",
       "lat": "Breite",
       "lon": "Länge",
-      "assetValue": "Fahrzeugwert / Versicherungssumme (€)",
+      "assetValue": "Versicherungssumme (€)",
       "insured": "Geschäftsart",
-      "productLimitEur": "Höchstentschädigung",
-      "deductibleEur": "Selbstbehalt",
+      "productLimitEur": "Höchstentschädigung (€)",
+      "deductibleEur": "Selbstbehalt (€)",
       "salesPartner": "Vertriebspartner",
       "subPortfolio": "Teilportfolio",
       "group": "Gruppe",
@@ -2554,6 +2778,10 @@
   },
   "review": {
     "start": "Prüfen",
+    "openPoints_one": "{{count}} Prüfpunkt",
+    "openPoints_other": "{{count}} Prüfpunkte",
+    "ofWhichBoundaries_one": "davon {{count}} Grenze",
+    "ofWhichBoundaries_other": "davon {{count}} Grenzen",
     "startCount_one": "Prüfen ({{count}})",
     "startCount_other": "Prüfen ({{count}})",
     "empty": "Keine offenen Prüfpunkte",
@@ -2577,7 +2805,7 @@
     "action": {
       "correctBoundary": "Grenze auf der Karte prüfen oder korrigieren",
       "reanalyze": "auf dem neuesten verfügbaren Luftbild neu analysieren",
-      "compareImagery": "in der Bildhistorie vergleichen, ob sich das Gelände verändert hat (ein neueres Luftbild, das scharf genug für die Zählung ist, gibt es nicht)",
+      "compareImagery": "in der Bildreihe vergleichen, ob sich das Gelände verändert hat (ein neueres Luftbild, das scharf genug für die Zählung ist, gibt es nicht)",
       "readUnderwriting": "Underwriting-Hinweise im Dialog lesen"
     },
     "reanalyze": "Neu analysieren",
@@ -2870,7 +3098,7 @@
       "extract": "Antworten zuordnen",
       "none": "In der Antwort wurde keine belegbare Aussage zu den Fragen gefunden.",
       "disclaimer": "Zusammenfassung durch die KI. Angezeigt werden nur Antworten, deren Zitat wörtlich in der eingefügten Antwort steht. Die Zusammenfassung selbst bitte am Zitat prüfen.",
-      "noteHeading": "Antworten des Händlers (von der KI zugeordnet):"
+      "noteHeading": "Antworten des Händlers (von der KI {{model}} zugeordnet):"
     }
   },
   "hailReplay": {
@@ -3043,7 +3271,7 @@
       "noVehicleCount": "Auf dem Gelände wurden keine Fahrzeuge gezählt; ohne Zählung gibt es keinen Hagel-EAL.",
       "estimatedVehicles": "Die Fahrzeugzahl ist aus der Fläche geschätzt, nicht gezählt.",
       "syntheticBoundary": "Die Grundstücksgrenze ist ein Ersatzkreis um den Punkt mit angenommenem Radius.",
-      "boundaryReview": "Die Grundstücksgrenze ist zur Prüfung markiert (Konfidenz {{confidence}} %) und nicht bestätigt.",
+      "boundaryReview": "Die Grundstücksgrenze ist zur Prüfung markiert (Sicherheit {{confidence}} %) und nicht bestätigt.",
       "staleImagery": "Gezählt wurde auf einem Luftbild von {{year}}, rund {{age}} Jahre alt.",
       "stockSnapshot": "Auf {{images}} archivierten Bildern lag der Bestand zwischen {{low}} und {{high}} Fahrzeugen (Median {{median}}); die verwendete Zählung ist kein typischer Tag.",
       "singleImage": "Die Zählung stammt von einem einzigen Luftbild, also dem Bestand eines Tages.",
@@ -3063,7 +3291,7 @@
     "removed_other": "{{count}} Sätze entfernt, weil sie Zahlen nannten, die die App nicht berechnet hat.",
     "nothingLeft": "Kein Satz hat die Zahlenprüfung bestanden. Die berechneten Werte stehen oben im Dialog.",
     "disclaimer": "KI-Text. Jede Zahl darin wurde gegen die berechneten Werte der App geprüft; die Formulierungen und Schlüsse stammen von der KI und können falsch sein. Screening-Schätzung, keine Zeichnungsentscheidung.",
-    "noteHeading": "KI-Memo (Zahlen geprüft):",
+    "noteHeading": "KI-Memo ({{model}}, Zahlen geprüft):",
     "fact": {
       "vehicles": "Fahrzeuge",
       "vehicleSource": "Quelle der Fahrzeugzahl",
@@ -3078,10 +3306,10 @@
       "stockMedian": "Median-Bestand",
       "stockHigh": "Höchster Bestand",
       "boundarySource": "Quelle der Grenze",
-      "boundaryConfidencePct": "Konfidenz der Grenze (%)",
+      "boundaryConfidencePct": "Sicherheit der Grenze (%)",
       "lotAreaSqm": "Grundstücksfläche (m²)",
       "deductibleEur": "Selbstbehalt (€)",
-      "productLimitEur": "Produktlimit (€)",
+      "productLimitEur": "Höchstentschädigung (€)",
       "analyzedOn": "Analysiert am",
       "modelVersion": "Modellversion"
     },
@@ -3141,7 +3369,7 @@
     "title": "KI-Protokollbuch",
     "description": "Jede Anfrage, die die App an einen KI-Anbieter sendet: wann, wofür, an welches Modell, mit welchem Text und welcher Antwort. Das Protokoll bleibt auf diesem Computer.",
     "enable": "Protokoll führen",
-    "enableHint": "Die letzten 500 Anfragen werden gespeichert. Bilder werden gezählt, nicht gespeichert.",
+    "enableHint": "Die Anfragen bleiben gespeichert, wie unten eingestellt. Bilder werden gezählt, nicht gespeichert.",
     "feature": {
       "dashboardSurface": "Dashboard aus einem Satz",
       "chatIntent": "Chat: Frage verstehen",
@@ -3160,7 +3388,9 @@
       "evidenceMemo": "Notiz mit geprüften Zahlen",
       "questionnaireAnswers": "Antworten aus der Rückmeldung des Autohauses",
       "hailNet": "Hagelnetz-Prüfung",
-      "other": "Sonstige Anfrage"
+      "other": "Sonstige Anfrage",
+      "gatewayTool": "Agenten-Zugang: {{tool}}",
+      "aiLog_clear": "Protokoll geleert"
     },
     "empty": "Noch keine KI-Anfrage protokolliert.",
     "col": {
@@ -3182,7 +3412,21 @@
     "exported": "Protokollbuch exportiert: {{name}}",
     "clear": "Protokoll leeren",
     "clearTitle": "KI-Protokollbuch leeren?",
-    "clearDescription": "Alle gespeicherten Anfragen und Antworten werden gelöscht. Das lässt sich nicht rückgängig machen.",
+    "clearDescription": "Alle gespeicherten Anfragen und Antworten werden gelöscht; ein Eintrag hält fest, dass das Protokoll geleert wurde. Das lässt sich nicht rückgängig machen.",
+    "retention": {
+      "entries": "Gespeicherte Einträge",
+      "entriesHint": "Darüber hinaus fallen die ältesten weg.",
+      "days": "Höchstes Alter",
+      "daysHint": "Ältere Einträge werden gelöscht.",
+      "noLimit": "Unbegrenzt",
+      "daysValue": "{{count}} Tage"
+    },
+    "tokens": "Tokens: {{input}} hin, {{output}} zurück",
+    "tokensCached": "davon {{cached}} aus dem Cache",
+    "resolvedModel": "Geantwortet hat: {{model}}",
+    "caller": "Aufrufer: {{caller}}",
+    "prompt": "Prompt: {{id}}",
+    "site": "Standort: {{id}}",
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · Bilder: {{images}}",
     "request": "Anfrage",
     "response": "Antwort",

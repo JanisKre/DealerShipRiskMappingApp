@@ -128,10 +128,12 @@ export function EvidenceMemoSection({
   d,
 }: Readonly<{ d: AnalyzedDealership }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const ready = useLlmReady();
+  const ready = useLlmReady("json");
   const parameters = useAppStore((s) => s.parameters);
   const facts = useMemo(() => memoFacts(d), [d]);
-  const [memo, setMemo] = useState<EvidenceMemo | null>(null);
+  const [memo, setMemo] = useState<(EvidenceMemo & { model?: string }) | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const appendNote = useAppendNote(d);
@@ -219,7 +221,9 @@ export function EvidenceMemoSection({
                   size="sm"
                   variant="ghost"
                   onClick={() =>
-                    appendNote(`${t("evidenceMemo.noteHeading")}\n${text}`)
+                    appendNote(
+                      `${t("evidenceMemo.noteHeading", { model: memo.model ?? "–" })}\n${text}`,
+                    )
                   }
                 >
                   <NotebookPen /> {t("aiInsight.addToNotes")}
@@ -279,7 +283,7 @@ export function SiteCheckSection({
   d,
 }: Readonly<{ d: AnalyzedDealership }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const ready = useLlmReady();
+  const ready = useLlmReady("vision");
   const [result, setResult] = useState<SiteCheckResult | null>(null);
   const [opinion, setOpinion] = useState<BoundaryOpinion | null>(null);
   const [busy, setBusy] = useState<"check" | "history" | "boundary" | null>(
@@ -302,6 +306,7 @@ export function SiteCheckSection({
     setError(null);
     try {
       const checked = await window.api.checkSite({
+        siteId: d.id,
         lat: d.lat,
         lon: d.lon,
         boundary: d.boundary,
@@ -324,6 +329,7 @@ export function SiteCheckSection({
     try {
       setOpinion(
         await window.api.boundaryOpinion({
+          siteId: d.id,
           lat: d.lat,
           lon: d.lon,
           boundary: d.boundary,
@@ -487,9 +493,11 @@ export function QuestionnaireAnswersSection({
   questions: Question[];
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const ready = useLlmReady();
+  const ready = useLlmReady("json");
   const [reply, setReply] = useState("");
   const [answers, setAnswers] = useState<QuestionnaireAnswer[] | null>(null);
+  /** The model that assigned the answers, named in the note. */
+  const [answersModel, setAnswersModel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const appendNote = useAppendNote(d);
@@ -501,6 +509,7 @@ export function QuestionnaireAnswersSection({
     setError(null);
     try {
       const result = await window.api.extractQuestionnaireAnswers({
+        siteId: d.id,
         questions: questions.map((q) => ({
           id: q.id,
           text: t(`questionnaire.q.${q.id}`, q.values ?? {}),
@@ -508,6 +517,7 @@ export function QuestionnaireAnswersSection({
         reply,
       });
       setAnswers(result.answers);
+      setAnswersModel(result.model ?? null);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -517,7 +527,7 @@ export function QuestionnaireAnswersSection({
 
   const noteText = (list: QuestionnaireAnswer[]): string =>
     [
-      t("questionnaire.answers.noteHeading"),
+      t("questionnaire.answers.noteHeading", { model: answersModel ?? "–" }),
       ...list.map(
         (a) =>
           `- ${t(`questionnaire.q.${a.questionId}`, questions.find((q) => q.id === a.questionId)?.values ?? {})}\n  ${a.answer} („${a.quote}“)`,

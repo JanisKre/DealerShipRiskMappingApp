@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership } from "./types";
 import { diffPortfolios, portfolioDiffFacts } from "./portfolio-diff";
+import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 
 function site(
   id: string,
@@ -80,5 +81,64 @@ describe("portfolio diff", () => {
     expect(facts).toContain("Baseline: Stand 13.11.");
     expect(facts).toContain("Total hail EAL change (EUR): 8010");
     expect(facts.indexOf("Groß")).toBeLessThan(facts.indexOf("Klein"));
+  });
+
+  it("compares contract terms, exposure, accumulations and portfolio totals", () => {
+    const at = (
+      d: AnalyzedDealership,
+      lat: number,
+      lon: number,
+      extra: Partial<AnalyzedDealership>,
+    ): AnalyzedDealership => ({ ...d, lat, lon, ...extra });
+    const withExposure = (
+      d: AnalyzedDealership,
+      exposureEur: number,
+    ): AnalyzedDealership => ({
+      ...d,
+      risk: { ...d.risk!, exposureEur },
+    });
+    const baseline = [
+      at(withExposure(site("1", "A", 10, 100), 250_000), 51, 13, {
+        assetValue: 300_000,
+        productLimitEur: 200_000,
+        deductibleEur: 1_000,
+      }),
+      at(withExposure(site("2", "B", 10, 100), 250_000), 51.001, 13.001, {}),
+    ];
+    const current = [
+      at(withExposure(site("1", "A", 10, 100), 250_000), 51, 13, {
+        assetValue: 300_000,
+        productLimitEur: 250_000,
+        deductibleEur: 1_000,
+      }),
+      at(withExposure(site("2", "B", 10, 100), 400_000), 52, 13, {}),
+    ];
+    const diff = diffPortfolios(current, baseline, {
+      currentParameters: DEFAULT_RISK_PARAMETERS,
+    });
+    const [a, b] = diff.rows;
+    // Only the limit moved: still a change.
+    expect(a.status).toBe("changed");
+    expect(a.limit).toEqual({ from: 200_000, to: 250_000, delta: 50_000 });
+    expect(a.deductible.delta).toBe(0);
+    expect(b.exposure).toEqual({ from: 250_000, to: 400_000, delta: 150_000 });
+    // Close together before, 100 km apart now.
+    expect(a.accumulation).toEqual({ from: 500_000, to: null });
+    expect(diff.before).toMatchObject({
+      sites: 2,
+      exposure: 500_000,
+      limit: 200_000,
+      accumulations: 1,
+      largestAccumulation: 500_000,
+    });
+    expect(diff.after).toMatchObject({
+      exposure: 650_000,
+      assetValue: 300_000,
+      limit: 250_000,
+      accumulations: 0,
+      largestAccumulation: 0,
+    });
+    // Without parameters there is no accumulation figure.
+    expect(diffPortfolios(current, baseline).after.accumulations).toBeNull();
   });
 });

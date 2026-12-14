@@ -43,6 +43,7 @@ import {
 } from "./settings.service";
 import { encodeAerialImage, provenance } from "./site-check.service";
 import { aerialImageForBoundary } from "./tiles.service";
+import { assertAiEndpointAllowed } from "./policy.service";
 
 /**
  * Answers the site questions (shared/site-questions.ts) on the aerial image
@@ -471,6 +472,7 @@ async function postDecision(
   questionsText: string,
   imageCount: number,
 ): Promise<unknown> {
+  assertAiEndpointAllowed(target.url); // machine-wide policy
   const startedAt = Date.now();
   const logged = {
     provider: `decisions:${target.engine}`,

@@ -50,8 +50,23 @@ export const RISK_MODEL_VERSION = "screening-0.5.3";
 /** Upper bound for a dealership's free-text underwriting notes. */
 export const DEALERSHIP_NOTES_MAX_LENGTH = 10_000;
 
-/** Change-history entries kept per location; older ones drop off. */
-export const DEALERSHIP_HISTORY_MAX = 50;
+/**
+ * Change-history entries kept per location; older ones drop off. Sized for
+ * several years of renewals, edits and review decisions per site.
+ */
+export const DEALERSHIP_HISTORY_MAX = 500;
+
+/**
+ * Entries the schema accepts per location: more than the store keeps, so an
+ * older or hand-edited portfolio still loads (the store trims on change).
+ */
+export const DEALERSHIP_HISTORY_SCHEMA_MAX = 2_000;
+
+/** Upper bound for the reason of a review decision or a change. */
+export const REVIEW_REASON_MAX_LENGTH = 2_000;
+
+/** Upper bound for the editor's short name ("Kürzel"). */
+export const EDITOR_SHORT_NAME_MAX_LENGTH = 12;
 
 // --- Hail EAL: EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L) -------------
 //

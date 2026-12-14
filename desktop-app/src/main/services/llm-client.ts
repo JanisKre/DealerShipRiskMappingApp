@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChatMessage, LlmProvider } from "@shared/types";
 import {
   DEFAULT_LOCAL_BASE_URL,
@@ -8,7 +9,8 @@ import {
 } from "@shared/llm-config";
 import { getLlmApiKey, getSettings } from "./settings.service";
 import { fetchWithResilience } from "./http.service";
-import { recordAiCall } from "./ai-log.service";
+import { recordAiCall, type AiUsage } from "./ai-log.service";
+import { assertAiEndpointAllowed } from "./policy.service";
 
 /** Provider-agnostic LLM client: provider resolution, token limits, full and streamed completions for OpenAI-compatible endpoints and Claude. API keys come from safeStorage; every request is written to the AI record book. */
 
@@ -114,7 +116,140 @@ interface Completion {
   truncated: boolean;
   /** The model reasoned before (or instead of) answering. */
   reasoned: boolean;
+  /** The model id the provider reported in its answer, if any. */
+  model?: string;
+  /** Token counts the provider reported, if any. */
+  usage?: AiUsage;
 }
+
+/** Per-request options of {@link chatComplete} and {@link chatCompleteStream}. */
+export interface CompletionOptions {
+  /** Aborts the provider request (the cancel button of the feature). */
+  signal?: AbortSignal;
+  /**
+   * Sampling temperature. Sent only to OpenAI-compatible custom and local
+   * servers: current Claude models and OpenAI's reasoning models reject
+   * any value but their default (HTTP 400), so they get none.
+   */
+  temperature?: number;
+  /**
+   * Length of the start of the system prompt that stays the same from one
+   * request to the next (the portfolio context of a chat). Claude caches it
+   * (`cache_control`); OpenAI caches a repeated prefix by itself, so the
+   * prompt keeps its stable part first for every provider.
+   */
+  cachePrefixChars?: number;
+  /**
+   * Prompt template and version for the AI record book; needed for a
+   * stream, whose body runs outside the caller's `withAiPrompt` context.
+   */
+  promptId?: string;
+}
+
+/** Low temperature for answers parsed as JSON (column mapping, plans …). */
+export const JSON_TEMPERATURE = 0.1;
+
+/**
+ * One repeat of a request the provider turned away as busy: 429 (rate
+ * limit), 503 (unavailable), 529 (Anthropic overloaded), after its
+ * `Retry-After` or a short pause. A timeout is not repeated: the provider
+ * may still be working on (and billing) the first request.
+ */
+const LLM_RETRY = {
+  retries: 1,
+  retryStatuses: [429, 503, 529],
+  retryTimeouts: false,
+  backoffMs: 1_000,
+} as const;
+
+/** Whether the provider accepts a `temperature` (see CompletionOptions). */
+function acceptsTemperature(p: ResolvedProvider): boolean {
+  return p.provider === "custom" || p.provider === "local";
+}
+
+function temperatureField(
+  p: ResolvedProvider,
+  temperature: number | undefined,
+): Record<string, number> {
+  return temperature != null && acceptsTemperature(p) ? { temperature } : {};
+}
+
+/**
+ * Claude's system prompt as content blocks: the stable start carries a
+ * cache breakpoint, the rest (lookups for this question) follows uncached.
+ * A prefix below the model's cache minimum is simply not cached.
+ */
+function claudeSystem(
+  system: string | undefined,
+  cachePrefixChars: number | undefined,
+): unknown {
+  if (!system || !cachePrefixChars || cachePrefixChars <= 0) return system;
+  const stable = system.slice(0, cachePrefixChars);
+  const rest = system.slice(cachePrefixChars);
+  return [
+    { type: "text", text: stable, cache_control: { type: "ephemeral" } },
+    ...(rest ? [{ type: "text", text: rest }] : []),
+  ];
+}
+
+const nonNegative = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined;
+
+/** Usage of an OpenAI-compatible answer (`prompt_tokens` …). */
+function openAiUsage(usage: unknown): AiUsage | undefined {
+  if (typeof usage !== "object" || usage === null) return undefined;
+  const u = usage as {
+    prompt_tokens?: unknown;
+    completion_tokens?: unknown;
+    prompt_tokens_details?: { cached_tokens?: unknown } | null;
+  };
+  return {
+    inputTokens: nonNegative(u.prompt_tokens),
+    outputTokens: nonNegative(u.completion_tokens),
+    cachedInputTokens: nonNegative(u.prompt_tokens_details?.cached_tokens),
+  };
+}
+
+/**
+ * Usage of a Claude answer. `input_tokens` counts only the uncached rest;
+ * the input is that plus what was written to and read from the cache.
+ */
+function claudeUsage(usage: unknown): AiUsage | undefined {
+  if (typeof usage !== "object" || usage === null) return undefined;
+  const u = usage as {
+    input_tokens?: unknown;
+    output_tokens?: unknown;
+    cache_creation_input_tokens?: unknown;
+    cache_read_input_tokens?: unknown;
+  };
+  const uncached = nonNegative(u.input_tokens);
+  const written = nonNegative(u.cache_creation_input_tokens) ?? 0;
+  const read = nonNegative(u.cache_read_input_tokens);
+  return {
+    inputTokens:
+      uncached == null ? undefined : uncached + written + (read ?? 0),
+    outputTokens: nonNegative(u.output_tokens),
+    cachedInputTokens: read,
+  };
+}
+
+/** Sums the counts of two answers (a request asked twice). */
+function addUsage(a?: AiUsage, b?: AiUsage): AiUsage | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  const sum = (x?: number, y?: number): number | undefined =>
+    x == null && y == null ? undefined : (x ?? 0) + (y ?? 0);
+  return {
+    inputTokens: sum(a.inputTokens, b.inputTokens),
+    outputTokens: sum(a.outputTokens, b.outputTokens),
+    cachedInputTokens: sum(a.cachedInputTokens, b.cachedInputTokens),
+  };
+}
+
+const reportedModel = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() ? value.slice(0, 200) : undefined;
 
 /**
  * A cut-off answer is asked for once more with more room when the limit was
@@ -200,6 +335,7 @@ export function resolveProvider({
         "Local model base URL must point to this computer (localhost)",
       );
     }
+    assertAiEndpointAllowed(baseUrl); // machine-wide policy (policy.service.ts)
     return { provider, model, baseUrl, timeoutMs: LOCAL_TIMEOUT_MS };
   }
 
@@ -219,6 +355,7 @@ export function resolveProvider({
       `${LLM_NOT_CONFIGURED}: no base URL configured for the custom provider`,
     );
   }
+  assertAiEndpointAllowed(baseUrl); // before a key is looked up or sent
   // API key is optional for a custom base URL (local proxies may not require
   // auth); the official endpoints always need one. Fail before the request so
   // the renderer can route the user to the AI settings instead of showing 401.
@@ -231,11 +368,29 @@ export function resolveProvider({
 
 // --- Full response (non-streaming) -----------------------------------------
 
+/** The model that answered last inside {@link captureAiModel}. */
+const modelSink = new AsyncLocalStorage<{ model?: string }>();
+
+/**
+ * Runs `fn` and returns its result with the model that answered the last
+ * AI request inside it: as the provider reported it, else as configured.
+ * For texts the user adopts (a memo into the notes), so they name their
+ * model.
+ */
+export async function captureAiModel<T>(
+  fn: () => Promise<T>,
+): Promise<{ result: T; model?: string }> {
+  const holder: { model?: string } = {};
+  const result = await modelSink.run(holder, fn);
+  return { result, model: holder.model };
+}
+
 export async function chatComplete(
   messages: ChatMessage[],
   maxTokens = 2048,
   /** Images for the last user message (vision models only). */
   images: readonly LlmImage[] = [],
+  options: CompletionOptions = {},
 ): Promise<string> {
   const p = resolveProvider();
   const startedAt = Date.now();
@@ -253,12 +408,15 @@ export async function chatComplete(
       messages,
       providerTokenLimit(p, maxTokens, 0),
       images,
+      options,
     );
     if (cutByReasoning(completion)) {
       // Each request to the provider gets its own line in the record book.
       recordAiCall({
         ...logged,
         response: completion.text,
+        resolvedModel: completion.model,
+        usage: completion.usage,
         error: new Error(`${LLM_TRUNCATED} (${maxTokens}); asked again`),
       });
       logged.startedAt = Date.now();
@@ -267,6 +425,7 @@ export async function chatComplete(
         messages,
         providerTokenLimit(p, maxTokens, 1),
         images,
+        options,
       );
     }
     const response = checkCompletion(
@@ -274,10 +433,21 @@ export async function chatComplete(
       completion.truncated,
       maxTokens,
     );
-    recordAiCall({ ...logged, response });
+    recordAiCall({
+      ...logged,
+      response,
+      resolvedModel: completion.model,
+      usage: completion.usage,
+    });
+    const holder = modelSink.getStore();
+    if (holder) holder.model = completion.model ?? p.model;
     return response;
   } catch (error) {
-    recordAiCall({ ...logged, error });
+    recordAiCall({
+      ...logged,
+      error,
+      aborted: Boolean(options.signal?.aborted),
+    });
     throw error;
   }
 }
@@ -293,14 +463,15 @@ function completeWith(
   messages: ChatMessage[],
   maxTokens: number,
   images: readonly LlmImage[],
+  options: CompletionOptions,
 ): Promise<Completion> {
   switch (p.provider) {
     case "openai":
     case "custom":
     case "local":
-      return openAiComplete(p, messages, maxTokens, images);
+      return openAiComplete(p, messages, maxTokens, images, options);
     case "claude":
-      return claudeComplete(p, messages, maxTokens, images);
+      return claudeComplete(p, messages, maxTokens, images, options);
     default:
       throw new Error(`Unknown provider: ${p.provider}`);
   }
@@ -314,14 +485,22 @@ function imageMessageIndex(messages: ChatMessage[]): number {
   return -1;
 }
 
+/** Role and text only: app-side fields (source, model) stay in the app. */
+function plainMessages(
+  messages: ChatMessage[],
+): Array<{ role: ChatMessage["role"]; content: string }> {
+  return messages.map((m) => ({ role: m.role, content: m.content }));
+}
+
 async function openAiComplete(
   p: ResolvedProvider,
   messages: ChatMessage[],
   maxTokens: number,
   images: readonly LlmImage[] = [],
+  options: CompletionOptions = {},
 ): Promise<Completion> {
   const imageAt = images.length > 0 ? imageMessageIndex(messages) : -1;
-  const body = messages.map((m, i) =>
+  const body = plainMessages(messages).map((m, i) =>
     i === imageAt
       ? {
           role: m.role,
@@ -349,12 +528,15 @@ async function openAiComplete(
         model: p.model,
         messages: body,
         ...openAiTokenLimit(p, maxTokens),
+        ...temperatureField(p, options.temperature),
       }),
+      signal: options.signal,
     },
-    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS },
+    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok) throw new Error(`LLM ${res.status}: ${await res.text()}`);
   const data = (await res.json()) as {
+    model?: unknown;
     choices?: Array<{
       message?: {
         content?: string;
@@ -364,7 +546,9 @@ async function openAiComplete(
       };
       finish_reason?: string;
     }>;
-    usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
+    usage?: {
+      completion_tokens_details?: { reasoning_tokens?: number } | null;
+    };
   };
   const choice = data.choices?.[0];
   return {
@@ -373,6 +557,8 @@ async function openAiComplete(
     reasoned:
       (data.usage?.completion_tokens_details?.reasoning_tokens ?? 0) > 0 ||
       Boolean(choice?.message?.reasoning || choice?.message?.reasoning_content),
+    model: reportedModel(data.model),
+    usage: openAiUsage(data.usage),
   };
 }
 
@@ -381,12 +567,13 @@ async function claudeComplete(
   messages: ChatMessage[],
   maxTokens: number,
   images: readonly LlmImage[] = [],
+  options: CompletionOptions = {},
 ): Promise<Completion> {
   const system = messages.find((m) => m.role === "system")?.content;
   const imageAt = images.length > 0 ? imageMessageIndex(messages) : -1;
   const rest = messages.flatMap((m, i): unknown[] => {
     if (m.role === "system") return [];
-    if (i !== imageAt) return [m];
+    if (i !== imageAt) return [{ role: m.role, content: m.content }];
     return [
       {
         role: m.role,
@@ -416,16 +603,19 @@ async function claudeComplete(
       body: JSON.stringify({
         model: p.model,
         max_tokens: maxTokens,
-        system,
+        system: claudeSystem(system, options.cachePrefixChars),
         messages: rest,
       }),
+      signal: options.signal,
     },
-    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS },
+    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok) throw new Error(`Claude ${res.status}: ${await res.text()}`);
   const data = (await res.json()) as {
+    model?: unknown;
     content?: Array<{ type?: string; text?: string }>;
     stop_reason?: string;
+    usage?: unknown;
   };
   if (data.stop_reason === "refusal") throw new Error(CLAUDE_DECLINED);
   const text =
@@ -441,6 +631,8 @@ async function claudeComplete(
         (c) => c.type === "thinking" || c.type === "redacted_thinking",
       ),
     ),
+    model: reportedModel(data.model),
+    usage: claudeUsage(data.usage),
   };
 }
 
@@ -449,23 +641,34 @@ const CLAUDE_DECLINED = "Claude declined to answer this request";
 
 // --- Streaming --------------------------------------------------------------
 
+/** What a finished stream reports besides its text. */
+export interface StreamResult {
+  /** The model that answered: as the provider reported it, else as configured. */
+  model: string;
+}
+
 /**
  * Token stream over SSE. For Claude, the Anthropic `stream: true` protocol is
  * parsed; for OpenAI/custom, the OpenAI `chat/completions` protocol. `signal`
- * aborts it.
+ * aborts it. The generator's return value names the model that answered.
  */
 export async function* chatCompleteStream(
   messages: ChatMessage[],
   signal?: AbortSignal,
   /** Hard cap on the answer; omitted, the provider default applies. */
   maxTokens?: number,
-): AsyncGenerator<string, void, unknown> {
+  options: Omit<CompletionOptions, "signal"> = {},
+): AsyncGenerator<string, StreamResult, unknown> {
   const p = resolveProvider();
   const startedAt = Date.now();
   let response = "";
   let error: unknown;
   let finished = false;
   let inner: AsyncGenerator<string, StreamEnd, unknown> | undefined;
+  /** Model and usage of the provider requests so far. */
+  let reported: string | undefined;
+  let usage: AiUsage | undefined;
+  const settled = { signal, ...options };
   try {
     for (let attempt = 0; ; attempt++) {
       // Claude needs a limit; without one its stream gets the default.
@@ -475,8 +678,8 @@ export async function* chatCompleteStream(
         limit == null ? undefined : providerTokenLimit(p, limit, attempt);
       inner =
         p.provider === "claude"
-          ? claudeStream(p, messages, signal, sent ?? CLAUDE_STREAM_TOKENS)
-          : openAiStream(p, messages, signal, sent);
+          ? claudeStream(p, messages, settled, sent ?? CLAUDE_STREAM_TOKENS)
+          : openAiStream(p, messages, settled, sent);
       let end: StreamEnd;
       for (;;) {
         const step = await inner.next();
@@ -488,10 +691,15 @@ export async function* chatCompleteStream(
         yield step.value;
       }
       inner = undefined;
+      reported = end.model ?? reported;
       // Cut before the first character: the limit went into reasoning. Ask
       // once more with more room; text already shown is never replaced.
-      if (!end.truncated || response !== "") break;
+      if (!end.truncated || response !== "") {
+        usage = addUsage(usage, end.usage);
+        break;
+      }
       if (attempt > 0 || limit == null) {
+        usage = addUsage(usage, end.usage);
         throw new Error(`${LLM_TRUNCATED} (${limit ?? "provider default"})`);
       }
       recordAiCall({
@@ -500,10 +708,14 @@ export async function* chatCompleteStream(
         baseUrl: p.baseUrl,
         messages,
         startedAt,
+        promptId: options.promptId,
+        resolvedModel: end.model,
+        usage: end.usage,
         error: new Error(`${LLM_TRUNCATED} (${limit}); asked again`),
       });
     }
     finished = true;
+    return { model: reported ?? p.model };
   } catch (err) {
     error = err;
     throw err;
@@ -517,8 +729,11 @@ export async function* chatCompleteStream(
       baseUrl: p.baseUrl,
       messages,
       startedAt,
+      promptId: options.promptId,
       response,
       error,
+      resolvedModel: reported,
+      usage,
       aborted: Boolean(signal?.aborted) || (!finished && error == null),
     });
   }
@@ -528,6 +743,9 @@ export async function* chatCompleteStream(
 interface StreamEnd {
   /** The provider stopped at the token limit. */
   truncated: boolean;
+  /** The model id the provider reported, if any. */
+  model?: string;
+  usage?: AiUsage;
 }
 
 /** Limit of a Claude stream whose caller sets none. */
@@ -536,9 +754,10 @@ const CLAUDE_STREAM_TOKENS = 2048;
 async function* openAiStream(
   p: ResolvedProvider,
   messages: ChatMessage[],
-  signal?: AbortSignal,
+  options: CompletionOptions,
   maxTokens?: number,
 ): AsyncGenerator<string, StreamEnd, unknown> {
+  const { signal } = options;
   const res = await fetchWithResilience(
     `${p.baseUrl}/chat/completions`,
     {
@@ -549,44 +768,56 @@ async function* openAiStream(
       },
       body: JSON.stringify({
         model: p.model,
-        messages,
+        messages: plainMessages(messages),
         stream: true,
+        // The token counts arrive in a last chunk without choices.
+        stream_options: { include_usage: true },
         ...(maxTokens ? openAiTokenLimit(p, maxTokens) : {}),
+        ...temperatureField(p, options.temperature),
       }),
       signal,
     },
-    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS },
+    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
     throw new Error(`LLM ${res.status}: ${await res.text()}`);
   let truncated = false;
+  let model: string | undefined;
+  let usage: AiUsage | undefined;
   for await (const data of sseLines(res.body, signal)) {
     if (data === "[DONE]") break;
     const json = parseSseJson<{
+      model?: unknown;
       choices?: Array<{
         delta?: { content?: string };
         finish_reason?: string | null;
       }>;
+      usage?: unknown;
       error?: { message?: string };
     }>(data);
     if (!json) continue;
     // An error mid-stream must end the answer visibly, not as a short reply.
     if (json.error) throw new Error(`LLM: ${json.error.message ?? "error"}`);
+    model = reportedModel(json.model) ?? model;
+    if (json.usage) usage = openAiUsage(json.usage) ?? usage;
     const choice = json.choices?.[0];
     if (choice?.finish_reason === "length") truncated = true;
     if (choice?.delta?.content) yield choice.delta.content;
   }
-  return { truncated };
+  return { truncated, model, usage };
 }
 
 async function* claudeStream(
   p: ResolvedProvider,
   messages: ChatMessage[],
-  signal?: AbortSignal,
+  options: CompletionOptions,
   maxTokens: number = CLAUDE_STREAM_TOKENS,
 ): AsyncGenerator<string, StreamEnd, unknown> {
+  const { signal } = options;
   const system = messages.find((m) => m.role === "system")?.content;
-  const rest = messages.filter((m) => m.role !== "system");
+  const rest = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role, content: m.content }));
   const res = await fetchWithResilience(
     `${p.baseUrl}/v1/messages`,
     {
@@ -599,21 +830,26 @@ async function* claudeStream(
       body: JSON.stringify({
         model: p.model,
         max_tokens: maxTokens,
-        system,
+        system: claudeSystem(system, options.cachePrefixChars),
         messages: rest,
         stream: true,
       }),
       signal,
     },
-    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS },
+    { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
     throw new Error(`Claude ${res.status}: ${await res.text()}`);
   let truncated = false;
+  let model: string | undefined;
+  /** Input counts arrive with `message_start`, the output count at the end. */
+  let usage: AiUsage | undefined;
   for await (const data of sseLines(res.body, signal)) {
     const json = parseSseJson<{
       type?: string;
+      message?: { model?: unknown; usage?: unknown };
       delta?: { type?: string; text?: string; stop_reason?: string };
+      usage?: { output_tokens?: unknown };
       error?: { type?: string; message?: string };
     }>(data);
     if (!json) continue;
@@ -623,7 +859,13 @@ async function* claudeStream(
         `Claude: ${json.error?.message ?? json.error?.type ?? "stream error"}`,
       );
     }
+    if (json.type === "message_start") {
+      model = reportedModel(json.message?.model) ?? model;
+      usage = claudeUsage(json.message?.usage) ?? usage;
+    }
     if (json.type === "message_delta") {
+      const output = nonNegative(json.usage?.output_tokens);
+      if (output != null) usage = { ...usage, outputTokens: output };
       if (json.delta?.stop_reason === "refusal")
         throw new Error(CLAUDE_DECLINED);
       if (json.delta?.stop_reason === "max_tokens") truncated = true;
@@ -631,7 +873,7 @@ async function* claudeStream(
     if (json.type === "content_block_delta" && json.delta?.text)
       yield json.delta.text;
   }
-  return { truncated };
+  return { truncated, model, usage };
 }
 
 /** One SSE payload as JSON; null for a line that is not (yet) valid JSON. */

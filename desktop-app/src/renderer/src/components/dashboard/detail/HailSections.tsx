@@ -1,12 +1,27 @@
 import { useTranslation } from "react-i18next";
+import { type TFunction } from "i18next";
 import type {
   AnalyzedDealership,
   EalBreakdown,
   HailRiskTier,
 } from "@shared/types";
-import { eur, num } from "@renderer/lib/format";
-import { displayedHailVehicleSource } from "@shared/risk-math";
+import { eur, num, pct } from "@renderer/lib/format";
+import {
+  displayedHailVehicleSource,
+  hailCalibration,
+  siteNetHail,
+  type HailCalibration,
+} from "@shared/risk-math";
+import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import { useAppStore } from "@renderer/store/appStore";
 import { Disclosure } from "./shared";
+
+/** The screening qualification, worded after the calibration status. */
+const SCREENING_KEYS: Record<HailCalibration["status"], string> = {
+  placeholder: "dashboard.hailEalDetail.screeningShort",
+  own: "dashboard.hailEalDetail.screeningShortOwn",
+  calibrated: "dashboard.hailEalDetail.screeningShortCalibrated",
+};
 
 /** Locale keys for the stored (English) hail risk tier values. */
 const RISK_TIER_KEYS: Record<HailRiskTier, string> = {
@@ -28,9 +43,12 @@ export function HailOverview({
   d: AnalyzedDealership;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const parameters = useAppStore((s) => s.parameters);
   const eb = d.risk?.ealBreakdown;
   const detail = eb?.hailDetail;
   if (!eb) return <></>;
+  const calibration = hailCalibration(parameters);
+  const net = siteNetHail(d, parameters);
   return (
     <div className="space-y-2 text-sm">
       <h4 className="text-sm font-semibold">
@@ -58,10 +76,14 @@ export function HailOverview({
                 : t("dashboard.hailEalDetail.noVehicles")}
             </p>
           )}
+          {/* Gross and net side by side: the EAL above is gross; the net
+              figure applies the site's deductible and maximum indemnity
+              per event (docs/risk-model.md, "Net view"). */}
+          <NetFigures net={net} />
           {/* λ, p and S are placeholders until calibrated (UX-06): the
               qualification stays in view, the long form is below. */}
           <p className="text-xs text-muted-foreground">
-            {t("dashboard.hailEalDetail.screeningShort")}
+            {t(SCREENING_KEYS[calibration.status])}
           </p>
           {/* A range counted over archived images is a result, not a
               footnote: it stays in view once it exists. */}
@@ -84,7 +106,7 @@ export function HailOverview({
             </p>
           )}
           <Disclosure title={t("dashboard.hailEalDetail.inputsToggle")}>
-            <HailEalInputs d={d} eb={eb} />
+            <HailEalInputs d={d} eb={eb} calibration={calibration} />
           </Disclosure>
         </>
       ) : (
@@ -96,13 +118,62 @@ export function HailOverview({
   );
 }
 
+/**
+ * Hail EAL and the medium loss scenario net of the site's deductible and
+ * maximum indemnity, next to the gross figures.
+ */
+function NetFigures({
+  net,
+}: Readonly<{ net: ReturnType<typeof siteNetHail> }>): React.JSX.Element {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-0.5 text-xs tabular-nums">
+      {net.ealNetEur != null && net.ealGrossEur != null && (
+        <p>
+          {net.hasTerms
+            ? t("dashboard.hailEalDetail.net.eal", {
+                gross: eur(net.ealGrossEur),
+                net: eur(net.ealNetEur),
+              })
+            : t("dashboard.hailEalDetail.net.noTerms")}
+        </p>
+      )}
+      {net.midEventGrossEur > 0 && (
+        <p>
+          {t("dashboard.hailEalDetail.net.scenario", {
+            pct: pct(net.scenarioDamage),
+            gross: eur(net.midEventGrossEur),
+            net: eur(net.midEventNetEur),
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The calibration status of λ, p and S in one sentence. */
+function calibrationText(t: TFunction, calibration: HailCalibration): string {
+  const documented = [calibration.source, calibration.date]
+    .filter(Boolean)
+    .join(", ");
+  if (calibration.status === "placeholder")
+    return t("dashboard.hailEalDetail.placeholdersShort");
+  if (calibration.status === "own")
+    return t("dashboard.hailEalDetail.calibrationOwn");
+  return t("dashboard.hailEalDetail.calibrationCalibrated", {
+    source: documented || t("parameters.hailEal.calibration.sourceMissing"),
+  });
+}
+
 /** Source of each input of N × λ_z × S̄, the caveats and the range over time. */
 function HailEalInputs({
   d,
   eb,
+  calibration,
 }: Readonly<{
   d: AnalyzedDealership;
   eb: EalBreakdown;
+  calibration: HailCalibration;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const detail = eb.hailDetail;
@@ -115,9 +186,12 @@ function HailEalInputs({
         )}
       </li>
       <li>
-        {t(`dashboard.hailEalDetail.zoneSource.${detail.zoneSource}`)}
-        {/* The zone itself is the badge in the header; only the tariff
-            class adds information here. */}
+        {t(`dashboard.hailEalDetail.zoneSource.${detail.zoneSource}`, {
+          date: HAIL_ZONE_MODEL.stateDate,
+        })}
+        {/* The zone itself is the badge in the header; the hazard level
+            derived from it is no tariff class (the zones are no GDV or
+            tariff zones). */}
         {d.hailRiskTier &&
           ` ${t("dashboard.detailDialog.hailZoneKasko", {
             tier: t(
@@ -126,7 +200,8 @@ function HailEalInputs({
           })}.`}
       </li>
       <li>{t("dashboard.hailEalDetail.severityNote")}</li>
-      <li>{t("dashboard.hailEalDetail.placeholdersShort")}</li>
+      <li>{calibrationText(t, calibration)}</li>
+      <li>{t("dashboard.hailEalDetail.net.method")}</li>
       {!detail.stockRange && (
         <li>{t("dashboard.hailEalDetail.stockRangeMissing")}</li>
       )}

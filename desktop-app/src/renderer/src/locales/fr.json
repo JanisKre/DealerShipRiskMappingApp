@@ -1,4 +1,102 @@
 {
+  "workflow": {
+    "renewal": {
+      "target": "Mettre à jour le portefeuille",
+      "targetDesc": "Remplacer les données de contrat des sites correspondants ; limites, comptages et corrections restent.",
+      "done_one": "{{count}} site mis à jour ({{changed}} avec modifications), {{added}} nouveaux",
+      "done_other": "{{count}} sites mis à jour ({{changed}} avec modifications), {{added}} nouveaux",
+      "ambiguous": {
+        "address_one": "Correspond à {{count}} site à cette adresse – non attribué",
+        "address_other": "Correspond à {{count}} sites à cette adresse – non attribué",
+        "name_one": "Correspond à {{count}} site de ce nom – non attribué",
+        "name_other": "Correspond à {{count}} sites de ce nom – non attribué"
+      },
+      "matchedBy": {
+        "id": "Met à jour « {{name}} » (même ID)",
+        "address": "Met à jour « {{name}} » (même adresse)",
+        "name": "Met à jour « {{name}} » (même nom)"
+      },
+      "noChanges": "Aucune modification des données de contrat"
+    },
+    "business": {
+      "existing": "Portefeuille existant",
+      "new": "Affaire nouvelle"
+    },
+    "history": {
+      "contract": "{{field}} : {{from}} → {{to}}",
+      "contractRenewal": "{{field}} : {{from}} → {{to}} (mise à jour du portefeuille)",
+      "reviewStatus": "Statut d'examen : {{status}}"
+    },
+    "review": {
+      "title": "Statut d'examen",
+      "hint": "Ta propre décision pour le dossier – l'application ne recommande rien.",
+      "status": {
+        "open": "ouvert",
+        "write": "souscrire",
+        "conditions": "avec conditions",
+        "decline": "refuser"
+      },
+      "reason": "Motif",
+      "reasonPlaceholder": "Pourquoi cette décision ? Conditions, questions…",
+      "editor": "Initiales",
+      "editorPlaceholder": "p. ex. JK",
+      "decided": "Décidé {{date}} · {{editor}}",
+      "noEditor": "sans initiales",
+      "undecided": "Pas encore décidé."
+    },
+    "comparison": {
+      "export": "Exporter vers Excel",
+      "exported": "Comparaison enregistrée : {{name}}",
+      "accumulationChange": "Cumul {{from}} → {{to}}",
+      "termChange": "{{term}} {{from}} → {{to}}",
+      "terms": {
+        "assetValue": "Valeur",
+        "limit": "Limite",
+        "deductible": "Franchise"
+      },
+      "totals": "Portefeuille",
+      "before": "Avant",
+      "after": "Après",
+      "figures": {
+        "sites": "Sites",
+        "exposure": "Exposition",
+        "eal": "EAL grêle",
+        "assetValue": "Valeur déclarée",
+        "limit": "Somme des limites",
+        "accumulations": "Cumuls",
+        "largestAccumulation": "Plus grand cumul (exposition)"
+      }
+    },
+    "export": {
+      "scope": "Étendue",
+      "filtered_one": "Sélection filtrée ({{count}})",
+      "filtered_other": "Sélection filtrée ({{count}})",
+      "all_one": "Portefeuille entier ({{count}})",
+      "all_other": "Portefeuille entier ({{count}})",
+      "includeNotes": "Inclure notes et historique dans le rapport et Excel"
+    },
+    "table": {
+      "columns": "Colonnes",
+      "ealRate": "EAL ‰ de l'exposition",
+      "postcode": "Code postal",
+      "limit": "Limite",
+      "deductible": "Franchise",
+      "reviewStatus": "Statut d'examen",
+      "imageDate": "Date de l'image"
+    },
+    "bulk": {
+      "reanalyze": "Réanalyser",
+      "reanalyzeBusy": "Réanalyser – une analyse est en cours",
+      "reanalyzeStarted_one": "Réanalyse de {{count}} site",
+      "reanalyzeStarted_other": "Réanalyse de {{count}} sites",
+      "reviewStatus": "Définir le statut d'examen",
+      "reviewStatusSet_one": "Statut d'examen « {{status}} » défini pour {{count}} site",
+      "reviewStatusSet_other": "Statut d'examen « {{status}} » défini pour {{count}} sites",
+      "reports": "Exporter les rapports de site",
+      "reportsExported": "Rapports de site enregistrés dans {{name}}",
+      "reportsTooMany": "Au plus {{max}} rapports de site à la fois – sélectionne moins de sites."
+    }
+  },
   "nav": {
     "import": "Accueil",
     "map": "Carte",
@@ -98,6 +196,7 @@
   },
   "common": {
     "aiNotConfigured": "L'IA n'est pas encore configurée. Choisissez un fournisseur et un modèle dans Paramètres → IA.",
+    "aiBlockedByPolicy": "Votre service informatique n’autorise pas cette requête IA sur cet ordinateur (stratégie).",
     "pickDate": "Choisir une date",
     "loading": "Chargement…",
     "operationFailed": "L’opération n’a pas pu aboutir.",
@@ -135,8 +234,8 @@
       "note": "Ces valeurs ne servent qu’au chat IA facultatif ; aucune vue de l’application n’affiche actuellement de PML."
     },
     "capacity": {
-      "title": "Capacité par zone de grêle",
-      "hint": "Exposition maximale à souscrire par zone de grêle. 0 = aucune capacité définie."
+      "title": "Capacité de souscription par zone de grêle",
+      "hint": "Exposition maximale à souscrire par zone de grêle. 0 = aucune capacité de souscription définie."
     },
     "changedCount_other": "{{count}} modifiés",
     "changedCount_one": "{{count}} modifié",
@@ -148,7 +247,7 @@
     "loadErrorDescription": "Le reste de l’application reste disponible. Essayez de recharger la page des paramètres.",
     "groups": {
       "exposure": {
-        "title": "Exposition et capacité",
+        "title": "Exposition et capacité de souscription",
         "description": "Valeurs et hypothèses de surface qui déterminent l’exposition financière."
       },
       "risk": {
@@ -182,18 +281,18 @@
     },
     "parameterFields": {
       "vehicleValueCarEur": {
-        "label": "Valeur du véhicule",
+        "label": "Valeur par véhicule",
         "description": "Valeur moyenne par véhicule sur le terrain.",
         "tip": "À ajuster si la composition habituelle du parc diffère nettement de la valeur par défaut."
       },
       "vehicleValueDefaultEur": {
-        "label": "Valeur de véhicule par défaut",
+        "label": "Valeur par véhicule par défaut",
         "description": "Utilisée lorsque la classe du véhicule est inconnue."
       },
       "capacitySqmPerVehicle": {
         "label": "Surface par véhicule",
-        "description": "Hypothèse pour la capacité du terrain.",
-        "tip": "Le levier principal de la capacité estimée lorsqu’aucun comptage fiable des véhicules n’est disponible."
+        "description": "Hypothèse pour la capacité de stationnement du terrain.",
+        "tip": "Le levier principal de la capacité de stationnement estimée lorsqu’aucun comptage fiable des véhicules n’est disponible."
       },
       "pmlDamageFraction10": {
         "label": "Taux de dommage PML 10 ans",
@@ -218,31 +317,31 @@
       },
       "accumulationReinsureThresholdEur": {
         "label": "Seuil de réassurance",
-        "description": "Au-delà de cette exposition d’un cumul, la réassurance est recommandée. Sert aussi de capacité par cumul : le tableau de bord indique la part utilisée.",
+        "description": "Au-delà de cette exposition d’un cumul, la réassurance est recommandée. Sert aussi de capacité de souscription par cumul : le tableau de bord indique la part utilisée.",
         "tip": "Seuil organisationnel pour l’alerte de réassurance."
       },
       "capacityZone1Eur": {
-        "label": "Capacité zone de grêle 1",
+        "label": "Capacité de souscription zone de grêle 1",
         "description": "Exposition maximale à souscrire en zone de grêle 1. 0 = aucune capacité définie."
       },
       "capacityZone2Eur": {
-        "label": "Capacité zone de grêle 2",
+        "label": "Capacité de souscription zone de grêle 2",
         "description": "Exposition maximale à souscrire en zone de grêle 2. 0 = aucune capacité définie."
       },
       "capacityZone3Eur": {
-        "label": "Capacité zone de grêle 3",
+        "label": "Capacité de souscription zone de grêle 3",
         "description": "Exposition maximale à souscrire en zone de grêle 3. 0 = aucune capacité définie."
       },
       "capacityZone4Eur": {
-        "label": "Capacité zone de grêle 4",
+        "label": "Capacité de souscription zone de grêle 4",
         "description": "Exposition maximale à souscrire en zone de grêle 4. 0 = aucune capacité définie."
       },
       "capacityZone5Eur": {
-        "label": "Capacité zone de grêle 5",
+        "label": "Capacité de souscription zone de grêle 5",
         "description": "Exposition maximale à souscrire en zone de grêle 5. 0 = aucune capacité définie."
       },
       "capacityZone6Eur": {
-        "label": "Capacité zone de grêle 6",
+        "label": "Capacité de souscription zone de grêle 6",
         "description": "Exposition maximale à souscrire en zone de grêle 6. 0 = aucune capacité définie."
       },
       "scenarioDamageLow": {
@@ -356,6 +455,21 @@
     "hailEal": {
       "formula": "N = véhicules comptés sur le terrain (sans estimation pour les véhicules à l’intérieur des bâtiments), λ = événements par an dans la zone de grêle, p·S = dommage attendu par véhicule et par événement.",
       "placeholders": "Valeurs provisoires – le calibrage par la souscription est en attente. L’EAL est une estimation de screening, pas une décision tarifaire ou de souscription.",
+      "ownValues": "Valeurs propres – non calibrées sur des données de sinistres. L’EAL est une estimation de screening, pas une décision tarifaire ou de souscription.",
+      "calibrated": "Valeurs calibrées ({{source}}). L’EAL reste une estimation de screening, pas une décision tarifaire ou de souscription.",
+      "calibration": {
+        "title": "Statut de calibrage de λ, p et S",
+        "hint": "Détermine l’avis ci-dessus, la limite supérieure de la confiance ({{cap}}, tant que « Calibré » n’est pas choisi) et la mention dans les rapports et exports. Un changement recalcule tous les sites.",
+        "placeholder": "Provisoire",
+        "own": "Valeurs propres",
+        "calibrated": "Calibré",
+        "source": "Source",
+        "sourcePlaceholder": "p. ex. statistique de sinistres 2019–2025 de la souscription",
+        "sourceMissing": "source non indiquée",
+        "date": "État au",
+        "datePlaceholder": "Choisir une date",
+        "editedHint": "λ, p ou S diffèrent des valeurs par défaut : ils comptent comme valeurs propres tant que « Calibré » n’est pas choisi."
+      },
       "meanSeverity": "Dommage attendu par véhicule exposé et par événement (Σ p·S) : {{value}}",
       "frequency": "Fréquence λ",
       "probability": "Probabilité p",
@@ -371,7 +485,7 @@
       "frequencyOrder_other": "λ dans les zones {{zones}} est inférieur à celui de la zone précédente – à vérifier.",
       "frequencyHigh_one": "λ en zone {{zones}} dépasse 1 événement par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
       "frequencyHigh_other": "λ en zones {{zones}} dépasse 1 événement par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
-      "severityCapped": "Les sévérités supérieures à la valeur du véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée."
+      "severityCapped": "Les sévérités supérieures à la valeur par véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée."
     },
     "resetUndo": "Annuler",
     "resetNothing": "Toutes les valeurs correspondent déjà aux valeurs par défaut",
@@ -417,6 +531,63 @@
     }
   },
   "settings": {
+    "managed": {
+      "locked": "Défini par votre service informatique",
+      "aiOff": "Votre service informatique a désactivé les fonctions IA sur cet ordinateur. Tout le reste fonctionne normalement.",
+      "aiLocalOnly": "Votre service informatique n’autorise que les modèles IA de cet ordinateur (locaux). Aucun fournisseur cloud n’est contacté.",
+      "aiAllowedHosts": "Votre service informatique n’autorise les requêtes IA que vers cet ordinateur et vers : {{hosts}}"
+    },
+    "backup": {
+      "title": "Sauvegarde",
+      "summary": "Créer et restaurer des sauvegardes, vider le cache de géocodage",
+      "description": "Enregistre la base de données locale dans un fichier de votre choix et la restaure.",
+      "create": {
+        "title": "Créer une sauvegarde",
+        "hint": "Enregistre les portefeuilles, conversations, tableaux de bord, réglages et le journal IA. Les clés API restent chiffrées et ne sont lisibles que sur cet ordinateur. Le cache n’est pas inclus.",
+        "button": "Créer une sauvegarde",
+        "saved": "Sauvegarde enregistrée : {{name}}",
+        "failed": "Échec de la sauvegarde"
+      },
+      "restore": {
+        "title": "Restaurer une sauvegarde",
+        "hint": "Remplace toutes les données par une sauvegarde de cette application. La base actuelle est conservée en copie dans le dossier de données ; l’application redémarre.",
+        "button": "Restaurer",
+        "rejected": "Sauvegarde non restaurée",
+        "failed": "Échec de la restauration",
+        "problems": {
+          "not-a-database": "Le fichier n’est pas une base de données.",
+          "not-this-app": "Le fichier n’est pas une base de données de cette application.",
+          "newer-schema": "La sauvegarde provient d’une version plus récente de l’application. Mettez d’abord l’application à jour.",
+          "damaged": "La base de données du fichier est endommagée."
+        }
+      },
+      "geocodingCache": {
+        "title": "Vider le cache de géocodage",
+        "hint": "Supprime les recherches d’adresses enregistrées (adresses et noms de concessionnaires) ; elles sont refaites si nécessaire. L’application supprime elle-même les entrées de plus de {{days}} jours.",
+        "button": "Vider",
+        "cleared_one": "{{count}} entrée supprimée",
+        "cleared_other": "{{count}} entrées supprimées"
+      }
+    },
+    "weather": {
+      "title": "Service météo (Open-Meteo)",
+      "summary": "Approximation de la grêle pour les sites sans zone de grêle par code postal",
+      "description": "Pour les sites sans zone de grêle par code postal, l’application estime le risque de grêle à partir des données météo d’Open-Meteo. Les coordonnées du site sont alors envoyées à Open-Meteo.",
+      "enabled": "Utiliser Open-Meteo",
+      "enabledHint": "Désactivé : aucune requête. Les sites sans zone reçoivent une valeur neutre avec la mention « pas de zone, pas de service météo ».",
+      "commercialOnly": "Votre service informatique n’autorise Open-Meteo que via l’API client avec votre propre clé.",
+      "apiKey": "Clé de l’API client (usage commercial)",
+      "apiKeyHint": "L’API gratuite est réservée à un usage non commercial. Avec une clé, l’application interroge l’API client d’Open-Meteo. La clé est stockée chiffrée dans le trousseau du système.",
+      "keySet": "Clé enregistrée – saisissez-en une nouvelle pour la remplacer",
+      "keyUnset": "Aucune clé enregistrée",
+      "saveKey": "Enregistrer la clé",
+      "removeKey": "Supprimer la clé",
+      "keySaved": "Clé Open-Meteo enregistrée",
+      "keyRemoved": "Clé Open-Meteo supprimée",
+      "badgeOff": "Désactivé",
+      "badgeFree": "API gratuite",
+      "badgeCommercial": "API client"
+    },
     "title": "Réglages",
     "language": "Langue",
     "llmProvider": "Assistant IA",
@@ -617,7 +788,19 @@
       "auth": "Clé API refusée. Vérifiez la clé et enregistrez-la à nouveau.",
       "not_found": "Modèle ou endpoint introuvable (404). Vérifiez le nom du modèle et l’URL de base – « Charger les modèles » affiche les noms disponibles.",
       "unreachable": "Serveur injoignable. Le runtime local est-il démarré et l’URL de base correcte ?",
-      "error": "Le fournisseur d’IA a signalé une erreur."
+      "error": "Le fournisseur d’IA a signalé une erreur.",
+      "caps": {
+        "context": "Contexte : {{tokens}} jetons ({{source}}).",
+        "contextReported": "indiqué par le serveur",
+        "contextDefault": "supposé, le serveur ne l’indique pas",
+        "locations": "Le chat transmet un par un les {{count}} sites à l’EAL grêle le plus élevé et résume les autres.",
+        "visionYes": "Lit les images : le contrôle de l’image aérienne et le second avis sur la limite sont disponibles.",
+        "visionNo": "Ne lit pas les images : le contrôle de l’image aérienne et le second avis sur la limite sont masqués.",
+        "visionUnknown": "Impossible de vérifier si le modèle lit les images.",
+        "jsonYes": "Répond en JSON : les suggestions IA sont disponibles.",
+        "jsonNo": "N’a pas répondu en JSON : la note IA, l’attribution de la réponse du concessionnaire et la suggestion de colonnes sont masquées.",
+        "jsonUnknown": "Impossible de vérifier si le modèle répond en JSON."
+      }
     },
     "hf": {
       "title": "Installer un modèle depuis Hugging Face",
@@ -880,16 +1063,16 @@
   "dashboard": {
     "title": "Tableau de bord du portefeuille",
     "locations": "Sites",
-    "totalExposure": "Exposition totale",
-    "totalEal": "EAL total",
+    "totalExposure": "Exposition",
+    "totalEal": "EAL grêle",
     "alertLevel": {
       "critical": "Critique",
       "warning": "Avertissement",
       "estimatedBasis": "À vérifier – données estimées"
     },
     "alert": {
-      "highEal": "Représente {{share}} % de l’EAL du portefeuille.",
-      "overcapacity": "Surcapacité ({{utilisation}} % de la capacité).",
+      "highEal": "Représente {{share}} % de l’EAL grêle du portefeuille.",
+      "overcapacity": "Places de stationnement en surcapacité ({{utilisation}} % de la capacité de stationnement).",
       "lowBoundaryConfidence": "Limite du terrain incertaine – source : {{source}}.",
       "noDetection": "Aucun véhicule détecté — vérifier la limite et l’image aérienne.",
       "highHailZone": "Situé en zone de grêle {{zone}}.",
@@ -938,7 +1121,7 @@
       "manualVehicleCountSaved": "Nombre enregistré : {{count}}",
       "manualCountInvalid": "Saisissez un entier ≥ 0.",
       "exposureLabel": "Exposition",
-      "hailZoneKasko": "Classe casco · {{tier}}",
+      "hailZoneKasko": "Niveau d’aléa {{tier}} (déduit de la zone, pas une classe tarifaire)",
       "ealPeril": {
         "hail": "Grêle",
         "total": "Total"
@@ -971,6 +1154,8 @@
         "weatherSeasons": "Fréquence de CAPE sur des semestres d’été fixes (avril–septembre) avec approximations de présélection",
         "hailZoneRegional": "La zone de grêle par code postal décrit l’aléa régional, pas le site individuel",
         "openMeteoLicence": "API gratuite Open-Meteo : usage non commercial uniquement ; données CC BY 4.0",
+        "noWeatherMethod": "Pas de zone de grêle par code postal, pas de service météo : valeur neutre",
+        "noWeatherLimitation": "La valeur de grêle est une valeur neutre, pas une estimation : le site n’a pas de zone de grêle par code postal et le service météo est désactivé.",
         "syntheticBoundaryMethod": "Limite estimée (cercle autour du point d’adresse)",
         "boundaryLookupMethod": "Recherche géospatiale de limite",
         "manualBoundaryReview": "Vérification manuelle de la limite recommandée",
@@ -985,7 +1170,10 @@
         "boundaryRole": "La limite décrit {{role}}, et non le site opérationnel confirmé",
         "hailZoneEstimated": "Zone de grêle estimée à partir des données météo ; aucune zone de grêle par code postal disponible",
         "hailEalPlaceholders": "Les paramètres de fréquence et de dommage de l’EAL grêle sont des valeurs provisoires non calibrées",
-        "hailVehiclesFromAssetValue": "Nombre de véhicules de l’EAL grêle déduit de la valeur d’actif déclarée",
+        "hailEalOwnValues": "Les paramètres de fréquence et de dommage de l’EAL grêle sont des valeurs propres, non calibrées sur des données de sinistres",
+        "hailEalCalibrated": "Les paramètres de fréquence et de dommage de l’EAL grêle sont calibrés : {{source}}",
+        "hailZoneModel": "modèle de zonage propre, état {{date}} – ni zone GDV ni zone tarifaire",
+        "hailVehiclesFromAssetValue": "Nombre de véhicules de l’EAL grêle déduit de la valeur déclarée à l’import",
         "postcodeHailZones": "Zones de grêle par code postal",
         "postcodeHailZoneMethod": "recherche de la zone de grêle par code postal",
         "estimatedHailZoneMethod": "zone de grêle estimée à partir du score grêle météo",
@@ -999,7 +1187,8 @@
         "anchorOfficial": "coordonnée officielle du bâtiment ({{register}})",
         "boundaryConfirmed": "Limite confirmée visuellement le {{date}}, pas un levé cadastral",
         "vehicleDetectorSource": "Détection des véhicules (modèle de détection local)",
-        "vehicleDetectorMethod": "Véhicules détectés sur l’image aérienne ({{resolution}} m par pixel)"
+        "vehicleDetectorMethod": "Véhicules détectés sur l’image aérienne ({{resolution}} m par pixel)",
+        "customModel": "Modèle personnel, non vérifié"
       },
       "osmLoading": "Chargement des infos OSM…",
       "osmHeading": "Depuis OpenStreetMap",
@@ -1030,16 +1219,34 @@
       "websiteReset": "Utiliser l’automatique",
       "subPortfolioLabel": "Sous-portefeuille",
       "groupLabel": "Groupe",
-      "productLimitLabel": "Indemnité max. / Limite (EUR)",
+      "productLimitLabel": "Indemnité maximale (EUR)",
       "natCatTitle": "Source de données grêle",
       "natCatRefresh": "Réinterroger les sources",
       "natCatRefreshing": "Interrogation des sources…",
       "natCatHazard": "{{peril}} : zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}} : {{value}}",
       "deductibleLabel": "Franchise (EUR)",
+      "declaredValueLabel": "Somme assurée (EUR)",
+      "vehicleValueLabel": "Valeur par véhicule ici (EUR)",
+      "vehicleValuePlaceholder": "Paramètre : {{value}}",
+      "valueSourceSite": "valeur de ce site",
+      "valueSourceParameter": "paramètre",
+      "exposureSource": {
+        "manual": "Exposition {{exposure}} : {{vehicles}} véhicules vérifiés manuellement × {{value}} ({{valueSource}}).",
+        "detected": "Exposition {{exposure}} : {{vehicles}} véhicules détectés × {{value}} ({{valueSource}}).",
+        "declared": "Exposition {{exposure}} : la somme assurée déclarée, sans comptage de véhicules.",
+        "areaEstimate": "Exposition {{exposure}} : d’après l’estimation de surface (≈{{vehicles}} véhicules × {{value}}, {{valueSource}}).",
+        "none": "Pas encore d’exposition : ni nombre de véhicules ni somme assurée."
+      },
+      "countedVsDeclared": {
+        "under": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de plus compté ({{ratio}} de la somme assurée) – indice d’une possible sous-assurance.",
+        "over": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de moins compté ({{ratio}} de la somme assurée) – la somme assurée dépasse le stock compté.",
+        "match": "Compté {{counted}} contre déclaré {{declared}} : dans la marge (±{{tolerance}}).",
+        "note": "Indice de screening tiré du comptage et d’une valeur moyenne par véhicule, pas un constat de sous- ou sur-assurance."
+      },
       "amountInvalid": "Montant illisible – la valeur précédente est conservée. Exemple : 2 000 000",
       "imageryHistory": {
-        "title": "Historique des images (Esri Wayback)",
+        "title": "Série d’images (Esri Wayback)",
         "captured": "Prise de vue",
         "resolution": "Résolution",
         "source": "Source",
@@ -1052,9 +1259,9 @@
         "countFailedOther": "Les images d'archive n'ont pas pu être chargées ou comptées. Réessayez plus tard.",
         "truncated": "Les versions plus anciennes sont masquées.",
         "vehicles": "Véhicules",
-        "countButton": "Compter les véhicules sur plusieurs versions d’image",
+        "countButton": "Compter les véhicules sur plusieurs images",
         "counting": "Comptage sur les images archivées…",
-        "countFailed": "Le comptage sur plusieurs versions d’image a échoué",
+        "countFailed": "Le comptage sur plusieurs images a échoué",
         "countNeedsModel": "Nécessite la détection des véhicules (modèle de détection).",
         "countSummary_one": "{{count}} image comptée : médiane {{median}}, plage {{min}}–{{max}} véhicules. Indication seulement – l'exposition utilise le comptage actuel.",
         "countSummary_other": "{{count}} images comptées : médiane {{median}}, plage {{min}}–{{max}} véhicules. Indication seulement – l'exposition utilise le comptage actuel.",
@@ -1071,6 +1278,7 @@
         },
         "trend": {
           "threshold": "Seuil",
+          "advanced": "Avancé",
           "reset": "Par défaut ({{value}})",
           "viewOnly": "Vue au seuil {{value}} : le tableau, le graphique et les indicateurs montrent le comptage à cette valeur. Les valeurs de risque et la fourchette de stock utilisent toujours le seuil par défaut {{standard}}.",
           "needsRecount": "Ce comptage provient d’une version antérieure. Recomptez les dates d’image pour utiliser le curseur de seuil.",
@@ -1101,7 +1309,7 @@
       "nextLocation": "Site suivant",
       "showOnMap": "Voir sur la carte",
       "moreActions": "Autres actions",
-      "kpiHailEal": "Sinistre grêle / an (EAL)",
+      "kpiHailEal": "Sinistre grêle annuel attendu (EAL)",
       "kpiRank": "rang {{rank}} sur {{total}} avec une EAL",
       "kpiVehiclesManual": "ajusté manuellement",
       "kpiVehiclesEstimated": "seulement estimé",
@@ -1115,15 +1323,16 @@
       "attentionModelAction": "Configurer la détection des véhicules",
       "attentionImageryTitle_one": "L’image aérienne a {{count}} an",
       "attentionImageryTitle_other": "L’image aérienne a {{count}} ans",
-      "attentionImageryDetail": "Le terrain peut être différent aujourd’hui. L’historique d’images permet de compter les véhicules sur d’autres versions.",
-      "attentionImageryAction": "Voir l’historique",
+      "attentionImageryDetail": "Le terrain peut être différent aujourd’hui. La série d’images permet de compter les véhicules sur d’autres images.",
+      "attentionImageryAction": "Voir la série d’images",
       "tabOverview": "Risque",
       "tabSite": "Site & véhicules",
       "tabContract": "Contrat & notes",
       "tabSources": "Sources & historique",
-      "imageryHistoryToggle": "Historique d’images et autres versions",
+      "imageryHistoryToggle": "Série d’images et autres images",
       "boundaryNone": "Ce site n’a pas encore de limite.",
       "confidenceValue": "confiance {{value}}",
+      "boundaryConfidenceLabel": "Confiance du contour",
       "boundaryConfirm": "Confirmer la limite",
       "boundaryEditOnMap": "Modifier sur la carte",
       "boundaryAdopt": "Utiliser",
@@ -1213,7 +1422,7 @@
       "aiMemoGroup": "Mémo IA",
       "kpiEstimate": "estimation",
       "kpiVehiclesDetectedOn": "comptés · image {{date}}",
-      "kpiExposure": "Valeur des véhicules",
+      "kpiExposure": "Exposition (parc de véhicules)",
       "kpiExposurePerVehicle": "Ø {{value}} par véhicule",
       "reanalyzingHint": "Image aérienne, limite, véhicules et EAL grêle sont recalculés. Cela prend en général 10 à 30 secondes.",
       "reportPreparingHint": "Préparation du rapport – choisissez l’emplacement d’enregistrement dans la fenêtre qui s’ouvre.",
@@ -1354,9 +1563,14 @@
       "estimatedSites_other": "dont {{count}} sites estimés",
       "elevatedZones": "En zone de grêle ≥ {{zone}}",
       "exposureShare": "{{share}} de l’exposition",
-      "ealStockRange_one": "Fourchette {{low}}–{{high}} selon le stock de {{count}} site avec série d’images",
-      "ealStockRange_other": "Fourchette {{low}}–{{high}} selon le stock de {{count}} sites avec série d’images",
-      "ealCoverage": "sur {{withBasis}} des {{analyzed}} sites avec nombre de véhicules"
+      "hailEalPerYear": "EAL grêle par an",
+      "ealStockRange_one": "Avec le stock sur les images archivées ({{count}} site avec série d’images) : {{low}}–{{high}}. Le chiffre ci-dessus utilise le comptage actuel.",
+      "ealStockRange_other": "Avec le stock sur les images archivées ({{count}} sites avec série d’images) : {{low}}–{{high}}. Le chiffre ci-dessus utilise le comptage actuel.",
+      "ealCoverage": "sur {{withBasis}} des {{analyzed}} sites avec nombre de véhicules",
+      "ealCalibration": {
+        "placeholder": "paramètres provisoires",
+        "own": "paramètres propres non calibrés"
+      }
     },
     "accumulations": {
       "title": "Plus grands cumuls",
@@ -1374,10 +1588,10 @@
       "collapse": "Masquer les sites de « {{name}} »",
       "partial": "partiellement analysé ({{analyzed}}/{{total}})",
       "extent": "étendue ≈ {{km}} km",
-      "capacity": "Capacité",
-      "capacityUsed": "{{share}} de la capacité utilisée",
+      "capacity": "Capacité de souscription",
+      "capacityUsed": "{{share}} de la capacité de souscription utilisée",
       "capacityFree": "{{amount}} libres",
-      "capacityOver": "{{amount}} au-delà de la capacité",
+      "capacityOver": "{{amount}} au-delà de la capacité de souscription",
       "capacityProspect": "dont affaires nouvelles {{amount}}"
     },
     "asIf": {
@@ -1433,26 +1647,26 @@
       "unknown_one": "{{count}} site sans résultat de risque n’est pas inclus.",
       "unknown_other": "{{count}} sites sans résultat de risque ne sont pas inclus.",
       "byExposure": "Exposition",
-      "capacityTitle": "Capacité par zone de grêle",
+      "capacityTitle": "Capacité de souscription par zone de grêle",
       "capacityRow": "{{used}} sur {{capacity}}",
-      "capacityUsed": "Zone de grêle {{zone}} : {{share}} de la capacité utilisée"
+      "capacityUsed": "Zone de grêle {{zone}} : {{share}} de la capacité de souscription utilisée"
     },
     "topLocations": {
       "title": "Principaux sites par EAL grêle",
       "empty": "Aucun site avec une EAL grêle pour l’instant.",
-      "share": "{{share}} de l’EAL du portefeuille",
+      "share": "{{share}} de l’EAL grêle du portefeuille",
       "description_one": "Le site avec la plus forte perte annuelle attendue due à la grêle.",
       "description_other": "Les {{count}} sites avec la plus forte perte annuelle attendue due à la grêle.",
       "emptyNoCount": "Aucun site avec nombre de véhicules – sans nombre de véhicules, pas d’EAL grêle."
     },
     "review": {
       "title": "Points à vérifier",
-      "summary": "{{critical}} critiques · {{warnings}} qualité des données",
+      "summary": "{{critical}} critiques · {{warnings}} autres notes",
       "none": "Aucun point à vérifier – toutes les règles sont respectées.",
       "ruleLabel": "Règle :",
       "rules": {
         "high-hail-zone": "Zone de grêle ≥ {{zone}}",
-        "high-eal": "Le site représente ≥ {{share}} de l’EAL du portefeuille (sites avec nombre de véhicules uniquement, dès que la moitié des sites sont comptés)",
+        "high-eal": "Le site représente ≥ {{share}} de l’EAL grêle du portefeuille (sites avec nombre de véhicules uniquement ; à partir de 5 sites comptés, la moitié au moins des sites étant comptée)",
         "accumulation": "Cumul (chaîné par voisins ≤ {{radius}} km) avec une exposition ≥ {{threshold}} ; si plus de la moitié de l’exposition est estimée : « À vérifier – données estimées »",
         "overcapacity": "Utilisation > {{utilisation}} de la capacité de stationnement estimée",
         "low-boundary-confidence": "Confiance de la limite du terrain ≤ {{confidence}}",
@@ -1478,11 +1692,11 @@
         "manual": "Nombre de véhicules vérifié manuellement.",
         "detected": "Nombre de véhicules issu de la détection sur l’image aérienne.",
         "estimated": "Nombre de véhicules estimé à partir de la surface du terrain (sans détection des véhicules).",
-        "assetValue": "Nombre de véhicules déduit de la valeur d’actif déclarée.",
+        "assetValue": "Nombre de véhicules déduit de la valeur déclarée à l’import.",
         "none": "Aucun nombre de véhicules disponible."
       },
       "zoneSource": {
-        "postcode": "Zone de grêle issue de la table des codes postaux.",
+        "postcode": "Zone de grêle issue du modèle de zonage propre par code postal (état {{date}}) – ni zone GDV ni zone tarifaire.",
         "provider": "Zone de grêle déduite du score du fournisseur NatCat.",
         "estimated": "Zone de grêle estimée à partir des données météo (pas de zone par code postal)."
       },
@@ -1493,12 +1707,22 @@
         "low": "L’image analysée montre moins de véhicules que d’habitude ; l’EAL ci-dessus est probablement trop basse."
       },
       "stockScaled": "Les comptages archivés sont mis à l’échelle du nombre vérifié manuellement.",
-      "stockRangeMissing": "Fourchette dans le temps : compter le stock sur les images archivées sous « Historique des images ».",
+      "stockRangeMissing": "Fourchette dans le temps : compter le stock sur les images archivées sous « Série d’images ».",
       "stockRange_one": "Le calcul utilise le comptage actuel. Sur {{count}} image archivée, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
       "stockRange_other": "Le calcul utilise le comptage actuel. Sur {{count}} images archivées, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
       "screeningShort": "Estimation de screening avec des valeurs provisoires – pas une décision de tarification ou de souscription.",
       "inputsToggle": "D’où viennent les valeurs",
       "placeholdersShort": "La fréquence et le sinistre par véhicule sont des valeurs provisoires ; le calibrage par la souscription est en attente.",
+      "screeningShortOwn": "Estimation de screening avec des valeurs propres non calibrées – pas une décision de tarification ou de souscription.",
+      "screeningShortCalibrated": "Estimation de screening avec des valeurs calibrées – pas une décision de tarification ou de souscription.",
+      "calibrationOwn": "La fréquence et le sinistre par véhicule sont des valeurs propres, non calibrées sur des données de sinistres.",
+      "calibrationCalibrated": "La fréquence et le sinistre par véhicule sont calibrés : {{source}}.",
+      "net": {
+        "eal": "Net de franchise et d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
+        "noTerms": "Ni franchise ni indemnité maximale saisie : le net est égal au brut.",
+        "scenario": "Scénario de sinistre {{pct}} : brut {{gross}}, net {{net}}.",
+        "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an."
+      },
       "noCountedVehicles": "Pas encore d’EAL grêle : l’EAL n’utilise que des véhicules comptés. Les ≈{{estimate}} véhicules estimés d’après la surface n’y entrent pas.",
       "noVehicles": "Pas encore d’EAL grêle : aucun véhicule n’a été compté sur le site."
     },
@@ -1508,14 +1732,19 @@
       "what": "Que montre cet élément ?",
       "how": "Comment est-ce calculé ?",
       "limits": "Limites",
+      "boundaryConfidence": {
+        "what": "Le degré de certitude de la méthode que ce contour couvre le terrain de la concession : une valeur pour comparer les propositions, pas une probabilité.",
+        "how": "Chaque méthode de contour (parcelles avec véhicules, bâtiments et occupation du sol, enveloppe des véhicules, cercle de repli) part d’une valeur fixe. Elle baisse lorsque des véhicules se trouvent à l’extérieur, que le point d’adresse n’est pas sur le terrain ou que les données cadastrales sont incomplètes.",
+        "limits": "Les valeurs sont des hypothèses fixes par méthode, non calibrées sur des résultats mesurés. 75 % ne signifie pas que trois contours sur quatre sont justes. Pour « à vérifier », l’image aérienne tranche."
+      },
       "hailEal": {
-        "what": "Perte annuelle attendue due à la grêle (Expected Annual Loss, EAL) pour les sites affichés.",
+        "what": "Sinistre grêle annuel attendu (Expected Annual Loss, EAL) pour les sites affichés ; « EAL grêle » en abrégé.",
         "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = véhicules comptés sur le site (modèle de détection ou saisie manuelle) – sans nombre de véhicules, pas d’EAL grêle ; une estimation basée sur la surface n’entre pas dans N. λ = événements de grêle par an et par zone, p = part des événements petits/moyens/grands, S = dommage par véhicule. Valeurs sous « Paramètres → EAL grêle ».",
         "limits": "λ, p et S sont des valeurs provisoires non calibrées. La somme ne couvre que les sites avec nombre de véhicules (voir « sur X des Y sites »). Estimation de criblage, pas une décision tarifaire, de souscription ou d’assurance."
       },
       "accumulations": {
         "what": "Groupes de sites qu’un même événement de grêle pourrait toucher ensemble – triés par exposition.",
-        "how": "Deux sites sont regroupés s’ils sont distants d’au plus {{radius}} km ; les voisins forment des chaînes (single linkage), un cumul peut donc dépasser largement {{radius}} km (étendue par ligne). Scénario de dommage = exposition du cumul × taux de dommage de {{scenario}}. « ≈ … estimés » = part de l’exposition issue d’une estimation de surface ou d’une limite de repli. Capacité = exposition du cumul rapportée au seuil de réassurance ({{capacity}}) ; le portefeuille existant et les affaires nouvelles comptent tous deux.",
+        "how": "Deux sites sont regroupés s’ils sont distants d’au plus {{radius}} km ; les voisins forment des chaînes, un cumul peut donc dépasser largement {{radius}} km (étendue par ligne). Scénario de dommage = exposition du cumul × taux de dommage de {{scenario}}. « ≈ … estimés » = part de l’exposition issue d’une estimation de surface ou d’une limite de repli. Capacité de souscription = exposition du cumul rapportée au seuil de réassurance ({{capacity}}) ; le portefeuille existant et les affaires nouvelles comptent tous deux.",
         "limits": "Le rayon est une hypothèse sur la taille typique d’une cellule de grêle ; les trajectoires et les situations météo ne sont pas modélisées. Le scénario de dommage n’est pas un PML issu d’un modèle catastrophe."
       },
       "asIf": {
@@ -1525,7 +1754,7 @@
       },
       "zones": {
         "what": "Répartition des sites ou de l’exposition entre les zones de grêle 1 (faible) à 6 (très élevée).",
-        "how": "Zone issue de la table des zones de grêle par code postal ; sans code postal, elle est estimée à partir du score grêle météo (indiqué dans l’infobulle). Si une capacité par zone de grêle est définie sous « Paramètres », la tuile indique en dessous la part utilisée par l’exposition de la zone.",
+        "how": "Zone issue de la table des zones de grêle par code postal ; sans code postal, elle est estimée à partir du score grêle météo (indiqué dans l’infobulle). Si une capacité de souscription par zone de grêle est définie sous « Paramètres », la tuile indique en dessous la part utilisée par l’exposition de la zone.",
         "limits": "Les zones de grêle décrivent l’aléa régional, pas l’état du site individuel."
       },
       "topLocations": {
@@ -1535,7 +1764,7 @@
       },
       "review": {
         "what": "Sites qu’un souscripteur devrait examiner de plus près, avec la règle qui a déclenché le point.",
-        "how": "Critique : zone de grêle ≥ {{zone}} ; part de l’EAL du portefeuille ≥ {{share}} (seulement si au moins la moitié des sites ont un nombre de véhicules) ; cumul chaîné par voisins ≤ {{radius}} km avec une exposition ≥ {{threshold}} – si plus de la moitié de cette exposition est estimée, la note devient « À vérifier – données estimées ». Qualité des données : utilisation > {{utilisation}}, confiance de la limite ≤ {{confidence}}, 0 véhicule détecté, zone de grêle estimée. Seuils sous « Paramètres ».",
+        "how": "Critique : zone de grêle ≥ {{zone}} ; cumul chaîné par voisins ≤ {{radius}} km avec une exposition ≥ {{threshold}} – si plus de la moitié de cette exposition est estimée, la note devient « À vérifier – données estimées ». Avertissement de concentration : site dont la part de l’EAL grêle du portefeuille ≥ {{share}} (sites avec nombre de véhicules uniquement, à partir de 5 sites comptés et si la moitié au moins des sites ont un nombre de véhicules). Qualité des données : stationnements occupés à plus de {{utilisation}}, confiance de la limite ≤ {{confidence}}, 0 véhicule détecté, zone de grêle estimée. Seuils sous « Paramètres ».",
         "limits": "Fondé sur des règles, sans pondération – un point est une demande de vérification, pas un refus."
       },
       "table": {
@@ -1565,8 +1794,8 @@
       },
       "exposure": {
         "what": "Valeur des véhicules sur les terrains des sites affichés : le montant qu’un orage de grêle pourrait endommager.",
-        "how": "Par site : nombre de véhicules × valeur du véhicule (sous « Paramètres »), ou la valeur déclarée à l’import lorsqu’elle remplace une estimation par surface. Additionnée sur les sites affichés.",
-        "limits": "La valeur du véhicule est une moyenne, pas la valeur réelle du stock ; les chiffres marqués ≈ reposent sur des estimations. Pas une somme assurée."
+        "how": "Par site : nombre de véhicules × valeur par véhicule (sous « Paramètres »), ou la valeur déclarée à l’import lorsqu’elle remplace une estimation par surface. Additionnée sur les sites affichés.",
+        "limits": "La valeur par véhicule est une moyenne, pas la valeur réelle du stock ; les chiffres marqués ≈ reposent sur des estimations. Pas une somme assurée."
       },
       "elevatedZones": {
         "what": "Sites en zone de grêle {{zone}} ou plus et leur part de l’exposition.",
@@ -1632,7 +1861,7 @@
       "withoutSweep_one": "{{count}} site manque au seuil {{value}} : compté avant l’évaluation des seuils, recomptez-le.",
       "withoutSweep_other": "{{count}} sites manquent au seuil {{value}} : comptés avant l’évaluation des seuils, recomptez-les.",
       "hint": "Chaque point compare les sites photographiés pendant la période à leur propre stock habituel (médiane de toutes leurs images). Les petits points représentent moins de trois sites.",
-      "scanPerSite": "La série d’images est analysée site par site : dans le détail du site, sous « Historique des images »."
+      "scanPerSite": "La série d’images est analysée site par site : dans le détail du site, sous « Série d’images »."
     },
     "seriesRanking": {
       "title": "Stock sur images d’archive",
@@ -1656,12 +1885,12 @@
       "single": "image unique",
       "excess": "Au-dessus",
       "noDeclared": "Aucun de ces sites n’a de valeur déclarée à l’import.",
-      "note": "Seuls les sites dont la série d’images a été analysée à la main. Valeur déclarée ÷ valeur du véhicule des paramètres. Une vue sur les images d’archive : l’EAL grêle garde son propre nombre de véhicules. Véhicules en plein air les jours où une image existe ; pas un audit de stock.",
+      "note": "Seuls les sites dont la série d’images a été analysée à la main. Valeur déclarée ÷ valeur par véhicule des paramètres. Une vue sur les images d’archive : l’EAL grêle garde son propre nombre de véhicules. Véhicules en plein air les jours où une image existe ; pas un audit de stock.",
       "validation": {
-        "title": "Détecteur face au comptage à la main",
+        "title": "Détection des véhicules face au comptage à la main",
         "summary_one": "{{count}} image comptée à la main",
         "summary_other": "{{count}} images comptées à la main",
-        "empty": "Aucune image comptée à la main pour l’instant. Dans « Historique d’images et autres versions » d’un site, choisir une image et saisir « Compté à la main ».",
+        "empty": "Aucune image comptée à la main pour l’instant. Dans « Série d’images et autres images » d’un site, choisir une image et saisir « Compté à la main ».",
         "group": "Images",
         "byClass": "Par classe",
         "bySource": "Par source",
@@ -1689,7 +1918,7 @@
         },
         "copies_one": "Même vol deux fois (image du Land et copie Esri) : {{count}} paire, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
         "copies_other": "Même vol deux fois (image du Land et copie Esri) : {{count}} paires, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
-        "hint": "Biais = détecteur moins comptage à la main, additionné sur les images d’un groupe. Un groupe atteint le seuil à partir de {{sites}} sites avec un biais d’au plus ±10 % et 80 % de ses images à 20 % près. Les images grossières restent hors des chiffres jusqu’à ce qu’un changement de méthodologie les admette."
+        "hint": "Biais = détection des véhicules moins comptage à la main, additionné sur les images d’un groupe. Un groupe atteint le seuil à partir de {{sites}} sites avec un biais d’au plus ±10 % et 80 % de ses images à 20 % près. Les images grossières restent hors des chiffres jusqu’à ce qu’un changement de méthodologie les admette."
       }
     }
   },
@@ -1701,7 +1930,7 @@
     "clusters": "Carte de chaleur des clusters",
     "legend": {
       "title": "Légende",
-      "risk": "Risque",
+      "risk": "Zone de grêle",
       "boundarySource": "Source de limite",
       "boundaryManual": "Ajustée manuellement",
       "boundaryAutomatic": "Automatique, par source :",
@@ -1884,13 +2113,14 @@
       "detectionEditingHint": "Cliquez dans la parcelle sélectionnée pour ajouter un véhicule. Cliquez sur un point bleu pour le supprimer ou sur un point rouge pour le restaurer.",
       "drawingBadge": "dessin en cours",
       "saveMapTitle": "Enregistrer la carte en PNG",
-      "copyButton": "Copier",
+      "saveImageButton": "Enregistrer l’image",
+      "copyButton": "Copier l’image",
       "copyTitle": "Copier dans le presse-papiers",
       "imageryVersionLabel": "Version de l'image",
       "imageryVersionAuto": "Automatique",
       "imageryVersionPublished": "Version Esri du {{date}}",
       "imageryVersionHint_one": "{{count}} version d'image Esri au centre de la carte (Esri World Imagery Wayback).",
-      "imageryVersionHint_other": "{{count}} versions d'image Esri au centre de la carte (Esri World Imagery Wayback).",
+      "imageryVersionHint_other": "{{count}} images Esri au centre de la carte (Esri World Imagery Wayback).",
       "imageryVersionZoomHint": "Zoomez au niveau 15 ou plus pour choisir des images Esri plus anciennes.",
       "imageryVersionPinnedBadge": "archive",
       "imageryVersionCountedTitle": "Image du comptage des véhicules",
@@ -1948,8 +2178,8 @@
         "standard": "par défaut {{value}} : {{vehicles}}",
         "end": "Terminer l’aperçu",
         "failed": "L’aperçu du seuil a échoué",
-        "applies_one": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicule) et le risque restent inchangés. L’historique des images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil.",
-        "applies_other": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicules) et le risque restent inchangés. L’historique des images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil.",
+        "applies_one": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicule) et le risque restent inchangés. La série d’images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil de détection.",
+        "applies_other": "Aperçu seulement : le comptage enregistré ({{formatted}} véhicules) et le risque restent inchangés. La série d’images et l’évolution des véhicules du tableau de bord utilisent aussi ce seuil de détection.",
         "appliesNoCount": "Aperçu seulement : le comptage enregistré et le risque restent inchangés."
       },
       "parcelsStatus": {
@@ -2033,9 +2263,7 @@
       "editingTitle": "Modification des limites",
       "editingHint": "Faites glisser les sommets d’un contour. Après une modification, vous pouvez l’enregistrer et recompter les véhicules ; Ctrl+Z (⌘Z sur Mac) annule la dernière modification.",
       "editingDone": "Terminé",
-      "boundaryWarning_one": "1 limite à vérifier",
-      "boundaryWarning_other": "{{count}} limites à vérifier",
-      "boundaryStartReview": "Commencer la vérification",
+      "boundaryReviewOnMap": "Vérifier les limites sur la carte",
       "boundaryReviewQuestion": "{{position}}/{{count}} · {{name}} : le contour couvre-t-il le terrain de la concession ?",
       "boundaryConfirm": "Oui, confirmer",
       "boundaryCorrect": "Corriger",
@@ -2173,57 +2401,53 @@
   },
   "underwriting": {
     "systemMessages": "Messages système",
-    "pricing": {
-      "high": "prix élevé",
-      "normal": "prix normal",
-      "low": "prix avantageux"
-    },
+    "screeningNote": "Indications de présélection, pas une décision de souscription ni de tarification.",
     "hail": {
       "highTitle": "Risque de grêle élevé",
-      "highDetail": "Zone de grêle {{zone}} — zone à risque de grêle élevé. Recommander une couverture uniquement avec majoration/franchise.",
+      "highDetail": "Zone de grêle {{zone}} — secteur fortement exposé à la grêle. Exposition élevée à la grêle : vérifier les conditions.",
       "lowTitle": "Risque de grêle faible",
       "lowDetail": "Zone de grêle {{zone}} — zone à faible risque de grêle.",
       "mediumTitle": "Risque de grêle moyen",
       "mediumDetail": "Zone de grêle {{zone}}."
     },
     "limit": {
-      "breachTitle": "Limite produit atteinte",
-      "breachDetail": "L'exposition {{exposure}} atteint/dépasse la limite produit ({{limit}}). Un événement nat-cat de taille moyenne menace de causer une perte de {{loss}}.",
-      "warningTitle": "Limite produit presque atteinte",
-      "warningDetail": "L'exposition {{exposure}} approche de la limite produit ({{limit}}). Un événement nat-cat de taille moyenne causerait une perte de {{loss}}."
+      "breachTitle": "Indemnité maximale atteinte",
+      "breachDetail": "L'exposition {{exposure}} atteint/dépasse l’indemnité maximale ({{limit}}). Un événement nat-cat de taille moyenne menace de causer une perte de {{loss}}.",
+      "warningTitle": "Indemnité maximale presque atteinte",
+      "warningDetail": "L'exposition {{exposure}} approche de l’indemnité maximale ({{limit}}). Un événement nat-cat de taille moyenne causerait une perte de {{loss}}."
     },
     "accumulation": {
-      "noneTitle": "Aucun risque de cumul à proximité",
-      "noneDetail": "Aucun site assuré dans un rayon de {{radius}} km. Réassurance non nécessaire — la tarification peut être plus avantageuse.",
-      "highTitle": "Risque de cumul élevé — réassurance recommandée",
-      "nearbyTitle": "Risque de cumul à proximité",
-      "detail_one": "{{count}} site assuré dans un rayon de {{radius}} km, exposition cumulée {{exposure}}. {{reinsureText}} Tarification : {{pricing}}.",
-      "detail_other": "{{count}} sites assurés dans un rayon de {{radius}} km, exposition cumulée {{exposure}}. {{reinsureText}} Tarification : {{pricing}}."
+      "noneTitle": "Aucun cumul à proximité",
+      "noneDetail": "Aucun autre site dans un rayon de {{radius}} km.",
+      "highTitle": "Cumul au-dessus du seuil — vérifier le besoin de réassurance",
+      "nearbyTitle": "Cumul à proximité",
+      "detail_one": "Cumul de {{count}} site (chaîné par des voisins ≤ {{radius}} km, nouveaux sites inclus), exposition {{exposure}}. {{reinsureText}}",
+      "detail_other": "Cumul de {{count}} sites (chaîné par des voisins ≤ {{radius}} km, nouveaux sites inclus), exposition {{exposure}}. {{reinsureText}}"
     },
     "capacity": {
       "title": {
-        "free": "Capacité disponible",
-        "partial": "Capacité utilisée à moitié ou plus",
-        "exhausted": "Capacité épuisée"
+        "free": "Capacité de souscription disponible",
+        "partial": "Capacité de souscription utilisée à moitié ou plus",
+        "exhausted": "Capacité de souscription épuisée"
       },
       "detail": "Cumul de {{sites}} sites (chaînés par voisins ≤ {{radius}} km) : {{with}} sur {{capacity}} utilisés ({{shareWith}}). Sans ce site : {{without}} ({{shareWithout}}) ; il ajoute {{added}}.",
-      "shareOfRemainder": "Soit {{share}} des {{remaining}} encore libres.",
-      "noRemainder": "La capacité était déjà épuisée sans lui.",
+      "shareOfRemainder": "Soit {{share}} des {{remaining}} de capacité de souscription encore libres.",
+      "noRemainder": "La capacité de souscription était déjà épuisée sans lui.",
       "bridge": "Il relie {{joins}} cumuls autrement séparés.",
       "alone": "Aucun voisin dans un rayon de {{radius}} km : le site utilise à lui seul {{with}} sur {{capacity}} ({{shareWith}}).",
       "zone": "Zone de grêle {{zone}} : {{used}} sur {{capacity}} utilisés ({{share}}), dont ce site {{subject}}."
     },
     "reinsure": {
-      "yes": "Réassurer : oui.",
-      "no": "Réassurer : non.",
-      "yesWord": "oui",
-      "noWord": "non"
+      "yes": "Au-dessus du seuil de {{threshold}} : vérifier le besoin de réassurance.",
+      "no": "Sous le seuil de {{threshold}}.",
+      "yesWord": "à vérifier",
+      "noWord": "sous le seuil"
     },
     "group": {
       "title": "Groupe « {{group}} » — {{count}} sites",
-      "breachNote_one": " {{count}} site au-dessus de la limite produit.",
-      "breachNote_other": " {{count}} sites au-dessus de la limite produit.",
-      "detail": "{{insured}}/{{total}} assurés, exposition cumulée {{exposure}}, {{vehicles}} véhicules. Zone de grêle max. {{maxZone}}.{{breachNote}} Réassurer (groupe) : {{reinsureWord}}. Tarification (groupe) : {{pricing}}."
+      "breachNote_one": " {{count}} site au-dessus de l’indemnité maximale.",
+      "breachNote_other": " {{count}} sites au-dessus de l’indemnité maximale.",
+      "detail": "{{insured}}/{{total}} assurés, exposition cumulée {{exposure}}, {{vehicles}} véhicules. Zone de grêle max. {{maxZone}}.{{breachNote}} Réassurance (groupe) : {{reinsureWord}}."
     }
   },
   "upload": {
@@ -2274,8 +2498,6 @@
     "noRowsFound": "Aucune ligne importable trouvée",
     "website": "Site web",
     "reportExported": "Rapport exporté : {{name}}",
-    "exportWholePortfolio_one": "L’export contient tout le portefeuille ({{count}} site) ; le filtre du tableau de bord ne s’applique pas au fichier.",
-    "exportWholePortfolio_other": "L’export contient tout le portefeuille ({{count}} sites) ; le filtre du tableau de bord ne s’applique pas au fichier.",
     "portfolioExported": "Portefeuille exporté : {{name}}",
     "viewExported": "Vue exportée : {{name}}",
     "exportFailed": "Échec de l'export",
@@ -2316,6 +2538,8 @@
     "clusterId": "ID du cluster",
     "value": "Valeur",
     "natCatKpi": "KPI Nat Cat",
+    "scenarioLoss": "Scénario de sinistre {{pct}}",
+    "scenarioLossNet": "net {{value}}",
     "salesPartner": "Partenaire commercial",
     "name": "Nom",
     "boundarySource": "Source de la limite",
@@ -2381,10 +2605,10 @@
       "address": "Adresse",
       "lat": "Latitude",
       "lon": "Longitude",
-      "assetValue": "Valeur des véhicules / somme assurée (€)",
+      "assetValue": "Somme assurée (€)",
       "insured": "Type d’affaire",
-      "productLimitEur": "Indemnité max.",
-      "deductibleEur": "Franchise",
+      "productLimitEur": "Indemnité maximale (€)",
+      "deductibleEur": "Franchise (€)",
       "salesPartner": "Partenaire commercial",
       "subPortfolio": "Sous-portefeuille",
       "group": "Groupe",
@@ -2554,6 +2778,10 @@
   },
   "review": {
     "start": "Vérifier",
+    "openPoints_one": "{{count}} point à vérifier",
+    "openPoints_other": "{{count}} points à vérifier",
+    "ofWhichBoundaries_one": "dont {{count}} limite",
+    "ofWhichBoundaries_other": "dont {{count}} limites",
     "startCount_one": "Vérifier ({{count}})",
     "startCount_other": "Vérifier ({{count}})",
     "empty": "Aucun point à vérifier",
@@ -2577,7 +2805,7 @@
     "action": {
       "correctBoundary": "vérifier ou corriger la limite sur la carte",
       "reanalyze": "réanalyser sur l’image aérienne la plus récente disponible",
-      "compareImagery": "comparer dans l’historique d’images si le site a changé (aucune image aérienne plus récente assez nette pour le comptage n’est disponible)",
+      "compareImagery": "comparer dans la série d’images si le site a changé (aucune image aérienne plus récente assez nette pour le comptage n’est disponible)",
       "readUnderwriting": "lire les remarques de souscription dans la fenêtre"
     },
     "reanalyze": "Réanalyser",
@@ -2870,7 +3098,7 @@
       "extract": "Attribuer les réponses",
       "none": "Aucune affirmation étayée par une citation n'a été trouvée dans la réponse.",
       "disclaimer": "Résumé par l'IA. Seules les réponses dont la citation figure mot pour mot dans le texte collé sont affichées. Vérifiez chaque résumé à l'aide de sa citation.",
-      "noteHeading": "Réponses du concessionnaire (attribuées par l'IA) :"
+      "noteHeading": "Réponses du concessionnaire (attribuées par l'IA {{model}}) :"
     }
   },
   "hailReplay": {
@@ -3063,7 +3291,7 @@
     "removed_other": "{{count}} phrases retirées car elles citaient des chiffres que l'application n'a pas calculés.",
     "nothingLeft": "Aucune phrase n'a passé le contrôle des chiffres. Les valeurs calculées figurent plus haut dans la fenêtre.",
     "disclaimer": "Texte IA. Chaque chiffre a été vérifié par rapport aux valeurs calculées par l'application ; la formulation et les conclusions viennent de l'IA et peuvent être fausses. Estimation de screening, pas une décision de souscription.",
-    "noteHeading": "Note IA (chiffres vérifiés) :",
+    "noteHeading": "Note IA ({{model}}, chiffres vérifiés) :",
     "fact": {
       "vehicles": "Véhicules",
       "vehicleSource": "Source du nombre de véhicules",
@@ -3081,7 +3309,7 @@
       "boundaryConfidencePct": "Confiance de la limite (%)",
       "lotAreaSqm": "Surface du terrain (m²)",
       "deductibleEur": "Franchise (€)",
-      "productLimitEur": "Limite produit (€)",
+      "productLimitEur": "Indemnité maximale (€)",
       "analyzedOn": "Analysé le",
       "modelVersion": "Version du modèle"
     },
@@ -3141,7 +3369,7 @@
     "title": "Journal de l'IA",
     "description": "Chaque requête envoyée par l'application à un fournisseur d'IA : quand, pour quoi, à quel modèle, avec quel texte et quelle réponse. Le journal reste sur cet ordinateur.",
     "enable": "Tenir le journal",
-    "enableHint": "Les 500 dernières requêtes sont conservées. Les images sont comptées, pas enregistrées.",
+    "enableHint": "Les requêtes sont conservées selon le réglage ci-dessous. Les images sont comptées, pas enregistrées.",
     "feature": {
       "dashboardSurface": "Tableau de bord à partir d’une phrase",
       "chatIntent": "Chat : compréhension de la question",
@@ -3160,7 +3388,9 @@
       "evidenceMemo": "Note aux chiffres vérifiés",
       "questionnaireAnswers": "Réponses tirées du retour du concessionnaire",
       "hailNet": "Contrôle filet anti-grêle",
-      "other": "Autre requête"
+      "other": "Autre requête",
+      "gatewayTool": "Accès agent : {{tool}}",
+      "aiLog_clear": "Journal vidé"
     },
     "empty": "Aucune requête IA enregistrée pour l'instant.",
     "col": {
@@ -3182,7 +3412,21 @@
     "exported": "Journal exporté : {{name}}",
     "clear": "Vider le journal",
     "clearTitle": "Vider le journal de l'IA ?",
-    "clearDescription": "Toutes les requêtes et réponses enregistrées sont supprimées. Cette action est irréversible.",
+    "clearDescription": "Toutes les requêtes et réponses enregistrées sont supprimées ; une entrée note que le journal a été vidé. Cette action est irréversible.",
+    "retention": {
+      "entries": "Entrées conservées",
+      "entriesHint": "Au-delà, les plus anciennes sont supprimées.",
+      "days": "Âge maximal",
+      "daysHint": "Les entrées plus anciennes sont supprimées.",
+      "noLimit": "Sans limite",
+      "daysValue": "{{count}} jours"
+    },
+    "tokens": "Jetons : {{input}} envoyés, {{output}} reçus",
+    "tokensCached": "dont {{cached}} depuis le cache",
+    "resolvedModel": "Réponse de : {{model}}",
+    "caller": "Appelant : {{caller}}",
+    "prompt": "Prompt : {{id}}",
+    "site": "Site : {{id}}",
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · images : {{images}}",
     "request": "Requête",
     "response": "Réponse",

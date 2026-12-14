@@ -8,9 +8,11 @@ import {
   Loader2,
   MapPin,
   Pencil,
+  RefreshCw,
   Search,
   TriangleAlert,
 } from "lucide-react";
+import { contractValueText } from "@renderer/lib/contractValue";
 import type { ImportResult } from "@shared/types";
 import type { ColumnOverrides } from "@shared/import-fields";
 import { ColumnAssignment } from "./ColumnAssignment";
@@ -54,6 +56,7 @@ import {
   buildPreviewRows,
   editPreviewRow,
   geocodePrecision,
+  isSelectable,
   needsAttention,
   skippedIssues,
   type PreviewRow,
@@ -345,7 +348,7 @@ function ImportForm({
   const businessColumn = report.columnMapping.insured ?? null;
   const locationColumn = hasLocationColumn(report.columnMapping);
 
-  const [target, setTarget] = useState<"new" | "current">("new");
+  const [target, setTarget] = useState<"new" | "current" | "renew">("new");
   const [name, setName] = useState(() => fileName.replace(/\.[^.]+$/, ""));
   const [business, setBusiness] = useState<ImportBusinessMode | null>(
     businessColumn ? "file" : null,
@@ -365,7 +368,8 @@ function ImportForm({
       alive = false;
     };
   }, []);
-  const intoCurrent = currentCount > 0 && target === "current";
+  const renewing = currentCount > 0 && target === "renew";
+  const intoCurrent = currentCount > 0 && (target === "current" || renewing);
   // A filled portfolio keeps its parameters; a new or empty one starts
   // from what the assumptions step says.
   const assumptionsEditable = !intoCurrent;
@@ -379,8 +383,9 @@ function ImportForm({
         result.rowNumbers,
         report.issues,
         intoCurrent ? existing : [],
+        renewing ? "renew" : "add",
       ),
-    [rows, result.rowNumbers, report.issues, intoCurrent, existing],
+    [rows, result.rowNumbers, report.issues, intoCurrent, existing, renewing],
   );
   const [overrides, setOverrides] = useState<
     Record<string, { name?: string; address?: string; include?: boolean }>
@@ -396,12 +401,12 @@ function ImportForm({
             : row;
         return o.include === undefined
           ? edited
-          : { ...edited, include: o.include && edited.placement !== "missing" };
+          : { ...edited, include: o.include && isSelectable(edited) };
       }),
     [base, overrides],
   );
   const selected = preview.filter((row) => row.include);
-  const placeable = preview.filter((row) => row.placement !== "missing");
+  const placeable = preview.filter(isSelectable);
   const skipped = useMemo(
     () => skippedIssues(report.issues, result.rowNumbers),
     [report.issues, result.rowNumbers],
@@ -465,6 +470,25 @@ function ImportForm({
       const skipped = await importPortfolio({
         rows: selected.map((row) => row.row),
         target: currentCount === 0 ? "current" : target,
+        ...(renewing
+          ? {
+              renewMatches: Object.fromEntries(
+                selected.flatMap((row) =>
+                  row.renewal?.match.kind === "matched"
+                    ? [
+                        [
+                          row.row.id,
+                          {
+                            existingId: row.renewal.match.existingId,
+                            by: row.renewal.match.by,
+                          },
+                        ],
+                      ]
+                    : [],
+                ),
+              ),
+            }
+          : {}),
         name,
         business: mode,
         report,
@@ -472,9 +496,19 @@ function ImportForm({
       });
       const state = useAppStore.getState();
       const shownName = portfolioName(state.sessionName, t);
-      const added = Math.max(0, count - skipped);
+      const renewed = renewing
+        ? selected.filter((row) => row.renewal?.match.kind === "matched")
+        : [];
+      const added = Math.max(0, count - renewed.length - skipped);
       notify.success(
-        t("portfolioImport.done", { count: added, name: shownName }),
+        renewing
+          ? t("workflow.renewal.done", {
+              count: renewed.length,
+              changed: renewed.filter((row) => row.renewal?.changes.length)
+                .length,
+              added,
+            })
+          : t("portfolioImport.done", { count: added, name: shownName }),
         {
           description: [
             skipped > 0
@@ -559,8 +593,10 @@ function ImportForm({
             <RadioGroup
               aria-labelledby="portfolio-import-target"
               value={target}
-              onValueChange={(value) => setTarget(value as "new" | "current")}
-              className="gap-2 sm:grid-cols-2"
+              onValueChange={(value) =>
+                setTarget(value as "new" | "current" | "renew")
+              }
+              className="gap-2 sm:grid-cols-3"
             >
               <OptionCard
                 id="portfolio-import-target-new"
@@ -577,6 +613,14 @@ function ImportForm({
                 title={t("portfolioImport.targetCurrent", {
                   name: portfolioName(currentName, t),
                 })}
+              />
+              <OptionCard
+                id="portfolio-import-target-renew"
+                value="renew"
+                selected={target === "renew"}
+                icon={<RefreshCw className="size-4" />}
+                title={t("workflow.renewal.target")}
+                description={t("workflow.renewal.targetDesc")}
               />
             </RadioGroup>
           </div>
@@ -754,7 +798,7 @@ function ImportPreviewTable({
   );
   // Rows that cannot be placed can never be ticked: they do not count,
   // or the header box would never read "all" and could not untick.
-  const selectable = rows.filter((row) => row.placement !== "missing");
+  const selectable = rows.filter(isSelectable);
   const allIncluded =
     selectable.length > 0 && selectable.every((row) => row.include);
 
@@ -900,8 +944,16 @@ function ImportPreviewTable({
                       }),
                     ]
                   : []),
-                ...(row.coordinateWarning
+                ...(row.coordinateWarning &&
+                row.renewal?.match.kind !== "matched"
                   ? [t(`importPreview.coords.${row.coordinateWarning}`)]
+                  : []),
+                ...(row.renewal?.match.kind === "ambiguous"
+                  ? [
+                      t(`workflow.renewal.ambiguous.${row.renewal.match.by}`, {
+                        count: row.renewal.match.count,
+                      }),
+                    ]
                   : []),
                 ...row.issues.map((issue) =>
                   localizeImportIssue(t, issue.message),
@@ -912,7 +964,7 @@ function ImportPreviewTable({
                   <TableCell className="align-top">
                     <Checkbox
                       checked={row.include}
-                      disabled={row.placement === "missing"}
+                      disabled={!isSelectable(row)}
                       onCheckedChange={(v) =>
                         onPatch(id, { include: v === true })
                       }
@@ -1010,7 +1062,11 @@ function ImportPreviewTable({
                     )}
                   </TableCell>
                   <TableCell className="whitespace-normal align-top text-xs">
-                    <PlacementCell row={row} check={check} />
+                    {row.renewal?.match.kind === "matched" ? (
+                      <RenewalCell row={row} />
+                    ) : (
+                      <PlacementCell row={row} check={check} />
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -1051,6 +1107,44 @@ function ImportPreviewTable({
             ))}
           </ul>
         </Disclosure>
+      )}
+    </div>
+  );
+}
+
+/** A renewal row: which site it updates, how it was matched, what changes. */
+function RenewalCell({
+  row,
+}: Readonly<{ row: PreviewRow }>): React.JSX.Element {
+  const { t } = useTranslation();
+  const renewal = row.renewal;
+  if (renewal?.match.kind !== "matched") return <></>;
+  return (
+    <div className="space-y-0.5">
+      <span className="flex items-start gap-1 text-success">
+        <RefreshCw className="mt-px size-3.5 shrink-0" />
+        <span className="min-w-0 break-words">
+          {t(`workflow.renewal.matchedBy.${renewal.match.by}`, {
+            name: renewal.existingName ?? "",
+          })}
+        </span>
+      </span>
+      {renewal.changes.length === 0 ? (
+        <span className="block text-muted-foreground">
+          {t("workflow.renewal.noChanges")}
+        </span>
+      ) : (
+        <ul className="space-y-0.5">
+          {renewal.changes.map((change) => (
+            <li key={change.field} className="break-words">
+              <span className="text-muted-foreground">
+                {t(`portfolioImport.field.${change.field}`)}:
+              </span>{" "}
+              {contractValueText(t, change.field, change.before)} →{" "}
+              {contractValueText(t, change.field, change.after)}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

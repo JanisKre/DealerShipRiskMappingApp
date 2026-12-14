@@ -30,6 +30,10 @@ export const DEFAULT_RISK_PARAMETERS: RiskParameters = {
   hailSeveritySmallEur: HAIL_SEVERITY_CLASSES.small.lossEur,
   hailSeverityMediumEur: HAIL_SEVERITY_CLASSES.medium.lossEur,
   hailSeverityLargeEur: HAIL_SEVERITY_CLASSES.large.lossEur,
+  // The real values are still pending: the defaults are placeholders.
+  hailCalibrationStatus: "placeholder",
+  hailCalibrationSource: "",
+  hailCalibrationDate: "",
   pmlDamageFraction10: PML_DAMAGE_FRACTION[10],
   pmlDamageFraction50: PML_DAMAGE_FRACTION[50],
   pmlDamageFraction100: PML_DAMAGE_FRACTION[100],

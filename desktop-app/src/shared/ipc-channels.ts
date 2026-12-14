@@ -99,6 +99,8 @@ export const IPC = {
   exportReport: "report:export", // CSV/PDF/Excel
   exportLocationReport: "report:location", // one-page PDF per location
   exportReadonlyView: "report:readonlyView", // standalone HTML bundle
+  exportComparison: "report:comparison", // portfolio comparison as Excel
+  exportLocationReports: "report:locations", // one site report per site, into a folder
 
   llmTestConnection: "llm:testConnection", // minimal request with the saved config
   llmListModels: "llm:listModels", // live model list of the configured provider
@@ -113,9 +115,7 @@ export const IPC = {
 
   // LLM — streaming (not via invoke; see streaming pattern in ipc/index.ts)
   llmStream: "llm:stream", // generic start channel (renderer -> main)
-  // Sub-actions of the streaming channel (payload.kind)
-  llmStreamChat: "chat", // portfolio chat with history
-  llmStreamNlQuery: "nlquery", // 2-phase NL query (filter + summary)
+  // Sub-actions of the streaming channel (payload.kind): LLM_STREAM_KINDS
 
   // Settings
   getSettings: "settings:get",
@@ -152,7 +152,6 @@ export const IPC = {
   modelStatus: "model:status", // invoke -> { available: boolean }
   // Streaming like llm:stream (send/receive), not invoke — long downloads with progress.
   modelDownload: "model:download", // renderer -> main (start)
-  modelDownloadCancel: "model:download:cancel",
 
   // Local Overture Maps car-dealer directory (searched next to OSM/Photon)
   dealerDirectoryStatus: "dealerDirectory:status", // invoke -> status | null
@@ -180,6 +179,15 @@ export const IPC = {
   diagnosticsExport: "diagnostics:export",
   // Deletes all local data on the next start and restarts the app
   dataResetAll: "data:resetAll",
+  // Machine-wide policy set by IT (read-only, shared/policy.ts)
+  policyGet: "policy:get",
+  // Database backup to a chosen file; restore from one (restarts the app)
+  backupCreate: "backup:create",
+  backupRestore: "backup:restore",
+  // Removes cached geocoding answers (addresses, dealership names)
+  geocodingCacheClear: "geocoding:clearCache",
+  // Open-Meteo customer API key -> safeStorage
+  weatherSetApiKey: "weather:setApiKey",
 
   // AI record book: every request sent to an AI provider (local only)
   aiLogList: "aiLog:list",
@@ -219,5 +227,5 @@ export const IPC = {
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];
 
 /** Streaming actions that run over the `llm:stream` channel. */
-export const LLM_STREAM_KINDS = ["chat", "nlquery"] as const;
+export const LLM_STREAM_KINDS = ["chat", "explain"] as const;
 export type LlmStreamKind = (typeof LLM_STREAM_KINDS)[number];

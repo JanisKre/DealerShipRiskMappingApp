@@ -84,6 +84,12 @@ export function ealCoverage(dealerships: readonly AnalyzedDealership[]): {
 export const MIN_EAL_COVERAGE_FOR_SHARE_RULE = 0.5;
 
 /**
+ * The "share of portfolio EAL" rule needs at least this many sites with a
+ * vehicle count: in a one-site portfolio that site always "causes 100 %".
+ */
+export const MIN_SITES_FOR_EAL_SHARE_RULE = 5;
+
+/**
  * Above this share of estimated exposure an accumulation note is a data
  * check ("Prüfen – Datenbasis geschätzt"), not a critical finding.
  */

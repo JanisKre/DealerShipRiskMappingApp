@@ -15,8 +15,14 @@ import {
   computeAccumulationClusters,
   dealershipHailZone,
   effectiveVehicleCount,
+  hailCalibration,
 } from "@shared/risk-math";
 import { Card, CardContent } from "@renderer/components/ui/card";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { eur, num, pct } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import { useAppStore } from "@renderer/store/appStore";
@@ -69,8 +75,11 @@ export function SummaryCards({
   // Without a vehicle count a site has no hail EAL (N = 0 by design), so the
   // sum covers only the counted sites — say how many.
   const coverage = ealCoverage(dealerships);
-  // Locations with a stock count over time contribute their range, the
-  // others their point EAL (docs/risk-model.md, "Stock range").
+  // Locations with a stock count over time contribute the EAL at their lowest
+  // and highest archived count, the others their point EAL (docs/risk-model.md,
+  // "Stock range"). This is NOT a range around the figure above: the figure
+  // uses the current count, which may lie outside the archived counts. The
+  // hint therefore names the quantity ("with the stock on archived images").
   const withRange = dealerships.filter(
     (d) => d.risk?.ealBreakdown?.hailDetail?.stockRange,
   );
@@ -154,7 +163,7 @@ export function SummaryCards({
       info: { topic: "exposure" },
     },
     {
-      label: t("dashboard.hailEal"),
+      label: t("dashboard.kpi.hailEalPerYear"),
       value:
         coverage.analyzed > 0 && coverage.withBasis === 0 ? "–" : eur(totalEal),
       hint: withProvisional(
@@ -172,6 +181,12 @@ export function SummaryCards({
                 count: withRange.length,
               })
             : undefined,
+          // Calibration status of λ, p and S (hailCalibration).
+          hailCalibration(parameters).status === "calibrated"
+            ? undefined
+            : t(
+                `dashboard.kpi.ealCalibration.${hailCalibration(parameters).status}`,
+              ),
         ]
           .filter(Boolean)
           .join(" · ") || undefined,
@@ -236,9 +251,12 @@ export function SummaryCards({
             <CardContent className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                  <span className="truncate" title={s.label}>
-                    {s.label}
-                  </span>
+                  <Tooltip delayDuration={300}>
+                    <TooltipTrigger asChild>
+                      <span className="truncate">{s.label}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>{s.label}</TooltipContent>
+                  </Tooltip>
                   {s.info && (
                     <TileInfo
                       topic={s.info.topic}
@@ -249,22 +267,24 @@ export function SummaryCards({
                 </div>
                 <Icon className={cn("size-4 shrink-0", tone.icon)} />
               </div>
-              <div
-                className={cn(
-                  "mt-2 truncate text-xl font-semibold tabular-nums",
-                  tone.value,
-                )}
-                title={s.value}
-              >
-                {s.value}
-              </div>
+              <Tooltip delayDuration={300}>
+                <TooltipTrigger asChild>
+                  <div
+                    className={cn(
+                      "mt-2 truncate text-xl font-semibold tabular-nums",
+                      tone.value,
+                    )}
+                  >
+                    {s.value}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>{s.value}</TooltipContent>
+              </Tooltip>
               {s.hint && (
-                // Two lines instead of one: the part that matters (how
-                // many locations a figure covers) came last and was cut.
-                <div
-                  className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
-                  title={s.hint}
-                >
+                // Full text, no truncation: the part that matters (how many
+                // locations a figure covers) comes last. No native `title`:
+                // Electron shows none.
+                <div className="mt-0.5 text-xs text-muted-foreground">
                   {s.hint}
                 </div>
               )}

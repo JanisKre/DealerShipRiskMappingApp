@@ -26,6 +26,8 @@ import { RPC_PARSE_ERROR, rpcError } from "./json-rpc";
 import { answerMcpRequest } from "./mcp-server";
 import { AnalysisTaskStore } from "./mcp-tasks";
 import { portfolioContextText, portfolioSummary } from "./portfolio-facts";
+import type { GatewayToolCall } from "./tool-log";
+import type { ToolCallRecord } from "../ai-log.service";
 import type { ChatMessage } from "@shared/types";
 
 /**
@@ -105,6 +107,8 @@ export interface GatewayDeps {
    * of the server (a changed setting); without it the server keeps its own.
    */
   tasks?: AnalysisTaskStore;
+  /** Files every MCP tool call and A2A skill in the AI record book. */
+  recordToolCall?: (call: ToolCallRecord) => void;
 }
 
 /** A header that was sent once; a repeated one is ambiguous and ignored. */
@@ -167,8 +171,16 @@ export class AgentGatewayServer {
     private readonly settings: AgentGatewaySettings,
     private readonly deps: GatewayDeps,
   ) {
-    this.a2a = new A2aAgent(deps.data);
+    this.a2a = new A2aAgent(deps.data, (call) => this.fileToolCall(call));
     this.tasks = deps.tasks ?? new AnalysisTaskStore();
+  }
+
+  /** Adds where the call came in and passes it to the record book. */
+  private fileToolCall(call: GatewayToolCall): void {
+    this.deps.recordToolCall?.({
+      ...call,
+      endpoint: `${GATEWAY_HOST}:${this.port}`,
+    });
   }
 
   get boundPort(): number {
@@ -302,7 +314,9 @@ export class AgentGatewayServer {
             protocolVersion: single(req.headers["mcp-protocol-version"]),
             method: single(req.headers["mcp-method"]),
             name: single(req.headers["mcp-name"]),
+            userAgent: single(req.headers["user-agent"]),
           },
+          onToolCall: (call) => this.fileToolCall(call),
         },
       );
       if (!answer.body) {

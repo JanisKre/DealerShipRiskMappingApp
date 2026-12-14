@@ -134,8 +134,10 @@ function occurrences(s: string, ch: string): number {
  * Recognised column headers per field, compared after `normaliseHeader`
  * (lower-case ASCII, umlauts transliterated, no spaces). German variants
  * such as "haendler" or "laenge" are data values, not text to translate.
+ * Every alias belongs to exactly one field (checked by a test): one header
+ * must never fill two fields.
  */
-const HEADER_ALIASES = {
+export const HEADER_ALIASES = {
   name: [
     "name",
     "dealership",
@@ -197,8 +199,14 @@ const HEADER_ALIASES = {
     "bestandswert",
     "lagerwert",
     "warenwert",
+    // The sum insured is the declared value of the stock, never the
+    // maximum indemnity (limit below): one alias, one field.
     "versicherungssumme",
     "versicherungssummeeur",
+    "insuredvalue",
+    "totalinsuredvalue",
+    "tiv",
+    "sumsinsured",
     "valeur",
     "valeureur",
     "valeurassuree",
@@ -248,11 +256,6 @@ const HEADER_ALIASES = {
     "productlimiteur",
     "limiteur",
     "cap",
-    "versicherungssumme",
-    "insuredvalue",
-    "totalinsuredvalue",
-    "tiv",
-    "sumsinsured",
     "maxindemnity",
     "maximumindemnity",
     "indemnitylimit",
@@ -436,11 +439,17 @@ function rowsFromMatrix(
     if (index >= 0) overridden.set(field, index);
   }
   const claimed = new Set(overridden.values());
+  // A column found by its header is claimed too: one column never fills
+  // two fields, even if an alias list should overlap again.
   const idx = (field: ImportField): number => {
     const manual = overridden.get(field);
     if (manual != null) return manual;
     const names: string[] = HEADER_ALIASES[FIELD_ALIASES[field]];
-    return header.findIndex((h, i) => !claimed.has(i) && names.includes(h));
+    const found = header.findIndex(
+      (h, i) => !claimed.has(i) && names.includes(h),
+    );
+    if (found >= 0) claimed.add(found);
+    return found;
   };
 
   const nameIdx = idx("name");

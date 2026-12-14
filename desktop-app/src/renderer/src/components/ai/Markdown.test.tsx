@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { TooltipProvider } from "@renderer/components/ui/tooltip";
 import { Markdown } from "./Markdown";
 
 const html = (text: string): string =>
-  renderToStaticMarkup(<Markdown text={text} />);
+  renderToStaticMarkup(
+    <TooltipProvider>
+      <Markdown text={text} />
+    </TooltipProvider>,
+  );
 
 describe("Markdown", () => {
   it("renders bold inside a sentence (chat answer from the screenshot)", () => {
@@ -69,10 +74,11 @@ describe("Markdown", () => {
     );
   });
 
-  it("shows a link as its text with the URL as tooltip, never as an anchor", () => {
+  it("shows a link as its text (URL in a tooltip), never as an anchor", () => {
     const out = html("[GDV](https://www.gdv.de)");
     expect(out).not.toContain("<a");
-    expect(out).toContain('title="https://www.gdv.de"');
+    expect(out).toContain("GDV");
+    expect(out).not.toContain("title=");
   });
 
   it("escapes HTML in model output", () => {

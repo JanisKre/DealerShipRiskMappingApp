@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
 import { useNavigate } from "react-router-dom";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -86,7 +86,6 @@ import { HailOverview } from "./detail/HailSections";
 import { BoundaryPanel } from "./detail/BoundaryPanel";
 import { VehiclePanel } from "./detail/VehiclePanel";
 import {
-  localizedRiskText,
   ModelConfidenceSummary,
   NatCatSection,
 } from "./detail/SourcesSections";
@@ -98,6 +97,9 @@ import {
   OsmDetailsSection,
 } from "./detail/SiteLinks";
 import { PortfolioMetaSection, NotesSection } from "./detail/ContractSections";
+import { ReviewDecisionSection } from "./detail/ReviewDecisionSection";
+import { exportIncludesNotes } from "@renderer/lib/exportOptions";
+import { localizedReportLine, reportSourceLines } from "./locationReportItem";
 
 /**
  * Detail dialog for a location, built for progressive disclosure:
@@ -145,7 +147,7 @@ export function DealershipDetailDialog({
         ref={contentRef}
         // Fixed height: switching tabs doesn't resize the dialog. Only the
         // body scrolls; name, actions and close stay at the top.
-        className="flex h-[85vh] max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
+        className="flex h-[85vh] max-h-[85vh] max-w-2xl flex-col gap-0 overflow-hidden p-0 lg:max-w-4xl"
         // Focus the title, not the first control (the "previous" arrow,
         // which would read as a highlighted button): screen readers start
         // at the name and Tab continues from there.
@@ -203,6 +205,8 @@ function DetailBody({
   const [exporting, setExporting] = useState(false);
   const select = useAppStore((s) => s.select);
   const removeDealership = useAppStore((s) => s.removeDealership);
+  const confirmBoundary = useAppStore((s) => s.confirmBoundary);
+  const [confirming, setConfirming] = useState(false);
   const [tab, setTab] = useState<DetailTab>("overview");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const zoneInfo = dealershipHailZone(d);
@@ -327,6 +331,16 @@ function DetailBody({
     },
     showImageryHistory,
   );
+  async function confirmOutline(): Promise<void> {
+    setConfirming(true);
+    try {
+      await confirmBoundary(d.id);
+    } catch (error) {
+      notify.failed(error);
+    } finally {
+      setConfirming(false);
+    }
+  }
   async function exportReport(): Promise<void> {
     setExporting(true);
     try {
@@ -344,6 +358,8 @@ function DetailBody({
         ),
         // The site's image series: the report prints its state flights.
         ...(sessionId ? { sessionId } : {}),
+        // Notes, review reason and history only when the user opted in.
+        includeNotes: await exportIncludesNotes(),
       });
       if (path) notify.exported("dashboard.detailDialog.reportSaved", path);
     } catch (err) {
@@ -360,6 +376,13 @@ function DetailBody({
   const ealBasis = hasEalBasis(d);
   const rank = portfolioRank(d, dealerships);
   const boundary = d.boundary;
+  // The one open decision of a site sits in the header, visible whatever the
+  // tab and scroll position; during a review run the strip holds it.
+  const boundaryOpen =
+    boundary != null &&
+    boundary.source !== "manual" &&
+    boundary.confirmedAt == null &&
+    !reviewOpen;
   // The review strip explains the open points itself; the list below keeps
   // the notices it does not cover.
   const stripNotices = reviewOpen
@@ -429,6 +452,16 @@ function DetailBody({
             {addressLine(d)}
           </DialogDescription>
           <div className="flex shrink-0 items-center">
+            {boundaryOpen && (
+              <Button
+                size="xs"
+                disabled={confirming}
+                onClick={() => void confirmOutline()}
+              >
+                {confirming ? <Loader2 className="animate-spin" /> : <Check />}
+                {t("dashboard.detailDialog.boundaryConfirm")}
+              </Button>
+            )}
             <Button size="xs" variant="ghost" onClick={() => showOnMap()}>
               <MapPin />
               {t("dashboard.detailDialog.showOnMapShort")}
@@ -677,6 +710,7 @@ function DetailBody({
           </TabsContent>
 
           <TabsContent value="contract" className="space-y-4">
+            <ReviewDecisionSection d={d} />
             <NotesSection d={d} />
             {/* An AI draft ends up in the notes, so it is offered here;
                 the row only exists with an AI provider. */}
@@ -715,55 +749,4 @@ function DetailBody({
       />
     </>
   );
-}
-
-/**
- * The report's sources and limitations: the same lines the main process
- * would print (`evidenceLines` in location-report.service.ts), each kept as
- * source, method and fallback so the parts can be translated.
- */
-function reportSourceLines(
-  d: AnalyzedDealership,
-): Array<{ source?: string; text: string; fallback?: boolean }> {
-  const records = [
-    ...(d.risk?.evidence ?? []),
-    ...(d.boundary?.evidence ? [d.boundary.evidence] : []),
-    ...(d.detection?.evidence ? [d.detection.evidence] : []),
-  ];
-  const lines: Array<{ source?: string; text: string; fallback?: boolean }> =
-    [];
-  const seen = new Set<string>();
-  const add = (line: {
-    source?: string;
-    text: string;
-    fallback?: boolean;
-  }): void => {
-    const key = `${line.source ?? ""}|${line.text}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    lines.push(line);
-  };
-  for (const e of records)
-    add({ source: e.source, text: e.method, fallback: e.fallbackUsed });
-  for (const reason of d.boundary?.quality?.reasons ?? [])
-    add({ text: reason });
-  for (const limitation of [
-    ...records.flatMap((e) => e.limitations),
-    ...(d.risk?.limitations ?? []),
-  ])
-    add({ text: limitation });
-  return lines.slice(0, 16);
-}
-
-function localizedReportLine(
-  t: TFunction,
-  line: { source?: string; text: string; fallback?: boolean },
-): string {
-  const text = localizedRiskText(t, line.text);
-  const body = line.source
-    ? `${localizedRiskText(t, line.source)}: ${text}`
-    : text;
-  return line.fallback
-    ? `${body}${t("dashboard.detailDialog.evidenceFallbackSuffix")}`
-    : body;
 }

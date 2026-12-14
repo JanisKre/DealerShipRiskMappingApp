@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { BoundaryResult, RiskEvidence } from "@shared/types";
+import type {
+  BoundaryResult,
+  RiskEvidence,
+  RiskParameters,
+} from "@shared/types";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { hailCalibration } from "@shared/risk-math";
 import {
+  HAIL_EAL_CALIBRATED_PREFIX,
+  HAIL_EAL_OWN_VALUES,
   HAIL_EAL_PLACEHOLDERS,
+  HAIL_ZONE_TABLE_VERSION,
   HAIL_VEHICLES_FROM_ASSET_VALUE,
   HAIL_ZONE_ESTIMATED,
   HAIL_ZONE_REGIONAL,
@@ -125,5 +134,66 @@ describe("overallConfidence", () => {
 
   it("is zero without evidence", () => {
     expect(overallConfidence([])).toBe(0);
+  });
+});
+
+describe("calibration status of λ, p and S", () => {
+  const item = (source: string, confidence: number): RiskEvidence => ({
+    source,
+    retrievedAt: "2026-11-19T00:00:00Z",
+    method: "m",
+    confidence,
+    fallbackUsed: false,
+    limitations: [],
+  });
+  const calibration = (
+    over: Partial<RiskParameters>,
+  ): ReturnType<typeof hailCalibration> =>
+    hailCalibration({ ...DEFAULT_RISK_PARAMETERS, ...over });
+
+  it("keeps the cap for own values and lifts it once calibrated", () => {
+    const evidence = [item("Provider", 0.9)];
+    const own = calibration({ hailCalibrationStatus: "own" });
+    const calibrated = calibration({ hailCalibrationStatus: "calibrated" });
+    expect(overallConfidence(evidence, "Provider", own)).toBe(0.6);
+    expect(overallConfidence(evidence, "Provider", calibrated)).toBe(0.9);
+    // The weakest link of the hail chain still bounds it.
+    expect(
+      overallConfidence(
+        [item("Provider", 0.9), item("Open-Meteo", 0.3)],
+        "Provider",
+        calibrated,
+      ),
+    ).toBe(0.3);
+  });
+
+  it("states the status in the limitations instead of always 'placeholder'", () => {
+    const of = (over: Partial<RiskParameters>): string[] =>
+      riskLimitations(undefined, undefined, undefined, undefined, {
+        ...calibration(over),
+      });
+    expect(of({})).toContain(HAIL_EAL_PLACEHOLDERS);
+    // Edited λ without a status count as own values.
+    const own = of({ hailFrequencyZone4: 0.08 });
+    expect(own).not.toContain(HAIL_EAL_PLACEHOLDERS);
+    expect(own).toContain(HAIL_EAL_OWN_VALUES);
+    expect(
+      of({
+        hailCalibrationStatus: "own",
+        hailCalibrationSource: "UW workshop",
+        hailCalibrationDate: "2026-12-01",
+      }),
+    ).toContain(`${HAIL_EAL_OWN_VALUES} (UW workshop, 2026-12-01)`);
+    expect(
+      of({
+        hailCalibrationStatus: "calibrated",
+        hailCalibrationSource: "Loss data 2019–2025",
+      }),
+    ).toContain(`${HAIL_EAL_CALIBRATED_PREFIX}Loss data 2019–2025`);
+  });
+
+  it("names the postcode zones an own zoning model", () => {
+    expect(HAIL_ZONE_TABLE_VERSION).toContain("own postcode zoning model");
+    expect(HAIL_ZONE_TABLE_VERSION).toContain("not a GDV or tariff zone");
   });
 });

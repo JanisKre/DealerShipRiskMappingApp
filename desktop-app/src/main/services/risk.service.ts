@@ -18,7 +18,7 @@ import {
 } from "./risk/evidence";
 import { computeEalBreakdown, RISK_MODEL_VERSION } from "./risk/financial-loss";
 import { primaryHailScore, scorePerils } from "./risk/hazard-models";
-import { effectiveVehicleCount } from "@shared/risk-math";
+import { effectiveVehicleCount, hailCalibration } from "@shared/risk-math";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { RiskParameters } from "@shared/types";
 
@@ -93,7 +93,10 @@ export async function scoreRisk(
     hazardEvidence,
     ealBreakdown.hailDetail,
   );
-  const confidence = round(overallConfidence(evidence, hazardEvidence?.source));
+  const calibration = hailCalibration(parameters);
+  const confidence = round(
+    overallConfidence(evidence, hazardEvidence?.source, calibration),
+  );
 
   return {
     overallScore: round(overallScore),
@@ -112,6 +115,7 @@ export async function scoreRisk(
       detection,
       natCat,
       ealBreakdown.hailDetail,
+      calibration,
     ),
     computedAt: new Date().toISOString(),
   };

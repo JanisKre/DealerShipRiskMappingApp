@@ -1,6 +1,7 @@
 import { hasEalBasis } from "@shared/estimates";
 import { countedWaybackVersion } from "@shared/imagery-wayback";
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
+import { siteRiskParameters } from "@shared/risk-math";
 import type { DetectionResult } from "@shared/types";
 import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
 import { type AppState, type StoreSet } from "./types";
@@ -84,7 +85,7 @@ export function boundaryActions(
           d.assetValue,
           d.detection,
           boundary,
-          get().parameters,
+          siteRiskParameters(d, get().parameters),
           d.natCat,
           d.hailZone,
         );
@@ -134,7 +135,7 @@ export function boundaryActions(
             d.assetValue,
             detection,
             boundary,
-            get().parameters,
+            siteRiskParameters(d, get().parameters),
             d.natCat,
             d.hailZone,
           );
@@ -202,7 +203,7 @@ export function boundaryActions(
           d.assetValue,
           detection,
           d.boundary,
-          get().parameters,
+          siteRiskParameters(d, get().parameters),
           d.natCat,
           d.hailZone,
         );
@@ -278,7 +279,7 @@ export function boundaryActions(
           d.assetValue,
           d.detection,
           boundary,
-          get().parameters,
+          siteRiskParameters(d, get().parameters),
           d.natCat,
           d.hailZone,
         );
@@ -372,7 +373,7 @@ export function boundaryActions(
         current.assetValue,
         current.detection,
         previous,
-        get().parameters,
+        siteRiskParameters(current, get().parameters),
         current.natCat,
         current.hailZone,
       );
@@ -411,7 +412,7 @@ export function boundaryActions(
         current.assetValue,
         current.detection,
         baseBoundary,
-        get().parameters,
+        siteRiskParameters(current, get().parameters),
         current.natCat,
         current.hailZone,
       );

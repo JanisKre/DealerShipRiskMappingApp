@@ -34,7 +34,12 @@ import {
   exportReport,
   importPortfolioFile,
   toCsv,
+  buildComparisonWorkbook,
+  buildReportPdf,
+  buildReportWorkbook,
 } from "./export.service";
+import { diffPortfolios } from "@shared/portfolio-diff";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import ExcelJS from "exceljs";
 
 function site(id: string, vehicles: number, zone: number): AnalyzedDealership {
@@ -316,12 +321,148 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
     expect(header).toContain(
       "clusterId,hailProtection,siteHailNet,siteCanopy,siteParkingStructure,siteOpenAirShare,siteBoundaryFits,siteConstruction,siteDealershipVisible,siteAnswerSources",
     );
-    expect(first.endsWith(",seen,yes,,,few,,,,underwriter model")).toBe(true);
-    expect(second.endsWith(",,,,,,,,,")).toBe(true);
+    // The review status follows the site answers ("open" until decided).
+    expect(first.endsWith(",seen,yes,,,few,,,,underwriter model,open")).toBe(
+      true,
+    );
+    expect(second.endsWith(",,,,,,,,,,open")).toBe(true);
     const german = toCsv(answered, "de").slice(1).split("\n");
     expect(german[0]).toContain("Hagelschutz;Hagelnetz;");
     expect(german[1]).toContain(
       ";erkennbar;ja;;;wenige;;;;Underwriter, Bildmodell",
+    );
+  });
+});
+
+describe("underwriting file: notes, decision, history, scope", () => {
+  const decided: Session = {
+    ...session,
+    dealerships: [
+      {
+        ...site("A", 886, 2),
+        productLimitEur: 2_000_000,
+        notes: "Hagelnetz zugesagt",
+        review: {
+          status: "conditions",
+          reason: "Netz bis Mai",
+          editor: "JK",
+          at: "2026-12-01T10:00:00Z",
+        },
+        history: [
+          {
+            at: "2026-12-01T10:00:00Z",
+            kind: "contractChanged",
+            field: "productLimitEur",
+            value: "renewal",
+            before: 1_500_000,
+            after: 2_000_000,
+            editor: "JK",
+          },
+          {
+            at: "2026-12-01T10:05:00Z",
+            kind: "reviewStatusChanged",
+            value: "conditions",
+            editor: "JK",
+            reason: "Netz bis Mai",
+          },
+        ],
+      },
+      // Close to A: one accumulation of two sites.
+      { ...site("B", 42, 5), lat: 51.021, lon: 13.781 },
+    ],
+  };
+
+  it("keeps notes, reasons and history out unless asked", () => {
+    const wb = buildReportWorkbook(decided, "de");
+    const header = wb.worksheets[0].getRow(1).values as unknown[];
+    expect(header).toContain("Prüfstatus");
+    expect(header).not.toContain("Notizen");
+    expect(wb.worksheets.map((ws) => ws.name)).not.toContain("Verlauf");
+    const csv = toCsv(decided, "de");
+    expect(csv).toContain("mit Auflagen");
+    expect(csv).not.toContain("Hagelnetz zugesagt");
+  });
+
+  it("adds notes, reasons, editor and the history sheet when asked", () => {
+    const wb = buildReportWorkbook(decided, "de", undefined, {
+      includeNotes: true,
+    });
+    const sheet = wb.worksheets[0];
+    const header = sheet.getRow(1).values as unknown[];
+    expect(header).toEqual(
+      expect.arrayContaining(["Prüfstatus", "Begründung", "Kürzel", "Notizen"]),
+    );
+    expect(sheet.getRow(2).values).toEqual(
+      expect.arrayContaining(["mit Auflagen", "Netz bis Mai", "JK"]),
+    );
+    const history = wb.getWorksheet("Verlauf");
+    expect(history?.rowCount).toBe(3);
+    expect(history?.getRow(2).values).toEqual(
+      expect.arrayContaining([
+        "Autohaus A",
+        "Vertragsdaten geändert (Bestandsaktualisierung)",
+        "Limit",
+        "JK",
+      ]),
+    );
+    expect(history?.getRow(3).values).toEqual(
+      expect.arrayContaining(["Prüfstatus geändert: mit Auflagen"]),
+    );
+    expect(toCsv(decided, "en", undefined, { includeNotes: true })).toContain(
+      "Hagelnetz zugesagt",
+    );
+  });
+
+  it("prints the qualification and page number on every PDF page", () => {
+    const pdf = Buffer.from(
+      buildReportPdf(decided, "de", {
+        includeNotes: true,
+        portfolioSites: 10,
+      }),
+    ).toString("latin1");
+    const pages = (pdf.match(/\/Type \/Page\b/g) ?? []).length;
+    expect(pages).toBeGreaterThanOrEqual(3);
+    for (let page = 1; page <= pages; page++)
+      expect(pdf).toContain(`Seite ${page}/${pages}`);
+    expect(pdf).toContain("Gefilterte Auswahl: 2 von 10 Standorten");
+    expect(pdf).toContain("Kumulationen und Kapazit");
+    expect(pdf).toContain("Notizen und Pr");
+    expect(pdf).toContain("Industriestra");
+  });
+
+  it("writes the comparison with every figure and the totals", () => {
+    const baseline = [
+      { ...decided.dealerships[0], productLimitEur: 1_500_000 },
+    ];
+    const diff = diffPortfolios(decided.dealerships, baseline, {
+      currentParameters: DEFAULT_RISK_PARAMETERS,
+    });
+    const wb = buildComparisonWorkbook(
+      diff,
+      { current: "2027", baseline: "2026" },
+      "de",
+      "Screening-Schätzung",
+    );
+    const sheet = wb.getWorksheet("Vergleich");
+    const header = sheet?.getRow(1).values as unknown[];
+    expect(header).toEqual(
+      expect.arrayContaining([
+        "Limit (EUR) vorher",
+        "Limit (EUR) nachher",
+        "Limit (EUR) Δ",
+        "Kumul-Exposure (EUR) nachher",
+        "Selbstbehalt (EUR) Δ",
+      ]),
+    );
+    expect(sheet?.getRow(2).values).toEqual(
+      expect.arrayContaining(["Autohaus A", "geändert", 1_500_000, 2_000_000]),
+    );
+    const totals = wb.getWorksheet("Summen");
+    expect(totals?.getRow(1).values).toEqual(
+      expect.arrayContaining(["Vergleichsstand: 2026", "Aktuell: 2027"]),
+    );
+    expect(totals?.getRow(2).values).toEqual(
+      expect.arrayContaining(["Standorte", 1, 2, 1]),
     );
   });
 });

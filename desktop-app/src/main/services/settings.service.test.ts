@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("electron", () => ({ safeStorage: mocks.safeStorage }));
 vi.mock("../db/database", () => ({ getDb: () => mocks.db }));
 
+import { setPolicyForTests } from "./policy.service";
 import { getSettings } from "./settings.service";
 import {
   KEYCHAIN_WEAK,
@@ -545,5 +546,24 @@ describe("settings persistence", () => {
     });
 
     expect(getNatCatApiKey("swissre-catnet")).toBe("env-catnet");
+  });
+});
+
+describe("environment keys under the machine-wide policy", () => {
+  afterEach(() => {
+    setPolicyForTests(null);
+    vi.unstubAllEnvs();
+  });
+
+  it("ignores every environment key when the policy forbids them", () => {
+    useStore({});
+    vi.stubEnv("GEMINI_API_KEY", "g-env");
+    vi.stubEnv("OPENAI_API_KEY", "o-env");
+    vi.stubEnv("SWISSRE_CATNET_API_KEY", "c-env");
+    expect(getDecisionApiKey("google")).toBe("g-env");
+    setPolicyForTests({ environmentKeys: false });
+    expect(getDecisionApiKey("google")).toBeNull();
+    expect(getLlmApiKey("openai", "https://api.openai.com/v1")).toBeNull();
+    expect(getNatCatApiKey("swissre-catnet")).toBeNull();
   });
 });

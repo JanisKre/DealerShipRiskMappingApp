@@ -5,6 +5,7 @@ import { notify } from "@renderer/lib/notify";
 import { RefreshCw } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { sourceLabel } from "@shared/natcat-catalog";
+import { CUSTOM_MODEL_LIMITATION } from "@shared/model-manifest";
 import { Button } from "@renderer/components/ui/button";
 import { useAppStore } from "@renderer/store/appStore";
 import { isoDate, num, pct } from "@renderer/lib/format";
@@ -12,8 +13,12 @@ import {
   dealershipHailZone,
   estimateHailZoneFromScore,
 } from "@shared/risk-math";
+import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
 import { Disclosure } from "./shared";
 import { boundaryRoleLabel } from "./boundaryText";
+
+/** Evidence source of the postcode zone (main/services/risk/evidence.ts). */
+const POSTCODE_ZONE_SOURCE = "Postcode hail zones";
 
 /** The analysis's limitation text (main/services/risk/evidence.ts). */
 const BOUNDARY_DISAGREEMENT = "Boundary sources do not sufficiently agree";
@@ -61,6 +66,13 @@ export function ModelConfidenceSummary({
                   · {localizedRiskText(t, item.method)}
                   {item.fallbackUsed
                     ? t("dashboard.detailDialog.evidenceFallbackSuffix")
+                    : ""}
+                  {/* The table is an own zoning model, not an official or
+                      tariff table: said wherever the zone source appears. */}
+                  {item.source === POSTCODE_ZONE_SOURCE
+                    ? ` · ${t("dashboard.detailDialog.riskText.hailZoneModel", {
+                        date: HAIL_ZONE_MODEL.stateDate,
+                      })}`
                     : ""}
                 </span>
               </li>
@@ -128,6 +140,10 @@ export function localizedRiskText(t: TFunction, text: string): string {
       "dashboard.detailDialog.riskText.hailZoneRegional",
     "Open-Meteo free API: non-commercial use only; data CC BY 4.0":
       "dashboard.detailDialog.riskText.openMeteoLicence",
+    "no postcode hail zone, no weather service: neutral placeholder":
+      "dashboard.detailDialog.riskText.noWeatherMethod",
+    "Hail score is a neutral placeholder, not an estimate: the site has no postcode hail zone and the weather service is switched off":
+      "dashboard.detailDialog.riskText.noWeatherLimitation",
     "synthetic radius fallback":
       "dashboard.detailDialog.riskText.syntheticBoundaryMethod",
     "geospatial boundary lookup":
@@ -137,6 +153,7 @@ export function localizedRiskText(t: TFunction, text: string): string {
     "area-based estimate": "dashboard.detailDialog.riskText.areaEstimateMethod",
     "aerial object detection":
       "dashboard.detailDialog.riskText.aerialDetectionMethod",
+    [CUSTOM_MODEL_LIMITATION]: "dashboard.detailDialog.riskText.customModel",
     "Vehicle count is estimated; install the detector model":
       "dashboard.detailDialog.riskText.vehicleEstimate",
     "Synthetic lot boundary used":
@@ -151,6 +168,8 @@ export function localizedRiskText(t: TFunction, text: string): string {
       "dashboard.detailDialog.riskText.hailZoneEstimated",
     "Hail EAL frequency and severity parameters are uncalibrated placeholders":
       "dashboard.detailDialog.riskText.hailEalPlaceholders",
+    "Hail EAL frequency and severity parameters are own values, not calibrated against loss data":
+      "dashboard.detailDialog.riskText.hailEalOwnValues",
     "Hail EAL vehicle count derived from the declared asset value":
       "dashboard.detailDialog.riskText.hailVehiclesFromAssetValue",
     "Postcode hail zones": "dashboard.detailDialog.riskText.postcodeHailZones",
@@ -188,6 +207,20 @@ export function localizedRiskText(t: TFunction, text: string): string {
     return t(
       `dashboard.hailEalDetail.stockSnapshot.${stock[1] === "overstate" ? "high" : "low"}`,
     );
+  // Calibration status of λ, p and S with its documented source and date.
+  const own = text.match(
+    /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data \((.+)\)$/,
+  );
+  if (own)
+    return `${t("dashboard.detailDialog.riskText.hailEalOwnValues")} (${own[1]})`;
+  const calibrated = text.match(/^Hail EAL parameters calibrated: (.+)$/);
+  if (calibrated)
+    return t("dashboard.detailDialog.riskText.hailEalCalibrated", {
+      source:
+        calibrated[1] === "source not stated"
+          ? t("parameters.hailEal.calibration.sourceMissing")
+          : calibrated[1],
+    });
   const screening = text.match(/^Risk model (.+) is a screening model$/);
   if (screening)
     return t("dashboard.detailDialog.riskText.screeningModel", {

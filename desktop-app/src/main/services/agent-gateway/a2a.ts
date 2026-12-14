@@ -17,6 +17,11 @@ import {
   rpcResult,
   type JsonRpcResponse,
 } from "./json-rpc";
+import {
+  resultChars,
+  summarizeToolArgs,
+  type ToolCallRecorder,
+} from "./tool-log";
 
 /**
  * Agent2Agent protocol 1.0, JSON-RPC binding. The app answers as a
@@ -210,7 +215,11 @@ export const A2A_TASK_HISTORY = 50;
 export class A2aAgent {
   private readonly tasks = new Map<string, A2aTask>();
 
-  constructor(private readonly data: GatewayData) {}
+  constructor(
+    private readonly data: GatewayData,
+    /** Files every skill run (AI record book); absent, nothing is filed. */
+    private readonly onToolCall: ToolCallRecorder | null = null,
+  ) {}
 
   handle(raw: unknown, versionHeader: string | undefined): JsonRpcResponse {
     const request = asJsonRpcRequest(raw);
@@ -277,6 +286,7 @@ export class A2aAgent {
       message.parts,
       latest?.dealerships.map((d) => ({ id: d.id, name: d.name })) ?? [],
     );
+    const startedAt = Date.now();
     const result = runSkill(skill, this.data);
     const task: A2aTask = {
       id: randomUUID(),
@@ -299,6 +309,19 @@ export class A2aAgent {
         : {}),
     };
     this.tasks.set(task.id, task);
+    try {
+      const { skill: name, ...args } = skill;
+      this.onToolCall?.({
+        route: "gateway:a2a",
+        tool: name,
+        argsSummary: summarizeToolArgs(args),
+        resultChars: resultChars(task),
+        startedAt,
+        ...(result.ok ? {} : { error: result.text.slice(0, 500) }),
+      });
+    } catch {
+      // Recording never fails a call.
+    }
     while (this.tasks.size > A2A_TASK_HISTORY) {
       const oldest = this.tasks.keys().next().value;
       if (oldest === undefined) break;

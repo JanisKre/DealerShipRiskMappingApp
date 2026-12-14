@@ -18,6 +18,7 @@ import {
   urlOrigin,
 } from "@shared/llm-config";
 import { getDb } from "../db/database";
+import { environmentKeysAllowed } from "./policy.service";
 
 /**
  * Settings persistence. Regular settings as JSON in the settings table.
@@ -161,6 +162,11 @@ export function setSettings(partial: Partial<Settings>): Settings {
   }
   const previous = getSettings();
   const merged = { ...previous, ...partial };
+  if (merged.weather) {
+    // The key's presence is computed, never stored.
+    const { hasApiKey: _computed, ...weather } = merged.weather;
+    merged.weather = weather;
+  }
   const validated = SettingsSchema.parse(merged);
   getDb()
     .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
@@ -208,14 +214,15 @@ function withKeyPresence(settings: Settings): Settings {
   }
   if (settings.decisions) {
     settings.decisions.hasGoogleKey =
-      hasSecret(decisionKeyName("google")) ||
-      Boolean(
-        process.env.GEMINI_API_KEY?.trim() ||
-        process.env.GOOGLE_API_KEY?.trim(),
-      );
+      hasSecret(decisionKeyName("google")) || googleEnvKey() != null;
     settings.decisions.hasSystemoneKey = hasSecret(
       decisionKeyName("systemone"),
     );
+  }
+  // Only where there is something to say: unset means no key.
+  const weatherKey = hasSecret(WEATHER_KEY);
+  if (settings.weather || weatherKey) {
+    settings.weather = { ...settings.weather, hasApiKey: weatherKey };
   }
   if (settings.natCat) {
     settings.natCat.catnetHasApiKey = hasNatCatApiKey("swissre-catnet");
@@ -328,6 +335,20 @@ export function getMcpServerToken(id: string): string | null {
   return getSecret(mcpServerTokenKey(id));
 }
 
+// --- Open-Meteo customer API -----------------------------------------------
+
+const WEATHER_KEY = "weather.apikey.open-meteo";
+
+/** Stores the Open-Meteo customer API key; empty removes it. */
+export function setWeatherApiKey(apiKey: string): void {
+  if (apiKey.trim()) setSecret(WEATHER_KEY, apiKey.trim());
+  else deleteSecret(WEATHER_KEY);
+}
+
+export function getWeatherApiKey(): string | null {
+  return getSecret(WEATHER_KEY);
+}
+
 // --- Decision endpoints ---------------------------------------------------
 
 export type DecisionKeyKind = "google" | "systemone";
@@ -350,16 +371,24 @@ export function setDecisionApiKey(kind: DecisionKeyKind, key: string): void {
 export function getDecisionApiKey(kind: DecisionKeyKind): string | null {
   const stored = getSecret(decisionKeyName(kind));
   if (stored) return stored;
-  if (kind === "google") {
-    return (
-      process.env.GEMINI_API_KEY?.trim() ||
-      process.env.GOOGLE_API_KEY?.trim() ||
-      null
-    );
-  }
+  if (kind === "google") return googleEnvKey();
   const base = getSettings().decisions?.systemoneBaseUrl;
   if (base && base !== SYSTEMONE_DEFAULT_BASE_URL) return null;
-  return process.env.TYPESAFE_AI_API_KEY?.trim() || null;
+  return envValue("TYPESAFE_AI_API_KEY");
+}
+
+function googleEnvKey(): string | null {
+  return envValue("GEMINI_API_KEY") ?? envValue("GOOGLE_API_KEY");
+}
+
+/**
+ * An API key from the environment, unless the machine-wide policy forbids
+ * environment keys (`environmentKeys: false`). Every environment fallback
+ * of this module goes through here.
+ */
+function envValue(name: string): string | null {
+  if (!environmentKeysAllowed()) return null;
+  return process.env[name]?.trim() || null;
 }
 
 // --- API-Keys via safeStorage --------------------------------------------
@@ -470,7 +499,7 @@ function natCatKeyName(provider: NatCatApiProvider): string {
 /** Environment fallback for managed deployments (CatNet only, as before). */
 function natCatEnvKey(provider: NatCatApiProvider): string | null {
   if (provider !== "swissre-catnet") return null;
-  return process.env.SWISSRE_CATNET_API_KEY?.trim() || null;
+  return envValue("SWISSRE_CATNET_API_KEY");
 }
 
 export function setNatCatApiKey(
@@ -516,7 +545,7 @@ function envApiKey(provider: LlmProvider, origin: string): string | null {
   // Local runtimes never get a key: a cloud token must not be sent to
   // whatever listens on a local port.
   if (provider === "local") return null;
-  const generic = process.env.LLM_API_KEY?.trim();
+  const generic = envValue("LLM_API_KEY");
   if (generic && genericKeyMayGo(provider, origin)) return generic;
   // A custom URL is whatever the user typed: a vendor's key from the
   // environment must never be sent there unasked.
@@ -536,7 +565,7 @@ function envApiKey(provider: LlmProvider, origin: string): string | null {
   );
   if (!allowed.has(origin)) return null;
   for (const name of vendor.keys) {
-    const value = process.env[name]?.trim();
+    const value = envValue(name);
     if (value) return value;
   }
   return null;

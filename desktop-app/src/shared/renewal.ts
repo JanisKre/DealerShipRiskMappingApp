@@ -1,0 +1,272 @@
+import {
+  CONTRACT_FIELDS,
+  type AnalyzedDealership,
+  type ContractField,
+  type DealershipChange,
+  type DealershipInput,
+} from "./types";
+import { addressKey, businessNameKey } from "./name-normalize";
+
+/**
+ * Renewal import ("Bestand aktualisieren"): rows of a new file are matched
+ * to the sites already in the portfolio, and the matched sites get the
+ * file's contract data (declared value, limit, deductible, business type,
+ * group, sales partner, sub-portfolio). Boundaries, vehicle counts, manual
+ * corrections, notes and review decisions stay. Pure and deterministic, so
+ * the preview and the import read the same result.
+ *
+ * Matching is explicit and shown per row, in this order:
+ * 1. the same id (a portfolio file or a file that carries the app's ids),
+ * 2. the same normalised address (`addressKey`; ties broken by name),
+ * 3. the same normalised business name (`businessNameKey`).
+ * A step with several candidates matches nothing ("ambiguous"): a chain's
+ * branches must not be merged by guess. Each site is matched at most once.
+ */
+
+export type RenewalMatchBy = "id" | "address" | "name";
+
+export type RenewalMatch =
+  | { kind: "matched"; existingId: string; by: RenewalMatchBy }
+  | { kind: "ambiguous"; by: Exclude<RenewalMatchBy, "id">; count: number }
+  | { kind: "none" };
+
+export type ContractValue = number | boolean | string;
+
+export interface ContractFieldChange {
+  field: ContractField;
+  before?: ContractValue;
+  after?: ContractValue;
+}
+
+/** The address without a leading "Name, " (some imports store it so). */
+function bareAddress(d: { name: string; address?: string }): string {
+  const prefix = `${d.name}, `;
+  return d.address?.startsWith(prefix)
+    ? d.address.slice(prefix.length)
+    : (d.address ?? "");
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    if (!k) continue;
+    map.set(k, [...(map.get(k) ?? []), item]);
+  }
+  return map;
+}
+
+/** Matches every file row to at most one existing site (see above). */
+export function matchRenewalRows(
+  rows: DealershipInput[],
+  existing: DealershipInput[],
+): RenewalMatch[] {
+  const claimed = new Set<string>();
+  const result: RenewalMatch[] = rows.map(() => ({ kind: "none" }));
+  const byId = new Map(existing.map((d) => [d.id, d]));
+  const byAddress = groupBy(existing, (d) => addressKey(bareAddress(d)));
+  const byName = groupBy(existing, (d) => businessNameKey(d.name));
+
+  // Pass 1: ids. Runs for every row first, so an id match is never taken
+  // by an earlier row's address or name match.
+  rows.forEach((row, index) => {
+    const hit = byId.get(row.id);
+    if (hit && !claimed.has(hit.id)) {
+      claimed.add(hit.id);
+      result[index] = { kind: "matched", existingId: hit.id, by: "id" };
+    }
+  });
+
+  // Pass 2: address, a tie broken by the name.
+  rows.forEach((row, index) => {
+    if (result[index].kind === "matched") return;
+    const key = addressKey(bareAddress(row));
+    if (!key) return;
+    let candidates = (byAddress.get(key) ?? []).filter(
+      (d) => !claimed.has(d.id),
+    );
+    if (candidates.length > 1) {
+      const name = businessNameKey(row.name);
+      const sameName = candidates.filter(
+        (d) => businessNameKey(d.name) === name,
+      );
+      if (sameName.length > 0) candidates = sameName;
+    }
+    if (candidates.length === 1) {
+      claimed.add(candidates[0].id);
+      result[index] = {
+        kind: "matched",
+        existingId: candidates[0].id,
+        by: "address",
+      };
+    } else if (candidates.length > 1) {
+      result[index] = {
+        kind: "ambiguous",
+        by: "address",
+        count: candidates.length,
+      };
+    }
+  });
+
+  // Pass 3: name, only where the address step found nothing at all.
+  rows.forEach((row, index) => {
+    if (result[index].kind !== "none") return;
+    const candidates = (byName.get(businessNameKey(row.name)) ?? []).filter(
+      (d) => !claimed.has(d.id),
+    );
+    if (candidates.length === 1) {
+      claimed.add(candidates[0].id);
+      result[index] = {
+        kind: "matched",
+        existingId: candidates[0].id,
+        by: "name",
+      };
+    } else if (candidates.length > 1) {
+      result[index] = {
+        kind: "ambiguous",
+        by: "name",
+        count: candidates.length,
+      };
+    }
+  });
+  return result;
+}
+
+/**
+ * What a renewal changes at one site: every contract field the file row
+ * carries a value for and that differs from the stored one. A field the
+ * file leaves empty keeps the stored value (an empty cell is no removal).
+ */
+export function contractChanges(
+  current: DealershipInput,
+  row: DealershipInput,
+): ContractFieldChange[] {
+  const changes: ContractFieldChange[] = [];
+  for (const field of CONTRACT_FIELDS) {
+    const after = row[field];
+    if (after === undefined || after === null) continue;
+    if (typeof after === "string" && after.trim() === "") continue;
+    const before = current[field];
+    if (before === after) continue;
+    changes.push({
+      field,
+      ...(before !== undefined ? { before } : {}),
+      after,
+    });
+  }
+  return changes;
+}
+
+/** The change-history entries of a renewal (one per changed field). */
+export function renewalHistory(
+  changes: ContractFieldChange[],
+): Array<Omit<DealershipChange, "at">> {
+  return changes.map((change) => ({
+    kind: "contractChanged",
+    field: change.field,
+    value: "renewal",
+    ...(change.before !== undefined ? { before: change.before } : {}),
+    ...(change.after !== undefined ? { after: change.after } : {}),
+  }));
+}
+
+/**
+ * Applies the contract changes to a stored site. Everything else (id,
+ * name, address, coordinates, boundary, detection, risk, notes, review,
+ * history) is left as it is; the caller appends the history entries and
+ * rescores when the declared value changed.
+ */
+export function applyContractChanges<T extends DealershipInput>(
+  current: T,
+  changes: ContractFieldChange[],
+): T {
+  if (changes.length === 0) return current;
+  const next = { ...current } as Record<string, unknown>;
+  for (const change of changes) next[change.field] = change.after;
+  return next as T;
+}
+
+/** Whether a change needs the hail EAL recomputed (exposure basis). */
+export function changesExposure(changes: ContractFieldChange[]): boolean {
+  return changes.some((change) => change.field === "assetValue");
+}
+
+export interface RenewalPlan {
+  /** Existing sites with their changes (possibly none). */
+  updates: Array<{
+    existing: AnalyzedDealership;
+    row: DealershipInput;
+    by: RenewalMatchBy;
+    changes: ContractFieldChange[];
+  }>;
+  /** Rows without a match: added as new sites. */
+  fresh: DealershipInput[];
+  /** Rows matching several sites: left out, listed in the preview. */
+  ambiguous: DealershipInput[];
+}
+
+/**
+ * Splits the ticked rows of a renewal into updates, new sites and ties.
+ * `confirmed` (row id → site id) carries the matches the preview showed, so
+ * the import updates exactly those sites even when unticked rows changed
+ * what a fresh match would find; rows not in it count as new.
+ */
+export function planRenewal(
+  rows: DealershipInput[],
+  existing: AnalyzedDealership[],
+  confirmed?: Record<string, { existingId: string; by: RenewalMatchBy }>,
+): RenewalPlan {
+  const byId = new Map(existing.map((d) => [d.id, d]));
+  const matches: RenewalMatch[] = confirmed
+    ? rows.map((row) => {
+        const match = confirmed[row.id];
+        return match && byId.has(match.existingId)
+          ? { kind: "matched", ...match }
+          : { kind: "none" };
+      })
+    : matchRenewalRows(rows, existing);
+  const plan: RenewalPlan = { updates: [], fresh: [], ambiguous: [] };
+  rows.forEach((row, index) => {
+    const match = matches[index];
+    if (match.kind === "matched") {
+      const site = byId.get(match.existingId);
+      if (!site) return;
+      plan.updates.push({
+        existing: site,
+        row,
+        by: match.by,
+        changes: contractChanges(site, row),
+      });
+    } else if (match.kind === "ambiguous") {
+      plan.ambiguous.push(row);
+    } else {
+      plan.fresh.push(row);
+    }
+  });
+  return plan;
+}
+
+/**
+ * History entries of a manual edit of contract fields: every field in the
+ * patch whose value differs, a cleared field included. The business type
+ * keeps its own entry kind (`businessTypeChanged`).
+ */
+export function editHistory(
+  current: DealershipInput,
+  patch: Partial<DealershipInput>,
+): Array<Omit<DealershipChange, "at">> {
+  const entries: Array<Omit<DealershipChange, "at">> = [];
+  for (const field of CONTRACT_FIELDS) {
+    if (field === "insured" || !(field in patch)) continue;
+    const before = current[field];
+    const after = patch[field];
+    if (before === after) continue;
+    entries.push({
+      kind: "contractChanged",
+      field,
+      ...(before !== undefined ? { before } : {}),
+      ...(after !== undefined ? { after } : {}),
+    });
+  }
+  return entries;
+}

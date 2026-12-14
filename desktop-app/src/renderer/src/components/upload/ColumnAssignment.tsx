@@ -9,6 +9,11 @@ import {
   type ImportColumn,
   type ImportField,
 } from "@shared/import-fields";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { Button } from "@renderer/components/ui/button";
 import {
   Select,
@@ -46,7 +51,7 @@ export function ColumnAssignment({
   defaultOpen?: boolean;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const llmReady = useLlmReady();
+  const llmReady = useLlmReady("json");
   const [draft, setDraft] = useState<ColumnOverrides>(overrides);
   const [applying, setApplying] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -139,7 +144,7 @@ export function ColumnAssignment({
             key={c.name}
             className="flex flex-wrap items-center gap-2 text-xs"
           >
-            <span className="min-w-0 flex-1 truncate" title={c.name}>
+            <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">{c.name}</span>{" "}
               <span className="text-muted-foreground">
                 ({t(`portfolioImport.hint.${c.hint}`)})
@@ -181,16 +186,26 @@ export function ColumnAssignment({
           {t("portfolioImport.assign.apply")}
         </Button>
         {llmReady && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={suggesting}
-            onClick={() => void suggest()}
-            title={t("portfolioImport.assign.suggestHint")}
-          >
-            {suggesting ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {t("portfolioImport.assign.suggest")}
-          </Button>
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={suggesting}
+                onClick={() => void suggest()}
+              >
+                {suggesting ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Sparkles />
+                )}
+                {t("portfolioImport.assign.suggest")}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-xs">
+              {t("portfolioImport.assign.suggestHint")}
+            </TooltipContent>
+          </Tooltip>
         )}
         <span className="text-xs text-muted-foreground">
           {t("portfolioImport.assign.applyHint")}

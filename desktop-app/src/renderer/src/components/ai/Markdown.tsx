@@ -1,5 +1,10 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { LOCATION_LINK_SCHEME } from "@renderer/lib/chatAssist";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { Button } from "@renderer/components/ui/button";
 import {
   Table,
@@ -30,7 +35,8 @@ function MarkdownLink({
       <Button
         type="button"
         variant="link"
-        className="h-auto whitespace-normal p-0 align-baseline underline decoration-primary/40 hover:decoration-primary"
+        size="inline"
+        className="whitespace-normal align-baseline underline decoration-primary/40 hover:decoration-primary"
         onClick={() => openLocation(id)}
       >
         {children}
@@ -38,9 +44,12 @@ function MarkdownLink({
     );
   }
   return (
-    <span className="underline decoration-dotted" title={href}>
-      {children}
-    </span>
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <span className="underline decoration-dotted">{children}</span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs break-all">{href}</TooltipContent>
+    </Tooltip>
   );
 }
 

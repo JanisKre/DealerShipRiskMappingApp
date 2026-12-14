@@ -1,11 +1,30 @@
 /**
- * Postal code → hail zone, comprehensive/casco (1-6) — source: the project's
- * own zoning model (not an official or insurer table).
- * Zone 1 = very low ... Zone 6 = very high.
- * 8183 entries, as of 2024.
+ * Postal code → hail zone 1-6 (zone 1 = very low … zone 6 = very high
+ * hail hazard). Source: the project's own zoning model, as of 2024,
+ * 8,183 German postcodes. It is not a GDV zone, not an insurer's tariff
+ * zone and not an official table; how the zones were derived is not
+ * documented in this repository (docs/risk-model.md, "Hail zones").
+ * Every place that names the zone source prints `HAIL_ZONE_MODEL`.
  */
 
 export type HailZone = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Provenance of `HAIL_ZONES`, for the UI, the reports and the exports. */
+export const HAIL_ZONE_MODEL = {
+  /** Stable id of the table. */
+  id: "own-postcode-zoning",
+  name: "Own postcode hail zoning model",
+  /** Version of the table; bump it when the zones change. */
+  version: "2024",
+  /** State of the data. */
+  stateDate: "2024",
+  postcodes: 8183,
+  /** What the table is and is not. */
+  nature: "own zoning model, not a GDV or tariff zone",
+  /** One line for the evidence's data version. */
+  dataVersion:
+    "own postcode zoning model, as of 2024 (8,183 postcodes); not a GDV or tariff zone",
+} as const;
 
 export const HAIL_ZONES: Readonly<Record<string, HailZone>> = {
   "01067": 2,

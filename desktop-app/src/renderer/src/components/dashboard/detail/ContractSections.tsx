@@ -16,12 +16,25 @@ import {
 } from "@renderer/components/ui/toggle-group";
 import { Textarea } from "@renderer/components/ui/textarea";
 import { useAppStore } from "@renderer/store/appStore";
-import { formatDateTime, uiLocale } from "@renderer/lib/format";
+import { eur, formatDateTime, num, pct, uiLocale } from "@renderer/lib/format";
+import {
+  DECLARED_VALUE_TOLERANCE,
+  declaredVsCounted,
+  effectiveVehicleCount,
+  exposureSource,
+} from "@shared/risk-math";
+
+/** Amount fields of the contract tab. */
+type AmountKey =
+  "assetValue" | "vehicleValueEur" | "productLimitEur" | "deductibleEur";
 
 /**
  * Editable portfolio metadata: business type (existing vs. new business),
- * sales partner, sub-portfolio, group, maximum indemnity, and deductible. Writes directly
- * to the store (`updateDealershipMeta`); text fields commit on blur.
+ * sales partner, sub-portfolio, group, sum insured (declared value), the
+ * site's own vehicle value, maximum indemnity, and deductible. Text and
+ * terms write directly to the store (`updateDealershipMeta`); the two
+ * values that change the exposure rescore the site
+ * (`updateDealershipValues`). Fields commit on blur.
  */
 export function PortfolioMetaSection({
   d,
@@ -30,10 +43,14 @@ export function PortfolioMetaSection({
 }): React.JSX.Element {
   const { t } = useTranslation();
   const updateMeta = useAppStore((s) => s.updateDealershipMeta);
+  const updateValues = useAppStore((s) => s.updateDealershipValues);
+  const portfolioVehicleValue = useAppStore(
+    (s) => s.parameters.vehicleValueCarEur,
+  );
 
   // Amount fields whose last input could not be read; the stored value stays.
   const [invalidAmounts, setInvalidAmounts] = useState<
-    Partial<Record<"productLimitEur" | "deductibleEur", boolean>>
+    Partial<Record<AmountKey, boolean>>
   >({});
   useEffect(() => setInvalidAmounts({}), [d.id]);
 
@@ -61,7 +78,8 @@ export function PortfolioMetaSection({
   // locale rules as the parameters page (UW-30).
   const amountField = (
     label: string,
-    key: "productLimitEur" | "deductibleEur",
+    key: AmountKey,
+    placeholder?: string,
   ): React.JSX.Element => (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
       <Label htmlFor={`${key}-${d.id}`} className="text-xs font-normal">
@@ -78,6 +96,7 @@ export function PortfolioMetaSection({
         aria-describedby={
           invalidAmounts[key] ? `${key}-${d.id}-error` : undefined
         }
+        placeholder={placeholder}
         defaultValue={
           d[key] != null ? formatParameterValue(d[key], uiLocale()) : ""
         }
@@ -85,12 +104,21 @@ export function PortfolioMetaSection({
           const raw = e.target.value.replace(/€/g, "").trim();
           // An emptied field removes the amount; anything unreadable keeps
           // the stored one and is marked instead of deleting it silently.
-          const n = raw ? parseLocaleNumber(raw, uiLocale()) : undefined;
+          const typed = raw ? parseLocaleNumber(raw, uiLocale()) : undefined;
+          const max = key === "vehicleValueEur" ? 1e7 : 1e12;
           const invalid =
-            n !== undefined && (!Number.isFinite(n) || n < 0 || n > 1e12);
+            typed !== undefined &&
+            (!Number.isFinite(typed) || typed < 0 || typed > max);
           setInvalidAmounts((current) => ({ ...current, [key]: invalid }));
+          // A value of 0 is no value: it would price every vehicle at 0 €.
+          const n =
+            key === "vehicleValueEur" && typed === 0 ? undefined : typed;
           if (invalid || n === d[key]) return;
-          updateMeta(d.id, { [key]: n });
+          if (key === "assetValue" || key === "vehicleValueEur")
+            void updateValues(d.id, { [key]: n }).catch((err: unknown) =>
+              notify.failed(err, t("common.saveFailed")),
+            );
+          else updateMeta(d.id, { [key]: n });
         }}
       />
       {invalidAmounts[key] && (
@@ -149,6 +177,17 @@ export function PortfolioMetaSection({
         )}
         {textField(t("dashboard.detailDialog.groupLabel"), "group")}
         {amountField(
+          t("dashboard.detailDialog.declaredValueLabel"),
+          "assetValue",
+        )}
+        {amountField(
+          t("dashboard.detailDialog.vehicleValueLabel"),
+          "vehicleValueEur",
+          t("dashboard.detailDialog.vehicleValuePlaceholder", {
+            value: formatParameterValue(portfolioVehicleValue, uiLocale()),
+          }),
+        )}
+        {amountField(
           t("dashboard.detailDialog.productLimitLabel"),
           "productLimitEur",
         )}
@@ -157,6 +196,59 @@ export function PortfolioMetaSection({
           "deductibleEur",
         )}
       </div>
+      <ExposureProvenance d={d} portfolioVehicleValue={portfolioVehicleValue} />
+    </div>
+  );
+}
+
+/**
+ * Where the exposure comes from (`exposureSource`) and, with a count and a
+ * declared value, the counted exposure against the declared value: a
+ * screening hint on possible under- or over-insurance.
+ */
+function ExposureProvenance({
+  d,
+  portfolioVehicleValue,
+}: Readonly<{
+  d: AnalyzedDealership;
+  portfolioVehicleValue: number;
+}>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  if (!d.risk) return null;
+  const source = exposureSource(d.detection, d.assetValue);
+  const ownValue = d.vehicleValueEur != null && d.vehicleValueEur > 0;
+  const comparison = declaredVsCounted(d);
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <p>
+        {t(`dashboard.detailDialog.exposureSource.${source}`, {
+          exposure: eur(d.risk.exposureEur),
+          vehicles: num(effectiveVehicleCount(d.detection)),
+          value: eur(ownValue ? d.vehicleValueEur : portfolioVehicleValue),
+          valueSource: t(
+            ownValue
+              ? "dashboard.detailDialog.valueSourceSite"
+              : "dashboard.detailDialog.valueSourceParameter",
+          ),
+        })}
+      </p>
+      {comparison && (
+        <p className="text-foreground">
+          {t(
+            `dashboard.detailDialog.countedVsDeclared.${comparison.indication}`,
+            {
+              counted: eur(comparison.countedEur),
+              declared: eur(comparison.declaredEur),
+              difference: eur(Math.abs(comparison.differenceEur)),
+              ratio: pct(comparison.ratio),
+              tolerance: pct(DECLARED_VALUE_TOLERANCE),
+            },
+          )}{" "}
+          <span className="text-muted-foreground">
+            {t("dashboard.detailDialog.countedVsDeclared.note")}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

@@ -7,8 +7,42 @@ import { z } from "zod";
  * nothing here is sent anywhere, and the diagnostics report leaves it out.
  */
 
-/** Entries kept; the oldest are pruned on insert. */
-export const AI_LOG_MAX_ENTRIES = 500;
+/**
+ * Retention: entries kept unless the user sets another limit. Model
+ * governance needs a longer history than a few days of use, so the default
+ * is generous; each entry is at most two clipped texts of 20 000 characters.
+ */
+export const AI_LOG_DEFAULT_MAX_ENTRIES = 5_000;
+/** Bounds of the entry limit the user can set. */
+export const AI_LOG_MIN_ENTRIES = 100;
+export const AI_LOG_MAX_ENTRIES_LIMIT = 100_000;
+/** Bounds of the age limit (days); unset means no age limit. */
+export const AI_LOG_MAX_DAYS_LIMIT = 3_650;
+
+/** How long the record book keeps entries (Settings → AI → AI record book). */
+export const AiLogRetentionSchema = z.object({
+  /** Newest entries kept; older ones are pruned on insert. */
+  maxEntries: z
+    .number()
+    .int()
+    .min(AI_LOG_MIN_ENTRIES)
+    .max(AI_LOG_MAX_ENTRIES_LIMIT)
+    .optional(),
+  /** Entries older than this many days are pruned; unset: no age limit. */
+  maxDays: z.number().int().min(1).max(AI_LOG_MAX_DAYS_LIMIT).optional(),
+});
+export type AiLogRetention = z.infer<typeof AiLogRetentionSchema>;
+
+/** The retention in force: the user's setting over the defaults. */
+export function effectiveAiLogRetention(retention?: AiLogRetention): {
+  maxEntries: number;
+  maxDays: number | null;
+} {
+  return {
+    maxEntries: retention?.maxEntries ?? AI_LOG_DEFAULT_MAX_ENTRIES,
+    maxDays: retention?.maxDays ?? null,
+  };
+}
 /** Stored characters of the request and of the answer per entry. */
 export const AI_LOG_TEXT_MAX_CHARS = 20_000;
 /** Entries per page in the settings list. */
@@ -17,8 +51,18 @@ export const AI_LOG_PAGE_SIZE = 50;
 export const AiLogStatusSchema = z.enum(["ok", "error", "aborted"]);
 export type AiLogStatus = z.infer<typeof AiLogStatusSchema>;
 
+/**
+ * What an entry records: a request to an AI model, or a tool call another
+ * agent made through the local agent gateway (MCP).
+ */
+export const AiLogKindSchema = z.enum(["model", "tool"]);
+export type AiLogKind = z.infer<typeof AiLogKindSchema>;
+
+const TokenCount = z.number().int().nonnegative();
+
 export const AiLogEntrySchema = z.object({
   id: z.number().int().nonnegative(),
+  kind: AiLogKindSchema,
   /** ISO timestamp of the request. */
   at: z.string(),
   /** What asked: the IPC channel or gateway route, e.g. `llm:reviewPlan`. */
@@ -37,6 +81,23 @@ export const AiLogEntrySchema = z.object({
   /** Images attached to the request (aerial imagery for the site check). */
   imageCount: z.number().int().nonnegative(),
   error: z.string().max(500).optional(),
+  /**
+   * The model id the provider reports in its answer (e.g. a dated snapshot
+   * behind an alias); absent when the provider reports none. For a gateway
+   * tool call: the calling client as it names itself.
+   */
+  resolvedModel: z.string().max(200).optional(),
+  /** Tokens as the provider reports them; absent when it reports none. */
+  inputTokens: TokenCount.optional(),
+  outputTokens: TokenCount.optional(),
+  /** Input tokens the provider read from its prompt cache. */
+  cachedInputTokens: TokenCount.optional(),
+  /** Prompt template and its version, e.g. `reviewPlan@1`. */
+  promptId: z.string().max(120).optional(),
+  /** SHA-256 (first 16 hex digits) of the system prompt as sent. */
+  promptHash: z.string().max(64).optional(),
+  /** The location the request concerns, when it concerns one. */
+  siteId: z.string().max(200).optional(),
 });
 export type AiLogEntry = z.infer<typeof AiLogEntrySchema>;
 

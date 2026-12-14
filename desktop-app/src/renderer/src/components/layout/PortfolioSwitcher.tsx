@@ -1,7 +1,6 @@
 import { exportLocale, formatDateTime } from "@renderer/lib/format";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import {
   ChevronsUpDown,
   FileUp,
@@ -16,6 +15,11 @@ import { errorReason, notify } from "@renderer/lib/notify";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Input } from "@renderer/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { Label } from "@renderer/components/ui/label";
 import {
   Popover,
@@ -69,7 +73,6 @@ export function PortfolioSwitcher({
   descriptionKey,
 }: Readonly<{ descriptionKey?: string }>): React.JSX.Element {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const sessionId = useAppStore((s) => s.sessionId);
   const sessionName = useAppStore((s) => s.sessionName);
   const newPortfolio = useAppStore((s) => s.newPortfolio);
@@ -123,7 +126,6 @@ export function PortfolioSwitcher({
     try {
       await newPortfolio();
       setOpen(false);
-      navigate("/");
     } catch (err) {
       notify.error(t("shell.portfolioSwitcher.newFailed"), { cause: err });
     } finally {
@@ -140,7 +142,6 @@ export function PortfolioSwitcher({
     try {
       await switchSession(id);
       setOpen(false);
-      navigate("/");
     } catch (err) {
       notify.error(t("shell.portfolioSwitcher.switchFailed"), { cause: err });
     } finally {
@@ -174,7 +175,6 @@ export function PortfolioSwitcher({
       await openImportedSession(pendingImport);
       setPendingImport(null);
       setOpen(false);
-      navigate("/");
     } catch (err) {
       notify.error(t("shell.portfolioSwitcher.importOpenFailed"), {
         cause: err,
@@ -342,37 +342,44 @@ export function PortfolioSwitcher({
   return (
     <>
       <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            className="h-auto max-w-[16rem] min-w-0 justify-start gap-1.5 px-1.5 py-1 text-left"
-            disabled={busy}
-            title={t("shell.portfolioSwitcher.trigger")}
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-sm font-semibold leading-tight">
-                  {portfolioName(sessionName, t)}
+        <Tooltip delayDuration={150}>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                className="h-auto max-w-[16rem] min-w-0 justify-start gap-1.5 px-1.5 py-1 text-left"
+                disabled={busy}
+                aria-label={`${portfolioName(sessionName, t)}: ${t("shell.portfolioSwitcher.trigger")}`}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold leading-tight">
+                      {portfolioName(sessionName, t)}
+                    </span>
+                    {activeIsSnapshot && (
+                      <Badge variant="outline" className="shrink-0 font-normal">
+                        {t("shell.portfolioSwitcher.snapshotBadge")}
+                      </Badge>
+                    )}
+                  </span>
+                  {descriptionKey && (
+                    <span className="truncate text-xs font-normal leading-tight text-muted-foreground">
+                      {t(descriptionKey)}
+                    </span>
+                  )}
                 </span>
-                {activeIsSnapshot && (
-                  <Badge variant="outline" className="shrink-0 font-normal">
-                    {t("shell.portfolioSwitcher.snapshotBadge")}
-                  </Badge>
+                {busy ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <ChevronsUpDown className="text-muted-foreground" />
                 )}
-              </span>
-              {descriptionKey && (
-                <span className="truncate text-xs font-normal leading-tight text-muted-foreground">
-                  {t(descriptionKey)}
-                </span>
-              )}
-            </span>
-            {busy ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <ChevronsUpDown className="text-muted-foreground" />
-            )}
-          </Button>
-        </PopoverTrigger>
+              </Button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {t("shell.portfolioSwitcher.trigger")}
+          </TooltipContent>
+        </Tooltip>
         <PopoverContent align="start" className="w-80 p-0">
           <Command>
             <CommandInput placeholder={t("shell.portfolioSwitcher.search")} />

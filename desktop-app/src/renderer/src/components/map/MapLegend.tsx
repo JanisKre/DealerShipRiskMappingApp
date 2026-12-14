@@ -21,7 +21,7 @@ import type { ImagerySelection } from "@shared/imagery-sources";
 import { imageryDisplayName } from "@renderer/lib/imageryFormat";
 import {
   CONFIDENCE_BANDS,
-  DETECTION_COLORS,
+  detectionColor,
 } from "@renderer/lib/detectionDisplay";
 import { useMapStore } from "@renderer/store/mapStore";
 import { Badge } from "@renderer/components/ui/badge";
@@ -56,6 +56,8 @@ export function MapLegend({
   roofMask,
   present: presentProp,
   narrow = false,
+  foldWhen = false,
+  onOpenChange,
 }: Readonly<{
   /** Metadata at the map centre; null while the first lookup is pending. */
   imagery?: ImagerySelection | null;
@@ -77,12 +79,16 @@ export function MapLegend({
    * narrow, so the column does not cover the map, and spans the column.
    */
   narrow?: boolean;
+  /** The layer panel is open: the legend folds, so both never cover the map. */
+  foldWhen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (narrow) setOpen(false);
-  }, [narrow]);
+    if (narrow || foldWhen) setOpen(false);
+  }, [narrow, foldWhen]);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   let present = presentProp;
   const detectionDisplay = useMapStore((s) => s.detectionDisplay);
   const byConfidence = detectionDisplay.color === "confidence";
@@ -215,7 +221,8 @@ export function MapLegend({
               ))
             ) : (
               <LegendRow
-                color={DETECTION_COLORS[detectionDisplay.color]}
+                // Not "confidence" here, so the score does not matter.
+                color={detectionColor(detectionDisplay.color, 1)}
                 label={t("map.legend.carCategory")}
                 {...vehicleMark}
               />

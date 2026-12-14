@@ -19,9 +19,10 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Columns3,
   MapPin,
 } from "lucide-react";
-import type { AnalyzedDealership } from "@shared/types";
+import { REVIEW_STATUSES, type AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
 import { alertIdSet, generateAlerts } from "@shared/analytics";
 import {
@@ -40,6 +41,14 @@ import {
 } from "@renderer/components/ui/tooltip";
 import { Input } from "@renderer/components/ui/input";
 import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@renderer/components/ui/dropdown-menu";
+import { Badge } from "@renderer/components/ui/badge";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -54,7 +63,8 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import { eur, num } from "@renderer/lib/format";
+import { eur, isoDate, num } from "@renderer/lib/format";
+import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { EstimateMark, NoEalBadge } from "./EstimateMark";
 import {
@@ -89,7 +99,90 @@ const sortByName = constructSortFn({
 const columnHelper = createColumnHelper<typeof features, AnalyzedDealership>();
 
 /** Purely numeric columns are right-aligned with tabular-nums. */
-const NUMERIC_COLUMNS = new Set(["vehicles", "exposure", "eal"]);
+const NUMERIC_COLUMNS = new Set([
+  "vehicles",
+  "exposure",
+  "eal",
+  "limit",
+  "deductible",
+  "ealRate",
+]);
+
+/**
+ * Columns the user can add through the column chooser (stored in the
+ * settings, `tableColumns`); the five standard columns always show.
+ */
+export const OPTIONAL_COLUMNS = [
+  "postcode",
+  "limit",
+  "deductible",
+  "reviewStatus",
+  "imageDate",
+  "ealRate",
+] as const;
+export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
+
+/** German postcode of the address (the last five-digit group), if any. */
+export function postcodeOf(address: string | undefined): string | undefined {
+  return address?.match(/\b\d{5}\b/g)?.at(-1);
+}
+
+/**
+ * Hail EAL per mille of the exposure (‰); undefined without a vehicle count
+ * or an exposure, so no "0 ‰" stands for a missing figure.
+ */
+export function ealRatePerMille(d: AnalyzedDealership): number | undefined {
+  const exposure = d.risk?.exposureEur ?? 0;
+  if (!d.risk || !hasEalBasis(d) || exposure <= 0) return undefined;
+  return (d.risk.eal / exposure) * 1000;
+}
+
+/** Capture date of the image the vehicles were counted on (YYYY-MM-DD). */
+function imageDateOf(d: AnalyzedDealership): string | undefined {
+  return d.detection?.imagery?.chosen.capturedAt?.slice(0, 10) ?? undefined;
+}
+
+/** Reads the chosen optional columns from the settings and stores changes. */
+function useTableColumns(): [
+  Set<OptionalColumn>,
+  (id: OptionalColumn) => void,
+] {
+  const { t } = useTranslation();
+  const [shown, setShown] = useState<Set<OptionalColumn>>(new Set());
+  useEffect(() => {
+    let alive = true;
+    window.api
+      .getSettings()
+      .then((settings) => {
+        if (!alive) return;
+        const known = new Set<string>(OPTIONAL_COLUMNS);
+        setShown(
+          new Set(
+            (settings.tableColumns ?? []).filter((id): id is OptionalColumn =>
+              known.has(id),
+            ),
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  function toggle(id: OptionalColumn): void {
+    const next = new Set(shown);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setShown(next);
+    // In the chooser's order, so the table's column order stays fixed.
+    window.api
+      .setSettings({
+        tableColumns: OPTIONAL_COLUMNS.filter((c) => next.has(c)),
+      })
+      .catch((err: unknown) => notify.failed(err, t("common.saveFailed")));
+  }
+  return [shown, toggle];
+}
 /**
  * Dropped as the dashboard gets narrower (assistant open, small window), so
  * name, zone and hail EAL always stay in view: vehicles go first, then
@@ -138,6 +231,7 @@ export function DealershipTable({
   const [filter, setFilter] = useState("");
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
   const parameters = useAppStore((s) => s.parameters);
+  const [shownColumns, toggleColumn] = useTableColumns();
 
   const alertIds = useMemo(
     () => alertIdSet(generateAlerts(dealerships, parameters)),
@@ -174,7 +268,8 @@ export function DealershipTable({
               )}
               <Button
                 variant="link"
-                className="h-auto p-0 text-left whitespace-normal text-foreground"
+                size="inline"
+                className="text-left whitespace-normal text-foreground"
                 aria-label={t("dashboard.table.openDetails", {
                   name: info.getValue(),
                 })}
@@ -237,6 +332,84 @@ export function DealershipTable({
             return <Estimated d={d}>{eur(d.risk.eal)}</Estimated>;
           },
         }),
+        ...(shownColumns.has("ealRate")
+          ? [
+              columnHelper.accessor((d) => ealRatePerMille(d) ?? -1, {
+                id: "ealRate",
+                header: t("workflow.table.ealRate"),
+                cell: (info) => {
+                  const rate = ealRatePerMille(info.row.original);
+                  return rate == null ? "–" : `${num(rate, 2)} ‰`;
+                },
+              }),
+            ]
+          : []),
+        ...(shownColumns.has("postcode")
+          ? [
+              columnHelper.accessor((d) => postcodeOf(d.address) ?? "", {
+                id: "postcode",
+                header: t("workflow.table.postcode"),
+                cell: (info) => info.getValue() || "–",
+              }),
+            ]
+          : []),
+        ...(shownColumns.has("limit")
+          ? [
+              columnHelper.accessor((d) => d.productLimitEur ?? -1, {
+                id: "limit",
+                header: t("workflow.table.limit"),
+                cell: (info) =>
+                  info.row.original.productLimitEur == null
+                    ? "–"
+                    : eur(info.row.original.productLimitEur),
+              }),
+            ]
+          : []),
+        ...(shownColumns.has("deductible")
+          ? [
+              columnHelper.accessor((d) => d.deductibleEur ?? -1, {
+                id: "deductible",
+                header: t("workflow.table.deductible"),
+                cell: (info) =>
+                  info.row.original.deductibleEur == null
+                    ? "–"
+                    : eur(info.row.original.deductibleEur),
+              }),
+            ]
+          : []),
+        ...(shownColumns.has("reviewStatus")
+          ? [
+              columnHelper.accessor(
+                (d) => REVIEW_STATUSES.indexOf(d.review?.status ?? "open"),
+                {
+                  id: "reviewStatus",
+                  header: t("workflow.table.reviewStatus"),
+                  cell: (info) => {
+                    const status = info.row.original.review?.status;
+                    return status ? (
+                      <Badge variant="outline" className="font-normal">
+                        {t(`workflow.review.status.${status}`)}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {t("workflow.review.status.open")}
+                      </span>
+                    );
+                  },
+                },
+              ),
+            ]
+          : []),
+        ...(shownColumns.has("imageDate")
+          ? [
+              columnHelper.accessor((d) => imageDateOf(d) ?? "", {
+                id: "imageDate",
+                header: t("workflow.table.imageDate"),
+                cell: (info) =>
+                  info.getValue() ? isoDate(info.getValue()) : "–",
+              }),
+            ]
+          : []),
         columnHelper.display({
           id: "actions",
           header: "",
@@ -258,7 +431,7 @@ export function DealershipTable({
             ) : null,
         }),
       ]),
-    [alertIds, onSelect, onShowOnMap, t],
+    [alertIds, onSelect, onShowOnMap, t, shownColumns],
   );
 
   const table = useTable({
@@ -295,18 +468,47 @@ export function DealershipTable({
         <CardDescription>{t("dashboard.table.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Input
-          type="search"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            // A new search starts on the first page.
-            setPagination((p) => ({ ...p, pageIndex: 0 }));
-          }}
-          placeholder={t("dashboard.table.search")}
-          aria-label={t("dashboard.table.search")}
-          className="max-w-xs"
-        />
+        <div className="flex items-center gap-2">
+          <Input
+            type="search"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              // A new search starts on the first page.
+              setPagination((p) => ({ ...p, pageIndex: 0 }));
+            }}
+            placeholder={t("dashboard.table.search")}
+            aria-label={t("dashboard.table.search")}
+            className="max-w-xs"
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <HintButton
+                variant="outline"
+                size="icon-sm"
+                className="ml-auto"
+                aria-label={t("workflow.table.columns")}
+              >
+                <Columns3 className="size-4" />
+              </HintButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>
+                {t("workflow.table.columns")}
+              </DropdownMenuLabel>
+              {OPTIONAL_COLUMNS.map((id) => (
+                <DropdownMenuCheckboxItem
+                  key={id}
+                  checked={shownColumns.has(id)}
+                  onCheckedChange={() => toggleColumn(id)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {t(`workflow.table.${id}`)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <div className="rounded-lg border">
           <Table>
             <TableHeader>

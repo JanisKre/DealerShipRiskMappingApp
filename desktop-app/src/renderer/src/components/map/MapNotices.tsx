@@ -443,6 +443,8 @@ export function PausedReviewNotice(): React.JSX.Element | null {
 /** Boundaries that need a check: confirm, correct, or step to the next. */
 export function BoundaryReviewHint({
   count,
+  openCount,
+  openBoundaryCount,
   fallbackCount,
   target,
   position,
@@ -450,10 +452,19 @@ export function BoundaryReviewHint({
   onConfirm,
   onCorrect,
   onNext,
+  onStartReview,
   onShowFallback,
   onDismiss,
 }: Readonly<{
+  /** Boundaries to check. */
   count: number;
+  /**
+   * All open review points (boundaries, outdated images, notices): the
+   * Dashboard's "Review (n)" counts the same queue.
+   */
+  openCount: number;
+  /** Boundaries among the open review points (same queue). */
+  openBoundaryCount: number;
   /** Fallback circles among them: the least reliable kind. */
   fallbackCount: number;
   /** The selected location, when it needs a check. */
@@ -464,6 +475,8 @@ export function BoundaryReviewHint({
   onConfirm: (id: string) => void;
   onCorrect: (target: AnalyzedDealership) => void;
   onNext: () => void;
+  /** Starts the review run of the Dashboard, the same one as its button. */
+  onStartReview: () => void;
   onShowFallback: () => void;
   onDismiss: () => void;
 }>): React.JSX.Element {
@@ -477,7 +490,10 @@ export function BoundaryReviewHint({
         <DismissButton label={t("map.page.dismissHint")} onClick={onDismiss} />
       }
     >
-      <AlertTitle>{t("map.page.boundaryWarning", { count })}</AlertTitle>
+      <AlertTitle>
+        {t("review.openPoints", { count: openCount })},{" "}
+        {t("review.ofWhichBoundaries", { count: openBoundaryCount })}
+      </AlertTitle>
       {fallbackCount > 0 && (
         <AlertDescription>
           {t("map.page.fallbackBoundaries", { count: fallbackCount })}
@@ -536,9 +552,12 @@ export function BoundaryReviewHint({
             {t("map.page.boundaryWarningHint")}
           </AlertDescription>
           <AlertActions>
-            <Button type="button" size="xs" onClick={onNext}>
-              {t("map.page.boundaryStartReview")}
+            <Button type="button" size="xs" onClick={onStartReview}>
+              {t("review.startCount", { count: openCount })}
               <ArrowRight />
+            </Button>
+            <Button type="button" size="xs" variant="outline" onClick={onNext}>
+              {t("map.page.boundaryReviewOnMap")}
             </Button>
             {fallbackCount > 0 && !fallbackFilterActive && (
               <Button

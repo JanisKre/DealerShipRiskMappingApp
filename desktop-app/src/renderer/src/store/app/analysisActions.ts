@@ -1,6 +1,11 @@
-import type { AnalyzedDealership } from "@shared/types";
+import type { AnalyzedDealership, DealershipInput } from "@shared/types";
 import { dedupeDealerships } from "@shared/dedupe";
-import { type AppState, type StoreSet } from "./types";
+import { siteRiskParameters } from "@shared/risk-math";
+import {
+  type AppState,
+  type PortfolioImportOptions,
+  type StoreSet,
+} from "./types";
 import {
   applyBusinessClassification,
   unanalyzedInputs,
@@ -8,9 +13,16 @@ import {
   withoutKey,
   errorMessage,
   withChange,
+  withChanges,
   analyzedChange,
 } from "./helpers";
 import { portfolioGeneration, runAnalysisQueue } from "./runtime";
+import {
+  applyContractChanges,
+  changesExposure,
+  planRenewal,
+  renewalHistory,
+} from "@shared/renewal";
 
 /** Analysis runs: batches, re-analysis, resume, retry and import. */
 export function analysisActions(
@@ -83,7 +95,7 @@ export function analysisActions(
               d.assetValue,
               result.detection,
               d.boundary,
-              get().parameters,
+              siteRiskParameters(d, get().parameters),
               result.natCat,
               result.hailZone ?? d.hailZone,
             );
@@ -116,6 +128,8 @@ export function analysisActions(
           ),
           notes: latest.notes,
           notesUpdatedAt: latest.notesUpdatedAt,
+          // The underwriter's review decision is theirs, like the notes.
+          review: latest.review,
           // Site answers are the underwriter's and the dealer's: a new run
           // keeps them (the IPC input does not carry them).
           siteAnswers: latest.siteAnswers,
@@ -188,7 +202,7 @@ export function analysisActions(
           d.assetValue,
           d.detection,
           d.boundary,
-          get().parameters,
+          siteRiskParameters(d, get().parameters),
           natCat,
           d.hailZone,
         );
@@ -315,12 +329,17 @@ export function analysisActions(
     importPortfolio: async ({
       rows,
       target,
+      renewMatches,
       name,
       business,
       report,
       parameters: assumptions,
     }) => {
       const classified = applyBusinessClassification(rows, business);
+      if (target === "renew") {
+        if (report) set({ lastImportReport: report });
+        return renewPortfolio(classified, set, get, renewMatches);
+      }
       if (target === "new") {
         // A new portfolio keeps the parameter set in use (e.g. calibrated
         // hail EAL values) instead of falling back to the defaults, unless
@@ -359,4 +378,95 @@ export function analysisActions(
       return skipped;
     },
   };
+}
+
+/**
+ * Renewal import ("Bestand aktualisieren"): matched sites take the file's
+ * contract data, keeping boundary, counts, manual corrections, notes and
+ * review; each changed field goes into the history. Sites whose declared
+ * value changed are rescored on their stored detection and boundary (the
+ * exposure basis moved). Unmatched rows are added as new sites; rows that
+ * match several sites are left out. Returns the skipped duplicates.
+ */
+async function renewPortfolio(
+  rows: DealershipInput[],
+  set: StoreSet,
+  get: () => AppState,
+  confirmed?: PortfolioImportOptions["renewMatches"],
+): Promise<number> {
+  const plan = planRenewal(rows, get().dealerships, confirmed);
+  const updated = new Map<string, AnalyzedDealership>();
+  const rescore: string[] = [];
+  for (const update of plan.updates) {
+    if (update.changes.length === 0) continue;
+    updated.set(
+      update.existing.id,
+      withChanges(
+        applyContractChanges(update.existing, update.changes),
+        renewalHistory(update.changes),
+      ),
+    );
+    if (changesExposure(update.changes) && update.existing.risk)
+      rescore.push(update.existing.id);
+  }
+  if (updated.size > 0)
+    set((s) => ({
+      dealerships: s.dealerships.map((d) => updated.get(d.id) ?? d),
+    }));
+  const skipped = dedupeDealerships([...get().dealerships, ...plan.fresh])
+    .duplicates.length;
+  if (plan.fresh.length > 0)
+    void get()
+      .addAndAnalyze(plan.fresh)
+      .catch((err: unknown) => {
+        console.error("Analysing the new sites of the renewal failed:", err);
+      });
+  await get()
+    .saveSession()
+    .catch((err: unknown) => {
+      console.error("Saving the renewed portfolio failed:", err);
+    });
+  if (rescore.length > 0) void rescoreSites(rescore, set, get);
+  return skipped;
+}
+
+/** Recomputes the risk of sites on their stored detection and boundary. */
+async function rescoreSites(
+  ids: string[],
+  set: StoreSet,
+  get: () => AppState,
+): Promise<void> {
+  const generation = portfolioGeneration();
+  for (const id of ids) {
+    const d = get().dealerships.find((x) => x.id === id);
+    if (!d || generation !== portfolioGeneration()) return;
+    try {
+      const risk = await window.api.scoreRisk(
+        d.lat,
+        d.lon,
+        d.assetValue,
+        d.detection,
+        d.boundary,
+        siteRiskParameters(d, get().parameters),
+        d.natCat,
+        d.hailZone,
+      );
+      if (generation !== portfolioGeneration()) return;
+      set((s) => ({
+        dealerships: s.dealerships.map((x) =>
+          x.id === id ? { ...x, risk } : x,
+        ),
+      }));
+    } catch (err) {
+      console.error(`Rescoring after the renewal failed (${id}):`, err);
+      set((s) => ({
+        analysisErrors: { ...s.analysisErrors, [id]: errorMessage(err) },
+      }));
+    }
+  }
+  await get()
+    .saveSession()
+    .catch((err: unknown) => {
+      console.error("Saving after the renewal rescoring failed:", err);
+    });
 }

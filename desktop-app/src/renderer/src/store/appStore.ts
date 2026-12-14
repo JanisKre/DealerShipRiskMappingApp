@@ -51,7 +51,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   lastImportReport: null,
   scenario: null,
   comparison: null,
-  nlQueryMatchedIds: null,
   filters: EMPTY_FILTERS,
   select: (id) => set({ selectedId: id }),
   focusDealerships: (ids, radiusKm) =>
@@ -63,7 +62,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearMapFocus: () => set({ mapFocusIds: null, mapFocusRadiusKm: null }),
   setScenario: (scenario) => set({ scenario }),
   setComparison: (comparison) => set({ comparison }),
-  setNlQueryMatchedIds: (nlQueryMatchedIds) => set({ nlQueryMatchedIds }),
   setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
   resetFilters: () => set({ filters: EMPTY_FILTERS }),
 

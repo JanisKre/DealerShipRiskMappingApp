@@ -34,6 +34,7 @@ import {
 } from "./parameterFields";
 import {
   type EditorBindings,
+  HailCalibrationEditor,
   HailEalNotice,
   HailEalTables,
   ParameterTable,
@@ -100,10 +101,12 @@ function ParametersContent(): React.JSX.Element {
   useEffect(() => {
     setDraft(
       Object.fromEntries(
-        Object.entries(parameters).map(([key, value]) => [
-          key,
-          displayValue(key as ParameterKey, value, locale),
-        ]),
+        // Numbers only: the calibration status has its own editor.
+        Object.entries(parameters).flatMap(([key, value]) =>
+          typeof value === "number"
+            ? [[key, displayValue(key as ParameterKey, value, locale)]]
+            : [],
+        ),
       ),
     );
   }, [parameters, locale]);
@@ -332,6 +335,11 @@ function ParametersContent(): React.JSX.Element {
               {group.id === "risk" ? (
                 <>
                   <HailEalNotice parameters={parameters} />
+                  <HailCalibrationEditor
+                    parameters={parameters}
+                    disabled={parametersUpdating}
+                    onChange={(patch) => void updateParameters(patch)}
+                  />
                   <HailEalTables bindings={bindings} />
                 </>
               ) : (

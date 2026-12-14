@@ -22,7 +22,11 @@ import {
   type McpServerConfig,
   type McpServerTools,
 } from "@shared/mcp-client";
-import type { AiLogDetail, AiLogPage } from "@shared/ai-log";
+import {
+  AI_LOG_DEFAULT_MAX_ENTRIES,
+  type AiLogDetail,
+  type AiLogPage,
+} from "@shared/ai-log";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
@@ -39,6 +43,13 @@ import { Checkbox } from "@renderer/components/ui/checkbox";
 import { Input } from "@renderer/components/ui/input";
 import { Switch } from "@renderer/components/ui/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@renderer/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -48,6 +59,7 @@ import {
 } from "@renderer/components/ui/table";
 import { SettingInfo } from "./SettingInfo";
 import { SettingRow } from "./SettingRow";
+import { useManagedPolicy } from "./ManagedPolicy";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
 type CardProps = Readonly<{ settings: Settings; onUpdate: UpdateSettings }>;
@@ -90,9 +102,140 @@ function SwitchRow({
  * channel ("llm:chatTools", "llm:stream:chat") as a translated label.
  */
 export function aiFeatureLabel(feature: string): string {
+  // A tool call another agent made through the agent gateway.
+  const tool = /^gateway:[a-z-]+:(.+)$/.exec(feature)?.[1];
+  if (tool) return i18n.t("aiLog.feature.gatewayTool", { tool });
   const slug = feature.replace(/^llm:/, "").replaceAll(":", "_");
   const key = `aiLog.feature.${slug}`;
   return i18n.exists(key) ? i18n.t(key) : i18n.t("aiLog.feature.other");
+}
+
+/** Entry limits offered for the record book (the default among them). */
+const AI_LOG_ENTRY_OPTIONS = [
+  1_000,
+  AI_LOG_DEFAULT_MAX_ENTRIES,
+  20_000,
+  100_000,
+];
+/** Age limits offered, in days; "none" keeps entries regardless of age. */
+const AI_LOG_DAY_OPTIONS = [90, 365, 730, 1_825];
+
+/** How long the record book keeps entries (count and age). */
+function AiLogRetentionRows({
+  settings,
+  onUpdate,
+}: CardProps): React.JSX.Element {
+  const { t, i18n } = useTranslation();
+  const retention = settings.aiLogRetention ?? {};
+  const entries = retention.maxEntries ?? AI_LOG_DEFAULT_MAX_ENTRIES;
+  const entryOptions = AI_LOG_ENTRY_OPTIONS.includes(entries)
+    ? AI_LOG_ENTRY_OPTIONS
+    : [...AI_LOG_ENTRY_OPTIONS, entries].sort((a, b) => a - b);
+  const dayOptions =
+    retention.maxDays == null || AI_LOG_DAY_OPTIONS.includes(retention.maxDays)
+      ? AI_LOG_DAY_OPTIONS
+      : [...AI_LOG_DAY_OPTIONS, retention.maxDays].sort((a, b) => a - b);
+  return (
+    <>
+      <SettingRow
+        label={t("aiLog.retention.entries")}
+        hint={t("aiLog.retention.entriesHint")}
+        labelId="ai-log-entries"
+      >
+        <Select
+          value={String(entries)}
+          onValueChange={(value) =>
+            void onUpdate({
+              aiLogRetention: { ...retention, maxEntries: Number(value) },
+            })
+          }
+        >
+          <SelectTrigger
+            className="w-full sm:w-44"
+            aria-labelledby="ai-log-entries"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {entryOptions.map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {n.toLocaleString(i18n.language)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingRow>
+      <SettingRow
+        label={t("aiLog.retention.days")}
+        hint={t("aiLog.retention.daysHint")}
+        labelId="ai-log-days"
+      >
+        <Select
+          value={retention.maxDays == null ? "none" : String(retention.maxDays)}
+          onValueChange={(value) => {
+            const { maxDays: _drop, ...rest } = retention;
+            void onUpdate({
+              aiLogRetention:
+                value === "none" ? rest : { ...rest, maxDays: Number(value) },
+            });
+          }}
+        >
+          <SelectTrigger
+            className="w-full sm:w-44"
+            aria-labelledby="ai-log-days"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">{t("aiLog.retention.noLimit")}</SelectItem>
+            {dayOptions.map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {t("aiLog.retention.daysValue", { count: n })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingRow>
+    </>
+  );
+}
+
+/** Model, tokens, prompt and location of one record-book entry. */
+function AiLogDetailFacts({
+  detail,
+}: Readonly<{ detail: AiLogDetail }>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const lines = [
+    detail.resolvedModel &&
+      (detail.kind === "tool"
+        ? t("aiLog.caller", { caller: detail.resolvedModel })
+        : t("aiLog.resolvedModel", { model: detail.resolvedModel })),
+    (detail.inputTokens != null || detail.outputTokens != null) &&
+      [
+        t("aiLog.tokens", {
+          input: detail.inputTokens ?? "–",
+          output: detail.outputTokens ?? "–",
+        }),
+        detail.cachedInputTokens
+          ? t("aiLog.tokensCached", { cached: detail.cachedInputTokens })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    (detail.promptId || detail.promptHash) &&
+      t("aiLog.prompt", {
+        id: [detail.promptId, detail.promptHash].filter(Boolean).join(" · "),
+      }),
+    detail.siteId && t("aiLog.site", { id: detail.siteId }),
+  ].filter((line): line is string => Boolean(line));
+  if (lines.length === 0) return null;
+  return (
+    <ul className="space-y-0.5 text-muted-foreground">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
 }
 
 // --- Agent gateway -----------------------------------------------------------
@@ -107,9 +250,12 @@ export function AgentGatewayCard({
   onUpdate,
 }: CardProps): React.JSX.Element {
   const { t } = useTranslation();
+  // IT can forbid the gateway machine-wide (policy `agentGateway: false`).
+  const gatewayForbidden = useManagedPolicy().agentGateway === false;
   const gateway: AgentGatewaySettings = {
     ...DEFAULT_GATEWAY_SETTINGS,
     ...settings.agentGateway,
+    ...(gatewayForbidden ? { enabled: false } : {}),
   };
   const [status, setStatus] = useState<AgentGatewayStatus | null>(null);
   const [port, setPort] = useState(String(gateway.port));
@@ -196,11 +342,14 @@ export function AgentGatewayCard({
         <SwitchRow
           label={t("agentGateway.enable")}
           hint={
-            gateway.enabled
-              ? t("agentGateway.enableHint")
-              : t("agentGateway.enableFirst")
+            gatewayForbidden
+              ? t("settings.managed.locked")
+              : gateway.enabled
+                ? t("agentGateway.enableHint")
+                : t("agentGateway.enableFirst")
           }
           checked={gateway.enabled}
+          disabled={gatewayForbidden}
           onChange={(enabled) => save({ enabled })}
         />
         <SwitchRow
@@ -693,6 +842,7 @@ export function AiLogCard({
         checked={enabled}
         onChange={(aiLogEnabled) => void onUpdate({ aiLogEnabled })}
       />
+      <AiLogRetentionRows settings={settings} onUpdate={onUpdate} />
       {page && page.entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("aiLog.empty")}</p>
       ) : (
@@ -813,6 +963,7 @@ export function AiLogCard({
           </DialogHeader>
           {detail && (
             <div className="max-h-[60vh] space-y-3 overflow-auto text-xs">
+              <AiLogDetailFacts detail={detail} />
               {detail.error && (
                 <p className="text-destructive">{detail.error}</p>
               )}

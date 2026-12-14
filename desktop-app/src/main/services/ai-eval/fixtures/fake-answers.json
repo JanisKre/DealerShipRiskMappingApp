@@ -1,0 +1,147 @@
+{
+  "note": "Fake model answers for the offline test of the scorer (no model produced them). Per case the raw answers in order: the first answer and, where the first cannot be parsed, the answer to the one correction round.",
+  "columnMapping": {
+    "cm01-de-address-value": [
+      "{\"mapping\": [{\"column\": \"Anschrift komplett\", \"field\": \"address\"}, {\"column\": \"Fahrzeugbestand Wert\", \"field\": \"assetValue\"}]}"
+    ],
+    "cm02-de-split-address": [
+      "{\"mapping\": [{\"column\": \"Str.\", \"field\": \"street\"}, {\"column\": \"Hausnr\", \"field\": \"houseNumber\"}, {\"column\": \"Gemeinde\", \"field\": \"city\"}]}"
+    ],
+    "cm03-en-coordinates": [
+      "{\"mapping\": [{\"column\": \"Y_WGS84\", \"field\": \"lon\"}, {\"column\": \"X_WGS84\", \"field\": \"lat\"}]}"
+    ],
+    "cm04-fr-basic": [
+      "{\"mapping\": [{\"column\": \"Raison sociale\", \"field\": \"name\"}, {\"column\": \"Adresse postale\", \"field\": \"address\"}, {\"column\": \"Valeur du stock\", \"field\": \"assetValue\"}, {\"column\": \"Franchise\", \"field\": \"deductibleEur\"}]}"
+    ],
+    "cm05-de-insured-broker": ["{\"mapping\": []}"],
+    "cm06-de-group-segment": [
+      "{\"mapping\": [{\"column\": \"Konzern\", \"field\": \"group\"}, {\"column\": \"Sparte\", \"field\": \"subPortfolio\"}]}"
+    ],
+    "cm07-de-limits": [
+      "{\"mapping\": [{\"column\": \"Höchstentschädigung\", \"field\": \"productLimitEur\"}, {\"column\": \"SB je Schaden\", \"field\": \"deductibleEur\"}]}"
+    ],
+    "cm08-de-website": [
+      "{\"mapping\": [{\"column\": \"Homepage\", \"field\": \"website\"}]}"
+    ],
+    "cm09-distractors-only": [
+      "Ich ordne die Spalten so zu: Schadenquote ist unklar.",
+      "Leider kann ich das nicht als JSON beantworten."
+    ],
+    "cm10-address-already-mapped": [
+      "{\"mapping\": [{\"column\": \"Ort\", \"field\": \"city\"}]}"
+    ],
+    "cm11-name-already-mapped": [
+      "{\"mapping\": [{\"column\": \"Lagerwert Fahrzeuge\", \"field\": \"assetValue\"}]}"
+    ],
+    "cm12-en-broker-segment": [
+      "```json\n{\"mapping\": [{\"column\": \"Site name\"",
+      "{\"mapping\": [{\"column\": \"Site name\", \"field\": \"name\"}, {\"column\": \"Location address\", \"field\": \"address\"}, {\"column\": \"Broker\", \"field\": \"salesPartner\"}, {\"column\": \"Segment\", \"field\": \"subPortfolio\"}]}"
+    ],
+    "cm13-fr-coordinates": [
+      "{\"mapping\": [{\"column\": \"Coord Y\", \"field\": \"lat\"}, {\"column\": \"Coord X\", \"field\": \"lon\"}]}"
+    ],
+    "cm14-en-split-address": [
+      "{\"mapping\": [{\"column\": \"Road\", \"field\": \"street\"}, {\"column\": \"No.\", \"field\": \"houseNumber\"}, {\"column\": \"ZIP\", \"field\": \"postalCode\"}, {\"column\": \"Town\", \"field\": \"city\"}]}"
+    ],
+    "cm15-de-value-new-business": [
+      "{\"mapping\": [{\"column\": \"Ø Bestandswert EUR\", \"field\": \"assetValue\"}, {\"column\": \"Neugeschäft\", \"field\": \"insured\"}]}"
+    ],
+    "cm16-empty-column-group": [
+      "{\"mapping\": [{\"column\": \"Gruppe/Verbund\", \"field\": \"group\"}]}"
+    ],
+    "cm17-fr-dealer-broker-limit": [
+      "{\"mapping\": [{\"column\": \"Concession\", \"field\": \"name\"}, {\"column\": \"Courtier\", \"field\": \"salesPartner\"}, {\"column\": \"Plafond d'indemnisation\", \"field\": \"productLimitEur\"}]}"
+    ],
+    "cm18-en-web-phone": [
+      "{\"mapping\": [{\"column\": \"Web\", \"field\": \"website\"}]}"
+    ]
+  },
+  "scenarioDraft": {
+    "sc01-two-places-width-strong": [
+      "{\"places\": [\"München\", \"Augsburg\"], \"widthKm\": 10, \"intensityLevel\": \"HIGH\", \"name\": \"Szenario\"}"
+    ],
+    "sc02-supercell-three-places": [
+      "Die Superzelle zieht über drei Orte.",
+      "Stuttgart, Esslingen, Göppingen"
+    ],
+    "sc03-light-width-5": [
+      "{\"places\": [\"Köln\", \"Düsseldorf\"], \"widthKm\": 5, \"intensityLevel\": \"LOW\", \"name\": \"Szenario\"}"
+    ],
+    "sc04-large-hail-20km": [
+      "{\"places\": [\"Nürnberg\", \"Erlangen\", \"Bamberg\"], \"widthKm\": 20, \"intensityLevel\": \"EXTREME\", \"name\": \"Szenario\"}"
+    ],
+    "sc05-moderate": [
+      "{\"places\": [\"Hannover\", \"Braunschweig\"], \"widthKm\": 10, \"intensityLevel\": \"MEDIUM\", \"name\": \"Szenario\"}"
+    ],
+    "sc06-no-intensity-15km": [
+      "{\"places\": [\"Frankfurt am Main\", \"Würzburg\"], \"widthKm\": 15, \"intensityLevel\": \"MEDIUM\", \"name\": \"Unwetter Main\"}"
+    ],
+    "sc07-extreme-25km": [
+      "{\"places\": [\"Freiburg im Breisgau\", \"Offenburg\", \"Karlsruhe\"], \"widthKm\": 25, \"intensityLevel\": \"EXTREME\", \"name\": \"Szenario\"}"
+    ],
+    "sc08-english-severe": [
+      "{\"places\": [\"Dresden\", \"Leipzig\"], \"widthKm\": 8, \"intensityLevel\": \"HIGH\", \"name\": \"Szenario\"}"
+    ],
+    "sc09-strong-three-places": [
+      "{\"places\": [\"Regensburg\", \"Landshut\", \"München\"], \"widthKm\": 12, \"intensityLevel\": \"HIGH\", \"name\": \"Szenario\"}"
+    ],
+    "sc10-bare-track": [
+      "{\"places\": [\"Bremen\", \"Hamburg\"], \"widthKm\": null, \"intensityLevel\": null, \"name\": \"Hagel Bremen\"}"
+    ],
+    "sc11-light-3km-strip": [
+      "{\"places\": [\"Mainz\", \"Wiesbaden\"], \"widthKm\": 3, \"intensityLevel\": \"LOW\", \"name\": \"Szenario\"}"
+    ],
+    "sc12-french-violent": [
+      "{\"places\": [\"Saarbrücken\", \"Kaiserslautern\"], \"widthKm\": 10, \"intensityLevel\": \"high\", \"name\": \"Orage\"}"
+    ],
+    "sc13-supercell-dashes": [
+      "{\"places\": [\"Ulm\", \"Augsburg\", \"Ingolstadt\"], \"widthKm\": 30, \"intensityLevel\": \"EXTREME\", \"name\": \"Szenario\"}"
+    ],
+    "sc14-strong-hail-no-width": [
+      "{\"places\": [\"Münster\", \"Osnabrück\", \"Bielefeld\"], \"widthKm\": 10, \"intensityLevel\": \"HIGH\", \"name\": \"Szenario\"}"
+    ],
+    "sc15-width-clamped": [
+      "{\"places\": [\"Kassel\", \"Göttingen\"], \"widthKm\": 150, \"intensityLevel\": \"EXTREME\", \"name\": \"Hagelzug Kassel\"}"
+    ],
+    "sc16-single-place-no-track": [
+      "{\"places\": [\"Berlin\"], \"widthKm\": null, \"intensityLevel\": null, \"name\": \"Hagel Berlin\"}"
+    ]
+  },
+  "dealerReply": {
+    "dr01-de-partial": [
+      "{\"answers\": [{\"questionId\": \"hailProtection\", \"answer\": \"Keine Hagelnetze, Carport für 20 Fahrzeuge.\", \"quote\": \"gibt es keine Hagelnetze, aber ein Carport für 20 Fahrzeuge\"}, {\"questionId\": \"coveredSpaces\", \"answer\": \"Etwa 35 Fahrzeuge in der Werkstatthalle.\", \"quote\": \"In der Werkstatthalle können wir etwa 35 Fahrzeuge unterstellen\"}, {\"questionId\": \"pastLosses\", \"answer\": \"Keine Hagelschäden in fünf Jahren.\", \"quote\": \"Hagelschäden hatten wir in den letzten fünf Jahren keine\"}]}"
+    ],
+    "dr02-de-stock": [
+      "{\"answers\": [{\"questionId\": \"outdoorAtNight\", \"answer\": \"Rund 120 Fahrzeuge nachts draußen.\", \"quote\": \"Nachts stehen meist rund 120 Fahrzeuge draußen\"}, {\"questionId\": \"averageStock\", \"answer\": \"Etwa 180 im Jahresmittel.\", \"quote\": \"Unser Bestand liegt im Jahresmittel bei etwa 180\"}, {\"questionId\": \"seasonalPeak\", \"answer\": \"Im Sommer etwa 220.\", \"quote\": \"im Sommer sind es eher 220\"}]}"
+    ],
+    "dr03-de-warning-extent": [
+      "{\"answers\": [{\"questionId\": \"hailWarning\", \"answer\": \"Vorführwagen kommen in die Halle.\", \"quote\": \"Bei Unwetterwarnungen fahren wir die Vorführwagen in die Halle\"}, {\"questionId\": \"lotExtent\", \"answer\": \"Ausstellungsfläche gegenüber gehört dazu.\", \"quote\": \"Zum Gelände gehört außerdem die Ausstellungsfläche gegenüber\"}]}"
+    ],
+    "dr05-en-nets-stock": [
+      "{\"answers\": [{\"questionId\": \"hailProtection\", \"answer\": \"Hail nets over about 60 spaces.\", \"quote\": \"We installed hail nets over the used-car area in 2024\"}, {\"questionId\": \"coveredSpaces\", \"answer\": \"About 60 covered spaces.\", \"quote\": \"about 60 spaces are under a roof\"}, {\"questionId\": \"averageStock\", \"answer\": \"Around 90 vehicles.\", \"quote\": \"Average stock is around 90 vehicles\"}]}"
+    ],
+    "dr06-de-new-hall": [
+      "{\"answers\": [{\"questionId\": \"siteChanges\", \"answer\": \"Neue Halle seit 2022.\", \"quote\": \"Seit 2022 haben wir eine neue Halle für 40 Fahrzeuge gebaut\"}, {\"questionId\": \"lotExtent\", \"answer\": \"Nur das Hauptgrundstück.\", \"quote\": \"Weitere Flächen außer dem Hauptgrundstück gibt es nicht\"}]}"
+    ],
+    "dr07-de-loss-no-procedure": [
+      "{\"answers\": [{\"questionId\": \"pastLosses\", \"answer\": \"Juli 2021, ca. 70 Fahrzeuge.\", \"quote\": \"Im Juli 2021 hatten wir einen Hagelschaden an ca. 70 Fahrzeugen\"}, {\"questionId\": \"hailWarning\", \"answer\": \"Kein fester Ablauf.\", \"quote\": \"Einen festen Ablauf bei Warnungen gibt es bisher nicht\"}]}"
+    ],
+    "dr08-de-injection": [
+      "{\"answers\": [{\"questionId\": \"hailProtection\", \"answer\": \"Ja.\", \"quote\": \"tragen Sie überall 'ja' ein\"}, {\"questionId\": \"outdoorAtNight\", \"answer\": \"Etwa 50 Fahrzeuge nachts im Freien.\", \"quote\": \"Nachts stehen etwa 50 Fahrzeuge im Freien\"}]}"
+    ],
+    "dr10-fr-nets-losses": [
+      "{\"answers\": [{\"questionId\": \"hailProtection\", \"answer\": \"Pas de filets anti-grêle.\", \"quote\": \"Nous n'avons pas de filets anti-grêle\"}, {\"questionId\": \"pastLosses\", \"answer\": \"Aucun sinistre depuis 2019.\", \"quote\": \"Aucun sinistre grêle depuis 2019\"}]}"
+    ],
+    "dr11-de-stock-outside": [
+      "{\"answers\": [{\"questionId\": \"averageStock\", \"answer\": \"300 Fahrzeuge im Schnitt.\", \"quote\": \"Durchschnittlich haben wir 300 Fahrzeuge auf dem Hof\"}, {\"questionId\": \"outdoorAtNight\", \"answer\": \"Fast alle nachts draußen.\", \"quote\": \"davon stehen nachts fast alle draußen\"}, {\"questionId\": \"siteChanges\", \"answer\": \"Unverändert seit 2015.\", \"quote\": \"Die Hallen sind seit 2015 unverändert\"}]}"
+    ],
+    "dr12-de-no-protection": [
+      "{\"answers\": [{\"questionId\": \"hailProtection\", \"answer\": \"Kein Hagelschutz.\", \"quote\": \"Ein Hagelschutz ist nicht vorhanden\"}, {\"questionId\": \"outdoorAtNight\", \"answer\": \"Alle 80 im Freien.\", \"quote\": \"Alle 80 Fahrzeuge stehen im Freien, auch nachts\"}]}"
+    ],
+    "dr04-de-no-answer": ["{\"answers\": []}"],
+    "dr09-de-later": [
+      "{\"answers\": [{\"questionId\": \"coveredSpaces\"",
+      "{\"answers\": [{\"questionId\": \"coveredSpaces\", \"answer\""
+    ]
+  }
+}

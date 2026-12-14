@@ -3,10 +3,23 @@ import { useTranslation } from "react-i18next";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
-import { meanHailSeverityEur } from "@shared/risk-math";
-import { eur } from "@renderer/lib/format";
+import {
+  hailCalibration,
+  meanHailSeverityEur,
+  UNCALIBRATED_CONFIDENCE_CAP,
+  type HailCalibration,
+  type HailCalibrationStatus,
+} from "@shared/risk-math";
+import { eur, pct } from "@renderer/lib/format";
 import { Badge } from "@renderer/components/ui/badge";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import { Input } from "@renderer/components/ui/input";
+import { Label } from "@renderer/components/ui/label";
+import { DatePicker } from "@renderer/components/ui/date-picker";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@renderer/components/ui/toggle-group";
 import {
   formatParameterValue,
   zonesWithFallingFrequency,
@@ -50,7 +63,23 @@ function WarningLine({
   );
 }
 
-/** Formula, placeholder status, and the class-share sum of the hail EAL. */
+/** The calibration status in one sentence, as on the parameters page. */
+function calibrationNotice(
+  t: ReturnType<typeof useTranslation>["t"],
+  calibration: HailCalibration,
+): string {
+  if (calibration.status === "placeholder")
+    return t("parameters.hailEal.placeholders");
+  if (calibration.status === "own") return t("parameters.hailEal.ownValues");
+  const documented = [calibration.source, calibration.date]
+    .filter(Boolean)
+    .join(", ");
+  return t("parameters.hailEal.calibrated", {
+    source: documented || t("parameters.hailEal.calibration.sourceMissing"),
+  });
+}
+
+/** Formula, calibration status, and the class-share sum of the hail EAL. */
 export function HailEalNotice({
   parameters,
 }: Readonly<{ parameters: RiskParameters }>): React.JSX.Element {
@@ -61,6 +90,7 @@ export function HailEalNotice({
     parameters.hailShareMedium +
     parameters.hailShareLarge;
   const mean = meanHailSeverityEur(parameters);
+  const calibration = hailCalibration(parameters);
   // S above the vehicle value is capped there: say so, or Σ p·S does not
   // add up from the values in the table.
   const capped =
@@ -92,9 +122,13 @@ export function HailEalNotice({
         <sub>M</sub> + p<sub>L</sub>·S<sub>L</sub>)
       </p>
       <p className="text-muted-foreground">{t("parameters.hailEal.formula")}</p>
-      <WarningLine className="font-medium">
-        {t("parameters.hailEal.placeholders")}
-      </WarningLine>
+      {calibration.status === "calibrated" ? (
+        <p className="font-medium">{calibrationNotice(t, calibration)}</p>
+      ) : (
+        <WarningLine className="font-medium">
+          {calibrationNotice(t, calibration)}
+        </WarningLine>
+      )}
       <p className="text-xs text-muted-foreground">
         {t("parameters.hailEal.meanSeverity", { value: eur(mean) })}
       </p>
@@ -128,6 +162,108 @@ export function HailEalNotice({
           })}
         </WarningLine>
       )}
+    </div>
+  );
+}
+
+const CALIBRATION_STATUSES: HailCalibrationStatus[] = [
+  "placeholder",
+  "own",
+  "calibrated",
+];
+
+/**
+ * Calibration status of λ, p and S with its source and date. The status
+ * sets the notice above, the confidence cap of every result and the line in
+ * reports and exports; a change rescores the portfolio like any parameter.
+ */
+export function HailCalibrationEditor({
+  parameters,
+  disabled,
+  onChange,
+}: Readonly<{
+  parameters: RiskParameters;
+  disabled: boolean;
+  onChange: (patch: Partial<RiskParameters>) => void;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const calibration = hailCalibration(parameters);
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <div className="space-y-1">
+        <Label className="text-sm font-semibold">
+          {t("parameters.hailEal.calibration.title")}
+        </Label>
+        <p className="text-xs text-muted-foreground">
+          {t("parameters.hailEal.calibration.hint", {
+            cap: pct(UNCALIBRATED_CONFIDENCE_CAP),
+          })}
+        </p>
+      </div>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={calibration.stored}
+        disabled={disabled}
+        aria-label={t("parameters.hailEal.calibration.title")}
+        onValueChange={(value) =>
+          value &&
+          onChange({
+            hailCalibrationStatus: value as HailCalibrationStatus,
+          })
+        }
+      >
+        {CALIBRATION_STATUSES.map((status) => (
+          <ToggleGroupItem key={status} value={status} className="px-3">
+            {t(`parameters.hailEal.calibration.${status}`)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {calibration.stored === "placeholder" && calibration.valuesEdited && (
+        <p className="text-xs text-muted-foreground">
+          {t("parameters.hailEal.calibration.editedHint")}
+        </p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+        <div className="flex flex-col gap-1">
+          <Label
+            htmlFor="hail-calibration-source"
+            className="text-xs font-normal text-muted-foreground"
+          >
+            {t("parameters.hailEal.calibration.source")}
+          </Label>
+          <Input
+            id="hail-calibration-source"
+            // Remount when the stored text changes (template, reset).
+            key={parameters.hailCalibrationSource}
+            defaultValue={parameters.hailCalibrationSource}
+            maxLength={500}
+            disabled={disabled}
+            placeholder={t("parameters.hailEal.calibration.sourcePlaceholder")}
+            onBlur={(e) => {
+              const next = e.target.value.trim();
+              if (next !== parameters.hailCalibrationSource)
+                onChange({ hailCalibrationSource: next });
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label
+            htmlFor="hail-calibration-date"
+            className="text-xs font-normal text-muted-foreground"
+          >
+            {t("parameters.hailEal.calibration.date")}
+          </Label>
+          <DatePicker
+            id="hail-calibration-date"
+            value={parameters.hailCalibrationDate || undefined}
+            disabled={disabled}
+            placeholder={t("parameters.hailEal.calibration.datePlaceholder")}
+            onChange={(iso) => onChange({ hailCalibrationDate: iso })}
+          />
+        </div>
+      </div>
     </div>
   );
 }

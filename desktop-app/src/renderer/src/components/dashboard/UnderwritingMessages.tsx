@@ -1,10 +1,9 @@
 import type { AnalyzedDealership } from "@shared/types";
 import {
-  accumulationVerdict,
+  computeAccumulationClusters,
   dealershipHailZone,
   estimateHailZoneFromScore,
   groupSummary,
-  nearbyInsured,
   productLimitBreach,
 } from "@shared/risk-math";
 import {
@@ -47,13 +46,6 @@ const SEVERITY_STYLE: Record<Severity, { tone: NoticeTone; icon: LucideIcon }> =
     warning: { tone: "warning", icon: AlertTriangle },
     danger: { tone: "destructive", icon: ShieldAlert },
   };
-
-/** Human-readable pricing label from the accumulation math's pricing hint. */
-function pricingLabel(t: TFunction, hint: "low" | "normal" | "high"): string {
-  if (hint === "high") return t("underwriting.pricing.high");
-  if (hint === "normal") return t("underwriting.pricing.normal");
-  return t("underwriting.pricing.low");
-}
 
 /** Hail risk message from the subject's hail score. */
 function hailMessage(
@@ -116,7 +108,12 @@ function limitMessage(
   return null;
 }
 
-/** Accumulation message: insured neighbors within the radius incl. pricing/reinsurance. */
+/**
+ * Accumulation message. One definition, the one of the dashboard and the map:
+ * locations chained through neighbors within the radius, new business
+ * included. Above the reinsurance threshold the notice asks for a check; it is
+ * a screening hint, not a reinsurance decision.
+ */
 function accumulationMessage(
   t: TFunction,
   subject: AnalyzedDealership,
@@ -124,8 +121,17 @@ function accumulationMessage(
   parameters: RiskParameters,
 ): UwMessage {
   const radius = parameters.accumulationRadiusKm;
-  const neighbors = nearbyInsured(subject, all, radius);
-  if (neighbors.length === 0) {
+  const located = [
+    subject,
+    ...all.filter(
+      (d) =>
+        d.id !== subject.id && Number.isFinite(d.lat) && Number.isFinite(d.lon),
+    ),
+  ];
+  const cluster = computeAccumulationClusters(located, radius, parameters).find(
+    (c) => c.memberIds.includes(subject.id),
+  );
+  if (!cluster || cluster.count < 2) {
     return {
       severity: "ok",
       title: t("underwriting.accumulation.noneTitle"),
@@ -134,25 +140,24 @@ function accumulationMessage(
       }),
     };
   }
-  const verdict = accumulationVerdict(
-    subject,
-    neighbors,
-    radius,
-    parameters.accumulationReinsureThresholdEur,
-  );
+  const reinsure =
+    cluster.totalExposureEur >= parameters.accumulationReinsureThresholdEur;
   return {
-    severity: verdict.reinsure ? "danger" : "warning",
-    title: verdict.reinsure
+    severity: reinsure ? "danger" : "warning",
+    title: reinsure
       ? t("underwriting.accumulation.highTitle")
       : t("underwriting.accumulation.nearbyTitle"),
     detail: t("underwriting.accumulation.detail", {
-      count: neighbors.length,
+      count: cluster.count,
       radius,
-      exposure: eur(verdict.accumulatedExposureEur),
-      reinsureText: verdict.reinsure
-        ? t("underwriting.reinsure.yes")
-        : t("underwriting.reinsure.no"),
-      pricing: pricingLabel(t, verdict.pricingHint),
+      exposure: eur(cluster.totalExposureEur),
+      reinsureText: reinsure
+        ? t("underwriting.reinsure.yes", {
+            threshold: eur(parameters.accumulationReinsureThresholdEur),
+          })
+        : t("underwriting.reinsure.no", {
+            threshold: eur(parameters.accumulationReinsureThresholdEur),
+          }),
     }),
   };
 }
@@ -274,14 +279,13 @@ function groupMessage(
       reinsureWord: group.reinsure
         ? t("underwriting.reinsure.yesWord")
         : t("underwriting.reinsure.noWord"),
-      pricing: pricingLabel(t, group.pricingHint),
     }),
   };
 }
 
 /**
  * Computes the underwriting system messages for a subject: hail risk,
- * product limit/coverage cap, accumulation (insured neighbors within the
+ * product limit/coverage cap, accumulation (chained neighbors within the
  * radius), the capacity per accumulation and hail zone, and — for group
  * dealerships — the overall view across all locations of the network.
  */
@@ -329,6 +333,9 @@ export function UnderwritingMessages({
           </Alert>
         );
       })}
+      <p className="text-xs text-muted-foreground">
+        {t("underwriting.screeningNote")}
+      </p>
     </div>
   );
 }

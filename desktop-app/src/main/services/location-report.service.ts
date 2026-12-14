@@ -1,5 +1,6 @@
 import { dialog } from "electron";
 import { writeFile } from "fs/promises";
+import { join } from "path";
 import { withPdfSafeText } from "./pdf-text";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
@@ -14,15 +15,21 @@ import { RISK_MODEL_VERSION, DETECTION_ZOOM } from "@shared/constants";
 import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
 import { getHailHistory } from "./hail-history/hail-history.service";
 import { aerialImageForBbox, type AerialCapture } from "./tiles.service";
-import { siteProvenance } from "./export-content";
+import {
+  siteCalibrationText,
+  siteProvenance,
+  sourceName,
+} from "./export-content";
 import type { ExportedSeries } from "@shared/stock-series";
+import { historyCells, workflowLabels } from "./workflow-export-labels";
 
 /**
  * One-page PDF for a single location — what goes to a colleague or broker:
  * aerial image with the lot boundary, the key figures, how the hail EAL was
  * derived, the observed hail history, open review points and the data
- * basis with its limitations. Underwriting notes stay out: they are local
- * only (see `DealershipInputSchema.notes`).
+ * basis with its limitations. Underwriting notes, the reasons of the
+ * review decision and the change history go in only when the user opts in
+ * (`includeNotes`); the review status itself is always printed.
  */
 
 export type ReportLocale = "de" | "en" | "fr";
@@ -62,7 +69,7 @@ const LABELS = {
     business: "Geschäftsart",
     existing: "Bestandsgeschäft",
     fresh: "Neugeschäft",
-    productLimit: "Produktlimit",
+    productLimit: "Höchstentschädigung",
     deductible: "Selbstbehalt",
     derivation: "Herleitung der Hagel-EAL",
     formula: (v: string, f: string, s: string, e: string) =>
@@ -161,7 +168,7 @@ const LABELS = {
     business: "Business",
     existing: "Existing business",
     fresh: "New business",
-    productLimit: "Product limit",
+    productLimit: "Maximum indemnity",
     deductible: "Deductible",
     derivation: "How the hail EAL is derived",
     formula: (v: string, f: string, s: string, e: string) =>
@@ -253,7 +260,7 @@ const LABELS = {
     business: "Affaire",
     existing: "Portefeuille existant",
     fresh: "Affaire nouvelle",
-    productLimit: "Limite produit",
+    productLimit: "Indemnité maximale",
     deductible: "Franchise",
     derivation: "Calcul de l'EAL grêle",
     formula: (v: string, f: string, s: string, e: string) =>
@@ -335,7 +342,12 @@ export interface LocationReportInput {
   sourceLines?: string[];
   /** The portfolio, to read the site's image series (state flights only). */
   sessionId?: string;
+  /** Print notes, review reason and history (opt-in, default off). */
+  includeNotes?: boolean;
 }
+
+/** History entries printed in a site report (the newest ones). */
+const REPORT_HISTORY_ENTRIES = 20;
 
 export async function exportLocationReport(
   input: LocationReportInput,
@@ -348,7 +360,19 @@ export async function exportLocationReport(
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   if (canceled || !filePath) return null;
+  await writeFile(
+    filePath,
+    Buffer.from(await renderLocationReport(input, series)),
+  );
+  return filePath;
+}
 
+/** Aerial image and hail history fetched, then the PDF built. */
+async function renderLocationReport(
+  input: LocationReportInput,
+  series: ExportedSeries | null,
+): Promise<ArrayBuffer> {
+  const { dealership } = input;
   const [image, history] = await Promise.all([
     renderAerialImage(dealership, INTL_LOCALE[input.locale]).catch(
       (err: unknown) => {
@@ -361,9 +385,48 @@ export async function exportLocationReport(
       return null;
     }),
   ]);
-  const pdf = buildLocationReportPdf(input, image, history, new Date(), series);
-  await writeFile(filePath, Buffer.from(pdf));
-  return filePath;
+  return buildLocationReportPdf(input, image, history, new Date(), series);
+}
+
+/** File names for a batch: each site once, "Name (2).pdf" for a repeat. */
+export function batchFileNames(names: string[]): string[] {
+  const used = new Map<string, number>();
+  return names.map((name) => {
+    const base = safeFileName(name);
+    const key = base.toLowerCase();
+    const n = (used.get(key) ?? 0) + 1;
+    used.set(key, n);
+    return `${n === 1 ? base : `${base} (${n})`}.pdf`;
+  });
+}
+
+/**
+ * Site reports for several sites at once: one PDF per site, the same as
+ * the single report, into a folder the user picks. Returns the folder and
+ * how many reports were written; null when the dialog was cancelled.
+ */
+export async function exportLocationReports(
+  inputs: LocationReportInput[],
+  seriesFor: (input: LocationReportInput) => ExportedSeries | null,
+): Promise<{ folder: string; count: number } | null> {
+  if (inputs.length === 0) return null;
+  const W = workflowLabels(inputs[0].locale);
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: W.batch.dialog,
+    buttonLabel: W.batch.button,
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (canceled || filePaths.length === 0) return null;
+  const folder = filePaths[0];
+  const names = batchFileNames(inputs.map((input) => input.dealership.name));
+  let count = 0;
+  // One after the other: each report fetches aerial tiles.
+  for (const [index, input] of inputs.entries()) {
+    const pdf = await renderLocationReport(input, seriesFor(input));
+    await writeFile(join(folder, names[index]), Buffer.from(pdf));
+    count++;
+  }
+  return { folder, count };
 }
 
 export function safeFileName(name: string): string {
@@ -617,7 +680,8 @@ export function buildLocationReportPdf(
     [
       L.hailZone,
       zone
-        ? `${zone.zone}${zone.source === "estimated" ? ` (${L.zoneEstimated})` : ""}`
+        ? // The postcode zone names its model: an own zoning, no tariff zone.
+          `${zone.zone}${zone.source === "estimated" ? ` (${L.zoneEstimated})` : zone.source === "postcode" ? ` (${sourceName(locale, "postcode")})` : ""}`
         : "-",
     ],
     // Without a vehicle count there is no EAL: "0" would read as no risk.
@@ -656,6 +720,18 @@ export function buildLocationReportPdf(
   if (d.productLimitEur != null)
     rows.push([L.productLimit, eur(d.productLimitEur)]);
   if (d.deductibleEur != null) rows.push([L.deductible, eur(d.deductibleEur)]);
+  // The underwriter's own decision record, not an assessment of the app.
+  const W = workflowLabels(locale);
+  rows.push([
+    W.headings.reviewStatus,
+    [
+      W.reviewStatus[d.review?.status ?? "open"],
+      d.review?.editor,
+      d.review ? new Date(d.review.at).toLocaleDateString(intl) : undefined,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  ]);
 
   autoTable(doc, {
     startY: y,
@@ -727,7 +803,9 @@ export function buildLocationReportPdf(
           eur(stock.ealHigh),
         ),
       );
-    paragraph(L.placeholder, 100);
+    // The calibration status the site was scored with (placeholder, own
+    // values or calibrated), not always "placeholder".
+    paragraph(siteCalibrationText(d, locale) ?? L.placeholder, 100);
     y += 4;
   }
 
@@ -831,6 +909,43 @@ export function buildLocationReportPdf(
       : L.reviewNone,
   );
   y += 4;
+
+  if (input.includeNotes) {
+    if (d.review?.reason) {
+      section(`${W.headings.reviewStatus}: ${W.headings.reviewReason}`);
+      paragraph(d.review.reason);
+      y += 4;
+    }
+    if (d.notes?.trim()) {
+      section(W.headings.notes);
+      paragraph(d.notes);
+      y += 4;
+    }
+    const entries = (d.history ?? []).slice(-REPORT_HISTORY_ENTRIES).reverse();
+    if (entries.length > 0) {
+      section(W.history.sheet);
+      for (const change of entries) {
+        const [at, what, field, from, to, editor, reason] = historyCells(
+          locale,
+          change,
+        );
+        paragraph(
+          [
+            new Date(at).toLocaleString(intl),
+            [what, field].filter(Boolean).join(" – "),
+            from || to ? `${from || "-"} -> ${to || "-"}` : "",
+            editor,
+            reason,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          60,
+          7.5,
+        );
+      }
+      y += 4;
+    }
+  }
 
   section(L.sources);
   for (const line of input.sourceLines?.length

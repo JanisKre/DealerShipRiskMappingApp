@@ -129,17 +129,11 @@ export function MarkerPopup({
       {d.website && isHttpWebsiteUrl(d.website) && (
         <Row label={t("ui.website")}>
           {/* Opened via the main process' window-open handler (http/https only). */}
-          <Button
-            asChild
-            variant="link"
-            size="xs"
-            className="h-auto min-w-0 p-0"
-          >
+          <Button asChild variant="link" size="inline">
             <a
               href={d.website}
               target="_blank"
               rel="noreferrer"
-              title={d.website}
               // Leaflet's unlayered `.leaflet-container a` colour would win
               // over the utility class.
               style={{ color: "var(--primary)" }}

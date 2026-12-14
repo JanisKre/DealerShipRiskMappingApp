@@ -1,6 +1,7 @@
 import { toast, type ExternalToast } from "sonner";
 import i18n from "@renderer/i18n";
 import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
+import { AI_BLOCKED_BY_POLICY } from "@shared/policy";
 
 /**
  * The one way the app answers an action with a transient message.
@@ -69,6 +70,8 @@ export function errorReason(error: unknown): string {
   // the user reads what to do.
   if (reason.startsWith(LLM_NOT_CONFIGURED))
     return i18n.t("common.aiNotConfigured");
+  if (reason.startsWith(AI_BLOCKED_BY_POLICY))
+    return i18n.t("common.aiBlockedByPolicy");
   return reason;
 }
 

@@ -1,5 +1,5 @@
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
-import { hailZoneToRiskTier } from "@shared/risk-math";
+import { hailZoneToRiskTier, siteRiskParameters } from "@shared/risk-math";
 import { lookupHailZone } from "@shared/hail-zones";
 import { detectBoundary } from "./boundary.service";
 import { osmEvidenceBy } from "./boundary/osm-evidence.service";
@@ -387,7 +387,8 @@ export async function analyzeDealership(
     detection,
     boundary,
     hailZone ?? undefined,
-    parameters,
+    // A vehicle value set on the site replaces the portfolio's.
+    siteRiskParameters(input, parameters),
     natCat,
   );
   timer.log(input.name);

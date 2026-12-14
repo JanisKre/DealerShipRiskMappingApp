@@ -24,7 +24,12 @@ import {
   X,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
-import type { AccumulationCluster, AnalyzedDealership } from "@shared/types";
+import type {
+  AccumulationCluster,
+  AnalyzedDealership,
+  Session,
+} from "@shared/types";
+import { SampleDataMenu } from "@renderer/components/upload/SampleDataMenu";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Alert, AlertTitle } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
@@ -70,6 +75,7 @@ import { TopLocationsChart } from "@renderer/components/dashboard/TopLocationsCh
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
+import { useExportIncludesNotes } from "@renderer/lib/exportOptions";
 import { useReviewRun } from "./useReviewRun";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
 import { ealCoverage } from "@shared/estimates";
@@ -121,7 +127,6 @@ export function DashboardPage(): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const dealerships = useAppStore((s) => s.dealerships);
-  const nlQueryMatchedIds = useAppStore((s) => s.nlQueryMatchedIds);
   const select = useAppStore((s) => s.select);
   const setFilters = useAppStore((s) => s.setFilters);
   const resetFilters = useAppStore((s) => s.resetFilters);
@@ -416,9 +421,12 @@ export function DashboardPage(): React.JSX.Element {
           title={t("ui.noAnalysis")}
           description={t("ui.importDescription")}
           action={
-            <Button onClick={() => importInputRef.current?.click()}>
-              {t("ui.importPortfolio")}
-            </Button>
+            <>
+              <Button onClick={() => importInputRef.current?.click()}>
+                {t("ui.importPortfolio")}
+              </Button>
+              <SampleDataMenu onUploadFile={startImport} />
+            </>
           }
         />
         {importDialog}
@@ -657,7 +665,6 @@ export function DashboardPage(): React.JSX.Element {
                         onShowAccumulation: showAccumulationOnMap,
                         onShowLocations: showLocationsOnMap,
                         onTableOrder,
-                        highlightIds: nlQueryMatchedIds,
                       })}
                     </DashboardTile>
                   ))}
@@ -727,7 +734,6 @@ function renderTile(
     onShowAccumulation: (cluster: AccumulationCluster) => void;
     onShowLocations: (ids: string[]) => void;
     onTableOrder: (ids: string[]) => void;
-    highlightIds: string[] | null;
   },
 ): React.JSX.Element {
   switch (id) {
@@ -789,7 +795,6 @@ function renderTile(
           onSelect={props.onSelect}
           onShowOnMap={props.onShowOnMap}
           onOrderChange={props.onTableOrder}
-          highlightIds={props.highlightIds}
         />
       );
   }
@@ -961,30 +966,43 @@ function Actions({
     });
   }
 
-  /**
-   * Exports always hold the whole portfolio. With a filter on the
-   * dashboard that has to be said, or the file seems to contradict the
-   * page it was exported from.
-   */
-  function noteWholePortfolio(): void {
-    const state = useAppStore.getState();
-    if (Object.values(state.filters).some((v) => v != null))
-      notify.info(
-        t("ui.exportWholePortfolio", { count: state.dealerships.length }),
-      );
+  // Export scope: with a filter on, the filtered selection by default
+  // (what the page shows), or the whole portfolio on request.
+  const allDealerships = useAppStore((s) => s.dealerships);
+  const filtered = useFilteredDealerships(allDealerships);
+  const filterActive = useAppStore((s) =>
+    Object.values(s.filters).some((v) => v != null),
+  );
+  const [scope, setScope] = useState<"filtered" | "all">("filtered");
+  const exportFiltered =
+    filterActive &&
+    scope === "filtered" &&
+    filtered.length !== allDealerships.length;
+  const [includeNotes, setIncludeNotes] = useExportIncludesNotes();
+
+  /** The session to export: the whole one or the filtered selection. */
+  function exportSession(): Session {
+    const session = useAppStore.getState().currentSession();
+    if (!exportFiltered) return session;
+    const ids = new Set(filtered.map((d) => d.id));
+    return {
+      ...session,
+      dealerships: session.dealerships.filter((d) => ids.has(d.id)),
+    };
   }
 
   async function exportReport(format: "csv" | "pdf" | "excel"): Promise<void> {
     try {
       const { path } = await window.api.exportReport(
-        useAppStore.getState().currentSession(),
+        exportSession(),
         format,
         exportLocale(),
+        {
+          includeNotes,
+          ...(exportFiltered ? { portfolioSites: allDealerships.length } : {}),
+        },
       );
-      if (path) {
-        notify.exported("ui.reportExported", path);
-        noteWholePortfolio();
-      }
+      if (path) notify.exported("ui.reportExported", path);
     } catch (err) {
       notify.error(t("ui.exportFailed"), { cause: err });
     }
@@ -993,13 +1011,10 @@ function Actions({
   async function exportReadonly(): Promise<void> {
     try {
       const { path } = await window.api.exportReadonlyView(
-        useAppStore.getState().currentSession(),
+        exportSession(),
         exportLocale(),
       );
-      if (path) {
-        notify.exported("ui.viewExported", path);
-        noteWholePortfolio();
-      }
+      if (path) notify.exported("ui.viewExported", path);
     } catch (err) {
       notify.error(t("ui.exportFailed"), { cause: err });
     }
@@ -1019,6 +1034,40 @@ function Actions({
 
   const exportItems = (
     <>
+      {filterActive && filtered.length !== allDealerships.length && (
+        <>
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            {t("workflow.export.scope")}
+          </DropdownMenuLabel>
+          <DropdownMenuCheckboxItem
+            checked={scope === "filtered"}
+            onCheckedChange={() => setScope("filtered")}
+            onSelect={(e) => e.preventDefault()}
+          >
+            {t("workflow.export.filtered", { count: filtered.length })}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
+            checked={scope === "all"}
+            onCheckedChange={() => setScope("all")}
+            onSelect={(e) => e.preventDefault()}
+          >
+            {t("workflow.export.all", { count: allDealerships.length })}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+        </>
+      )}
+      <DropdownMenuCheckboxItem
+        checked={includeNotes}
+        onCheckedChange={(checked) =>
+          void setIncludeNotes(checked === true).catch((err: unknown) =>
+            notify.failed(err, t("common.saveFailed")),
+          )
+        }
+        onSelect={(e) => e.preventDefault()}
+      >
+        {t("workflow.export.includeNotes")}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => exportReport("pdf")}>
         {t("ui.pdfReport")}
       </DropdownMenuItem>

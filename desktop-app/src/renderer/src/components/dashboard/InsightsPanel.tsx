@@ -100,13 +100,16 @@ export function InsightsPanel({
                       </span>
                     )}{" "}
                     — {alertMessage(a, t)}
-                    <span className="block text-xs text-muted-foreground">
-                      {t("dashboard.review.ruleLabel")}{" "}
-                      {t(
-                        `dashboard.review.rules.${a.kind}`,
-                        ruleValues(parameters),
-                      )}
-                    </span>
+                    {/* The share rule is explained once in the ⓘ above. */}
+                    {a.kind !== "high-eal" && (
+                      <span className="block text-xs text-muted-foreground">
+                        {t("dashboard.review.ruleLabel")}{" "}
+                        {t(
+                          `dashboard.review.rules.${a.kind}`,
+                          ruleValues(parameters),
+                        )}
+                      </span>
+                    )}
                   </span>
                 </Button>
               </li>

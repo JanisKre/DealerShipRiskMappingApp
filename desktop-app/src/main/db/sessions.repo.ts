@@ -1,6 +1,9 @@
+import type { z } from "zod";
 import {
+  AnalyzedDealershipSchema,
   BoundaryEditStateSchema,
   DealershipInputSchema,
+  RiskParametersSchema,
   type AnalyzedDealership,
   type BoundaryEditState,
   type DealershipInput,
@@ -8,6 +11,7 @@ import {
   type Session,
 } from "@shared/types";
 import { stripRetiredPerils } from "@shared/retired-perils";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { getDb } from "../db/database";
 
 /**
@@ -58,29 +62,38 @@ export function loadSession(id: string): Session | null {
       }
     | undefined;
   if (!row) return null;
-  let stored: AnalyzedDealership[] | StoredEnvelope;
+  let stored: unknown[] | StoredEnvelope;
   try {
-    stored = JSON.parse(row.data) as AnalyzedDealership[] | StoredEnvelope;
+    stored = JSON.parse(row.data) as unknown[] | StoredEnvelope;
   } catch {
     return null;
   }
   // `null` or a scalar in the column (damaged or hand-edited row).
   if (typeof stored !== "object" || stored === null) return null;
-  const inline = Array.isArray(stored) ? stored : stored.dealerships;
-  const dealerships = (
+  const inline: unknown = Array.isArray(stored) ? stored : stored.dealerships;
+  const sites = restoreSites(
+    id,
     Array.isArray(inline)
       ? inline
-      : storedSites(id, Array.isArray(stored) ? undefined : stored.order)
-  ).map(stripRetiredPerils);
+      : storedSites(id, Array.isArray(stored) ? undefined : stored.order),
+  );
+  const dealerships = sites.dealerships;
+  const parameters = Array.isArray(stored)
+    ? undefined
+    : restoreParameters(id, stored.parameters);
+  const pendingAnalysis = [
+    ...(!Array.isArray(stored) && stored.pendingAnalysis
+      ? validPendingAnalysis(stored.pendingAnalysis)
+      : []),
+    ...sites.unanalysed,
+  ];
   return {
     id: row.id,
     name: row.name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     dealerships,
-    ...(!Array.isArray(stored) && stored.parameters
-      ? { parameters: stored.parameters }
-      : {}),
+    ...(parameters ? { parameters } : {}),
     ...(!Array.isArray(stored) &&
     typeof stored.parametersRevision === "number" &&
     Number.isInteger(stored.parametersRevision) &&
@@ -90,8 +103,9 @@ export function loadSession(id: string): Session | null {
     ...(!Array.isArray(stored) && stored.boundaryEdits
       ? { boundaryEdits: validBoundaryEdits(stored.boundaryEdits) }
       : {}),
-    ...(!Array.isArray(stored) && stored.pendingAnalysis
-      ? { pendingAnalysis: validPendingAnalysis(stored.pendingAnalysis) }
+    ...(pendingAnalysis.length > 0 ||
+    (!Array.isArray(stored) && stored.pendingAnalysis)
+      ? { pendingAnalysis }
       : {}),
     ...(!Array.isArray(stored) && stored.pendingErrors
       ? { pendingErrors: validPendingErrors(stored.pendingErrors) }
@@ -109,21 +123,26 @@ export function loadSession(id: string): Session | null {
  * rows the order does not name (it should name all) follow in insert
  * order. A row that no longer parses is skipped.
  */
-function storedSites(sessionId: string, order: unknown): AnalyzedDealership[] {
+function storedSites(sessionId: string, order: unknown): unknown[] {
   const rows = getDb()
     .prepare(
       "SELECT site_id, data FROM session_sites WHERE session_id = ? ORDER BY rowid",
     )
     .all(sessionId) as Array<{ site_id: string; data: string }>;
-  const byId = new Map<string, AnalyzedDealership>();
+  // Raw JSON values: `restoreSites` validates them.
+  const byId = new Map<string, unknown>();
   for (const row of rows) {
     try {
-      byId.set(row.site_id, JSON.parse(row.data) as AnalyzedDealership);
+      byId.set(row.site_id, JSON.parse(row.data) as unknown);
     } catch {
-      // A damaged row loses that location, not the portfolio.
+      console.error("Stored location is not JSON; skipped", {
+        event: "session-site-unreadable",
+        sessionId,
+        siteId: row.site_id,
+      });
     }
   }
-  const out: AnalyzedDealership[] = [];
+  const out: unknown[] = [];
   if (Array.isArray(order)) {
     for (const id of order) {
       const site = typeof id === "string" ? byId.get(id) : undefined;
@@ -133,6 +152,188 @@ function storedSites(sessionId: string, order: unknown): AnalyzedDealership[] {
     }
   }
   return [...out, ...byId.values()];
+}
+
+/**
+ * Stored locations, validated. Rows are written through the validated
+ * `sessions:save` channel, but a row from an older version may no longer
+ * match today's schema (a bound tightened, a field retired). Such a row is
+ * repaired, not trusted and not dropped: the parts that do not parse are
+ * removed (`salvageParse`), so the location keeps everything else. A
+ * location that cannot be restored as analysed (no valid id or position)
+ * but whose input still parses goes back into the analysis queue, so the
+ * user can analyse it again. Only a row with no usable input is lost.
+ * Every repair is logged.
+ */
+function restoreSites(
+  sessionId: string,
+  raw: unknown[],
+): { dealerships: AnalyzedDealership[]; unanalysed: DealershipInput[] } {
+  const dealerships: AnalyzedDealership[] = [];
+  const unanalysed: DealershipInput[] = [];
+  for (const value of raw) {
+    const siteId = idOf(value);
+    const restored = salvageParse(
+      AnalyzedDealershipSchema,
+      withoutRetiredPerils(value),
+    );
+    if (restored) {
+      if (restored.dropped.length > 0) {
+        console.warn("Stored location repaired on load", {
+          event: "session-site-repaired",
+          sessionId,
+          siteId,
+          dropped: restored.dropped,
+        });
+      }
+      dealerships.push(restored.data);
+      continue;
+    }
+    const input = salvageParse(DealershipInputSchema, value);
+    console.error("Stored location could not be restored", {
+      event: "session-site-unreadable",
+      sessionId,
+      siteId,
+      requeued: input !== null,
+    });
+    if (input) unanalysed.push(input.data);
+  }
+  return { dealerships, unanalysed };
+}
+
+/**
+ * Session parameters, validated. A value that no longer parses (a bound
+ * tightened since it was saved) is removed and takes today's default
+ * (`DEFAULT_RISK_PARAMETERS`); every other value the user set is kept.
+ * Without any usable value the session loads without its own parameters
+ * and the renderer uses the defaults.
+ */
+function restoreParameters(
+  sessionId: string,
+  raw: unknown,
+): RiskParameters | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const whole = RiskParametersSchema.safeParse(raw);
+  if (whole.success) return whole.data;
+  const valid = salvageParse(RiskParametersSchema.partial(), raw);
+  const merged = valid
+    ? RiskParametersSchema.safeParse({
+        ...DEFAULT_RISK_PARAMETERS,
+        ...valid.data,
+      })
+    : null;
+  console.warn("Stored session parameters repaired on load", {
+    event: "session-parameters-repaired",
+    sessionId,
+    dropped: valid && merged?.success ? valid.dropped : ["(all)"],
+  });
+  return merged?.success ? merged.data : undefined;
+}
+
+/** The id of a raw stored location, for logs. */
+function idOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const id = (value as { id?: unknown }).id;
+  return typeof id === "string" ? id.slice(0, 200) : undefined;
+}
+
+/**
+ * `stripRetiredPerils` on a raw stored location, before validation, so a
+ * session from before the hail-only model loads quietly. It reads only
+ * `natCat` and `risk`; a row where those have another shape is passed on
+ * as stored, and validation repairs it.
+ */
+function withoutRetiredPerils(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  try {
+    return stripRetiredPerils(value as AnalyzedDealership);
+  } catch {
+    return value;
+  }
+}
+
+/** Passes over a stored value; each removes what the last parse rejected. */
+const MAX_REPAIR_PASSES = 20;
+
+/**
+ * Parses a stored value with `schema`, removing what does not parse instead
+ * of rejecting the whole value: an invalid field or array entry is removed
+ * (so an optional field is absent and a defaulted one gets its default);
+ * a missing required field removes the object that holds it. Returns the
+ * parsed value and the removed paths, or null when even the root does not
+ * parse. The input is not changed.
+ */
+export function salvageParse<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+): { data: T; dropped: string[] } | null {
+  let current: unknown;
+  try {
+    current = structuredClone(value);
+  } catch {
+    return null;
+  }
+  const dropped: string[] = [];
+  for (let pass = 0; pass < MAX_REPAIR_PASSES; pass++) {
+    const parsed = schema.safeParse(current);
+    if (parsed.success) return { data: parsed.data, dropped };
+    const targets = new Map<string, PropertyKey[]>();
+    for (const issue of parsed.error.issues) {
+      const path = [...issue.path];
+      if (issue.code === "unrecognized_keys") {
+        for (const key of issue.keys)
+          targets.set(label([...path, key]), [...path, key]);
+        continue;
+      }
+      // A missing value is repaired by removing what should hold it.
+      const target =
+        valueAt(current, path) === undefined ? path.slice(0, -1) : path;
+      if (target.length === 0) return null;
+      targets.set(label(target), target);
+    }
+    // Deepest first, and later array entries before earlier ones, so a
+    // removal never shifts a path still to be removed.
+    const ordered = [...targets.values()].sort(
+      (a, b) =>
+        b.length - a.length || Number(b.at(-1) ?? 0) - Number(a.at(-1) ?? 0),
+    );
+    for (const path of ordered) {
+      if (removeAt(current, path)) dropped.push(label(path));
+    }
+  }
+  return null;
+}
+
+function label(path: readonly PropertyKey[]): string {
+  return path.map(String).join(".");
+}
+
+function valueAt(root: unknown, path: readonly PropertyKey[]): unknown {
+  let node = root;
+  for (const key of path) {
+    if (typeof node !== "object" || node === null) return undefined;
+    node = (node as Record<PropertyKey, unknown>)[key];
+  }
+  return node;
+}
+
+function removeAt(root: unknown, path: readonly PropertyKey[]): boolean {
+  const parent = valueAt(root, path.slice(0, -1));
+  const key = path.at(-1);
+  if (key === undefined || typeof parent !== "object" || parent === null) {
+    return false;
+  }
+  if (Array.isArray(parent)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= parent.length) {
+      return false;
+    }
+    parent.splice(index, 1);
+    return true;
+  }
+  if (!(key in parent)) return false;
+  delete (parent as Record<PropertyKey, unknown>)[key];
+  return true;
 }
 
 /** All JSON rows of a portfolio's locations (portfolio index). */
@@ -145,9 +346,9 @@ export function storedSiteRows(sessionId: string): string[] {
 }
 
 interface StoredEnvelope {
-  dealerships?: AnalyzedDealership[];
+  dealerships?: unknown;
   order?: unknown;
-  parameters?: RiskParameters;
+  parameters?: unknown;
   parametersRevision?: unknown;
   boundaryEdits?: unknown;
   pendingAnalysis?: unknown;

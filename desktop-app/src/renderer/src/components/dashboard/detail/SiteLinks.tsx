@@ -188,12 +188,8 @@ export function WebsiteRow({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <Globe className="size-3.5 shrink-0 text-muted-foreground" />
       {website ? (
-        <Button
-          asChild
-          variant="link"
-          className="h-auto min-w-0 justify-start p-0"
-        >
-          <a href={website} target="_blank" rel="noreferrer" title={website}>
+        <Button asChild variant="link" size="inline" className="justify-start">
+          <a href={website} target="_blank" rel="noreferrer">
             <span className="truncate">{websiteLabel(website)}</span>
           </a>
         </Button>
@@ -289,7 +285,8 @@ export function OsmDetailsSection({
           <Button
             asChild
             variant="link"
-            className="h-auto justify-start gap-1.5 p-0 font-normal"
+            size="inline"
+            className="justify-start gap-1.5 font-normal"
           >
             <a href={`mailto:${details.email}`}>
               <Mail className="size-3.5 shrink-0 text-muted-foreground" />

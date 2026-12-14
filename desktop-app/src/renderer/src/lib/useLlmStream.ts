@@ -6,8 +6,8 @@ interface StreamState {
   text: string;
   streaming: boolean;
   error: string | null;
-  /** Only set for NL query: hit IDs from phase 1. */
-  matchedIds: string[] | null;
+  /** The model that answered, as the provider reported it (when done). */
+  model: string | null;
 }
 
 /**
@@ -24,7 +24,7 @@ export function useLlmStream(): StreamState & {
     text: "",
     streaming: false,
     error: null,
-    matchedIds: null,
+    model: null,
   });
   const stopRef = useRef<(() => void) | null>(null);
 
@@ -37,26 +37,24 @@ export function useLlmStream(): StreamState & {
   const reset = useCallback(() => {
     stopRef.current?.();
     stopRef.current = null;
-    setState({ text: "", streaming: false, error: null, matchedIds: null });
+    setState({ text: "", streaming: false, error: null, model: null });
   }, []);
 
   const start = useCallback((req: LlmStreamRequest) => {
     stopRef.current?.();
-    setState({ text: "", streaming: true, error: null, matchedIds: null });
+    setState({ text: "", streaming: true, error: null, model: null });
 
     stopRef.current = window.api.llmStream(req, (chunk: LlmStreamChunk) => {
       setState((s) => {
         switch (chunk.type) {
           case "token":
             return { ...s, text: s.text + chunk.token };
-          case "filter":
-            return { ...s, matchedIds: chunk.matchedIds };
           case "done":
-            // Finished without a single character (and without query
-            // hits): say so, instead of a spinner that just disappears.
-            return s.text === "" && s.matchedIds == null
+            // Finished without a single character: say so, instead of a
+            // spinner that just disappears.
+            return s.text === ""
               ? { ...s, streaming: false, error: LLM_EMPTY_ANSWER }
-              : { ...s, streaming: false };
+              : { ...s, streaming: false, model: chunk.model ?? null };
           case "error":
             return { ...s, streaming: false, error: chunk.message };
           default:

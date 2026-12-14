@@ -11,6 +11,9 @@ import { z } from "zod";
 import { IPC } from "@shared/ipc-channels";
 import {
   ipcRequest,
+  ipcResponse,
+  type IpcRequest,
+  type IpcResponse,
   LlmStreamEnvelopeSchema,
   LlmStreamRequestSchema,
   DealerDirectoryRefreshEnvelopeSchema,
@@ -38,7 +41,8 @@ import {
 } from "../services/llm-agents.service";
 import { closeDb } from "../db/database";
 import { clearAiLog, getAiLogEntry, listAiLog } from "../db/ai-log.repo";
-import { withAiFeature } from "../services/ai-log.service";
+import { withAiFeature, withAiSite } from "../services/ai-log.service";
+import { captureAiModel } from "../services/llm-client";
 import { exportAiLog } from "../services/ai-log-export.service";
 import {
   agentGatewayStatus,
@@ -62,6 +66,9 @@ import {
 import { isLocalEngine } from "@shared/decision-engines";
 import { scheduleDataReset } from "../services/data-reset.service";
 import { exportDiagnostics } from "../services/diagnostics.service";
+import { createBackup, requestRestore } from "../services/backup.service";
+import { getPolicyStatus } from "../services/policy.service";
+import { clearGeocodingCache } from "../services/geocoding.service";
 import {
   checkForUpdates,
   downloadUpdate,
@@ -85,11 +92,15 @@ import {
   exportPortfolioFile,
   exportReport,
   exportReadonlyView,
+  exportComparison,
   importPortfolioFile,
   captureMap,
 } from "../services/export.service";
 import { geocode } from "../services/geocoding.service";
-import { exportLocationReport } from "../services/location-report.service";
+import {
+  exportLocationReport,
+  exportLocationReports,
+} from "../services/location-report.service";
 import { rememberExport, showExportInFolder } from "../services/exported-files";
 import { getHailZoneOverlay } from "../services/hail-zone-overlay/overlay.service";
 import { buildingOverlayAt } from "../services/detection/roof-mask.service";
@@ -121,8 +132,6 @@ import {
   generateDashboardSurface,
   detectLocalRuntimes,
   listLlmModels,
-  nlQueryFilter,
-  nlQuerySummaryStream,
   portfolioChatStream,
   testLlmConnection,
 } from "../services/llm.service";
@@ -144,6 +153,7 @@ import {
   setMcpServerToken,
   setNatCatApiKey,
   setSettings,
+  setWeatherApiKey,
 } from "../services/settings.service";
 import { prefetchContextImagery } from "../services/tiles.service";
 import { configureCustomOverpass } from "../services/boundary/overpass-client";
@@ -195,9 +205,16 @@ import { isAppRendererUrl } from "../app-protocol";
  * boundary with the associated Zod schema before service code runs.
  */
 
-type Handler<K extends keyof typeof ipcRequest> = (
-  input: z.infer<(typeof ipcRequest)[K]>,
-) => unknown | Promise<unknown>;
+/** Channels answered over invoke: a request and a response schema each. */
+type InvokeChannel = keyof typeof ipcRequest & keyof typeof ipcResponse;
+
+/**
+ * A handler must return the channel's response type: a service whose result
+ * drifts from `ipcResponse` fails the typecheck here, not in the renderer.
+ */
+type Handler<K extends InvokeChannel> = (
+  input: IpcRequest[K],
+) => IpcResponse[K] | Promise<IpcResponse[K]>;
 
 type MainWindowProvider = () => BrowserWindow | null;
 let mainWindowProvider: MainWindowProvider = () => null;
@@ -221,17 +238,58 @@ function isTrustedSender(event: {
   return isAppRendererUrl(frame.url, devUrl);
 }
 
-function handle<K extends keyof typeof ipcRequest>(
-  channel: K,
-  fn: Handler<K>,
-): void {
+/**
+ * The request schemas typed per channel. Checked key by key here, so a
+ * generic handler gets its parsed input without a cast.
+ */
+const requestSchemas: { [K in InvokeChannel]: z.ZodType<IpcRequest[K]> } =
+  ipcRequest;
+
+/**
+ * Checks a handler's result against the channel's response schema and logs
+ * a structured error on a mismatch. It never throws and never changes the
+ * result: a response that drifted from its schema is a bug to fix, not a
+ * reason to fail the user's action. The handler types already enforce the
+ * shape at compile time; this catches what types cannot (a service that
+ * casts, `NaN` where a finite number is required, a string too long).
+ */
+export function checkIpcResponse(
+  channel: InvokeChannel,
+  result: unknown,
+): boolean {
+  const checked = ipcResponse[channel].safeParse(result);
+  if (checked.success) return true;
+  console.error("IPC response does not match its schema", {
+    event: "ipc-response-mismatch",
+    channel,
+    issues: checked.error.issues.slice(0, 10).map((issue) => ({
+      path: issue.path.map(String).join("."),
+      code: issue.code,
+      message: issue.message,
+    })),
+  });
+  return false;
+}
+
+/**
+ * Response checks run in development builds and in tests, not in a
+ * packaged build: they would parse every response a second time (whole
+ * portfolios, detection boxes) for a check that only logs, and the types
+ * already hold the shape. Tests and daily development surface a drift.
+ */
+function shouldCheckResponses(): boolean {
+  return !app.isPackaged;
+}
+
+function handle<K extends InvokeChannel>(channel: K, fn: Handler<K>): void {
+  const schema = requestSchemas[channel];
   ipcMain.handle(channel, async (event, rawInput) => {
     if (!isTrustedSender(event)) throw new Error("Rejected IPC sender");
-    const parsed = ipcRequest[channel].parse(rawInput);
+    const parsed = schema.parse(rawInput);
     // AI requests made while handling this call are filed under the channel.
-    return withAiFeature(channel, () =>
-      fn(parsed as z.infer<(typeof ipcRequest)[K]>),
-    );
+    const result = await withAiFeature(channel, () => fn(parsed));
+    if (shouldCheckResponses()) checkIpcResponse(channel, result);
+    return result;
   });
 }
 
@@ -400,16 +458,41 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.importPortfolioFile, (request) =>
     importPortfolioFile(request?.locale),
   );
-  handle(IPC.exportReport, async ({ session, format, locale }) => ({
-    path: rememberExport(
-      await exportReport(
-        session,
-        format,
-        locale,
-        getSettings().decisions?.thresholds,
+  handle(
+    IPC.exportReport,
+    async ({ session, format, locale, includeNotes, portfolioSites }) => ({
+      path: rememberExport(
+        await exportReport(
+          session,
+          format,
+          locale,
+          getSettings().decisions?.thresholds,
+          { includeNotes, portfolioSites },
+        ),
       ),
-    ),
+    }),
+  );
+  handle(IPC.exportComparison, async ({ current, baseline, locale }) => ({
+    path: rememberExport(await exportComparison(current, baseline, locale)),
   }));
+  handle(IPC.exportLocationReports, async (request) => {
+    const result = await exportLocationReports(
+      request.items.map((item) => ({
+        ...item,
+        locale: request.locale,
+        includeNotes: request.includeNotes,
+        sessionId: request.sessionId,
+      })),
+      (input) =>
+        input.sessionId
+          ? reportStockSeries(input.sessionId, input.dealership)
+          : null,
+    );
+    return {
+      path: rememberExport(result?.folder ?? null),
+      count: result?.count ?? 0,
+    };
+  });
   handle(IPC.exportLocationReport, async (input) => ({
     path: rememberExport(
       await exportLocationReport(
@@ -528,6 +611,18 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     return { ok: true };
   });
 
+  handle(IPC.policyGet, () => getPolicyStatus());
+  handle(IPC.backupCreate, async () => ({
+    path: rememberExport(await createBackup(mainWindowProvider())),
+  }));
+  // The main process asks once more in a native dialog (backup.service.ts).
+  handle(IPC.backupRestore, () => requestRestore(mainWindowProvider()));
+  handle(IPC.geocodingCacheClear, () => ({ removed: clearGeocodingCache() }));
+  handle(IPC.weatherSetApiKey, ({ apiKey }) => {
+    setWeatherApiKey(apiKey);
+    return { ok: true };
+  });
+
   handle(IPC.aiLogList, ({ offset }) => listAiLog(offset));
   handle(IPC.aiLogGet, ({ id }) => getAiLogEntry(id));
   handle(IPC.aiLogClear, () => {
@@ -555,11 +650,11 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   });
   handle(IPC.mcpChatLookup, ({ question }) => mcpChatLookup(question));
 
-  handle(IPC.llmSiteCheck, ({ lat, lon, boundary, history }) =>
-    checkSite(lat, lon, boundary, history),
+  handle(IPC.llmSiteCheck, ({ siteId, lat, lon, boundary, history }) =>
+    withAiSite(siteId, () => checkSite(lat, lon, boundary, history)),
   );
-  handle(IPC.llmBoundaryOpinion, ({ lat, lon, boundary }) =>
-    boundaryOpinion(lat, lon, boundary),
+  handle(IPC.llmBoundaryOpinion, ({ siteId, lat, lon, boundary }) =>
+    withAiSite(siteId, () => boundaryOpinion(lat, lon, boundary)),
   );
   handle(IPC.decisionsAnswer, ({ lat, lon, boundary, engine }) =>
     answerSiteQuestions(lat, lon, boundary, engine),
@@ -594,12 +689,19 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     setDecisionApiKey(kind, key);
     return { ok: true };
   });
-  handle(IPC.llmEvidenceMemo, ({ dealership, parameters }) =>
-    writeEvidenceMemo(dealership, parameters),
-  );
-  handle(IPC.llmQuestionnaireAnswers, async ({ questions, reply }) => ({
-    answers: await extractQuestionnaireAnswers(questions, reply),
-  }));
+  // The model is returned so an adopted text can name it.
+  handle(IPC.llmEvidenceMemo, async ({ dealership, parameters }) => {
+    const { result, model } = await captureAiModel(() =>
+      writeEvidenceMemo(dealership, parameters),
+    );
+    return { ...result, ...(model ? { model } : {}) };
+  });
+  handle(IPC.llmQuestionnaireAnswers, async ({ siteId, questions, reply }) => {
+    const { result, model } = await captureAiModel(() =>
+      withAiSite(siteId, () => extractQuestionnaireAnswers(questions, reply)),
+    );
+    return { answers: result, ...(model ? { model } : {}) };
+  });
 
   registerLlmStreaming();
   registerModelDownload();
@@ -809,36 +911,25 @@ async function runStream(
   signal: AbortSignal,
   send: (chunk: LlmStreamChunk) => void,
 ): Promise<void> {
-  if (req.kind === "chat") {
-    for await (const token of portfolioChatStream(
-      req.messages,
-      req.sessionContext,
-      signal,
-      req.toolResults,
-    )) {
-      send({ type: "token", token });
+  const stream =
+    req.kind === "chat"
+      ? portfolioChatStream(
+          req.messages,
+          req.sessionContext,
+          signal,
+          req.toolResults,
+        )
+      : explainStream(req.topic, req.facts, signal);
+  // Read by hand: the stream's return value names the model that answered.
+  for (;;) {
+    const step = await stream.next();
+    if (step.done) {
+      const model = step.value?.model;
+      send({ type: "done", ...(model ? { model } : {}) });
+      return;
     }
-  } else if (req.kind === "explain") {
-    for await (const token of explainStream(req.topic, req.facts, signal)) {
-      send({ type: "token", token });
-    }
-  } else {
-    // NL query: phase 1 deterministic filter, then phase 2 summary stream
-    const { filter, matchedIds } = await nlQueryFilter(
-      req.question,
-      req.dealerships,
-    );
-    send({ type: "filter", filter, matchedIds });
-    const matched = req.dealerships.filter((d) => matchedIds.includes(d.id));
-    for await (const token of nlQuerySummaryStream(
-      req.question,
-      matched,
-      signal,
-    )) {
-      send({ type: "token", token });
-    }
+    send({ type: "token", token: step.value });
   }
-  send({ type: "done" });
 }
 
 /**

@@ -5,6 +5,10 @@ import type { TFunction } from "i18next";
 import {
   BriefcaseBusiness,
   CheckSquare,
+  ClipboardCheck,
+  FileDown,
+  Loader2,
+  RefreshCw,
   ChevronRight,
   MapPinned,
   MoreHorizontal,
@@ -18,17 +22,20 @@ import {
   X,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
-import type { AnalyzedDealership } from "@shared/types";
+import {
+  REVIEW_STATUSES,
+  type AnalyzedDealership,
+  type ReviewStatus,
+} from "@shared/types";
+import { locationReportItem } from "@renderer/components/dashboard/locationReportItem";
+import { exportIncludesNotes } from "@renderer/lib/exportOptions";
+import { exportLocale } from "@renderer/lib/format";
 import {
   dealershipHailZone,
   haversineKm,
   nearbyInsured,
 } from "@shared/risk-math";
-import {
-  SAMPLE_SIZES,
-  loadSampleDataset,
-  type SampleSize,
-} from "@renderer/lib/sampleDatasets";
+import { SampleDataMenu } from "@renderer/components/upload/SampleDataMenu";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
@@ -100,6 +107,8 @@ type SortKey = "eal" | "name" | "zone" | "nearby";
 const PAGE = 100;
 /** From this many locations on, search, sort and filter are offered. */
 const TOOLS_FROM = 10;
+/** Site reports per batch export (each fetches aerial tiles). */
+const BULK_REPORTS_MAX = 500;
 
 /** Why a search lists a row whose name did not match (see `matchLocation`). */
 function matchHintText(
@@ -173,6 +182,10 @@ export function LocationsPanel({
   const setInsuredForDealerships = useAppStore(
     (s) => s.setInsuredForDealerships,
   );
+  const reanalyzeDealerships = useAppStore((s) => s.reanalyzeDealerships);
+  const setReviewDecision = useAppStore((s) => s.setReviewDecision);
+  const sessionId = useAppStore((s) => s.sessionId);
+  const [exportingReports, setExportingReports] = useState(false);
 
   // Multi-select for bulk removal — purely local UI state, decoupled from
   // `selectedId` (which drives the map focus / detail subject).
@@ -253,6 +266,59 @@ export function LocationsPanel({
     notify.success(t("map.locationsPanel.deleteSelectedToast", { count }));
   }
 
+  /** Runs the analysis again for the selected sites (one batch run). */
+  function reanalyzeSelected(): void {
+    const ids = [...selectedIds];
+    setSelectedIds(new Set());
+    notify.info(t("workflow.bulk.reanalyzeStarted", { count: ids.length }));
+    void reanalyzeDealerships(ids);
+  }
+
+  /** Records the same review status for every selected site. */
+  function setSelectedReviewStatus(status: ReviewStatus): void {
+    const ids = [...selectedIds];
+    setReviewDecision(ids, status)
+      .then(() =>
+        notify.success(
+          t("workflow.bulk.reviewStatusSet", {
+            count: ids.length,
+            status: t(`workflow.review.status.${status}`),
+          }),
+        ),
+      )
+      .catch((err: unknown) => notify.failed(err, t("common.saveFailed")));
+  }
+
+  /** One site report per selected site, into a folder the user picks. */
+  async function exportSelectedReports(): Promise<void> {
+    const state = useAppStore.getState();
+    const sites = state.dealerships.filter((d) => selectedIds.has(d.id));
+    if (sites.length === 0) return;
+    if (sites.length > BULK_REPORTS_MAX) {
+      notify.warning(
+        t("workflow.bulk.reportsTooMany", { max: BULK_REPORTS_MAX }),
+      );
+      return;
+    }
+    setExportingReports(true);
+    try {
+      const { path, count } = await window.api.exportLocationReports({
+        items: sites.map((d) =>
+          locationReportItem(t, d, state.dealerships, state.parameters),
+        ),
+        locale: exportLocale(),
+        includeNotes: await exportIncludesNotes(),
+        ...(sessionId ? { sessionId } : {}),
+      });
+      if (path && count > 0)
+        notify.exported("workflow.bulk.reportsExported", path);
+    } catch (err) {
+      notify.error(t("dashboard.detailDialog.reportFailed"), { cause: err });
+    } finally {
+      setExportingReports(false);
+    }
+  }
+
   function markSelectedInsured(insured: boolean): void {
     const count = selectedIds.size;
     setInsuredForDealerships([...selectedIds], insured);
@@ -273,19 +339,6 @@ export function LocationsPanel({
     const file = e.target.files?.[0];
     if (file && onUploadFile) await onUploadFile(file);
     if (uploadRef.current) uploadRef.current.value = "";
-  }
-
-  /** A bundled sample portfolio, through the same import as a picked file. */
-  async function importSample(size: SampleSize): Promise<void> {
-    if (!onUploadFile) return;
-    let file: File;
-    try {
-      file = await loadSampleDataset(size);
-    } catch (error) {
-      notify.error(t("map.locationsPanel.sampleDataFailed"), { cause: error });
-      return;
-    }
-    await onUploadFile(file);
   }
 
   const subject = useMemo(
@@ -639,7 +692,7 @@ export function LocationsPanel({
                   <Button
                     type="button"
                     variant="link"
-                    className="h-auto p-0 text-xs"
+                    size="inline"
                     onClick={resetFilters}
                   >
                     {t("ui.resetFilters")}
@@ -709,6 +762,60 @@ export function LocationsPanel({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <HintButton
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    disabled={selectedIds.size === 0}
+                    aria-label={t("workflow.bulk.reviewStatus")}
+                  >
+                    <ClipboardCheck />
+                  </HintButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>
+                    {t("workflow.bulk.reviewStatus")}
+                  </DropdownMenuLabel>
+                  {REVIEW_STATUSES.map((status) => (
+                    <DropdownMenuItem
+                      key={status}
+                      onSelect={() => setSelectedReviewStatus(status)}
+                    >
+                      {t(`workflow.review.status.${status}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <HintButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                disabled={selectedIds.size === 0 || batchRunning}
+                onClick={reanalyzeSelected}
+                aria-label={
+                  batchRunning
+                    ? t("workflow.bulk.reanalyzeBusy")
+                    : t("workflow.bulk.reanalyze")
+                }
+              >
+                <RefreshCw />
+              </HintButton>
+              <HintButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                disabled={selectedIds.size === 0 || exportingReports}
+                onClick={() => void exportSelectedReports()}
+                aria-label={t("workflow.bulk.reports")}
+              >
+                {exportingReports ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <FileDown />
+                )}
+              </HintButton>
               <HintButton
                 type="button"
                 size="icon-xs"
@@ -837,6 +944,16 @@ export function LocationsPanel({
                   description={t("map.locationsPanel.emptyHint")}
                   action={
                     <>
+                      {onUploadFile && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => uploadRef.current?.click()}
+                        >
+                          <Paperclip />
+                          {t("map.locationsPanel.importFileShort")}
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -847,44 +964,7 @@ export function LocationsPanel({
                         {t("map.locationsPanel.addAddress")}
                       </Button>
                       {onUploadFile && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => uploadRef.current?.click()}
-                        >
-                          <Paperclip />
-                          {t("map.locationsPanel.importFileShort")}
-                        </Button>
-                      )}
-                      {onUploadFile && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="link"
-                              size="sm"
-                              className="h-auto w-full whitespace-normal"
-                            >
-                              {t("map.locationsPanel.sampleData")}
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="center">
-                            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                              {t("map.locationsPanel.sampleDataSource")}
-                            </DropdownMenuLabel>
-                            {SAMPLE_SIZES.map((size) => (
-                              <DropdownMenuItem
-                                key={size}
-                                onSelect={() => void importSample(size)}
-                              >
-                                {t("map.locationsPanel.sampleDataSize", {
-                                  count: size,
-                                })}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <SampleDataMenu onUploadFile={onUploadFile} />
                       )}
                     </>
                   }

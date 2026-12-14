@@ -7,6 +7,7 @@ import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import { HailZoneBadge } from "@renderer/components/dashboard/HailZoneBadge";
 import { NoEalBadge } from "@renderer/components/dashboard/EstimateMark";
 import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import {
@@ -15,7 +16,6 @@ import {
   TooltipTrigger,
 } from "@renderer/components/ui/tooltip";
 import { cn } from "@renderer/lib/utils";
-import { hailZoneColor } from "@renderer/lib/riskColor";
 import { eur, num } from "@renderer/lib/format";
 
 /** One row of the map's location list. */
@@ -42,7 +42,7 @@ export function neighborSummaryText(
   return t("map.locationsPanel.neighborSummary.other", { count, radius });
 }
 
-/** A clickable location row with a risk dot and relationship badges. */
+/** A clickable location row with its hail zone badge and relationship badges. */
 export function LocationRow({
   row,
   selected,
@@ -74,7 +74,7 @@ export function LocationRow({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const { d, distanceKm, sameGroup, inRadius } = row;
-  const hailZone = dealershipHailZone(d)?.zone;
+  const hailZone = dealershipHailZone(d);
 
   return (
     <li
@@ -102,19 +102,6 @@ export function LocationRow({
         onClick={() => (selectMode ? onToggleCheck?.(d.id) : onSelect(d.id))}
         aria-pressed={selectMode ? checked : selected}
       >
-        {/* Decorative: the zone is read out in the row text. */}
-        <span
-          aria-hidden
-          className={cn(
-            "mt-1 size-2.5 shrink-0 rounded-full",
-            hailZone == null && "bg-muted-foreground/50",
-          )}
-          style={
-            hailZone != null
-              ? { backgroundColor: hailZoneColor(hailZone) }
-              : undefined
-          }
-        />
         <div className="min-w-0 flex-1">
           {/* Full width for the name, two lines before it is cut (MAP-02). */}
           <div className="line-clamp-2 font-medium break-words">{d.name}</div>
@@ -123,7 +110,14 @@ export function LocationRow({
               {matchHint}
             </div>
           )}
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+            {/* The zone as the table's badge: text, not only a color. */}
+            {hailZone != null && (
+              <HailZoneBadge
+                zone={hailZone.zone}
+                estimated={hailZone.source === "estimated"}
+              />
+            )}
             {analyzing ? (
               <>
                 <PendingSpinner pending />

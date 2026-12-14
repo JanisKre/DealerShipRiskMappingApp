@@ -95,13 +95,13 @@ describe("modelMatchesManifest", () => {
     );
   });
 
-  it("accepts a manifest without a checksum (legacy model), with a warning", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("refuses a manifest without a checksum (legacy model): the file cannot be checked", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(
       modelMatchesManifest("/nowhere/model.onnx", LEGACY_VISDRONE_MANIFEST),
-    ).toBe(true);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    ).toBe(false);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 

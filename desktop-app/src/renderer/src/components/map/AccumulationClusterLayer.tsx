@@ -7,7 +7,7 @@ import {
   estimateHailZoneFromScore,
 } from "@shared/risk-math";
 import { hailZoneColor } from "@renderer/lib/riskColor";
-import { eur } from "@renderer/lib/format";
+import { eur, pct } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 
 /** Opacity range for a cluster's EAL share (weak -> strong). */
@@ -86,13 +86,21 @@ export function AccumulationClusterLayer({
                   })}
                 </div>
                 <div>
-                  {t("ui.value")}: {eur(c.totalExposureEur)}
+                  {t("dashboard.totalExposure")}: {eur(c.totalExposureEur)}
                 </div>
                 <div>
                   {t("dashboard.totalEal")}: {eur(c.totalEalEur)}
                 </div>
+                {/* The loss scenario, named after its damage fraction
+                    (`scenarioDamageMedium`), gross and net of terms. */}
                 <div>
-                  {t("ui.natCatKpi")}: {eur(c.natCatKpiEur)}
+                  {t("ui.scenarioLoss", {
+                    pct: pct(parameters.scenarioDamageMedium),
+                  })}
+                  : {eur(c.natCatKpiEur)}
+                  {c.natCatKpiNetEur != null &&
+                    c.natCatKpiNetEur !== c.natCatKpiEur &&
+                    ` · ${t("ui.scenarioLossNet", { value: eur(c.natCatKpiNetEur) })}`}
                 </div>
               </div>
             </Tooltip>

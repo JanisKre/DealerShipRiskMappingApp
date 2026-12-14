@@ -88,10 +88,7 @@ test("dashboard tiles can be reordered without dragging", async () => {
       );
   await expect(page.locator("section[draggable]").first()).toBeVisible();
   const before = await order();
-  expect(before.slice(0, 2)).toEqual([
-    "Portfolio-KPIs",
-    "Hagelzonen-Verteilung",
-  ]);
+  expect(before.slice(0, 2)).toEqual(["Portfolio-KPIs", "Standorttabelle"]);
   // Keyboard only: focus the button, press Enter.
   const later = page.getByRole("button", {
     name: "Kachel nach hinten verschieben: Portfolio-KPIs",
@@ -99,7 +96,7 @@ test("dashboard tiles can be reordered without dragging", async () => {
   await later.focus();
   await page.keyboard.press("Enter");
   expect((await order()).slice(0, 2)).toEqual([
-    "Hagelzonen-Verteilung",
+    "Standorttabelle",
     "Portfolio-KPIs",
   ]);
   const earlier = page.getByRole("button", {

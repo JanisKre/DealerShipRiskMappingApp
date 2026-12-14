@@ -30,12 +30,29 @@
   },
   "mac": {
     "icon": "resources/icon.icns",
-    "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+    "target": [
+      { "target": "dmg", "arch": ["x64", "arm64"] },
+      { "target": "pkg", "arch": ["x64", "arm64"] }
+    ],
     "category": "public.app-category.business"
+  },
+  "pkg": {
+    "installLocation": "/Applications",
+    "isRelocatable": false,
+    "allowAnywhere": false,
+    "allowCurrentUserHome": false,
+    "allowRootDirectory": true
   },
   "win": {
     "icon": "resources/icon.ico",
-    "target": ["nsis"]
+    "target": ["nsis", { "target": "msi", "arch": ["x64"] }]
+  },
+  "msi": {
+    "oneClick": true,
+    "perMachine": true,
+    "createDesktopShortcut": false,
+    "createStartMenuShortcut": true,
+    "runAfterFinish": false
   },
   "linux": {
     "icon": "resources/icon.png",

@@ -1,0 +1,151 @@
+{
+  "task": "scenarioDraft",
+  "version": 1,
+  "note": "Invented one-sentence storm descriptions. `expected` is the draft after normaliseScenarioDraft: no width given -> 10 km, no intensity -> HIGH, width clamped to 1..100 km. A place may list accepted spellings. `expected: null`: the sentence names no track, so no draft may come out.",
+  "cases": [
+    {
+      "id": "sc01-two-places-width-strong",
+      "sentence": "Hagelzug von München nach Augsburg, 10 km breit, stark",
+      "expected": {
+        "places": ["München", "Augsburg"],
+        "widthKm": 10,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc02-supercell-three-places",
+      "sentence": "Superzelle zieht von Stuttgart über Esslingen nach Göppingen",
+      "expected": {
+        "places": ["Stuttgart", "Esslingen", ["Göppingen", "Goeppingen"]],
+        "widthKm": 10,
+        "intensityLevel": "EXTREME"
+      }
+    },
+    {
+      "id": "sc03-light-width-5",
+      "sentence": "Leichter Hagel zwischen Köln und Düsseldorf, Breite 5 km",
+      "expected": {
+        "places": ["Köln", "Düsseldorf"],
+        "widthKm": 5,
+        "intensityLevel": "LOW"
+      }
+    },
+    {
+      "id": "sc04-large-hail-20km",
+      "sentence": "Großhagel von Nürnberg über Erlangen bis Bamberg, 20 Kilometer breit",
+      "expected": {
+        "places": ["Nürnberg", "Erlangen", "Bamberg"],
+        "widthKm": 20,
+        "intensityLevel": "EXTREME"
+      }
+    },
+    {
+      "id": "sc05-moderate",
+      "sentence": "Mäßiger Hagelschauer von Hannover nach Braunschweig",
+      "expected": {
+        "places": ["Hannover", "Braunschweig"],
+        "widthKm": 10,
+        "intensityLevel": "MEDIUM"
+      }
+    },
+    {
+      "id": "sc06-no-intensity-15km",
+      "sentence": "Unwetter mit Hagel von Frankfurt am Main nach Würzburg, 15 km Korridor",
+      "expected": {
+        "places": [["Frankfurt am Main", "Frankfurt"], "Würzburg"],
+        "widthKm": 15,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc07-extreme-25km",
+      "sentence": "Extremer Hagelsturm von Freiburg im Breisgau nach Offenburg und Karlsruhe, 25 km breit",
+      "expected": {
+        "places": [
+          ["Freiburg im Breisgau", "Freiburg"],
+          "Offenburg",
+          "Karlsruhe"
+        ],
+        "widthKm": 25,
+        "intensityLevel": "EXTREME"
+      }
+    },
+    {
+      "id": "sc08-english-severe",
+      "sentence": "Hailstorm from Dresden to Leipzig, 8 km wide, severe",
+      "expected": {
+        "places": ["Dresden", "Leipzig"],
+        "widthKm": 8,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc09-strong-three-places",
+      "sentence": "Starker Hagel von Regensburg über Landshut nach München, 12 km",
+      "expected": {
+        "places": ["Regensburg", "Landshut", "München"],
+        "widthKm": 12,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc10-bare-track",
+      "sentence": "Hagel von Bremen nach Hamburg",
+      "expected": {
+        "places": ["Bremen", "Hamburg"],
+        "widthKm": 10,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc11-light-3km-strip",
+      "sentence": "Leichter Hagel in einem 3 km breiten Streifen von Mainz nach Wiesbaden",
+      "expected": {
+        "places": ["Mainz", "Wiesbaden"],
+        "widthKm": 3,
+        "intensityLevel": "LOW"
+      }
+    },
+    {
+      "id": "sc12-french-violent",
+      "sentence": "Orage de grêle violent de Sarrebruck à Kaiserslautern, 10 km de large",
+      "expected": {
+        "places": [["Saarbrücken", "Sarrebruck"], "Kaiserslautern"],
+        "widthKm": 10,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc13-supercell-dashes",
+      "sentence": "Superzelle: Ulm – Augsburg – Ingolstadt, 30 km breit",
+      "expected": {
+        "places": ["Ulm", "Augsburg", "Ingolstadt"],
+        "widthKm": 30,
+        "intensityLevel": "EXTREME"
+      }
+    },
+    {
+      "id": "sc14-strong-hail-no-width",
+      "sentence": "Starker Hagelschlag von Münster über Osnabrück bis Bielefeld",
+      "expected": {
+        "places": ["Münster", "Osnabrück", "Bielefeld"],
+        "widthKm": 10,
+        "intensityLevel": "HIGH"
+      }
+    },
+    {
+      "id": "sc15-width-clamped",
+      "sentence": "Hagelzug von Kassel nach Göttingen, 150 km breit, extrem",
+      "expected": {
+        "places": ["Kassel", "Göttingen"],
+        "widthKm": 100,
+        "intensityLevel": "EXTREME"
+      }
+    },
+    {
+      "id": "sc16-single-place-no-track",
+      "sentence": "Hagel über Berlin",
+      "expected": null
+    }
+  ]
+}

@@ -205,6 +205,9 @@ describe("MCP server", () => {
       "portfolio_summary",
       "list_locations",
       "get_location",
+      "compare_portfolios",
+      "change_report",
+      "event_exposure",
     ]);
     expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true);
   });
@@ -341,6 +344,9 @@ describe("MCP server", () => {
         "portfolio_summary",
         "list_locations",
         "get_location",
+        "compare_portfolios",
+        "change_report",
+        "event_exposure",
         ...MCP_CONTROL_TOOLS.map((t) => t.name),
       ]);
       const hint = (name: string): { readOnlyHint: boolean } =>

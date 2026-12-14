@@ -9,6 +9,84 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Net view of the hail EAL and the loss scenario.** The site detail, the
+  Excel export and the PDF show the EAL and the loss scenario net of the
+  site's deductible (per event) and maximum indemnity next to the gross
+  figures; the map's accumulation tooltip and the cluster table carry the
+  net scenario. The net EAL is a stated approximation
+  (`docs/risk-model.md`, "Net view").
+- **Calibration status of λ, p and S.** Parameters → Hail EAL sets
+  placeholder, own values or calibrated, with source and date. The
+  placeholder notice, the 60 % confidence cap (lifted only when
+  calibrated), the site detail, the EAL tile and every export follow it;
+  edited λ, p or S count as own values. The default stays "placeholder".
+- **Sum insured in the contract tab.** The declared value is shown and
+  editable, the counted exposure is set against it as a screening hint on
+  possible under- or over-insurance, and a site can have its own value per
+  vehicle instead of the portfolio's.
+- **Hail zones named as an own zoning model.** Site detail, site report and
+  exports print "own postcode zoning model (as of 2024), not a GDV or
+  tariff zone" instead of "postcode table"; "K-Kasko · Mittel" now reads as
+  a hazard level derived from the zone, not a tariff class.
+- **One name per figure.** "Höchstentschädigung" (maximum indemnity)
+  replaces "Produktlimit"; the map and the read-only view call the
+  accumulation figure "Schadenszenario N %" (from the parameter) instead of
+  "Nat-Cat-KPI", "Wert" or "Hagel-Score".
+
+- **Neutral screening messages, one accumulation definition, one term per
+  thing.** The underwriting messages no longer name prices or reinsurance
+  decisions ("check the need for reinsurance", plus a line that they are
+  screening hints); they use the dashboard's accumulation (chained, new
+  business included). The EAL share note needs at least 5 counted sites and
+  is a warning, not critical. The EAL tile says "per year", shows its full
+  explanation and labels the archived-image figure as such. Terms: Exposure
+  (Fahrzeugbestand), Wert je Fahrzeug, Bildreihe, Zeichnungskapazität,
+  Stellplatzkapazität, Fahrzeugerkennung, Erkennungsschwelle (`docs/ui-system.md`).
+
+- **Agent gateway: three more read tools, every tool call recorded.** MCP
+  hosts can read the portfolio comparison (`compare_portfolios`), the change
+  report from stored data (`change_report`) and which locations a hail event
+  reached (`event_exposure`); every MCP tool call and A2A skill is filed in
+  the AI record book with tool, argument summary, caller, result size and
+  duration (`docs/agent-protocols.md`).
+
+- **AI evaluation set.** Column mapping, scenario from one sentence and the
+  sorting of a dealership's reply are scored against 46 frozen, invented
+  cases (accuracy, unclear rate, partial score); `npm test` checks the
+  scorer offline with fake answers; `npm run eval:ai -- --provider … --model …`
+  scores a real model on request (`docs/ai-features.md`).
+
+- **AI record book fit for model governance.** Each entry now carries the
+  model id the provider reported, input/output/cached tokens, a
+  prompt-template id with version and hash, and the location for site
+  features. Retention is adjustable (default 5,000 entries instead of 500,
+  optional maximum age); clearing leaves one entry noting it. Chat answers
+  and the memo and dealership-reply notes name the model that wrote them.
+
+- **AI requests: retry, cancel and caching.** One retry on 429/503/529, the
+  abort signal reaches every provider call, JSON agents use temperature 0.1
+  on local and custom servers, and Claude caches the stable part of the
+  chat prompt (`docs/ai-features.md`, "Requests, retries and cost").
+
+- **Small local models.** "Test connection" probes the context window, image
+  input and JSON answers; the chat sends a 4,096-token model only the top
+  locations, and features the model cannot serve are hidden, with the
+  reason shown in Settings → AI.
+
+- **Removed: the unused natural-language portfolio query.** Its page was not
+  reachable any more; the chat answers such questions.
+
+- **UX review fixes (ux).** The hail zone shows as a badge in the location
+  list; the map's review notice and the Dashboard's "Review" button count the
+  same queue and open the same review run; the site dialog is wider from
+  1024 px and has "Confirm boundary" in its header; the site table follows
+  the key figures on the Dashboard and the top ranking is a wide tile;
+  switching portfolio keeps the current page; the first-start empty state is
+  single, with "Import file" as the main action and sample data on the
+  Dashboard too; the detection threshold sits under "Advanced" and the
+  boundary confidence has an explanation; legend and layer panel fold each
+  other; map export buttons read "Save image" / "Copy image"; native `title`
+  hints became tooltips; new `inline` button size.
 - **Imagery licences of Bremen, Mecklenburg-Vorpommern, Bayern, Sachsen
   and Saarland verified.** The orthophoto licences were checked on the
   providers' own pages and service metadata (2026-12-12) and are now marked
@@ -65,8 +143,62 @@ the project follows [Semantic Versioning](https://semver.org/).
   the app (`--omit=dev`). Build-tool advisories are tracked as Dependabot
   alerts; the tar ones are dismissed as tolerable risk until node-gyp
   supports tar 8.
+- A vehicle model without a checksum in its manifest is no longer loaded
+  (before: loaded with a log warning). A model other than the pinned
+  release, such as one installed from the training studio, still loads but
+  every count it makes says "Eigenes Modell, nicht geprüft".
 
 ### Added
+
+- **Renewal import "Bestand aktualisieren".** A new file updates the
+  contract data (declared value, limit, deductible, business type, group,
+  partner, sub-portfolio) of matched sites, shown per row old → new with how
+  each row was matched; boundaries, counts and corrections stay
+  (`docs/risk-model.md`).
+
+- **Comparison with last year.** Exposure, declared value, limit,
+  deductible, accumulation and portfolio totals before/after, plus an Excel
+  export of the comparison.
+
+- **Review status per site** (offen, zeichnen, mit Auflagen, ablehnen) with
+  reason and short name ("Kürzel"); the history records editor, reason,
+  contract and status changes and keeps 500 entries.
+
+- **Notes and history in exports on request.** Export option "Notizen und
+  Verlauf in Bericht und Excel aufnehmen" (off by default).
+
+- **Portfolio PDF for the underwriting file.** Address, limit, review
+  points, review status, an accumulation/capacity table, and the screening
+  qualification with page number on every page; exports follow the dashboard
+  filter on request ("gefilterte Auswahl" / "ganzes Portfolio").
+
+- **Site reports for several sites at once** (one PDF per site into a
+  folder), and bulk "Neu analysieren" and "Prüfstatus setzen" in the
+  location list.
+
+- **Column chooser in the site table**: postcode, limit, deductible, review
+  status, image date and EAL ‰ of exposure.
+
+- **Machine-wide policy for IT.** A read-only `policy.json` in the
+  operating system's machine-wide folder fixes update checks, AI (off,
+  this computer only, or listed hosts), the agent gateway, API keys from
+  environment variables, own Nominatim/Photon instances, the geocoding
+  cache retention, Open-Meteo use, extra map hosts and integrated proxy
+  authentication. Fixed settings show "Von deiner IT festgelegt"; a
+  missing or invalid file changes nothing (`docs/admin-guide.md`).
+- **Backup and restore.** Settings → Data → Datensicherung writes the
+  database to a file you choose and restores one after a check (this app,
+  schema not newer, intact); the current database is kept as a copy.
+- **Clear the geocoding cache.** Saved address lookups can be deleted in
+  the data settings; expired ones are now removed at start-up instead of
+  staying as an offline fallback.
+- **Open-Meteo switch and customer API.** The weather proxy for sites
+  without a postcode zone can be switched off (provenance "no zone, no
+  weather service") or use Open-Meteo's commercial customer API with a key
+  kept in the OS keychain (`docs/risk-model.md`).
+- **MSI and PKG installers.** Per-machine Windows MSI and macOS PKG targets
+  next to NSIS and DMG, plus an admin guide and a data-protection template
+  (`docs/admin-guide.md`, `docs/data-protection.md`).
 
 - **Stock over time from every archived image.** A site's detail page now
   scans all archived Esri images of the lot ("Scan all images"), not eight:
@@ -241,6 +373,21 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A "Versicherungssumme" column no longer fills the limit too.** The
+  import mapped it to both the sum insured and the maximum indemnity, so
+  exposure equalled the limit and raised "limit reached". Each header alias
+  now belongs to one field and one column never fills two fields;
+  "Insured Value", "TIV" and "Sums insured" now map to the sum insured
+  (they went to the limit since UW-20).
+- **Vehicle count no longer hangs.** If the detector process dies while
+  loading the model or a window gets no answer within 120 s, the site
+  shows an analysis error naming the model, and the next count starts a
+  fresh process.
+- **Older portfolios are checked on load.** Stored locations are validated
+  instead of trusted: a value that no longer fits (an old field, a stored
+  box without a score) is removed and the rest of the location kept; a
+  location without a valid position goes back into the analysis queue.
+  Each repair is logged.
 - **Roof overlay: one outline per roof.** The overlay "Buildings (roof
   mask)" drew some roofs twice or in pieces, and joined neighbouring roofs
   into one. Three causes: a building near a tile edge of the nationwide

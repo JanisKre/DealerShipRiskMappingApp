@@ -1,9 +1,14 @@
 import { AgentGatewaySettingsSchema } from "./agent-gateway";
+import { AiLogRetentionSchema } from "./ai-log";
+import { LlmCapabilitiesSchema } from "./llm-capabilities";
 import { MCP_CLIENT_MAX_SERVERS, McpServerConfigSchema } from "./mcp-client";
 import { z } from "zod";
 import { A2uiSurfaceSchema } from "./a2ui";
 import {
+  DEALERSHIP_HISTORY_SCHEMA_MAX,
   DEALERSHIP_NOTES_MAX_LENGTH,
+  EDITOR_SHORT_NAME_MAX_LENGTH,
+  REVIEW_REASON_MAX_LENGTH,
   HAIL_FREQUENCY_BY_ZONE,
   HAIL_SEVERITY_CLASSES,
 } from "./constants";
@@ -155,8 +160,35 @@ export const DealershipChangeKindSchema = z.enum([
   "businessTypeChanged",
   /** The underwriter marked the location's open review points as checked. */
   "reviewed",
+  /**
+   * A contract field changed (by hand or by a renewal import): `field`
+   * names it, `before`/`after` hold the old and new value.
+   */
+  "contractChanged",
+  /** The underwriter's own review decision changed (`value` = new status). */
+  "reviewStatusChanged",
 ]);
 export type DealershipChangeKind = z.infer<typeof DealershipChangeKindSchema>;
+
+/** Contract fields whose changes the history records (`contractChanged`). */
+export const CONTRACT_FIELDS = [
+  "assetValue",
+  "productLimitEur",
+  "deductibleEur",
+  "insured",
+  "group",
+  "salesPartner",
+  "subPortfolio",
+] as const;
+export const ContractFieldSchema = z.enum(CONTRACT_FIELDS);
+export type ContractField = z.infer<typeof ContractFieldSchema>;
+
+/** A recorded value of a contract field: an amount, a flag or a text. */
+const ChangeValueSchema = z.union([
+  z.number(),
+  z.boolean(),
+  z.string().max(200),
+]);
 
 export const DealershipChangeSchema = z.object({
   at: z.string().max(40),
@@ -168,8 +200,42 @@ export const DealershipChangeSchema = z.object({
   /** Vehicle count before and after. */
   from: z.number().int().nonnegative().optional(),
   to: z.number().int().nonnegative().optional(),
+  /** The contract field a `contractChanged` entry is about. */
+  field: ContractFieldSchema.optional(),
+  /** Contract value before and after (absent = not set). */
+  before: ChangeValueSchema.optional(),
+  after: ChangeValueSchema.optional(),
+  /**
+   * Short name of whoever made the change (the "Kürzel" from the settings;
+   * the app is single-user and has no identity of its own).
+   */
+  editor: z.string().max(EDITOR_SHORT_NAME_MAX_LENGTH).optional(),
+  /** Why, when the underwriter gave a reason. */
+  reason: z.string().max(REVIEW_REASON_MAX_LENGTH).optional(),
 });
 export type DealershipChange = z.infer<typeof DealershipChangeSchema>;
+
+/**
+ * The underwriter's review status of a site: still open, write it, write
+ * it with conditions, decline. The app never sets it on its own.
+ */
+export const REVIEW_STATUSES = [
+  "open",
+  "write",
+  "conditions",
+  "decline",
+] as const;
+export const ReviewStatusSchema = z.enum(REVIEW_STATUSES);
+export type ReviewStatus = z.infer<typeof ReviewStatusSchema>;
+
+export const ReviewDecisionSchema = z.object({
+  status: ReviewStatusSchema,
+  reason: z.string().max(REVIEW_REASON_MAX_LENGTH).optional(),
+  editor: z.string().max(EDITOR_SHORT_NAME_MAX_LENGTH).optional(),
+  /** ISO timestamp of the decision. */
+  at: z.string().max(40),
+});
+export type ReviewDecision = z.infer<typeof ReviewDecisionSchema>;
 
 /** Origin of a stored dealership website (see `WEBSITE_SOURCES`). */
 export const WebsiteSourceSchema = z.enum(WEBSITE_SOURCES);
@@ -181,7 +247,19 @@ export const DealershipInputSchema = z.object({
   address: z.string().max(2_000).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lon: z.number().min(-180).max(180).optional(),
+  /**
+   * Declared value (sum insured, "Versicherungssumme") of the vehicles on
+   * site, EUR. Sets the exposure only while no vehicle count exists (see
+   * `exposureSource`); with a count it is compared with the counted
+   * exposure (`declaredVsCounted`).
+   */
   assetValue: z.number().nonnegative().optional(),
+  /**
+   * Mean value per vehicle at this site (EUR). Overrides the portfolio's
+   * `vehicleValueCarEur` for this site's exposure and severity cap
+   * (`siteRiskParameters`); unset uses the parameter.
+   */
+  vehicleValueEur: z.number().positive().max(10_000_000).optional(),
   // --- Portfolio membership (underwriting) --------------------------------
   /** Already insured / part of the book (vs. new customer/prospect). */
   insured: z.boolean().optional(),
@@ -197,23 +275,32 @@ export const DealershipInputSchema = z.object({
    */
   productLimitEur: z.number().nonnegative().optional(),
   /**
-   * Deductible per loss (EUR). Underwriting metadata only: the screening
-   * EAL is a gross figure and does not net the deductible out.
+   * Deductible per loss event (EUR). The screening EAL stays gross; the
+   * net view (`siteNetHail`) subtracts it per event before the maximum
+   * indemnity caps the loss.
    */
   deductibleEur: z.number().nonnegative().optional(),
   /**
-   * Free-text underwriting notes (observations, follow-ups). Local only —
-   * never sent to the LLM or included in exports.
+   * Free-text underwriting notes (observations, follow-ups). Never sent to
+   * the LLM; exports include them only when the user opts in.
    */
   notes: z.string().max(DEALERSHIP_NOTES_MAX_LENGTH).optional(),
   /** ISO timestamp of the last notes change. */
   notesUpdatedAt: z.string().optional(),
   /**
+   * The underwriter's own review decision for this site. A record of a
+   * human decision, not a recommendation of the app; never sent to the LLM.
+   */
+  review: ReviewDecisionSchema.optional(),
+  /**
    * Change history, oldest first. The store keeps the last
    * DEALERSHIP_HISTORY_MAX entries; the schema allows more so an older or
    * hand-edited portfolio still loads.
    */
-  history: z.array(DealershipChangeSchema).max(500).optional(),
+  history: z
+    .array(DealershipChangeSchema)
+    .max(DEALERSHIP_HISTORY_SCHEMA_MAX)
+    .optional(),
   /** Dealership website (absolute http(s) URL). */
   website: z
     .string()
@@ -837,7 +924,10 @@ export const AnalyzedDealershipSchema = DealershipInputSchema.extend({
     .optional(),
   detection: DetectionResultSchema.optional(),
   risk: RiskAssessmentSchema.optional(),
-  /** Hail zone (comprehensive/K-Kasko cover, 1-6) from the postal-code zoning table. */
+  /**
+   * Hail zone 1-6 from the project's own postcode zoning model
+   * (`HAIL_ZONE_MODEL` in hail-zones.ts) — not a GDV or tariff zone.
+   */
   hailZone: HailZoneSchema.optional(),
   /** Risk tier derived from the hail zone (Very Low ... Very High). */
   hailRiskTier: z.enum(HAIL_RISK_TIERS).optional(),
@@ -927,6 +1017,21 @@ export const RiskParametersSchema = z.object({
     .number()
     .nonnegative()
     .default(HAIL_SEVERITY_CLASSES.large.lossEur),
+  /**
+   * Calibration status of λ, p and S: the shipped placeholders, the
+   * underwriter's own (uncalibrated) values, or values calibrated against
+   * loss data. Drives the placeholder notice and the confidence cap
+   * (`hailCalibration` in risk-math.ts). Source and date document it.
+   */
+  hailCalibrationStatus: z
+    .enum(["placeholder", "own", "calibrated"])
+    .default("placeholder"),
+  hailCalibrationSource: z.string().max(500).default(""),
+  /** ISO date (YYYY-MM-DD) of the calibration, or "". */
+  hailCalibrationDate: z
+    .string()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/)
+    .default(""),
   pmlDamageFraction10: z.number().min(0).max(1),
   pmlDamageFraction50: z.number().min(0).max(1),
   pmlDamageFraction100: z.number().min(0).max(1),
@@ -1170,10 +1275,30 @@ export const SettingsSchema = z.object({
    */
   autoUpdateCheck: z.boolean().optional(),
   /**
+   * Open-Meteo, the weather service behind the hail proxy for sites without
+   * a postcode zone. `openMeteo: false` never contacts it (unset means on).
+   * With a stored key the commercial customer API is used. `hasApiKey` is
+   * computed, never stored. A machine-wide policy can override both.
+   */
+  weather: z
+    .object({
+      openMeteo: z.boolean().optional(),
+      hasApiKey: z.boolean().optional(),
+    })
+    .optional(),
+  /**
    * Keep the AI record book (every request sent to an AI provider, stored
    * locally). Unset means on.
    */
   aiLogEnabled: z.boolean().optional(),
+  /** How long the AI record book keeps entries; unset: the defaults. */
+  aiLogRetention: AiLogRetentionSchema.optional(),
+  /**
+   * What the configured AI model can serve, from the last "Test connection"
+   * (shared/llm-capabilities.ts); applies only while provider, model and
+   * address are unchanged.
+   */
+  llmCapabilities: LlmCapabilitiesSchema.optional(),
   /** Local agent gateway (MCP, A2A, AG-UI); off unless enabled here. */
   agentGateway: AgentGatewaySettingsSchema.optional(),
   /**
@@ -1197,6 +1322,19 @@ export const SettingsSchema = z.object({
     .array(McpServerConfigSchema)
     .max(MCP_CLIENT_MAX_SERVERS)
     .optional(),
+  /**
+   * The underwriter's short name ("Kürzel") written into the change
+   * history and the review decision. Free text: the app has no identity.
+   */
+  editorShortName: z
+    .string()
+    .trim()
+    .max(EDITOR_SHORT_NAME_MAX_LENGTH)
+    .optional(),
+  /** Optional columns shown in the dashboard's site table, by id. */
+  tableColumns: z.array(z.string().max(40)).max(30).optional(),
+  /** Reports and Excel include notes, review reasons and history. Unset: off. */
+  exportIncludeNotes: z.boolean().optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -1237,8 +1375,18 @@ export const AccumulationClusterSchema = z.object({
   /** Hail score of the area (maximum over the cluster members, 0..100). */
   maxHailScore: z.number().min(0).max(100),
   meanHailScore: z.number().min(0).max(100),
-  /** Nat-cat KPI = modeled cluster loss (EUR) — sort metric. */
+  /**
+   * Loss scenario of the cluster (gross, EUR): exposure × the medium
+   * scenario damage fraction (`scenarioDamageMedium`) — sort metric. The
+   * field keeps its historic name.
+   */
   natCatKpiEur: z.number().nonnegative(),
+  /**
+   * The same scenario net of each member's deductible and maximum
+   * indemnity (`netEventLossEur` in risk-math.ts); absent in clusters
+   * stored before it existed.
+   */
+  natCatKpiNetEur: z.number().nonnegative().optional(),
   /** Dominant sales partner in the cluster (most frequent), if any. */
   dominantSalesPartner: z.string().optional(),
 });
@@ -1310,28 +1458,6 @@ export type ImportResult = z.infer<typeof ImportResultSchema>;
 
 // --- LLM agents: structured results -----------------------------------------
 
-// NL query: filter expression (recursive), produced by the LLM, applied deterministically
-export type NlQueryFilter =
-  | {
-      field: string;
-      op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte";
-      value?: unknown;
-    }
-  | { and: NlQueryFilter[] }
-  | { or: NlQueryFilter[] };
-
-export const NlQueryFilterSchema: z.ZodType<NlQueryFilter> = z.lazy(() =>
-  z.union([
-    z.object({
-      field: z.string(),
-      op: z.enum(["eq", "neq", "gt", "gte", "lt", "lte"]),
-      value: z.unknown(),
-    }),
-    z.object({ and: z.array(NlQueryFilterSchema) }),
-    z.object({ or: z.array(NlQueryFilterSchema) }),
-  ]),
-);
-
 /** Longest single chat message (question or answer) that is stored or sent. */
 export const CHAT_MESSAGE_MAX_CHARS = 200_000;
 
@@ -1345,6 +1471,12 @@ export const ChatMessageSchema = z.object({
    * dashboard, opened a location …), not the chat model.
    */
   source: z.literal("app").optional(),
+  /**
+   * The model that wrote an assistant answer, as the provider reported it
+   * (or as configured when it reported none). Kept with the conversation
+   * so an answer can be traced to its model; never sent to a provider.
+   */
+  model: z.string().max(200).optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 
@@ -1373,23 +1505,3 @@ export const DashboardSchema = z.object({
   surface: A2uiSurfaceSchema,
 });
 export type Dashboard = z.infer<typeof DashboardSchema>;
-
-// Compact, flat dealership projection for NL query filtering. The fields are
-// deliberately top-level so the deterministic filter evaluator can address
-// them by field name (item[field]).
-export const NlQueryDealershipSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  hailZone: z.number().int().min(1).max(6).optional(),
-  vehicleCount: z.number().optional(),
-  utilisation: z.number().optional(),
-  eal: z.number().optional(),
-  exposureEur: z.number().optional(),
-  boundarySource: z.string().optional(),
-  boundaryConfidence: z.number().optional(),
-  insured: z.boolean().optional(),
-  salesPartner: z.string().optional(),
-  subPortfolio: z.string().optional(),
-  group: z.string().optional(),
-});
-export type NlQueryDealership = z.infer<typeof NlQueryDealershipSchema>;

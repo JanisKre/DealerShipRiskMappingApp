@@ -280,7 +280,7 @@ export function AddLocationField({
       {directoryStatus === null && trimmed.length >= MIN_CHARS && (
         <p className="mt-1 text-xs text-muted-foreground">
           {t("map.locationsPanel.directoryHintPrefix")}{" "}
-          <Button asChild variant="link" size="xs" className="h-auto p-0">
+          <Button asChild variant="link" size="inline">
             <Link to="/settings">
               {t("map.locationsPanel.directoryHintLink")}
             </Link>
@@ -292,7 +292,7 @@ export function AddLocationField({
           {t("places.updateAvailable", {
             release: directoryUpdate.latestRelease,
           })}{" "}
-          <Button asChild variant="link" size="xs" className="h-auto p-0">
+          <Button asChild variant="link" size="inline">
             <Link to="/settings">{t("places.updateLink")}</Link>
           </Button>
         </p>

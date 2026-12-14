@@ -18,10 +18,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@renderer/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import { useAppStore } from "@renderer/store/appStore";
 import { num, pct } from "@renderer/lib/format";
 import { Disclosure, Metric } from "./shared";
 import { candidateLabel, boundaryReviewText } from "./boundaryText";
+import { TileInfo } from "../TileInfo";
 import { BoundaryPreview } from "./BoundaryPreview";
 
 /**
@@ -89,7 +95,6 @@ export function BoundaryPanel({
 }): React.JSX.Element {
   const { t } = useTranslation();
   const parameters = useAppStore((s) => s.parameters);
-  const confirmBoundary = useAppStore((s) => s.confirmBoundary);
   const updateBoundary = useAppStore((s) => s.updateBoundaryAndRescore);
   const saveBoundaryEdit = useAppStore((s) => s.saveBoundaryEdit);
   const undoBoundaryEdit = useAppStore((s) => s.undoBoundaryEdit);
@@ -219,36 +224,38 @@ export function BoundaryPanel({
         {t("dashboard.detailDialog.confidenceValue", {
           value: pct(boundary.confidence, 0),
         })}
+        <span className="ml-1 inline-block align-middle">
+          <TileInfo
+            topic="boundaryConfidence"
+            label={t("dashboard.detailDialog.boundaryConfidenceLabel")}
+          />
+        </span>
       </p>
       <div className="flex flex-wrap gap-2">
-        {!confirmed && !inReview && (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => void run(() => confirmBoundary(d.id))}
-          >
-            <Check className="size-3.5" />
-            {t("dashboard.detailDialog.boundaryConfirm")}
-          </Button>
-        )}
         <Button size="sm" variant="outline" onClick={onEditOnMap}>
           <Pencil className="size-3.5" />
           {t("dashboard.detailDialog.boundaryEditOnMap")}
         </Button>
         {d.boundaryBeforeManualEdit && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void restoreOriginal()}
-            title={t("dashboard.detailDialog.boundaryRestoreHint", {
-              label: candidateLabel(t, d.boundaryBeforeManualEdit),
-              area: num(d.boundaryBeforeManualEdit.areaSqm),
-            })}
-          >
-            <RotateCcw className="size-3.5" />
-            {t("dashboard.detailDialog.boundaryRestore")}
-          </Button>
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void restoreOriginal()}
+              >
+                <RotateCcw className="size-3.5" />
+                {t("dashboard.detailDialog.boundaryRestore")}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t("dashboard.detailDialog.boundaryRestoreHint", {
+                label: candidateLabel(t, d.boundaryBeforeManualEdit),
+                area: num(d.boundaryBeforeManualEdit.areaSqm),
+              })}
+            </TooltipContent>
+          </Tooltip>
         )}
         {boundary.polygon.type === "MultiPolygon" && (
           <Button

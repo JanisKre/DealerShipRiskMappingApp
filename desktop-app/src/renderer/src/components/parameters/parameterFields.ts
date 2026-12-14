@@ -4,7 +4,14 @@ import { formatParameterValue, toPercentDisplay } from "./parameterInput";
 
 /** The parameter page's fields and groups, and how a value is shown. */
 
-export type ParameterKey = keyof RiskParameters;
+/**
+ * The numeric parameters, edited as numbers on this page. The calibration
+ * status of the hail EAL (text and date) has its own editor
+ * (`HailCalibrationEditor`).
+ */
+export type ParameterKey = {
+  [K in keyof RiskParameters]: RiskParameters[K] extends number ? K : never;
+}[keyof RiskParameters];
 type UnitKey =
   | "eur"
   | "squareMeters"

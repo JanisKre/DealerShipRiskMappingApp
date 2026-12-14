@@ -18,6 +18,126 @@ The orchestration entry point is
 Every new risk result includes a model version, overall confidence, source
 evidence, and limitations.
 
+## Net view, declared value and calibration status (December 2026)
+
+A review of the underwriting view found four gaps: the EAL and the loss
+scenario were gross only, the declared sum insured disappeared once the
+model counted vehicles, the placeholder notice and its confidence cap stayed
+after own values were entered, and the hail zones were shown as a "postcode
+table" as if they were an official one. Defaults and results for a
+portfolio without contract terms are unchanged.
+
+### Net view
+
+The site detail, the Excel export (columns "Hagel-EAL netto",
+"Schadenszenario brutto/netto") and the PDF (net below the gross EAL) show
+the figures net of the site's deductible D and maximum indemnity L
+(`siteNetHail`, `netEventLossEur` in `shared/risk-math.ts`):
+
+```text
+net loss of one event = min(max(gross − D, 0), L)
+net EAL ≈ λ_z × Σ_k w_k × min(max(N·S_k − D, 0), L)      w_k = p_k / Σ p
+net scenario = min(max(exposure × scenarioDamageMedium − D, 0), L)
+```
+
+The terms are applied to each severity class, not to the mean loss: a
+deductible takes a larger share of small events than of large ones, and
+min/max of a mean is not the mean of min/max. Without D and L, net equals
+gross. A cluster's net scenario (`natCatKpiNetEur`) sums each member's net
+scenario with its own terms.
+
+**Why the net EAL is an approximation.** The EAL is an annual frequency ×
+a mean loss per class. It has no distribution of event losses, so:
+
+- each class stands for a spread of losses; the terms cut that spread,
+  which three class means cannot show (the net loss is convex around D and
+  concave around L, so the net EAL tends to be understated where event
+  losses near D are common and overstated where losses near L are);
+- D and L are taken per event and per site. A deductible per vehicle, an
+  annual aggregate limit or a portfolio-wide limit are not modelled; with
+  λ ≤ 0.15 events per year, more than one event in a year is rare, so the
+  per-event limit is close to an annual one;
+- N is the counted stock on the analysed image (see "Stock range").
+
+The net figures are screening figures in support of underwriting, not a
+pricing, reinsurance or claims calculation. Fixtures:
+`shared/risk-math.net.test.ts` (a site with N = 100, λ = 0.1, D = 50,000 €,
+L = 500,000 €: gross EAL 20,800 €, net 14,300 €; scenario 375,000 € gross,
+325,000 € net) and `main/services/export-content.test.ts`.
+
+### Declared value and vehicle value
+
+- **Declared value in the contract tab.** The sum insured is shown and
+  editable next to the maximum indemnity and the deductible; a change
+  rescores the site.
+- **Counted against declared** (`declaredVsCounted`): with a count (manual
+  or by the model) and a declared value, the tab shows both, the difference
+  and the ratio. More than 10 % above the declared value is worded as a
+  hint of possible under-insurance, more than 10 % below as a declared value
+  above the counted stock, within ±10 % as matching. The 10 % band
+  (`DECLARED_VALUE_TOLERANCE`) is a screening tolerance for an average
+  vehicle value and an image count, not an underwriting threshold, and the
+  UI says the hint is no finding of under- or over-insurance.
+- **Vehicle value per site** (`vehicleValueEur`): optional; replaces the
+  portfolio's vehicle value for this site (`siteRiskParameters`), so it
+  prices the counted vehicles and caps S_k at the site's value. Every
+  rescoring (analysis, parameter change, boundary edit, count review)
+  passes the site's parameters through `siteRiskParameters`.
+- **Provenance.** `exposureSource` is unchanged (manual, detected, declared,
+  area estimate, none); the contract tab states it with the vehicle count
+  and whether the vehicle value is the site's or the parameter.
+
+### Calibration status
+
+Each parameter set carries `hailCalibrationStatus` (placeholder, own
+values, calibrated), `hailCalibrationSource` and `hailCalibrationDate`,
+edited under Parameters → Hail EAL and saved with templates. The default
+stays "placeholder": the calibrated values are still pending.
+`hailCalibration` in `shared/risk-math.ts` gives the status in force: a
+stored "placeholder" with edited λ, p or S counts as "own values", because
+the figures are then no longer the shipped placeholders.
+
+- **Limitation text** of every result: the placeholder sentence, "own
+  values, not calibrated against loss data (source, date)" or "parameters
+  calibrated: source, date" (`hailCalibrationLimitation` in
+  `risk/evidence.ts`).
+- **Confidence cap** of 0.6 (`UNCALIBRATED_CONFIDENCE_CAP`): kept for
+  placeholders and own values, lifted only for calibrated values. Own
+  values are a judgement, not a calibration against loss data, so they do
+  not make the EAL more certain. The weakest link of the hail chain still
+  bounds the confidence.
+- **Shown** in the parameters notice, the site detail, the dashboard's EAL
+  tile, the export method lines and the site report (read from the stored
+  limitation). A change of status rescores every analysed site.
+
+Fixtures: `shared/risk-math.net.test.ts` ("hailCalibration"),
+`risk/evidence.test.ts` ("calibration status of λ, p and S").
+
+## Weather service switch and Open-Meteo customer API (December 2026)
+
+The Open-Meteo screening proxy is used only for sites with neither a
+postcode hail zone nor a provider value. It can now be switched off, in
+Settings → Data → "Wetterdienst (Open-Meteo)" or machine-wide through the
+policy key `openMeteo` (`off`, `commercial-only`, `allowed`;
+[admin guide](admin-guide.md#policy-file)). With a key stored in the
+settings (OS keychain) the app asks Open-Meteo's commercial customer API
+(`customer-historical-forecast-api.open-meteo.com`, key in `apikey`) instead
+of the free, non-commercial API; the request and the method are otherwise
+identical, so the proxy values do not change.
+
+When the service is off (or the policy requires the customer API and no key
+is stored), no coordinates are sent. The hail score uses the same neutral
+placeholder as a failed lookup (hail probability 0.05) and the hazard
+evidence says why: source "No weather service", method "no postcode hail
+zone, no weather service: neutral placeholder", confidence 0.15,
+`fallbackUsed: true`, the reason (policy, setting, missing key) as data
+version and the limitation that the hail score is a placeholder, not an
+estimate. Such a site's hail zone and EAL therefore rest on no hazard data;
+treat them as missing rather than as low risk. Deterministic tests:
+`weather.service.test.ts` (`resolveWeatherService`, `openMeteoUrl`,
+`noWeatherServiceEvidence`). Data sources are unchanged; the result stays a
+screening estimate, not an engineering, tariff or insurance decision.
+
 ## Declared value before the area estimate (screening-0.5.3)
 
 A UI review in November 2026 imported a portfolio with a vehicle value per
@@ -245,8 +365,10 @@ formula are unchanged (`shared/estimates.ts`).
 
 The defaults are **uncalibrated screening placeholders** agreed as starting
 values until the underwriting team supplies calibrated figures. They are not
-derived from loss data. Every result carries the limitation "Hail EAL
-frequency and severity parameters are uncalibrated placeholders".
+derived from loss data. Every result scored with them carries the
+limitation "Hail EAL frequency and severity parameters are uncalibrated
+placeholders"; own or calibrated values carry their own line (see
+"Calibration status").
 
 | Zone              | 1    | 2    | 3    | 4    | 5    | 6    |
 | ----------------- | ---- | ---- | ---- | ---- | ---- | ---- |
@@ -310,13 +432,50 @@ cover the stock between the dates.
 
 - A screening estimate, not an engineering, tariff, underwriting, or insurance
   decision.
-- λ, p, and S are placeholders until calibrated against loss experience.
+- λ, p, and S are placeholders until calibrated against loss experience;
+  the calibration status of the parameter set says which applies.
+- The net view applies deductible and maximum indemnity per event to three
+  severity classes; it approximates, but does not replace, a loss
+  distribution (see "Net view").
 - Hail zones describe regional hazard; local exposure (e.g. temporary
   covers, vehicles moved before a storm) is not modeled.
 - The vehicle count is a snapshot of the aerial image; stock varies over the
   year.
 - Results stored by an older model version keep their old EAL until they are
   recalculated (the dashboard offers this).
+
+### Hail zones
+
+**What the table is.** `shared/hail-zones.ts` maps 8,183 German postcodes
+to a hail zone 1 (very low) to 6 (very high). It is the project's own
+zoning model, state 2024 (`HAIL_ZONE_MODEL`: name, version, state date,
+nature). It is not a GDV zone, not an insurer's tariff zone and not an
+official table. Until November 2026 parts of the documentation named the
+GDV as its source; the owner confirmed the own model (commit 6dcd0cb).
+
+**How it was derived.** The repository does not document it: there is no
+source data, script or method note for the zoning, only the finished
+table and the statement that it is an own model. This document therefore
+makes no claim about the hazard data, period or classification rules
+behind the zones. Who maintains the table should add that note here.
+
+**How it is used.** The zone sets λ_z of the hail EAL and the hail score
+`(zone − 1) / 5 × 100`, unless a licensed provider's score is chosen or the
+postcode is missing (then the zone is estimated from weather data and
+flagged). The risk tier shown next to the zone ("Mittel", "Hoch") is
+derived from the zone alone (`hailZoneToRiskTier`); it is a hazard level,
+not a tariff or comprehensive-cover ("K-Kasko") class, and the UI says so.
+
+**Where its provenance is printed.** The evidence's data version, the
+sources list and the inputs in the site detail, the site report, and the
+export columns and method lines name the own postcode zoning model with
+its state (2024) and say that it is not a GDV or tariff zone, instead of
+"postcode table".
+
+**Limits.** A postcode zone describes regional hazard, not the individual
+site; postcodes changed after 2024 can be missing; the zones carry no
+return period or frequency of their own, so λ_z per zone is a separate
+assumption (see "Default values" and "Calibration status").
 
 ### Hail zone map overlay
 
@@ -393,17 +552,74 @@ Portfolio uploads (CSV/TSV/XLSX) may carry per-location policy terms and a
 business type; `main/services/csv.service.ts` lists the recognised column
 names (English and German).
 
-- **Maximum indemnity** (`productLimitEur`) is the per-location coverage cap
-  used by the product-limit check against exposure.
-- **Deductible** (`deductibleEur`) is stored, shown and exported as
-  underwriting metadata only. The hail EAL stays a gross screening figure;
-  the deductible is not netted out.
+- **Sum insured** ("Versicherungssumme", `assetValue`) is the declared
+  value of the stock. It sets the exposure only while no vehicle count
+  exists and is otherwise compared with the counted exposure (see "Declared
+  value and vehicle value" below). Headers such as "Versicherungssumme",
+  "Sum insured", "Insured value" and "TIV" map here and nowhere else.
+- **Maximum indemnity** ("Höchstentschädigung", `productLimitEur`) is the
+  per-location coverage cap used by the limit check against exposure and by
+  the net view.
+- **Deductible** ("Selbstbehalt", `deductibleEur`) is taken per loss event
+  in the net view (below). The hail EAL itself stays a gross figure.
+- **One header, one field.** Every header alias belongs to exactly one
+  field, and the automatic column mapping never assigns one column to two
+  fields (`csv.service.test.ts`, "sum-insured headers"). Before December
+  2026, "Versicherungssumme" was an alias of both the sum insured and the
+  limit: one column filled both, the exposure then equalled the limit and
+  raised "limit reached" on every site without a count. UW-20 had also
+  mapped "Insured Value" and "TIV" to the limit; they are sums insured and
+  now map to the declared value.
 - **Business type**: existing business (`insured: true`) counts towards
   accumulation with neighbouring insured locations and is drawn as a filled
   map pin; new business — including rows whose type is unknown — is drawn as
   an outlined pin and is assessed as a prospect. Unrecognised values in the
   business-type column are reported in the import report and left
   unclassified rather than guessed.
+
+### Renewal, comparison and the decision record (December 2026)
+
+None of this changes the risk model; it carries the underwriter's data
+through the year.
+
+- **Renewal import ("Bestand aktualisieren").** Rows of a new file are
+  matched to the portfolio in a fixed order, shown per row in the preview:
+  the same id, then the same normalised address (`addressKey`, a tie broken
+  by `businessNameKey`), then the same normalised name. A step with several
+  candidates matches nothing and the row stays unticked: branches of a
+  chain are never merged by guess. File imports get fresh ids from the
+  parser, so the id step only matches files that carry the app's ids. A
+  matched site takes the file's declared value, limit, deductible, business
+  type, group, sales partner and sub-portfolio (empty cells keep the stored
+  value); boundary, counts, manual corrections, notes and review stay. Each
+  changed field goes into the history old → new; a changed declared value
+  rescores the site on its stored detection and boundary, because it can be
+  the exposure basis. Unmatched rows are added as new sites
+  (`shared/renewal.ts`, tests in `shared/renewal.test.ts`).
+- **Comparison with a baseline** (`shared/portfolio-diff.ts`) adds per site
+  exposure, declared value, limit, deductible and the exposure of the
+  site's accumulation (two or more sites within the accumulation radius of
+  each side's own parameters), and portfolio totals before and after. A
+  contract change alone marks a site as changed. "Als Excel exportieren"
+  writes both sheets (`report:comparison`).
+- **Review status** (`review` on a location: offen, zeichnen, mit Auflagen,
+  ablehnen) is the underwriter's own decision record with a reason and a
+  free-text short name ("Kürzel", settings; the app has no identity). The
+  app never sets or suggests it; exports say so. History entries carry the
+  short name and an optional reason, record contract and status changes,
+  and keep the last `DEALERSHIP_HISTORY_MAX` (500) per site.
+- **Exports.** The portfolio PDF lists name and address, zone, vehicles
+  with their source, boundary, exposure, EAL, limit, accumulation, open
+  review points and review status, then a table of accumulations with the
+  sum of their limits and their share of the exposure. Every page carries
+  the screening qualification and its page number. With a dashboard filter
+  on, the export menu offers the filtered selection or the whole portfolio;
+  the PDF names a selection "n von m Standorten", and accumulations are then
+  computed within the selection. Notes, review reasons, editors and the
+  history enter PDF, Excel, CSV and site reports only with the export
+  option "Notizen und Verlauf in Bericht und Excel aufnehmen" (default
+  off). Site reports for several selected sites go one PDF per site into a
+  chosen folder (`report:locations`).
 
 ## Licensed hail providers
 

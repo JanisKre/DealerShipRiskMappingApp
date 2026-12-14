@@ -41,11 +41,14 @@ import {
 import type { QuestionId } from "@shared/dealer-questionnaire";
 import type { AnalyzedDealership, RiskParameters } from "@shared/types";
 import {
+  JSON_TEMPERATURE,
   chatComplete,
   chatCompleteStream,
   responseLanguageName,
   type LlmImage,
+  type StreamResult,
 } from "./llm-client";
+import { withAiPrompt, withAiSite } from "./ai-log.service";
 import { parseLLMJson } from "./llm.service";
 
 /**
@@ -94,13 +97,29 @@ export function explainStream(
   topic: ExplainTopic,
   facts: string,
   signal?: AbortSignal,
-): AsyncGenerator<string, void, unknown> {
+): AsyncGenerator<string, StreamResult, unknown> {
   const messages: ChatMessage[] = [
     { role: "system", content: explainSystemPrompt(topic) },
     { role: "user", content: fenced("facts", facts) },
   ];
-  return chatCompleteStream(messages, signal, EXPLAIN_MAX_TOKENS);
+  return chatCompleteStream(messages, signal, EXPLAIN_MAX_TOKENS, {
+    promptId: `explain/${topic}@1`,
+  });
 }
+
+/**
+ * Prompt template ids and versions, filed with every request in the AI
+ * record book. Raise the version when a prompt's wording changes; the
+ * record book also stores a hash of the system prompt as sent.
+ */
+export const AGENT_PROMPT_IDS = {
+  reviewPlan: "reviewPlan@1",
+  columnMapping: "columnMapping@1",
+  chatTools: "chatTools@1",
+  scenarioDraft: "scenarioDraft@1",
+  evidenceMemo: "evidenceMemo@1",
+  questionnaireAnswers: "questionnaireAnswers@1",
+} as const;
 
 // --- Structured answers ------------------------------------------------------
 
@@ -115,15 +134,19 @@ export async function completeJson<T>(
   maxTokens: number,
   /** Images for the first user message (vision models). */
   images: readonly LlmImage[] = [],
+  /** Aborts the request (a cancel button). */
+  signal?: AbortSignal,
 ): Promise<T> {
   const conversation = [...messages];
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     // The images belong to the question; a correction round is text only.
+    // A low temperature where the provider takes one: the answer is data.
     const content = await chatComplete(
       conversation,
       maxTokens,
       attempt === 0 ? images : [],
+      { temperature: JSON_TEMPERATURE, signal },
     );
     try {
       return parseLLMJson(content, schema);
@@ -170,16 +193,18 @@ export async function proposeReviewOrder(
   items: ReviewPlanItem[],
 ): Promise<ReviewPlan> {
   const fixed = items.map((i) => i.id);
-  const answer = await completeJson(
-    [
-      { role: "system", content: reviewPlanSystemPrompt() },
-      {
-        role: "user",
-        content: fenced("queue", JSON.stringify(items)),
-      },
-    ],
-    ReviewPlanAnswerSchema,
-    REVIEW_PLAN_MAX_TOKENS,
+  const answer = await withAiPrompt(AGENT_PROMPT_IDS.reviewPlan, () =>
+    completeJson(
+      [
+        { role: "system", content: reviewPlanSystemPrompt() },
+        {
+          role: "user",
+          content: fenced("queue", JSON.stringify(items)),
+        },
+      ],
+      ReviewPlanAnswerSchema,
+      REVIEW_PLAN_MAX_TOKENS,
+    ),
   );
   return {
     order: mergeReviewOrder(fixed, answer.order),
@@ -209,16 +234,18 @@ export async function suggestColumnMapping(
   columns: ImportColumn[],
 ): Promise<ColumnOverrides> {
   if (!columns.some((c) => c.field == null)) return {};
-  const answer = await completeJson(
-    [
-      { role: "system", content: columnMappingSystemPrompt() },
-      {
-        role: "user",
-        content: fenced("columns", JSON.stringify(columns)),
-      },
-    ],
-    ColumnMappingAnswerSchema,
-    COLUMN_MAPPING_MAX_TOKENS,
+  const answer = await withAiPrompt(AGENT_PROMPT_IDS.columnMapping, () =>
+    completeJson(
+      [
+        { role: "system", content: columnMappingSystemPrompt() },
+        {
+          role: "user",
+          content: fenced("columns", JSON.stringify(columns)),
+        },
+      ],
+      ColumnMappingAnswerSchema,
+      COLUMN_MAPPING_MAX_TOKENS,
+    ),
   );
   return cleanMappingSuggestion(columns, answer.mapping);
 }
@@ -252,16 +279,18 @@ export async function planChatTools(
     .map((l) => `${l.id}\t${l.name}${l.id === selectedId ? "\tSELECTED" : ""}`)
     .join("\n");
   try {
-    const answer = await completeJson(
-      [
-        { role: "system", content: chatToolsSystemPrompt() },
-        {
-          role: "user",
-          content: `${fenced("locations", list)}\n${fenced("question", question)}`,
-        },
-      ],
-      ChatToolPlanAnswerSchema,
-      CHAT_TOOLS_MAX_TOKENS,
+    const answer = await withAiPrompt(AGENT_PROMPT_IDS.chatTools, () =>
+      completeJson(
+        [
+          { role: "system", content: chatToolsSystemPrompt() },
+          {
+            role: "user",
+            content: `${fenced("locations", list)}\n${fenced("question", question)}`,
+          },
+        ],
+        ChatToolPlanAnswerSchema,
+        CHAT_TOOLS_MAX_TOKENS,
+      ),
     );
     return cleanToolCalls(answer.calls, known);
   } catch {
@@ -293,16 +322,18 @@ export async function draftScenario(
   description: string,
   fallbackName: string,
 ): Promise<ScenarioDraft> {
-  const answer = await completeJson(
-    [
-      { role: "system", content: scenarioSystemPrompt() },
-      {
-        role: "user",
-        content: fenced("description", description),
-      },
-    ],
-    ScenarioDraftAnswerSchema,
-    SCENARIO_MAX_TOKENS,
+  const answer = await withAiPrompt(AGENT_PROMPT_IDS.scenarioDraft, () =>
+    completeJson(
+      [
+        { role: "system", content: scenarioSystemPrompt() },
+        {
+          role: "user",
+          content: fenced("description", description),
+        },
+      ],
+      ScenarioDraftAnswerSchema,
+      SCENARIO_MAX_TOKENS,
+    ),
   );
   return normaliseScenarioDraft(answer, fallbackName);
 }
@@ -333,16 +364,23 @@ export async function writeEvidenceMemo(
   parameters?: RiskParameters,
 ): Promise<EvidenceMemo> {
   const facts = memoFacts(dealership);
-  const answer = await completeJson(
-    [
-      { role: "system", content: evidenceMemoSystemPrompt() },
-      {
-        role: "user",
-        content: fenced("facts", memoFactsText(dealership, facts, parameters)),
-      },
-    ],
-    EvidenceMemoAnswerSchema,
-    EVIDENCE_MEMO_MAX_TOKENS,
+  const answer = await withAiSite(dealership.id, () =>
+    withAiPrompt(AGENT_PROMPT_IDS.evidenceMemo, () =>
+      completeJson(
+        [
+          { role: "system", content: evidenceMemoSystemPrompt() },
+          {
+            role: "user",
+            content: fenced(
+              "facts",
+              memoFactsText(dealership, facts, parameters),
+            ),
+          },
+        ],
+        EvidenceMemoAnswerSchema,
+        EVIDENCE_MEMO_MAX_TOKENS,
+      ),
+    ),
   );
   return verifyMemo(answer, facts);
 }
@@ -372,19 +410,21 @@ export async function extractQuestionnaireAnswers(
   reply: string,
 ): Promise<QuestionnaireAnswer[]> {
   const text = reply.slice(0, REPLY_MAX_CHARS);
-  const answer = await completeJson(
-    [
-      { role: "system", content: questionnaireAnswersSystemPrompt() },
-      {
-        role: "user",
-        content: `${fenced(
-          "questions",
-          questions.map((q) => `${q.id}: ${q.text}`).join("\n"),
-        )}\n${fenced("reply", text)}`,
-      },
-    ],
-    QuestionnaireAnswersAnswerSchema,
-    QUESTIONNAIRE_ANSWERS_MAX_TOKENS,
+  const answer = await withAiPrompt(AGENT_PROMPT_IDS.questionnaireAnswers, () =>
+    completeJson(
+      [
+        { role: "system", content: questionnaireAnswersSystemPrompt() },
+        {
+          role: "user",
+          content: `${fenced(
+            "questions",
+            questions.map((q) => `${q.id}: ${q.text}`).join("\n"),
+          )}\n${fenced("reply", text)}`,
+        },
+      ],
+      QuestionnaireAnswersAnswerSchema,
+      QUESTIONNAIRE_ANSWERS_MAX_TOKENS,
+    ),
   );
   return groundAnswers(
     answer.answers,

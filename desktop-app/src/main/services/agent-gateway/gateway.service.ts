@@ -7,7 +7,22 @@ import {
   type AgentGatewayStatus,
 } from "@shared/agent-gateway";
 import { listSessions, loadSession } from "../../db/sessions.repo";
-import { withAiFeature } from "../ai-log.service";
+import { recordToolCall, withAiFeature } from "../ai-log.service";
+import {
+  hailEventDetail,
+  radarEventSummaries,
+  storedEvent,
+  storedEventIds,
+} from "../hail-history/hail-events.service";
+import {
+  archiveSpan,
+  cellsNear,
+  hailDaysAt,
+  radarHailEvidence,
+  radarHailSyncing,
+} from "../hail-history/radar-hail.service";
+import { RADAR_HAIL_RADIUS_KM, type RadarHailResult } from "@shared/radar-hail";
+import type { HailEventSummary } from "@shared/hail-events";
 import { portfolioChatStream } from "../llm.service";
 import {
   ensureGatewayToken,
@@ -18,6 +33,7 @@ import {
 import { WindowAppControl } from "./app-control";
 import { AnalysisTaskStore } from "./mcp-tasks";
 import { AgentGatewayServer } from "./server";
+import { agentGatewayAllowed } from "../policy.service";
 
 /**
  * Starts and stops the agent gateway according to the settings. Off by
@@ -55,12 +71,44 @@ export function answerAgentCommand(id: string, result: unknown): boolean {
   return appControl.answer(id, result);
 }
 
+/**
+ * Radar hail at a point from the local archive only. Unlike the window's
+ * lookup it never syncs with DWD: a gateway call downloads nothing.
+ */
+function archivedRadarHail(lat: number, lon: number): RadarHailResult {
+  const span = archiveSpan();
+  return {
+    days: hailDaysAt(lat, lon, cellsNear(lat, lon, RADAR_HAIL_RADIUS_KM)),
+    archiveFrom: span.from,
+    archiveTo: span.to,
+    steps: span.steps,
+    radiusKm: RADAR_HAIL_RADIUS_KM,
+    synced: false,
+    syncing: radarHailSyncing(),
+    evidence: radarHailEvidence(span.from),
+  };
+}
+
+/** Stored events (imports, historic days) and radar events, no download. */
+function storedHailEvents(): HailEventSummary[] {
+  const stored = storedEventIds().flatMap((id) => {
+    const event = storedEvent(id);
+    return event ? [event.summary] : [];
+  });
+  return [...stored, ...radarEventSummaries()];
+}
+
 let server: AgentGatewayServer | null = null;
 let running: AgentGatewaySettings | null = null;
 let lastError: string | undefined;
 
 function configured(): AgentGatewaySettings {
-  return { ...DEFAULT_GATEWAY_SETTINGS, ...getSettings().agentGateway };
+  const settings = {
+    ...DEFAULT_GATEWAY_SETTINGS,
+    ...getSettings().agentGateway,
+  };
+  // A machine-wide policy can forbid the gateway (policy.service.ts).
+  return agentGatewayAllowed() ? settings : { ...settings, enabled: false };
 }
 
 function sameSettings(
@@ -95,7 +143,13 @@ export async function syncAgentGateway(restart = false): Promise<void> {
   if (server) return;
   try {
     const next = new AgentGatewayServer(settings, {
-      data: { listPortfolios: listSessions, loadPortfolio: loadSession },
+      data: {
+        listPortfolios: listSessions,
+        loadPortfolio: loadSession,
+        radarHail: archivedRadarHail,
+        hailEvents: storedHailEvents,
+        hailEvent: hailEventDetail,
+      },
       token: ensureGatewayToken(),
       appVersion: app.getVersion(),
       chat: (messages, context, signal) =>
@@ -103,6 +157,7 @@ export async function syncAgentGateway(restart = false): Promise<void> {
       withFeature: withAiFeature,
       control: appControl,
       tasks: analysisTasks,
+      recordToolCall,
     });
     await next.start();
     server = next;

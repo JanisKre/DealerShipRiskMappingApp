@@ -11,7 +11,11 @@ import {
   effectiveVehicleCount,
 } from "@shared/risk-math";
 
-/** Locations listed one per line; the rest is summarised. */
+/**
+ * Locations listed one per line by default; the rest is summarised. A
+ * model with a small context gets fewer (`contextBudgetFor` in
+ * shared/llm-capabilities.ts, from the capability probe).
+ */
 export const CONTEXT_MAX_LOCATIONS = 100;
 
 /** Accumulation clusters listed, largest modelled loss first. */
@@ -21,6 +25,10 @@ export interface SessionContextOptions {
   parameters?: RiskParameters;
   /** Location selected on the map, so "this site" can be resolved. */
   selectedId?: string | null;
+  /** Locations listed one per line (default CONTEXT_MAX_LOCATIONS). */
+  maxLocations?: number;
+  /** Characters of context at most (default LLM_CONTEXT_MAX_CHARS). */
+  maxChars?: number;
 }
 
 const round = (value: number): number => Math.round(value);
@@ -73,7 +81,7 @@ export function locationLine(d: AnalyzedDealership, selected: boolean): string {
 }
 
 /**
- * Portfolio context for the LLM streams (chat, NL query): aggregates, the
+ * Portfolio context for the portfolio chat: aggregates, the
  * hail-zone distribution, the largest accumulation clusters and one line
  * per location, highest hail EAL first. Underwriting notes are never
  * included, and only postcode and town of an address.
@@ -83,6 +91,10 @@ export function buildSessionContext(
   options: SessionContextOptions = {},
 ): string {
   const parameters = options.parameters ?? DEFAULT_RISK_PARAMETERS;
+  const maxLocations = Math.max(
+    1,
+    Math.floor(options.maxLocations ?? CONTEXT_MAX_LOCATIONS),
+  );
   const count = dealerships.length;
   if (count === 0) return "The portfolio is empty: no locations loaded.";
 
@@ -134,13 +146,11 @@ export function buildSessionContext(
   const sorted = [...dealerships].sort(
     (a, b) => (b.risk?.eal ?? 0) - (a.risk?.eal ?? 0),
   );
-  const listed = sorted.slice(0, CONTEXT_MAX_LOCATIONS);
+  const listed = sorted.slice(0, maxLocations);
   const selected = options.selectedId ? byId.get(options.selectedId) : null;
   // A selected location outside the top list is still listed.
   if (selected && !listed.includes(selected)) listed.push(selected);
-  const rest = sorted
-    .slice(CONTEXT_MAX_LOCATIONS)
-    .filter((d) => d !== selected);
+  const rest = sorted.slice(maxLocations).filter((d) => d !== selected);
 
   const text = [
     `Portfolio: ${count} locations (${insured} insured, ${prospects} prospects, ${count - insured - prospects} status unknown).`,
@@ -158,7 +168,7 @@ export function buildSessionContext(
     ...clusters,
     "",
     `Locations, highest hail EAL first${
-      rest.length ? ` (top ${CONTEXT_MAX_LOCATIONS} of ${count})` : ""
+      rest.length ? ` (top ${maxLocations} of ${count})` : ""
     }:`,
     ...listed.map((d) => locationLine(d, d === selected)),
     ...(rest.length
@@ -169,7 +179,7 @@ export function buildSessionContext(
         ]
       : []),
   ].join("\n");
-  return fitContext(text);
+  return fitContext(text, options.maxChars);
 }
 
 /** Cuts whole lines off the end so the request passes the IPC bound. */
@@ -177,6 +187,7 @@ export function fitContext(
   text: string,
   maxChars: number = LLM_CONTEXT_MAX_CHARS,
 ): string {
+  maxChars = Math.min(maxChars, LLM_CONTEXT_MAX_CHARS);
   if (text.length <= maxChars) return text;
   const note = "\n- … list truncated (context limit).";
   const cut = text.lastIndexOf("\n", maxChars - note.length);

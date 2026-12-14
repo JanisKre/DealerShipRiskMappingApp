@@ -1,13 +1,15 @@
 import { DEALERSHIP_HISTORY_MAX } from "@shared/constants";
+import {
+  currentEditor,
+  loadEditorShortName,
+} from "@renderer/lib/editorShortName";
 import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
 import type {
   AnalyzedDealership,
   BoundaryEditState,
   DealershipInput,
-  NlQueryDealership,
   DealershipChange,
 } from "@shared/types";
-import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
 import {
   type AppState,
   type ImportBusinessMode,
@@ -171,17 +173,37 @@ export function createCoalescedSaver(
  * batch, so it saves the session after every result — a crash hours into a
  * large import must not lose everything already analysed.
  */
-/** Appends a change-history entry, keeping the last DEALERSHIP_HISTORY_MAX. */
+/**
+ * Appends a change-history entry, keeping the last DEALERSHIP_HISTORY_MAX.
+ * The entry carries the editor's short name from the settings, if set.
+ */
 export function withChange(
   d: AnalyzedDealership,
   change: Omit<DealershipChange, "at">,
   at: string = new Date().toISOString(),
 ): AnalyzedDealership {
+  return withChanges(d, [change], at);
+}
+
+/** Appends several change-history entries at once (see `withChange`). */
+export function withChanges(
+  d: AnalyzedDealership,
+  changes: Array<Omit<DealershipChange, "at">>,
+  at: string = new Date().toISOString(),
+): AnalyzedDealership {
+  if (changes.length === 0) return d;
+  void loadEditorShortName();
+  const editor = currentEditor();
   return {
     ...d,
-    history: [...(d.history ?? []), { at, ...change }].slice(
-      -DEALERSHIP_HISTORY_MAX,
-    ),
+    history: [
+      ...(d.history ?? []),
+      ...changes.map((change) => ({
+        at,
+        ...(editor && change.editor == null ? { editor } : {}),
+        ...change,
+      })),
+    ].slice(-DEALERSHIP_HISTORY_MAX),
   };
 }
 
@@ -194,24 +216,5 @@ export function analyzedChange(
     value: d.boundary?.provider ?? d.boundary?.source,
     ...(d.boundary ? { area: Math.round(d.boundary.areaSqm) } : {}),
     ...(d.detection ? { to: d.detection.vehicleCount } : {}),
-  };
-}
-
-/** Flat NL query projection of a dealership (for the filter evaluator in main). */
-export function toNlQueryDealership(d: AnalyzedDealership): NlQueryDealership {
-  return {
-    id: d.id,
-    name: d.name,
-    hailZone: dealershipHailZone(d)?.zone,
-    vehicleCount: d.detection ? effectiveVehicleCount(d.detection) : undefined,
-    utilisation: d.risk?.utilisation,
-    eal: d.risk?.eal,
-    exposureEur: d.risk?.exposureEur,
-    boundarySource: d.boundary?.source,
-    boundaryConfidence: d.boundary?.confidence,
-    insured: d.insured,
-    salesPartner: d.salesPartner,
-    subPortfolio: d.subPortfolio,
-    group: d.group,
   };
 }

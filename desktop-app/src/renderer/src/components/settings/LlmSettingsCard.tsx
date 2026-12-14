@@ -20,6 +20,11 @@ import { errorReason, notify } from "@renderer/lib/notify";
 import { markAutosaved } from "@renderer/lib/autosave";
 import type { LlmConnectionTest, LocalRuntimeStatus } from "@shared/ipc-schema";
 import {
+  CONTEXT_BUDGET_CAP,
+  contextBudgetFor,
+  type LlmCapabilities,
+} from "@shared/llm-capabilities";
+import {
   DEFAULT_LOCAL_BASE_URL,
   isLlmConfigured,
   isLlmSetupError,
@@ -623,8 +628,8 @@ export function LlmSettingsCard({
             {models && models.length > 0 && (
               <Button
                 variant="link"
-                size="sm"
-                className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
+                size="inline"
+                className="text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setManualEntry((v) => !v)}
               >
                 {t(
@@ -836,6 +841,37 @@ function LocalRuntimePicker({
   );
 }
 
+/**
+ * What the capability probe found, with the AI features it hides and why
+ * (shared/llm-capabilities.ts).
+ */
+function CapabilityLines({
+  capabilities,
+}: Readonly<{ capabilities: LlmCapabilities }>): React.JSX.Element {
+  const { t, i18n } = useTranslation();
+  const budget = contextBudgetFor(capabilities.contextTokens);
+  const cap = (value: string): string =>
+    value.charAt(0).toUpperCase() + value.slice(1);
+  return (
+    <ul className="space-y-0.5 text-xs text-muted-foreground">
+      <li>
+        {t("settings.test.caps.context", {
+          tokens: capabilities.contextTokens.toLocaleString(i18n.language),
+          source: t(
+            capabilities.contextSource === "reported"
+              ? "settings.test.caps.contextReported"
+              : "settings.test.caps.contextDefault",
+          ),
+        })}{" "}
+        {budget.maxLocations < CONTEXT_BUDGET_CAP.maxLocations &&
+          t("settings.test.caps.locations", { count: budget.maxLocations })}
+      </li>
+      <li>{t(`settings.test.caps.vision${cap(capabilities.vision)}`)}</li>
+      <li>{t(`settings.test.caps.json${cap(capabilities.json)}`)}</li>
+    </ul>
+  );
+}
+
 function ConnectionTestResult({
   result,
 }: Readonly<{ result: LlmConnectionTest }>): React.JSX.Element {
@@ -843,10 +879,15 @@ function ConnectionTestResult({
   const detail = testDetail(result);
   if (result.ok) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-success">
-        <CheckCircle2 className="size-4 shrink-0" />
-        {t("settings.test.ok", { ms: result.latencyMs })}
-      </p>
+      <div className="space-y-1">
+        <p className="flex items-center gap-1.5 text-sm text-success">
+          <CheckCircle2 className="size-4 shrink-0" />
+          {t("settings.test.ok", { ms: result.latencyMs })}
+        </p>
+        {result.capabilities && (
+          <CapabilityLines capabilities={result.capabilities} />
+        )}
+      </div>
     );
   }
   return (

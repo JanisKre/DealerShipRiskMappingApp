@@ -49,7 +49,7 @@ export function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function exposureOf(d: AnalyzedDealership): number {
+function exposureOf(d: Pick<AnalyzedDealership, "risk">): number {
   return d.risk?.exposureEur ?? 0;
 }
 
@@ -336,12 +336,15 @@ export interface ProductLimitBreach {
   severity: "none" | "warning" | "breach";
   limitEur: number | null;
   exposureEur: number;
-  /** Modeled loss for a mid-size nat-cat event (EUR). */
+  /** Medium loss scenario of the site, gross (EUR). */
   midEventLossEur: number;
+  /** The same scenario net of deductible and maximum indemnity (EUR). */
+  midEventNetLossEur: number;
 }
 
 /**
- * Checks the product limit (sum insured/coverage cap) against the exposure
+ * Checks the maximum indemnity (`productLimitEur`, the coverage cap per
+ * site; not the sum insured, which is `assetValue`) against the exposure
  * (sum of insured vehicle values). `breach` when the exposure reaches or
  * exceeds the limit (the location cannot be fully covered); `warning` from
  * 70% of the limit (approaching the cap). The modeled loss of a mid-size
@@ -358,9 +361,18 @@ export function productLimitBreach(
   const midEventLossEur = Math.round(
     exposureEur * parameters.scenarioDamageMedium,
   );
+  const midEventNetLossEur = Math.round(
+    netEventLossEur(midEventLossEur, contractTerms(subject)),
+  );
 
   if (limitEur == null || limitEur <= 0) {
-    return { severity: "none", limitEur, exposureEur, midEventLossEur };
+    return {
+      severity: "none",
+      limitEur,
+      exposureEur,
+      midEventLossEur,
+      midEventNetLossEur,
+    };
   }
 
   let severity: ProductLimitBreach["severity"] = "none";
@@ -370,7 +382,13 @@ export function productLimitBreach(
     severity = "warning";
   }
 
-  return { severity, limitEur, exposureEur, midEventLossEur };
+  return {
+    severity,
+    limitEur,
+    exposureEur,
+    midEventLossEur,
+    midEventNetLossEur,
+  };
 }
 
 // --- Group dealerships (corporate/chain network) -----------------------------
@@ -442,10 +460,11 @@ export function groupSummary(
 /**
  * Deterministic neighborhood clusters: locations connected via a chain of
  * pairs within `radiusKm` form a cluster (union-find / single-linkage).
- * Aggregates size/value/hail and a nat-cat KPI (modeled cluster loss =
- * exposure x MEDIUM damage fraction). The stable clusterId is derived
- * deterministically from the sorted member IDs. Result sorted descending by
- * nat-cat KPI (largest first).
+ * Aggregates size/value/hail and the loss scenario (`natCatKpiEur` =
+ * exposure x the medium scenario damage fraction, gross; `natCatKpiNetEur`
+ * net of each member's deductible and maximum indemnity). The stable
+ * clusterId is derived deterministically from the sorted member IDs. Result
+ * sorted descending by the gross scenario (largest first).
  */
 export function computeAccumulationClusters(
   dealerships: AnalyzedDealership[],
@@ -522,6 +541,18 @@ export function computeAccumulationClusters(
     const natCatKpiEur = Math.round(
       totalExposureEur * parameters.scenarioDamageMedium,
     );
+    // Net: each member's own deductible and maximum indemnity per event.
+    const natCatKpiNetEur = Math.round(
+      members.reduce(
+        (s, m) =>
+          s +
+          netEventLossEur(
+            exposureOf(m) * parameters.scenarioDamageMedium,
+            contractTerms(m),
+          ),
+        0,
+      ),
+    );
 
     // Dominant sales partner (most frequent) in the cluster.
     const partnerCounts = new Map<string, number>();
@@ -555,6 +586,7 @@ export function computeAccumulationClusters(
       maxHailScore,
       meanHailScore: Math.round(meanHailScore),
       natCatKpiEur,
+      natCatKpiNetEur,
       dominantSalesPartner,
     });
   }
@@ -645,6 +677,20 @@ export function hailFrequencyForZone(
 export function meanHailSeverityEur(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): number {
+  return hailSeverityClasses(parameters).reduce(
+    (sum, c) => sum + c.weight * c.lossEur,
+    0,
+  );
+}
+
+/**
+ * The three severity classes as normalized weights (p_k / Σ p) and loss
+ * per vehicle S_k, each S_k capped at the vehicle value. Empty when the
+ * shares sum to zero.
+ */
+export function hailSeverityClasses(
+  parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+): Array<{ weight: number; lossEur: number }> {
   // A loss per vehicle above the vehicle's value is not possible; an edited
   // severity is capped there (no cap without a vehicle value).
   const cap =
@@ -652,18 +698,262 @@ export function meanHailSeverityEur(
       ? parameters.vehicleValueCarEur
       : Number.POSITIVE_INFINITY;
   const classes = [
-    [parameters.hailShareSmall, Math.min(cap, parameters.hailSeveritySmallEur)],
-    [
-      parameters.hailShareMedium,
-      Math.min(cap, parameters.hailSeverityMediumEur),
-    ],
-    [parameters.hailShareLarge, Math.min(cap, parameters.hailSeverityLargeEur)],
+    [parameters.hailShareSmall, parameters.hailSeveritySmallEur],
+    [parameters.hailShareMedium, parameters.hailSeverityMediumEur],
+    [parameters.hailShareLarge, parameters.hailSeverityLargeEur],
   ] as const;
   const shareSum = classes.reduce((sum, [share]) => sum + share, 0);
-  if (shareSum <= 0) return 0;
-  return (
-    classes.reduce((sum, [share, loss]) => sum + share * loss, 0) / shareSum
+  if (shareSum <= 0) return [];
+  return classes.map(([share, loss]) => ({
+    weight: share / shareSum,
+    lossEur: Math.min(cap, loss),
+  }));
+}
+
+// --- Per-site vehicle value ------------------------------------------------
+
+/**
+ * The portfolio parameters as they apply to one site: a vehicle value set
+ * on the site (`vehicleValueEur`) replaces the portfolio's vehicle value,
+ * so it prices the counted vehicles (exposure) and caps S_k for that site.
+ * Every rescoring of a site passes its parameters through here.
+ */
+export function siteRiskParameters(
+  site: { vehicleValueEur?: number } | undefined,
+  parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+): RiskParameters {
+  const value = site?.vehicleValueEur;
+  if (value == null || !(value > 0)) return parameters;
+  return {
+    ...parameters,
+    vehicleValueCarEur: value,
+    vehicleValueDefaultEur: value,
+  };
+}
+
+// --- Declared value against the counted exposure ---------------------------
+
+/**
+ * Relative band within which a counted exposure and a declared value are
+ * shown as matching. A screening tolerance for the vehicle value and the
+ * count, not an underwriting threshold.
+ */
+export const DECLARED_VALUE_TOLERANCE = 0.1;
+
+export interface DeclaredVsCounted {
+  /** Exposure from the counted vehicles × vehicle value (EUR). */
+  countedEur: number;
+  /** Declared value (sum insured) from the portfolio (EUR). */
+  declaredEur: number;
+  /** countedEur − declaredEur. */
+  differenceEur: number;
+  /** countedEur ÷ declaredEur. */
+  ratio: number;
+  /**
+   * `under`: more value counted than declared (possible under-insurance);
+   * `over`: less counted than declared; `match`: within the tolerance.
+   */
+  indication: "under" | "over" | "match";
+}
+
+/**
+ * Counted exposure against the declared value of a site. Only when both
+ * exist: a count (manual or by the model) priced into the exposure, and a
+ * declared value. Without a count the declared value is the exposure
+ * itself, so there is nothing to compare.
+ */
+export function declaredVsCounted(
+  d: Pick<AnalyzedDealership, "detection" | "assetValue" | "risk">,
+): DeclaredVsCounted | null {
+  const declaredEur = d.assetValue ?? 0;
+  const countedEur = d.risk?.exposureEur;
+  if (!(declaredEur > 0) || countedEur == null) return null;
+  const source = exposureSource(d.detection, d.assetValue);
+  if (source !== "manual" && source !== "detected") return null;
+  const ratio = countedEur / declaredEur;
+  return {
+    countedEur,
+    declaredEur,
+    differenceEur: countedEur - declaredEur,
+    ratio,
+    indication:
+      ratio > 1 + DECLARED_VALUE_TOLERANCE
+        ? "under"
+        : ratio < 1 - DECLARED_VALUE_TOLERANCE
+          ? "over"
+          : "match",
+  };
+}
+
+// --- Calibration status of λ, p and S ----------------------------------------
+
+export type HailCalibrationStatus = RiskParameters["hailCalibrationStatus"];
+
+/**
+ * Upper bound of a result's overall confidence while λ, p and S are not
+ * calibrated (main/services/risk/evidence.ts).
+ */
+export const UNCALIBRATED_CONFIDENCE_CAP = 0.6;
+
+/** λ, p and S: the parameters whose calibration the status describes. */
+const HAIL_EAL_KEYS = [
+  "hailFrequencyZone1",
+  "hailFrequencyZone2",
+  "hailFrequencyZone3",
+  "hailFrequencyZone4",
+  "hailFrequencyZone5",
+  "hailFrequencyZone6",
+  "hailShareSmall",
+  "hailShareMedium",
+  "hailShareLarge",
+  "hailSeveritySmallEur",
+  "hailSeverityMediumEur",
+  "hailSeverityLargeEur",
+] as const satisfies ReadonlyArray<keyof RiskParameters>;
+
+export interface HailCalibration {
+  /**
+   * The status in force: the stored one, except that "placeholder" with
+   * edited λ, p or S counts as "own" — the values are no longer the
+   * shipped placeholders, whatever the field says.
+   */
+  status: HailCalibrationStatus;
+  /** The status as set on the parameters page. */
+  stored: HailCalibrationStatus;
+  source: string;
+  /** ISO date or "". */
+  date: string;
+  /** Whether any of λ, p or S differs from the shipped default. */
+  valuesEdited: boolean;
+  /**
+   * Whether the overall confidence stays capped: until the values are
+   * calibrated, a reviewed boundary or count must not make the hail EAL
+   * look more certain than its parameters are.
+   */
+  capsConfidence: boolean;
+}
+
+/**
+ * Calibration status of the hail EAL parameters of a parameter set, for
+ * the placeholder notice, the confidence cap, the exports and the
+ * dashboard tile.
+ */
+export function hailCalibration(
+  parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+): HailCalibration {
+  const stored = parameters.hailCalibrationStatus ?? "placeholder";
+  const valuesEdited = HAIL_EAL_KEYS.some(
+    (key) => parameters[key] !== DEFAULT_RISK_PARAMETERS[key],
   );
+  const status = stored === "placeholder" && valuesEdited ? "own" : stored;
+  return {
+    status,
+    stored,
+    source: (parameters.hailCalibrationSource ?? "").trim(),
+    date: parameters.hailCalibrationDate ?? "",
+    valuesEdited,
+    capsConfidence: status !== "calibrated",
+  };
+}
+
+// --- Net view: deductible and maximum indemnity -----------------------------
+
+/** Contract terms of a site as they enter the net view. */
+export interface ContractTerms {
+  /** Deductible per loss event (EUR); 0 when none is set. */
+  deductibleEur: number;
+  /** Maximum indemnity per loss event (EUR); null when none is set. */
+  limitEur: number | null;
+}
+
+export function contractTerms(
+  d: Pick<AnalyzedDealership, "deductibleEur" | "productLimitEur">,
+): ContractTerms {
+  const deductible = d.deductibleEur ?? 0;
+  const limit = d.productLimitEur ?? 0;
+  return {
+    deductibleEur: deductible > 0 ? deductible : 0,
+    limitEur: limit > 0 ? limit : null,
+  };
+}
+
+/**
+ * Net loss of one event: the gross loss less the deductible, never below
+ * zero, capped at the maximum indemnity.
+ *
+ *   net = min(max(gross − D, 0), L)
+ */
+export function netEventLossEur(
+  grossEur: number,
+  terms: ContractTerms,
+): number {
+  const afterDeductible = Math.max(0, grossEur - terms.deductibleEur);
+  return terms.limitEur == null
+    ? afterDeductible
+    : Math.min(afterDeductible, terms.limitEur);
+}
+
+export interface SiteNetHail {
+  terms: ContractTerms;
+  /** Whether a deductible or a maximum indemnity is set (else net = gross). */
+  hasTerms: boolean;
+  /** Hail EAL gross and net (EUR/year); null without an EAL basis. */
+  ealGrossEur: number | null;
+  ealNetEur: number | null;
+  /** The medium loss scenario of the site, gross and net (EUR). */
+  midEventGrossEur: number;
+  midEventNetEur: number;
+  /** Damage fraction of the scenario (`scenarioDamageMedium`). */
+  scenarioDamage: number;
+}
+
+/**
+ * Hail EAL and the medium loss scenario of a site, gross and net of its
+ * deductible and maximum indemnity (docs/risk-model.md, "Net view").
+ *
+ * Net EAL ≈ λ × Σ_k w_k × min(max(N·S_k − D, 0), L)
+ *
+ * The terms are applied per event to each severity class, not to the mean
+ * loss: a deductible takes more from small events than from large ones.
+ * It stays an approximation: the classes stand for a spread of losses, the
+ * deductible is taken per event (not per vehicle) and the limit per event
+ * (not per year).
+ */
+export function siteNetHail(
+  d: Pick<
+    AnalyzedDealership,
+    "risk" | "deductibleEur" | "productLimitEur" | "vehicleValueEur"
+  >,
+  parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+): SiteNetHail {
+  const terms = contractTerms(d);
+  const scenarioDamage = parameters.scenarioDamageMedium;
+  const midEventGrossEur = Math.round(exposureOf(d) * scenarioDamage);
+  const detail = d.risk?.ealBreakdown?.hailDetail;
+  let ealGrossEur: number | null = null;
+  let ealNetEur: number | null = null;
+  if (detail && detail.exposedVehicles > 0) {
+    const classes = hailSeverityClasses(siteRiskParameters(d, parameters));
+    const n = detail.exposedVehicles;
+    ealGrossEur =
+      detail.frequency *
+      classes.reduce((sum, c) => sum + c.weight * n * c.lossEur, 0);
+    ealNetEur =
+      detail.frequency *
+      classes.reduce(
+        (sum, c) => sum + c.weight * netEventLossEur(n * c.lossEur, terms),
+        0,
+      );
+  }
+  return {
+    terms,
+    hasTerms: terms.deductibleEur > 0 || terms.limitEur != null,
+    ealGrossEur,
+    ealNetEur,
+    midEventGrossEur,
+    midEventNetEur: Math.round(netEventLossEur(midEventGrossEur, terms)),
+    scenarioDamage,
+  };
 }
 
 export type HailVehicleSource =

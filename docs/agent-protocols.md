@@ -7,7 +7,7 @@ for any feature of the app.
 
 | Protocol                                | Role of the app                                                               | Where                                                            | Needs an AI provider |
 | --------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------- |
-| MCP (Model Context Protocol), server    | Other assistants read the portfolio through four read-only tools              | Agent gateway, `/mcp`                                            | No                   |
+| MCP (Model Context Protocol), server    | Other assistants read the portfolio through seven read-only tools             | Agent gateway, `/mcp`                                            | No                   |
 | MCP, remote control                     | With its own switch: six more tools that operate the app window               | Agent gateway, `/mcp`                                            | No                   |
 | MCP Apps (`io.modelcontextprotocol/ui`) | The `portfolio_summary` tool brings its own view, rendered in the host's chat | Agent gateway, resource `ui://dealership-risk/portfolio-summary` | No                   |
 | MCP, client                             | The chat may call read-only tools of servers the user connected               | Settings → AI → MCP card                                         | Yes (the chat)       |
@@ -37,7 +37,20 @@ One HTTP server in the main process (`src/main/services/agent-gateway/`).
   request bodies are JSON, capped at 1 MB. With "Allow operating the app"
   switched on (off by default) the MCP server can ask the window to open a
   portfolio, show a location, change the page or start and stop an
-  analysis (see Remote control).
+  analysis (see Remote control). No read tool downloads anything: they read
+  saved portfolios and the hail data already stored on this computer.
+- **Every tool call is recorded.** Each MCP tool call and A2A skill is
+  filed in the AI record book (Settings → AI → AI record book, kind
+  "tool", feature `gateway:mcp:<tool>` or `gateway:a2a:<skill>`): time,
+  tool, a summary of the arguments, the caller as it names itself (MCP
+  `clientInfo` in `_meta`, else the HTTP `User-Agent`; a claim of the
+  client, not an identity check), the size of the result in characters,
+  the duration and the error text of a refused call. The summary keeps
+  ids, enum values, numbers and flags; free text is stored only as its
+  length, nested objects not at all. The result itself is not stored.
+  Recording follows the record book's switch and retention
+  (`agent-gateway/tool-log.ts`, `recordToolCall` in
+  `src/main/services/ai-log.service.ts`).
 
 ### What is passed on
 
@@ -48,7 +61,8 @@ each input (source, method, confidence, fallback, limitations) and the
 weakest assumptions.
 
 Never passed on: underwriting notes, change history, street addresses,
-coordinates, lot geometry.
+coordinates, lot geometry, hail cell outlines, and loss amounts of a hail
+event.
 
 Every result carries the method and limitations of the screening model, and
 a location without a vehicle count has `hailEalEur: null`, not `0`. A tool
@@ -77,12 +91,15 @@ The tool list and `server/discover` are marked as not cacheable (`ttlMs` 0):
 switching remote control on or off changes them and the server sends no
 notification.
 
-| Tool                | Returns                                                                                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_portfolios`   | Saved portfolios; saved comparison states are marked                                                                                                           |
-| `portfolio_summary` | Totals, hail zone distribution, ten highest-EAL locations, limitations                                                                                         |
-| `list_locations`    | Locations with filters (`minHailZone`, `reviewOnly`), sorting and paging                                                                                       |
-| `get_location`      | EAL inputs, provenance, boundary quality, weakest assumptions, answered site questions with their source, limitations; the location by id or by its exact name |
+| Tool                 | Returns                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list_portfolios`    | Saved portfolios; saved comparison states are marked                                                                                                                                                                                                                                                                                                               |
+| `portfolio_summary`  | Totals, hail zone distribution, ten highest-EAL locations, limitations                                                                                                                                                                                                                                                                                             |
+| `list_locations`     | Locations with filters (`minHailZone`, `reviewOnly`), sorting and paging                                                                                                                                                                                                                                                                                           |
+| `get_location`       | EAL inputs, provenance, boundary quality, weakest assumptions, answered site questions with their source, limitations; the location by id or by its exact name                                                                                                                                                                                                     |
+| `compare_portfolios` | Comparison with a baseline (`baselineId`, default: the newest saved comparison state of the portfolio) by `shared/portfolio-diff.ts`: added, removed, changed and unchanged locations, vehicle and hail EAL change, the largest changes (`limit`, at most 100)                                                                                                     |
+| `change_report`      | What changed since the last analysis, from stored data only (`shared/change-report.ts`): radar hail within 1 km after the analysis from the local archive, open review points (boundary to check, image older than two years). Newer aerial imagery is not checked (it needs the online catalogues), and critical underwriting notices are counted only in the app |
+| `event_exposure`     | Locations a real hail event reached (`shared/event-notice.ts`): date, hail class and distance per location, no amounts. Without `eventId` the newest stored event, with the other events listed; `radiusKm` up to 10 (default 1). Generated and drawn storms are scenarios and not offered                                                                         |
 
 Connect Claude Code (the settings card copies this command with the token):
 

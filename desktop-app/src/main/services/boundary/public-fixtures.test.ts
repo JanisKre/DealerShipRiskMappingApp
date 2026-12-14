@@ -43,11 +43,9 @@ const rect = (w: number, s: number, e: number, n: number): Ring => [
 
 describe("roof test of the fixture builder", () => {
   it("measures how much of an outline lies under buildings", async () => {
-    // A plain Node script without type declarations.
+    // A plain Node script; its types are in the .d.mts next to it.
     const { roofShare } =
-      (await import("../../../../scripts/build-public-boundary-fixtures.mjs")) as {
-        roofShare: (ring: Ring, buildings: Ring[]) => number;
-      };
+      await import("../../../../scripts/build-public-boundary-fixtures.mjs");
     const lot = rect(0, 0, 100, 60);
     // The outline is the showroom itself.
     expect(roofShare(lot, [rect(-1, -1, 101, 61)])).toBe(1);

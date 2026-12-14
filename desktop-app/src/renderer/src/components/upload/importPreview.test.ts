@@ -5,6 +5,7 @@ import {
   coordinateWarning,
   editPreviewRow,
   geocodePrecision,
+  isSelectable,
   needsAttention,
   placement,
   skippedIssues,
@@ -83,6 +84,70 @@ describe("import preview", () => {
 
   it("lists the notes of rows the parser dropped", () => {
     expect(skippedIssues(issues, rowNumbers).map((i) => i.row)).toEqual([4]);
+  });
+});
+
+describe("renewal preview", () => {
+  const book: DealershipInput[] = [
+    {
+      id: "x",
+      name: "Autohaus Alt",
+      address: "Ring 2, Leipzig",
+      productLimitEur: 100_000,
+    },
+    { id: "y", name: "Kette", address: "A 1, Halle" },
+    { id: "z", name: "Kette", address: "B 2, Halle" },
+  ];
+  const file: DealershipInput[] = [
+    {
+      id: "r1",
+      name: "Autohaus Alt GmbH",
+      address: "Ring 2, Leipzig",
+      productLimitEur: 150_000,
+    },
+    { id: "r2", name: "Kette" },
+    { id: "r3", name: "Neu", address: "C 3, Halle" },
+  ];
+
+  it("shows the matched site, how it matched and what changes", () => {
+    const preview = buildPreviewRows(file, [2, 3, 4], [], book, "renew");
+    expect(preview[0].renewal).toEqual({
+      match: { kind: "matched", existingId: "x", by: "address" },
+      existingName: "Autohaus Alt",
+      changes: [{ field: "productLimitEur", before: 100_000, after: 150_000 }],
+    });
+    expect(preview[0].include).toBe(true);
+    expect(needsAttention(preview[0])).toBe(false);
+  });
+
+  it("leaves a tie unticked and adds unmatched rows as new sites", () => {
+    const preview = buildPreviewRows(file, [2, 3, 4], [], book, "renew");
+    expect(preview[1].renewal?.match).toEqual({
+      kind: "ambiguous",
+      by: "name",
+      count: 2,
+    });
+    expect(preview[1].include).toBe(false);
+    expect(needsAttention(preview[1])).toBe(true);
+    expect(preview[2].renewal?.match.kind).toBe("none");
+    expect(preview[2].placement).toBe("address");
+    expect(preview[2].sourceRow).toBe(4);
+    expect(preview[2].include).toBe(true);
+  });
+
+  it("lets a matched row without an address stay ticked", () => {
+    const [matched] = buildPreviewRows(
+      [{ id: "r", name: "Autohaus Alt", productLimitEur: 1 }],
+      undefined,
+      [],
+      book,
+      "renew",
+    );
+    expect(matched.placement).toBe("missing");
+    expect(isSelectable(matched)).toBe(true);
+    expect(editPreviewRow(matched, { name: "Autohaus Alt" }).include).toBe(
+      true,
+    );
   });
 });
 

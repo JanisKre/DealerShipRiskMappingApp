@@ -1,8 +1,9 @@
 import {
-  AI_LOG_MAX_ENTRIES,
+  AI_LOG_DEFAULT_MAX_ENTRIES,
   AI_LOG_PAGE_SIZE,
   type AiLogDetail,
   type AiLogEntry,
+  type AiLogKind,
   type AiLogPage,
   type AiLogStatus,
 } from "@shared/ai-log";
@@ -12,8 +13,16 @@ import { getDb } from "./database";
 
 export type NewAiLogEntry = Omit<AiLogDetail, "id">;
 
+/** Limits applied on every insert (Settings → AI → AI record book). */
+export interface AiLogPruning {
+  maxEntries: number;
+  /** Entries older than this many days go; null: no age limit. */
+  maxDays: number | null;
+}
+
 interface Row {
   id: number;
+  kind: string | null;
   at: string;
   feature: string;
   provider: string;
@@ -26,16 +35,32 @@ interface Row {
   response_chars: number;
   image_count: number;
   error: string | null;
+  resolved_model: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cached_input_tokens: number | null;
+  prompt_id: string | null;
+  prompt_hash: string | null;
+  site_id: string | null;
   request?: string;
   response?: string;
 }
 
 const SUMMARY_COLUMNS =
-  "id, at, feature, provider, model, endpoint_host, local, status, duration_ms, request_chars, response_chars, image_count, error";
+  "id, kind, at, feature, provider, model, endpoint_host, local, status, duration_ms, request_chars, response_chars, image_count, error, resolved_model, input_tokens, output_tokens, cached_input_tokens, prompt_id, prompt_hash, site_id";
+
+/** Optional fields: present only when stored. */
+function optional<K extends string, V>(
+  key: K,
+  value: V | null,
+): Partial<Record<K, V>> {
+  return value == null ? {} : ({ [key]: value } as Record<K, V>);
+}
 
 function toEntry(row: Row): AiLogEntry {
   return {
     id: row.id,
+    kind: (row.kind ?? "model") as AiLogKind,
     at: row.at,
     feature: row.feature,
     provider: row.provider,
@@ -48,27 +73,71 @@ function toEntry(row: Row): AiLogEntry {
     responseChars: row.response_chars,
     imageCount: row.image_count,
     ...(row.error ? { error: row.error } : {}),
+    ...optional("resolvedModel", row.resolved_model),
+    ...optional("inputTokens", row.input_tokens),
+    ...optional("outputTokens", row.output_tokens),
+    ...optional("cachedInputTokens", row.cached_input_tokens),
+    ...optional("promptId", row.prompt_id),
+    ...optional("promptHash", row.prompt_hash),
+    ...optional("siteId", row.site_id),
   };
 }
 
-/** Appends an entry and prunes everything beyond AI_LOG_MAX_ENTRIES. */
-export function insertAiLogEntry(entry: NewAiLogEntry): void {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Removes entries beyond the limits; returns how many went. */
+export function pruneAiLog(
+  pruning: AiLogPruning,
+  now: Date = new Date(),
+): number {
+  const db = getDb();
+  let removed = db
+    .prepare(
+      `DELETE FROM ai_log WHERE id NOT IN
+         (SELECT id FROM ai_log ORDER BY id DESC LIMIT ?)`,
+    )
+    .run(Math.max(1, Math.floor(pruning.maxEntries))).changes;
+  if (pruning.maxDays != null) {
+    const cutoff = new Date(now.getTime() - pruning.maxDays * DAY_MS);
+    removed += db
+      .prepare("DELETE FROM ai_log WHERE at < ?")
+      .run(cutoff.toISOString()).changes;
+  }
+  return removed;
+}
+
+/** Appends an entry and prunes what the retention no longer keeps. */
+export function insertAiLogEntry(
+  entry: NewAiLogEntry,
+  pruning: AiLogPruning = {
+    maxEntries: AI_LOG_DEFAULT_MAX_ENTRIES,
+    maxDays: null,
+  },
+): void {
   const db = getDb();
   db.prepare(
-    `INSERT INTO ai_log (at, feature, provider, model, endpoint_host, local, status,
-       duration_ms, request_chars, response_chars, image_count, error, request, response)
-     VALUES (@at, @feature, @provider, @model, @endpointHost, @local, @status,
-       @durationMs, @requestChars, @responseChars, @imageCount, @error, @request, @response)`,
+    `INSERT INTO ai_log (kind, at, feature, provider, model, endpoint_host, local, status,
+       duration_ms, request_chars, response_chars, image_count, error,
+       resolved_model, input_tokens, output_tokens, cached_input_tokens,
+       prompt_id, prompt_hash, site_id, request, response)
+     VALUES (@kind, @at, @feature, @provider, @model, @endpointHost, @local, @status,
+       @durationMs, @requestChars, @responseChars, @imageCount, @error,
+       @resolvedModel, @inputTokens, @outputTokens, @cachedInputTokens,
+       @promptId, @promptHash, @siteId, @request, @response)`,
   ).run({
     ...entry,
     local: entry.local ? 1 : 0,
     durationMs: Math.round(entry.durationMs),
     error: entry.error ?? null,
+    resolvedModel: entry.resolvedModel ?? null,
+    inputTokens: entry.inputTokens ?? null,
+    outputTokens: entry.outputTokens ?? null,
+    cachedInputTokens: entry.cachedInputTokens ?? null,
+    promptId: entry.promptId ?? null,
+    promptHash: entry.promptHash ?? null,
+    siteId: entry.siteId ?? null,
   });
-  db.prepare(
-    `DELETE FROM ai_log WHERE id NOT IN
-       (SELECT id FROM ai_log ORDER BY id DESC LIMIT ?)`,
-  ).run(AI_LOG_MAX_ENTRIES);
+  pruneAiLog(pruning);
 }
 
 /** Newest first. */
@@ -113,6 +182,28 @@ export function allAiLogEntries(): AiLogDetail[] {
   }));
 }
 
-export function clearAiLog(): void {
-  getDb().prepare("DELETE FROM ai_log").run();
+/**
+ * Empties the record book. One entry stays behind that says when and how
+ * many entries were removed, so a cleared book is visible as cleared.
+ */
+export function clearAiLog(now: Date = new Date()): number {
+  const db = getDb();
+  const removed = db.prepare("DELETE FROM ai_log").run().changes;
+  insertAiLogEntry({
+    kind: "model",
+    at: now.toISOString(),
+    feature: "aiLog:clear",
+    provider: "app",
+    model: "",
+    endpointHost: "",
+    local: true,
+    status: "ok",
+    durationMs: 0,
+    requestChars: 0,
+    responseChars: 0,
+    imageCount: 0,
+    request: `Record book cleared by the user: ${removed} entries removed.`,
+    response: "",
+  });
+  return removed;
 }

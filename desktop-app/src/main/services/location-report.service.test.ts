@@ -6,7 +6,7 @@ import sharp from "sharp";
 import type { AnalyzedDealership, HailHistory } from "@shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "drm-location-report-"));
-const mocks = vi.hoisted(() => ({ next: "", tiles: true }));
+const mocks = vi.hoisted(() => ({ next: "", tiles: true, folder: "" }));
 
 vi.mock("electron", () => ({
   dialog: {
@@ -14,6 +14,10 @@ vi.mock("electron", () => ({
       mocks.next
         ? { canceled: false, filePath: mocks.next }
         : { canceled: true, filePath: undefined },
+    showOpenDialog: async () =>
+      mocks.folder
+        ? { canceled: false, filePaths: [mocks.folder] }
+        : { canceled: true, filePaths: [] },
   },
 }));
 vi.mock("jspdf-autotable", async (importOriginal) => {
@@ -42,9 +46,11 @@ vi.mock("./hail-history/hail-history.service", () => ({
 
 import {
   addressWithoutName,
+  batchFileNames,
   buildLocationReportPdf,
   evidenceLines,
   exportLocationReport,
+  exportLocationReports,
   reportBbox,
   safeFileName,
   toPixel,
@@ -397,6 +403,79 @@ describe("location report", () => {
         locale: "de",
         reviewNotes: [],
       }),
+    ).toBeNull();
+  });
+
+  it("prints the review status, and notes and history only on request", () => {
+    const decided: AnalyzedDealership = {
+      ...site,
+      notes: "Zaun Richtung Bahn offen",
+      review: {
+        status: "decline",
+        reason: "Freifläche ohne Schutz",
+        editor: "JK",
+        at: "2026-12-01T10:00:00Z",
+      },
+      history: [
+        {
+          at: "2026-12-01T10:00:00Z",
+          kind: "reviewStatusChanged",
+          value: "decline",
+          editor: "JK",
+        },
+      ],
+    };
+    const build = (includeNotes: boolean): string =>
+      Buffer.from(
+        buildLocationReportPdf(
+          { dealership: decided, locale: "de", reviewNotes: [], includeNotes },
+          null,
+          history,
+          new Date("2026-12-02T00:00:00Z"),
+        ),
+      ).toString("latin1");
+    const plain = build(false);
+    expect(plain).toContain("ablehnen");
+    expect(plain).not.toContain("Zaun Richtung Bahn");
+    expect(plain).not.toContain("Freifl");
+    const full = build(true);
+    expect(full).toContain("Zaun Richtung Bahn offen");
+    expect(full).toContain("Freifl");
+    expect(full).toContain("Verlauf");
+  });
+
+  it("names batch files once per site", () => {
+    expect(batchFileNames(["A/B", "Autohaus", "autohaus", "Autohaus"])).toEqual(
+      ["A B.pdf", "Autohaus.pdf", "autohaus (2).pdf", "Autohaus (3).pdf"],
+    );
+  });
+
+  it("writes one report per site into the chosen folder", async () => {
+    mocks.tiles = false;
+    mocks.folder = mkdtempSync(join(dir, "batch-"));
+    const result = await exportLocationReports(
+      [
+        { dealership: site, locale: "de", reviewNotes: [] },
+        { dealership: { ...site, id: "2" }, locale: "de", reviewNotes: [] },
+      ],
+      () => null,
+    );
+    expect(result).toEqual({ folder: mocks.folder, count: 2 });
+    expect(
+      readFileSync(join(mocks.folder, `${safeFileName(site.name)}.pdf`))
+        .subarray(0, 5)
+        .toString("latin1"),
+    ).toBe("%PDF-");
+    expect(
+      readFileSync(join(mocks.folder, `${safeFileName(site.name)} (2).pdf`))
+        .length,
+    ).toBeGreaterThan(1_000);
+    mocks.folder = "";
+    expect(
+      await exportLocationReports(
+        [{ dealership: site, locale: "de", reviewNotes: [] }],
+        () => null,
+      ),
     ).toBeNull();
   });
 });

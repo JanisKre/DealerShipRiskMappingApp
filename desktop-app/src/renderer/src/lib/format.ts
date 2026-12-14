@@ -132,3 +132,24 @@ export function formatDateTime(
     timeStyle: "short",
   });
 }
+
+/** The time of day (hours and minutes) of a moment, in the UI language. */
+export function formatTime(value: string | number | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "–";
+  return date.toLocaleTimeString(uiLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** Month name ("Jan", "January") for a 0-based month index. */
+export function monthName(
+  month: number,
+  width: "short" | "long" = "short",
+): string {
+  return new Date(Date.UTC(2020, month, 1)).toLocaleDateString(uiLocale(), {
+    month: width,
+    timeZone: "UTC",
+  });
+}

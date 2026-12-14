@@ -1,5 +1,11 @@
 import type { DealershipInput, ImportIssue } from "@shared/types";
 import { dedupeDealerships } from "@shared/dedupe";
+import {
+  contractChanges,
+  matchRenewalRows,
+  type ContractFieldChange,
+  type RenewalMatch,
+} from "@shared/renewal";
 
 /**
  * Pure part of the import preview: how each parsed row will be placed on
@@ -26,7 +32,27 @@ export interface PreviewRow {
    * Such rows start unticked (UW-06).
    */
   coordinateWarning?: "outsideGermany" | "swapped";
+  /**
+   * Renewal import only: which portfolio site the row updates (and how it
+   * was matched), and the contract fields that change, old → new.
+   */
+  renewal?: {
+    match: RenewalMatch;
+    existingName?: string;
+    changes: ContractFieldChange[];
+  };
   include: boolean;
+}
+
+/** How the rows go into the portfolio: added, or updating matched sites. */
+export type ImportMode = "add" | "renew";
+
+/**
+ * Whether a row can be ticked: it can be placed, or it updates a site that
+ * is placed already (a renewal row needs no coordinates of its own).
+ */
+export function isSelectable(row: PreviewRow): boolean {
+  return row.placement !== "missing" || row.renewal?.match.kind === "matched";
 }
 
 /** Generous bounding box of Germany (WGS84). */
@@ -65,7 +91,10 @@ export function buildPreviewRows(
   rowNumbers: number[] | undefined,
   issues: ImportIssue[],
   existing: DealershipInput[],
+  mode: ImportMode = "add",
 ): PreviewRow[] {
+  if (mode === "renew")
+    return buildRenewalRows(rows, rowNumbers, issues, existing);
   const issuesByRow = new Map<number, ImportIssue[]>();
   for (const issue of issues) {
     issuesByRow.set(issue.row, [...(issuesByRow.get(issue.row) ?? []), issue]);
@@ -106,8 +135,62 @@ export function buildPreviewRows(
   });
 }
 
+/**
+ * Preview of a renewal: matched rows update their site (ticked, with the
+ * changes listed), rows matching several sites stay unticked, the rest are
+ * new sites under the usual rules (placement, duplicates, coordinates).
+ */
+function buildRenewalRows(
+  rows: DealershipInput[],
+  rowNumbers: number[] | undefined,
+  issues: ImportIssue[],
+  existing: DealershipInput[],
+): PreviewRow[] {
+  const matches = matchRenewalRows(rows, existing);
+  const existingById = new Map(existing.map((d) => [d.id, d]));
+  const unmatchedAt = rows.flatMap((_, i) =>
+    matches[i].kind === "none" ? [i] : [],
+  );
+  const unmatchedIndex = new Map(unmatchedAt.map((at, i) => [rows[at].id, i]));
+  const freshRows = buildPreviewRows(
+    unmatchedAt.map((at) => rows[at]),
+    rowNumbers ? unmatchedAt.map((at) => rowNumbers[at]) : undefined,
+    issues,
+    existing,
+  );
+  const issuesByRow = new Map<number, ImportIssue[]>();
+  for (const issue of issues) {
+    issuesByRow.set(issue.row, [...(issuesByRow.get(issue.row) ?? []), issue]);
+  }
+  return rows.map((row, index) => {
+    const match = matches[index];
+    if (match.kind === "none") {
+      const fresh = freshRows[unmatchedIndex.get(row.id) ?? 0];
+      return { ...fresh, renewal: { match, changes: [] } };
+    }
+    const sourceRow = rowNumbers?.[index];
+    const site =
+      match.kind === "matched" ? existingById.get(match.existingId) : undefined;
+    return {
+      row,
+      ...(sourceRow != null ? { sourceRow } : {}),
+      placement: placement(row),
+      issues: sourceRow != null ? (issuesByRow.get(sourceRow) ?? []) : [],
+      renewal: {
+        match,
+        ...(site ? { existingName: site.name } : {}),
+        changes: site ? contractChanges(site, row) : [],
+      },
+      include: match.kind === "matched",
+    };
+  });
+}
+
 /** True when the row deserves a look before importing. */
 export function needsAttention(row: PreviewRow): boolean {
+  if (row.renewal?.match.kind === "ambiguous") return true;
+  // A matched renewal row is placed by its site; only parser notes count.
+  if (row.renewal?.match.kind === "matched") return row.issues.length > 0;
   return (
     row.placement === "missing" ||
     row.coordinateWarning != null ||
@@ -134,7 +217,10 @@ export function editPreviewRow(
     ...row,
     row: next,
     placement: where,
-    include: where === "missing" ? false : row.include,
+    include:
+      where === "missing" && row.renewal?.match.kind !== "matched"
+        ? false
+        : row.include,
   };
 }
 

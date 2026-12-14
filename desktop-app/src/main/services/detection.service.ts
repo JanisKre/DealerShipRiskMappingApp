@@ -18,10 +18,12 @@ import {
   type ImagerySelection,
 } from "@shared/imagery-sources";
 import {
+  CUSTOM_MODEL_LIMITATION,
   LEGACY_VISDRONE_MANIFEST,
   parseVehicleModelManifest,
   type VehicleModelManifest,
 } from "@shared/model-manifest";
+import { MODEL_RELEASE, modelReleaseFile } from "@shared/model-release";
 import type { AerialCapture } from "./tiles.service";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -154,20 +156,34 @@ interface ResolvedModel {
 const verifiedModels = new Map<string, boolean>();
 
 /**
+ * Whether the manifest names the ONNX file of the pinned release model.
+ * Only meaningful together with `modelMatchesManifest`, which checks that
+ * the file on disk is the one the manifest names.
+ */
+export function isReleaseModel(
+  manifest: Pick<VehicleModelManifest, "sha256">,
+): boolean {
+  return manifest.sha256 === modelReleaseFile(MODEL_RELEASE, "onnx").sha256;
+}
+
+/**
  * Whether the ONNX file is the one its manifest describes. Checked before a
  * model is loaded, not only when it is downloaded: a file swapped or cut
  * short in userData/models would otherwise reach onnxruntime's parser.
  * Hashed once per file version (about 100 MB, a fraction of a second).
+ * A manifest without a checksum is refused: the file it describes cannot
+ * be checked. The release model and every model `training/export.py`
+ * writes carry one; the old VisDrone model without a manifest does not.
  */
 export function modelMatchesManifest(
   modelPath: string,
   manifest: VehicleModelManifest,
 ): boolean {
   if (!manifest.sha256) {
-    console.warn(
-      `Model ${basename(modelPath)} has no checksum in its manifest; loaded unverified.`,
+    console.error(
+      `Model ${basename(modelPath)} has no checksum in its manifest; not loaded.`,
     );
-    return true;
+    return false;
   }
   // One open file for the cache key and the hash: with two calls by path a
   // file swapped in between would be cached under the key of the old one.
@@ -220,6 +236,17 @@ function resolveModel(verify = false): ResolvedModel | null {
       if (!existsSync(path)) continue;
       const manifest = loadModelManifest(path);
       if (!manifest) continue;
+      // Without a checksum the file cannot be checked: never offered, also
+      // not as "available" (verify = false), so the wizard offers the
+      // release model instead of the app silently counting with this one.
+      if (!manifest.sha256) {
+        if (verify) {
+          console.error(
+            `Model ${path} has no checksum in its manifest; not loaded.`,
+          );
+        }
+        continue;
+      }
       // A file that fails its checksum is skipped; the next candidate
       // (the bundled model) is used instead.
       if (verify && !modelMatchesManifest(path, manifest)) continue;
@@ -281,6 +308,38 @@ interface InferenceWorker {
 }
 
 /**
+ * Longest wait for one inference window. A 640 px window takes well under a
+ * second on a current CPU and a few seconds on a slow one under load; two
+ * minutes leaves a wide margin for a machine that is swapping, and still
+ * ends an analysis whose worker hangs (a deadlocked native session, a
+ * process stopped by the OS) instead of leaving it waiting for ever.
+ */
+export const INFERENCE_TIMEOUT_MS = 120_000;
+
+/**
+ * Longest wait for a worker to load its model. Loading a ~100 MB ONNX model
+ * takes a few seconds; the margin covers a cold disk and a busy machine.
+ */
+export const WORKER_START_TIMEOUT_MS = 120_000;
+
+/**
+ * Why a count could not be made: the inference process ended, did not
+ * answer in time, or could not load the model. The message names the model,
+ * so the site's analysis error says which detector failed; the analysis
+ * fails visibly instead of reporting a count of zero.
+ */
+export class DetectionWorkerError extends Error {
+  constructor(
+    readonly reason: "exited" | "timeout" | "load-failed" | "disposed",
+    readonly model: string,
+    detail: string,
+  ) {
+    super(`Vehicle count failed (model ${model}): ${detail}`);
+    this.name = "DetectionWorkerError";
+  }
+}
+
+/**
  * How many inference processes to run. Windows of one image are independent,
  * so two sessions roughly halve detection time on a multi-core machine; each
  * gets half the cores so they do not compete for the same threads. Single-
@@ -322,12 +381,15 @@ export class OnnxYoloDetector implements VehicleDetector {
   private readonly manifest: VehicleModelManifest;
   private readonly workers: InferenceWorker[];
   private readonly threadsPerWorker: number;
+  /** The pinned release model; any other model's counts say so. */
+  private readonly releaseModel: boolean;
   private seq = 0;
 
   constructor(modelPath: string, manifest: VehicleModelManifest) {
     this.modelPath = modelPath;
     this.manifest = manifest;
     this.modelName = manifest.name;
+    this.releaseModel = isReleaseModel(manifest);
     const size = inferencePoolSize();
     this.threadsPerWorker = Math.max(1, Math.floor(cpus().length / size));
     this.workers = Array.from({ length: size }, () => ({
@@ -345,10 +407,38 @@ export class OnnxYoloDetector implements VehicleDetector {
    */
   dispose(): void {
     for (const worker of this.workers) {
-      worker.proc?.kill();
-      worker.proc = null;
-      worker.ready = null;
+      this.stopWorker(
+        worker,
+        this.workerError("disposed", "the detector was replaced"),
+      );
     }
+  }
+
+  /** The model as it appears in error messages: name and version. */
+  private get modelLabel(): string {
+    return `${this.manifest.name} ${this.manifest.version}`;
+  }
+
+  private workerError(
+    reason: DetectionWorkerError["reason"],
+    detail: string,
+  ): DetectionWorkerError {
+    return new DetectionWorkerError(reason, this.modelLabel, detail);
+  }
+
+  /**
+   * Detaches the worker's process, fails its running windows with `error`
+   * and kills the process. The next window starts a fresh one. The old
+   * process's late "exit" sees it was replaced and leaves the worker alone.
+   */
+  private stopWorker(worker: InferenceWorker, error: Error): void {
+    const proc = worker.proc;
+    worker.proc = null;
+    worker.ready = null;
+    const pending = [...worker.pending.values()];
+    worker.pending.clear();
+    for (const entry of pending) entry.reject(error);
+    proc?.kill();
   }
 
   /** Starts every worker and loads the model, so the first analysis does not wait for it. */
@@ -363,18 +453,46 @@ export class OnnxYoloDetector implements VehicleDetector {
     worker.ready = new Promise<void>((resolve, reject) => {
       const proc = utilityProcess.fork(resolveWorkerPath());
       worker.proc = proc;
-      let initialized = false;
+      let settled = false;
+      // Settles the start once: ready, a load error, the process ending
+      // before it was ready, or the start timeout. A failed start kills the
+      // process, so a half-started worker never lingers.
+      const fail = (error: DetectionWorkerError): void => {
+        clearTimeout(startTimer);
+        if (settled) return;
+        settled = true;
+        reject(error);
+        if (worker.proc === proc) this.stopWorker(worker, error);
+        else proc.kill();
+      };
+      const startTimer = setTimeout(
+        () =>
+          fail(
+            this.workerError(
+              "timeout",
+              `the model did not load within ${WORKER_START_TIMEOUT_MS / 1000} s`,
+            ),
+          ),
+        WORKER_START_TIMEOUT_MS,
+      );
 
       proc.on(
         "message",
         (msg: WorkerResult | { type: string; error?: string }) => {
           if (msg.type === "ready") {
-            initialized = true;
+            if (settled) return;
+            settled = true;
+            clearTimeout(startTimer);
             resolve();
             return;
           }
-          if (msg.type === "error" && !initialized) {
-            reject(new Error(msg.error ?? "Worker init failed"));
+          if (msg.type === "error" && !settled) {
+            fail(
+              this.workerError(
+                "load-failed",
+                msg.error ?? "the inference process could not start",
+              ),
+            );
             return;
           }
           if (msg.type === "result") {
@@ -388,12 +506,15 @@ export class OnnxYoloDetector implements VehicleDetector {
         },
       );
 
-      proc.on("exit", () => {
-        worker.proc = null;
-        worker.ready = null;
-        for (const [, entry] of worker.pending)
-          entry.reject(new Error("Worker exited"));
-        worker.pending.clear();
+      proc.on("exit", (code?: number) => {
+        // Before "ready" (e.g. onnxruntime-node not rebuilt for this
+        // Electron) the start itself fails; afterwards the running windows.
+        const error = this.workerError(
+          settled ? "exited" : "load-failed",
+          `the inference process ended${code === undefined ? "" : ` (exit code ${code})`}`,
+        );
+        fail(error);
+        if (worker.proc === proc) this.stopWorker(worker, error);
       });
 
       proc.postMessage({
@@ -403,11 +524,13 @@ export class OnnxYoloDetector implements VehicleDetector {
         intraOpNumThreads: this.threadsPerWorker,
       });
     });
-    // A failed start must be retried on the next call, not cached.
-    worker.ready.catch(() => {
-      worker.ready = null;
+    // A failed start must be retried on the next call, not cached (unless
+    // a newer start has already taken its place).
+    const ready = worker.ready;
+    ready.catch(() => {
+      if (worker.ready === ready) worker.ready = null;
     });
-    return worker.ready;
+    return ready;
   }
 
   private runWindow(
@@ -421,10 +544,35 @@ export class OnnxYoloDetector implements VehicleDetector {
   ): Promise<WorkerResult> {
     const run = async (): Promise<WorkerResult> => {
       await this.start(worker);
+      const proc = worker.proc;
+      if (!proc) {
+        throw this.workerError("exited", "the inference process ended");
+      }
       const id = `${this.seq++}`;
       return new Promise<WorkerResult>((resolve, reject) => {
-        worker.pending.set(id, { resolve, reject });
-        worker.proc!.postMessage({
+        // A window that never answers stops this worker: its process is
+        // killed and the next window starts a fresh one.
+        const timer = setTimeout(() => {
+          if (!worker.pending.has(id) || worker.proc !== proc) return;
+          this.stopWorker(
+            worker,
+            this.workerError(
+              "timeout",
+              `no answer from the inference process within ${INFERENCE_TIMEOUT_MS / 1000} s; it was restarted`,
+            ),
+          );
+        }, INFERENCE_TIMEOUT_MS);
+        worker.pending.set(id, {
+          resolve: (result) => {
+            clearTimeout(timer);
+            resolve(result);
+          },
+          reject: (error) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        });
+        proc.postMessage({
           type: "infer",
           id,
           pixels,
@@ -770,6 +918,7 @@ export class OnnxYoloDetector implements VehicleDetector {
           ...coverageLimitations(image, windows),
           "Accuracy depends on imagery resolution and capture date",
           "Screening estimate of vehicles visible on the capture date, not a current stock count",
+          ...(this.releaseModel ? [] : [CUSTOM_MODEL_LIMITATION]),
           ...m.limitations,
         ],
       },

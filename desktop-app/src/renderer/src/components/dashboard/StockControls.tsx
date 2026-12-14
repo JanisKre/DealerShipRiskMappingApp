@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw } from "lucide-react";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { Button } from "@renderer/components/ui/button";
 import { Label } from "@renderer/components/ui/label";
 import { Slider } from "@renderer/components/ui/slider";
@@ -86,31 +87,39 @@ export function ThresholdSlider({
   const id = useId();
   const offStandard = standard != null && Math.abs(value - standard) > 0.0005;
   return (
-    <div className="space-y-1">
-      <div className="flex min-h-7 items-center justify-between gap-2">
-        <Label htmlFor={id} className="whitespace-nowrap text-xs">
-          {t("dashboard.detailDialog.imageryHistory.trend.threshold")}{" "}
-          <span className="tabular-nums">
-            {formatThreshold(value, i18n.language)}
-          </span>
-        </Label>
-        {offStandard && (
-          <Button variant="ghost" size="xs" onClick={() => onChange(null)}>
-            <RotateCcw />
-            {t("dashboard.detailDialog.imageryHistory.trend.reset", {
-              value: formatThreshold(standard, i18n.language),
-            })}
-          </Button>
-        )}
+    // Advanced: the threshold is a tuning knob of the detector, not a step
+    // of the underwriter's work.
+    <Disclosure
+      title={t("dashboard.detailDialog.imageryHistory.trend.advanced")}
+      summary={`${t("dashboard.detailDialog.imageryHistory.trend.threshold")} ${formatThreshold(value, i18n.language)}`}
+      defaultOpen={offStandard}
+    >
+      <div className="space-y-1">
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <Label htmlFor={id} className="whitespace-nowrap text-xs">
+            {t("dashboard.detailDialog.imageryHistory.trend.threshold")}{" "}
+            <span className="tabular-nums">
+              {formatThreshold(value, i18n.language)}
+            </span>
+          </Label>
+          {offStandard && (
+            <Button variant="ghost" size="xs" onClick={() => onChange(null)}>
+              <RotateCcw />
+              {t("dashboard.detailDialog.imageryHistory.trend.reset", {
+                value: formatThreshold(standard, i18n.language),
+              })}
+            </Button>
+          )}
+        </div>
+        <Slider
+          id={id}
+          min={min}
+          max={max}
+          step={0.01}
+          value={value}
+          onValueChange={onChange}
+        />
       </div>
-      <Slider
-        id={id}
-        min={min}
-        max={max}
-        step={0.01}
-        value={value}
-        onValueChange={onChange}
-      />
-    </div>
+    </Disclosure>
   );
 }

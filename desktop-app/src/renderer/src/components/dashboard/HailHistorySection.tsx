@@ -43,7 +43,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@renderer/components/ui/toggle-group";
-import { isoDate, num, pct } from "@renderer/lib/format";
+import { isoDate, num, pct, monthName } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import {
   countTicks,
@@ -368,24 +368,15 @@ function StationHistory({
     [station],
   );
   const span = station.lastYear - station.firstYear + 1;
+  // The UI language is a dependency: the names come from `lib/format`.
   const months = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, m) =>
-        new Date(Date.UTC(2020, m, 1)).toLocaleDateString(i18n.language, {
-          month: "short",
-          timeZone: "UTC",
-        }),
-      ),
+    () => Array.from({ length: 12 }, (_, m) => monthName(m)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [i18n.language],
   );
   const monthNames = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, m) =>
-        new Date(Date.UTC(2020, m, 1)).toLocaleDateString(i18n.language, {
-          month: "long",
-          timeZone: "UTC",
-        }),
-      ),
+    () => Array.from({ length: 12 }, (_, m) => monthName(m, "long")),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [i18n.language],
   );
 

@@ -26,6 +26,9 @@ const buttonVariants = cva(
         /* Actions inside notices, toasts and the map popup. */
         xs: "h-7 rounded-md gap-1.5 px-2.5 text-xs has-[>svg]:px-2 [&_svg:not([class*='size-'])]:size-3",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        /* A link or text-like button inside running text or a dense row: no
+           height or padding of its own. */
+        inline: "h-auto min-w-0 p-0 text-[length:inherit]",
         icon: "size-9",
         /* Icon buttons in toolbars, panel headers and table rows. */
         "icon-sm": "size-8",

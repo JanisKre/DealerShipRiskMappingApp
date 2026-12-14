@@ -323,7 +323,7 @@ export function StockSeriesChart({
                       x={cx}
                       y={cy - r - 6}
                       textAnchor="middle"
-                      className="fill-foreground text-[10px] font-medium"
+                      className="fill-foreground text-xs font-medium"
                     >
                       {num(row.count)}
                     </text>

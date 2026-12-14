@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cellToString,
+  HEADER_ALIASES,
   parseCsvWithReport,
   postcodesLostLeadingZero,
 } from "./csv.service";
@@ -286,13 +287,55 @@ describe("quoted CSV cells", () => {
   });
 });
 
-describe("insured-value headers (UW-20)", () => {
-  it("maps Insured Value to the maximum indemnity", () => {
+describe("sum-insured headers", () => {
+  // UW-20 first mapped "Insured Value" and "TIV" to the maximum indemnity.
+  // A sum insured (insured value) is the declared value of the stock; the
+  // limit is "Höchstentschädigung" / "Max. indemnity".
+  it("maps Insured Value to the declared value, not the limit", () => {
     const result = parseCsvWithReport(
       'Name,Address,Insured Value\nAutohaus,"Ring 1, Leipzig",250000',
     );
-    expect(result.report.columnMapping.productLimitEur).toBe("Insured Value");
-    expect(result.rows[0].productLimitEur).toBe(250000);
+    expect(result.report.columnMapping.assetValue).toBe("Insured Value");
+    expect(result.rows[0].assetValue).toBe(250000);
+    expect(result.rows[0].productLimitEur).toBeUndefined();
+  });
+
+  it("fills only the declared value from a Versicherungssumme column", () => {
+    const result = parseCsvWithReport(
+      "Name;Adresse;Versicherungssumme\nAutohaus A;Weg 1, Dresden;2500000",
+    );
+    expect(result.rows[0].assetValue).toBe(2_500_000);
+    // Before: the same column also filled the limit, so exposure (the
+    // declared value) equalled the limit and raised "limit reached".
+    expect(result.rows[0].productLimitEur).toBeUndefined();
+    expect(result.report.columnMapping.assetValue).toBe("Versicherungssumme");
+    expect(result.report.columnMapping.productLimitEur).toBeNull();
+    expect(
+      result.report.columns?.filter((c) => c.name === "Versicherungssumme"),
+    ).toEqual([expect.objectContaining({ field: "assetValue" })]);
+  });
+
+  it("keeps sum insured, maximum indemnity and deductible apart", () => {
+    const result = parseCsvWithReport(
+      [
+        "Name;Adresse;Versicherungssumme;Höchstentschädigung;Selbstbehalt",
+        "Autohaus A;Weg 1, Dresden;2500000;1000000;5000",
+      ].join("\n"),
+    );
+    expect(result.rows[0]).toMatchObject({
+      assetValue: 2_500_000,
+      productLimitEur: 1_000_000,
+      deductibleEur: 5_000,
+    });
+  });
+
+  it("names every header alias for exactly one field", () => {
+    const owners = new Map<string, string[]>();
+    for (const [field, aliases] of Object.entries(HEADER_ALIASES))
+      for (const alias of aliases as readonly string[])
+        owners.set(alias, [...(owners.get(alias) ?? []), field]);
+    const shared = [...owners].filter(([, fields]) => fields.length > 1);
+    expect(shared).toEqual([]);
   });
 });
 

@@ -10,11 +10,29 @@ export type DashboardTileId =
   | "changes"
   | "table";
 
-// The as-if history is empty until storm days are loaded, the stock trend
-// until sites are counted across image dates and the series ranking until
-// a site's image series is scanned, so they come after the tiles that are
-// filled by the analysis alone.
+// The site table is the working surface and comes right after the key
+// figures. The as-if history is empty until storm days are loaded, the stock
+// trend until sites are counted across image dates and the series ranking
+// until a site's image series is scanned, so they come after the tiles that
+// are filled by the analysis alone.
 export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
+  "summary",
+  "table",
+  "clusters",
+  "topLocations",
+  "zones",
+  "insights",
+  "changes",
+  "asIf",
+  "stockTrend",
+  "seriesRanking",
+];
+
+/**
+ * The default order before the table moved up. A stored layout that is
+ * exactly this one was never customized and follows the new default.
+ */
+const PREVIOUS_DEFAULT_ORDER: readonly string[] = [
   "summary",
   "clusters",
   "zones",
@@ -30,6 +48,7 @@ export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
 const WIDE_TILES: ReadonlySet<DashboardTileId> = new Set([
   "summary",
   "clusters",
+  "topLocations",
   "asIf",
   "stockTrend",
   "seriesRanking",
@@ -135,6 +154,11 @@ export function parseTileLayout(raw: string | null): DashboardTileId[] {
     return DEFAULT_TILE_ORDER;
   }
   const visible = [...new Set(order.filter(isTile))];
+  if (
+    visible.length === PREVIOUS_DEFAULT_ORDER.length &&
+    visible.every((id, index) => id === PREVIOUS_DEFAULT_ORDER[index])
+  )
+    return DEFAULT_TILE_ORDER;
   return [
     ...visible,
     ...DEFAULT_TILE_ORDER.filter(

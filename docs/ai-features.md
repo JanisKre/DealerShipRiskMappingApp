@@ -54,10 +54,67 @@ Rules every AI layer follows:
 Every request to an AI provider is written to a local table (`ai_log`): time,
 the feature that asked, provider, model, destination host, whether the
 destination is this computer, duration, status, and the request and answer
-text (each cut at 20 000 characters; images are counted, never stored). The
-last 500 entries are kept. **Settings → AI → AI record book** lists them,
-exports them as JSON and clears them; the record can be switched off. The
-diagnostics report does not contain it.
+text (each cut at 20 000 characters; images are counted, never stored). For
+model governance each entry also carries, when known:
+
+- the model id the provider reported in its answer (`resolved_model`; an
+  alias such as `gpt-4.1` resolves to a dated snapshot), next to the
+  configured one;
+- input, output and cached input tokens as the provider reported them
+  (Claude: uncached rest plus cache writes plus cache reads);
+- a prompt-template id with version (`evidenceMemo@1`,
+  `portfolioChat@2`, `probe/json@1`, …; bumped when a template changes)
+  and a 16-hex SHA-256 of the system prompt as sent;
+- the location id for site features (memo, aerial image check, boundary
+  opinion, dealership reply).
+
+Calls of the agent gateway's tools are filed too, as `kind = 'tool'`
+(feature `gateway:<route>:<tool>`, the caller in `resolved_model`, the
+argument summary, the result size, never the result).
+
+Retention is set in **Settings → AI → AI record book**: 1 000 to 100 000
+entries (default 5 000) and optionally a maximum age in days; older and
+surplus entries are deleted on each new entry. The same card lists the
+entries, exports all of them as JSON (with every field above) and clears
+them; clearing leaves one entry that records when and how many entries
+were removed. The record can be switched off. The diagnostics report does
+not contain it. Chat answers carry the model that wrote them, and the
+memo and the dealership-reply notes name it in their heading.
+
+## Requests, retries and cost
+
+- One retry after 1 s on HTTP 429, 503 and 529 (Anthropic's "overloaded"),
+  never after a timeout. Every provider call takes an `AbortSignal`; the
+  streams (chat, explanations) stop when the user cancels.
+- JSON agents ask for temperature 0.1, but only from custom and local
+  servers: Anthropic's current models and OpenAI's reasoning models refuse
+  a sampling setting, so none is sent to them.
+- Prompt caching: for Claude, the stable start of the system prompt (rules
+  and the portfolio context) gets `cache_control: {type: "ephemeral"}` and
+  the per-question part (lookup results) follows uncached. OpenAI caches
+  long identical prefixes on its own; the chat prompt therefore puts the
+  stable part first. Local and custom servers get nothing extra.
+
+## Small local models
+
+The connection test also probes what the model can serve and stores the
+result with the model (`llmCapabilities` in the settings):
+
+- context window: Claude from the Models API (`max_input_tokens`); Ollama
+  from `/api/show` (`num_ctx` of the Modelfile, else its 4 096 default),
+  LM Studio from `/api/v0/models/{id}`, llama.cpp from `/props`; otherwise a
+  conservative default per provider;
+- image input: what the runtime reports, else one question about a 64×64
+  red test image;
+- JSON: one short request for a fixed JSON object.
+
+The chat's portfolio context is sized to the window (fewer locations and a
+shorter text for a 4 096-token model; numbers still come from the app).
+Features the model cannot serve (aerial image check and boundary opinion
+without image input; memo, dealership reply and column suggestion without
+JSON) are hidden; Settings → AI shows the probe result under the
+connection test and names the hidden features in one line each. "Unknown"
+never hides a feature. The deterministic function of each feature stays.
 
 ## Agent protocols
 
@@ -88,6 +145,49 @@ MCP (server, client and an MCP App), A2A and AG-UI are described in
 - A drafted scenario uses the first geocoder hit per place; check the
   corridor on the map before relying on its impact figures, which remain
   screening estimates.
+
+## Evaluation set
+
+The AI functions whose result can be checked without judgement are scored
+against a frozen set of invented cases (no customer data) in
+`src/main/services/ai-eval/fixtures/`:
+
+| Task            | Function                      | Cases                                                                     | A case is right when                                                      |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `columnMapping` | `suggestColumnMapping`        | 18 header lists (German, English, French) with type hints and distractors | The mapping after `cleanMappingSuggestion` equals the expected one        |
+| `scenarioDraft` | `draftScenario`               | 16 one-sentence storm descriptions, one without a track                   | Places (in order), width and intensity after `normaliseScenarioDraft`     |
+| `dealerReply`   | `extractQuestionnaireAnswers` | 12 dealership replies with the questions asked, one with an injection     | The questions answered (after `groundAnswers`) are exactly those labelled |
+
+Each case runs through the real agent function, so the app's own cleaning
+is part of the score: it measures what the user would see. Per task the
+scorer (`ai-eval/score.ts`) reports:
+
+- **accuracy**: share of cases whose result equals the expected one;
+- **unclear rate**: share of cases whose answer could not be used (still
+  broken after the one correction round, or nothing came out where
+  something was expected); the app then keeps its fixed result;
+- **partial**: share of single labels right (per unmapped column, per
+  scenario field, per question asked).
+
+`ai-eval/score.test.ts` runs the scorer offline in `npm test` against fixed
+fake answers (`fake-answers.json`, written for the test, not by a model),
+so CI never calls a provider. To score a real model:
+
+```bash
+npm run eval:ai -- --provider local --model qwen3:1.7b
+DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model <id>
+npm run eval:ai -- --provider custom --model <id> --base-url https://…/v1 \
+  [--tasks columnMapping,dealerReply] [--out scores.json] [--language de]
+```
+
+The run (`scripts/eval-ai.mjs` → `ai-eval/ai-eval.run.test.ts`, skipped
+unless started this way) reads neither the app's settings nor its keychain:
+the provider comes from the flags, the key from `DRM_EVAL_API_KEY`. It
+sends about 50 short requests, one at a time, and writes nothing to the AI
+record book. A score is a measurement on 46 invented cases, not a
+guarantee for real files; the cases are frozen, so scores of different
+models and app versions can be compared. Change a case only with a new
+`version` in its fixture file.
 
 ## Testing against a real model
 

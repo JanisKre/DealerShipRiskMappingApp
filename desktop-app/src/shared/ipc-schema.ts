@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PolicyStatusSchema } from "./policy";
 import {
   REVIEW_PLAN_MAX_ITEMS,
   ReviewPlanItemSchema,
@@ -21,6 +22,7 @@ import {
 } from "./import-fields";
 import { A2UI_MAX_TOWNS, A2uiSurfaceSchema } from "./a2ui";
 import { AiLogDetailSchema, AiLogPageSchema } from "./ai-log";
+import { LlmCapabilitiesSchema } from "./llm-capabilities";
 import {
   AgentGatewayStatusSchema,
   GATEWAY_SETUP_MAX_CHARS,
@@ -55,10 +57,7 @@ import {
   NatCatApiProviderSchema,
   NatCatAssessmentSchema,
   HailZoneOverlaySchema,
-  NlQueryDealershipSchema,
-  NlQueryFilterSchema,
   OsmDetailsSchema,
-  PerilScoreSchema,
   RiskParametersSchema,
   RiskAssessmentSchema,
   SessionSchema,
@@ -200,6 +199,8 @@ export const LlmConnectionTestSchema = z.object({
   ]),
   detail: z.string().optional(),
   latencyMs: z.number().nonnegative(),
+  /** What the model can serve (capability probe after a passed test). */
+  capabilities: LlmCapabilitiesSchema.optional(),
 });
 export type LlmConnectionTest = z.infer<typeof LlmConnectionTestSchema>;
 
@@ -598,6 +599,31 @@ export const ipcRequest = {
     format: z.enum(["csv", "pdf", "excel"]),
     /** Language of the report, its headers and the save dialog. */
     locale: ExportLocaleSchema.optional(),
+    /** Include notes, review reasons and the history (opt-in). */
+    includeNotes: z.boolean().optional(),
+    /** Size of the whole portfolio when `session` is a filtered selection. */
+    portfolioSites: z.number().int().nonnegative().max(1_000_000).optional(),
+  }),
+  "report:comparison": z.object({
+    /** The active portfolio and the state it is compared with. */
+    current: SessionSchema,
+    baseline: SessionSchema,
+    locale: ExportLocaleSchema.optional(),
+  }),
+  "report:locations": z.object({
+    items: z
+      .array(
+        z.object({
+          dealership: AnalyzedDealershipSchema,
+          reviewNotes: z.array(z.string().min(1).max(300)).max(12),
+          sourceLines: z.array(z.string().min(1).max(600)).max(16).optional(),
+        }),
+      )
+      .min(1)
+      .max(500),
+    locale: z.enum(["de", "en", "fr"]),
+    sessionId: StockSiteIdSchema.optional(),
+    includeNotes: z.boolean().optional(),
   }),
   "report:readonlyView": z.object({
     session: SessionSchema,
@@ -615,6 +641,8 @@ export const ipcRequest = {
     sourceLines: z.array(z.string().min(1).max(600)).max(16).optional(),
     /** The portfolio: the report then prints the site's state flights. */
     sessionId: StockSiteIdSchema.optional(),
+    /** Include notes, review reason and the history (opt-in). */
+    includeNotes: z.boolean().optional(),
   }),
   "llm:testConnection": z.void(),
   "llm:listModels": z.void(),
@@ -699,6 +727,13 @@ export const ipcRequest = {
   "diagnostics:export": z.void(),
   // An explicit literal, so no malformed or replayed call can wipe the data.
   "data:resetAll": z.object({ confirm: z.literal("delete-all-data") }),
+  "policy:get": z.void(),
+  "backup:create": z.void(),
+  // An explicit literal, like the data reset: a restore replaces all data.
+  "backup:restore": z.object({ confirm: z.literal("restore-backup") }),
+  "geocoding:clearCache": z.void(),
+  // Empty removes the key.
+  "weather:setApiKey": z.object({ apiKey: z.string().max(500) }),
   "aiLog:list": z.object({ offset: z.number().int().min(0).max(100_000) }),
   "aiLog:get": z.object({ id: z.number().int().nonnegative() }),
   // An explicit literal, like the data reset: the record book is evidence.
@@ -729,6 +764,8 @@ export const ipcRequest = {
   }),
   "mcp:chatLookup": z.object({ question: z.string().trim().min(1).max(2_000) }),
   "llm:siteCheck": z.object({
+    /** The location, for the AI record book. */
+    siteId: z.string().max(200).optional(),
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     boundary: BoundaryResultSchema.optional(),
@@ -736,6 +773,8 @@ export const ipcRequest = {
     history: z.boolean(),
   }),
   "llm:boundaryOpinion": z.object({
+    /** The location, for the AI record book. */
+    siteId: z.string().max(200).optional(),
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     boundary: BoundaryResultSchema,
@@ -761,6 +800,8 @@ export const ipcRequest = {
     parameters: RiskParametersSchema.optional(),
   }),
   "llm:questionnaireAnswers": z.object({
+    /** The location, for the AI record book. */
+    siteId: z.string().max(200).optional(),
     questions: z
       .array(
         z.object({
@@ -868,6 +909,12 @@ export const ipcResponse = {
   "report:export": z.object({ path: z.string().nullable() }),
   "report:readonlyView": z.object({ path: z.string().nullable() }),
   "report:location": z.object({ path: z.string().nullable() }),
+  "report:comparison": z.object({ path: z.string().nullable() }),
+  "report:locations": z.object({
+    /** The folder the reports went into; null when cancelled. */
+    path: z.string().nullable(),
+    count: z.number().int().nonnegative(),
+  }),
   "llm:testConnection": LlmConnectionTestSchema,
   "llm:listModels": z.object({
     models: z.array(z.object({ id: z.string(), label: z.string().optional() })),
@@ -910,6 +957,24 @@ export const ipcResponse = {
   "update:install": z.object({ ok: z.boolean() }),
   "diagnostics:export": z.object({ path: z.string().nullable() }),
   "data:resetAll": z.object({ ok: z.boolean() }),
+  "policy:get": PolicyStatusSchema,
+  "backup:create": z.object({ path: z.string().nullable() }),
+  "backup:restore": z.discriminatedUnion("state", [
+    z.object({ state: z.literal("cancelled") }),
+    z.object({ state: z.literal("restarting") }),
+    z.object({
+      state: z.literal("rejected"),
+      problem: z.enum([
+        "not-a-database",
+        "not-this-app",
+        "newer-schema",
+        "damaged",
+      ]),
+      schemaVersion: z.number().int().optional(),
+    }),
+  ]),
+  "geocoding:clearCache": z.object({ removed: z.number().int().min(0) }),
+  "weather:setApiKey": z.object({ ok: z.boolean() }),
   "aiLog:list": AiLogPageSchema,
   "aiLog:get": AiLogDetailSchema.nullable(),
   "aiLog:clear": z.object({ ok: z.boolean() }),
@@ -948,12 +1013,14 @@ export const ipcResponse = {
     installed: z.array(z.string()),
   }),
   "decisions:setKey": z.object({ ok: z.boolean() }),
-  "llm:evidenceMemo": EvidenceMemoSchema,
+  // `model`: the model that wrote it, named in the note when adopted.
+  "llm:evidenceMemo": EvidenceMemoSchema.extend({
+    model: z.string().max(200).optional(),
+  }),
   "llm:questionnaireAnswers": z.object({
     answers: z.array(QuestionnaireAnswerSchema),
+    model: z.string().max(200).optional(),
   }),
-  // Helper type for peril details (not bound to a channel)
-  perilScore: PerilScoreSchema,
 } as const;
 
 export type IpcRequest = {
@@ -981,12 +1048,6 @@ export const llmStreamRequest = {
     /** Results of the lookups the app ran for this question (optional AI planner). */
     toolResults: z.string().max(CHAT_TOOL_RESULTS_MAX_CHARS).optional(),
   }),
-  nlquery: z.object({
-    kind: z.literal("nlquery"),
-    question: z.string().min(1),
-    dealerships: z.array(NlQueryDealershipSchema),
-    sessionContext: z.string(),
-  }),
   /**
    * Optional AI explanation of facts the app computed (comparison, change
    * report, dealer questionnaire). The main process picks the prompt by
@@ -1007,7 +1068,6 @@ export const llmStreamRequest = {
 
 export const LlmStreamRequestSchema = z.discriminatedUnion("kind", [
   llmStreamRequest.chat,
-  llmStreamRequest.nlquery,
   llmStreamRequest.explain,
 ]);
 export type LlmStreamRequest = z.infer<typeof LlmStreamRequestSchema>;
@@ -1037,13 +1097,8 @@ export const OllamaPullEnvelopeSchema = z.object({
 /** A single chunk that the main process sends over the stream response channel. */
 export const LlmStreamChunkSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("token"), token: z.string() }),
-  // NL query phase 1: extracted filter + number of matches
-  z.object({
-    type: z.literal("filter"),
-    filter: NlQueryFilterSchema.nullable(),
-    matchedIds: z.array(z.string()),
-  }),
-  z.object({ type: z.literal("done") }),
+  // `model`: the model id the provider reported for the answer, if any.
+  z.object({ type: z.literal("done"), model: z.string().max(200).optional() }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
 export type LlmStreamChunk = z.infer<typeof LlmStreamChunkSchema>;

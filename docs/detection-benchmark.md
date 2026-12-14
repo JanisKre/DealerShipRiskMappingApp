@@ -72,11 +72,29 @@ this order:
    orthophotos). Release installers bundle the shipped version (see
    [Shipped model](#shipped-model-2026-11)); `training/export.py --install`
    puts a locally trained one into `userData/models`, which wins.
-2. Otherwise a manually placed `yolov26s_aerial_vehicles.onnx`.
-   - It was trained on VisDrone (low-altitude, partly oblique drone video).
-   - It uses a built-in manifest.
-   - Its known weakness is under-counting dense, angled parking rows.
-   - The app no longer downloads it.
+2. A manually placed `yolov26s_aerial_vehicles.onnx` (VisDrone, built-in
+   manifest) is no longer loaded: it has no checksum (see below). The app
+   no longer downloads it either.
+
+**Checksums.** A model is loaded only when its manifest carries a `sha256`
+and the ONNX file matches it, checked before every load (once per file
+version). A manifest without a checksum, or a file that does not match it,
+is refused with a logged error, and the next candidate (or the area
+estimate, labelled as such) is used. The pinned release model
+(`model-release.json`) counts as verified. Any other model that matches its
+own manifest, typically one installed by the training studio
+(`training/export.py --install` always writes the hash), is loaded but
+every count it makes carries the limitation "Custom vehicle model, not the
+app's release model; not verified" (UI: "Eigenes Modell, nicht geprüft").
+
+**Inference processes.** Each model runs in utilityProcesses. If a process
+ends or fails to load the model (for example `onnxruntime-node` not rebuilt
+for the current Electron), the count fails with an error that names the
+model, and the site shows an analysis error instead of waiting. A window
+gets 120 s and a model load 120 s (`INFERENCE_TIMEOUT_MS`,
+`WORKER_START_TIMEOUT_MS`): far above the normal sub-second window time,
+so only a hung process hits it. On a timeout the process is killed and the
+next count starts a fresh one.
 
 **Fixes in this revision** (they change counts for the existing model too):
 

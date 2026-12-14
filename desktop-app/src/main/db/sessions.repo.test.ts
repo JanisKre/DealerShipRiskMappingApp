@@ -1,5 +1,7 @@
 import type BetterSqlite3 from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type {
   AnalyzedDealership,
   BoundaryResult,
@@ -29,6 +31,7 @@ const {
   loadSession,
   saveSession,
   saveSessionChanges,
+  salvageParse,
   validBoundaryEdits,
   validPendingAnalysis,
 } = await import("./sessions.repo");
@@ -327,5 +330,180 @@ describe("migration of stored portfolios", () => {
       order: ["x", "y"],
     });
     expect(loadSession("bad")).toBeNull();
+  });
+});
+
+describe("locations stored by older versions", () => {
+  /** A portfolio row plus one row per location, written as stored. */
+  function storeRaw(
+    sites: unknown[],
+    envelope: Record<string, unknown> = {},
+  ): void {
+    const ids = sites.map((site, i) =>
+      typeof (site as { id?: unknown }).id === "string"
+        ? (site as { id: string }).id
+        : `row-${i}`,
+    );
+    memoryDb!
+      .prepare(
+        "INSERT INTO sessions (id, name, created_at, updated_at, data) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(
+        "old",
+        "Old portfolio",
+        "2025-06-01",
+        "2025-06-01",
+        JSON.stringify({ order: ids, ...envelope }),
+      );
+    const insert = memoryDb!.prepare(
+      "INSERT INTO session_sites (session_id, site_id, data) VALUES (?, ?, ?)",
+    );
+    sites.forEach((site, i) => insert.run("old", ids[i], JSON.stringify(site)));
+  }
+
+  const box = (score: unknown): Record<string, unknown> => ({
+    x: 0.1,
+    y: 0.1,
+    w: 0.01,
+    h: 0.01,
+    score,
+  });
+
+  // Shapes the app no longer writes: a hail zone outside 1-6, a box whose
+  // score was stored as text, a retired peril and import, a position from
+  // before positions were required, a row without a name.
+  const oldSites = [
+    {
+      id: "kept",
+      name: "Autohaus Alt",
+      lat: 51,
+      lon: 7,
+      hailZone: 9,
+      natCatImport: { provider: "zuers" },
+      detection: {
+        vehicleCount: 2,
+        confidence: 0.5,
+        model: "yolov26s_aerial_vehicles",
+        boxes: [box(0.8), box("high"), box(0.6)],
+      },
+    },
+    { id: "unlocated", name: "Autohaus ohne Ort", lat: 999, lon: 7 },
+    { id: "nameless", lat: 51, lon: 7 },
+  ];
+
+  it("repairs what it can, requeues what it cannot, and never throws", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    storeRaw(oldSites);
+
+    const loaded = loadSession("old")!;
+    expect(loaded.dealerships.map((d) => d.id)).toEqual(["kept"]);
+    const kept = loaded.dealerships[0];
+    expect(kept.name).toBe("Autohaus Alt");
+    expect(kept.hailZone).toBeUndefined();
+    expect("natCatImport" in kept).toBe(false);
+    // Only the unreadable box is gone, not the count.
+    expect(kept.detection?.boxes?.map((b) => b.score)).toEqual([0.8, 0.6]);
+    expect(kept.detection?.vehicleCount).toBe(2);
+    // A location without a valid position can be analysed again.
+    expect(loaded.pendingAnalysis?.map((d) => d.id)).toEqual(["unlocated"]);
+    expect(loaded.pendingAnalysis?.[0]).toMatchObject({
+      name: "Autohaus ohne Ort",
+      lon: 7,
+    });
+
+    expect(warn).toHaveBeenCalledWith(
+      "Stored location repaired on load",
+      expect.objectContaining({
+        event: "session-site-repaired",
+        siteId: "kept",
+        dropped: expect.arrayContaining(["hailZone", "detection.boxes.1"]),
+      }),
+    );
+    expect(error).toHaveBeenCalledWith(
+      "Stored location could not be restored",
+      expect.objectContaining({ siteId: "nameless", requeued: false }),
+    );
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  it("saves a repaired portfolio again", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    storeRaw(oldSites);
+    const loaded = loadSession("old")!;
+    saveSession(loaded);
+    expect(loadSession("old")).toEqual({
+      ...loaded,
+      updatedAt: expect.any(String),
+    });
+    vi.restoreAllMocks();
+  });
+
+  it("keeps valid parameters and gives invalid ones their default", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    storeRaw([{ id: "a", name: "A", lat: 51, lon: 7 }], {
+      parameters: {
+        ...DEFAULT_RISK_PARAMETERS,
+        vehicleValueCarEur: 31_000,
+        hailFrequencyZone1: -1,
+        detectionConfidence: 5,
+      },
+    });
+    const loaded = loadSession("old")!;
+    // The user's own value stays; the invalid ones take today's default.
+    expect(loaded.parameters).toEqual({
+      ...DEFAULT_RISK_PARAMETERS,
+      vehicleValueCarEur: 31_000,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "Stored session parameters repaired on load",
+      expect.objectContaining({
+        dropped: expect.arrayContaining([
+          "hailFrequencyZone1",
+          "detectionConfidence",
+        ]),
+      }),
+    );
+    warn.mockRestore();
+  });
+});
+
+describe("salvageParse", () => {
+  const schema = z.object({
+    id: z.string(),
+    tags: z.array(z.number()).optional(),
+    limit: z.number().max(10).default(5),
+    nested: z.strictObject({ a: z.number() }).optional(),
+  });
+
+  it("returns a valid value unchanged and an invalid root as null", () => {
+    expect(salvageParse(schema, { id: "x" })).toEqual({
+      data: { id: "x", limit: 5 },
+      dropped: [],
+    });
+    expect(salvageParse(schema, { id: 7 })).toBeNull();
+    expect(salvageParse(schema, "text")).toBeNull();
+  });
+
+  it("removes several bad array entries without shifting the others", () => {
+    const value = { id: "x", tags: [1, "a", 2, "b", 3], limit: 99 };
+    expect(salvageParse(schema, value)).toEqual({
+      data: { id: "x", tags: [1, 2, 3], limit: 5 },
+      dropped: expect.arrayContaining(["tags.3", "tags.1", "limit"]),
+    });
+    // The input itself is left alone.
+    expect(value.tags).toHaveLength(5);
+  });
+
+  it("drops unknown keys of a strict object and an object missing a field", () => {
+    expect(
+      salvageParse(schema, { id: "x", nested: { a: 1, extra: true } })?.data,
+    ).toEqual({ id: "x", limit: 5, nested: { a: 1 } });
+    expect(salvageParse(schema, { id: "x", nested: {} })?.data).toEqual({
+      id: "x",
+      limit: 5,
+    });
   });
 });

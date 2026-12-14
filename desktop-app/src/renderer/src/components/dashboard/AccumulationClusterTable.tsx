@@ -418,7 +418,8 @@ export function AccumulationClusterTable({
                               <TableCell className="max-w-0 pl-8">
                                 <Button
                                   variant="link"
-                                  className="block h-auto p-0 text-left font-normal break-words whitespace-normal text-foreground"
+                                  size="inline"
+                                  className="block text-left font-normal break-words whitespace-normal text-foreground"
                                   aria-label={t("dashboard.table.openDetails", {
                                     name: d.name,
                                   })}
@@ -430,10 +431,7 @@ export function AccumulationClusterTable({
                                   {d.name}
                                 </Button>
                                 {d.address && (
-                                  <span
-                                    className="line-clamp-2 break-words text-xs"
-                                    title={d.address}
-                                  >
+                                  <span className="line-clamp-2 break-words text-xs">
                                     {d.address}
                                   </span>
                                 )}

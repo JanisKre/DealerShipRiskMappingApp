@@ -1,4 +1,6 @@
 import type { Session } from "@shared/types";
+import type { HailEventDetail, HailEventSummary } from "@shared/hail-events";
+import type { RadarHailResult } from "@shared/radar-hail";
 
 /** What the gateway routes read; injected so the routes are tested without a database. */
 export interface GatewayData {
@@ -9,6 +11,15 @@ export interface GatewayData {
     snapshotOf?: string;
   }>;
   loadPortfolio(id: string): Session | null;
+  /**
+   * Radar hail days at a point from the local archive, without a download.
+   * Absent: the change report has no radar part.
+   */
+  radarHail?(lat: number, lon: number): RadarHailResult | null;
+  /** Stored hail events and those of the local radar archive, no download. */
+  hailEvents?(): HailEventSummary[];
+  /** One event with its cells; null when it is gone. */
+  hailEvent?(id: string): HailEventDetail | null;
 }
 
 /**

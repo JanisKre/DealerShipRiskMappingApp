@@ -45,6 +45,25 @@ describe("tile layout storage", () => {
     ]);
   });
 
+  it("moves a never customized layout to the new default order", () => {
+    const previous = [
+      "summary",
+      "clusters",
+      "zones",
+      "topLocations",
+      "insights",
+      "changes",
+      "asIf",
+      "stockTrend",
+      "seriesRanking",
+      "table",
+    ];
+    expect(parseTileLayout(JSON.stringify(previous))).toEqual(
+      DEFAULT_TILE_ORDER,
+    );
+    expect(DEFAULT_TILE_ORDER.slice(0, 2)).toEqual(["summary", "table"]);
+  });
+
   it("reads the old bare-array format without reviving hidden tiles", () => {
     expect(parseTileLayout(JSON.stringify(["summary", "table"]))).toEqual([
       "summary",
@@ -211,10 +230,12 @@ describe("tileSpans", () => {
     const spans = tileSpans(DEFAULT_TILE_ORDER);
     expect(spans.get("summary")).toBe("@3xl:col-span-2 @5xl:col-span-3");
     expect(spans.get("zones")).toBe("@3xl:col-span-1 @5xl:col-span-1");
-    expect(spans.get("topLocations")).toBe("@3xl:col-span-1 @5xl:col-span-1");
-    // Insights and changes share a row at two columns; changes alone at three.
+    // The ranking is wide so its names are not cut off.
+    expect(spans.get("topLocations")).toBe("@3xl:col-span-2 @5xl:col-span-3");
     expect(spans.get("insights")).toBe("@3xl:col-span-1 @5xl:col-span-1");
-    expect(spans.get("changes")).toBe("@3xl:col-span-1 @5xl:col-span-3");
+    // Zones, insights and changes share one row at three columns; changes
+    // stretches over the free column at two.
+    expect(spans.get("changes")).toBe("@3xl:col-span-2 @5xl:col-span-1");
   });
 
   it("stretches a narrow tile left alone after its neighbours are hidden", () => {

@@ -45,6 +45,9 @@ import { NatCatSettingsCard } from "./NatCatSettingsCard";
 import { SiteQuestionsSettingsCard } from "./SiteQuestionsSettingsCard";
 import { SettingInfo } from "./SettingInfo";
 import { SettingRow } from "./SettingRow";
+import { AiPolicyNotice } from "./ManagedPolicy";
+import { BackupCard } from "./BackupCard";
+import { WeatherServiceCard } from "./WeatherServiceCard";
 
 /** The settings are split into three tabs instead of one long page. */
 const SECTIONS = ["general", "ai", "data"] as const;
@@ -242,6 +245,7 @@ export function SettingsPage(): React.JSX.Element {
         </TabsContent>
 
         <TabsContent value="ai" className="mt-6 space-y-6">
+          <AiPolicyNotice />
           <LlmSettingsCard
             ref={aiCardRef}
             settings={settings}
@@ -274,6 +278,10 @@ export function SettingsPage(): React.JSX.Element {
           <DetectionModelCard />
 
           <DealerDirectoryCard />
+
+          <WeatherServiceCard settings={settings} onUpdate={update} />
+
+          <BackupCard />
 
           <FoldableCard
             title={t("settings.osmSource.title")}

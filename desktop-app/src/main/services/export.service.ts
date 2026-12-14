@@ -24,11 +24,14 @@ import {
   methodFacts,
   siteAnswerCells,
   siteAnswerHeadings,
+  siteNetCells,
   siteProvenance,
   sourceName,
   type ExportLocale,
 } from "./export-content";
 import { safeFileName } from "./location-report.service";
+import { historyCells, workflowLabels } from "./workflow-export-labels";
+import { diffPortfolios, type PortfolioDiff } from "@shared/portfolio-diff";
 
 /**
  * Assigns each location its accumulation cluster ID (only clusters with ≥ 2
@@ -109,12 +112,27 @@ export async function importPortfolioFile(
  * and confidence, model version) and — except the plain CSV table — the
  * methodology and limitations block (UW-11).
  */
+/** Options of a report export beyond format and language. */
+export interface ReportOptions {
+  /**
+   * Include notes, review reasons, editors and the change history. Off by
+   * default: notes are working material and leave the app only on request.
+   */
+  includeNotes?: boolean;
+  /**
+   * Size of the whole portfolio when `session` holds a filtered selection;
+   * the report then says "n of m sites".
+   */
+  portfolioSites?: number;
+}
+
 export async function exportReport(
   session: Session,
   format: "csv" | "pdf" | "excel",
   locale: ExportLocale = "en",
   /** Measured thresholds of the site-question engines (settings). */
   thresholds?: ThresholdTable,
+  options: ReportOptions = {},
 ): Promise<string | null> {
   const L = exportLabels(locale);
   const meta: Record<typeof format, { ext: string; name: string }> = {
@@ -131,11 +149,18 @@ export async function exportReport(
   if (canceled || !filePath) return null;
 
   if (format === "csv") {
-    await writeFile(filePath, toCsv(session, locale, thresholds), "utf-8");
+    await writeFile(
+      filePath,
+      toCsv(session, locale, thresholds, options),
+      "utf-8",
+    );
   } else if (format === "pdf") {
-    await writePdf(session, filePath, locale);
+    await writeFile(
+      filePath,
+      Buffer.from(buildReportPdf(session, locale, options)),
+    );
   } else {
-    await writeExcel(session, filePath, locale, thresholds);
+    await writeExcel(session, filePath, locale, thresholds, options);
   }
   return filePath;
 }
@@ -274,6 +299,20 @@ function ealText(d: AnalyzedDealership, locale: ExportLocale): string {
   return formatters(locale).eur(d.risk?.eal ?? 0);
 }
 
+/** The EAL cell of the PDF: gross, and net below it when terms are set. */
+function ealWithNetText(
+  d: AnalyzedDealership,
+  locale: ExportLocale,
+  session: Session,
+): string {
+  const gross = ealText(d, locale);
+  const { ealNet } = siteNetCells(d, sessionParameters(session));
+  const termsSet = d.deductibleEur != null || d.productLimitEur != null;
+  return ealNet == null || !termsSet
+    ? gross
+    : `${gross}\n${exportLabels(locale).net} ${formatters(locale).eur(ealNet)}`;
+}
+
 function exposureText(d: AnalyzedDealership, locale: ExportLocale): string {
   if (!d.risk) return "—";
   const value = formatters(locale).eur(d.risk.exposureEur ?? 0);
@@ -289,67 +328,165 @@ function boundaryText(d: AnalyzedDealership, locale: ExportLocale): string {
     : source;
 }
 
-async function writePdf(
+/** Open review points of a site as short words (boundary, count, analysis). */
+function reviewPointsText(d: AnalyzedDealership, locale: ExportLocale): string {
+  const W = workflowLabels(locale);
+  const p = siteProvenance(d);
+  return [
+    p.ealStatus === "pending" ? W.reviewPoints.notAnalyzed : null,
+    p.boundaryReview === "open" ? W.reviewPoints.boundary : null,
+    p.ealStatus === "noCount" ? W.reviewPoints.noCount : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The underwriter's review status; an unset status reads "open". */
+function reviewStatusText(d: AnalyzedDealership, locale: ExportLocale): string {
+  return workflowLabels(locale).reviewStatus[d.review?.status ?? "open"];
+}
+
+/** Accumulations of two or more sites with their capacity figures. */
+function accumulationRows(session: Session): Array<{
+  clusterId: string;
+  count: number;
+  vehicles: number;
+  exposure: number;
+  estimatedShare: number;
+  zone: number;
+  limits: number;
+  withLimit: number;
+  share: number;
+}> {
+  const parameters = sessionParameters(session);
+  const byId = new Map(session.dealerships.map((d) => [d.id, d]));
+  const total = estimatedExposure(session.dealerships).totalEur;
+  return computeAccumulationClusters(
+    session.dealerships.filter((d) => d.lat != null && d.lon != null),
+    parameters.accumulationRadiusKm,
+    parameters,
+  )
+    .filter((c) => c.count >= 2)
+    .map((c) => {
+      const members = c.memberIds
+        .map((id) => byId.get(id))
+        .filter((d): d is AnalyzedDealership => d != null);
+      const limited = members.filter((d) => d.productLimitEur != null);
+      return {
+        clusterId: c.clusterId,
+        count: c.count,
+        vehicles: c.totalVehicles,
+        exposure: c.totalExposureEur,
+        estimatedShare: Math.round(estimatedExposure(members).share * 100),
+        zone: estimateHailZoneFromScore(c.maxHailScore),
+        limits: limited.reduce((sum, d) => sum + (d.productLimitEur ?? 0), 0),
+        withLimit: limited.length,
+        share: total > 0 ? c.totalExposureEur / total : 0,
+      };
+    })
+    .sort((a, b) => b.exposure - a.exposure);
+}
+
+/**
+ * Portfolio PDF: summary, one row per site (with address, limit, review
+ * points and the underwriter's review status), the accumulations with
+ * their capacity, optionally the notes and decisions, and the methodology.
+ * Every page carries the screening qualification and its page number.
+ * Pure apart from jsPDF, so it is unit-tested directly.
+ */
+export function buildReportPdf(
   session: Session,
-  filePath: string,
   locale: ExportLocale,
-): Promise<void> {
+  options: ReportOptions = {},
+): ArrayBuffer {
   const L = exportLabels(locale);
+  const W = workflowLabels(locale);
+  const f = formatters(locale);
   const doc = withPdfSafeText(
     new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" }),
   );
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 40;
+  const contentWidth = pageWidth - margin * 2;
+  const tableMargin = { left: margin, right: margin, top: 40, bottom: 52 };
+  const method = methodLines(session, locale);
+  const finalY = (fallback: number): number =>
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? fallback;
 
   doc.setFontSize(18);
-  doc.text(L.reportTitle, 40, 46);
+  doc.text(L.reportTitle, margin, 46);
   doc.setFontSize(11);
   doc.setTextColor(90);
-  doc.text(`${L.portfolio}: ${session.name || "—"}`, 40, 66);
-  doc.text(
-    `${L.created}: ${new Date().toLocaleString(L.intl)} · ${L.method(methodFacts(session, sessionParameters(session), locale))[0]}`,
-    40,
-    82,
-    { maxWidth: 760 },
-  );
+  doc.text(`${L.portfolio}: ${session.name || "—"}`, margin, 66);
+  doc.text(`${L.created}: ${new Date().toLocaleString(L.intl)}`, margin, 82);
+  let y = 98;
+  if (
+    options.portfolioSites != null &&
+    options.portfolioSites !== session.dealerships.length
+  ) {
+    doc.text(
+      W.pdf.selection(session.dealerships.length, options.portfolioSites),
+      margin,
+      y,
+    );
+    y += 16;
+  }
 
   doc.setTextColor(20);
   doc.setFontSize(12);
-  summaryLines(session, locale).forEach((line, i) =>
+  y += 10;
+  for (const line of summaryLines(session, locale)) {
     doc.text(
       `${line.label}: ${line.value}${line.hint ? ` (${line.hint})` : ""}`,
-      40,
-      116 + i * 18,
-    ),
-  );
+      margin,
+      y,
+    );
+    y += 18;
+  }
 
   const c = L.headings;
-  const head = [
-    [
-      c.name,
-      c.hailZone,
-      c.vehicles,
-      c.vehicleSource,
-      c.boundarySource,
-      c.exposure,
-      c.eal,
-    ],
-  ];
-  const body = session.dealerships.map((d) => [
-    d.name,
-    zoneText(d),
-    vehiclesText(d, locale),
-    L.vehicleSource[siteProvenance(d).vehicleSource],
-    boundaryText(d, locale),
-    exposureText(d, locale),
-    ealText(d, locale),
-  ]);
-
+  const clusters = clusterAssignment(session);
   autoTable(doc, {
-    head,
-    body,
-    startY: 196,
-    styles: { fontSize: 9, cellPadding: 4 },
+    head: [
+      [
+        W.headings.nameAddress,
+        c.hailZone,
+        c.vehicles,
+        c.boundarySource,
+        c.exposure,
+        c.eal,
+        W.headings.limit,
+        c.clusterId,
+        W.headings.reviewPoints,
+        W.headings.reviewStatus,
+      ],
+    ],
+    body: session.dealerships.map((d) => [
+      d.address ? `${d.name}\n${d.address}` : d.name,
+      zoneText(d),
+      `${vehiclesText(d, locale)}\n${L.vehicleSource[siteProvenance(d).vehicleSource]}`,
+      boundaryText(d, locale),
+      exposureText(d, locale),
+      ealWithNetText(d, locale, session),
+      d.productLimitEur != null ? f.eur(d.productLimitEur) : "—",
+      clusters.get(d.id) ?? "",
+      reviewPointsText(d, locale),
+      reviewStatusText(d, locale),
+    ]),
+    startY: y + 6,
+    margin: tableMargin,
+    styles: { fontSize: 7.5, cellPadding: 3, overflow: "linebreak" },
     headStyles: { fillColor: [30, 41, 59], textColor: 255 },
-    columnStyles: { 0: { cellWidth: 170 } },
+    columnStyles: {
+      0: { cellWidth: 150 },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 70 },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+    },
     didParseCell: (data) => {
       // Color the hail zone column (cell index 1, body only)
       if (data.section === "body" && data.column.index === 1) {
@@ -360,21 +497,130 @@ async function writePdf(
     },
   });
 
+  // Accumulations: where one hailstorm hits several sites, and how much
+  // limit sits there (capacity).
+  y = finalY(y) + 24;
+  if (y > pageHeight - 120) {
+    doc.addPage();
+    y = 46;
+  }
+  doc.setFontSize(13);
+  doc.setTextColor(20);
+  doc.text(W.pdf.accumulationTitle, margin, y);
+  const accumulations = accumulationRows(session);
+  if (accumulations.length === 0) {
+    doc.setFontSize(10);
+    doc.setTextColor(90);
+    doc.text(W.pdf.accumulationNone, margin, y + 18);
+  } else {
+    autoTable(doc, {
+      head: [[...W.pdf.accumulationHead]],
+      body: accumulations.map((a) => [
+        a.clusterId,
+        f.num(a.count),
+        f.num(a.vehicles),
+        `${a.estimatedShare > 0 ? "≈" : ""}${f.eur(a.exposure)}`,
+        String(a.zone),
+        a.withLimit > 0
+          ? `${f.eur(a.limits)}${a.withLimit < a.count ? ` (${a.withLimit}/${a.count})` : ""}`
+          : "—",
+        f.pct(a.share),
+      ]),
+      startY: y + 8,
+      margin: tableMargin,
+      styles: { fontSize: 8, cellPadding: 3 },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+      columnStyles: {
+        1: { halign: "right" },
+        2: { halign: "right" },
+        3: { halign: "right" },
+        5: { halign: "right" },
+        6: { halign: "right" },
+      },
+    });
+  }
+
+  if (options.includeNotes) {
+    const noted = session.dealerships.filter(
+      (d) => d.notes?.trim() || d.review,
+    );
+    if (noted.length > 0) {
+      doc.addPage();
+      doc.setFontSize(14);
+      doc.setTextColor(20);
+      doc.text(W.notesAppendix, margin, 46);
+      autoTable(doc, {
+        head: [
+          [
+            c.name,
+            W.headings.reviewStatus,
+            W.headings.reviewReason,
+            W.headings.reviewEditor,
+            W.headings.notes,
+          ],
+        ],
+        body: noted.map((d) => [
+          d.name,
+          `${reviewStatusText(d, locale)}${d.review?.at ? `\n${d.review.at.slice(0, 10)}` : ""}`,
+          d.review?.reason ?? "",
+          d.review?.editor ?? "",
+          d.notes ?? "",
+        ]),
+        startY: 58,
+        margin: tableMargin,
+        styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
+        headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+        columnStyles: {
+          0: { cellWidth: 140 },
+          1: { cellWidth: 80 },
+          3: { cellWidth: 50 },
+        },
+      });
+      doc.setFontSize(8);
+      doc.setTextColor(90);
+      const noteY = finalY(58) + 14;
+      if (noteY < pageHeight - 60) doc.text(W.reviewStatusNote, margin, noteY);
+    }
+  }
+
   // Methodology and limitations on their own page.
   doc.addPage();
   doc.setFontSize(14);
   doc.setTextColor(20);
-  doc.text(L.methodTitle, 40, 46);
+  doc.text(L.methodTitle, margin, 46);
   doc.setFontSize(10);
-  let y = 72;
-  for (const line of methodLines(session, locale)) {
-    const wrapped = doc.splitTextToSize(`• ${line}`, 760) as string[];
-    doc.text(wrapped, 40, y);
+  y = 72;
+  for (const line of [...method, W.reviewStatusNote]) {
+    const wrapped = doc.splitTextToSize(`• ${line}`, contentWidth) as string[];
+    if (y + wrapped.length * 13 > pageHeight - 60) {
+      doc.addPage();
+      y = 46;
+    }
+    doc.text(wrapped, margin, y);
     y += wrapped.length * 13 + 6;
   }
 
-  const buf = Buffer.from(doc.output("arraybuffer"));
-  await writeFile(filePath, buf);
+  // Footer on every page: the screening qualification and the page.
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    doc.setPage(page);
+    doc.setFontSize(7.5);
+    doc.setTextColor(110);
+    doc.text(
+      doc.splitTextToSize(method[0] ?? "", contentWidth - 80) as string[],
+      margin,
+      pageHeight - 30,
+    );
+    doc.text(
+      `${W.pdf.page} ${page}/${pages}`,
+      pageWidth - margin,
+      pageHeight - 30,
+      {
+        align: "right",
+      },
+    );
+  }
+  return doc.output("arraybuffer");
 }
 
 async function writeExcel(
@@ -382,8 +628,21 @@ async function writeExcel(
   filePath: string,
   locale: ExportLocale,
   thresholds?: ThresholdTable,
+  options: ReportOptions = {},
 ): Promise<void> {
+  const wb = buildReportWorkbook(session, locale, thresholds, options);
+  await wb.xlsx.writeFile(filePath);
+}
+
+/** The Excel report as a workbook (pure, unit-tested). */
+export function buildReportWorkbook(
+  session: Session,
+  locale: ExportLocale,
+  thresholds?: ThresholdTable,
+  options: ReportOptions = {},
+): ExcelJS.Workbook {
   const L = exportLabels(locale);
+  const W = workflowLabels(locale);
   const c = L.headings;
   const wb = new ExcelJS.Workbook();
   wb.creator = "Dealership Risk Mapping";
@@ -410,6 +669,9 @@ async function writeExcel(
     { header: c.ealStatus, key: "ealStatus", width: 18 },
     { header: c.ealLow, key: "ealLow", width: 18 },
     { header: c.ealHigh, key: "ealHigh", width: 18 },
+    { header: c.ealNet, key: "ealNet", width: 16 },
+    { header: c.scenarioGross, key: "scenarioGross", width: 18 },
+    { header: c.scenarioNet, key: "scenarioNet", width: 18 },
     { header: c.boundarySource, key: "boundarySource", width: 14 },
     { header: c.boundaryConfidence, key: "boundaryConfidence", width: 12 },
     { header: c.confidence, key: "confidence", width: 12 },
@@ -431,6 +693,15 @@ async function writeExcel(
       key: `site${i}`,
       width: i === 0 ? 16 : 14,
     })),
+    { header: W.headings.reviewStatus, key: "reviewStatus", width: 18 },
+    ...(options.includeNotes
+      ? [
+          { header: W.headings.reviewReason, key: "reviewReason", width: 40 },
+          { header: W.headings.reviewEditor, key: "reviewEditor", width: 10 },
+          { header: W.headings.reviewAt, key: "reviewAt", width: 12 },
+          { header: W.headings.notes, key: "notes", width: 60 },
+        ]
+      : []),
   ];
 
   const clusters = clusterAssignment(session);
@@ -456,6 +727,8 @@ async function writeExcel(
       ealStatus: L.ealStatus[p.ealStatus],
       ealLow: d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealLow ?? null,
       ealHigh: d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealHigh ?? null,
+      // Net of deductible and maximum indemnity (ealNet, scenarioNet).
+      ...siteNetCells(d, sessionParameters(session)),
       boundarySource: sourceName(locale, p.boundarySource),
       boundaryConfidence: p.boundaryConfidence ?? null,
       confidence: p.confidence ?? null,
@@ -478,6 +751,15 @@ async function writeExcel(
           v,
         ]),
       ),
+      reviewStatus: reviewStatusText(d, locale),
+      ...(options.includeNotes
+        ? {
+            reviewReason: d.review?.reason ?? "",
+            reviewEditor: d.review?.editor ?? "",
+            reviewAt: d.review?.at.slice(0, 10) ?? "",
+            notes: d.notes ?? "",
+          }
+        : {}),
     });
     // Color the hail zone cell
     if (zone != null) {
@@ -509,6 +791,9 @@ async function writeExcel(
     "eal",
     "ealLow",
     "ealHigh",
+    "ealNet",
+    "scenarioGross",
+    "scenarioNet",
     "assetValue",
     "productLimit",
     "deductible",
@@ -530,12 +815,36 @@ async function writeExcel(
     });
   }
   notes.addRow({ text: "" });
-  for (const line of methodLines(session, locale)) {
+  for (const line of [...methodLines(session, locale), W.reviewStatusNote]) {
     const row = notes.addRow({ text: line });
     row.alignment = { wrapText: true, vertical: "top" };
   }
 
-  await wb.xlsx.writeFile(filePath);
+  if (options.includeNotes) addHistorySheet(wb, session, locale);
+  return wb;
+}
+
+/** Every site's change history, oldest first, one row per entry. */
+function addHistorySheet(
+  wb: ExcelJS.Workbook,
+  session: Session,
+  locale: ExportLocale,
+): void {
+  const W = workflowLabels(locale);
+  const ws = wb.addWorksheet(W.history.sheet, {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  ws.columns = W.history.headings.map((header, i) => ({
+    header,
+    key: `h${i}`,
+    width: [30, 22, 30, 18, 18, 18, 10, 40][i],
+  }));
+  ws.getRow(1).font = { bold: true };
+  for (const d of session.dealerships) {
+    for (const change of d.history ?? []) {
+      ws.addRow([d.name, ...historyCells(locale, change)]);
+    }
+  }
 }
 
 /**
@@ -547,8 +856,21 @@ export function toCsv(
   session: Session,
   locale: ExportLocale = "en",
   thresholds?: ThresholdTable,
+  options: ReportOptions = {},
 ): string {
   const L = exportLabels(locale);
+  const W = workflowLabels(locale);
+  // English keeps machine-readable keys, as for the other columns.
+  const review =
+    locale === "en"
+      ? {
+          reviewStatus: "reviewStatus",
+          reviewReason: "reviewReason",
+          reviewEditor: "reviewEditor",
+          reviewAt: "reviewAt",
+          notes: "notes",
+        }
+      : W.headings;
   const c = L.columns;
   const sep = L.csvSeparator;
   const decimal = (v: number | undefined | null): string =>
@@ -588,6 +910,15 @@ export function toCsv(
     c.deductible,
     c.clusterId,
     ...siteAnswerHeadings(locale, true),
+    review.reviewStatus,
+    ...(options.includeNotes
+      ? [
+          review.reviewReason,
+          review.reviewEditor,
+          review.reviewAt,
+          review.notes,
+        ]
+      : []),
   ];
   const cell = (v: string): string => csv(v, sep);
   const lines = [header.map(cell).join(sep)];
@@ -640,6 +971,17 @@ export function toCsv(
         decimal(d.deductibleEur),
         clusters.get(d.id) ?? "",
         ...siteAnswerCells(d, locale, true, thresholds).map(cell),
+        locale === "en"
+          ? (d.review?.status ?? "open")
+          : cell(reviewStatusText(d, locale)),
+        ...(options.includeNotes
+          ? [
+              cell(d.review?.reason ?? ""),
+              cell(d.review?.editor ?? ""),
+              d.review?.at.slice(0, 10) ?? "",
+              cell(d.notes ?? ""),
+            ]
+          : []),
       ].join(sep),
     );
   }
@@ -653,6 +995,160 @@ function csv(s: string, sep = ","): string {
   const text = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   const special = sep === ";" ? /[";\n\r]/ : /[",\n\r]/;
   return special.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+// --- Portfolio comparison (Excel) ---------------------------------------------
+
+/**
+ * The comparison of the active portfolio with a baseline (last year's
+ * state, a snapshot) as a workbook: one row per site with every figure
+ * before and after, and the portfolio totals. Computed in the main process
+ * from both sessions with the same pure diff the dialog shows.
+ */
+export function buildComparisonWorkbook(
+  diff: PortfolioDiff,
+  names: { current: string; baseline: string },
+  locale: ExportLocale,
+  /** The screening qualification printed under the totals. */
+  qualification = "",
+): ExcelJS.Workbook {
+  const W = workflowLabels(locale);
+  const C = W.comparison;
+  const L = exportLabels(locale);
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Dealership Risk Mapping";
+  wb.created = new Date();
+
+  const pairs = [
+    ["vehicles", C.figures.vehicles],
+    ["exposure", C.figures.exposure],
+    ["eal", C.figures.eal],
+    ["hailZone", C.figures.hailZone],
+    ["assetValue", C.figures.assetValue],
+    ["limit", C.figures.limit],
+    ["deductible", C.figures.deductible],
+    ["accumulation", C.figures.accumulation],
+  ] as const;
+  const ws = wb.addWorksheet(C.sheet, {
+    views: [{ state: "frozen", ySplit: 1, xSplit: 1 }],
+  });
+  ws.columns = [
+    { header: L.headings.name, key: "name", width: 30 },
+    { header: L.headings.address, key: "address", width: 30 },
+    { header: C.status, key: "status", width: 12 },
+    ...pairs.flatMap(([key, label]) => [
+      { header: `${label} ${C.before}`, key: `${key}From`, width: 16 },
+      { header: `${label} ${C.after}`, key: `${key}To`, width: 16 },
+      ...(key === "hailZone" || key === "accumulation"
+        ? []
+        : [{ header: `${label} ${C.delta}`, key: `${key}Delta`, width: 14 }]),
+    ]),
+  ];
+  for (const row of diff.rows) {
+    const cells: Record<string, string | number | null> = {
+      name: row.name,
+      address: row.address ?? "",
+      status: C.statuses[row.status],
+    };
+    for (const [key] of pairs) {
+      const value = row[key];
+      cells[`${key}From`] = value.from;
+      cells[`${key}To`] = value.to;
+      if ("delta" in value) cells[`${key}Delta`] = value.delta;
+    }
+    ws.addRow(cells);
+  }
+  ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  ws.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF1E293B" },
+  };
+  ws.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: diff.rows.length + 1, column: ws.columnCount },
+  };
+  for (const key of [
+    "exposure",
+    "eal",
+    "assetValue",
+    "limit",
+    "deductible",
+    "accumulation",
+  ]) {
+    for (const part of ["From", "To", "Delta"]) {
+      if (ws.columns.some((col) => col.key === `${key}${part}`))
+        ws.getColumn(`${key}${part}`).numFmt = "#,##0 €";
+    }
+  }
+
+  const totals = wb.addWorksheet(C.totalsSheet);
+  totals.columns = [
+    { header: "", key: "label", width: 40 },
+    { header: `${C.baseline}: ${names.baseline}`, key: "before", width: 24 },
+    { header: `${C.current}: ${names.current}`, key: "after", width: 24 },
+    { header: C.delta, key: "delta", width: 18 },
+  ];
+  totals.getRow(1).font = { bold: true };
+  const figures = [
+    ["sites", C.figures.sites, false],
+    ["vehicles", C.figures.vehicles, false],
+    ["exposure", C.figures.exposure, true],
+    ["eal", C.figures.eal, true],
+    ["assetValue", C.figures.assetValue, true],
+    ["limit", C.figures.limit, true],
+    ["accumulations", C.figures.accumulations, false],
+    ["largestAccumulation", C.figures.largestAccumulation, true],
+  ] as const;
+  for (const [key, label, money] of figures) {
+    const before = diff.before[key];
+    const after = diff.after[key];
+    const row = totals.addRow({
+      label,
+      before,
+      after,
+      delta: before != null && after != null ? after - before : null,
+    });
+    if (money) for (const col of [2, 3, 4]) row.getCell(col).numFmt = "#,##0 €";
+  }
+  totals.addRow({});
+  totals.addRow({
+    label: L.headings.name,
+    before: `${C.statuses.added}: ${diff.totals.added}`,
+    after: `${C.statuses.removed}: ${diff.totals.removed}`,
+    delta: `${C.statuses.changed}: ${diff.totals.changed}`,
+  });
+  if (qualification) {
+    totals.addRow({});
+    totals.addRow({ label: qualification }).alignment = { wrapText: true };
+  }
+  return wb;
+}
+
+/** Saves the comparison workbook; null when the dialog was cancelled. */
+export async function exportComparison(
+  current: Session,
+  baseline: Session,
+  locale: ExportLocale = "en",
+): Promise<string | null> {
+  const W = workflowLabels(locale);
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: W.comparison.dialog,
+    defaultPath: `${safeFileName(`${current.name || "portfolio"} – ${baseline.name || "baseline"}`)}.xlsx`,
+    filters: [{ name: "Excel", extensions: ["xlsx"] }],
+  });
+  if (canceled || !filePath) return null;
+  const diff = diffPortfolios(current.dealerships, baseline.dealerships, {
+    currentParameters: sessionParameters(current),
+    baselineParameters: sessionParameters(baseline),
+  });
+  await buildComparisonWorkbook(
+    diff,
+    { current: current.name, baseline: baseline.name },
+    locale,
+    methodLines(current, locale)[0],
+  ).xlsx.writeFile(filePath);
+  return filePath;
 }
 
 // --- Read-only HTML bundle (sharing without the app) -------------------------------
@@ -794,7 +1290,7 @@ export function buildReadonlyHtml(
   const clusterSection = clusters.length
     ? `<h2>${esc(L.clusters)} (${clusters.length})</h2>
     <table>
-      <thead><tr><th>${esc(c.clusterId)}</th><th class="num">${esc(L.locations)}</th><th class="num">${esc(c.vehicles)}</th><th class="num">${esc(c.exposure)}</th><th>${esc(c.hailZone)}</th><th class="num">${esc(L.clusterScore)}</th><th>${esc(c.salesPartner)}</th></tr></thead>
+      <thead><tr><th>${esc(c.clusterId)}</th><th class="num">${esc(L.locations)}</th><th class="num">${esc(c.vehicles)}</th><th class="num">${esc(c.exposure)}</th><th>${esc(c.hailZone)}</th><th class="num">${esc(L.clusterScenario(f.pct(parameters.scenarioDamageMedium)))}</th><th>${esc(c.salesPartner)}</th></tr></thead>
       <tbody>${clusterRows}</tbody>
     </table>`
     : "";

@@ -156,7 +156,8 @@ export function SeriesRankingPanel({
                       <TableCell className="max-w-0">
                         <Button
                           variant="link"
-                          className="h-auto p-0 font-medium whitespace-normal"
+                          size="inline"
+                          className="font-medium whitespace-normal"
                           onClick={() => onSelect(d)}
                         >
                           {d.name}

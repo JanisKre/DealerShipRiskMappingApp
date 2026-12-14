@@ -10,6 +10,24 @@ import {
   type LookupRun,
 } from "@renderer/lib/chatLookups";
 import { buildSessionContext } from "@renderer/lib/sessionContext";
+import {
+  CONTEXT_BUDGET_CAP,
+  capabilitiesFor,
+  contextBudgetFor,
+  type ContextBudget,
+} from "@shared/llm-capabilities";
+
+/** How much portfolio context the configured model takes. */
+async function contextBudget(): Promise<ContextBudget> {
+  try {
+    const settings = await window.api.getSettings();
+    return contextBudgetFor(
+      capabilitiesFor(settings.llmCapabilities, settings.llm)?.contextTokens,
+    );
+  } catch {
+    return CONTEXT_BUDGET_CAP;
+  }
+}
 import { useLlmStream } from "@renderer/lib/useLlmStream";
 import { useAppStore } from "@renderer/store/appStore";
 import { useConversationStore } from "@renderer/store/conversationStore";
@@ -54,7 +72,7 @@ export function useChat(): UseChat {
   const selectedId = useAppStore((s) => s.selectedId);
   const messages = useConversationStore((s) => s.messages);
   const activeId = useConversationStore((s) => s.activeId);
-  const { text, streaming, error, start, cancel } = useLlmStream();
+  const { text, streaming, error, start, cancel, model } = useLlmStream();
   const committedRef = useRef(true);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookups, setLookups] = useState<LookupRun["done"] | null>(null);
@@ -99,10 +117,15 @@ export function useChat(): UseChat {
       answerFor.current = null;
       if (running && running.id !== null && running.id !== store.activeId)
         return;
-      store.appendMessage({ role: "assistant", content: text });
+      // The model that answered stays with the answer (traceability).
+      store.appendMessage({
+        role: "assistant",
+        content: text,
+        ...(model ? { model } : {}),
+      });
       void store.persistActive();
     }
-  }, [streaming, text]);
+  }, [streaming, text, model]);
 
   /**
    * Optional lookups before the answer: only with an AI provider (the chat
@@ -178,9 +201,15 @@ export function useChat(): UseChat {
     const { recent, note } = condenseHistory(
       useConversationStore.getState().messages,
     );
+    // Sized to the model's context (capability probe); without a probe
+    // result the full context as before.
+    const budget = await contextBudget();
+    if (request !== requestRef.current) return;
     const portfolio = buildSessionContext(dealerships, {
       parameters,
       selectedId,
+      maxLocations: budget.maxLocations,
+      maxChars: budget.maxChars,
     });
     const memory = note
       ? `\n\nEarlier part of this conversation (condensed, oldest first):\n${note}`
@@ -188,7 +217,14 @@ export function useChat(): UseChat {
     start({
       kind: "chat",
       messages: recent,
-      sessionContext: (portfolio + memory).slice(0, LLM_CONTEXT_MAX_CHARS),
+      sessionContext: (portfolio + memory).slice(
+        0,
+        // The condensed history may add a quarter of the budget.
+        Math.min(
+          LLM_CONTEXT_MAX_CHARS,
+          budget.maxChars + Math.min(memory.length, budget.maxChars / 4),
+        ),
+      ),
       toolResults,
     });
   }

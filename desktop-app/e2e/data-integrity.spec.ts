@@ -80,7 +80,7 @@ test("a saved state never opens as the active portfolio after a restart", async 
 
   await launched?.close();
   page = await start();
-  const trigger = page.getByTitle(/^Portfolio wechseln/);
+  const trigger = page.getByRole("button", { name: /: Portfolio wechseln/ });
   await expect(trigger).toContainText("Live-Portfolio");
   await expect(trigger).not.toContainText("– Stand");
 

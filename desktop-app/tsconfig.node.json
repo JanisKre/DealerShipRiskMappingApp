@@ -16,6 +16,7 @@
     "moduleResolution": "bundler",
     "types": ["node"],
     "strict": true,
+    "noImplicitAny": true,
     "resolveJsonModule": true,
     "paths": {
       "@shared/*": ["./src/shared/*"]

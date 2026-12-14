@@ -3,6 +3,9 @@ import {
   capeSeasons,
   dailyMaxCape,
   hailProxyFromDailyCape,
+  noWeatherServiceEvidence,
+  openMeteoUrl,
+  resolveWeatherService,
 } from "./weather.service";
 
 describe("capeSeasons", () => {
@@ -67,5 +70,96 @@ describe("hailProxyFromDailyCape", () => {
 
   it("caps at 90 %", () => {
     expect(hailProxyFromDailyCape([2000, 2000])).toBe(0.9);
+  });
+});
+
+describe("resolveWeatherService", () => {
+  const key = (value: string | null) => () => value;
+
+  it("uses the free API by default and the customer API with a key", () => {
+    expect(
+      resolveWeatherService({
+        policy: "allowed",
+        enabled: true,
+        apiKey: key(null),
+      }),
+    ).toEqual({ use: "free" });
+    expect(
+      resolveWeatherService({
+        policy: "allowed",
+        enabled: true,
+        apiKey: key("k"),
+      }),
+    ).toEqual({ use: "commercial", apiKey: "k" });
+  });
+
+  it("respects the user's switch only where the policy allows it", () => {
+    expect(
+      resolveWeatherService({
+        policy: "allowed",
+        enabled: false,
+        apiKey: key("k"),
+      }),
+    ).toEqual({ use: "none", reason: "setting" });
+  });
+
+  it("lets the policy switch it off whatever the setting says", () => {
+    expect(
+      resolveWeatherService({ policy: "off", enabled: true, apiKey: key("k") }),
+    ).toEqual({ use: "none", reason: "policy" });
+  });
+
+  it("needs a key under commercial-only, also when the user switched it off", () => {
+    expect(
+      resolveWeatherService({
+        policy: "commercial-only",
+        enabled: true,
+        apiKey: key(null),
+      }),
+    ).toEqual({ use: "none", reason: "no-key" });
+    expect(
+      resolveWeatherService({
+        policy: "commercial-only",
+        enabled: false,
+        apiKey: key("k"),
+      }),
+    ).toEqual({ use: "commercial", apiKey: "k" });
+  });
+});
+
+describe("openMeteoUrl", () => {
+  it("asks the free host without a key", () => {
+    const url = new URL(openMeteoUrl({ use: "free" }, 48.1, 11.5, 2024, 2026));
+    expect(url.host).toBe("historical-forecast-api.open-meteo.com");
+    expect(url.searchParams.get("apikey")).toBeNull();
+    expect(url.searchParams.get("start_date")).toBe("2024-04-01");
+    expect(url.searchParams.get("end_date")).toBe("2026-09-30");
+    expect(url.searchParams.get("hourly")).toBe("cape");
+  });
+
+  it("asks the customer host with the key in apikey", () => {
+    const url = new URL(
+      openMeteoUrl(
+        { use: "commercial", apiKey: "abc" },
+        48.1,
+        11.5,
+        2024,
+        2026,
+      ),
+    );
+    expect(url.host).toBe("customer-historical-forecast-api.open-meteo.com");
+    expect(url.pathname).toBe("/v1/forecast");
+    expect(url.searchParams.get("apikey")).toBe("abc");
+  });
+});
+
+describe("noWeatherServiceEvidence", () => {
+  it("is a low-confidence fallback that says why", () => {
+    const evidence = noWeatherServiceEvidence("policy");
+    expect(evidence.source).toBe("No weather service");
+    expect(evidence.fallbackUsed).toBe(true);
+    expect(evidence.confidence).toBeLessThanOrEqual(0.15);
+    expect(evidence.dataVersion).toBe("switched off by policy");
+    expect(evidence.limitations[0]).toMatch(/neutral placeholder/);
   });
 });

@@ -129,7 +129,34 @@ Hardening of the packaged app and its supply chain:
   tokens), tokens, URL credentials and keys in query strings; diagnostics
   exports contain no portfolios (the log can name analysed locations)
 - CodeQL (GitHub default setup) and the OpenSSF Scorecard run on every
-  push to `main` and weekly; GitHub Actions are pinned to commit SHAs
+  push to `main` and weekly; GitHub Actions are pinned to commit SHAs, and
+  the repository only allows GitHub-owned actions and the Scorecard action,
+  with SHA pinning enforced
+- Repository controls, checked against the GitHub rulesets API on
+  2026-12-14 (the reviewed copies are in
+  [`.github/rulesets/`](.github/rulesets/README.md)): the repository is
+  public and four rulesets are active. "Main: integrity" (no bypass for
+  anyone) blocks force-pushes and deletion of `main` and requires a linear
+  history; "Release tags: immutable" (no bypass) stops `v*` and `model-*`
+  tags from being moved or deleted; "Protect release tags" lets only admins
+  create them; "Main: review and CI" requires a pull request with
+  code-owner approval, the CI checks and CodeQL results, **with a bypass
+  for repository admins**: the maintainer pushes to `main` directly, so
+  review and CI gates do not bind the maintainer's own commits (CI still
+  runs on every push). Releases are immutable once published, and the
+  `release` environment needs the maintainer's approval before a release
+  is published. Secret scanning with push protection, Dependabot security
+  updates and private vulnerability reporting are switched on
+- Managed deployments: a root/administrator-owned policy file can switch AI
+  off or restrict it to listed hosts, forbid the agent gateway and API keys
+  from environment variables, stop update checks and replace the public
+  geocoders ([admin guide](docs/admin-guide.md#policy-file)). On macOS and
+  Linux the app ignores a policy file that is not owned by root or is
+  writable by group or others; on Windows the folder's ACL must keep
+  standard users out
+- Proxies: integrated authentication (NTLM, Kerberos, Negotiate) is left to
+  Chromium; Basic or Digest proxy challenges are refused and logged, the
+  app never asks for or stores proxy passwords
 - Keys stay out of the repository at three points: a pre-commit hook
   (`.githooks/pre-commit`, gitleaks or a built-in key check), GitHub secret
   scanning with push protection, and a gitleaks scan of the whole history
@@ -145,7 +172,8 @@ Hardening of the packaged app and its supply chain:
   Until Windows code signing and macOS notarization are in place, that
   account needs a phishing-resistant second factor (passkey or security
   key); release tags can only be created by admins ("Protect release tags"
-  ruleset) and can be neither moved nor deleted, a release is published
+  ruleset, active) and can be neither moved nor deleted ("Release tags:
+  immutable", active, no bypass), a release is published
   only after the maintainer approves it and is immutable from then on (tag
   and assets are locked), and every release carries checksums, an SBOM and a
   build-provenance attestation (`gh attestation verify <file> --repo

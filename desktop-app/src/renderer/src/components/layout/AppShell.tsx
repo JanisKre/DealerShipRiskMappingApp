@@ -16,7 +16,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useAppStore } from "@renderer/store/appStore";
-import { eur, formatDateTime, num, uiLocale } from "@renderer/lib/format";
+import { eur, formatDateTime, formatTime, num } from "@renderer/lib/format";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { Badge } from "@renderer/components/ui/badge";
 import { WIDE_WINDOW_PX, useMapStore } from "@renderer/store/mapStore";
@@ -424,11 +424,7 @@ export function AppShell(): React.JSX.Element {
                       role="status"
                       className="hidden shrink-0 text-xs text-muted-foreground md:block"
                     >
-                      {t("shell.autosaved")} ·{" "}
-                      {new Date(lastSavedAt).toLocaleTimeString(uiLocale(), {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {t("shell.autosaved")} · {formatTime(lastSavedAt)}
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">

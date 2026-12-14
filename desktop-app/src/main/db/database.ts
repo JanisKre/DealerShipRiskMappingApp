@@ -10,7 +10,7 @@ import { getCacheDb } from "./cache-database";
  * Tables are created by versioned, transactional migrations.
  */
 let db: Database.Database | null = null;
-const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 /** First schema without the API and tile cache (now `cache-database.ts`). */
 const SCHEMA_WITHOUT_CACHE = 5;
 
@@ -275,6 +275,21 @@ const MIGRATIONS: Record<number, Migration> = {
       DELETE FROM stock_scene_reviews
         WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
     END;
+  `),
+  // AI record book fit for model governance (shared/ai-log.ts): what kind
+  // of entry (model request or gateway tool call), the model the provider
+  // reported, tokens, prompt template and hash, and the location concerned.
+  8: (database) =>
+    database.exec(`
+    ALTER TABLE ai_log ADD COLUMN kind TEXT NOT NULL DEFAULT 'model';
+    ALTER TABLE ai_log ADD COLUMN resolved_model TEXT;
+    ALTER TABLE ai_log ADD COLUMN input_tokens INTEGER;
+    ALTER TABLE ai_log ADD COLUMN output_tokens INTEGER;
+    ALTER TABLE ai_log ADD COLUMN cached_input_tokens INTEGER;
+    ALTER TABLE ai_log ADD COLUMN prompt_id TEXT;
+    ALTER TABLE ai_log ADD COLUMN prompt_hash TEXT;
+    ALTER TABLE ai_log ADD COLUMN site_id TEXT;
+    CREATE INDEX IF NOT EXISTS ai_log_at ON ai_log (at);
   `),
 };
 

@@ -1,0 +1,322 @@
+# Administrator guide
+
+For IT teams that roll Dealership Risk Mapping out to several machines. The
+app is a local, single-user desktop program: there is no server, no account
+and no telemetry. Everything below happens on the user's machine.
+
+Related: [PRIVACY.md](../PRIVACY.md) (what goes where),
+[data protection template](data-protection.md),
+[SECURITY.md](../SECURITY.md) (security model, reporting).
+
+## Installation
+
+Release files are on the
+[releases page](https://github.com/JanisKre/DealerShipRiskMappingApp/releases).
+Each release carries `SHA256SUMS-<platform>.txt`, a CycloneDX SBOM and a
+GitHub build-provenance attestation. Check a file before you deploy it:
+
+```bash
+shasum -a 256 -c SHA256SUMS-windows-2022.txt --ignore-missing
+gh attestation verify dealership-risk-desktop-win-x64.msi \
+  --repo JanisKre/DealerShipRiskMappingApp
+```
+
+| Platform | File                                         | Scope                         | Use for                                             |
+| -------- | -------------------------------------------- | ----------------------------- | --------------------------------------------------- |
+| Windows  | `dealership-risk-desktop-win-x64.msi`        | per machine                   | Software distribution (Intune, SCCM/MECM, GPO)      |
+| Windows  | `dealership-risk-desktop-win-x64.exe` (NSIS) | per user                      | Single installs; the only build that updates itself |
+| macOS    | `dealership-risk-desktop-mac-<arch>.pkg`     | per machine (`/Applications`) | MDM (Jamf, Intune, Kandji)                          |
+| macOS    | `dealership-risk-desktop-mac-<arch>.dmg`     | drag and drop                 | Single installs                                     |
+| Linux    | AppImage, built from source (`npm run dist`) | per user                      | Not published as a release file                     |
+
+`<arch>` is `arm64` (Apple silicon) or `x64` (Intel). The MSI and PKG targets
+were added in December 2026; check that the release you deploy carries them.
+
+### Windows (MSI)
+
+The MSI installs for all users into `C:\Program Files\Dealership Risk
+Mapping` without a dialog (electron-builder `msi` target, `perMachine`,
+`oneClick`) and adds a Start-menu entry. Silent install and removal:
+
+```powershell
+msiexec /i dealership-risk-desktop-win-x64.msi /qn /norestart /l*v install.log
+msiexec /x dealership-risk-desktop-win-x64.msi /qn
+```
+
+The upgrade code is derived from the app id
+(`io.github.janiskre.dealership-risk-mapping`) and stays the same across
+versions, so a newer MSI replaces the older one.
+
+**Set `"updateChecks": false` in the policy for MSI installs.** The in-app
+updater (electron-updater) downloads the NSIS installer, which installs per
+user next to the MSI. Roll new versions out as MSI instead.
+
+### macOS (PKG)
+
+```bash
+sudo installer -pkg dealership-risk-desktop-mac-arm64.pkg -target /
+```
+
+Unsigned macOS builds cannot update themselves; they only link to the
+release page. Roll updates out through the MDM.
+
+### Unsigned builds
+
+Release builds are **not code-signed** yet (Windows signing through the
+SignPath Foundation is being set up, macOS builds are neither signed nor
+notarised). Effects:
+
+- Windows: SmartScreen warns about an unknown publisher; AppLocker or WDAC
+  rules by publisher do not match. Use hash rules, or sign in-house.
+- macOS: a DMG download is reported as damaged until the quarantine flag
+  is cleared (`xattr -cr "/Applications/Dealership Risk Mapping.app"`).
+  Packages installed by `installer` or an MDM carry no quarantine flag.
+  Some MDMs (for example Intune for macOS line-of-business apps) accept
+  only signed packages.
+- There is no publisher check on Windows updates: the NSIS updater checks
+  the installer's SHA-512 from the same GitHub release.
+
+### Signing in-house
+
+Verify the checksum and attestation first, then sign with your own
+certificate.
+
+Windows (MSI; sign the EXE the same way):
+
+```powershell
+signtool sign /fd sha256 /tr http://timestamp.example /td sha256 `
+  /f company.pfx /p <password> dealership-risk-desktop-win-x64.msi
+```
+
+Signing the NSIS EXE after the build changes its SHA-512, so the in-app
+updater rejects it against `latest.yml`. If you need a self-updating signed
+EXE, build from the tag with your certificate instead (`CSC_LINK`,
+`CSC_KEY_PASSWORD`, then `npx electron-builder --win`).
+
+macOS (app, then package, then notarisation):
+
+```bash
+codesign --deep --force --options runtime --timestamp \
+  --sign "Developer ID Application: Company (TEAMID)" \
+  "/path/to/Dealership Risk Mapping.app"
+productsign --sign "Developer ID Installer: Company (TEAMID)" \
+  dealership-risk-desktop-mac-arm64.pkg signed.pkg
+xcrun notarytool submit signed.pkg --keychain-profile <profile> --wait
+xcrun stapler staple signed.pkg
+```
+
+Re-signing the app inside an existing PKG means unpacking it
+(`pkgutil --expand-full`) and rebuilding it with `pkgbuild`/`productbuild`;
+building from the tag with `CSC_LINK` set to your Developer ID certificate
+is simpler. The ASAR integrity check (an Electron fuse) survives re-signing:
+it compares the archive against a hash in `Info.plist`, not against the
+signature.
+
+## Policy file
+
+A machine-wide JSON file fixes settings for every user of the machine. The
+app reads it once at start-up and never writes it; a change applies at the
+next start. A key that is missing leaves the user's setting in charge. A
+policy value beats the user's setting, and the settings page shows the
+control as locked ("Von deiner IT festgelegt").
+
+| OS      | Location                                                           |
+| ------- | ------------------------------------------------------------------ |
+| Windows | `%ProgramData%\Dealership Risk Mapping\policy.json`                |
+| macOS   | `/Library/Application Support/Dealership Risk Mapping/policy.json` |
+| Linux   | `/etc/dealership-risk-mapping/policy.json`                         |
+
+**Only administrators may be able to write the file.** The policy can point
+address data at another geocoder and hand integrated Windows credentials to
+listed servers.
+
+- macOS and Linux: the app ignores the file unless it is owned by root and
+  not writable by group or others:
+  `sudo install -o root -g wheel -m 644 policy.json "/Library/Application Support/Dealership Risk Mapping/policy.json"`
+  (Linux: `-g root`).
+- Windows: `C:\ProgramData` lets standard users create files in new
+  subfolders. Create the folder with inheritance disabled and write access
+  for Administrators and SYSTEM only, for example:
+  `icacls "%ProgramData%\Dealership Risk Mapping" /inheritance:r /grant:r "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Users:(OI)(CI)RX"`.
+  The app cannot check Windows ACLs itself.
+
+A missing file means no policy. A file that cannot be read, is larger than
+64 KB, has an untrusted owner (macOS, Linux) or does not match the schema
+is ignored **as a whole** and the reason is written to the log
+(`Managed policy at … ignored: …`); a typo never applies half a policy.
+Unknown keys count as errors. A UTF-8 byte order mark is accepted.
+
+### Keys
+
+| Key                                    | Values                                     | Effect                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`                              | `1`                                        | Optional schema version.                                                                                                                                                                                                                                                                                                 |
+| `updateChecks`                         | `true`, `false`                            | `false`: no automatic and no manual release check against GitHub. `true`: the automatic check stays on.                                                                                                                                                                                                                  |
+| `ai.mode`                              | `"off"`, `"local-only"`, `"allowed-hosts"` | `off`: no AI request at all (chat, memos, site questions, every optional AI feature). `local-only`: only runtimes on this computer (`localhost`, `127.x`, `::1`). `allowed-hosts`: this computer and `ai.allowedHosts`. The app works fully without AI.                                                                  |
+| `ai.allowedHosts`                      | host names, `*.example.com` for subdomains | Hosts AI requests may go to in `allowed-hosts` mode (provider API, Azure endpoint, company proxy). Checked right before every request, after the user's own settings.                                                                                                                                                    |
+| `agentGateway`                         | `true`, `false`                            | `false`: the local agent gateway (MCP, A2A, AG-UI for other programs on the machine) cannot be started.                                                                                                                                                                                                                  |
+| `environmentKeys`                      | `true`, `false`                            | `false`: API keys in environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `LLM_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `TYPESAFE_AI_API_KEY`, `SWISSRE_CATNET_API_KEY`) are ignored; only keys stored in the settings (OS keychain) are used. Default: environment keys are read. |
+| `geocoding.nominatimUrl`               | URL                                        | Own Nominatim search endpoint (for example `https://nominatim.corp.example/search`) instead of `nominatim.openstreetmap.org`.                                                                                                                                                                                            |
+| `geocoding.photonUrl`                  | URL                                        | Own Photon API endpoint (for example `https://photon.corp.example/api`) instead of `photon.komoot.io`.                                                                                                                                                                                                                   |
+| `geocoding.cacheDays`                  | 1–30                                       | Days a geocoding answer (address, dealership name) stays in the local cache. Default 30. Older answers are removed at start-up.                                                                                                                                                                                          |
+| `openMeteo`                            | `"off"`, `"commercial-only"`, `"allowed"`  | `off`: Open-Meteo is never contacted; sites without a postcode hail zone get a neutral placeholder marked "no zone, no weather service". `commercial-only`: only the customer API with a key stored in the settings. `allowed` (default): the user decides.                                                              |
+| `allowedHosts`                         | host names                                 | Extra hosts the app window may load map images from (an in-house tile server), added to the window's built-in image-host allowlist.                                                                                                                                                                                      |
+| `proxy.authServerAllowlist`            | Chromium host list, e.g. `*.corp.example`  | Servers that receive the signed-in user's integrated credentials (NTLM, Kerberos, Negotiate). Passed as Electron's `--auth-server-whitelist`.                                                                                                                                                                            |
+| `proxy.authNegotiateDelegateAllowlist` | Chromium host list                         | Servers Kerberos credentials may be delegated to (`--auth-negotiate-delegate-whitelist`).                                                                                                                                                                                                                                |
+
+URLs must use HTTPS, or HTTP on this computer (`localhost`, `127.0.0.1`,
+`[::1]`), and carry no user name, password, query or fragment, the same
+rules as a custom Overpass server. Geocoder requests are made by the main
+process, which has no host allowlist, so no other setting is needed.
+
+### Example
+
+```json
+{
+  "version": 1,
+  "updateChecks": false,
+  "ai": {
+    "mode": "allowed-hosts",
+    "allowedHosts": ["openai-proxy.corp.example", "*.openai.azure.com"]
+  },
+  "agentGateway": false,
+  "environmentKeys": false,
+  "geocoding": {
+    "nominatimUrl": "https://nominatim.corp.example/search",
+    "photonUrl": "https://photon.corp.example/api",
+    "cacheDays": 7
+  },
+  "openMeteo": "commercial-only",
+  "allowedHosts": ["tiles.corp.example"],
+  "proxy": { "authServerAllowlist": "*.corp.example" }
+}
+```
+
+Whether a policy was found and applied is in the log at every start
+(`Managed policy applied from …: updateChecks, ai, …`), so it is also in
+the diagnostics export, which includes the recent log.
+
+## Network, proxy and TLS inspection
+
+All requests of the main process, its worker processes and the window go
+through Chromium's network stack (Electron `net.fetch`), not Node's.
+
+- **Proxy**: the system settings apply (PAC, WPAD, fixed proxy). There is
+  no proxy setting inside the app.
+- **Integrated proxy authentication** (NTLM, Kerberos, Negotiate) is done
+  by Chromium with the signed-in user's credentials. For authenticated
+  servers behind the proxy (for example an in-house Nominatim with
+  Kerberos), list them in `proxy.authServerAllowlist`.
+- **Basic or Digest proxy authentication is not supported.** The app has no
+  credential prompt and stores no proxy passwords. Such a challenge is
+  refused and the log names the proxy
+  (`Proxy … asked for basic credentials; only integrated authentication …`).
+  Give the app's hosts a proxy exception, or use integrated
+  authentication.
+- **TLS inspection**: on Windows and macOS Chromium trusts root
+  certificates installed in the operating system's store (Windows
+  certificate store, macOS keychain), so a company's inspection root
+  deployed there is accepted. On Linux Chromium reads the NSS database
+  (`~/.pki/nssdb`, add the root with `certutil`), not `/etc/ssl`. Verify
+  this in your environment with the diagnostics export after a test
+  analysis; an untrusted root shows up as `ERR_CERT_AUTHORITY_INVALID` in
+  the log.
+- Hosts the app contacts are listed in [PRIVACY.md](../PRIVACY.md#data-sent-to-third-parties)
+  and [docs/imagery-sources.md](imagery-sources.md). Requests identify
+  themselves with the user agent
+  `DealershipRiskMapping-Desktop/<version> (+https://github.com/JanisKre/DealerShipRiskMappingApp)`.
+
+### Offline behaviour
+
+The app starts and shows saved portfolios without a network. New analyses
+need the imagery, cadastre and geocoding services; answers and tiles that
+are cached locally are reused, also after they expired, so a repeated
+analysis of a known site often works offline. AI features fail with a
+message; everything else keeps working without AI. The update check fails
+quietly.
+
+## Updates and rollback
+
+- Packaged builds ask `api.github.com` for the latest release at start-up
+  (after 30 s) and once a day, unless the user or the policy switched it
+  off. Only the NSIS build on Windows downloads and installs an update
+  (SHA-512 from `latest.yml`); everything else links to the release page.
+- A new version may update the database schema. Before it does, the app
+  copies `dealership-risk.db` to
+  `dealership-risk.db.backup-<UTC time>` in the data folder and keeps the
+  three newest of those copies.
+- An older version refuses to open a newer database ("Database schema N is
+  newer than this app supports") and does not start.
+
+**Rollback after a schema update**:
+
+1. Quit the app (on macOS also from the Dock).
+2. In the data folder, rename `dealership-risk.db` (and
+   `dealership-risk.db-wal`, `dealership-risk.db-shm` if present) to keep
+   them, for example `dealership-risk.db.newer`.
+3. Copy the newest `dealership-risk.db.backup-<time>` that predates the
+   update to `dealership-risk.db`.
+4. Install the older version and start it.
+
+Changes made with the newer version after the update are not in that
+backup. Alternatively restore a backup the user made with the older
+version (see below). The cache database (`dealership-risk-cache.db`) needs
+nothing: a version it does not know is deleted and rebuilt.
+
+## Backup and restore
+
+**Settings → Data → Datensicherung**:
+
+- **Backup erstellen** writes a consistent copy of `dealership-risk.db`
+  (SQLite online backup, while the app runs) to a file the user picks.
+  It holds portfolios, chats, dashboards, settings, the AI record book and
+  the API keys, which stay encrypted with the OS keychain of this user on
+  this machine and cannot be decrypted elsewhere. The cache is not
+  included. Treat backup files like the database: they contain portfolio
+  data.
+- **Backup wiederherstellen** checks the chosen file (an SQLite database
+  with this app's tables, a schema version not newer than the running
+  version supports, SQLite `quick_check`), asks once more in a native
+  dialog, then restarts. At the next start the current database is
+  renamed to `dealership-risk.db.backup-<time>-before-restore` and the
+  backup takes its place; an older schema is migrated as usual. Keys from
+  another machine or user cannot be decrypted and must be entered again.
+
+For central backups, back up the data folder while the app is closed, or
+use the in-app backup; copying `dealership-risk.db` while the app runs can
+miss changes still in `-wal`.
+
+## Data locations
+
+The data folder (Electron `userData`):
+
+| OS      | Folder                                                  |
+| ------- | ------------------------------------------------------- |
+| Windows | `%APPDATA%\Dealership Risk Mapping`                     |
+| macOS   | `~/Library/Application Support/Dealership Risk Mapping` |
+| Linux   | `~/.config/Dealership Risk Mapping`                     |
+
+| Path                               | Content                                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| `dealership-risk.db`               | Portfolios, chats, dashboards, settings, encrypted API keys, AI record book, dealer directory |
+| `dealership-risk.db.backup-*`      | Copies before schema updates (newest three) and before a restore                              |
+| `dealership-risk-cache.db`         | API answers (geocoding, cadastre, weather) and imagery tiles; can be deleted                  |
+| `logs/main.log`, `logs/main.1.log` | App log, 2 MB per file, keys and tokens masked                                                |
+| `models/`                          | Downloaded vehicle detection model; no user data                                              |
+| `hail-zones/`                      | Cached hail-zone outlines                                                                     |
+
+Data files are owner-only on macOS and Linux (`0600`/`0700`). The database
+is not encrypted by the app; require full-disk encryption (BitLocker,
+FileVault). **Settings → General → App & support → Delete all data**
+removes everything except `models/` at the next start.
+
+## Logs and diagnostics
+
+- Log: `<data folder>/logs/main.log` (main process, worker processes and
+  renderer warnings/errors). Policy, proxy challenges, update checks and
+  backup/restore are logged there.
+- **Settings → General → App & support → Export diagnostics** writes a JSON
+  file with versions, settings (without keys), record counts and the recent
+  log. Review it before passing it on: the log can name analysed locations.
+- The AI record book (Settings → AI) lists every request sent to an AI
+  provider, with the text sent; it can be exported, cleared or switched off.

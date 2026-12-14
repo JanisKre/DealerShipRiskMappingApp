@@ -480,16 +480,16 @@ function CatalogRow({
                   variant="outline"
                   // The test checks the saved address; save an edit first.
                   disabled={testing || endpointEdited}
-                  title={
-                    endpointEdited
-                      ? t("settings.natCat.connector.saveBeforeTest")
-                      : undefined
-                  }
                   onClick={() => void runTest()}
                 >
                   {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
                   {t("settings.natCat.connector.test")}
                 </Button>
+                {endpointEdited && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("settings.natCat.connector.saveBeforeTest")}
+                  </span>
+                )}
                 <Button
                   type="button"
                   size="sm"

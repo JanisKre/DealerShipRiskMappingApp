@@ -31,9 +31,10 @@ export function Figure({
         {onClick ? (
           <Button
             variant="link"
+            size="inline"
             onClick={onClick}
             aria-label={[label, value, hint].filter(Boolean).join(", ")}
-            className="h-auto whitespace-normal p-0 text-left text-base font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            className="whitespace-normal text-left font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:ring-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
           >
             {value}
           </Button>

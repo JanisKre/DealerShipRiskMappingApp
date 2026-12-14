@@ -5,6 +5,7 @@ import type {
   Session,
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { siteRiskParameters } from "@shared/risk-math";
 import { type AppState, type StoreSet } from "./types";
 import {
   EMPTY_FILTERS,
@@ -117,7 +118,6 @@ export function applyLoadedSession(
     lastSavedAt: null,
     saveError: null,
     scenario: null,
-    nlQueryMatchedIds: null,
     filters: EMPTY_FILTERS,
     pendingAnalysis: session.pendingAnalysis ?? [],
     ...restoredPendingErrors(session),
@@ -151,7 +151,6 @@ export function resetToBlankPortfolio(
     saveError: null,
     lastImportReport: null,
     scenario: null,
-    nlQueryMatchedIds: null,
     filters: EMPTY_FILTERS,
     pendingAnalysis: [],
   });
@@ -309,7 +308,7 @@ export async function rescoreWithConcurrency(
           dealership.assetValue,
           dealership.detection,
           dealership.boundary,
-          parameters,
+          siteRiskParameters(dealership, parameters),
           dealership.natCat,
           dealership.hailZone,
         );

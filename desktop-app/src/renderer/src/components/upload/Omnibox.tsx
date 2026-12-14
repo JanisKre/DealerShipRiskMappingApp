@@ -420,7 +420,7 @@ export function Omnibox({
                 {t("places.updateAvailable", {
                   release: directoryUpdate.latestRelease,
                 })}{" "}
-                <Button asChild variant="link" size="xs" className="h-auto p-0">
+                <Button asChild variant="link" size="inline">
                   <Link to="/settings">{t("places.updateLink")}</Link>
                 </Button>
               </span>

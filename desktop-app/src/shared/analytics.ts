@@ -10,6 +10,7 @@ import {
 import {
   ESTIMATED_EXPOSURE_REVIEW_SHARE,
   MIN_EAL_COVERAGE_FOR_SHARE_RULE,
+  MIN_SITES_FOR_EAL_SHARE_RULE,
   ealCoverage,
   estimatedExposure,
   hasEalBasis,
@@ -67,7 +68,9 @@ export interface Alert {
  * - high-hail-zone: hail zone >= alertHailZone
  * - high-eal: location causes >= alertEalPortfolioShare of the portfolio EAL;
  *   only locations with a vehicle count, and only once at least
- *   MIN_EAL_COVERAGE_FOR_SHARE_RULE of the analysed locations have one
+ *   MIN_EAL_COVERAGE_FOR_SHARE_RULE of the analysed locations and at least
+ *   MIN_SITES_FOR_EAL_SHARE_RULE locations have one; a warning, not critical
+ *   (a concentration hint, not a data or hazard finding)
  * - accumulation: accumulation (accumulationRadiusKm) with exposure >=
  *   accumulationReinsureThresholdEur — one alert per accumulation; a
  *   warning with `dataBasis: "estimated"` when more than
@@ -86,6 +89,7 @@ export function generateAlerts(
   const coverage = ealCoverage(dealerships);
   const shareRuleActive =
     coverage.analyzed > 0 &&
+    coverage.withBasis >= MIN_SITES_FOR_EAL_SHARE_RULE &&
     coverage.withBasis / coverage.analyzed >= MIN_EAL_COVERAGE_FOR_SHARE_RULE;
   const out: Alert[] = [];
 
@@ -114,7 +118,7 @@ export function generateAlerts(
       out.push({
         dealershipId: d.id,
         name: d.name,
-        level: "critical",
+        level: "warning",
         kind: "high-eal",
         message: `Contributes ${((r.eal / totalEal) * 100).toFixed(0)}% of the portfolio EAL.`,
         value: (r.eal / totalEal) * 100,

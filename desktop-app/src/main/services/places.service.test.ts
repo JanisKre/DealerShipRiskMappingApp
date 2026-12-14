@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 const directory = vi.hoisted(() => ({
   search: vi.fn(() => []),
@@ -67,7 +75,7 @@ function feature(
 function photonResponses(byTag: {
   dealers: unknown[];
   general: unknown[];
-}): ReturnType<typeof vi.spyOn> {
+}): MockInstance<typeof fetch> {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = new URL(String(input));
     const features =

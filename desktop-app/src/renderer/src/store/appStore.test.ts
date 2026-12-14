@@ -1303,6 +1303,79 @@ describe("portfolio import", () => {
     expect(state.dealerships.every((d) => d.insured === false)).toBe(true);
   });
 
+  it("renews the book: contract data of matched sites, new sites added", async () => {
+    const detection = {
+      vehicleCount: 40,
+      manualVehicleCount: 42,
+      confidence: 0.9,
+      model: "yolo",
+    };
+    useAppStore.setState({
+      sessionId: "cur",
+      sessionName: "Current",
+      dealerships: [
+        {
+          id: "x",
+          name: "Autohaus Alt",
+          address: "Ring 2, 04109 Leipzig",
+          lat: 50,
+          lon: 9,
+          assetValue: 1_000_000,
+          productLimitEur: 500_000,
+          notes: "bleibt",
+          detection,
+          risk: { overallScore: 10, eal: 100 },
+        } as unknown as AnalyzedDealership,
+      ],
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 11, eal: 120 });
+    api.analyzeDealership.mockImplementation(async (input) => ({
+      ...input,
+      lat: 51,
+      lon: 10,
+    }));
+
+    await useAppStore.getState().importPortfolio({
+      rows: [
+        {
+          id: "r1",
+          name: "Autohaus Alt GmbH",
+          address: "Ring 2, 04109 Leipzig",
+          assetValue: 1_200_000,
+          productLimitEur: 600_000,
+        },
+        { id: "r2", name: "Autohaus Neu", lat: 51, lon: 10 },
+      ],
+      target: "renew",
+      name: "ignored",
+      business: "file",
+      renewMatches: { r1: { existingId: "x", by: "address" } },
+    });
+
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().dealerships).toHaveLength(2),
+    );
+    await vi.waitFor(() => expect(api.scoreRisk).toHaveBeenCalled());
+    const renewed = useAppStore.getState().dealerships[0];
+    expect(renewed.id).toBe("x");
+    expect(renewed.name).toBe("Autohaus Alt");
+    expect(renewed.productLimitEur).toBe(600_000);
+    expect(renewed.assetValue).toBe(1_200_000);
+    expect(renewed.notes).toBe("bleibt");
+    expect(renewed.detection?.manualVehicleCount).toBe(42);
+    expect(renewed.history?.map((h) => [h.field, h.before, h.after])).toEqual([
+      ["assetValue", 1_000_000, 1_200_000],
+      ["productLimitEur", 500_000, 600_000],
+    ]);
+    // The declared value moved: rescored on the stored count and boundary.
+    expect(api.scoreRisk.mock.calls[0][2]).toBe(1_200_000);
+    expect(api.scoreRisk.mock.calls[0][3]).toBe(detection);
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().dealerships[0].risk?.eal).toBe(120),
+    );
+    expect(useAppStore.getState().dealerships[1].id).toBe("r2");
+  });
+
   it("adds to the current portfolio without renaming it", async () => {
     useAppStore.setState({
       sessionId: "cur",
@@ -1531,12 +1604,53 @@ describe("change history", () => {
     useAppStore.getState().updateDealershipMeta("one", { insured: true });
     useAppStore.getState().updateDealershipMeta("one", { insured: true });
     useAppStore.getState().updateDealershipMeta("one", { group: "Nord" });
+    useAppStore.getState().updateDealershipMeta("one", { group: "Nord" });
     const history = useAppStore.getState().dealerships[0].history ?? [];
-    expect(history).toHaveLength(1);
+    expect(history).toHaveLength(2);
     expect(history[0]).toMatchObject({
       kind: "businessTypeChanged",
       value: "existing",
     });
+    // Contract fields go in old → new (limit, deductible, group, …).
+    expect(history[1]).toMatchObject({
+      kind: "contractChanged",
+      field: "group",
+      after: "Nord",
+    });
+    expect(history[1]).not.toHaveProperty("before");
+  });
+
+  it("records the underwriter's review decision with its reason", async () => {
+    useAppStore.setState({
+      dealerships: [
+        { ...firstInput, lat: 51, lon: 7 } as AnalyzedDealership,
+        { ...secondInput, lat: 52, lon: 8 } as AnalyzedDealership,
+      ],
+    });
+    await useAppStore
+      .getState()
+      .setReviewDecision(["one", "two"], "conditions", "  Netz bis Mai ");
+    await useAppStore
+      .getState()
+      .setReviewDecision(["one"], "conditions", "Netz bis Mai");
+    const [one, two] = useAppStore.getState().dealerships;
+    expect(one.review).toMatchObject({
+      status: "conditions",
+      reason: "Netz bis Mai",
+    });
+    expect(two.review?.status).toBe("conditions");
+    // The same decision again adds no second entry.
+    expect(one.history).toHaveLength(1);
+    expect(one.history?.[0]).toMatchObject({
+      kind: "reviewStatusChanged",
+      value: "conditions",
+      reason: "Netz bis Mai",
+    });
+    expect(api.saveSession).toHaveBeenCalled();
+  });
+
+  it("keeps 500 history entries per site", () => {
+    expect(DEALERSHIP_HISTORY_MAX).toBe(500);
   });
 });
 

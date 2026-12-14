@@ -1,5 +1,7 @@
 import { cached, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
+import { geocodingCacheDays, nominatimSearchUrl } from "./policy.service";
+import { getCacheDb } from "../db/cache-database";
 import { matchesSite } from "./boundary/site-membership";
 import { haversineMeters } from "@shared/dedupe";
 import { houseNumberOf, isPoBox, postcodeOf } from "@shared/address-parts";
@@ -7,8 +9,19 @@ import { houseNumberOf, isPoBox, postcodeOf } from "@shared/address-parts";
 /**
  * Geocoding via Nominatim, called directly from the main process (no CORS).
  * Results are cached persistently. Nominatim requires a User-Agent.
+ *
+ * The public instance has no contract with the app's users; an
+ * organisation can point the app at its own instance with the machine-wide
+ * policy (`geocoding.nominatimUrl`, validated like any service URL: HTTPS,
+ * or HTTP on this computer).
  */
-const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+export const PUBLIC_NOMINATIM_URL =
+  "https://nominatim.openstreetmap.org/search";
+
+/** The Nominatim search endpoint in use. */
+export function nominatimUrl(): string {
+  return nominatimSearchUrl(PUBLIC_NOMINATIM_URL);
+}
 // The app-wide User-Agent (name, version, project URL) is set by http.service.
 
 export interface GeocodeResult {
@@ -41,6 +54,58 @@ export function isHouseLevel(hit: GeocodeCandidate): boolean {
 
 /** An empty answer is cached for a day only: the address may be fixed in OSM. */
 const EMPTY_GEOCODE_TTL_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Lifetime of a geocoding answer: the policy's `cacheDays`, else 30 days. */
+export function geocodeTtlMs(): number {
+  const days = geocodingCacheDays();
+  return days != null ? days * DAY_MS : TTL.geocode;
+}
+
+/**
+ * Cache keys that hold addresses (and, for Nominatim, dealership names):
+ * geocoder answers and the official house coordinates of the states.
+ */
+export const GEOCODING_CACHE_PREFIXES = [
+  "geocode:",
+  "house-coordinate:",
+] as const;
+
+function prefixRange(prefix: string): [string, string] {
+  return [prefix, `${prefix}\uffff`];
+}
+
+/** Deletes every cached geocoding answer; returns how many were removed. */
+export function clearGeocodingCache(): number {
+  const db = getCacheDb();
+  let removed = 0;
+  for (const prefix of GEOCODING_CACHE_PREFIXES) {
+    removed += db
+      .prepare("DELETE FROM api_cache WHERE key >= ? AND key < ?")
+      .run(...prefixRange(prefix)).changes;
+  }
+  return removed;
+}
+
+/**
+ * Enforces the retention: removes geocoding answers that expired (the
+ * cache otherwise keeps stale answers as an offline fallback) and answers
+ * stored for longer than the current retention allows (after the policy
+ * shortened it). Run at start-up; returns how many were removed.
+ */
+export function pruneGeocodingCache(now = Date.now()): number {
+  const db = getCacheDb();
+  const latest = now + geocodeTtlMs();
+  let removed = 0;
+  for (const prefix of GEOCODING_CACHE_PREFIXES) {
+    removed += db
+      .prepare(
+        "DELETE FROM api_cache WHERE key >= ? AND key < ? AND (expires_at < ? OR expires_at > ?)",
+      )
+      .run(...prefixRange(prefix), now, latest).changes;
+  }
+  return removed;
+}
 
 /**
  * Geocoder hits for a query. With the dealership's name the hit an analysis
@@ -65,11 +130,12 @@ export async function geocodeCandidates(
   query: string,
 ): Promise<GeocodeCandidate[]> {
   const key = `geocode:v3:${query.toLowerCase().trim()}`;
+  const ttl = geocodeTtlMs();
   return cached(
     key,
-    TTL.geocode,
+    ttl,
     async () => {
-      const url = `${NOMINATIM}?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
+      const url = `${nominatimUrl()}?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
       const res = await fetchWithResilience(url);
       if (!res.ok) throw new Error(`Nominatim ${res.status}`);
       const data = (await res.json()) as Array<{
@@ -100,7 +166,7 @@ export async function geocodeCandidates(
         ...(d.addresstype ? { addressType: d.addresstype } : {}),
       }));
     },
-    (hits) => (hits.length === 0 ? EMPTY_GEOCODE_TTL_MS : TTL.geocode),
+    (hits) => (hits.length === 0 ? Math.min(EMPTY_GEOCODE_TTL_MS, ttl) : ttl),
   );
 }
 

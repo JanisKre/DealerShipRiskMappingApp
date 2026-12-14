@@ -16,30 +16,30 @@ and lucide-react icons. No raw `<button>`, `<input>` (hidden file inputs
 aside), `<select>`, `<table>`, `<details>`/`<summary>`, native date or range
 fields, and no hand-made menus, chips, tabs or popovers.
 
-| Need                                                                    | Component                                                   |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Action                                                                  | `Button`; icon-only `HintButton` (tooltip and `aria-label`) |
-| A link that reads as text                                               | `Button variant="link" asChild` around the `<a>`            |
-| Fold a whole card                                                       | `common/FoldableCard`                                       |
-| Fold a section inside a card, panel or dialog ("Advanced …", "Details") | `common/Disclosure`                                         |
-| Card floating over the map                                              | `map/MapCard`                                               |
-| One of 2–4 short options                                                | `ToggleGroup type="single" variant="outline"`               |
-| One of several described options                                        | `RadioGroup`                                                |
-| One of a longer list                                                    | `Select`                                                    |
-| On/off that applies at once                                             | `Switch`                                                    |
-| Pick items in a list or form                                            | `Checkbox` (`"indeterminate"` for a partial select-all)     |
-| A single pressed state (panel toggle, mode)                             | `Toggle`                                                    |
-| Number in a range                                                       | `Slider` (Radix; one number in, one number out)             |
-| Date                                                                    | `DatePicker` (`ui/date-picker`, ISO in and out)             |
-| Pages inside a view                                                     | `Tabs`                                                      |
-| Menu of actions                                                         | `DropdownMenu`                                              |
-| Searchable list, suggestions, switcher                                  | `Command` (in a `Popover` or `CommandDialog`)               |
-| Explanation on demand                                                   | `TileInfo` / `SettingInfo` (the ⓘ, a `Popover`)             |
-| Hint on hover or focus                                                  | `Tooltip` (Electron shows no native `title`)                |
-| Overlay                                                                 | `Dialog`, `Sheet`                                           |
-| Data table                                                              | `Table`                                                     |
-| Status, count, "changed"                                                | `Badge`                                                     |
-| Charts                                                                  | `ui/chart` (shared tooltip box and colors)                  |
+| Need                                                                    | Component                                                                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Action                                                                  | `Button`; icon-only `HintButton` (tooltip and `aria-label`)                               |
+| A link that reads as text                                               | `Button variant="link" asChild` around the `<a>`                                          |
+| Fold a whole card                                                       | `common/FoldableCard`                                                                     |
+| Fold a section inside a card, panel or dialog ("Advanced …", "Details") | `common/Disclosure`                                                                       |
+| Card floating over the map                                              | `map/MapCard`                                                                             |
+| One of 2–4 short options                                                | `ToggleGroup type="single" variant="outline"`                                             |
+| One of several described options                                        | `RadioGroup`                                                                              |
+| One of a longer list                                                    | `Select`                                                                                  |
+| On/off that applies at once                                             | `Switch`                                                                                  |
+| Pick items in a list or form                                            | `Checkbox` (`"indeterminate"` for a partial select-all)                                   |
+| A single pressed state (panel toggle, mode)                             | `Toggle`                                                                                  |
+| Number in a range                                                       | `Slider` (Radix; one number in, one number out)                                           |
+| Date                                                                    | `DatePicker` (`ui/date-picker`, ISO in and out)                                           |
+| Pages inside a view                                                     | `Tabs`                                                                                    |
+| Menu of actions                                                         | `DropdownMenu`                                                                            |
+| Searchable list, suggestions, switcher                                  | `Command` (in a `Popover` or `CommandDialog`)                                             |
+| Explanation on demand                                                   | `TileInfo` / `SettingInfo` (the ⓘ, a `Popover`)                                           |
+| Hint on hover or focus                                                  | `Tooltip` (Electron shows no native `title`; a disabled control says why in visible text) |
+| Overlay                                                                 | `Dialog`, `Sheet`                                                                         |
+| Data table                                                              | `Table`                                                                                   |
+| Status, count, "changed"                                                | `Badge`                                                                                   |
+| Charts                                                                  | `ui/chart` (shared tooltip box and colors)                                                |
 
 ## Folding (progressive disclosure)
 
@@ -75,12 +75,13 @@ Rules:
 Sizes come from the component, never from `className` (`h-*`, `size-*`,
 `text-*`):
 
-| Size                  | Use                                                  |
-| --------------------- | ---------------------------------------------------- |
-| `default`, `sm`, `xs` | text buttons; `xs` in notices, popups and dense rows |
-| `icon` (36 px)        | standalone icon buttons                              |
-| `icon-sm` (32 px)     | toolbars, panel headers, table rows                  |
-| `icon-xs` (28 px)     | dense list rows, chat messages                       |
+| Size                  | Use                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`, `sm`, `xs` | text buttons; `xs` in notices, popups and dense rows                                                                                                       |
+| `icon` (36 px)        | standalone icon buttons                                                                                                                                    |
+| `icon-sm` (32 px)     | toolbars, panel headers, table rows                                                                                                                        |
+| `icon-xs` (28 px)     | dense list rows, chat messages                                                                                                                             |
+| `inline`              | link or text button inside a sentence, a table cell or a dense row: no height or padding, the size of its surroundings (never `h-auto p-0` in `className`) |
 
 A disabled button says why, in a helper line next to it or a tooltip.
 
@@ -164,13 +165,33 @@ of the cards (`map/popupPan.ts`).
 - Every key in `en.json`, `de.json` and `fr.json`.
 - Shared terms:
 
-| Meaning                        | EN                                    | DE                                 |
-| ------------------------------ | ------------------------------------- | ---------------------------------- |
-| A boundary that needs a review | Check boundary; N boundaries to check | Grenze prüfen; N Grenzen zu prüfen |
-| Running an analysis again      | Reanalyze                             | Neu analysieren                    |
-| A hail event                   | hailstorm                             | Hagelunwetter                      |
-| The AI                         | AI, AI assistant                      | KI, KI-Assistent                   |
-| No AI configured               | Not set up                            | Nicht eingerichtet                 |
+| Meaning                            | EN                                                 | DE                                                      |
+| ---------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| A boundary that needs a review     | Check boundary; N boundaries to check              | Grenze prüfen; N Grenzen zu prüfen                      |
+| Running an analysis again          | Reanalyze                                          | Neu analysieren                                         |
+| A hail event                       | hailstorm                                          | Hagelunwetter                                           |
+| The AI                             | AI, AI assistant                                   | KI, KI-Assistent                                        |
+| No AI configured                   | Not set up                                         | Nicht eingerichtet                                      |
+| Sum of the vehicle values          | Exposure (vehicle stock)                           | Exposure (Fahrzeugbestand)                              |
+| Value of one vehicle               | Value per vehicle                                  | Wert je Fahrzeug                                        |
+| Declared value of the stock        | sum insured                                        | Versicherungssumme                                      |
+| Coverage cap per site              | maximum indemnity (not "product limit")            | Höchstentschädigung (nicht "Produktlimit")              |
+| Retention per loss event           | deductible                                         | Selbstbehalt                                            |
+| Exposure × scenario damage share   | loss scenario N % (not "Nat Cat KPI")              | Schadenszenario N % (nicht "Nat-Cat-KPI")               |
+| Expected hail loss per year        | Expected hail loss per year (EAL); short: hail EAL | Erwarteter Hagelschaden pro Jahr (EAL); kurz: Hagel-EAL |
+| The EAL share of a portfolio       | the portfolio's hail EAL                           | Hagel-EAL des Portfolios                                |
+| Series of archived images          | image series (one image: archived image)           | Bildreihe (ein Bild: Archivbild)                        |
+| Room for the underwriter           | underwriting capacity                              | Zeichnungskapazität                                     |
+| Parking spaces on the lot          | parking capacity                                   | Stellplatzkapazität                                     |
+| Locations linked within the radius | accumulation (chained, new business included)      | Kumulation (verkettet, Neugeschäft eingerechnet)        |
+| Vehicle detection                  | vehicle detection (not "detector")                 | Fahrzeugerkennung (nicht "Detektor")                    |
+| Cut-off for counting a hit         | detection threshold                                | Erkennungsschwelle                                      |
+| Certainty of a result              | confidence, as a level in %                        | Sicherheit (in %)                                       |
+
+Screening messages never name prices or reinsurance decisions: they say
+"check" (prüfen) and carry the line "Screening-Hinweise, keine Zeichnungs-
+oder Preisentscheidung." Avoid jargon in the underwriter path (single
+linkage, asset value, CAPE, "Fahrzeug-Lot"); explain a term in its ⓘ instead.
 
 Icons come from the component; strings carry no "⚠".
 

@@ -7,6 +7,7 @@ import type { AnalyzedDealership, DealershipChange } from "@shared/types";
 import { num } from "@renderer/lib/format";
 import { candidateLabel } from "./boundaryText";
 import { Disclosure } from "./shared";
+import { contractValueText } from "@renderer/lib/contractValue";
 
 /** One line of the change history, in the user's language. */
 function changeText(t: TFunction, change: DealershipChange): string {
@@ -63,6 +64,21 @@ function changeText(t: TFunction, change: DealershipChange): string {
         : t("dashboard.detailDialog.history.markedNew");
     case "reviewed":
       return t("dashboard.detailDialog.history.reviewed");
+    case "contractChanged":
+      return t(
+        change.value === "renewal"
+          ? "workflow.history.contractRenewal"
+          : "workflow.history.contract",
+        {
+          field: change.field ? t(`portfolioImport.field.${change.field}`) : "",
+          from: contractValueText(t, change.field ?? "group", change.before),
+          to: contractValueText(t, change.field ?? "group", change.after),
+        },
+      );
+    case "reviewStatusChanged":
+      return t("workflow.history.reviewStatus", {
+        status: t(`workflow.review.status.${change.value ?? "open"}`),
+      });
   }
 }
 
@@ -100,7 +116,20 @@ export function HistorySection({
               >
                 {formatDateTime(change.at)}
               </time>
-              <span className="min-w-0">{changeText(t, change)}</span>
+              <span className="min-w-0">
+                {changeText(t, change)}
+                {change.editor && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {change.editor}
+                  </span>
+                )}
+                {change.reason && (
+                  <span className="block text-muted-foreground">
+                    {change.reason}
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ol>

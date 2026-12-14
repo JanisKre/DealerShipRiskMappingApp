@@ -1,8 +1,11 @@
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
+import { siteRiskParameters } from "@shared/risk-math";
 import { isUserWebsiteSource, normalizeWebsiteUrl } from "@shared/website";
 import { type AppState, type StoreSet } from "./types";
 import { removedIds } from "./runtime";
-import { withoutKey, withChange } from "./helpers";
+import { withoutKey, withChange, withChanges } from "./helpers";
+import { editHistory } from "@shared/renewal";
+import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
 
 /** Single locations: metadata, notes, website, vehicle counts, removal. */
@@ -13,7 +16,9 @@ export function dealershipActions(
   AppState,
   | "upsertDealership"
   | "updateDealershipMeta"
+  | "updateDealershipValues"
   | "updateDealershipNotes"
+  | "setReviewDecision"
   | "setBoundaryPeriods"
   | "setSiteAnswer"
   | "recordSiteAnswers"
@@ -43,7 +48,8 @@ export function dealershipActions(
       set((s) => {
         const copy = s.dealerships.map((d) => {
           if (d.id !== id) return d;
-          const next = { ...d, ...patch };
+          // Limit, deductible, group, … go into the history old → new.
+          const next = withChanges({ ...d, ...patch }, editHistory(d, patch));
           return patch.insured !== undefined &&
             Boolean(patch.insured) !== Boolean(d.insured)
             ? withChange(next, {
@@ -54,6 +60,70 @@ export function dealershipActions(
         });
         return { dealerships: copy };
       }),
+
+    updateDealershipValues: async (id, patch) => {
+      const current = get().dealerships.find((d) => d.id === id);
+      if (!current) return;
+      const next = { ...current, ...patch };
+      // Exposure (declared value or count × vehicle value) and the severity
+      // cap depend on both values: an analysed location is rescored.
+      let risk = current.risk;
+      if (risk) {
+        try {
+          risk = await window.api.scoreRisk(
+            next.lat,
+            next.lon,
+            next.assetValue,
+            next.detection,
+            next.boundary,
+            siteRiskParameters(next, get().parameters),
+            next.natCat,
+            next.hailZone,
+          );
+        } catch (err) {
+          console.error(`Rescoring after a value change failed (${id}):`, err);
+        }
+      }
+      set((s) => ({
+        dealerships: s.dealerships.map((d) =>
+          d.id === id
+            ? withChanges({ ...d, ...patch, risk }, editHistory(d, patch))
+            : d,
+        ),
+      }));
+      await get().saveSession();
+    },
+
+    setReviewDecision: async (ids, status, reason) => {
+      const idSet = new Set(ids);
+      const text = reason?.trim() ? reason.trim() : undefined;
+      const at = new Date().toISOString();
+      const editor = currentEditor();
+      set((s) => ({
+        dealerships: s.dealerships.map((d) => {
+          if (!idSet.has(d.id)) return d;
+          if (d.review?.status === status && d.review.reason === text) return d;
+          return withChange(
+            {
+              ...d,
+              review: {
+                status,
+                ...(text ? { reason: text } : {}),
+                ...(editor ? { editor } : {}),
+                at,
+              },
+            },
+            {
+              kind: "reviewStatusChanged",
+              value: status,
+              ...(text ? { reason: text } : {}),
+            },
+            at,
+          );
+        }),
+      }));
+      await get().saveSession();
+    },
 
     setSiteAnswer: async (id, question, value, source) => {
       const current = get().dealerships.find((d) => d.id === id);
@@ -182,7 +252,7 @@ export function dealershipActions(
         current.assetValue,
         detection,
         current.boundary,
-        get().parameters,
+        siteRiskParameters(current, get().parameters),
         current.natCat,
         current.hailZone,
       );
@@ -220,7 +290,7 @@ export function dealershipActions(
         current.assetValue,
         detection,
         current.boundary,
-        get().parameters,
+        siteRiskParameters(current, get().parameters),
         current.natCat,
         current.hailZone,
       );
@@ -261,7 +331,7 @@ export function dealershipActions(
           latest.assetValue,
           detection,
           latest.boundary,
-          get().parameters,
+          siteRiskParameters(latest, get().parameters),
           latest.natCat,
           latest.hailZone,
         );

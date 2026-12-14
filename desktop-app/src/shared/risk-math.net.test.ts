@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+import type { AnalyzedDealership, RiskParameters } from "./types";
+import { DEFAULT_RISK_PARAMETERS } from "./parameters";
+import {
+  computeAccumulationClusters,
+  computeHailEal,
+  declaredVsCounted,
+  hailCalibration,
+  netEventLossEur,
+  productLimitBreach,
+  siteNetHail,
+  siteRiskParameters,
+} from "./risk-math";
+
+/**
+ * Deterministic fixtures for the net view, the per-site vehicle value, the
+ * declared-vs-counted comparison and the calibration status
+ * (docs/risk-model.md, "Net view", "Declared value and vehicle value",
+ * "Calibration status").
+ */
+
+/** 100 counted vehicles in a zone with λ = 0.1, default p and S. */
+function site(over: Partial<AnalyzedDealership> = {}): AnalyzedDealership {
+  return {
+    id: "s1",
+    name: "Autohaus",
+    lat: 48.1,
+    lon: 11.5,
+    detection: {
+      vehicleCount: 100,
+      confidence: 0.8,
+      model: "dealer_vehicles",
+      boxes: [],
+    } as unknown as AnalyzedDealership["detection"],
+    risk: {
+      overallScore: 80,
+      perils: [],
+      eal: 20_800,
+      exposureEur: 2_500_000,
+      computedAt: "2026-12-01T00:00:00Z",
+      ealBreakdown: {
+        hail: 20_800,
+        total: 20_800,
+        hailDetail: {
+          vehicles: 100,
+          exposedVehicles: 100,
+          vehicleSource: "detected",
+          zone: 5,
+          zoneSource: "postcode",
+          frequency: 0.1,
+          meanSeverityEur: 2_080,
+        },
+      },
+    },
+    ...over,
+  };
+}
+
+describe("netEventLossEur", () => {
+  it("subtracts the deductible, never below zero, and caps at the limit", () => {
+    const terms = { deductibleEur: 50_000, limitEur: 500_000 };
+    expect(netEventLossEur(80_000, terms)).toBe(30_000);
+    expect(netEventLossEur(40_000, terms)).toBe(0);
+    expect(netEventLossEur(700_000, terms)).toBe(500_000);
+    expect(netEventLossEur(700_000, { deductibleEur: 0, limitEur: null })).toBe(
+      700_000,
+    );
+  });
+});
+
+describe("siteNetHail", () => {
+  it("applies deductible and limit per event and severity class", () => {
+    const net = siteNetHail(
+      site({ deductibleEur: 50_000, productLimitEur: 500_000 }),
+    );
+    // Gross: 0.1 × 100 × (0.6·800 + 0.3·3,000 + 0.1·7,000) = 20,800.
+    expect(net.ealGrossEur).toBeCloseTo(20_800, 6);
+    // Per event: 80,000 / 300,000 / 700,000 gross → 30,000 / 250,000 /
+    // 500,000 net; 0.1 × (0.6·30,000 + 0.3·250,000 + 0.1·500,000).
+    expect(net.ealNetEur).toBeCloseTo(14_300, 6);
+    // Scenario: 2.5 M€ × 15 % = 375,000 gross; − 50,000 = 325,000 net.
+    expect(net.midEventGrossEur).toBe(375_000);
+    expect(net.midEventNetEur).toBe(325_000);
+    expect(net.scenarioDamage).toBe(0.15);
+    expect(net.hasTerms).toBe(true);
+  });
+
+  it("matches the gross EAL of computeHailEal", () => {
+    const gross = computeHailEal({ vehicles: 100, zone: 5, frequency: 0.1 });
+    expect(siteNetHail(site()).ealGrossEur).toBeCloseTo(gross.eal, 6);
+  });
+
+  it("is net = gross without terms", () => {
+    const net = siteNetHail(site());
+    expect(net.hasTerms).toBe(false);
+    expect(net.ealNetEur).toBeCloseTo(net.ealGrossEur ?? -1, 6);
+    expect(net.midEventNetEur).toBe(net.midEventGrossEur);
+  });
+
+  it("has no EAL without counted vehicles", () => {
+    const d = site();
+    d.risk!.ealBreakdown!.hailDetail!.exposedVehicles = 0;
+    const net = siteNetHail(d);
+    expect(net.ealGrossEur).toBeNull();
+    expect(net.ealNetEur).toBeNull();
+  });
+
+  it("is never above gross", () => {
+    for (const deductibleEur of [0, 1_000, 100_000, 1e9])
+      for (const productLimitEur of [undefined, 1, 250_000, 1e9]) {
+        const net = siteNetHail(site({ deductibleEur, productLimitEur }));
+        expect(net.ealNetEur!).toBeLessThanOrEqual(net.ealGrossEur! + 1e-9);
+        expect(net.midEventNetEur).toBeLessThanOrEqual(net.midEventGrossEur);
+      }
+  });
+});
+
+describe("productLimitBreach and clusters, net", () => {
+  it("reports the medium scenario net of the terms", () => {
+    const breach = productLimitBreach(
+      site({ deductibleEur: 50_000, productLimitEur: 300_000 }),
+    );
+    expect(breach.midEventLossEur).toBe(375_000);
+    expect(breach.midEventNetLossEur).toBe(300_000);
+  });
+
+  it("sums each member's net scenario in a cluster", () => {
+    const a = site({ id: "a", deductibleEur: 50_000 });
+    const b = site({ id: "b", lat: 48.11, productLimitEur: 100_000 });
+    const [cluster] = computeAccumulationClusters([a, b], 5);
+    expect(cluster.natCatKpiEur).toBe(750_000);
+    // a: 375,000 − 50,000; b: capped at 100,000.
+    expect(cluster.natCatKpiNetEur).toBe(425_000);
+  });
+});
+
+describe("siteRiskParameters", () => {
+  it("replaces the vehicle value for a site that sets one", () => {
+    const p = siteRiskParameters({ vehicleValueEur: 40_000 });
+    expect(p.vehicleValueCarEur).toBe(40_000);
+    expect(p.vehicleValueDefaultEur).toBe(40_000);
+    expect(p.hailFrequencyZone1).toBe(
+      DEFAULT_RISK_PARAMETERS.hailFrequencyZone1,
+    );
+  });
+
+  it("keeps the portfolio parameters otherwise", () => {
+    expect(siteRiskParameters({})).toBe(DEFAULT_RISK_PARAMETERS);
+    expect(siteRiskParameters({ vehicleValueEur: 0 })).toBe(
+      DEFAULT_RISK_PARAMETERS,
+    );
+    expect(siteRiskParameters(undefined)).toBe(DEFAULT_RISK_PARAMETERS);
+  });
+
+  it("caps S at a low site vehicle value", () => {
+    const net = siteNetHail(site({ vehicleValueEur: 5_000 }));
+    // S_L = 7,000 is capped at 5,000: 0.1 × 100 × (480 + 900 + 500).
+    expect(net.ealGrossEur).toBeCloseTo(18_800, 6);
+  });
+});
+
+describe("declaredVsCounted", () => {
+  it("flags more counted than declared as possible under-insurance", () => {
+    const c = declaredVsCounted(site({ assetValue: 2_000_000 }));
+    expect(c).toMatchObject({
+      countedEur: 2_500_000,
+      declaredEur: 2_000_000,
+      differenceEur: 500_000,
+      indication: "under",
+    });
+    expect(c?.ratio).toBeCloseTo(1.25, 6);
+  });
+
+  it("flags less counted than declared, and a match within 10 %", () => {
+    expect(declaredVsCounted(site({ assetValue: 4_000_000 }))?.indication).toBe(
+      "over",
+    );
+    expect(declaredVsCounted(site({ assetValue: 2_400_000 }))?.indication).toBe(
+      "match",
+    );
+  });
+
+  it("compares nothing without a declared value or without a count", () => {
+    expect(declaredVsCounted(site())).toBeNull();
+    // An area estimate is no count: the declared value is the exposure.
+    const estimated = site({ assetValue: 2_000_000 });
+    estimated.detection = {
+      ...estimated.detection!,
+      model: "stub-area-heuristic",
+    };
+    expect(declaredVsCounted(estimated)).toBeNull();
+  });
+});
+
+describe("hailCalibration", () => {
+  const with_ = (over: Partial<RiskParameters>): RiskParameters => ({
+    ...DEFAULT_RISK_PARAMETERS,
+    ...over,
+  });
+
+  it("is placeholder by default and caps the confidence", () => {
+    expect(hailCalibration()).toMatchObject({
+      status: "placeholder",
+      stored: "placeholder",
+      valuesEdited: false,
+      capsConfidence: true,
+    });
+  });
+
+  it("counts edited λ, p or S as own values", () => {
+    const c = hailCalibration(with_({ hailFrequencyZone3: 0.05 }));
+    expect(c).toMatchObject({
+      status: "own",
+      stored: "placeholder",
+      valuesEdited: true,
+      capsConfidence: true,
+    });
+  });
+
+  it("does not count other parameters as an edit of λ, p or S", () => {
+    expect(hailCalibration(with_({ vehicleValueCarEur: 30_000 })).status).toBe(
+      "placeholder",
+    );
+  });
+
+  it("lifts the cap only for calibrated values, with source and date", () => {
+    const c = hailCalibration(
+      with_({
+        hailCalibrationStatus: "calibrated",
+        hailCalibrationSource: " Loss data 2019–2025 ",
+        hailCalibrationDate: "2026-12-01",
+      }),
+    );
+    expect(c).toMatchObject({
+      status: "calibrated",
+      source: "Loss data 2019–2025",
+      date: "2026-12-01",
+      capsConfidence: false,
+    });
+  });
+});

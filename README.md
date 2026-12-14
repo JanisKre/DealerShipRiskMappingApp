@@ -26,6 +26,17 @@ xattr -cr "/Applications/Dealership Risk Mapping.app"
 On Windows, SmartScreen warns about an unknown publisher. Click "More info",
 then "Run anyway". For Linux, build an AppImage from source with `npm run dist`.
 
+For managed rollouts there are per-machine installers: a Windows MSI
+(`dealership-risk-desktop-win-x64.msi`) and macOS packages
+(`dealership-risk-desktop-mac-arm64.pkg`, `…-mac-x64.pkg`) on the
+[releases page](https://github.com/JanisKre/DealerShipRiskMappingApp/releases),
+from the first release after December 2026. The
+[administrator guide](./docs/admin-guide.md) covers silent installation,
+in-house signing, the machine-wide policy file (AI, update checks,
+geocoders, Open-Meteo), proxies, backup, rollback and data locations; the
+[data protection template](./docs/data-protection.md) helps with the record
+of processing and a DPIA.
+
 ## What it does
 
 You import a list of dealership addresses. The app finds each lot, counts the
@@ -135,6 +146,8 @@ in [PRIVACY.md](./PRIVACY.md).
 ## More documentation
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
+- [Administrator guide](./docs/admin-guide.md)
+- [Data protection template](./docs/data-protection.md)
 - [CONTRIBUTING.md](./CONTRIBUTING.md)
 - [CHANGELOG.md](./CHANGELOG.md)
 - [desktop-app/README.md](./desktop-app/README.md)

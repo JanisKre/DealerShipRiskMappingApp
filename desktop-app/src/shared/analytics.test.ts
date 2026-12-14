@@ -8,6 +8,7 @@ import {
   generateAlerts,
 } from "./analytics";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
+import { MIN_SITES_FOR_EAL_SHARE_RULE } from "./estimates";
 
 /** Builds a minimal analyzed dataset for the tests. */
 function make(
@@ -82,6 +83,9 @@ describe("generateAlerts", () => {
     const ds = [
       make("1", { hailZone: 5, eal: 900 }),
       make("2", { hailZone: 2, eal: 100, lat: 53 }),
+      ...Array.from({ length: 3 }, (_, i) =>
+        make(`x${i}`, { hailZone: 2, eal: 10, lat: 54 + i }),
+      ),
     ];
     const alerts = generateAlerts(ds);
     expect(
@@ -90,9 +94,30 @@ describe("generateAlerts", () => {
     expect(
       alerts.some((a) => a.kind === "high-hail-zone" && a.dealershipId === "2"),
     ).toBe(false);
+    // The concentration hint is a warning, never critical.
     expect(
-      alerts.some((a) => a.kind === "high-eal" && a.dealershipId === "1"),
-    ).toBe(true);
+      alerts.find((a) => a.kind === "high-eal" && a.dealershipId === "1")
+        ?.level,
+    ).toBe("warning");
+  });
+
+  it("stays silent on the EAL share rule below the minimum site count", () => {
+    const ds = [
+      make("1", { hailZone: 2, eal: 900 }),
+      ...Array.from({ length: MIN_SITES_FOR_EAL_SHARE_RULE - 2 }, (_, i) =>
+        make(`s${i}`, { hailZone: 2, eal: 1, lat: 53 + i }),
+      ),
+    ];
+    expect(generateAlerts(ds).some((a) => a.kind === "high-eal")).toBe(false);
+    expect(
+      generateAlerts([make("1", { hailZone: 2, eal: 900 })]).some(
+        (a) => a.kind === "high-eal",
+      ),
+    ).toBe(false);
+    const enough = [...ds, make("extra", { hailZone: 2, eal: 1, lat: 60 })];
+    expect(generateAlerts(enough).some((a) => a.kind === "high-eal")).toBe(
+      true,
+    );
   });
 
   it("uses the configured hail-zone threshold", () => {
@@ -178,8 +203,10 @@ describe("generateAlerts", () => {
     // With enough counted sites the rule fires again.
     const covered = [
       make("1", { hailZone: 2, eal: 9000 }),
-      make("2", { hailZone: 2, eal: 100, lat: 52 }),
-      make("3", { hailZone: 2, score: 10, lat: 53 }),
+      ...Array.from({ length: 5 }, (_, i) =>
+        make(`c${i}`, { hailZone: 2, eal: 100, lat: 52 + i }),
+      ),
+      make("3", { hailZone: 2, score: 10, lat: 59 }),
     ];
     expect(
       generateAlerts(covered).some(

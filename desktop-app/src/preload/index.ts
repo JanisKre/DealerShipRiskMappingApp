@@ -453,12 +453,35 @@ const api = {
     session: IpcRequest["report:export"]["session"],
     format: IpcRequest["report:export"]["format"],
     locale?: IpcRequest["report:export"]["locale"],
+    options?: Pick<
+      IpcRequest["report:export"],
+      "includeNotes" | "portfolioSites"
+    >,
   ): Promise<IpcResponse["report:export"]> =>
     ipcRenderer.invoke(IPC.exportReport, {
       session,
       format,
       locale,
+      ...options,
     } satisfies IpcRequest["report:export"]),
+
+  /** The comparison with a baseline portfolio as an Excel workbook. */
+  exportComparison: (
+    request: IpcRequest["report:comparison"],
+  ): Promise<IpcResponse["report:comparison"]> =>
+    ipcRenderer.invoke(
+      IPC.exportComparison,
+      request satisfies IpcRequest["report:comparison"],
+    ),
+
+  /** One site report per selected site, into a folder the user picks. */
+  exportLocationReports: (
+    request: IpcRequest["report:locations"],
+  ): Promise<IpcResponse["report:locations"]> =>
+    ipcRenderer.invoke(
+      IPC.exportLocationReports,
+      request satisfies IpcRequest["report:locations"],
+    ),
 
   exportLocationReport: (
     request: IpcRequest["report:location"],
@@ -771,6 +794,32 @@ const api = {
     ipcRenderer.invoke(IPC.dataResetAll, {
       confirm: "delete-all-data",
     } satisfies IpcRequest["data:resetAll"]),
+
+  /** The machine-wide policy set by IT (read-only). */
+  getPolicy: (): Promise<IpcResponse["policy:get"]> =>
+    ipcRenderer.invoke(IPC.policyGet),
+
+  /** Writes a database backup where the user picks; null path if cancelled. */
+  createBackup: (): Promise<IpcResponse["backup:create"]> =>
+    ipcRenderer.invoke(IPC.backupCreate),
+
+  /** Picks, checks and (after a native confirmation) restores a backup. */
+  restoreBackup: (): Promise<IpcResponse["backup:restore"]> =>
+    ipcRenderer.invoke(IPC.backupRestore, {
+      confirm: "restore-backup",
+    } satisfies IpcRequest["backup:restore"]),
+
+  /** Removes cached geocoding answers. */
+  clearGeocodingCache: (): Promise<IpcResponse["geocoding:clearCache"]> =>
+    ipcRenderer.invoke(IPC.geocodingCacheClear),
+
+  /** Stores the Open-Meteo customer API key; empty removes it. */
+  setWeatherApiKey: (
+    apiKey: string,
+  ): Promise<IpcResponse["weather:setApiKey"]> =>
+    ipcRenderer.invoke(IPC.weatherSetApiKey, {
+      apiKey,
+    } satisfies IpcRequest["weather:setApiKey"]),
 
   // --- AI record book ------------------------------------------------------
   listAiLog: (offset = 0): Promise<IpcResponse["aiLog:list"]> =>

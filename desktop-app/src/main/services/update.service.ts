@@ -2,6 +2,7 @@ import { app } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/ipc-schema";
 import { fetchWithResilience } from "./http.service";
+import { updateChecksPolicy } from "./policy.service";
 import { getSettings } from "./settings.service";
 import { evaluateLatestRelease, LATEST_RELEASE_API } from "./update-release";
 
@@ -16,7 +17,10 @@ import { evaluateLatestRelease, LATEST_RELEASE_API } from "./update-release";
  * Linux) the update is offered as a link to the release page.
  *
  * Development builds never check. The check can be switched off in the
- * settings (`autoUpdateCheck: false`); a manual check stays possible.
+ * settings (`autoUpdateCheck: false`); a manual check stays possible. A
+ * machine-wide policy (`updateChecks`, policy.service.ts) beats the setting:
+ * false stops every check, manual ones included, true keeps the automatic
+ * check on.
  */
 
 const FIRST_CHECK_DELAY_MS = 30_000;
@@ -70,6 +74,8 @@ function configureUpdater(): void {
 export async function checkForUpdates(): Promise<UpdateStatus> {
   const current = getUpdateStatus();
   if (!app.isPackaged) return current;
+  // IT rolls out versions: GitHub is not asked at all.
+  if (updateChecksPolicy() === false) return current;
   if (current.state === "checking" || current.state === "downloading")
     return current;
   if (current.state === "ready") return current;
@@ -153,7 +159,10 @@ export function installUpdate(): boolean {
   return true;
 }
 
-function autoCheckEnabled(): boolean {
+/** The policy first, then the user's setting. Exported for the tests. */
+export function autoCheckEnabled(): boolean {
+  const managed = updateChecksPolicy();
+  if (managed !== undefined) return managed;
   try {
     return getSettings().autoUpdateCheck !== false;
   } catch {

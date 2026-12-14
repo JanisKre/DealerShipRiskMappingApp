@@ -37,7 +37,8 @@
     "notices": "node scripts/generate-third-party-notices.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",
     "icons": "node scripts/build-icons.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "eval:ai": "node scripts/eval-ai.mjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "3.0.2",

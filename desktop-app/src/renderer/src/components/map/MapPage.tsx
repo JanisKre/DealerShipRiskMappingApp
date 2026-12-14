@@ -10,10 +10,11 @@ import {
 } from "react";
 import { MapContainer, TileLayer } from "./leaflet-react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { notify } from "@renderer/lib/notify";
 import L from "leaflet";
 import "@geoman-io/leaflet-geoman-free";
-import { ArrowRight, MapPinned } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { computeAccumulationClusters } from "@shared/risk-math";
 import {
@@ -24,6 +25,11 @@ import {
 import { Button } from "@renderer/components/ui/button";
 import { useModelAvailable } from "@renderer/lib/useModelAvailable";
 import { useAppStore } from "@renderer/store/appStore";
+import {
+  buildReviewQueue,
+  reviewReasons,
+} from "@renderer/components/dashboard/reviewQueue";
+import { usePausedReview } from "@renderer/components/dashboard/reviewRunStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import type { MapViewPoint } from "@renderer/lib/useImagerySelection";
 import { useMapStore } from "@renderer/store/mapStore";
@@ -105,6 +111,7 @@ const CARDS_MIN_TOP_PX = 88;
 
 export function MapPage(): React.JSX.Element {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   // Portfolio state
   const dealerships = useAppStore((s) => s.dealerships);
   const parameters = useAppStore((s) => s.parameters);
@@ -128,6 +135,7 @@ export function MapPage(): React.JSX.Element {
     return () => observer.disconnect();
   }, [mapArea]);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   // Where the card bar may start (below the notices) and end (above the
   // map's attribution, which is a licence condition and must stay legible).
   const [cardsTop, setCardsTop] = useState(CARDS_MIN_TOP_PX);
@@ -259,6 +267,20 @@ export function MapPage(): React.JSX.Element {
     [portfolioFiltered],
   );
   const boundaryReviewCount = boundaryReviewIds.length;
+  // The Dashboard's review queue: the one number both pages show.
+  const reviewQueue = useMemo(
+    () => buildReviewQueue(t, dealerships, parameters),
+    [t, dealerships, parameters],
+  );
+  const reviewQueueBoundaries = useMemo(() => {
+    const byId = new Map(dealerships.map((d) => [d.id, d]));
+    return reviewQueue.filter((id) => {
+      const d = byId.get(id);
+      return d
+        ? reviewReasons(t, d, dealerships, parameters).includes("boundary")
+        : false;
+    }).length;
+  }, [t, reviewQueue, dealerships, parameters]);
   // Fallback circles among them: the least reliable kind, named on their own.
   const fallbackReviewCount = useMemo(
     () =>
@@ -520,6 +542,13 @@ export function MapPage(): React.JSX.Element {
     else notify.success(t("map.page.reanalyzed", { name }), { id: toastId });
   }
 
+  /** Starts the Dashboard's review run, the same one its "Review" button opens. */
+  function startReviewRun(): void {
+    if (reviewQueue.length === 0) return;
+    usePausedReview.getState().pause(reviewQueue, reviewQueue[0]);
+    navigate("/dashboard");
+  }
+
   /** Selects (and flies to) the next location whose boundary needs a check. */
   function reviewNextBoundary(): void {
     if (boundaryReviewIds.length === 0) return;
@@ -556,6 +585,8 @@ export function MapPage(): React.JSX.Element {
       boundaryReviewCount > 0 && (
         <BoundaryReviewHint
           count={boundaryReviewCount}
+          openCount={reviewQueue.length}
+          openBoundaryCount={reviewQueueBoundaries}
           fallbackCount={fallbackReviewCount}
           target={reviewTarget}
           position={
@@ -565,6 +596,7 @@ export function MapPage(): React.JSX.Element {
           onConfirm={(id) => void confirmAndContinue(id)}
           onCorrect={startBoundaryEditing}
           onNext={reviewNextBoundary}
+          onStartReview={startReviewRun}
           onShowFallback={() => setFilters({ boundarySource: "fallback" })}
           onDismiss={() => setBoundaryWarningDismissed(true)}
         />
@@ -597,30 +629,20 @@ export function MapPage(): React.JSX.Element {
     />
   );
 
-  // No location on the map yet: the map stays (on Germany) with one small
-  // hint; the Locations panel holds the real empty state and its actions.
-  // Imported rows still being located are no "empty" portfolio. Only while
-  // the batch runs; a stopped one has the resume notice.
+  // No location on the map yet: the map stays (on Germany) and the Locations
+  // panel holds the one empty state with its actions. Only while imported
+  // rows are still being located does the map say so. Only while the batch
+  // runs; a stopped one has the resume notice.
   const pendingCount = analyzing ? pendingAnalysis.length : 0;
   const emptyHint =
-    withCoords.length > 0 ? null : pendingCount > 0 ? (
+    withCoords.length === 0 && pendingCount > 0 ? (
       <Alert floating variant="info" busy className="max-w-[28rem]">
         <AlertTitle>
           {t("map.page.locatingTitle", { count: pendingCount })}
         </AlertTitle>
         <AlertDescription>{t("map.page.locatingDescription")}</AlertDescription>
       </Alert>
-    ) : (
-      <Alert
-        floating
-        variant="neutral"
-        icon={MapPinned}
-        className="max-w-[28rem]"
-      >
-        <AlertTitle>{t("map.page.emptyTitle")}</AlertTitle>
-        <AlertDescription>{t("map.page.emptyDescription")}</AlertDescription>
-      </Alert>
-    );
+    ) : null;
 
   return (
     <div ref={setMapArea} className="relative h-full w-full">
@@ -847,6 +869,8 @@ export function MapPage(): React.JSX.Element {
               imagery={imagery.shownImagery}
               showImagery={basemap === "satellite"}
               narrow={narrowMap}
+              foldWhen={layersOpen}
+              onOpenChange={setLegendOpen}
             />
           </div>
           <div
@@ -881,6 +905,7 @@ export function MapPage(): React.JSX.Element {
                 layers.usedArea ? (usedArea.status ?? undefined) : undefined
               }
               onOpenChange={setLayersOpen}
+              foldWhen={legendOpen}
               narrow={narrowMap}
             />
           </div>

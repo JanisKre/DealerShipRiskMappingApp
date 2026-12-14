@@ -450,7 +450,8 @@ export function AsIfHistoryPanel({
                                   {i > 0 && ", "}
                                   <Button
                                     variant="link"
-                                    className="h-auto p-0 text-xs font-normal whitespace-normal text-muted-foreground"
+                                    size="inline"
+                                    className="font-normal whitespace-normal text-muted-foreground"
                                     onClick={() => onSelect(d)}
                                   >
                                     {d.name}

@@ -5,6 +5,7 @@ import {
   buildSessionContext,
   fitContext,
 } from "./sessionContext";
+import { contextBudgetFor } from "@shared/llm-capabilities";
 
 function site(
   id: string,
@@ -68,6 +69,19 @@ describe("buildSessionContext", () => {
     expect(text).toContain(`(top ${CONTEXT_MAX_LOCATIONS} of ${many.length})`);
     expect(text).toContain(`- ${last.name} |`);
     expect(text).toMatch(/… 4 more locations/);
+  });
+
+  it("lists fewer locations for a model with a small context", () => {
+    const many = Array.from({ length: 40 }, (_, i) => site(`s${i}`, 1000 - i));
+    const budget = contextBudgetFor(4096);
+    const text = buildSessionContext(many, {
+      maxLocations: budget.maxLocations,
+      maxChars: budget.maxChars,
+    });
+    expect(text.length).toBeLessThanOrEqual(budget.maxChars);
+    expect(text).toContain(`(top ${budget.maxLocations} of 40)`);
+    // The totals stay; only the list is shorter.
+    expect(text).toMatch(/^Portfolio: 40 locations/);
   });
 
   it("says so when the portfolio is empty", () => {

@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Loader2, Save } from "lucide-react";
+import { FileSpreadsheet, Loader2, Save } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
 import type { AnalyzedDealership, Session } from "@shared/types";
-import { diffPortfolios, portfolioDiffFacts } from "@shared/portfolio-diff";
+import {
+  diffPortfolios,
+  portfolioDiffFacts,
+  type DiffSideTotals,
+  type NumberDiff,
+} from "@shared/portfolio-diff";
+import { sessionParameters } from "@shared/parameters";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
@@ -31,7 +37,13 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import { eur, formatDateTime, isoDate, num } from "@renderer/lib/format";
+import {
+  eur,
+  exportLocale,
+  formatDateTime,
+  isoDate,
+  num,
+} from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 import { portfolioName } from "@renderer/lib/portfolioName";
 
@@ -87,8 +99,11 @@ export function useSaveSnapshot(onSaved?: () => void): {
 }
 
 /**
- * Compares the active portfolio against a saved snapshot or portfolio: delta
- * in vehicles and EAL per location (matched by id, otherwise by name).
+ * Compares the active portfolio against a saved snapshot or portfolio (last
+ * year's state, for a renewal): per location the change in vehicles,
+ * exposure, EAL, zone, declared value, limit, deductible and accumulation
+ * (matched by id, otherwise by name), the portfolio totals before and
+ * after, and an Excel export of the whole comparison.
  */
 export function ComparisonView({
   open,
@@ -175,7 +190,7 @@ export function ComparisonView({
         {baseline && (
           <DiffResult
             current={dealerships}
-            baseline={baseline.dealerships}
+            baseline={baseline}
             baselineName={portfolioName(baseline.name, t)}
           />
         )}
@@ -190,14 +205,35 @@ function DiffResult({
   baselineName,
 }: {
   current: AnalyzedDealership[];
-  baseline: AnalyzedDealership[];
+  baseline: Session;
   baselineName: string;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const parameters = useAppStore((s) => s.parameters);
   const diff = useMemo(
-    () => diffPortfolios(current, baseline),
-    [current, baseline],
+    () =>
+      diffPortfolios(current, baseline.dealerships, {
+        currentParameters: parameters,
+        baselineParameters: sessionParameters(baseline),
+      }),
+    [current, baseline, parameters],
   );
+  const [exporting, setExporting] = useState(false);
+  async function exportExcel(): Promise<void> {
+    setExporting(true);
+    try {
+      const { path } = await window.api.exportComparison({
+        current: useAppStore.getState().currentSession(),
+        baseline,
+        locale: exportLocale(),
+      });
+      if (path) notify.exported("workflow.comparison.exported", path);
+    } catch (err) {
+      notify.error(t("ui.exportFailed"), { cause: err });
+    } finally {
+      setExporting(false);
+    }
+  }
   const facts = useMemo(
     () => portfolioDiffFacts(diff, baselineName),
     [diff, baselineName],
@@ -206,14 +242,30 @@ function DiffResult({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        {t("ui.compareTotals", {
-          added: totals.added,
-          removed: totals.removed,
-          changed: totals.changed,
-          unchanged: totals.unchanged,
-        })}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {t("ui.compareTotals", {
+            added: totals.added,
+            removed: totals.removed,
+            changed: totals.changed,
+            unchanged: totals.unchanged,
+          })}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exporting}
+          onClick={() => void exportExcel()}
+        >
+          {exporting ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <FileSpreadsheet />
+          )}
+          {t("workflow.comparison.export")}
+        </Button>
+      </div>
+      <TotalsTable before={diff.before} after={diff.after} />
       <AiExplanation
         topic="comparison"
         facts={
@@ -225,8 +277,11 @@ function DiffResult({
         <TableHeader>
           <TableRow>
             <TableHead>{t("dashboard.locations")}</TableHead>
-            <TableHead>Δ {t("common.vehicles")}</TableHead>
-            <TableHead>Δ EAL</TableHead>
+            <TableHead className="text-right">
+              Δ {t("common.vehicles")}
+            </TableHead>
+            <TableHead className="text-right">Δ Exposure</TableHead>
+            <TableHead className="text-right">Δ EAL</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -251,11 +306,38 @@ function DiffResult({
                       })}
                     </Badge>
                   )}
+                {row.status === "changed" && (
+                  <ContractBadges
+                    figures={[
+                      ["assetValue", row.assetValue],
+                      ["limit", row.limit],
+                      ["deductible", row.deductible],
+                    ]}
+                  />
+                )}
+                {row.status === "changed" &&
+                  row.accumulation.from !== row.accumulation.to && (
+                    <Badge variant="outline" className="ml-2">
+                      {t("workflow.comparison.accumulationChange", {
+                        from:
+                          row.accumulation.from == null
+                            ? "–"
+                            : eur(row.accumulation.from),
+                        to:
+                          row.accumulation.to == null
+                            ? "–"
+                            : eur(row.accumulation.to),
+                      })}
+                    </Badge>
+                  )}
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right tabular-nums">
                 <Delta value={row.vehicles.delta} fmt={(n) => num(n)} />
               </TableCell>
-              <TableCell>
+              <TableCell className="text-right tabular-nums">
+                <Delta value={row.exposure.delta} fmt={(n) => eur(n)} />
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
                 <Delta value={row.eal.delta} fmt={(n) => eur(n)} />
               </TableCell>
             </TableRow>
@@ -263,6 +345,90 @@ function DiffResult({
         </TableBody>
       </Table>
     </div>
+  );
+}
+
+/** Changed contract terms of a row, "Limit 1,0 Mio. € → 1,2 Mio. €". */
+function ContractBadges({
+  figures,
+}: Readonly<{
+  figures: Array<["assetValue" | "limit" | "deductible", NumberDiff]>;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  return (
+    <>
+      {figures
+        .filter(([, value]) => value.from !== value.to)
+        .map(([key, value]) => (
+          <Badge key={key} variant="outline" className="ml-2">
+            {t("workflow.comparison.termChange", {
+              term: t(`workflow.comparison.terms.${key}`),
+              from: value.from == null ? "–" : eur(value.from),
+              to: value.to == null ? "–" : eur(value.to),
+            })}
+          </Badge>
+        ))}
+    </>
+  );
+}
+
+/** Portfolio totals before and after, with the change. */
+function TotalsTable({
+  before,
+  after,
+}: Readonly<{
+  before: DiffSideTotals;
+  after: DiffSideTotals;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const rows: Array<[keyof DiffSideTotals, (n: number) => string]> = [
+    ["sites", (n) => num(n)],
+    ["exposure", (n) => eur(n)],
+    ["eal", (n) => eur(n)],
+    ["assetValue", (n) => eur(n)],
+    ["limit", (n) => eur(n)],
+    ["accumulations", (n) => num(n)],
+    ["largestAccumulation", (n) => eur(n)],
+  ];
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("workflow.comparison.totals")}</TableHead>
+          <TableHead className="text-right">
+            {t("workflow.comparison.before")}
+          </TableHead>
+          <TableHead className="text-right">
+            {t("workflow.comparison.after")}
+          </TableHead>
+          <TableHead className="text-right">Δ</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(([key, fmt]) => {
+          const from = before[key];
+          const to = after[key];
+          return (
+            <TableRow key={key}>
+              <TableCell>{t(`workflow.comparison.figures.${key}`)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {from == null ? "–" : fmt(from)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {to == null ? "–" : fmt(to)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {from == null || to == null ? (
+                  "–"
+                ) : (
+                  <Delta value={to - from} fmt={fmt} />
+                )}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
 

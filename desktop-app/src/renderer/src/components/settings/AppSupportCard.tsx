@@ -28,6 +28,7 @@ import {
 import { Progress } from "@renderer/components/ui/progress";
 import { Switch } from "@renderer/components/ui/switch";
 import { SettingRow } from "./SettingRow";
+import { ManagedLock, useManagedPolicy } from "./ManagedPolicy";
 
 /** Live update status: initial value from main, then pushed changes. */
 export function useUpdateStatus(): UpdateStatus | null {
@@ -62,6 +63,8 @@ export function AppSupportCard({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const status = useUpdateStatus();
+  // IT may fix the update check machine-wide (policy `updateChecks`).
+  const managedUpdates = useManagedPolicy().updateChecks;
   const [exporting, setExporting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -157,14 +160,16 @@ export function AppSupportCard({
           hint={t("settings.support.update.autoCheckHint")}
           labelId="auto-update-label"
         >
-          <Switch
-            aria-labelledby="auto-update-label"
-            checked={settings.autoUpdateCheck !== false}
-            disabled={!supported}
-            onCheckedChange={(checked) =>
-              void onUpdateSettings({ autoUpdateCheck: checked })
-            }
-          />
+          <ManagedLock locked={managedUpdates !== undefined}>
+            <Switch
+              aria-labelledby="auto-update-label"
+              checked={managedUpdates ?? settings.autoUpdateCheck !== false}
+              disabled={!supported || managedUpdates !== undefined}
+              onCheckedChange={(checked) =>
+                void onUpdateSettings({ autoUpdateCheck: checked })
+              }
+            />
+          </ManagedLock>
         </SettingRow>
 
         <p
@@ -187,19 +192,26 @@ export function AppSupportCard({
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!supported || busy || status?.state === "ready"}
-            onClick={() => void run(() => window.api.checkForUpdates())}
-          >
-            {status?.state === "checking" ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <RefreshCw />
-            )}
-            {t("settings.support.update.checkNow")}
-          </Button>
+          <ManagedLock locked={managedUpdates === false}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                !supported ||
+                busy ||
+                status?.state === "ready" ||
+                managedUpdates === false
+              }
+              onClick={() => void run(() => window.api.checkForUpdates())}
+            >
+              {status?.state === "checking" ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <RefreshCw />
+              )}
+              {t("settings.support.update.checkNow")}
+            </Button>
+          </ManagedLock>
           {status?.state === "available" && status.canAutoInstall && (
             <Button
               size="sm"

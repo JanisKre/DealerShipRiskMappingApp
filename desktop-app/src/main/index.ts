@@ -33,6 +33,7 @@ import { closeCacheDb } from "./db/cache-database";
 import { restrictDataFiles } from "./db/file-mode";
 import { insertAiLogEntry } from "./db/ai-log.repo";
 import { configureAiLog } from "./services/ai-log.service";
+import { effectiveAiLogRetention } from "@shared/ai-log";
 import {
   setAgentControlWindow,
   stopAgentGateway,
@@ -47,6 +48,13 @@ import {
 } from "./services/http.service";
 import { installFileLogging, logToFile } from "./services/log.service";
 import { startUpdateChecks } from "./services/update.service";
+import {
+  applyProxyPolicy,
+  loadPolicy,
+  policyWindowHosts,
+} from "./services/policy.service";
+import { applyPendingRestore } from "./services/backup.service";
+import { pruneGeocodingCache } from "./services/geocoding.service";
 
 // Unpackaged dev runs are an unsigned generic "Electron", so macOS re-asks for
 // the Keychain password on every start. A mock keychain avoids that; it is
@@ -90,6 +98,21 @@ if (dataReset.applied) console.info("Local data deleted as requested.");
 if (dataReset.failed.length > 0) {
   console.error("Deleting local data failed for:", dataReset.failed);
 }
+// A backup restore confirmed in the previous session, before the database
+// is opened (backup.service.ts).
+const restore = applyPendingRestore(userDataDir);
+if (restore.applied) {
+  console.info(
+    `Database backup restored; previous database kept as ${restore.keptAs}`,
+  );
+} else if (restore.problem) {
+  console.error(`Database backup not restored (${restore.problem}).`);
+}
+
+// Machine-wide policy (docs/admin-guide.md), read once before the network
+// stack starts: integrated-auth switches must be on the command line.
+loadPolicy();
+applyProxyPolicy((name, value) => app.commandLine.appendSwitch(name, value));
 process.on("unhandledRejection", (reason) => {
   console.error("Unhandled promise rejection:", reason);
 });
@@ -288,12 +311,13 @@ function releaseMenu(): Menu {
 const blockedHosts = new Set<string>();
 let extraHostsCache: { at: number; hosts: string[] } | null = null;
 
-/** The custom tile server and, in dev runs, the dev server. */
+/** The custom tile server, policy hosts and, in dev runs, the dev server. */
 function extraWindowHosts(): string[] {
   const now = Date.now();
   if (extraHostsCache && now - extraHostsCache.at < 2_000)
     return extraHostsCache.hosts;
-  const hosts: string[] = [];
+  // Hosts the administrator allowed in the machine-wide policy.
+  const hosts: string[] = [...policyWindowHosts()];
   try {
     const custom = customTemplateHost(getSettings().wmsTileUrl);
     if (custom) hosts.push(custom);
@@ -344,6 +368,34 @@ function restrictWindowRequests(): void {
   );
 }
 
+/** Proxy hosts already reported, so a retrying request logs once. */
+const reportedProxyChallenges = new Set<string>();
+
+/**
+ * Authentication challenges. Integrated authentication (NTLM, Kerberos,
+ * Negotiate) is answered by Chromium itself with the signed-in user's
+ * credentials, for proxies and for the servers in the policy's
+ * `proxy.authServerAllowlist`; it never reaches this handler. A proxy that
+ * asks for a user name and password (Basic, Digest) is not supported: the
+ * app has no credential prompt and stores no proxy passwords. The request
+ * is refused and the log says why (docs/admin-guide.md, "Proxy"). Every
+ * other challenge keeps Electron's default (refused).
+ */
+function handleProxyLogins(): void {
+  app.on("login", (event, _webContents, _details, authInfo, callback) => {
+    if (!authInfo.isProxy) return;
+    event.preventDefault();
+    const key = `${authInfo.scheme}:${authInfo.host}:${authInfo.port}`;
+    if (!reportedProxyChallenges.has(key)) {
+      reportedProxyChallenges.add(key);
+      console.warn(
+        `Proxy ${authInfo.host}:${authInfo.port} asked for ${authInfo.scheme} credentials; only integrated authentication (NTLM/Kerberos) is supported. Ask IT for a proxy exception or integrated auth (see the admin guide).`,
+      );
+    }
+    callback();
+  });
+}
+
 let mainWindow: BrowserWindow | null = null;
 const STARTUP_CHECK_DELAY_MS = 15_000;
 /** After the window is up, so loading the model does not slow the first paint. */
@@ -366,6 +418,7 @@ app.whenReady().then(() => {
     },
   );
   restrictWindowRequests();
+  handleProxyLogins();
 
   if (app.isPackaged) Menu.setApplicationMenu(releaseMenu());
 
@@ -409,13 +462,20 @@ app.whenReady().then(() => {
   // Databases, backups and logs: readable by this user only.
   restrictDataFiles(userDataDir);
   // AI record book: every provider request is written to the local database.
-  configureAiLog(insertAiLogEntry, () => {
-    try {
-      return getSettings().aiLogEnabled !== false;
-    } catch {
-      return false;
-    }
-  });
+  configureAiLog(
+    (entry) =>
+      insertAiLogEntry(
+        entry,
+        effectiveAiLogRetention(getSettings().aiLogRetention),
+      ),
+    () => {
+      try {
+        return getSettings().aiLogEnabled !== false;
+      } catch {
+        return false;
+      }
+    },
+  );
   try {
     configureCustomOverpass(getSettings().overpassUrl);
   } catch (error) {
@@ -449,6 +509,16 @@ app.whenReady().then(() => {
     pruneExpiredTiles();
     reclaimDatabaseSpace();
   }, STARTUP_CHECK_DELAY_MS * 2);
+  // Geocoding answers hold addresses: kept no longer than the retention.
+  setTimeout(() => {
+    try {
+      const removed = pruneGeocodingCache();
+      if (removed > 0)
+        console.info(`Geocoding cache: ${removed} old answers removed.`);
+    } catch (error) {
+      console.warn("Pruning the geocoding cache failed:", error);
+    }
+  }, STARTUP_CHECK_DELAY_MS);
   // Load the vehicle model while the user is still looking at the map, so
   // the first analysis does not wait for the inference processes to start.
   setTimeout(() => warmUpDetector(), DETECTOR_WARM_UP_DELAY_MS);

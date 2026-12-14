@@ -251,6 +251,8 @@ export interface LayerPanelProps {
   usedAreaStatus?: UsedAreaStatus;
   /** Reports whether the panel is open (map fits keep clear of it). */
   onOpenChange?: (open: boolean) => void;
+  /** The legend is open: the panel folds, so both never cover the map. */
+  foldWhen?: boolean;
   /**
    * The map is narrow (assistant open): the panel folds when the map gets
    * narrow and spans the column, like the legend.
@@ -809,6 +811,7 @@ export function LayerPanel({
   parcelsStatus,
   usedAreaStatus,
   onOpenChange,
+  foldWhen = false,
   narrow = false,
 }: LayerPanelProps): React.JSX.Element {
   const { t } = useTranslation();
@@ -838,6 +841,9 @@ export function LayerPanel({
   useEffect(() => {
     if (narrow) setOpen(false);
   }, [narrow]);
+  useEffect(() => {
+    if (foldWhen) setOpen(false);
+  }, [foldWhen]);
   useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
   const bmLabels = basemapLabels(t);
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
@@ -1114,7 +1120,7 @@ export function LayerPanel({
             aria-label={t("map.layerPanel.saveMapTitle")}
           >
             {capturing ? <Loader2 className="animate-spin" /> : <Camera />}
-            {t("common.save")}
+            {t("map.layerPanel.saveImageButton")}
           </Button>
           <Button
             variant="ghost"
