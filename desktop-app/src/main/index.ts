@@ -476,7 +476,8 @@ function signInForWindowImages(window: BrowserWindow): void {
       const response = await fetchWithResilience(url, {}, { retries: 0 });
       await response.body?.cancel().catch(() => undefined);
     },
-    log: (message) => console.info(message),
+    // Only failures are logged: the map stays grey until the next sign-in.
+    log: (message) => console.warn(message),
   });
   session.defaultSession.webRequest.onErrorOccurred(
     { urls: ["https://*/*"] },

@@ -66,6 +66,7 @@ export function AddLocationField({
   const [error, setError] = useState(false);
   /** Photon unreachable for the current answer: local suggestions only. */
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
+  const [proxySignInMissing, setProxySignInMissing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const directoryStatus = useDealerDirectoryStore((s) => s.status);
   const directoryUpdate = useDealerDirectoryStore((s) => s.update);
@@ -113,6 +114,7 @@ export function AddLocationField({
         if (!cancelled) {
           setSuggestions(result.suggestions);
           setOnlineUnavailable(result.onlineUnavailable);
+          setProxySignInMissing(result.proxySignInMissing);
           setCursor(INITIAL_CURSOR);
           setAnsweredFor(trimmed);
         }
@@ -266,9 +268,11 @@ export function AddLocationField({
       {onlineUnavailable && answeredFor === trimmed && (
         <p role="status" className="mt-1 text-xs text-muted-foreground">
           {t(
-            suggestions.length > 0
-              ? "places.onlineUnavailable"
-              : "places.onlineUnavailableNoLocal",
+            proxySignInMissing
+              ? "common.proxyAuthMissing"
+              : suggestions.length > 0
+                ? "places.onlineUnavailable"
+                : "places.onlineUnavailableNoLocal",
           )}
         </p>
       )}

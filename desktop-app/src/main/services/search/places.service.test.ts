@@ -22,6 +22,7 @@ vi.mock("./portfolio-index.service", async (importOriginal) => ({
   portfolioEntries: directory.portfolio,
 }));
 
+import { ProxyAuthError } from "../core/http.service";
 import {
   normalisePlaceQuery,
   placesAutocomplete,
@@ -388,6 +389,24 @@ describe("Photon unavailable", () => {
     ]);
     // Type-ahead does not retry: one attempt per query, two queries.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.proxySignInMissing).toBe(false);
+  });
+
+  it("says the proxy sign-in is missing instead of Photon being down", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new ProxyAuthError("photon.komoot.io", "the user cancelled"),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await placesAutocomplete("Autohaus Lokal");
+
+    expect(result.onlineUnavailable).toBe(true);
+    expect(result.proxySignInMissing).toBe(true);
+    // A cancelled sign-in is the user's choice, not a fault to log.
+    expect(warn).not.toHaveBeenCalledWith(
+      "Photon search failed:",
+      expect.anything(),
+    );
   });
 
   it("leaves Photon alone during the cooldown and asks again afterwards", async () => {

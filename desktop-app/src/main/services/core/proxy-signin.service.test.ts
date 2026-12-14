@@ -14,6 +14,7 @@ import {
   type ProxyAuthCallback,
 } from "./proxy-auth.service";
 import {
+  electronSignInRequest,
   isProxyChallenge,
   ProxySignInScheduler,
   signInToProxy,
@@ -96,6 +97,30 @@ function prompterWithWindow(): {
     },
   };
 }
+
+describe("electronSignInRequest", () => {
+  it("asks the network, not the HTTP cache, with a HEAD and no redirects", () => {
+    const options: unknown[] = [];
+    const fake = { on: vi.fn(), end: vi.fn(), abort: vi.fn() };
+    const open = electronSignInRequest((o) => {
+      options.push(o);
+      return fake as never;
+    });
+    open("https://tiles.example/", {
+      login: () => undefined,
+      response: () => undefined,
+      redirect: () => undefined,
+      error: () => undefined,
+    });
+    // A cached 301 from the origin once passed for a sign-in.
+    expect(options[0]).toMatchObject({
+      method: "HEAD",
+      redirect: "manual",
+      cache: "no-store",
+    });
+    expect(fake.end).toHaveBeenCalledOnce();
+  });
+});
 
 describe("isProxyChallenge", () => {
   it("is a 407 with Proxy-Authenticate only", () => {

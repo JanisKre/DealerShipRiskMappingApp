@@ -148,6 +148,7 @@ export function Omnibox({
   const [error, setError] = useState<string | null>(null);
   /** Photon unreachable for the current answer: local suggestions only. */
   const [onlineUnavailable, setOnlineUnavailable] = useState(false);
+  const [proxySignInMissing, setProxySignInMissing] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -201,6 +202,7 @@ export function Omnibox({
           setCursor(INITIAL_CURSOR);
           setHighlighted("0");
           setOnlineUnavailable(result.onlineUnavailable);
+          setProxySignInMissing(result.proxySignInMissing);
           setOpen(true);
         }
       } catch (e) {
@@ -305,9 +307,11 @@ export function Omnibox({
         {loading && <Loader2 className="size-4 animate-spin" />}
         {loading
           ? t("upload.omnibox.searching")
-          : onlineUnavailable
-            ? t("places.onlineUnavailableNoLocal")
-            : t("upload.omnibox.noResults")}
+          : proxySignInMissing
+            ? t("common.proxyAuthMissing")
+            : onlineUnavailable
+              ? t("places.onlineUnavailableNoLocal")
+              : t("upload.omnibox.noResults")}
       </p>
     );
   } else {
@@ -413,7 +417,13 @@ export function Omnibox({
           {dropdownBody}
           <div className="flex items-center gap-2 border-t px-3 py-1 text-xs text-muted-foreground">
             {onlineUnavailable && suggestions.length > 0 && (
-              <span role="status">{t("places.onlineUnavailable")}</span>
+              <span role="status">
+                {t(
+                  proxySignInMissing
+                    ? "common.proxyAuthMissing"
+                    : "places.onlineUnavailable",
+                )}
+              </span>
             )}
             {directoryUpdate?.updateAvailable && (
               <span>

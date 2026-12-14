@@ -235,6 +235,9 @@ export function electronSignInRequest(
       url,
       method: "HEAD",
       redirect: "manual",
+      // A cached answer (the origin's 301, say) would come back without
+      // any proxy contact and pass for a sign-in.
+      cache: "no-store",
       useSessionCookies: false,
     });
     // Every error is handled: an unhandled one (the request's or the

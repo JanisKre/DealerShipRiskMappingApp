@@ -619,6 +619,8 @@ export const ipcResponse = {
     suggestions: z.array(PlaceSuggestionSchema),
     /** Photon unreachable: suggestions are local (directory, portfolios). */
     onlineUnavailable: z.boolean(),
+    /** Photon not asked: the proxy sign-in is missing or was cancelled. */
+    proxySignInMissing: z.boolean(),
   }),
   "boundary:detect": BoundaryResultSchema,
   "parcels:around": ParcelsAroundSchema,

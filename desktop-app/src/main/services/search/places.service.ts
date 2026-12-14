@@ -29,7 +29,11 @@ import {
   resolveQueryLocality,
   searchDealerDirectory,
 } from "./dealer-directory.service";
-import { fetchWithResilience, HttpRequestError } from "../core/http.service";
+import {
+  fetchWithResilience,
+  HttpRequestError,
+  ProxyAuthError,
+} from "../core/http.service";
 import { photonApiUrl } from "../core/policy.service";
 import {
   normalisePlaceQuery,
@@ -91,6 +95,11 @@ export interface PlacesAutocompleteResult {
    * suggestions come from the local directory and the portfolios only.
    */
   onlineUnavailable: boolean;
+  /**
+   * True when Photon could not be asked because the proxy sign-in is
+   * missing or was cancelled: the window says so instead of "unavailable".
+   */
+  proxySignInMissing: boolean;
 }
 
 export interface SearchBias {
@@ -307,8 +316,14 @@ export async function placesAutocomplete(
   ]);
   const onlineUnavailable =
     dealerships.status === "rejected" && general.status === "rejected";
+  const proxySignInMissing =
+    onlineUnavailable &&
+    [dealerships, general].some(
+      (r) => r.status === "rejected" && r.reason instanceof ProxyAuthError,
+    );
   if (
     onlineUnavailable &&
+    !proxySignInMissing &&
     !(general.reason instanceof PhotonUnavailableError)
   ) {
     // The raw cause goes to the log; the user gets the local hits and a note.
@@ -357,5 +372,5 @@ export async function placesAutocomplete(
     ...(portfolio.length > 0 ? { portfolio } : {}),
     ...(approximate ? { approximate } : {}),
   }));
-  return { suggestions, onlineUnavailable };
+  return { suggestions, onlineUnavailable, proxySignInMissing };
 }

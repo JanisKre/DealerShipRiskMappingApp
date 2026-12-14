@@ -488,6 +488,7 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Proxy sign-in: the start-up sign-in for map tiles no longer takes a cached redirect for a sign-in, and both search boxes say that the proxy sign-in is missing instead of "Photon unavailable".
 - **UI review fixes (wave 4).** The screening run no longer offers the AI
   step when no AI provider is usable (the checkbox stays, disabled, with a
   reason). Tab after editing "Höchstentschädigung" or "Vertragsnummer"
