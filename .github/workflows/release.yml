@@ -160,6 +160,24 @@ jobs:
           ((${#files[@]})) || { echo "No platform artifacts found" >&2; exit 1; }
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
 
+      # A dry run (workflow_dispatch without publish) keeps the installers
+      # as workflow artifacts for a week, so a new target such as MSI or PKG
+      # can be installed and checked before a tag is pushed.
+      - name: Keep dry-run artifacts
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            desktop-app/release/*.dmg
+            desktop-app/release/*.pkg
+            desktop-app/release/*.exe
+            desktop-app/release/*.msi
+            desktop-app/release/SHA256SUMS-*.txt
+            desktop-app/release/SBOM-*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
   publish-release:
     needs: release
     if: github.event_name == 'push' || inputs.publish
