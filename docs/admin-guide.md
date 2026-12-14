@@ -211,23 +211,53 @@ the diagnostics export, which includes the recent log.
 ## Network, proxy and TLS inspection
 
 All requests of the main process, its worker processes and the window go
-through Chromium's network stack (Electron `net.fetch`), not Node's.
+through Chromium's network stack (Electron `net.fetch`, the window's own
+loader), not Node's.
 
 - **Proxy**: the system settings apply (PAC, WPAD, fixed proxy). There is
   no proxy setting inside the app.
 - **Integrated proxy authentication** (NTLM, Kerberos, Negotiate) is done
-  by Chromium with the signed-in user's credentials. For authenticated
-  servers behind the proxy (for example an in-house Nominatim with
-  Kerberos), list them in `proxy.authServerAllowlist`.
+  by Chromium with the signed-in user's credentials, in every process and
+  without a prompt. For authenticated servers behind the proxy (for
+  example an in-house Nominatim with Kerberos), list them in
+  `proxy.authServerAllowlist`; `proxy.authNegotiateDelegateAllowlist`
+  allows Kerberos delegation where needed.
 - **Basic or Digest proxy authentication** gets a prompt in the app
   window ("Anmeldung am Proxy": proxy host and port, the proxy's realm,
-  user name, password, "Abbrechen"). The rules:
-  - Only the focused app window asks. When the app is in the background,
-    the challenge is refused.
+  user name, password, "Abbrechen"). How each part of the app reaches it
+  differs, because Chromium handles the challenge differently per
+  process:
+  - _App requests_ (geocoding, imagery, cadastre, weather, updates): the
+    proxy's 407 makes the app sign in once with a separate request whose
+    challenge goes to the prompt, then send the request again. Chromium
+    keeps the accepted credentials for the session, so later requests
+    pass without asking.
+  - _Map tiles_ in the window are cross-origin images, for which Chromium
+    never asks. They reuse the credentials the app signed in with: once
+    the window has loaded, the app signs in to the proxy of the basemap
+    servers (this is when the prompt usually appears first), and again
+    when a tile fails at the proxy. Tiles that failed before the sign-in
+    load on the next pan or zoom.
+  - _Dealer directory download_ (a separate worker process with its own
+    network context): its challenges are passed to the main process and
+    use the same prompt; a remembered entry is reused there.
+- The prompt's rules:
+  - The app window asks also when it is in the background, so a running
+    analysis can sign in: the window is not focused by force (keystrokes
+    for another program must not end up in the password field); it
+    flashes in the taskbar or bounces in the Dock until the user turns to
+    it. Without any app window the challenge is refused.
   - Each challenge is answered once: with the user's entry, refused on
     "Abbrechen", and refused after two minutes without an answer.
     Requests to the same proxy that arrive while the prompt is open wait
-    for the same answer.
+    for the same answer, and their own time-outs pause meanwhile. A
+    prompt whose requests were all cancelled closes by itself.
+  - After "Abbrechen" or the two-minute time-out, the same proxy is
+    refused without a new prompt for 30 seconds, so the requests of a
+    batch do not reopen it one after the other. Such requests end with
+    "Anmeldung am Proxy fehlt oder wurde abgebrochen".
+  - Whether the proxy turned an answer down comes from Chromium (a repeat
+    challenge after an answer), not from timing.
   - The password is never written to disk, the settings or the log. It
     goes to Chromium, which keeps accepted credentials in memory for the
     rest of the session. "Für diese Sitzung merken" also keeps the entry

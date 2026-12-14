@@ -32,10 +32,10 @@
       "title": "Review status",
       "hint": "Your own decision for the file – the app recommends nothing.",
       "status": {
-        "open": "open",
-        "write": "write",
-        "conditions": "with conditions",
-        "decline": "decline"
+        "open": "Open",
+        "write": "Write",
+        "conditions": "With conditions",
+        "decline": "Decline"
       },
       "reason": "Reason",
       "reasonPlaceholder": "Why this decision? Conditions, questions…",
@@ -51,19 +51,19 @@
       "accumulationChange": "Accumulation {{from}} → {{to}}",
       "termChange": "{{term}} {{from}} → {{to}}",
       "terms": {
-        "assetValue": "Value",
-        "limit": "Limit",
+        "assetValue": "Sum insured",
+        "limit": "Maximum indemnity",
         "deductible": "Deductible"
       },
-      "totals": "Portfolio",
+      "totals": "Figure",
       "before": "Before",
       "after": "After",
       "figures": {
         "sites": "Sites",
         "exposure": "Exposure",
         "eal": "Hail EAL",
-        "assetValue": "Declared value",
-        "limit": "Sum of limits",
+        "assetValue": "Sum insured",
+        "limit": "Sum of maximum indemnities",
         "accumulations": "Accumulations",
         "largestAccumulation": "Largest accumulation (exposure)"
       }
@@ -80,7 +80,7 @@
       "columns": "Columns",
       "ealRate": "EAL ‰ of exposure",
       "postcode": "Postcode",
-      "limit": "Limit",
+      "limit": "Maximum indemnity",
       "deductible": "Deductible",
       "reviewStatus": "Review status",
       "imageDate": "Image date",
@@ -207,6 +207,7 @@
   "common": {
     "aiNotConfigured": "AI is not set up yet. Choose a provider and model in Settings → AI.",
     "aiBlockedByPolicy": "Your IT does not allow this AI request on this computer (policy).",
+    "proxyAuthMissing": "Proxy sign-in missing or cancelled.",
     "pickDate": "Pick a date",
     "loading": "Loading…",
     "operationFailed": "The operation could not be completed.",
@@ -469,7 +470,7 @@
       "calibrated": "Calibrated values ({{source}}). The EAL remains a screening estimate, not a tariff or underwriting decision.",
       "calibration": {
         "title": "Calibration status of λ, p and S",
-        "hint": "Sets the notice above, the upper bound of the confidence ({{cap}}, until Calibrated is chosen) and the line in reports and exports. A change recalculates every location.",
+        "hint": "Sets the notice above, the upper bound of the risk model's confidence ({{cap}}, until Calibrated is chosen) and the line in reports and exports. A change recalculates every location.",
         "placeholder": "Placeholder",
         "own": "Own values",
         "calibrated": "Calibrated",
@@ -544,7 +545,12 @@
       "summary_one": "{{count}} change",
       "summary_other": "{{count}} changes",
       "hint": "Who set which parameter from which value to which, and when, with the calibration status afterwards. Applies to the whole portfolio and is part of exports with the notes and history option.",
-      "noEditor": "no short name"
+      "noEditor": "no initials",
+      "fields": {
+        "hailCalibrationStatus": "Calibration status",
+        "hailCalibrationSource": "Calibration source",
+        "hailCalibrationDate": "Calibration date"
+      }
     }
   },
   "settings": {
@@ -1206,7 +1212,7 @@
         "anchorOfficial": "official house coordinate ({{register}})",
         "boundaryConfirmed": "Boundary visually confirmed on {{date}}, not a cadastral survey",
         "vehicleDetectorSource": "Vehicle detection (local detection model)",
-        "vehicleDetectorMethod": "Vehicles detected in the aerial image ({{resolution}} m per pixel)",
+        "vehicleDetectorMethod": "Vehicles detected in the aerial image; the vehicle detection resamples the image to {{resolution}} m per pixel for this (the aerial image's own resolution is under “Site & vehicles”)",
         "customModel": "Own model, not verified",
         "zoneNoService": "No zone, no weather service",
         "zoneUnreachable": "Weather service unreachable",
@@ -1225,7 +1231,7 @@
       "insuredNoDesc": "Not insured yet – prospect",
       "salesPartnerLabel": "Sales partner",
       "notesTitle": "Notes",
-      "notesPlaceholder": "Underwriting notes, observations, follow-up points …",
+      "notesPlaceholder": "Underwriting notes, observations, follow-up points…",
       "notesUpdatedAt": "Last updated: {{date}}",
       "notesEmpty": "No notes yet. Notes are stored with this portfolio and stay on this device.",
       "notesSaved": "Saved with this portfolio.",
@@ -1243,15 +1249,15 @@
       "websiteReset": "Use automatic",
       "subPortfolioLabel": "Sub-portfolio",
       "groupLabel": "Group",
-      "productLimitLabel": "Maximum indemnity (EUR)",
+      "productLimitLabel": "Maximum indemnity (€)",
       "natCatTitle": "Hail data source",
       "natCatRefresh": "Re-query sources",
       "natCatRefreshing": "Querying sources…",
       "natCatHazard": "{{peril}}: zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}}: {{value}}",
-      "deductibleLabel": "Deductible (EUR)",
-      "declaredValueLabel": "Sum insured (EUR)",
-      "vehicleValueLabel": "Value per vehicle here (EUR)",
+      "deductibleLabel": "Deductible (€)",
+      "declaredValueLabel": "Sum insured (€)",
+      "vehicleValueLabel": "Value per vehicle here (€)",
       "vehicleValuePlaceholder": "Parameter: {{value}}",
       "valueSourceSite": "this location's value",
       "valueSourceParameter": "parameter",
@@ -1369,7 +1375,7 @@
       "limitationsToggle_other": "{{count}} limitations",
       "natCatNone": "No external hail data source is set up; the hail zone comes from the postcode table.",
       "natCatNoneEstimated": "No external hail data source configured; the hail zone is estimated from weather data (no postcode entry for this location).",
-      "notesSaving": "Saving …",
+      "notesSaving": "Saving…",
       "candidate": {
         "vehicleParcels": "Parcels of the site",
         "siteCore": "Sure parcels only",
@@ -1528,6 +1534,9 @@
         },
         "evidenceHint_one": "{{count}} comparable image over {{years}} years",
         "evidenceHint_other": "{{count}} comparable images over {{years}} years",
+        "evidenceHintNoSpan_one": "{{count}} comparable image",
+        "evidenceHintNoSpan_other": "{{count}} comparable images from the same year",
+        "evidenceHintNone": "No comparable images yet",
         "peakConfirmed": "confirmed: a second image within 20 %",
         "peakSingle": "single observation, not a confirmed peak",
         "peakInsufficient": "too few images for a peak",
@@ -1630,7 +1639,7 @@
       "appliedTo_other": "Today's exposure of {{count}} locations is applied.",
       "empty": "No real hailstorm day loaded yet",
       "emptyHint": "Load a day below or have days proposed; the tile then shows which locations it would have reached.",
-      "computing": "Calculating …",
+      "computing": "Calculating…",
       "failed": "The as-if history could not be calculated.",
       "worstDay": "Worst day",
       "worstYear": "Worst year (loaded days)",
@@ -1649,10 +1658,10 @@
       "showOnMap": "Replay hailstorm day {{day}} on the map",
       "loadTitle": "Load more hailstorm days",
       "suggest": "Propose days",
-      "suggesting": "Reading the hail days of the DWD stations near the locations …",
+      "suggesting": "Reading the hail days of the DWD stations near the locations…",
       "suggestFailed": "The proposals could not be loaded",
       "loadHint": "A day is 10–35 MB from DWD (radar climatology RADKLIM, from 2001) and usually takes one to two minutes. There is no catalog of all hail days: only what is loaded is checked.",
-      "loading": "Loading {{day}} from DWD (day {{index}} of {{total}}) …",
+      "loading": "Loading {{day}} from DWD (day {{index}} of {{total}})…",
       "cancel": "Stop after this day",
       "loadFailed": "{{day}} could not be loaded",
       "noStations": "No DWD station with hail observations from 2001 on within 30 km of the locations. Enter known hailstorm days by date above.",
@@ -1768,7 +1777,12 @@
       "hailEal": {
         "what": "Expected hail loss per year (expected annual loss, EAL) for the locations shown; “hail EAL” for short.",
         "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = vehicles counted on the lot (detection model or entered manually) – no vehicle count, no hail EAL; an area-based estimate does not enter N. λ = hail events per year per hail zone, p = share of small/medium/large events, S = loss per vehicle. Values under “Parameters → Hail EAL”.",
-        "limits": "λ, p and S are uncalibrated placeholders. The sum covers only sites with a vehicle count (see “from X of Y sites”). Screening estimate, not a tariff, underwriting or insurance decision."
+        "limits": "{{calibration}} The sum covers only sites with a vehicle count (see “from X of Y sites”). Screening estimate, not a tariff, underwriting or insurance decision.",
+        "calibration": {
+          "placeholder": "λ, p and S are uncalibrated placeholders.",
+          "own": "λ, p and S are your own values, not calibrated against loss data.",
+          "calibrated": "λ, p and S are marked as calibrated; source and date are under “Parameters → Hail EAL”."
+        }
       },
       "accumulations": {
         "what": "Groups of locations that a single hail event could hit together – sorted by exposure.",
@@ -1832,7 +1846,7 @@
       }
     },
     "table": {
-      "description": "All locations with hail zone, vehicles, exposure and hail EAL. Click a row for details.",
+      "description": "One row per location, after filter and search; pick the columns under “Columns”. Click a row for details.",
       "search": "Search name, address or town…",
       "alertIcon": "Has review notes",
       "openDetails": "Open details for {{name}}",
@@ -1896,7 +1910,7 @@
       "description_one": "{{count}} of {{total}} locations with a scanned image series: the highest count against the vehicles of the hail EAL or the declared value.",
       "description_other": "{{count}} of {{total}} locations with a scanned image series: the highest count against the vehicles of the hail EAL or the declared value.",
       "empty": "No location’s image series has been scanned yet.",
-      "loading": "Reading the image series …",
+      "loading": "Reading the image series…",
       "failed": "The image series could not be read.",
       "referenceLabel": "Compare the highest count with",
       "reference": {
@@ -2039,9 +2053,9 @@
       "sampleDataSize_other": "{{count}} locations",
       "sampleDataFailed": "The sample data could not be loaded.",
       "neighborSummary": {
-        "none": "No insured neighbors within {{radius}} km",
-        "one": "1 insured neighbor within {{radius}} km",
-        "other": "{{count}} insured neighbors within {{radius}} km"
+        "none": "{{name}}: no insured neighbors within {{radius}} km",
+        "one": "{{name}}: 1 insured neighbor within {{radius}} km",
+        "other": "{{name}}: {{count}} insured neighbors within {{radius}} km"
       },
       "insuredChip": "Existing business",
       "notInsuredChip": "New business",
@@ -2140,10 +2154,10 @@
       "detectionEditingInProgress": "Reviewing vehicles. Finish with “Save review” or “Discard” in the notice at the top of the map.",
       "detectionEditingHint": "Click inside the selected lot to add a vehicle. Click a blue dot to remove it; click a red dot to restore it.",
       "drawingBadge": "drawing",
-      "saveMapTitle": "Save map as PNG",
+      "saveMapTitle": "Save image (map as PNG)",
       "saveImageButton": "Save image",
       "copyButton": "Copy image",
-      "copyTitle": "Copy to clipboard",
+      "copyTitle": "Copy image (to the clipboard)",
       "imageryVersionLabel": "Imagery version",
       "imageryVersionAuto": "Automatic",
       "imageryVersionPublished": "Esri version of {{date}}",
@@ -2432,7 +2446,7 @@
     "screeningNote": "Screening hints, not an underwriting or pricing decision.",
     "hail": {
       "highTitle": "High hail risk",
-      "highDetail": "Hail zone {{zone}} — area with high hail exposure. Elevated hail exposure: review the terms.",
+      "highDetail": "Hail zone {{zone}} — area with high hail exposure. Elevated hail exposure: check the protection on site.",
       "lowTitle": "Low hail risk",
       "lowDetail": "Hail zone {{zone}} — area with low hail exposure.",
       "mediumTitle": "Medium hail risk",
@@ -2440,9 +2454,9 @@
     },
     "limit": {
       "breachTitle": "Maximum indemnity reached",
-      "breachDetail": "Exposure {{exposure}} reaches/exceeds the maximum indemnity ({{limit}}). A medium-sized nat-cat event threatens a loss of {{loss}}.",
+      "breachDetail": "Exposure {{exposure}} is at or above the maximum indemnity ({{limit}}). Loss scenario {{pct}}: {{loss}}. Check the cover.",
       "warningTitle": "Maximum indemnity nearly reached",
-      "warningDetail": "Exposure {{exposure}} is approaching the maximum indemnity ({{limit}}). A medium-sized nat-cat event would cause a loss of {{loss}}."
+      "warningDetail": "Exposure {{exposure}} is approaching the maximum indemnity ({{limit}}). Loss scenario {{pct}}: {{loss}}."
     },
     "accumulation": {
       "noneTitle": "No accumulation nearby",
@@ -2565,7 +2579,6 @@
     "resetFilters": "Reset filters",
     "clusterId": "Cluster ID",
     "value": "Value",
-    "natCatKpi": "Nat Cat KPI",
     "scenarioLoss": "Loss scenario {{pct}}",
     "scenarioLossNet": "net {{value}}",
     "salesPartner": "Sales Partner",
@@ -2652,6 +2665,8 @@
     "targetCurrent": "Add to “{{name}}”",
     "nameLabel": "Portfolio name",
     "businessTitle": "Business type",
+    "businessTitleRenewal": "Business type of the new locations",
+    "businessRenewalHint": "Updated locations keep their business type; only a column in the file (“Per location from the file”) changes it. Otherwise the choice applies only to rows that are added as new.",
     "businessFile": "Per location from the file (column “{{column}}”)",
     "businessFileCounts": "{{existing}} existing business · {{fresh}} new business · {{unknown}} unspecified (counted as new business)",
     "businessExisting": "Entire portfolio is existing business",
@@ -2663,6 +2678,9 @@
     "cancel": "Cancel",
     "confirm_one": "Import {{count}} location",
     "confirm_other": "Import {{count}} locations",
+    "confirmRenewal": "Update {{renewed}}, import {{fresh}} new",
+    "confirmRenewalOnly_one": "Update {{count}} location",
+    "confirmRenewalOnly_other": "Update {{count}} locations",
     "parseFailedTitle": "The file could not be read",
     "parseFailedHint": "Save it again in Excel as an .xlsx workbook or export it as CSV.",
     "hint": {
@@ -2813,6 +2831,7 @@
     "ofWhichBoundaries_other": "{{count}} of them boundaries",
     "startCount_one": "Review ({{count}})",
     "startCount_other": "Review ({{count}})",
+    "startScope": "Locations with open review points in the whole portfolio; filter and search do not apply here.",
     "empty": "No open review points",
     "finished": "All review points done",
     "alreadyReviewed": "Already marked as reviewed.",
@@ -2866,8 +2885,8 @@
       "source": "Data basis: Deutscher Wetterdienst (Climate Data Center, daily weather phenomena)."
     },
     "summary": "{{station}} ({{distance}} km) · {{from}}–{{to}} · avg. {{days}} hail days/year",
-    "summaryLoading": "loading …",
-    "loading": "Loading observations of the German Weather Service …",
+    "summaryLoading": "loading…",
+    "loading": "Loading observations of the German Weather Service…",
     "stationPicker": "Choose weather station",
     "figure": {
       "perYear": "Hail days per year",
@@ -3076,7 +3095,7 @@
   },
   "radarHail": {
     "title": "Radar hail cells (DWD)",
-    "loading": "Loading radar hail cells …",
+    "loading": "Loading radar hail cells…",
     "syncing": "Archive is being filled",
     "failed": "The radar hail archive could not be read.",
     "empty": "The local archive is still empty",
@@ -3156,7 +3175,7 @@
     },
     "answers": {
       "description": "Paste the dealership's reply: the AI assigns its passages to the questions. The pasted text is sent to the AI provider for this.",
-      "placeholder": "Paste the dealership's reply here …",
+      "placeholder": "Paste the dealership's reply here…",
       "extract": "Assign answers",
       "none": "No statement on the questions could be found and backed by a quote in the reply.",
       "disclaimer": "Summarized by the AI. Only answers whose quote appears word for word in the pasted reply are shown. Please check each summary against its quote.",
@@ -3408,6 +3427,7 @@
       "review": "Review list and summary"
     },
     "withAi": "Include AI site questions ({{engine}})",
+    "withAiOff": "Include AI site questions",
     "budget": "At most {{calls}} requests and {{images}} aerial images per run; stops after {{failures}} failures in a row or when the AI policy blocks.",
     "settings": {
       "title": "Screening up to review: AI limits",
@@ -3418,7 +3438,7 @@
       "maxImagesHint": "Each request sends one aerial image to the AI. Default: 50.",
       "maxConsecutiveFailures": "Stop after failures in a row",
       "maxConsecutiveFailuresHint": "This many failed sites in a row end the AI step. Default: 3.",
-      "range": "Enter a whole number from {{min}} to {{max}}.",
+      "rangeReverted": "“{{typed}}” is not allowed, allowed is a whole number from {{min}} to {{max}}. The field shows the previous value {{value}} again.",
       "capped": "Your IT limits this value to {{value}}; the run uses the lower value."
     },
     "noAi": "No source for the site questions is set up: the run analyzes and builds the review list without AI.",
@@ -3599,9 +3619,9 @@
     },
     "local": "this computer",
     "status": {
-      "ok": "ok",
-      "error": "error",
-      "aborted": "canceled"
+      "ok": "OK",
+      "error": "Error",
+      "aborted": "Canceled"
     },
     "more": "The newest {{shown}} of {{total}} entries. The export contains all of them.",
     "refresh": "Refresh",
@@ -3819,7 +3839,7 @@
       "answersLocal": "{{engine}} answers now ({{model}}). The aerial image stays on this computer.",
       "answersRemote": "{{engine}} answers now ({{model}}). The aerial image is sent there.",
       "noEngine": "No model set up: the site questions are answered by hand only.",
-      "aiNotSetUp": "The AI assistant is not set up yet: the site questions are answered by hand only. Set it up in the card above.",
+      "aiNotSetUp": "The AI assistant is not set up yet: the site questions are answered by hand only, and “Screening up to review” runs without AI. Set it up in the “AI assistant” section above.",
       "model": "Model",
       "openaiHint": "Uses the OpenAI key from the AI settings. Processing in Europe can be set in the OpenAI project.",
       "googleHint": "Gemini Decision 1 through the Gemini API. On the free tier Google uses the input to improve its products.",

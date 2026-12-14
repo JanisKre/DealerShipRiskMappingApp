@@ -60,8 +60,8 @@ beforeEach(() => {
 describe("PortfolioMetaSection amounts", () => {
   it("stores the limit and the deductible in the German notation", async () => {
     mount(site());
-    typeInto("Höchstentschädigung (EUR)", "2.000.000");
-    typeInto("Selbstbehalt (EUR)", "5.000");
+    typeInto("Höchstentschädigung (€)", "2.000.000");
+    typeInto("Selbstbehalt (€)", "5.000");
     await waitFor(() => {
       const [d] = useAppStore.getState().dealerships;
       expect(d.productLimitEur).toBe(2_000_000);
@@ -73,7 +73,7 @@ describe("PortfolioMetaSection amounts", () => {
 
   it("rescores the site when the declared value changes", async () => {
     const { api } = mount(countedSite(undefined));
-    typeInto("Versicherungssumme (EUR)", "3.000.000");
+    typeInto("Versicherungssumme (€)", "3.000.000");
     await waitFor(() =>
       expect(useAppStore.getState().dealerships[0].assetValue).toBe(3_000_000),
     );
@@ -85,7 +85,7 @@ describe("PortfolioMetaSection amounts", () => {
 
   it("removes an amount when the field is emptied", async () => {
     mount(site({ deductibleEur: 5000 }));
-    typeInto("Selbstbehalt (EUR)", "");
+    typeInto("Selbstbehalt (€)", "");
     await waitFor(() =>
       expect(useAppStore.getState().dealerships[0].deductibleEur).toBe(
         undefined,
@@ -93,9 +93,35 @@ describe("PortfolioMetaSection amounts", () => {
     );
   });
 
+  it("keeps the edited fields mounted, so Tab moves on (D18)", async () => {
+    mount(site());
+    const limit = typeInto("Höchstentschädigung (€)", "1000000");
+    const contract = typeInto("Vertragsnummer / Standort-ID", "V-2026-0042");
+    await waitFor(() => {
+      const [d] = useAppStore.getState().dealerships;
+      expect(d.productLimitEur).toBe(1_000_000);
+      expect(d.contractId).toBe("V-2026-0042");
+    });
+    // The same nodes: a remount would drop the focus to the dialog.
+    expect(screen.getByLabelText("Höchstentschädigung (€)")).toBe(limit);
+    expect(screen.getByLabelText("Vertragsnummer / Standort-ID")).toBe(
+      contract,
+    );
+    // The saved amount reads in the UI notation.
+    expect((limit as HTMLInputElement).value).toBe("1.000.000");
+  });
+
+  it("shows a value changed elsewhere in a field not being edited", async () => {
+    mount(site({ deductibleEur: 5000 }));
+    const input = screen.getByLabelText<HTMLInputElement>("Selbstbehalt (€)");
+    expect(input.value).toBe("5.000");
+    useAppStore.setState({ dealerships: [site({ deductibleEur: 7500 })] });
+    await waitFor(() => expect(input.value).toBe("7.500"));
+  });
+
   it("marks an unreadable amount and keeps the stored one", () => {
     mount(site({ productLimitEur: 1_000_000 }));
-    const input = typeInto("Höchstentschädigung (EUR)", "viel");
+    const input = typeInto("Höchstentschädigung (€)", "viel");
     expect(screen.getByRole("alert").textContent).toMatch(
       /Kein lesbarer Betrag/,
     );

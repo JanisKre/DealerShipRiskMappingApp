@@ -716,12 +716,12 @@ export function LocationsPanel({
         )}
 
         <CollapsibleContent className="flex min-h-0 flex-1 flex-col">
-          {/* Bulk-selection toolbar: one row at the narrow dock width
-                (R-SHELL-08): a select-all checkbox with the count, then
-                icon actions. */}
+          {/* Bulk-selection toolbar: a select-all checkbox with the count,
+                then icon actions (R-SHELL-08). The count is never cut; when
+                the list is too narrow for both, the icons wrap below it. */}
           {selectMode && (
-            <div className="flex shrink-0 items-center gap-1 border-t py-1 pr-1 pl-2.5 text-xs">
-              <label className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-1 border-t py-1 pr-1 pl-2.5 text-xs">
+              <label className="mr-auto flex shrink-0 items-center gap-2">
                 <Checkbox
                   checked={
                     allShownSelected && rows.length > 0
@@ -739,122 +739,131 @@ export function LocationsPanel({
                       : "map.locationsPanel.selectAll",
                   )}
                 />
-                <span className="truncate text-muted-foreground" role="status">
+                <span
+                  className="whitespace-nowrap text-muted-foreground"
+                  role="status"
+                >
                   {t("map.locationsPanel.selectedCount", {
                     count: selectedIds.size,
                   })}
                 </span>
               </label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <HintButton
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={selectedIds.size === 0}
-                    aria-label={t("map.locationsPanel.markAsMenu")}
-                  >
-                    <BriefcaseBusiness />
-                  </HintButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>
-                    {t("map.locationsPanel.markAsMenu")}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => markSelectedInsured(true)}>
-                    <ShieldCheck />
-                    {t("map.locationsPanel.markInsured")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => markSelectedInsured(false)}>
-                    <ShieldOff />
-                    {t("map.locationsPanel.markNotInsured")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <HintButton
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={selectedIds.size === 0}
-                    aria-label={t("workflow.bulk.reviewStatus")}
-                  >
-                    <ClipboardCheck />
-                  </HintButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>
-                    {t("workflow.bulk.reviewStatus")}
-                  </DropdownMenuLabel>
-                  {REVIEW_STATUSES.map((status) => (
-                    <DropdownMenuItem
-                      key={status}
-                      onSelect={() => setPendingReviewStatus(status)}
+              <div className="ml-auto flex items-center gap-1">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <HintButton
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={selectedIds.size === 0}
+                      aria-label={t("map.locationsPanel.markAsMenu")}
                     >
-                      {t(`workflow.review.status.${status}`)}
+                      <BriefcaseBusiness />
+                    </HintButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>
+                      {t("map.locationsPanel.markAsMenu")}
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onSelect={() => markSelectedInsured(true)}
+                    >
+                      <ShieldCheck />
+                      {t("map.locationsPanel.markInsured")}
                     </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <HintButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                disabled={selectedIds.size === 0 || batchRunning}
-                onClick={reanalyzeSelected}
-                aria-label={
-                  batchRunning
-                    ? t("workflow.bulk.reanalyzeBusy")
-                    : t("workflow.bulk.reanalyze")
-                }
-              >
-                <RefreshCw />
-              </HintButton>
-              <HintButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                disabled={selectedIds.size === 0 || exportingReports}
-                onClick={() => void exportSelectedReports()}
-                aria-label={t("workflow.bulk.reports")}
-              >
-                {exportingReports ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FileDown />
-                )}
-              </HintButton>
-              <HintButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                disabled={selectedIds.size === 0 || exportingReports}
-                onClick={() => void exportSelectedReports(true)}
-                aria-label={t("workflow.bulk.reportsCombined")}
-              >
-                <Files />
-              </HintButton>
-              <HintButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                disabled={selectedIds.size === 0}
-                onClick={() => setConfirmingDelete(true)}
-                aria-label={t("map.locationsPanel.deleteSelected")}
-              >
-                <Trash2 />
-              </HintButton>
-              <HintButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                onClick={toggleSelectMode}
-                aria-label={t("map.locationsPanel.selectModeExit")}
-              >
-                <X />
-              </HintButton>
+                    <DropdownMenuItem
+                      onSelect={() => markSelectedInsured(false)}
+                    >
+                      <ShieldOff />
+                      {t("map.locationsPanel.markNotInsured")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <HintButton
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={selectedIds.size === 0}
+                      aria-label={t("workflow.bulk.reviewStatus")}
+                    >
+                      <ClipboardCheck />
+                    </HintButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>
+                      {t("workflow.bulk.reviewStatus")}
+                    </DropdownMenuLabel>
+                    {REVIEW_STATUSES.map((status) => (
+                      <DropdownMenuItem
+                        key={status}
+                        onSelect={() => setPendingReviewStatus(status)}
+                      >
+                        {t(`workflow.review.status.${status}`)}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <HintButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  disabled={selectedIds.size === 0 || batchRunning}
+                  onClick={reanalyzeSelected}
+                  aria-label={
+                    batchRunning
+                      ? t("workflow.bulk.reanalyzeBusy")
+                      : t("workflow.bulk.reanalyze")
+                  }
+                >
+                  <RefreshCw />
+                </HintButton>
+                <HintButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  disabled={selectedIds.size === 0 || exportingReports}
+                  onClick={() => void exportSelectedReports()}
+                  aria-label={t("workflow.bulk.reports")}
+                >
+                  {exportingReports ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <FileDown />
+                  )}
+                </HintButton>
+                <HintButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  disabled={selectedIds.size === 0 || exportingReports}
+                  onClick={() => void exportSelectedReports(true)}
+                  aria-label={t("workflow.bulk.reportsCombined")}
+                >
+                  <Files />
+                </HintButton>
+                <HintButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => setConfirmingDelete(true)}
+                  aria-label={t("map.locationsPanel.deleteSelected")}
+                >
+                  <Trash2 />
+                </HintButton>
+                <HintButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={toggleSelectMode}
+                  aria-label={t("map.locationsPanel.selectModeExit")}
+                >
+                  <X />
+                </HintButton>
+              </div>
             </div>
           )}
 
@@ -869,7 +878,12 @@ export function LocationsPanel({
                   looked stuck over the rows (R-SHELL-08 / SHL-04). */}
             {subject && !selectMode && (
               <p className="border-b px-2.5 py-1.5 text-xs text-muted-foreground">
-                {neighborSummaryText(t, neighborCount, accumulationRadiusKm)}
+                {neighborSummaryText(
+                  t,
+                  neighborCount,
+                  accumulationRadiusKm,
+                  subject.name,
+                )}
               </p>
             )}
             {unlocated.length > 0 && (

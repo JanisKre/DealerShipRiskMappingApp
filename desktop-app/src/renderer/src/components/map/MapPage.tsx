@@ -783,8 +783,11 @@ export function MapPage(): React.JSX.Element {
           ref={noticesRef}
           className={cn(
             "flex flex-col gap-2 [&>*]:pointer-events-auto [&>*]:shrink-0",
+            // Narrow: the notices stick to the top of the scrolling column,
+            // so scrolling down to the layer panel's buttons no longer
+            // pushes an open review notice half under the header.
             narrowMap
-              ? "shrink-0"
+              ? "sticky top-0 z-10 shrink-0"
               : "absolute inset-x-0 top-3 max-h-[55%] items-center overflow-y-auto px-14 pb-2",
           )}
         >

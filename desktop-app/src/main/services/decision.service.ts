@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
+import { LLM_NOT_CONFIGURED, isLlmConfigured } from "@shared/llm-config";
 import {
   GOOGLE_DECISIONS_BASE_URL,
   GOOGLE_DECISIONS_DEFAULT_MODEL,
@@ -448,16 +448,31 @@ export function engineTarget(engine: DecisionEngine): EngineTarget {
   }
 }
 
-/** The engine the settings stand for; throws when none is set up. */
+/**
+ * The engine the settings stand for; throws when none is usable. "Usable"
+ * is the same test the renderer applies (`isLlmConfigured`): the app's own
+ * AI needs a model and, for a hosted provider, a key; a local provider
+ * needs no key. A decision engine needs what `engineTarget` needs.
+ */
 export function currentEngine(): DecisionEngine {
   const settings = getSettings();
   const engine = resolveEngine({
     decisions: settings.decisions,
-    llmProvider: settings.llm?.model.trim() ? settings.llm.provider : null,
+    llmProvider: isLlmConfigured(settings.llm)
+      ? (settings.llm?.provider ?? null)
+      : null,
     hasOpenAiKey: getLlmApiKey("openai", openAiDecisionsBase(settings)) != null,
   });
   if (!engine) {
     throw new Error(`${LLM_NOT_CONFIGURED}: no engine for the site questions`);
+  }
+  if (engine === "llm") {
+    if (!isLlmConfigured(settings.llm)) {
+      throw new Error(`${LLM_NOT_CONFIGURED}: the AI assistant is not set up`);
+    }
+  } else {
+    // Throws LLM_NOT_CONFIGURED when a key or model is missing.
+    engineTarget(engine);
   }
   return engine;
 }

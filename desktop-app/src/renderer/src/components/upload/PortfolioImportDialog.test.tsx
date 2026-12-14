@@ -134,6 +134,44 @@ describe("portfolio import dialog", () => {
     expect(confirm).toHaveProperty("disabled", false);
   });
 
+  it("renews without a business choice and says what it updates (D26)", async () => {
+    useAppStore.setState({
+      dealerships: [
+        {
+          id: "x",
+          name: "Autohaus Nord",
+          address: "Weg 1, 01219 Dresden",
+          lat: 51,
+          lon: 13,
+          insured: false,
+        } as never,
+      ],
+    });
+    mount(
+      parsed([
+        { id: "1", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+      ] as ImportResult["rows"]),
+    );
+    chooseFile("verlaengerung.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: /Bestand aktualisieren/ }),
+    );
+    expect(
+      within(dialog).getByText("Geschäftsart der neuen Standorte"),
+    ).toBeTruthy();
+    // Only an updated site: nothing to classify, the button can be pressed.
+    const confirm = within(dialog).getByRole("button", {
+      name: "1 Standort aktualisieren",
+    });
+    expect(confirm).toHaveProperty("disabled", false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    expect(importPortfolio.mock.calls[0]).toMatchObject([
+      { target: "renew", business: "file" },
+    ]);
+  });
+
   it("imports the ticked rows and reports the result", async () => {
     const onImported = vi.fn();
     renderWithProviders(<Harness onImported={onImported} />, {

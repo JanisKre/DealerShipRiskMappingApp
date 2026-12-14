@@ -34,12 +34,18 @@ export function neighborSummaryText(
   t: TFunction,
   count: number,
   radius: number,
+  /** The selected site: the line is about it, not about the list. */
+  name: string,
 ): string {
   if (count === 0)
-    return t("map.locationsPanel.neighborSummary.none", { radius });
+    return t("map.locationsPanel.neighborSummary.none", { radius, name });
   if (count === 1)
-    return t("map.locationsPanel.neighborSummary.one", { radius });
-  return t("map.locationsPanel.neighborSummary.other", { count, radius });
+    return t("map.locationsPanel.neighborSummary.one", { radius, name });
+  return t("map.locationsPanel.neighborSummary.other", {
+    count,
+    radius,
+    name,
+  });
 }
 
 /** A clickable location row with its hail zone badge and relationship badges. */

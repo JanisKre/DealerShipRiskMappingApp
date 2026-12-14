@@ -431,20 +431,31 @@ export function DashboardPage(): React.JSX.Element {
                 </p>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-2">
-                {/* The page's main action while points are open. */}
-                <Button
-                  variant={
-                    (reviewRun.openCount ?? 0) > 0 ? "default" : "outline"
-                  }
-                  size="sm"
-                  onClick={() => reviewRun.start()}
-                  disabled={reviewRun.openCount === 0}
-                >
-                  <ClipboardCheck />
-                  {reviewRun.openCount == null
-                    ? t("review.start")
-                    : t("review.startCount", { count: reviewRun.openCount })}
-                </Button>
+                {/* The page's main action while points are open. The count
+                    is the whole portfolio's, also while a filter narrows
+                    the tiles: the tooltip says so. */}
+                <Tooltip delayDuration={150}>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant={
+                        (reviewRun.openCount ?? 0) > 0 ? "default" : "outline"
+                      }
+                      size="sm"
+                      onClick={() => reviewRun.start()}
+                      disabled={reviewRun.openCount === 0}
+                    >
+                      <ClipboardCheck />
+                      {reviewRun.openCount == null
+                        ? t("review.start")
+                        : t("review.startCount", {
+                            count: reviewRun.openCount,
+                          })}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64">
+                    {t("review.startScope")}
+                  </TooltipContent>
+                </Tooltip>
                 {llmReady && (reviewRun.openCount ?? 0) > 1 && (
                   <Tooltip delayDuration={150}>
                     <TooltipTrigger asChild>

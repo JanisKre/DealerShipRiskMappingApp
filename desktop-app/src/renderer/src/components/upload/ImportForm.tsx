@@ -167,6 +167,13 @@ export function ImportForm({
   );
   const selected = preview.filter((row) => row.include);
   const placeable = preview.filter(isSelectable);
+  // In a renewal the matched rows update their site; only the others are
+  // new sites, and only those need a business type from the dialog.
+  const renewedCount = renewing
+    ? selected.filter((row) => row.renewal?.match.kind === "matched").length
+    : 0;
+  const freshCount = selected.length - renewedCount;
+  const needsBusiness = !renewing || freshCount > 0;
   const skipped = useMemo(
     () => skippedIssues(report.issues, result.rowNumbers),
     [report.issues, result.rowNumbers],
@@ -209,7 +216,7 @@ export function ImportForm({
       ? t("portfolioImport.noPlaceableRows")
       : selected.length === 0
         ? t("portfolioImport.noneSelected")
-        : !business
+        : !business && needsBusiness
           ? t("portfolioImport.businessRequired")
           : null;
 
@@ -219,9 +226,13 @@ export function ImportForm({
    * once the rows are in) is not awaited by the dialog.
    */
   function confirm(): void {
-    if (!business || blockedBy) return;
+    if (blockedBy) return;
+    // A renewal without new sites needs no choice: the updated sites keep
+    // their business type ("file" leaves every row as the file has it).
+    const mode = business ?? (needsBusiness ? null : "file");
+    if (!mode) return;
     onClose();
-    void runImport(business);
+    void runImport(mode);
   }
 
   async function runImport(mode: ImportBusinessMode): Promise<void> {
@@ -407,11 +418,18 @@ export function ImportForm({
 
         <div className="space-y-2">
           <div id="portfolio-import-business" className="text-sm font-semibold">
-            {t("portfolioImport.businessTitle")}
+            {renewing
+              ? t("portfolioImport.businessTitleRenewal")
+              : t("portfolioImport.businessTitle")}
           </div>
+          {renewing && (
+            <p className="text-xs text-muted-foreground">
+              {t("portfolioImport.businessRenewalHint")}
+            </p>
+          )}
           <RadioGroup
             aria-labelledby="portfolio-import-business"
-            aria-required
+            aria-required={needsBusiness}
             value={business ?? ""}
             onValueChange={(value) => setBusiness(value as ImportBusinessMode)}
             className="gap-2"
@@ -490,7 +508,16 @@ export function ImportForm({
         >
           {selected.length === 0
             ? t("portfolioImport.confirmNone")
-            : t("portfolioImport.confirm", { count: selected.length })}
+            : renewing && renewedCount > 0
+              ? freshCount > 0
+                ? t("portfolioImport.confirmRenewal", {
+                    renewed: renewedCount,
+                    fresh: freshCount,
+                  })
+                : t("portfolioImport.confirmRenewalOnly", {
+                    count: renewedCount,
+                  })
+              : t("portfolioImport.confirm", { count: selected.length })}
         </Button>
       </DialogFooter>
     </>
@@ -526,7 +553,8 @@ function OptionCard({
     >
       <RadioGroupItem id={id} value={value} className="mt-0.5" />
       {icon && <span className="mt-0.5 text-muted-foreground">{icon}</span>}
-      <span className="min-w-0">
+      {/* A long portfolio name in the title wraps inside the card. */}
+      <span className="min-w-0 wrap-anywhere">
         <span className="block font-medium">{title}</span>
         {description && (
           <span className="mt-0.5 block text-xs text-muted-foreground">

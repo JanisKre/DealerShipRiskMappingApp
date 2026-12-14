@@ -260,11 +260,11 @@ export function analysisActions(
       report,
       parameters: assumptions,
     }) => {
-      const classified = applyBusinessClassification(rows, business);
       if (target === "renew") {
         if (report) set({ lastImportReport: report });
-        return renewPortfolio(classified, set, get, renewMatches);
+        return renewPortfolio(rows, business, set, get, renewMatches);
       }
+      const classified = applyBusinessClassification(rows, business);
       if (target === "new") {
         // A new portfolio keeps the parameter set in use (e.g. calibrated
         // hail EAL values) instead of falling back to the defaults, unless
@@ -311,15 +311,29 @@ export function analysisActions(
  * review; each changed field goes into the history. Sites whose declared
  * value changed are rescored on their stored detection and boundary (the
  * exposure basis moved). Unmatched rows are added as new sites; rows that
- * match several sites are left out. Returns the skipped duplicates.
+ * match several sites are left out. The dialog's business choice
+ * ("all existing" / "all new") classifies the added sites only: a matched
+ * site's business type changes only through the file's own column.
+ * Returns the skipped duplicates.
  */
 async function renewPortfolio(
   rows: DealershipInput[],
+  business: PortfolioImportOptions["business"],
   set: StoreSet,
   get: () => AppState,
   confirmed?: PortfolioImportOptions["renewMatches"],
 ): Promise<number> {
-  const plan = planRenewal(rows, get().dealerships, confirmed);
+  const fromFile = business === "file";
+  const planned = planRenewal(
+    // Without a file column the rows carry no business type of their own.
+    fromFile ? rows : rows.map(({ insured: _ignored, ...row }) => row),
+    get().dealerships,
+    confirmed,
+  );
+  const plan = {
+    ...planned,
+    fresh: applyBusinessClassification(planned.fresh, business),
+  };
   const updated = new Map<string, AnalyzedDealership>();
   const rescore: string[] = [];
   for (const update of plan.updates) {

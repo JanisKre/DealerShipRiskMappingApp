@@ -465,9 +465,11 @@ function DetailBody({
           )}
         </div>
         {/* Address and the main actions share one row; the image date and
-            model version live in "Gelände & Fahrzeuge" and "Quellen". */}
+            model version live in "Gelände & Fahrzeuge" and "Quellen". The
+            address keeps at least 16rem: in a narrow dialog the actions
+            wrap below it instead of squeezing it into a column. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <DialogDescription className="min-w-0 flex-1">
+          <DialogDescription className="min-w-64 flex-1">
             {addressLine(d)}
           </DialogDescription>
           <div className="flex shrink-0 items-center">

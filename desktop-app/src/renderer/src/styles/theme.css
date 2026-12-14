@@ -148,14 +148,22 @@
    In @layer base: unlayered, this rule beat every Tailwind border-colour
    utility (border-primary, border-amber-500/30, …), so all borders were grey. */
 /* "Reduce motion" (WCAG 2.3.3): animations and transitions end immediately,
-   spinners included, and scrolling jumps instead of gliding. */
+   spinners included, and scrolling jumps instead of gliding.
+   Transitions get 0s, not 0.01ms: every element without a transition of its
+   own has the initial `transition-property: all`, so any non-zero duration
+   here gave each element a transition on every property. A theme switch then
+   started hundreds of colour transitions that held the old theme's colours
+   until the next animation frame (stale light text in the dark-mode axe
+   checks of a hidden e2e window). Animations keep 0.01ms so `animationend`
+   still fires for Radix' exit animations; they only run where one is named. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

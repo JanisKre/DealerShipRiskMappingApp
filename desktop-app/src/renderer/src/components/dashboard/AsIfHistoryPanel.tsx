@@ -527,7 +527,9 @@ export function AsIfHistoryPanel({
             {t("dashboard.asIf.loadTitle")}
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="space-y-1">
+            {/* Stacked: label and picker are both inline elements, so
+                space-y left them side by side without a gap. */}
+            <div className="flex flex-col gap-1">
               <Label htmlFor="as-if-day" className="text-xs">
                 {t("dashboard.asIf.dayInput")}
               </Label>

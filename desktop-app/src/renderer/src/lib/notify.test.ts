@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import i18n from "@renderer/i18n";
+import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import {
   errorReason,
   fileNameOf,
@@ -28,6 +30,19 @@ describe("errorReason", () => {
     expect(errorReason("offline")).toBe("offline");
     expect(errorReason({ code: 1 })).toBe("");
     expect(errorReason(undefined)).toBe("");
+  });
+
+  it("translates a missing proxy sign-in, also inside a service's message", () => {
+    const translated = i18n.t("common.proxyAuthMissing");
+    expect(translated).not.toContain(PROXY_AUTH_MISSING);
+    expect(
+      errorReason(
+        new Error(
+          `Error invoking remote method 'geocode': Error: Geocoding failed: ${PROXY_AUTH_MISSING}: the proxy asked for a sign-in for nominatim.openstreetmap.org (sign-in cancelled, refused or not answered).`,
+        ),
+      ),
+    ).toBe(translated);
+    expect(errorReason(`${PROXY_AUTH_MISSING}: x`)).toBe(translated);
   });
 });
 

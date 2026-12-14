@@ -1,6 +1,7 @@
 import { utilityProcess } from "electron";
 import { join } from "node:path";
 import { getDb } from "../db/database";
+import { onProxyPromptOpenChange } from "./proxy-auth.service";
 import {
   DirectoryIndex,
   type QueryLocality,
@@ -446,13 +447,24 @@ export function refreshDealerDirectory(
 ): Promise<DealerDirectoryStatus> {
   if (activeRefresh) return activeRefresh;
   activeRefresh = new Promise<DealerDirectoryStatus>((resolve, reject) => {
+    // The worker downloads through the system proxy. Its network context
+    // does not share the main process's proxy credentials, so a proxy's
+    // password challenge comes to `app.on("login")` in the main process,
+    // which asks in the app window (index.ts).
     const proc = utilityProcess.fork(
       join(__dirname, "overture-dealers.worker.cjs"),
+      [],
+      { respondToAuthRequestsFromMainProcess: true },
+    );
+    // While that prompt is open, the worker holds its request time-outs.
+    const stopFollowingPrompt = onProxyPromptOpenChange((open) =>
+      proc.postMessage({ type: "proxy-prompt", open }),
     );
     let settled = false;
     const finish = (fn: () => void): void => {
       if (settled) return;
       settled = true;
+      stopFollowingPrompt();
       signal?.removeEventListener("abort", onAbort);
       fn();
     };

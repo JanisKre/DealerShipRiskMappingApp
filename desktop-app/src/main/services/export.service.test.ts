@@ -403,7 +403,7 @@ describe("underwriting file: notes, decision, history, scope", () => {
       expect.arrayContaining([
         "Autohaus A",
         "Vertragsdaten geändert (Bestandsaktualisierung)",
-        "Limit",
+        "Höchstentschädigung",
         "JK",
       ]),
     );
@@ -449,9 +449,9 @@ describe("underwriting file: notes, decision, history, scope", () => {
     const header = sheet?.getRow(1).values as unknown[];
     expect(header).toEqual(
       expect.arrayContaining([
-        "Limit (EUR) vorher",
-        "Limit (EUR) nachher",
-        "Limit (EUR) Δ",
+        "Höchstentschädigung (EUR) vorher",
+        "Höchstentschädigung (EUR) nachher",
+        "Höchstentschädigung (EUR) Δ",
         "Kumul-Exposure (EUR) nachher",
         "Selbstbehalt (EUR) Δ",
       ]),

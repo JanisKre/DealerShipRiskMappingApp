@@ -22,9 +22,13 @@ export function currentEditor(): string | undefined {
   return current;
 }
 
-/** Reads the short name from the settings once (later calls share it). */
+/**
+ * Reads the short name from the settings once (later calls share it). Later
+ * calls resolve to the current value, not the one first read: the name may
+ * have been changed in the settings since.
+ */
 export function loadEditorShortName(): Promise<string | undefined> {
-  if (loaded) return loaded;
+  if (loaded) return loaded.then(() => current);
   const api = typeof window === "undefined" ? undefined : window.api;
   if (typeof api?.getSettings !== "function") return Promise.resolve(current);
   loaded = api

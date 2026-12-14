@@ -178,11 +178,17 @@ export function ComparisonView({
               <SelectValue placeholder={t("ui.selectBaseline")} />
             </SelectTrigger>
             <SelectContent>
-              {sessions.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {portfolioName(s.name, t)} · {isoDate(s.updatedAt)}
-                </SelectItem>
-              ))}
+              {sessions.map((s) => {
+                // A saved state already names its date ("… – Stand
+                // 14.12.2026, 12:33"); repeating it reads as a mistake.
+                const date = isoDate(s.updatedAt);
+                const name = portfolioName(s.name, t);
+                return (
+                  <SelectItem key={s.id} value={s.id}>
+                    {name.includes(date) ? name : `${name} · ${date}`}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         )}
@@ -433,6 +439,11 @@ function TotalsTable({
   );
 }
 
+/**
+ * A change, signed and in the unit of its row. Neutral color: more sites,
+ * a higher sum insured or more exposure is not "worse" by itself, and the
+ * comparison judges nothing.
+ */
 function Delta({
   value,
   fmt,
@@ -440,13 +451,12 @@ function Delta({
   value: number;
   fmt: (n: number) => string;
 }): React.JSX.Element {
-  // A difference that rounds to nothing (0.40 €) is no red "+0 €".
+  // A difference that rounds to nothing (0.40 €) reads as "0 €", muted.
   if (Math.abs(value) < 0.5)
-    return <span className="text-muted-foreground">0</span>;
-  const up = value > 0;
+    return <span className="text-muted-foreground">{fmt(0)}</span>;
   return (
-    <span className={up ? "text-destructive" : "text-success"}>
-      {up ? "+" : ""}
+    <span>
+      {value > 0 ? "+" : ""}
       {fmt(value)}
     </span>
   );

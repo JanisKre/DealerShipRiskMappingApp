@@ -192,7 +192,15 @@ export function SummaryCards({
           .join(" · ") || undefined,
       ),
       icon: CloudHail,
-      info: { topic: "hailEal" },
+      // The ⓘ names the calibration status like the sub-line does.
+      info: {
+        topic: "hailEal",
+        values: {
+          calibration: t(
+            `dashboard.info.hailEal.calibration.${hailCalibration(parameters).status}`,
+          ),
+        },
+      },
     },
     {
       label: t("dashboard.kpi.largestAccumulation"),

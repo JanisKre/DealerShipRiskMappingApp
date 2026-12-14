@@ -9,7 +9,11 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // needs a second page that Electron cannot open.
 const AXE_SOURCE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
-/** Lets pending style changes (theme class, 0.01 ms transitions) settle. */
+/**
+ * Lets pending style changes (theme class, 0.01 ms animations) settle.
+ * Transitions do not need it: under "reduce motion" they are 0s, so a theme
+ * switch applies at once (see theme.css).
+ */
 async function settled(page: Page): Promise<void> {
   await page.evaluate(
     () =>

@@ -6,6 +6,7 @@
  * requests opt out by default so they are never duplicated accidentally.
  */
 
+import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import { currentAbortSignal } from "./job-signal";
 
 export interface HttpRequestOptions {
@@ -46,10 +47,42 @@ export class HttpRequestError extends Error {
   }
 }
 
+/**
+ * A proxy asked for a sign-in and did not get one: the user cancelled the
+ * prompt, did not answer in time, the policy switched the prompt off, or
+ * the proxy turned the credentials down. Never retried (each retry would
+ * ask again); the message starts with `PROXY_AUTH_MISSING`, which the
+ * window translates (`errorReason` in renderer/lib/notify.ts).
+ */
+export class ProxyAuthError extends HttpRequestError {
+  /** The host the request was for (not the proxy). */
+  readonly host: string;
+
+  constructor(host: string, detail: string) {
+    super(
+      `${PROXY_AUTH_MISSING}: the proxy asked for a sign-in for ${host} (${detail}).`,
+      { status: 407 },
+    );
+    this.name = "ProxyAuthError";
+    this.host = host;
+  }
+}
+
+/** What a transport may ask of the request that calls it. */
+export interface HttpTransportHooks {
+  /**
+   * Stops the request's header time-out until the returned function is
+   * called; the time-out then starts over. For a request that waits on
+   * the user (a proxy credential prompt), not on the network.
+   */
+  holdTimeout: () => () => void;
+}
+
 /** The function that actually sends a request (see `setHttpTransport`). */
 export type HttpTransport = (
   input: RequestInfo | URL,
   init: RequestInit,
+  hooks?: HttpTransportHooks,
 ) => Promise<Response>;
 
 // Node's fetch until the process installs Electron's network stack. Looked up
@@ -324,6 +357,8 @@ export async function fetchWithResilience(
     } catch (error) {
       release?.();
       if (isAbortFromCaller(error, init.signal ?? undefined)) throw error;
+      // Sending it again would only ask the user again.
+      if (error instanceof ProxyAuthError) throw error;
       lastError = error;
       if (attempt === retries) throw error;
       if (options.retryTimeouts === false && ranOutOfTime(error)) throw error;
@@ -504,6 +539,81 @@ function withBodyIdleTimeout(
   });
 }
 
+/**
+ * The time-out until a request's response headers arrive. It can be held
+ * while the request waits on the user rather than on the network (a proxy
+ * credential prompt): by the request itself (`HttpTransportHooks`) or for
+ * every request of the process (`holdHeaderTimeouts`). Each hold ends with
+ * its release; after the last one the full time-out starts over.
+ */
+class HeaderTimeout {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private holds = 0;
+  private done = false;
+
+  constructor(
+    private readonly ms: number,
+    private readonly onTimeout: () => void,
+  ) {
+    activeHeaderTimeouts.add(this);
+    this.refresh();
+  }
+
+  hold(): () => void {
+    if (this.done) return () => undefined;
+    this.holds++;
+    this.refresh();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds--;
+      this.refresh();
+    };
+  }
+
+  /** Stops or starts the clock after a hold changed; a restart is in full. */
+  refresh(): void {
+    if (this.done) return;
+    if (this.holds > 0 || globalHolds > 0) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    } else if (this.timer === undefined) {
+      this.timer = setTimeout(() => {
+        this.stop();
+        this.onTimeout();
+      }, this.ms);
+    }
+  }
+
+  stop(): void {
+    this.done = true;
+    clearTimeout(this.timer);
+    activeHeaderTimeouts.delete(this);
+  }
+}
+
+const activeHeaderTimeouts = new Set<HeaderTimeout>();
+let globalHolds = 0;
+
+/**
+ * Holds the header time-out of every request of this process, running or
+ * started before the release. For a utility process whose requests wait on
+ * a credential prompt shown by the main process, which cannot tell which
+ * of the worker's requests a challenge belongs to.
+ */
+export function holdHeaderTimeouts(): () => void {
+  globalHolds++;
+  for (const timeout of activeHeaderTimeouts) timeout.refresh();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    globalHolds--;
+    for (const timeout of activeHeaderTimeouts) timeout.refresh();
+  };
+}
+
 async function fetchOnce(
   input: RequestInfo | URL,
   init: RequestInit,
@@ -512,20 +622,21 @@ async function fetchOnce(
 ): Promise<Response> {
   const controller = new AbortController();
   let timedOut = false;
-  const timeout = setTimeout(() => {
+  const timeout = new HeaderTimeout(timeoutMs, () => {
     timedOut = true;
     controller.abort();
-  }, timeoutMs);
+  });
   const onCallerAbort = (): void => controller.abort(init.signal?.reason);
 
   if (init.signal?.aborted) onCallerAbort();
   else init.signal?.addEventListener("abort", onCallerAbort, { once: true });
 
   try {
-    const response = await transport(input, {
-      ...init,
-      signal: controller.signal,
-    });
+    const response = await transport(
+      input,
+      { ...init, signal: controller.signal },
+      { holdTimeout: () => timeout.hold() },
+    );
     return withBodyIdleTimeout(response, controller, bodyIdleTimeoutMs);
   } catch (error) {
     if (timedOut) {
@@ -533,7 +644,7 @@ async function fetchOnce(
     }
     throw error;
   } finally {
-    clearTimeout(timeout);
+    timeout.stop();
     init.signal?.removeEventListener("abort", onCallerAbort);
   }
 }

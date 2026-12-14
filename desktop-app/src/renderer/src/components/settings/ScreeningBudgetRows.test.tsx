@@ -50,13 +50,15 @@ describe("ScreeningBudgetRows", () => {
       target: { value: "501" },
     });
     fireEvent.keyDown(field(/Luftbilder je Lauf/), { key: "Enter" });
+    // As in the parameter editor: the stored value comes back, with a
+    // message that names what was typed (D41).
     expect(screen.getByRole("alert").textContent).toBe(
-      "Bitte eine ganze Zahl von 1 bis 500 eingeben.",
+      "„501“ ist nicht erlaubt, erlaubt ist eine ganze Zahl von 1 bis 500. Das Feld zeigt wieder den bisherigen Wert 50.",
     );
-    expect(onUpdate).not.toHaveBeenCalled();
-    // Escape brings the stored value back.
-    fireEvent.keyDown(field(/Luftbilder je Lauf/), { key: "Escape" });
     expect(field(/Luftbilder je Lauf/).value).toBe("50");
+    expect(onUpdate).not.toHaveBeenCalled();
+    // Typing again clears the message.
+    fireEvent.change(field(/Luftbilder je Lauf/), { target: { value: "40" } });
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

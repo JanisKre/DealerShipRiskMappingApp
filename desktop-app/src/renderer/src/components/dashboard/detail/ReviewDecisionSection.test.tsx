@@ -46,7 +46,7 @@ describe("ReviewDecisionSection", () => {
 
   it("saves a clicked status and records it in the history", async () => {
     const { api } = mount(site());
-    fireEvent.click(screen.getByRole("radio", { name: "ablehnen" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Ablehnen" }));
     await waitFor(() =>
       expect(useAppStore.getState().dealerships[0].review?.status).toBe(
         "decline",

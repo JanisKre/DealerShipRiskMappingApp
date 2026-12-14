@@ -1,22 +1,47 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { ParameterChange, ParameterLogEntry } from "@shared/types";
-import { Disclosure } from "@renderer/components/common/Disclosure";
+import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { Badge } from "@renderer/components/ui/badge";
-import { formatDateTime, uiLocale } from "@renderer/lib/format";
+import { formatDateTime, isoDate, uiLocale } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 
+/** Logged keys that are not risk-parameter fields: the hail calibration. */
+const CALIBRATION_KEYS = [
+  "hailCalibrationStatus",
+  "hailCalibrationSource",
+  "hailCalibrationDate",
+] as const;
+const CALIBRATION_STATUSES = ["placeholder", "own", "calibrated"];
+
+function isCalibrationKey(
+  key: string,
+): key is (typeof CALIBRATION_KEYS)[number] {
+  return (CALIBRATION_KEYS as readonly string[]).includes(key);
+}
+
+/** The parameter's name in the UI language, never the internal key. */
+export function parameterChangeLabel(key: string, t: TFunction): string {
+  if (isCalibrationKey(key)) return t(`parameters.log.fields.${key}`);
+  return t(`parameters.parameterFields.${key}.label`, { defaultValue: key });
+}
+
 /** A recorded value as text: numbers in the UI notation, status by name. */
-function valueText(value: ParameterChange["before"], t: TFunction): string {
-  if (value === undefined) return "–";
+export function parameterChangeValue(
+  key: string,
+  value: ParameterChange["before"],
+  t: TFunction,
+): string {
+  if (value === undefined || value === "") return "–";
   if (typeof value === "number")
     return new Intl.NumberFormat(uiLocale(), {
       maximumFractionDigits: 6,
     }).format(value);
   if (typeof value === "boolean") return value ? "✓" : "–";
-  return ["placeholder", "own", "calibrated"].includes(value)
-    ? t(`parameters.hailEal.calibration.${value}`)
-    : value || "–";
+  if (key === "hailCalibrationStatus" && CALIBRATION_STATUSES.includes(value))
+    return t(`parameters.hailEal.calibration.${value}`);
+  if (key === "hailCalibrationDate") return isoDate(value);
+  return value;
 }
 
 /**
@@ -31,13 +56,11 @@ export function ParameterLogSection(): React.JSX.Element | null {
   if (log.length === 0) return null;
   const entries: ParameterLogEntry[] = [...log].reverse();
   return (
-    <Disclosure
+    <FoldableCard
       title={t("parameters.log.title")}
       summary={t("parameters.log.summary", { count: log.length })}
+      description={t("parameters.log.hint")}
     >
-      <p className="mb-3 text-xs text-muted-foreground">
-        {t("parameters.log.hint")}
-      </p>
       <ol className="space-y-3">
         {entries.map((entry, i) => (
           <li key={`${entry.at}-${i}`} className="space-y-1 text-sm">
@@ -54,18 +77,16 @@ export function ParameterLogSection(): React.JSX.Element | null {
               {entry.changes.map((change) => (
                 <li key={change.key} className="break-words">
                   <span className="text-muted-foreground">
-                    {t(`parameters.parameterFields.${change.key}.label`, {
-                      defaultValue: change.key,
-                    })}
-                    :
+                    {parameterChangeLabel(change.key, t)}:
                   </span>{" "}
-                  {valueText(change.before, t)} → {valueText(change.after, t)}
+                  {parameterChangeValue(change.key, change.before, t)} →{" "}
+                  {parameterChangeValue(change.key, change.after, t)}
                 </li>
               ))}
             </ul>
           </li>
         ))}
       </ol>
-    </Disclosure>
+    </FoldableCard>
   );
 }

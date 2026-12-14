@@ -19,7 +19,8 @@ import { useManagedPolicy } from "./ManagedPolicy";
  * The screening run's AI budget (shared/screening-budget.ts): requests,
  * aerial images and failures in a row before the AI step stops. Saved on
  * blur or Enter like every settings field; an empty field returns to the
- * default. A cap from the machine-wide policy is named under the field:
+ * default, and a value out of range is refused: the field shows the stored
+ * value again with a message, as in the parameter editor. A cap from the machine-wide policy is named under the field:
  * the run uses the lower of both.
  */
 export function ScreeningBudgetRows({
@@ -95,7 +96,15 @@ function BudgetRow({
     }
     const parsed = /^\d+$/.test(raw) ? Number(raw) : NaN;
     if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
-      setError(t("screeningRun.settings.range", { min, max }));
+      setError(
+        t("screeningRun.settings.rangeReverted", {
+          typed: raw,
+          min,
+          max,
+          value: num(value),
+        }),
+      );
+      setDraft(String(value));
       return;
     }
     setError(null);

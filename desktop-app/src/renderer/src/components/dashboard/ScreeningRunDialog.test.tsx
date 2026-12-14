@@ -38,6 +38,7 @@ const policyApi = {
     language: "de",
     screeningBudget: { maxAiCalls: 20, maxImages: 30 },
   }),
+  decisionEngine: async () => ({ engine: null, model: "", local: false }),
 };
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
@@ -114,7 +115,12 @@ describe("ScreeningRunDialog", () => {
     expect(
       screen.getByText(/Keine Quelle für die Standortfragen/),
     ).toBeTruthy();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    // Offered, but off and disabled while no engine is usable.
+    const box = screen.getByRole("checkbox", {
+      name: /KI-Standortfragen einbeziehen/,
+    });
+    expect(box.getAttribute("aria-checked")).toBe("false");
+    expect((box as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Lauf starten" }));
     await screen.findByText("KI-Standortfragen: nicht gewählt.");

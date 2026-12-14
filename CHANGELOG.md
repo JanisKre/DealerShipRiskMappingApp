@@ -32,6 +32,19 @@ the project follows [Semantic Versioning](https://semver.org/).
   refusal; the password is never saved or logged, "Für diese Sitzung
   merken" keeps it in memory until quit, and the policy key
   `proxy.prompt: false` restores the refusal (`docs/admin-guide.md`).
+- **The proxy prompt reaches every part of the app.** The app's own
+  requests (geocoding, imagery, cadastre, weather) never raised the
+  prompt and failed with "407"; they now sign in through it, the map tiles
+  reuse that sign-in, and the dealer directory download asks as well.
+- **A background analysis can ask for the proxy password.** The prompt
+  also opens when the app is not in front (the window flashes or the Dock
+  icon bounces) instead of being refused; a request waiting for the answer
+  no longer times out underneath it, and a cancelled request closes it.
+- **Clearer proxy refusals.** After "Abbrechen" or two minutes without an
+  answer the same proxy is not asked again for 30 seconds; requests then
+  fail with "Anmeldung am Proxy fehlt oder wurde abgebrochen" instead of
+  "Nominatim 407", and a correct remembered sign-in is no longer thrown
+  away when two parts of the app ask at the same moment.
 - **Screening run limits are settings.** The AI step's limits (requests,
   aerial images, failures in a row) can be set in the AI settings; the new
   policy key `screeningRun` can only lower them, and the run's dialog shows
@@ -470,6 +483,25 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **UI review fixes (wave 4).** The screening run no longer offers the AI
+  step when no AI provider is usable (the checkbox stays, disabled, with a
+  reason). Tab after editing "Höchstentschädigung" or "Vertragsnummer"
+  moves to the next field instead of the dialog. The initials field shows
+  saved initials on the first open. The EAL ⓘ and the parameter change log
+  name the calibration status in words ("Kalibrierungsstatus: Platzhalter
+  → Eigene Werte"). Exports, comparison and limit messages say
+  Versicherungssumme / Höchstentschädigung instead of "Deklarierter Wert" /
+  "Limit"; limit messages name the scenario percentage. Renewal import: the
+  business type applies to added sites only (an updated site keeps its own
+  unless the file has a column for it), is not required when nothing new is
+  added, and the button says "4 aktualisieren, 1 neu importieren"; the
+  "Nur mit Hinweisen" filter counts only rows that show a hint, and a repair
+  suggestion that found only the street says so. Budget fields refuse an
+  out-of-range value like the parameter editor (stored value back, with a
+  message). Smaller layout fixes: toggle groups, the bulk bar, the import
+  preview columns, the site dialog header, the image-series source column,
+  the comparison delta (neutral colour, 0 shown), map notices on a narrow
+  map, and the accessible names of "Bild speichern" / "Bild kopieren".
 - **A "Versicherungssumme" column no longer fills the limit too.** The
   import mapped it to both the sum insured and the maximum indemnity, so
   exposure equalled the limit and raised "limit reached". Each header alias

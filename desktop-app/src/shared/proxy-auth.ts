@@ -3,14 +3,21 @@ import { z } from "zod";
 /**
  * Credential prompt for a proxy that asks for a user name and password
  * (Basic, Digest; docs/admin-guide.md, "Network, proxy and TLS
- * inspection"). The main process pushes the challenge to the focused app
- * window (`proxy:authRequest`); the window answers once over
+ * inspection"). The main process pushes the challenge to the app window
+ * (`proxy:authRequest`); the window answers once over
  * `proxy:authAnswer`. The password only passes through to Chromium's
  * callback: it is never stored on disk, logged or sent anywhere else.
  */
 
 /** How long a prompt waits for the user before the challenge is refused. */
 export const PROXY_AUTH_TIMEOUT_MS = 2 * 60_000;
+
+/**
+ * Start of the message of a request that failed because a proxy asked for
+ * a sign-in it did not get (main `ProxyAuthError`); the window shows a
+ * translated reason instead (`common.proxyAuthMissing`).
+ */
+export const PROXY_AUTH_MISSING = "PROXY_AUTH_MISSING";
 
 export const PROXY_AUTH_USERNAME_MAX = 256;
 export const PROXY_AUTH_PASSWORD_MAX = 1_024;

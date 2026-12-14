@@ -200,6 +200,37 @@ export function needsAttention(row: PreviewRow): boolean {
   );
 }
 
+/** A matched renewal row is placed by its existing site, not geocoded. */
+export function placedByExistingSite(row: PreviewRow): boolean {
+  return row.renewal?.match.kind === "matched";
+}
+
+/** What the address check found for a row, as far as the flag needs it. */
+export type AddressCheckResult =
+  | { state: "checking" }
+  | { state: "found"; label: string }
+  | { state: "notFound" }
+  | { state: "error" };
+
+/**
+ * True when the row is listed under "only with hints": its own notes, or
+ * an address check that did not find the building. A matched renewal row
+ * shows its match instead of a placement, so only its own notes count; a
+ * hint nobody can see in the row must not flag it.
+ */
+export function isFlagged(
+  row: PreviewRow,
+  check: AddressCheckResult | undefined,
+): boolean {
+  if (needsAttention(row)) return true;
+  if (placedByExistingSite(row)) return false;
+  return (
+    check?.state === "notFound" ||
+    (check?.state === "found" &&
+      geocodePrecision(row.row.address ?? "", check.label).kind !== "exact")
+  );
+}
+
 /** Applies an inline edit of name or address and re-derives the placement. */
 export function editPreviewRow(
   row: PreviewRow,

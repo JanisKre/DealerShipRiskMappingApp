@@ -37,18 +37,22 @@ export function SampleDataMenu({
     await onUploadFile(file);
   }
 
+  // `inline` takes the size of its surroundings: set them to the empty
+  // state's description size, so the link does not outweigh the buttons.
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="link"
-          size="inline"
-          className="w-full whitespace-normal"
-        >
-          {t("map.locationsPanel.sampleData")}
-        </Button>
-      </DropdownMenuTrigger>
+      <div className="w-full text-sm">
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="link"
+            size="inline"
+            className="w-full whitespace-normal"
+          >
+            {t("map.locationsPanel.sampleData")}
+          </Button>
+        </DropdownMenuTrigger>
+      </div>
       <DropdownMenuContent align="center">
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
           {t("map.locationsPanel.sampleDataSource")}

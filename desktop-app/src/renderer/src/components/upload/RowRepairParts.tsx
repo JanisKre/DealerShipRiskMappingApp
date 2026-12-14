@@ -12,6 +12,7 @@ import { Checkbox } from "@renderer/components/ui/checkbox";
 import { Label } from "@renderer/components/ui/label";
 import { notify } from "@renderer/lib/notify";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
+import { geocodePrecision } from "./importPreview";
 import { aiRepairs, type GeocodeLabel, type RowRepair } from "./rowRepair";
 
 /**
@@ -30,6 +31,9 @@ export function RowRepairDiff({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "importPreview.repair";
+  // A hit on the street alone does not confirm the house number: say so
+  // before the suggestion is taken, as the placement column does after.
+  const precision = geocodePrecision(repair.to, repair.label);
   return (
     <div className="mt-1 space-y-0.5 rounded-md border bg-muted/40 px-2 py-1.5 text-xs">
       <p className="font-medium">
@@ -46,6 +50,18 @@ export function RowRepairDiff({
       <p className="break-words text-muted-foreground">
         {t(`${k}.found`, { label: repair.label })}
       </p>
+      {precision.kind !== "exact" && (
+        <p className="break-words text-warning-foreground">
+          {precision.kind === "postcodeDiffers"
+            ? t("importPreview.postcodeDiffers", {
+                requested: precision.requested,
+                found: precision.found,
+              })
+            : t("importPreview.streetOnly", {
+                number: precision.houseNumber,
+              })}
+        </p>
+      )}
       <div className="flex gap-1 pt-0.5">
         <Button size="xs" onClick={onAccept}>
           <Check />

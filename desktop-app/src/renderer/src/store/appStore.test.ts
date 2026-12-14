@@ -1532,6 +1532,56 @@ describe("portfolio import", () => {
     expect(useAppStore.getState().dealerships[1].id).toBe("r2");
   });
 
+  it("classifies only the added sites in a renewal (D26)", async () => {
+    useAppStore.setState({
+      sessionId: "cur",
+      sessionName: "Current",
+      dealerships: [
+        {
+          id: "x",
+          name: "Autohaus Alt",
+          address: "Ring 2, 04109 Leipzig",
+          lat: 50,
+          lon: 9,
+          insured: false,
+          productLimitEur: 500_000,
+        } as AnalyzedDealership,
+      ],
+    });
+    api.analyzeDealership.mockImplementation(async (input) => ({
+      ...input,
+      lat: 51,
+      lon: 10,
+    }));
+
+    await useAppStore.getState().importPortfolio({
+      rows: [
+        {
+          id: "r1",
+          name: "Autohaus Alt",
+          address: "Ring 2, 04109 Leipzig",
+          productLimitEur: 600_000,
+        },
+        { id: "r2", name: "Autohaus Neu", lat: 51, lon: 10 },
+      ],
+      target: "renew",
+      name: "ignored",
+      business: "existing",
+      renewMatches: { r1: { existingId: "x", by: "address" } },
+    });
+
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().dealerships).toHaveLength(2),
+    );
+    const [renewed, added] = useAppStore.getState().dealerships;
+    // The updated site keeps its business type; no history entry for it.
+    expect(renewed.insured).toBe(false);
+    expect(renewed.productLimitEur).toBe(600_000);
+    expect(renewed.history?.map((h) => h.field)).toEqual(["productLimitEur"]);
+    // The added site takes the dialog's choice.
+    expect(added.insured).toBe(true);
+  });
+
   it("adds to the current portfolio without renaming it", async () => {
     useAppStore.setState({
       sessionId: "cur",

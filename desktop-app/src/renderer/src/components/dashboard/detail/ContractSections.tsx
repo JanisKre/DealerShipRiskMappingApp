@@ -29,6 +29,21 @@ type AmountKey =
   "assetValue" | "vehicleValueEur" | "productLimitEur" | "deductibleEur";
 
 /**
+ * Shows the stored value in an uncontrolled field that is not being edited
+ * (after a save, an import or an undo). The field is never remounted for a
+ * new value: a remount during the blur of Tab removed the focused node, and
+ * the dialog's focus trap then pulled focus back to the dialog itself.
+ */
+function showStored(
+  el: HTMLInputElement | null,
+  text: string,
+  keepTyped = false,
+): void {
+  if (!el || keepTyped || el === document.activeElement) return;
+  if (el.value !== text) el.value = text;
+}
+
+/**
  * Editable portfolio metadata: business type (existing vs. new business),
  * sales partner, sub-portfolio, group, sum insured (declared value), the
  * site's own vehicle value, maximum indemnity, and deductible. Text and
@@ -56,7 +71,7 @@ export function PortfolioMetaSection({
 
   // The inputs are uncontrolled; the key ties each one to its location, so
   // paging in the dialog never shows (or writes back) the previous
-  // location's text.
+  // location's text. A changed stored value is shown by `showStored`.
   const textField = (
     label: string,
     key: "salesPartner" | "subPortfolio" | "group" | "contractId",
@@ -64,7 +79,8 @@ export function PortfolioMetaSection({
     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
       {label}
       <Input
-        key={`${key}-${d.id}-${d[key] ?? ""}`}
+        key={`${key}-${d.id}`}
+        ref={(el) => showStored(el, d[key] ?? "")}
         defaultValue={d[key] ?? ""}
         onBlur={(e) => {
           const next = e.target.value.trim() || undefined;
@@ -87,9 +103,16 @@ export function PortfolioMetaSection({
       </Label>
       <Input
         id={`${key}-${d.id}`}
-        // Remount for another location and when the stored value changes
-        // (e.g. after an import).
-        key={`${key}-${d.id}-${d[key] ?? ""}`}
+        // Remount for another location only; an unreadable entry stays in
+        // the field next to its error.
+        key={`${key}-${d.id}`}
+        ref={(el) =>
+          showStored(
+            el,
+            d[key] != null ? formatParameterValue(d[key], uiLocale()) : "",
+            invalidAmounts[key],
+          )
+        }
         type="text"
         inputMode="decimal"
         aria-invalid={invalidAmounts[key] ? true : undefined}

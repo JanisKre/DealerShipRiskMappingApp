@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { ProxyAuthPush } from "@shared/proxy-auth";
 import { ProxyAuthAnswerSchema, ProxyAuthPushSchema } from "@shared/proxy-auth";
 import {
-  PROXY_AUTH_REJECTED_WITHIN_MS,
+  PROXY_AUTH_QUIET_MS,
   ProxyAuthPrompter,
   type ProxyAuthDeps,
+  type ProxyAuthLogLevel,
 } from "./proxy-auth.service";
 
 const challenge = {
@@ -19,6 +20,8 @@ interface Setup {
   prompter: ProxyAuthPrompter;
   pushes: ProxyAuthPush[];
   logs: string[];
+  levels: ProxyAuthLogLevel[];
+  opens: boolean[];
   timers: Map<number, () => void>;
   advance: (ms: number) => void;
   fireTimers: () => void;
@@ -28,6 +31,8 @@ interface Setup {
 function setup(overrides: Partial<ProxyAuthDeps> = {}): Setup {
   const pushes: ProxyAuthPush[] = [];
   const logs: string[] = [];
+  const levels: ProxyAuthLogLevel[] = [];
+  const opens: boolean[] = [];
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
   let nextId = 1;
@@ -39,8 +44,12 @@ function setup(overrides: Partial<ProxyAuthDeps> = {}): Setup {
   };
   const deps: ProxyAuthDeps = {
     promptAllowed: () => true,
-    focusedTarget: () => window,
-    log: (message) => logs.push(message),
+    promptTarget: () => window,
+    log: (message, level) => {
+      logs.push(message);
+      levels.push(level);
+    },
+    onOpenChange: (open) => opens.push(open),
     newId: () =>
       `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}`,
     now: () => now,
@@ -58,6 +67,8 @@ function setup(overrides: Partial<ProxyAuthDeps> = {}): Setup {
     prompter,
     pushes,
     logs,
+    levels,
+    opens,
     timers,
     advance: (ms: number) => {
       now += ms;
@@ -143,13 +154,18 @@ describe("proxy credential prompt", () => {
     expect(s.logs[0]).toContain("proxy.prompt");
   });
 
-  it("refuses when no app window is focused", () => {
-    const s = setup({ focusedTarget: () => null });
-    const callback = vi.fn();
-    s.prompter.handle(challenge, callback);
-    expect(callback).toHaveBeenCalledWith(undefined, undefined);
+  it("refuses when there is no app window, logging once per proxy", () => {
+    const s = setup({ promptTarget: () => null });
+    const first = vi.fn();
+    const second = vi.fn();
+    s.prompter.handle(challenge, first);
+    s.prompter.handle(challenge, second);
+    expect(first).toHaveBeenCalledWith(undefined, undefined);
+    expect(second).toHaveBeenCalledWith(undefined, undefined);
     expect(s.pushes).toEqual([]);
-    expect(s.logs[0]).toContain("no app window is focused");
+    expect(s.logs).toHaveLength(1);
+    expect(s.logs[0]).toContain("no app window");
+    expect(s.levels[0]).toBe("warn");
   });
 
   it("lets challenges of the same proxy wait for one answer", () => {
@@ -176,14 +192,12 @@ describe("proxy credential prompt", () => {
       password: "pw",
       remember: true,
     });
-    s.advance(PROXY_AUTH_REJECTED_WITHIN_MS + 1);
     const later = vi.fn();
     s.prompter.handle(challenge, later);
     expect(later).toHaveBeenCalledWith("jk", "pw");
     expect(s.pushes.filter((p) => p.type === "open")).toHaveLength(1);
 
     s.prompter.clear();
-    s.advance(PROXY_AUTH_REJECTED_WITHIN_MS + 1);
     const afterQuit = vi.fn();
     s.prompter.handle(challenge, afterQuit);
     expect(afterQuit).not.toHaveBeenCalled();
@@ -198,7 +212,6 @@ describe("proxy credential prompt", () => {
       password: "pw",
       remember: false,
     });
-    s.advance(PROXY_AUTH_REJECTED_WITHIN_MS + 1);
     const later = vi.fn();
     s.prompter.handle(challenge, later);
     expect(later).not.toHaveBeenCalled();
@@ -213,11 +226,146 @@ describe("proxy credential prompt", () => {
       password: "wrong",
       remember: true,
     });
-    // Chromium comes straight back: the remembered answer is not reused.
+    // Chromium comes back with firstAttempt false: the remembered answer is
+    // not reused, and the refusal is logged.
     const again = vi.fn();
-    s.prompter.handle(challenge, again);
+    s.prompter.handle(challenge, again, { firstAttempt: false });
     expect(again).not.toHaveBeenCalled();
     expect(s.lastOpen().retry).toBe(true);
+    expect(s.logs.join("\n")).toContain(
+      "refused the credentials entered in the prompt",
+    );
+    // A first attempt later gets no remembered answer: it was forgotten.
+    s.prompter.answer(s.lastOpen().id, null);
+  });
+
+  it("forgets remembered credentials the proxy refuses and says so", () => {
+    const s = setup();
+    s.prompter.handle(challenge, vi.fn());
+    s.prompter.answer(s.lastOpen().id, {
+      username: "jk",
+      password: "old",
+      remember: true,
+    });
+    const reused = vi.fn();
+    s.prompter.handle(challenge, reused);
+    expect(reused).toHaveBeenCalledWith("jk", "old");
+    const refused = vi.fn();
+    s.prompter.handle(challenge, refused, { firstAttempt: false });
+    expect(refused).not.toHaveBeenCalled();
+    expect(s.lastOpen().retry).toBe(true);
+    expect(s.logs.join("\n")).toContain("refused the remembered credentials");
+  });
+
+  it("does not take a second context's first challenge as a refusal", () => {
+    // Two contexts (the main process and a worker) ask right after each
+    // other: both are first attempts, so the correct remembered answer
+    // stays and nothing is reported as refused.
+    const s = setup();
+    s.prompter.handle(challenge, vi.fn());
+    s.prompter.answer(s.lastOpen().id, {
+      username: "jk",
+      password: "pw",
+      remember: true,
+    });
+    const worker = vi.fn();
+    s.prompter.handle(challenge, worker, { firstAttempt: true });
+    expect(worker).toHaveBeenCalledWith("jk", "pw");
+    expect(s.pushes.filter((p) => p.type === "open")).toHaveLength(1);
+    expect(s.logs.join("\n")).not.toContain("refused");
+  });
+
+  it("marks a refusal of credentials it did not give as a retry, without a refusal line", () => {
+    const s = setup();
+    s.prompter.handle(challenge, vi.fn(), { firstAttempt: false });
+    // Nothing the prompt gave was refused (Chromium's own cached entry
+    // was): no refusal line, but the prompt says the last sign-in failed.
+    expect(s.lastOpen().retry).toBe(true);
+    expect(s.logs.join("\n")).not.toContain("refused the");
+    s.prompter.answer(s.lastOpen().id, null);
+    s.advance(PROXY_AUTH_QUIET_MS + 1);
+    s.prompter.handle(challenge, vi.fn());
+    expect(s.lastOpen().retry).toBe(false);
+  });
+
+  it("refuses without a new prompt for a while after cancel or time-out", () => {
+    const s = setup();
+    s.prompter.handle(challenge, vi.fn());
+    s.prompter.answer(s.lastOpen().id, null);
+    const quiet = vi.fn();
+    s.prompter.handle(challenge, quiet);
+    s.prompter.handle(challenge, vi.fn());
+    expect(quiet).toHaveBeenCalledWith(undefined, undefined);
+    expect(s.pushes.filter((p) => p.type === "open")).toHaveLength(1);
+    expect(
+      s.logs.filter((l) => l.includes("without a new prompt")),
+    ).toHaveLength(1);
+
+    s.advance(PROXY_AUTH_QUIET_MS + 1);
+    s.prompter.handle(challenge, vi.fn());
+    expect(s.pushes.filter((p) => p.type === "open")).toHaveLength(2);
+    s.fireTimers();
+    const afterTimeout = vi.fn();
+    s.prompter.handle(challenge, afterTimeout);
+    expect(afterTimeout).toHaveBeenCalledWith(undefined, undefined);
+    expect(s.pushes.filter((p) => p.type === "open")).toHaveLength(2);
+  });
+
+  it("closes a prompt once every request that waits on it has ended", () => {
+    const s = setup();
+    const a = vi.fn();
+    const b = vi.fn();
+    const waitA = vi.fn();
+    const ticketA = s.prompter.handle(challenge, a, { onWait: waitA });
+    const ticketB = s.prompter.handle(challenge, b, { onWait: vi.fn() });
+    expect(waitA).toHaveBeenCalledTimes(1);
+    const { id } = s.lastOpen();
+    expect(s.opens).toEqual([true]);
+
+    ticketA.withdraw();
+    expect(a).toHaveBeenCalledWith(undefined, undefined);
+    expect(s.prompter.openPrompts).toBe(1);
+    ticketA.withdraw();
+    expect(a).toHaveBeenCalledTimes(1);
+
+    ticketB.withdraw();
+    expect(b).toHaveBeenCalledWith(undefined, undefined);
+    expect(s.prompter.openPrompts).toBe(0);
+    expect(s.pushes.at(-1)).toEqual({ type: "close", id });
+    expect(s.timers.size).toBe(0);
+    expect(s.opens).toEqual([true, false]);
+    // Not a cancel: the next request asks again at once.
+    s.prompter.handle(challenge, vi.fn());
+    expect(s.prompter.openPrompts).toBe(1);
+  });
+
+  it("does nothing when an answered request withdraws", () => {
+    const s = setup();
+    const callback = vi.fn();
+    const ticket = s.prompter.handle(challenge, callback);
+    s.prompter.answer(s.lastOpen().id, {
+      username: "jk",
+      password: "pw",
+      remember: false,
+    });
+    ticket.withdraw();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith("jk", "pw");
+  });
+
+  it("logs routine outcomes at info and refusals at warn", () => {
+    const s = setup();
+    s.prompter.handle(challenge, vi.fn());
+    s.prompter.answer(s.lastOpen().id, {
+      username: "jk",
+      password: "pw",
+      remember: false,
+    });
+    expect(s.levels.at(-1)).toBe("info");
+    s.prompter.handle(challenge, vi.fn(), { firstAttempt: false });
+    expect(s.levels.at(-1)).toBe("warn");
+    s.prompter.answer(s.lastOpen().id, null);
+    expect(s.levels.at(-1)).toBe("info");
   });
 
   it("refuses open prompts on quit and closes them in the window", () => {

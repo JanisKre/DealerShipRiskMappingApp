@@ -91,6 +91,7 @@ function limitMessage(
         exposure: eur(limit.exposureEur),
         limit: eur(limit.limitEur ?? 0),
         loss: eur(limit.midEventLossEur),
+        pct: pct(parameters.scenarioDamageMedium),
       }),
     };
   }
@@ -102,6 +103,7 @@ function limitMessage(
         exposure: eur(limit.exposureEur),
         limit: eur(limit.limitEur ?? 0),
         loss: eur(limit.midEventLossEur),
+        pct: pct(parameters.scenarioDamageMedium),
       }),
     };
   }

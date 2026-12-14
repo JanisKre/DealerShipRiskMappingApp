@@ -30,6 +30,7 @@ import {
   useScreeningRunStore,
 } from "@renderer/lib/screeningRun";
 import { useAppStore } from "@renderer/store/appStore";
+import { useDecisionStore } from "@renderer/store/decisionStore";
 
 /**
  * "Screening bis zur Prüfung": start, progress and summary of the fixed
@@ -70,6 +71,11 @@ export function ScreeningRunDialog({
     };
   }, [open]);
   const { budget } = effectiveScreeningBudget(userBudget, policy.screeningRun);
+  // The AI setup may have changed since the engine was loaded: ask again,
+  // so the AI step is only offered when it can run.
+  useEffect(() => {
+    if (open) void useDecisionStore.getState().load();
+  }, [open]);
 
   function close(next: boolean): void {
     if (!next && run.report) useScreeningRunStore.setState({ unseen: false });
@@ -111,29 +117,30 @@ export function ScreeningRunDialog({
               <li>{t("screeningRun.step.ai")}</li>
               <li>{t("screeningRun.step.review")}</li>
             </ol>
-            {aiEngine ? (
-              <label className="flex items-start gap-2">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={withAi}
-                  onCheckedChange={(v) => setWithAi(v === true)}
-                />
-                <span>
-                  {t("screeningRun.withAi", { engine: aiEngine })}
-                  <span className="block text-xs text-muted-foreground">
-                    {t("screeningRun.budget", {
-                      calls: budget.maxAiCalls,
-                      images: budget.maxImages,
-                      failures: budget.maxConsecutiveFailures,
-                    })}
-                  </span>
+            {/* Off and disabled unless an engine is usable (key present or
+                a local provider); the hint says why. */}
+            <label className="flex items-start gap-2">
+              <Checkbox
+                className="mt-0.5"
+                checked={aiEngine != null && withAi}
+                disabled={aiEngine == null}
+                onCheckedChange={(v) => setWithAi(v === true)}
+              />
+              <span className={aiEngine ? undefined : "text-muted-foreground"}>
+                {aiEngine
+                  ? t("screeningRun.withAi", { engine: aiEngine })
+                  : t("screeningRun.withAiOff")}
+                <span className="block text-xs text-muted-foreground">
+                  {aiEngine
+                    ? t("screeningRun.budget", {
+                        calls: budget.maxAiCalls,
+                        images: budget.maxImages,
+                        failures: budget.maxConsecutiveFailures,
+                      })
+                    : t("screeningRun.noAi")}
                 </span>
-              </label>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t("screeningRun.noAi")}
-              </p>
-            )}
+              </span>
+            </label>
           </div>
         )}
 

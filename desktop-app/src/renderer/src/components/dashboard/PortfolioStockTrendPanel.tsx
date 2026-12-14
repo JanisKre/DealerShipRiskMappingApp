@@ -125,6 +125,7 @@ export function PortfolioStockTrendPanel({
             compact
             icon={Car}
             title={t("dashboard.stockTrend.empty")}
+            description={t("dashboard.stockTrend.scanPerSite")}
           />
         )}
         {timelines.length > 0 && (
@@ -289,11 +290,13 @@ export function PortfolioStockTrendPanel({
             <p className="text-xs leading-snug text-muted-foreground">
               {t("dashboard.stockTrend.hint")}
             </p>
+            {/* Empty, the same line sits in the EmptyState, as in the
+                ranking tile next to it. */}
+            <p className="text-xs leading-snug text-muted-foreground">
+              {t("dashboard.stockTrend.scanPerSite")}
+            </p>
           </>
         )}
-        <p className="text-xs leading-snug text-muted-foreground">
-          {t("dashboard.stockTrend.scanPerSite")}
-        </p>
       </CardContent>
     </Card>
   );

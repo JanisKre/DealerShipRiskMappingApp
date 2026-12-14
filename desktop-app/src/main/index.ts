@@ -25,6 +25,8 @@ import { pruneExpiredTiles } from "./services/tiles.service";
 import { configureCustomOverpass } from "./services/boundary/overpass-client";
 import { getSettings } from "./services/settings.service";
 import {
+  BASEMAP_IMAGE_HOST_SUFFIXES,
+  BASEMAP_IMAGE_HOSTS,
   customTemplateHost,
   isAllowedRendererImageUrl,
 } from "@shared/renderer-image-hosts";
@@ -43,6 +45,7 @@ import { IPC } from "@shared/ipc-channels";
 import { applyPendingDataReset } from "./services/data-reset.service";
 import {
   electronNetTransport,
+  fetchWithResilience,
   setHttpTransport,
   setUserAgent,
 } from "./services/http.service";
@@ -54,7 +57,16 @@ import {
   policyWindowHosts,
   proxyPromptAllowed,
 } from "./services/policy.service";
-import { configureProxyAuth } from "./services/proxy-auth.service";
+import {
+  configureProxyAuth,
+  currentProxyAuth,
+} from "./services/proxy-auth.service";
+import {
+  electronSignInRequest,
+  ProxySignInScheduler,
+  signInToProxy,
+  withProxySignIn,
+} from "./services/proxy-signin.service";
 import { ProxyAuthPushSchema } from "@shared/proxy-auth";
 import { applyPendingRestore } from "./services/backup.service";
 import { pruneGeocodingCache } from "./services/geocoding.service";
@@ -377,35 +389,50 @@ function restrictWindowRequests(): void {
  * credentials, for proxies and for the servers in the policy's
  * `proxy.authServerAllowlist`; it never reaches this handler. A proxy that
  * asks for a user name and password (Basic, Digest) gets a prompt in the
- * focused app window (services/proxy-auth.service.ts): answered once,
- * refused on cancel, after two minutes, without a focused window, or when
- * the policy's `proxy.prompt` is false. The password is never stored or
- * logged (docs/admin-guide.md, "Network, proxy and TLS inspection"). Every
- * other challenge keeps Electron's default (refused).
+ * app window (services/proxy-auth.service.ts): answered once, refused on
+ * cancel, after two minutes, without an app window, or when the policy's
+ * `proxy.prompt` is false. The password is never stored or logged
+ * (docs/admin-guide.md, "Network, proxy and TLS inspection").
+ *
+ * The challenges come from two places: `app.on("login")` below (utility
+ * processes forked with `respondToAuthRequestsFromMainProcess`, and window
+ * requests that may ask), and the main process's own sign-in handshake
+ * (services/proxy-signin.service.ts), since its `net.fetch` never raises
+ * `login`. Every other challenge keeps Electron's default (refused).
+ *
+ * A window in the background still asks: a background analysis must be
+ * able to sign in. The window is not focused by force (keystrokes meant
+ * for another app must not land in a password field); it is shown if it
+ * was hidden and flashes (taskbar) or bounces (Dock) until the user turns
+ * to it. A hidden test run (DRM_E2E_HIDDEN) gets the prompt without being
+ * shown, so a test can answer it.
  */
 function handleProxyLogins(): void {
   const prompter = configureProxyAuth({
     promptAllowed: proxyPromptAllowed,
-    focusedTarget: () => {
-      const focused = BrowserWindow.getFocusedWindow();
+    promptTarget: () => {
+      const window = mainWindow;
       // Only the app window has the prompt (and passes the IPC sender check).
-      if (!focused || focused !== mainWindow || focused.isDestroyed())
-        return null;
-      const contents = focused.webContents;
+      if (!window || window.isDestroyed()) return null;
+      const contents = window.webContents;
       return {
-        isDestroyed: () => contents.isDestroyed(),
+        isDestroyed: () => window.isDestroyed() || contents.isDestroyed(),
         send: (push) => {
           const checked = ProxyAuthPushSchema.safeParse(push);
-          if (checked.success)
-            contents.send(IPC.proxyAuthRequest, checked.data);
+          if (!checked.success) return;
+          contents.send(IPC.proxyAuthRequest, checked.data);
+          if (checked.data.type === "open") drawAttentionTo(window);
         },
       };
     },
-    log: (message) => console.warn(message),
+    log: (message, level) =>
+      level === "warn" ? console.warn(message) : console.info(message),
   });
-  app.on("login", (event, _webContents, _details, authInfo, callback) => {
+  app.on("login", (event, _webContents, details, authInfo, callback) => {
     if (!authInfo.isProxy) return;
     event.preventDefault();
+    // webContents is null for a utility process; the prompt goes to the
+    // app window either way.
     prompter.handle(
       {
         host: authInfo.host,
@@ -414,22 +441,98 @@ function handleProxyLogins(): void {
         scheme: authInfo.scheme,
       },
       callback,
+      { firstAttempt: details.firstAuthAttempt },
     );
   });
   // Remembered answers live in memory until quit; open prompts are refused.
   app.on("will-quit", () => prompter.clear());
 }
 
+/** Makes a window in the background noticeable without taking the focus. */
+function drawAttentionTo(window: BrowserWindow): void {
+  if (window.isDestroyed() || window.isFocused() || e2eHidden) return;
+  if (!window.isVisible()) window.showInactive();
+  // Taskbar flash on Windows and Linux, a Dock bounce on macOS.
+  window.flashFrame(true);
+  window.once("focus", () => {
+    if (!window.isDestroyed()) window.flashFrame(false);
+  });
+}
+
+/**
+ * The window's map tiles are cross-origin images: Chromium never asks for
+ * proxy credentials for them, but reuses those the main process signed in
+ * with. So the main process signs in to the proxy of the basemap hosts
+ * once the window has loaded (it shows the prompt), and again when a
+ * window request fails at the proxy. Tiles that failed before the sign-in
+ * load on the next pan or zoom.
+ */
+function signInForWindowImages(window: BrowserWindow): void {
+  const scheduler = new ProxySignInScheduler({
+    resolveProxy: (url) => session.defaultSession.resolveProxy(url),
+    // A GET whose body is dropped at once: a `net.fetch` HEAD that gets a
+    // proxy's 407 hangs the main process (Electron 45).
+    probe: async (url) => {
+      const response = await fetchWithResilience(url, {}, { retries: 0 });
+      await response.body?.cancel().catch(() => undefined);
+    },
+    log: (message) => console.info(message),
+  });
+  session.defaultSession.webRequest.onErrorOccurred(
+    { urls: ["https://*/*"] },
+    (details) => {
+      if (details.webContentsId == null) return;
+      if (!/ERR_TUNNEL_CONNECTION_FAILED|ERR_PROXY_AUTH/.test(details.error))
+        return;
+      void scheduler.ensure(details.url);
+    },
+  );
+  window.webContents.once("did-finish-load", () => {
+    setTimeout(() => {
+      const hosts: string[] = [
+        ...BASEMAP_IMAGE_HOSTS,
+        ...BASEMAP_IMAGE_HOST_SUFFIXES,
+      ];
+      try {
+        const custom = customTemplateHost(getSettings().wmsTileUrl);
+        if (custom) hosts.unshift(custom);
+      } catch {
+        // Unreadable settings: the fixed hosts only.
+      }
+      // One sign-in per proxy: hosts behind the same proxy wait for it.
+      void (async () => {
+        for (const host of hosts) await scheduler.ensure(`https://${host}/`);
+      })();
+    }, PROXY_SIGNIN_DELAY_MS);
+  });
+}
+
 let mainWindow: BrowserWindow | null = null;
 const STARTUP_CHECK_DELAY_MS = 15_000;
+/** After the window has loaded, so its prompt is listening. */
+const PROXY_SIGNIN_DELAY_MS = 1_000;
 /** After the window is up, so loading the model does not slow the first paint. */
 const DETECTOR_WARM_UP_DELAY_MS = 1_500;
 
 app.whenReady().then(() => {
   serveRenderer(join(__dirname, "../renderer"));
-  // Chromium's network stack: system proxy and OS certificate store.
+  // Chromium's network stack: system proxy and OS certificate store. A
+  // proxy that asks for a password gets a sign-in handshake, since
+  // `net.fetch` itself never raises `login` (services/proxy-signin.service.ts).
+  const openSignInRequest = electronSignInRequest((options) =>
+    net.request(options),
+  );
   setHttpTransport(
-    electronNetTransport((input, init) => net.fetch(input, init)),
+    withProxySignIn(
+      electronNetTransport((input, init) => net.fetch(input, init)),
+      (url, signal, hooks) =>
+        signInToProxy(
+          url,
+          { open: openSignInRequest, prompter: currentProxyAuth },
+          signal,
+          hooks,
+        ),
+    ),
   );
   // Public services ask clients to identify themselves (Nominatim policy).
   setUserAgent(
@@ -512,6 +615,7 @@ app.whenReady().then(() => {
     );
   }
   mainWindow = createWindow();
+  signInForWindowImages(mainWindow);
   registerIpcHandlers(() => mainWindow);
   setAgentControlWindow(() => mainWindow);
   app.on("second-instance", () => {

@@ -332,19 +332,22 @@ export function ImageryHistorySection({
             {t("dashboard.detailDialog.stockSeries.cancel")}
           </Button>
         </div>
+      ) : scenes.length > 0 && due === 0 ? (
+        // Done is a state, not a disabled button.
+        <span className="text-xs text-muted-foreground" role="status">
+          {t("dashboard.detailDialog.stockSeries.allCounted")}
+        </span>
       ) : (
         <Button
           variant="outline"
           size="sm"
-          disabled={!canCount || (scenes.length > 0 && due === 0)}
+          disabled={!canCount}
           onClick={() => void scan()}
         >
           <Car />
           {scenes.length === 0
             ? t("dashboard.detailDialog.stockSeries.scanAll")
-            : due > 0
-              ? t("dashboard.detailDialog.stockSeries.scanDue", { count: due })
-              : t("dashboard.detailDialog.stockSeries.allCounted")}
+            : t("dashboard.detailDialog.stockSeries.scanDue", { count: due })}
         </Button>
       )}
       {!canCount && (
@@ -442,10 +445,18 @@ export function ImageryHistorySection({
         <Figure
           label={t("dashboard.detailDialog.stockSeries.evidence")}
           value={t(`dashboard.detailDialog.stockSeries.grade.${figures.grade}`)}
-          hint={t("dashboard.detailDialog.stockSeries.evidenceHint", {
-            count: figures.comparable,
-            years: num(figures.spanYears ?? 0, 1),
-          })}
+          hint={
+            figures.comparable === 0
+              ? t("dashboard.detailDialog.stockSeries.evidenceHintNone")
+              : figures.spanYears
+                ? t("dashboard.detailDialog.stockSeries.evidenceHint", {
+                    count: figures.comparable,
+                    years: num(figures.spanYears, 1),
+                  })
+                : t("dashboard.detailDialog.stockSeries.evidenceHintNoSpan", {
+                    count: figures.comparable,
+                  })
+          }
         />
       </dl>
 
@@ -561,10 +572,10 @@ export function ImageryHistorySection({
                     ? formatMeters(scene.image.resolutionM, i18n.language)
                     : "–"}
                 </TableCell>
-                <TableCell className="max-w-32">
-                  <Hint text={sourceOf(scene.image)} className="block truncate">
-                    {sourceOf(scene.image)}
-                  </Hint>
+                {/* Wraps instead of cutting "Vivid Advanced · Van…": the
+                    date column had room to spare. */}
+                <TableCell className="min-w-32 whitespace-normal break-words">
+                  {sourceOf(scene.image)}
                 </TableCell>
                 <TableCell>
                   {comparability ? (

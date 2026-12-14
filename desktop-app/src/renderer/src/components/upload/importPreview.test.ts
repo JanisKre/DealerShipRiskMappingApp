@@ -5,6 +5,7 @@ import {
   coordinateWarning,
   editPreviewRow,
   geocodePrecision,
+  isFlagged,
   isSelectable,
   needsAttention,
   placement,
@@ -148,6 +149,25 @@ describe("renewal preview", () => {
     expect(editPreviewRow(matched, { name: "Autohaus Alt" }).include).toBe(
       true,
     );
+  });
+
+  it("flags only what the row shows: no address hint on a matched row (D25)", () => {
+    const preview = buildPreviewRows(file, [2, 3, 4], [], book, "renew");
+    const streetOnly = { state: "found" as const, label: "Ring, Leipzig" };
+    // Matched: placed by its site, the address check does not apply.
+    expect(isFlagged(preview[0], streetOnly)).toBe(false);
+    expect(isFlagged(preview[0], { state: "notFound" })).toBe(false);
+    // A new row in the same file still gets the address hint.
+    const fresh = {
+      ...preview[2],
+      row: { ...preview[2].row, address: "C 3, Halle" },
+    };
+    expect(isFlagged(fresh, { state: "found", label: "C, Halle" })).toBe(true);
+    expect(isFlagged(fresh, { state: "found", label: "3, C, Halle" })).toBe(
+      false,
+    );
+    // Its own notes still count.
+    expect(isFlagged(preview[1], undefined)).toBe(true);
   });
 });
 

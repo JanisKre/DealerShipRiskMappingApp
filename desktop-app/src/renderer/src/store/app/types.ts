@@ -414,6 +414,11 @@ export interface PortfolioImportOptions {
    * empty current portfolio (the first import of a fresh start).
    */
   name: string;
+  /**
+   * In a renewal, "existing" and "new" classify only the added sites; an
+   * updated site keeps its business type unless the file's own column
+   * ("file") says otherwise.
+   */
   business: ImportBusinessMode;
   /** Parser report, kept for the import-quality notice. */
   report?: ImportReport;

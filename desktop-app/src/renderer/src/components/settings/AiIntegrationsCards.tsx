@@ -836,13 +836,17 @@ export function AiLogCard({
       description={t("aiLog.description")}
       contentClassName="space-y-4"
     >
-      <SwitchRow
-        label={t("aiLog.enable")}
-        hint={t("aiLog.enableHint")}
-        checked={enabled}
-        onChange={(aiLogEnabled) => void onUpdate({ aiLogEnabled })}
-      />
-      <AiLogRetentionRows settings={settings} onUpdate={onUpdate} />
+      {/* Rows divided like every other settings card; the rows bring
+          their own padding, so no extra gap between them. */}
+      <div className="divide-y">
+        <SwitchRow
+          label={t("aiLog.enable")}
+          hint={t("aiLog.enableHint")}
+          checked={enabled}
+          onChange={(aiLogEnabled) => void onUpdate({ aiLogEnabled })}
+        />
+        <AiLogRetentionRows settings={settings} onUpdate={onUpdate} />
+      </div>
       {page && page.entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("aiLog.empty")}</p>
       ) : (

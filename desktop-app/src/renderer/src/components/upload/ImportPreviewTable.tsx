@@ -32,8 +32,11 @@ import {
 import { Input } from "@renderer/components/ui/input";
 import {
   geocodePrecision,
+  isFlagged,
   isSelectable,
   needsAttention,
+  placedByExistingSite,
+  type AddressCheckResult,
   type PreviewRow,
 } from "./importPreview";
 import { localizeImportIssue } from "./importMessages";
@@ -41,11 +44,7 @@ import { localizeImportIssue } from "./importMessages";
 /** Preview rows listed at first; more on demand, so the dialog stays light. */
 const PREVIEW_PAGE = 50;
 
-type AddressCheck =
-  | { state: "checking" }
-  | { state: "found"; label: string }
-  | { state: "notFound" }
-  | { state: "error" };
+type AddressCheck = AddressCheckResult;
 
 /**
  * Row-by-row preview before anything is analysed: how each row will be
@@ -75,15 +74,7 @@ export function ImportPreviewTable({
   const [repairs, setRepairs] = useState<Record<string, RowRepair>>({});
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   // Rows the address check placed only roughly count as needing a look.
-  const flagged = rows.filter((row) => {
-    if (needsAttention(row)) return true;
-    const check = checks[row.row.id];
-    return (
-      check?.state === "notFound" ||
-      (check?.state === "found" &&
-        geocodePrecision(row.row.address ?? "", check.label).kind !== "exact")
-    );
-  });
+  const flagged = rows.filter((row) => isFlagged(row, checks[row.row.id]));
   const [onlyFlagged, setOnlyFlagged] = useState(
     () => rows.filter(needsAttention).length > 0,
   );
@@ -101,8 +92,13 @@ export function ImportPreviewTable({
 
   const filtered = onlyFlagged ? flagged : rows;
   const shown = filtered.slice(0, limit);
+  // A matched renewal row keeps its site's position: nothing to look up.
   const toCheck = rows.filter(
-    (row) => row.include && row.placement === "address" && !checks[row.row.id],
+    (row) =>
+      row.include &&
+      row.placement === "address" &&
+      !placedByExistingSite(row) &&
+      !checks[row.row.id],
   );
   // Rows that cannot be placed can never be ticked: they do not count,
   // or the header box would never read "all" and could not untick.
@@ -264,11 +260,13 @@ export function ImportPreviewTable({
                   aria-label={t("importPreview.toggleAll")}
                 />
               </TableHead>
-              <TableHead className="w-16 whitespace-normal text-right text-xs leading-tight">
+              {/* Narrow, one line; the placement column gets two fifths, so
+                  "old → new" contract lines do not break mid-value. */}
+              <TableHead className="w-px whitespace-nowrap text-right text-xs">
                 {t("importPreview.fileRow")}
               </TableHead>
               <TableHead>{t("importPreview.location")}</TableHead>
-              <TableHead className="w-48">
+              <TableHead className="w-2/5">
                 {t("importPreview.placement")}
               </TableHead>
             </TableRow>
@@ -505,8 +503,13 @@ function RenewalCell({
               <span className="text-muted-foreground">
                 {t(`portfolioImport.field.${change.field}`)}:
               </span>{" "}
-              {contractValueText(t, change.field, change.before)} →{" "}
-              {contractValueText(t, change.field, change.after)}
+              <span className="whitespace-nowrap">
+                {contractValueText(t, change.field, change.before)}
+              </span>{" "}
+              →{" "}
+              <span className="whitespace-nowrap">
+                {contractValueText(t, change.field, change.after)}
+              </span>
             </li>
           ))}
         </ul>

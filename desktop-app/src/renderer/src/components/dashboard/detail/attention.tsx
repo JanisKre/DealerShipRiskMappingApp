@@ -98,7 +98,11 @@ export function KeyFigure({
         tone === "warning" ? "border-warning/40 bg-warning/10" : ""
       }`}
     >
-      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      {/* Wraps instead of cutting: in a narrow dialog the EAL label read
+          "Erwarteter Hagelschaden p…". */}
+      <div className="text-xs leading-snug break-words text-muted-foreground">
+        {label}
+      </div>
       <div className="mt-0.5 truncate text-base font-semibold">{value}</div>
       {/* Two lines: "estimate · rank 3 of 10 with an EAL" did not fit
           one, and the cut-off part was the point of the hint. */}

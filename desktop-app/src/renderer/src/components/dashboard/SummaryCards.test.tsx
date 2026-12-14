@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { AnalyzedDealership } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { useAppStore } from "@renderer/store/appStore";
@@ -64,6 +64,28 @@ describe("SummaryCards", () => {
     });
     renderWithProviders(<SummaryCards dealerships={portfolio} />);
     expect(pageText()).toContain("eigene, nicht kalibrierte Parameter");
+  });
+
+  it("names the calibration status in the EAL ⓘ too (D7)", async () => {
+    const infoText = async (): Promise<string> => {
+      const button = screen
+        .getAllByRole("button")
+        .find((b) => /Hagel-EAL/.test(b.getAttribute("aria-label") ?? ""));
+      fireEvent.click(button!);
+      return (await screen.findByRole("dialog")).textContent ?? "";
+    };
+    const { unmount } = renderWithProviders(
+      <SummaryCards dealerships={portfolio} />,
+    );
+    expect(await infoText()).toContain("unkalibrierte Platzhalter");
+    unmount();
+    useAppStore.setState({
+      parameters: { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone3: 0.9 },
+    });
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    const own = await infoText();
+    expect(own).toContain("eigene Werte, nicht an Schadendaten kalibriert");
+    expect(own).not.toContain("Platzhalter");
   });
 
   it("shows no calibration badge once the parameters are calibrated", () => {

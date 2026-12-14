@@ -129,6 +129,12 @@ export function InsightsPanel({
             </Button>
           </div>
         )}
+        {/* Screening messages carry their qualification (docs/ui-system.md). */}
+        {alerts.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("underwriting.screeningNote")}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

@@ -33,7 +33,7 @@ const LABELS = {
       reviewAt: "Entschieden am",
       notes: "Notizen",
       reviewPoints: "Prüfpunkte",
-      limit: "Limit",
+      limit: "Höchstentschädigung",
       nameAddress: "Standort / Adresse",
     },
     reviewPoints: {
@@ -67,8 +67,8 @@ const LABELS = {
       renewal: "Bestandsaktualisierung",
     },
     fields: {
-      assetValue: "Deklarierter Wert",
-      productLimitEur: "Limit",
+      assetValue: "Versicherungssumme",
+      productLimitEur: "Höchstentschädigung",
       deductibleEur: "Selbstbehalt",
       insured: "Geschäftsart",
       group: "Gruppe",
@@ -101,8 +101,8 @@ const LABELS = {
         exposure: "Exposure (EUR)",
         eal: "Hagel-EAL (EUR/Jahr)",
         hailZone: "Hagelzone",
-        assetValue: "Deklarierter Wert (EUR)",
-        limit: "Limit (EUR)",
+        assetValue: "Versicherungssumme (EUR)",
+        limit: "Höchstentschädigung (EUR)",
         deductible: "Selbstbehalt (EUR)",
         accumulation: "Kumul-Exposure (EUR)",
         accumulations: "Kumulationen (≥ 2 Standorte)",
@@ -122,7 +122,7 @@ const LABELS = {
         "Fahrzeuge",
         "Exposure",
         "Hagelzone",
-        "Summe Limits",
+        "Summe Höchstentschädigungen",
         "Anteil Exposure",
       ],
       accumulationNone: "Keine Kumulation von zwei oder mehr Standorten.",
@@ -153,7 +153,7 @@ const LABELS = {
       reviewAt: "Decided on",
       notes: "Notes",
       reviewPoints: "Review points",
-      limit: "Limit",
+      limit: "Maximum indemnity",
       nameAddress: "Site / address",
     },
     reviewPoints: {
@@ -187,8 +187,8 @@ const LABELS = {
       renewal: "renewal import",
     },
     fields: {
-      assetValue: "Declared value",
-      productLimitEur: "Limit",
+      assetValue: "Sum insured",
+      productLimitEur: "Maximum indemnity",
       deductibleEur: "Deductible",
       insured: "Business type",
       group: "Group",
@@ -221,8 +221,8 @@ const LABELS = {
         exposure: "Exposure (EUR)",
         eal: "Hail EAL (EUR/year)",
         hailZone: "Hail zone",
-        assetValue: "Declared value (EUR)",
-        limit: "Limit (EUR)",
+        assetValue: "Sum insured (EUR)",
+        limit: "Maximum indemnity (EUR)",
         deductible: "Deductible (EUR)",
         accumulation: "Accumulation exposure (EUR)",
         accumulations: "Accumulations (≥ 2 sites)",
@@ -242,7 +242,7 @@ const LABELS = {
         "Vehicles",
         "Exposure",
         "Hail zone",
-        "Sum of limits",
+        "Sum of maximum indemnities",
         "Share of exposure",
       ],
       accumulationNone: "No accumulation of two or more sites.",
@@ -273,7 +273,7 @@ const LABELS = {
       reviewAt: "Décidé le",
       notes: "Notes",
       reviewPoints: "Points à vérifier",
-      limit: "Limite",
+      limit: "Indemnité maximale",
       nameAddress: "Site / adresse",
     },
     reviewPoints: {
@@ -307,8 +307,8 @@ const LABELS = {
       renewal: "mise à jour du portefeuille",
     },
     fields: {
-      assetValue: "Valeur déclarée",
-      productLimitEur: "Limite",
+      assetValue: "Somme assurée",
+      productLimitEur: "Indemnité maximale",
       deductibleEur: "Franchise",
       insured: "Type d'affaire",
       group: "Groupe",
@@ -341,8 +341,8 @@ const LABELS = {
         exposure: "Exposition (EUR)",
         eal: "EAL grêle (EUR/an)",
         hailZone: "Zone de grêle",
-        assetValue: "Valeur déclarée (EUR)",
-        limit: "Limite (EUR)",
+        assetValue: "Somme assurée (EUR)",
+        limit: "Indemnité maximale (EUR)",
         deductible: "Franchise (EUR)",
         accumulation: "Exposition du cumul (EUR)",
         accumulations: "Cumuls (≥ 2 sites)",
@@ -362,7 +362,7 @@ const LABELS = {
         "Véhicules",
         "Exposition",
         "Zone de grêle",
-        "Somme des limites",
+        "Somme des indemnités maximales",
         "Part de l'exposition",
       ],
       accumulationNone: "Aucun cumul de deux sites ou plus.",
@@ -449,7 +449,8 @@ export function historyCells(
 /**
  * Portfolio-level parameter change log (who, when, which parameter
  * old → new, calibration status). Parameter names stay the technical keys
- * of the risk parameters, which the methodology sheet and docs use too.
+ * of the risk parameters, which the methodology sheet and docs use too; the
+ * calibration fields, which are not risk parameters, get a readable name.
  */
 const PARAMETER_LOG_LABELS = {
   de: {
@@ -461,13 +462,18 @@ const PARAMETER_LOG_LABELS = {
       "Parameter",
       "Vorher",
       "Nachher",
-      "Kalibrierstatus",
+      "Kalibrierungsstatus",
       "Quelle der Kalibrierung",
     ],
     status: {
       placeholder: "Platzhalter",
       own: "Eigene Werte",
       calibrated: "Kalibriert",
+    },
+    fields: {
+      hailCalibrationStatus: "Kalibrierungsstatus",
+      hailCalibrationSource: "Quelle der Kalibrierung",
+      hailCalibrationDate: "Stand der Kalibrierung",
     },
   },
   en: {
@@ -487,6 +493,11 @@ const PARAMETER_LOG_LABELS = {
       own: "Own values",
       calibrated: "Calibrated",
     },
+    fields: {
+      hailCalibrationStatus: "Calibration status",
+      hailCalibrationSource: "Calibration source",
+      hailCalibrationDate: "Calibration date",
+    },
   },
   fr: {
     sheet: "Historique des paramètres",
@@ -505,6 +516,11 @@ const PARAMETER_LOG_LABELS = {
       own: "Valeurs propres",
       calibrated: "Calibré",
     },
+    fields: {
+      hailCalibrationStatus: "Statut de calibrage",
+      hailCalibrationSource: "Source du calibrage",
+      hailCalibrationDate: "Date du calibrage",
+    },
   },
 } as const;
 
@@ -521,21 +537,23 @@ export function parameterLogRows(
 ): string[][] {
   const L = parameterLogLabels(locale);
   const intl = { de: "de-DE", en: "en-GB", fr: "fr-FR" }[locale];
-  const text = (v: ParameterChange["before"]): string =>
+  const text = (key: string, v: ParameterChange["before"]): string =>
     typeof v === "number"
       ? new Intl.NumberFormat(intl, { maximumFractionDigits: 6 }).format(v)
       : typeof v === "boolean"
         ? v
           ? "true"
           : "false"
-        : (L.status[v as keyof typeof L.status] ?? v ?? "");
+        : key === "hailCalibrationStatus"
+          ? (L.status[v as keyof typeof L.status] ?? v ?? "")
+          : (v ?? "");
   return (log ?? []).flatMap((entry) =>
     entry.changes.map((change) => [
       entry.at,
       entry.editor ?? "",
-      change.key,
-      text(change.before),
-      text(change.after),
+      L.fields[change.key as keyof typeof L.fields] ?? change.key,
+      text(change.key, change.before),
+      text(change.key, change.after),
       L.status[entry.calibrationStatus],
       [entry.calibrationSource, entry.calibrationDate]
         .filter(Boolean)

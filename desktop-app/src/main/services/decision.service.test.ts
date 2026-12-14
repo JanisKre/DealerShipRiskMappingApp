@@ -279,17 +279,47 @@ describe("engines", () => {
   it("follows the AI provider when automatic", () => {
     mocks.settings = {
       language: "en",
-      llm: { provider: "openai", model: "gpt-6.2-sol" },
+      llm: { provider: "openai", model: "gpt-6.2-sol", hasApiKey: true },
     };
     mocks.openAiKey = "sk-test";
     expect(currentEngine()).toBe("openai");
     mocks.settings = {
       language: "en",
-      llm: { provider: "claude", model: "claude-fable-5-2" },
+      llm: { provider: "claude", model: "claude-fable-5-2", hasApiKey: true },
     };
     expect(currentEngine()).toBe("llm");
     mocks.settings = { language: "en" };
     expect(() => currentEngine()).toThrow(LLM_NOT_CONFIGURED);
+  });
+
+  it("offers no engine while the AI is not usable", () => {
+    // A model name alone is not a setup: a hosted provider needs its key.
+    mocks.openAiKey = null;
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "claude", model: "claude-fable-5-2", hasApiKey: false },
+    };
+    expect(() => currentEngine()).toThrow(LLM_NOT_CONFIGURED);
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "openai", model: "gpt-6.2-sol", hasApiKey: false },
+    };
+    expect(() => currentEngine()).toThrow(LLM_NOT_CONFIGURED);
+    // An explicit engine without its key is not usable either.
+    mocks.settings = { language: "en", decisions: { engine: "google" } };
+    expect(() => currentEngine()).toThrow(LLM_NOT_CONFIGURED);
+    mocks.settings = {
+      language: "en",
+      decisions: { engine: "llm" },
+      llm: { provider: "claude", model: "claude-fable-5-2", hasApiKey: false },
+    };
+    expect(() => currentEngine()).toThrow(LLM_NOT_CONFIGURED);
+    // A local provider needs no key.
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "local", model: "gemma-4", hasApiKey: false },
+    };
+    expect(currentEngine()).toBe("llm");
   });
 });
 
@@ -354,7 +384,7 @@ describe("answering a location", () => {
   it("falls back to the AI model, without probabilities", async () => {
     mocks.settings = {
       language: "en",
-      llm: { provider: "claude", model: "claude-fable-5-2" },
+      llm: { provider: "claude", model: "claude-fable-5-2", hasApiKey: true },
     };
     mocks.llmAnswer = { imageUsable: "yes", hailNet: "yes", canopy: "maybe" };
     const run = await answerSiteQuestions(48.1, 11.5, undefined);

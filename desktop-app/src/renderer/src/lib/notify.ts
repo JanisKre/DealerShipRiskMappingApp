@@ -2,6 +2,7 @@ import { toast, type ExternalToast } from "sonner";
 import i18n from "@renderer/i18n";
 import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
 import { AI_BLOCKED_BY_POLICY } from "@shared/policy";
+import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 
 /**
  * The one way the app answers an action with a transient message.
@@ -72,6 +73,9 @@ export function errorReason(error: unknown): string {
     return i18n.t("common.aiNotConfigured");
   if (reason.startsWith(AI_BLOCKED_BY_POLICY))
     return i18n.t("common.aiBlockedByPolicy");
+  // Also inside a service's own message ("Geocoding failed: PROXY_AUTH_…").
+  if (reason.includes(PROXY_AUTH_MISSING))
+    return i18n.t("common.proxyAuthMissing");
   return reason;
 }
 
