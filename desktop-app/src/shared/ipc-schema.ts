@@ -1,10 +1,18 @@
 import { z } from "zod";
+import {
+  PortfolioQueryContextSchema,
+  PortfolioQuerySchema,
+} from "./portfolio-query";
 import { PolicyStatusSchema } from "./policy";
 import {
   REVIEW_PLAN_MAX_ITEMS,
   ReviewPlanItemSchema,
   ReviewPlanSchema,
 } from "./review-plan";
+import {
+  ADDRESS_REPAIR_MAX_ROWS,
+  AddressRepairRowSchema,
+} from "./address-repair";
 import { ScenarioDraftSchema } from "./scenario-draft";
 import {
   BuildingOverlayRequestSchema,
@@ -76,6 +84,17 @@ import {
   type StockSceneReview,
 } from "./stock-series";
 import { HF_REPO_ID_PATTERN, OLLAMA_HF_MODEL_PATTERN } from "./llm-config";
+import {
+  ANALYSIS_JOB_MAX_SITES,
+  AnalysisJobAckSchema,
+  AnalysisJobIdSchema,
+  AnalysisJobParametersSchema,
+  AnalysisJobStartSchema,
+  AnalysisJobStateRequestSchema,
+  AnalysisJobStateSchema,
+  AnalysisJobSummarySchema,
+} from "./analysis-job";
+import { RiskBoundarySchema, SiteRiskInputsSchema } from "./recompute-site";
 import {
   ImageryCandidateSchema,
   ImagerySelectionSchema,
@@ -395,6 +414,13 @@ export const CLIPBOARD_TEXT_MAX_CHARS = 100_000;
 /** UI language passed to exports so files and dialogs match the app. */
 export const ExportLocaleSchema = z.enum(["de", "en", "fr"]);
 
+/** The saved portfolio an export reads (main loads it from the database). */
+const ExportSessionIdSchema = z.string().min(1).max(200);
+/** The sites of a filtered selection, by id. */
+const ExportSiteIdsSchema = z
+  .array(z.string().min(1).max(200))
+  .max(ANALYSIS_JOB_MAX_SITES);
+
 /**
  * A settings update names only the fields it changes. `partial()` alone
  * keeps the default of `language`, so an update without a language would
@@ -414,6 +440,9 @@ const LongitudeSchema = z.number().min(-180).max(180);
 /** Largest import the main process parses (about 20 MB of text). */
 export const IMPORT_TEXT_MAX_CHARS = 20_000_000;
 export const IMPORT_BASE64_MAX_CHARS = 28_000_000;
+
+/** Random id the window gives an AI request so it can cancel it. */
+const LlmRequestIdSchema = z.string().uuid();
 
 export const ipcRequest = {
   /** Only paths the main process remembered from a save dialog are shown. */
@@ -519,11 +548,17 @@ export const ipcRequest = {
     lon: LongitudeSchema,
     assetValue: z.number().nonnegative().optional(),
     detection: DetectionResultSchema.optional(),
-    boundary: BoundaryResultSchema.optional(),
+    /** The outline is not needed for a score (shared/recompute-site.ts). */
+    boundary: RiskBoundarySchema.optional(),
     parameters: RiskParametersSchema.optional(),
     natCat: NatCatAssessmentSchema.optional(),
     /** Postcode hail zone from the analysis; drives λ_z in the hail EAL. */
     hailZone: HailZoneSchema.optional(),
+  }),
+  /** One rescore of many sites (a parameter change): counts, no geometry. */
+  "risk:scoreSites": z.object({
+    sites: z.array(SiteRiskInputsSchema).max(ANALYSIS_JOB_MAX_SITES),
+    parameters: RiskParametersSchema,
   }),
   "natcat:resolve": z.object({
     lat: z.number().finite().min(-90).max(90),
@@ -534,6 +569,11 @@ export const ipcRequest = {
     dealership: DealershipInputSchema,
     parameters: RiskParametersSchema.optional(),
   }),
+  "analysisJob:start": AnalysisJobStartSchema,
+  "analysisJob:cancel": AnalysisJobIdSchema,
+  "analysisJob:parameters": AnalysisJobParametersSchema,
+  "analysisJob:ack": AnalysisJobAckSchema,
+  "analysisJob:attach": AnalysisJobStateRequestSchema,
   "sessions:list": z.void(),
   "sessions:load": z.object({ id: z.string() }),
   "sessions:save": z.object({ session: SessionSchema }),
@@ -567,9 +607,20 @@ export const ipcRequest = {
   }),
   "llm:columnMapping": z.object({
     columns: z.array(ImportColumnSchema).min(1).max(MAPPING_MAX_COLUMNS),
+    /** Names the request for its cancel button (`llm:cancel`). */
+    requestId: LlmRequestIdSchema.optional(),
   }),
   "llm:reviewPlan": z.object({
     items: z.array(ReviewPlanItemSchema).min(1).max(REVIEW_PLAN_MAX_ITEMS),
+  }),
+  "llm:addressRepair": z.object({
+    rows: z.array(AddressRepairRowSchema).min(1).max(ADDRESS_REPAIR_MAX_ROWS),
+    /**
+     * The origin of the cloud provider the user agreed to send addresses
+     * to for this run; not needed for a model on this computer.
+     */
+    consentOrigin: z.string().url().max(300).optional(),
+    requestId: LlmRequestIdSchema.optional(),
   }),
   "llm:dashboardSurface": z.object({
     prompt: z.string().trim().min(1).max(2_000),
@@ -586,8 +637,9 @@ export const ipcRequest = {
   "dashboards:load": z.object({ id: z.string() }),
   "dashboards:save": z.object({ dashboard: DashboardSchema }),
   "dashboards:delete": z.object({ id: z.string() }),
+  /** Exports read the saved portfolio by id; the window saves first. */
   "portfolio:export": z.object({
-    session: SessionSchema,
+    sessionId: ExportSessionIdSchema,
     locale: ExportLocaleSchema.optional(),
   }),
   /** Optional for callers that predate the localised dialog title. */
@@ -595,22 +647,24 @@ export const ipcRequest = {
     .object({ locale: ExportLocaleSchema.optional() })
     .optional(),
   "report:export": z.object({
-    session: SessionSchema,
+    sessionId: ExportSessionIdSchema,
     format: z.enum(["csv", "pdf", "excel"]),
     /** Language of the report, its headers and the save dialog. */
     locale: ExportLocaleSchema.optional(),
     /** Include notes, review reasons and the history (opt-in). */
     includeNotes: z.boolean().optional(),
-    /** Size of the whole portfolio when `session` is a filtered selection. */
-    portfolioSites: z.number().int().nonnegative().max(1_000_000).optional(),
+    /** A filtered selection: only these sites (default: all). */
+    siteIds: ExportSiteIdsSchema.optional(),
   }),
   "report:comparison": z.object({
-    /** The active portfolio and the state it is compared with. */
-    current: SessionSchema,
-    baseline: SessionSchema,
+    /** The active portfolio and the saved state it is compared with. */
+    currentId: ExportSessionIdSchema,
+    baselineId: ExportSessionIdSchema,
     locale: ExportLocaleSchema.optional(),
   }),
   "report:locations": z.object({
+    /** One combined PDF (with a contents page) instead of one file per site. */
+    combined: z.boolean().optional(),
     items: z
       .array(
         z.object({
@@ -626,8 +680,10 @@ export const ipcRequest = {
     includeNotes: z.boolean().optional(),
   }),
   "report:readonlyView": z.object({
-    session: SessionSchema,
+    sessionId: ExportSessionIdSchema,
     locale: ExportLocaleSchema.optional(),
+    /** A filtered selection: only these sites (default: all). */
+    siteIds: ExportSiteIdsSchema.optional(),
   }),
   "report:location": z.object({
     dealership: AnalyzedDealershipSchema,
@@ -738,7 +794,8 @@ export const ipcRequest = {
   "aiLog:get": z.object({ id: z.number().int().nonnegative() }),
   // An explicit literal, like the data reset: the record book is evidence.
   "aiLog:clear": z.object({ confirm: z.literal("clear-ai-log") }),
-  "aiLog:export": z.void(),
+  // Without a format: JSON (as before the CSV export existed).
+  "aiLog:export": z.object({ format: z.enum(["json", "csv"]) }).optional(),
   "gateway:status": z.void(),
   "gateway:rotateToken": z.void(),
   "gateway:copySetup": z.object({
@@ -781,6 +838,8 @@ export const ipcRequest = {
   }),
   // Site questions on the aerial image (shared/site-questions.ts).
   "decisions:answer": z.object({
+    /** The location, for the AI record book. */
+    siteId: z.string().max(200).optional(),
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     boundary: BoundaryResultSchema.optional(),
@@ -798,6 +857,8 @@ export const ipcRequest = {
   "llm:evidenceMemo": z.object({
     dealership: AnalyzedDealershipSchema,
     parameters: RiskParametersSchema.optional(),
+    /** Names the request for its cancel button (`llm:cancel`). */
+    requestId: LlmRequestIdSchema.optional(),
   }),
   "llm:questionnaireAnswers": z.object({
     /** The location, for the AI record book. */
@@ -812,6 +873,16 @@ export const ipcRequest = {
       .min(1)
       .max(QUESTION_IDS.length),
     reply: z.string().trim().min(20).max(REPLY_MAX_CHARS),
+    /** Names the request for its cancel button (`llm:cancel`). */
+    requestId: LlmRequestIdSchema.optional(),
+  }),
+  /** Aborts a running AI request started with this `requestId`. */
+  "llm:cancel": z.object({ requestId: LlmRequestIdSchema }),
+  // A chat question over the whole portfolio; the app computes the answer.
+  "llm:portfolioQuery": z.object({
+    question: z.string().trim().min(1).max(2_000),
+    context: PortfolioQueryContextSchema,
+    requestId: LlmRequestIdSchema.optional(),
   }),
 } as const;
 
@@ -857,6 +928,21 @@ export const ipcResponse = {
   "natcat:resolve": NatCatAssessmentSchema.nullable(),
   "natcat:testConnector": NatCatConnectorTestSchema,
   "analyze:dealership": AnalyzedDealershipSchema,
+  "risk:scoreSites": z.object({
+    results: z
+      .array(
+        z.union([
+          z.object({ id: z.string(), risk: RiskAssessmentSchema }),
+          z.object({ id: z.string(), error: z.string().max(2_000) }),
+        ]),
+      )
+      .max(ANALYSIS_JOB_MAX_SITES),
+  }),
+  "analysisJob:start": AnalysisJobSummarySchema,
+  "analysisJob:cancel": z.void(),
+  "analysisJob:parameters": z.void(),
+  "analysisJob:ack": z.void(),
+  "analysisJob:attach": AnalysisJobStateSchema,
   "sessions:list": z.array(
     z.object({
       id: z.string(),
@@ -885,6 +971,9 @@ export const ipcResponse = {
   "llm:chatIntent": z.object({ intent: z.enum(["create", "edit", "chat"]) }),
   "llm:reviewPlan": ReviewPlanSchema,
   "llm:columnMapping": ColumnOverridesSchema,
+  "llm:addressRepair": z
+    .array(AddressRepairRowSchema)
+    .max(ADDRESS_REPAIR_MAX_ROWS),
   "llm:chatTools": z.object({ calls: z.array(ChatToolCallSchema) }),
   "llm:scenarioDraft": ScenarioDraftSchema,
   "llm:dashboardSurface": z.discriminatedUnion("ok", [
@@ -911,7 +1000,7 @@ export const ipcResponse = {
   "report:location": z.object({ path: z.string().nullable() }),
   "report:comparison": z.object({ path: z.string().nullable() }),
   "report:locations": z.object({
-    /** The folder the reports went into; null when cancelled. */
+    /** The folder (the PDF file for a combined report); null when cancelled. */
     path: z.string().nullable(),
     count: z.number().int().nonnegative(),
   }),
@@ -1016,11 +1105,17 @@ export const ipcResponse = {
   // `model`: the model that wrote it, named in the note when adopted.
   "llm:evidenceMemo": EvidenceMemoSchema.extend({
     model: z.string().max(200).optional(),
+    /** Prompt template and version, kept with a report commentary. */
+    promptId: z.string().max(120).optional(),
   }),
   "llm:questionnaireAnswers": z.object({
     answers: z.array(QuestionnaireAnswerSchema),
     model: z.string().max(200).optional(),
   }),
+  // false: nothing with this id was running (already done or cancelled).
+  "llm:cancel": z.object({ ok: z.boolean() }),
+  // null: the question is not a query over the portfolio.
+  "llm:portfolioQuery": z.object({ query: PortfolioQuerySchema.nullable() }),
 } as const;
 
 export type IpcRequest = {
@@ -1063,6 +1158,8 @@ export const llmStreamRequest = {
       "eventNotice",
     ]),
     facts: z.string().min(1).max(LLM_EXPLAIN_MAX_CHARS),
+    /** The location the explanation is about, for the AI record book. */
+    siteId: z.string().max(200).optional(),
   }),
 } as const;
 

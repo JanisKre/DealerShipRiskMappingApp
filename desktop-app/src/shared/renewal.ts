@@ -16,18 +16,24 @@ import { addressKey, businessNameKey } from "./name-normalize";
  * the preview and the import read the same result.
  *
  * Matching is explicit and shown per row, in this order:
- * 1. the same id (a portfolio file or a file that carries the app's ids),
- * 2. the same normalised address (`addressKey`; ties broken by name),
- * 3. the same normalised business name (`businessNameKey`).
+ * 1. the same contract number / site ID (the optional import field
+ *    `contractId`, a stable key from the customer's own system),
+ * 2. the same id (a portfolio file or a file that carries the app's ids),
+ * 3. the same normalised address (`addressKey`; ties broken by name),
+ * 4. the same normalised business name (`businessNameKey`).
  * A step with several candidates matches nothing ("ambiguous"): a chain's
  * branches must not be merged by guess. Each site is matched at most once.
  */
 
-export type RenewalMatchBy = "id" | "address" | "name";
+export type RenewalMatchBy = "contractId" | "id" | "address" | "name";
 
 export type RenewalMatch =
   | { kind: "matched"; existingId: string; by: RenewalMatchBy }
-  | { kind: "ambiguous"; by: Exclude<RenewalMatchBy, "id">; count: number }
+  | {
+      kind: "ambiguous";
+      by: Exclude<RenewalMatchBy, "id" | "contractId">;
+      count: number;
+    }
   | { kind: "none" };
 
 export type ContractValue = number | boolean | string;
@@ -56,6 +62,11 @@ function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
   return map;
 }
 
+/** Contract id as a comparison key: trimmed, case-insensitive. */
+function contractKey(d: { contractId?: string }): string {
+  return d.contractId?.trim().toLowerCase() ?? "";
+}
+
 /** Matches every file row to at most one existing site (see above). */
 export function matchRenewalRows(
   rows: DealershipInput[],
@@ -67,9 +78,28 @@ export function matchRenewalRows(
   const byAddress = groupBy(existing, (d) => addressKey(bareAddress(d)));
   const byName = groupBy(existing, (d) => businessNameKey(d.name));
 
+  // Pass 0: the contract number / site ID. A key that several stored sites
+  // (or several rows) share is no key: those rows fall through to the
+  // next steps.
+  const byContract = groupBy(existing, contractKey);
+  const rowsPerContract = groupBy(rows, contractKey);
+  rows.forEach((row, index) => {
+    const key = contractKey(row);
+    if (!key || (rowsPerContract.get(key)?.length ?? 0) > 1) return;
+    const candidates = byContract.get(key) ?? [];
+    if (candidates.length !== 1 || claimed.has(candidates[0].id)) return;
+    claimed.add(candidates[0].id);
+    result[index] = {
+      kind: "matched",
+      existingId: candidates[0].id,
+      by: "contractId",
+    };
+  });
+
   // Pass 1: ids. Runs for every row first, so an id match is never taken
   // by an earlier row's address or name match.
   rows.forEach((row, index) => {
+    if (result[index].kind === "matched") return;
     const hit = byId.get(row.id);
     if (hit && !claimed.has(hit.id)) {
       claimed.add(hit.id);

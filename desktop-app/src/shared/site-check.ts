@@ -223,6 +223,7 @@ export function answersFromSiteCheck(check: SiteCheck): SiteAnswer[] {
     model: check.model.slice(0, 200),
     imageCapturedAt: check.imageCapturedAt,
     imageLabel: check.imageLabel.slice(0, 200),
+    imageUsable: f.imageUsable,
   };
   const values: Array<[SiteAnswer["question"], string]> = [
     ["hailNet", f.imageUsable ? f.hailNet : "unclear"],
@@ -231,4 +232,34 @@ export function answersFromSiteCheck(check: SiteCheck): SiteAnswer[] {
     ["openAirShare", f.imageUsable ? f.openAirShare : "unclear"],
   ];
   return values.map(([question, value]) => ({ ...base, question, value }));
+}
+
+/** What a boundary verdict says to the question "does the boundary fit?". */
+const FITS: Record<BoundaryVerdict, string> = {
+  plausible: "yes",
+  tooLarge: "no",
+  tooSmall: "no",
+  wrongPlace: "no",
+  unclear: "unclear",
+};
+
+/**
+ * The boundary second opinion as an answer of the AI model to
+ * `boundaryFits`, so it lands in the checklist and, as a "no", in the
+ * review queue (shared/review-signals.ts). Whether the image was usable is
+ * not asked here and stays unset.
+ */
+export function answerFromBoundaryOpinion(
+  opinion: BoundaryOpinion,
+): SiteAnswer {
+  return {
+    question: "boundaryFits",
+    value: FITS[opinion.verdict],
+    source: "model",
+    at: opinion.checkedAt,
+    engine: "llm",
+    model: opinion.model.slice(0, 200),
+    imageCapturedAt: opinion.imageCapturedAt,
+    imageLabel: opinion.imageLabel.slice(0, 200),
+  };
 }

@@ -23,6 +23,7 @@ export const IMPORT_FIELDS = [
   "productLimitEur",
   "deductibleEur",
   "website",
+  "contractId",
 ] as const;
 export const ImportFieldSchema = z.enum(IMPORT_FIELDS);
 export type ImportField = z.infer<typeof ImportFieldSchema>;

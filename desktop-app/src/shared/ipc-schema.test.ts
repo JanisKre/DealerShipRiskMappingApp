@@ -1,3 +1,4 @@
+import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import { describe, expect, it } from "vitest";
 import { DEALERSHIP_NOTES_MAX_LENGTH } from "./constants";
 import {
@@ -210,13 +211,55 @@ describe("export locale", () => {
 
   it("accepts the three UI languages and nothing else", () => {
     const report = ipcRequest["report:export"];
+    const sessionId = session.id;
     expect(
-      report.safeParse({ session, format: "csv", locale: "de" }).success,
+      report.safeParse({ sessionId, format: "csv", locale: "de" }).success,
     ).toBe(true);
-    expect(report.safeParse({ session, format: "csv" }).success).toBe(true);
+    expect(report.safeParse({ sessionId, format: "csv" }).success).toBe(true);
     expect(
-      report.safeParse({ session, format: "csv", locale: "../x" }).success,
+      report.safeParse({ sessionId, format: "csv", locale: "../x" }).success,
     ).toBe(false);
+  });
+
+  it("exports by portfolio id and selection, never a whole session", () => {
+    const report = ipcRequest["report:export"];
+    const parsed = report.parse({
+      sessionId: "s1",
+      format: "pdf",
+      siteIds: ["a", "b"],
+      session,
+    });
+    // The session the window might still send is dropped, not used.
+    expect(parsed).toEqual({
+      sessionId: "s1",
+      format: "pdf",
+      siteIds: ["a", "b"],
+    });
+    expect(report.safeParse({ format: "pdf" }).success).toBe(false);
+    expect(
+      report.safeParse({ sessionId: "s1", format: "pdf", siteIds: [""] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("scores many sites without their boxes and outlines", () => {
+    const request = ipcRequest["risk:scoreSites"].parse({
+      sites: [
+        {
+          id: "a",
+          lat: 51,
+          lon: 7,
+          detection: {
+            vehicleCount: 2,
+            confidence: 0.9,
+            model: "m",
+            boxes: [{ x: 0, y: 0, w: 1, h: 1, score: 1, cls: "car" }],
+          },
+        },
+      ],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    expect(request.sites[0].detection).not.toHaveProperty("boxes");
   });
 
   it("keeps the portfolio import callable without a payload", () => {

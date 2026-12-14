@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "./geo";
 import { z } from "zod";
 // Named imports: in the main-process CJS bundle a default import compiles to
 // the module object, not the function (see boundary-geometry-utils.ts).
@@ -131,7 +132,9 @@ function ringPerimeter(ring: Ring): number {
     const [lon0, lat0] = ring[i - 1];
     const [lon1, lat1] = ring[i];
     const dx =
-      (lon1 - lon0) * 111_320 * Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180);
+      (lon1 - lon0) *
+      METRES_PER_DEGREE *
+      Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180);
     const dy = (lat1 - lat0) * 110_540;
     total += Math.hypot(dx, dy);
   }

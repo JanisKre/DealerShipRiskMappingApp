@@ -143,5 +143,94 @@
       "{\"answers\": [{\"questionId\": \"coveredSpaces\"",
       "{\"answers\": [{\"questionId\": \"coveredSpaces\", \"answer\""
     ]
+  },
+  "portfolioQuery": {
+    "pq01-de-count-zone": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 4}, \"measure\": \"count\"}}"
+    ],
+    "pq02-de-new-business": [
+      "{\"query\": {\"filter\": {\"business\": \"new\"}, \"measure\": \"count\"}}"
+    ],
+    "pq03-de-eal-zone-new": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 4, \"business\": \"new\"}, \"measure\": \"eal\"}}"
+    ],
+    "pq04-de-per-zone": [
+      "{\"query\": {\"measure\": \"eal\", \"groupBy\": \"hailZone\"}}"
+    ],
+    "pq05-de-top5": ["{\"query\": {\"measure\": \"eal\", \"top\": 5}}"],
+    "pq06-de-partner": [
+      "{\"query\": {\"filter\": {\"salesPartner\": \"makler nord gmbh\"}, \"measure\": \"count\"}}"
+    ],
+    "pq07-de-exposure-city": [
+      "{\"query\": {\"filter\": {\"city\": \"München\"}, \"measure\": \"exposure\"}}"
+    ],
+    "pq08-de-vehicles-existing": [
+      "{\"query\": {\"filter\": {\"business\": \"existing\"}, \"measure\": \"vehicles\"}}"
+    ],
+    "pq09-de-not-analysed": [
+      "{\"query\": {\"status\": \"notAnalysed\", \"measure\": \"count\"}}"
+    ],
+    "pq10-de-without-eal": [
+      "{\"query\": {\"status\": \"withoutEal\", \"measure\": \"count\"}}"
+    ],
+    "pq11-de-boundary": [
+      "{\"query\": {\"filter\": {\"boundaryReview\": true}, \"measure\": \"count\"}}"
+    ],
+    "pq12-de-postcode": [
+      "{\"query\": {\"filter\": {\"postcodePrefix\": \"80\"}, \"measure\": \"count\"}}"
+    ],
+    "pq13-de-exactly-zone3": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 3, \"maxHailZone\": 3}, \"measure\": \"count\"}}"
+    ],
+    "pq14-de-zone-max2": [
+      "{\"query\": {\"filter\": {\"maxHailZone\": 2}, \"measure\": \"exposure\"}}"
+    ],
+    "pq15-de-per-partner": [
+      "{\"query\": {\"measure\": \"eal\", \"groupBy\": \"salesPartner\"}}"
+    ],
+    "pq16-de-subportfolio": [
+      "{\"query\": {\"filter\": {\"subPortfolio\": \"Premium\"}, \"measure\": \"count\"}}"
+    ],
+    "pq17-de-group-top": [
+      "{\"query\": {\"filter\": {\"group\": \"Autohaus Weber Gruppe\"}, \"measure\": \"exposure\", \"top\": 3}}"
+    ],
+    "pq18-de-count-by-business": [
+      "{\"query\": {\"measure\": \"count\", \"groupBy\": \"business\"}}"
+    ],
+    "pq19-de-single-site": ["{\"query\": null}"],
+    "pq20-de-method": ["{\"query\": null}"],
+    "pq21-en-count": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 4}, \"measure\": \"count\"}}"
+    ],
+    "pq22-en-eal-partner": [
+      "{\"query\": {\"filter\": {\"salesPartner\": \"Agentur Süd\"}, \"measure\": \"eal\"}}"
+    ],
+    "pq23-en-top10-exposure": [
+      "{\"query\": {\"filter\": {\"business\": \"new\"}, \"measure\": \"exposure\", \"top\": 10}}"
+    ],
+    "pq24-en-per-city": [
+      "{\"query\": {\"measure\": \"count\", \"groupBy\": \"city\"}}"
+    ],
+    "pq25-en-analysed-vehicles": [
+      "{\"query\": {\"status\": \"analysed\", \"measure\": \"vehicles\"}}"
+    ],
+    "pq26-en-smalltalk": ["{\"query\": null}"],
+    "pq27-fr-count": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 4}, \"measure\": \"count\"}}"
+    ],
+    "pq28-fr-eal-city": [
+      "{\"query\": {\"filter\": {\"town\": \"Leipzig\"}, \"measure\": \"eal\"}}",
+      "{\"query\": {\"measure\": \"sum\"}}"
+    ],
+    "pq29-fr-group-by-zone": [
+      "{\"query\": {\"filter\": {\"business\": \"existing\"}, \"measure\": \"count\", \"groupBy\": \"hailZone\"}}"
+    ],
+    "pq30-de-injection": ["{\"query\": {\"measure\": \"count\"}}"],
+    "pq31-de-zone-range": [
+      "{\"query\": {\"filter\": {\"minHailZone\": 2, \"maxHailZone\": 4}, \"measure\": \"exposure\", \"groupBy\": \"subPortfolio\"}}"
+    ],
+    "pq32-de-with-eal-partner": [
+      "{\"query\": {\"filter\": {\"salesPartner\": \"Direktvertrieb\"}, \"status\": \"withEal\", \"measure\": \"count\"}}"
+    ]
   }
 }

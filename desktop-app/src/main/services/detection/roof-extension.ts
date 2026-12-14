@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { LonLat } from "../boundary-geometry";
 import {
   footprintShape,
@@ -269,8 +270,8 @@ const SPIKE_M = 0.1;
 export function withoutSpikes(ring: LonLat[]): LonLat[] {
   const cosLat = Math.cos((ring[0][1] * Math.PI) / 180);
   const xy = (p: LonLat): XY => [
-    (p[0] - ring[0][0]) * 111_320 * cosLat,
-    (p[1] - ring[0][1]) * 111_320,
+    (p[0] - ring[0][0]) * METRES_PER_DEGREE * cosLat,
+    (p[1] - ring[0][1]) * METRES_PER_DEGREE,
   ];
   let open = ring.slice(0, -1);
   for (let changed = true; changed && open.length > 3;) {

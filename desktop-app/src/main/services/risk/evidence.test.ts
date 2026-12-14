@@ -111,6 +111,64 @@ describe("hail EAL provenance", () => {
     expect(estimated[0]).toMatchObject({ fallbackUsed: true });
     expect(estimated[0].confidence).toBeLessThan(postcode[0].confidence);
   });
+
+  it("does not name Open-Meteo as the zone source without weather data", () => {
+    const detailEstimated = {
+      ...detail,
+      vehicleSource: "detected" as const,
+      zoneSource: "estimated" as const,
+    };
+    const base = {
+      retrievedAt: "2026-01-01T00:00:00Z",
+      spatialResolution: "model grid",
+      method: "m",
+      confidence: 0.15,
+    };
+    const off = riskEvidence(
+      undefined,
+      undefined,
+      {
+        ...base,
+        source: "No weather service",
+        fallbackUsed: true,
+        limitations: [],
+      },
+      detailEstimated,
+    );
+    expect(off[1]).toMatchObject({
+      source: "No postcode zone, no weather service",
+      fallbackUsed: true,
+    });
+    const failed = riskEvidence(
+      undefined,
+      undefined,
+      { ...base, source: "Open-Meteo", fallbackUsed: true, limitations: [] },
+      detailEstimated,
+    );
+    expect(failed[1].source).toBe("Weather service unreachable");
+    const ok = riskEvidence(
+      undefined,
+      undefined,
+      { ...base, source: "Open-Meteo", fallbackUsed: false, limitations: [] },
+      detailEstimated,
+    );
+    expect(ok[1].source).toBe("Open-Meteo");
+    expect(
+      riskLimitations(
+        undefined,
+        undefined,
+        undefined,
+        detailEstimated,
+        undefined,
+        {
+          ...base,
+          source: "Open-Meteo",
+          fallbackUsed: true,
+          limitations: [],
+        },
+      ).join("|"),
+    ).toContain("could not be reached");
+  });
 });
 
 describe("overallConfidence", () => {

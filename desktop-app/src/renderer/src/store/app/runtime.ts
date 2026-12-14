@@ -5,17 +5,10 @@ import type {
   Session,
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
-import { siteRiskParameters } from "@shared/risk-math";
-import { type AppState, type StoreSet } from "./types";
-import {
-  EMPTY_FILTERS,
-  DEFAULT_PORTFOLIO_NAME,
-  withoutKey,
-  errorMessage,
-  createCoalescedSaver,
-  withChange,
-  analyzedChange,
-} from "./helpers";
+import { riskInputsOf } from "@shared/recompute-site";
+import { leaveAnalysisJob } from "./analysisJob";
+import { type AppState } from "./types";
+import { EMPTY_FILTERS, DEFAULT_PORTFOLIO_NAME } from "./helpers";
 
 /**
  * Bumped whenever another portfolio becomes the active one. Work started
@@ -28,20 +21,14 @@ let generationCounter = 0;
 /** The generation of the active portfolio (see above). */
 export const portfolioGeneration = (): number => generationCounter;
 
-/**
- * Locations removed by the user. A batch still analysing one of them drops
- * its result instead of adding the location again; a new batch for the same
- * id clears the mark.
- */
-export const removedIds = new Set<string>();
-
 /** How often a vehicle detection follows a boundary edited while it ran. */
 export const DETECTION_BOUNDARY_ATTEMPTS = 3;
 
 /** Detaches running work from the portfolio that is being left. */
 function abandonRunningAnalysis(): void {
   generationCounter += 1;
-  removedIds.clear();
+  // The job in main stops; the portfolio keeps its queue for "resume".
+  leaveAnalysisJob();
 }
 
 /**
@@ -125,8 +112,11 @@ export function applyLoadedSession(
   get().setDealerships(session.dealerships, session.boundaryEdits);
   get().setParameters(session.parameters, {
     revision: session.parametersRevision,
+    log: session.parameterLog,
   });
   get().markSaved();
+  // A batch of this portfolio may still run in main (it was not left).
+  void get().attachAnalysisJob();
 }
 
 /** Shared by `newPortfolio` and `deleteSavedSession` (when deleting the active one). */
@@ -156,6 +146,7 @@ export function resetToBlankPortfolio(
   });
   get().setDealerships([]);
   get().setParameters(DEFAULT_RISK_PARAMETERS);
+  set({ parameterLog: [] });
 }
 
 /**
@@ -170,161 +161,66 @@ export async function saveBoundaryDraft(get: () => AppState): Promise<void> {
     });
 }
 
+export { runAnalysisQueue, removedIds } from "./analysisJob";
+
 /**
- * Locations analysed at once. Each analysis is mostly waiting on remote
- * services (boundary sources, imagery, hazard APIs), so a few in parallel cut
- * a 500-row import from many hours to a fraction of that; main paces the
- * shared public services (`http.service.ts` host gates) so this stays within
- * their fair-use limits.
+ * Rescores sites on their stored count and boundary with `parameters`, in
+ * one call to the main process (a parameter change, a merge, a renewal).
+ * Only counts, areas and sources travel (`riskInputsOf`), no vehicle boxes
+ * or outlines: one call per site with every box made a 5,000-site rescore
+ * slow. A site that fails keeps its error.
  */
-const ANALYSIS_CONCURRENCY = 3;
-
-export async function runAnalysisQueue(
-  inputs: DealershipInput[],
-  set: StoreSet,
-  get: () => AppState,
-): Promise<void> {
-  let next = 0;
-  let done = 0;
-  // Results are written back only while this portfolio stays open.
-  const generation = portfolioGeneration();
-  const stillOpen = (): boolean => generation === portfolioGeneration();
-  for (const input of inputs) removedIds.delete(input.id);
-  const checkpoint = createCoalescedSaver(
-    () => (stillOpen() ? get().saveSession() : Promise.resolve()),
-    (err) => console.error("Analysis checkpoint save failed:", err),
-  );
-  // Everything of this batch counts as pending until it succeeds; earlier
-  // pending inputs (another interrupted batch) are kept.
-  set((s) => {
-    const ids = new Set(inputs.map((input) => input.id));
-    return {
-      pendingAnalysis: [
-        ...s.pendingAnalysis.filter((input) => !ids.has(input.id)),
-        ...inputs,
-      ],
-    };
+export async function rescoreSites(
+  dealerships: AnalyzedDealership[],
+  parameters: RiskParameters,
+): Promise<{
+  risks: Map<string, NonNullable<AnalyzedDealership["risk"]>>;
+  errors: Map<string, string>;
+}> {
+  const risks = new Map<string, NonNullable<AnalyzedDealership["risk"]>>();
+  const errors = new Map<string, string>();
+  if (dealerships.length === 0) return { risks, errors };
+  const { results } = await window.api.scoreSites({
+    sites: dealerships.map((d) => riskInputsOf(d)),
+    parameters,
   });
-
-  async function worker(): Promise<void> {
-    while (
-      next < inputs.length &&
-      !get().analysisCancelRequested &&
-      stillOpen()
-    ) {
-      const input = inputs[next++];
-      if (removedIds.has(input.id)) continue;
-      // While this one runs, the next location's tiles load into the cache.
-      const upcoming = inputs[next];
-      if (upcoming?.lat != null && upcoming.lon != null) {
-        void window.api
-          .prefetchImagery(upcoming.lat, upcoming.lon)
-          .catch(() => undefined);
-      }
-      set((s) => ({
-        analyzingIds: [...s.analyzingIds, input.id],
-        analysisErrors: withoutKey(s.analysisErrors, input.id),
-        failedInputs: withoutKey(s.failedInputs, input.id),
-      }));
-      try {
-        const result = await window.api.analyzeDealership(
-          input,
-          get().parameters,
-        );
-        if (!stillOpen()) return;
-        // Deleted while it was analysed: leave it deleted.
-        if (!removedIds.has(input.id)) {
-          // A retried location keeps its site answers.
-          const kept = get().dealerships.find((d) => d.id === input.id);
-          get().upsertDealership(
-            withChange(
-              kept?.siteAnswers
-                ? { ...result, siteAnswers: kept.siteAnswers }
-                : result,
-              analyzedChange(result),
-            ),
-          );
-        }
-        set((s) => ({
-          pendingAnalysis: s.pendingAnalysis.filter((p) => p.id !== input.id),
-        }));
-      } catch (err) {
-        if (!stillOpen()) return;
-        const message = errorMessage(err);
-        console.error(`Analysis failed for ${input.name}:`, err);
-        if (!removedIds.has(input.id)) {
-          set((s) => ({
-            analysisErrors: { ...s.analysisErrors, [input.id]: message },
-            failedInputs: { ...s.failedInputs, [input.id]: input },
-          }));
-        }
-      }
-      done++;
-      set((s) => ({
-        analyzingIds: s.analyzingIds.filter((id) => id !== input.id),
-        progress: s.progress ? { ...s.progress, done } : s.progress,
-      }));
-      if (stillOpen()) checkpoint.request();
+  for (const result of results) {
+    if ("risk" in result) risks.set(result.id, result.risk);
+    else {
+      console.error(`Rescore failed for ${result.id}:`, result.error);
+      errors.set(result.id, result.error);
     }
   }
-
-  await Promise.all(
-    Array.from({ length: Math.min(ANALYSIS_CONCURRENCY, inputs.length) }, () =>
-      worker(),
-    ),
-  );
-  await checkpoint.flush();
-  // The portfolio that was opened meanwhile has its own analysis state.
-  if (!stillOpen()) return;
-  // Inputs not analysed yet stay pending, also after "Stop": rows without
-  // coordinates are on neither the map nor the list otherwise and would
-  // vanish. The resume notice offers to continue or discard them.
-  set({
-    analyzing: false,
-    analyzingIds: [],
-    analysisCancelRequested: false,
-  });
+  return { risks, errors };
 }
 
 /**
- * Rescores a portfolio with bounded concurrency. Parameter changes used to
- * start one network-heavy weather/risk pipeline per location at once, which
- * could make Electron unresponsive for larger portfolios.
+ * Whether a site still has the inputs it was scored on: a rescore that
+ * returns after the boundary, count, value or hazard changed is dropped
+ * for that site (the change rescored it already).
  */
+export function sameScoringInputs(
+  before: AnalyzedDealership,
+  now: AnalyzedDealership,
+): boolean {
+  return (
+    before.detection === now.detection &&
+    before.boundary === now.boundary &&
+    before.assetValue === now.assetValue &&
+    before.vehicleValueEur === now.vehicleValueEur &&
+    before.natCat === now.natCat &&
+    before.hailZone === now.hailZone
+  );
+}
+
+/** `rescoreSites` as a list (callers that predate the batch call). */
 export async function rescoreWithConcurrency(
   dealerships: AnalyzedDealership[],
   parameters: RiskParameters,
-  concurrency: number,
+  _concurrency?: number,
 ): Promise<Array<{ id: string; risk: AnalyzedDealership["risk"] }>> {
-  const updates: Array<{ id: string; risk: AnalyzedDealership["risk"] }> = [];
-  let next = 0;
-  async function worker(): Promise<void> {
-    while (next < dealerships.length) {
-      const dealership = dealerships[next++];
-      try {
-        const risk = await window.api.scoreRisk(
-          dealership.lat,
-          dealership.lon,
-          dealership.assetValue,
-          dealership.detection,
-          dealership.boundary,
-          siteRiskParameters(dealership, parameters),
-          dealership.natCat,
-          dealership.hailZone,
-        );
-        updates.push({ id: dealership.id, risk });
-      } catch (err) {
-        console.error(`Parameter rescore failed for ${dealership.name}:`, err);
-      }
-    }
-  }
-  await Promise.all(
-    Array.from(
-      { length: Math.min(Math.max(1, concurrency), dealerships.length) },
-      () => worker(),
-    ),
-  );
-  return updates;
+  const { risks } = await rescoreSites(dealerships, parameters);
+  return [...risks].map(([id, risk]) => ({ id, risk }));
 }
 
 /**

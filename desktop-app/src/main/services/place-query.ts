@@ -1,3 +1,4 @@
+import { EARTH_RADIUS_KM } from "@shared/geo";
 import { editDistance } from "@shared/edit-distance";
 import { foldText, normalisePlaceQuery } from "@shared/name-normalize";
 
@@ -270,6 +271,13 @@ export function similarBusinessNames(a: string, b: string): boolean {
   return shared >= 2 || Math.min(left.size, right.size) === 1;
 }
 
+/**
+ * Planar distance in km on the mean sphere (`EARTH_RADIUS_KM`), at the mean
+ * latitude of the two points. Kept apart from `haversineKm` on purpose: the
+ * search ranks every candidate against the focus and the locality with it,
+ * and its thresholds (twins, locality radius) were set with this formula;
+ * below 100 km the two agree to a fraction of a metre per kilometre.
+ */
 export function distanceKm(
   a: { lat: number; lon: number },
   b: { lat: number; lon: number },
@@ -277,5 +285,5 @@ export function distanceKm(
   const rad = Math.PI / 180;
   const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
   const y = (b.lat - a.lat) * rad;
-  return Math.sqrt(x * x + y * y) * 6_371;
+  return Math.sqrt(x * x + y * y) * EARTH_RADIUS_KM;
 }

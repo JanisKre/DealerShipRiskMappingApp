@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import sharp from "sharp";
 import type { BoundaryResult } from "@shared/types";
 import { geometryBbox } from "@shared/boundary-geometry-utils";
@@ -323,8 +324,7 @@ function contextBbox(
   lon: number,
   radiusM: number = CONTEXT_CAPTURE_RADIUS_M,
 ): [number, number, number, number] {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   return [lon - dLon, lat - dLat, lon + dLon, lat + dLat];
 }
 

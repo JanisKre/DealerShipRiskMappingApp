@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryGeometry } from "@shared/types";
 import { geometryBbox, outerRings } from "@shared/boundary-geometry-utils";
 
@@ -9,7 +10,7 @@ export interface GeometryCheck {
   reason?: string;
 }
 
-const METERS_PER_DEGREE = 111_320;
+const METERS_PER_DEGREE = METRES_PER_DEGREE;
 
 export function projectPoint(point: LonLat, origin: LonLat): [number, number] {
   const cosLat = Math.cos((origin[1] * Math.PI) / 180);

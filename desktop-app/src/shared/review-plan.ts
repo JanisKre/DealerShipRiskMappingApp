@@ -9,13 +9,31 @@ import { containsFigure } from "./a2ui";
  * or percentages are discarded.
  */
 
+/**
+ * Why a location is in the review queue. `boundary`, `imagery` and
+ * `underwriting` come from the app's own checks; `boundaryAi` and
+ * `imageUnusableAi` from a stored AI observation on the aerial image, turned
+ * into a review point by fixed rules (shared/review-signals.ts); `handCount`
+ * from the user's own hand counts, without any AI.
+ */
+export const REVIEW_REASONS = [
+  "boundary",
+  "imagery",
+  "underwriting",
+  "boundaryAi",
+  "imageUnusableAi",
+  "handCount",
+] as const;
+export const ReviewReasonSchema = z.enum(REVIEW_REASONS);
+export type ReviewReason = z.infer<typeof ReviewReasonSchema>;
+
 export const REVIEW_PLAN_MAX_ITEMS = 500;
 export const REVIEW_NOTE_MAX_CHARS = 200;
 
 /** What the model sees per location: no name, address, notes or amounts. */
 export const ReviewPlanItemSchema = z.object({
   id: z.string().min(1).max(100),
-  reasons: z.array(z.enum(["boundary", "imagery", "underwriting"])).min(1),
+  reasons: z.array(ReviewReasonSchema).min(1),
   hailZone: z.number().int().min(1).max(6).nullable(),
   /** 1 = highest hail EAL in the queue. */
   ealRank: z.number().int().positive(),

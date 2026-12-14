@@ -1,6 +1,5 @@
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
 import { dedupeDealerships } from "@shared/dedupe";
-import { siteRiskParameters } from "@shared/risk-math";
 import {
   type AppState,
   type PortfolioImportOptions,
@@ -16,7 +15,14 @@ import {
   withChanges,
   analyzedChange,
 } from "./helpers";
-import { portfolioGeneration, runAnalysisQueue } from "./runtime";
+import {
+  portfolioGeneration,
+  rescoreSites,
+  runAnalysisQueue,
+  sameScoringInputs,
+} from "./runtime";
+import { attachAnalysisJob, cancelAnalysisJob } from "./analysisJob";
+import { recomputeStoredSite, scoreStoredSite } from "./recompute";
 import {
   applyContractChanges,
   changesExposure,
@@ -35,6 +41,7 @@ export function analysisActions(
   | "refreshNatCat"
   | "analyzeAll"
   | "cancelAnalysis"
+  | "attachAnalysisJob"
   | "resumeAnalysis"
   | "discardUnlocatedInput"
   | "discardPendingAnalysis"
@@ -74,31 +81,19 @@ export function analysisActions(
           result.boundary = d.boundary;
           result.boundaryBeforeManualEdit = d.boundaryBeforeManualEdit;
           try {
-            const detection = await window.api.detectVehicles(
-              d.lat,
-              d.lon,
-              d.boundary,
+            // Boundary → count → risk on the preserved outline, with the
+            // hazard inputs this run resolved.
+            const recomputed = await recomputeStoredSite(
+              d,
+              {
+                boundary: d.boundary,
+                natCat: result.natCat,
+                hailZone: result.hailZone ?? d.hailZone,
+              },
               get().parameters,
             );
-            result.detection = d.detection
-              ? {
-                  ...detection,
-                  manualVehicleCount: d.detection.manualVehicleCount,
-                  manualVehiclePoints: d.detection.manualVehiclePoints,
-                  manualVehicleRemovedPoints:
-                    d.detection.manualVehicleRemovedPoints,
-                }
-              : detection;
-            result.risk = await window.api.scoreRisk(
-              d.lat,
-              d.lon,
-              d.assetValue,
-              result.detection,
-              d.boundary,
-              siteRiskParameters(d, get().parameters),
-              result.natCat,
-              result.hailZone ?? d.hailZone,
-            );
+            result.detection = recomputed.detection;
+            result.risk = recomputed.risk;
           } catch (err) {
             // Never store vehicles and risk of the freshly detected boundary
             // next to the preserved one: keep the previous, consistent pair.
@@ -196,16 +191,7 @@ export function analysisActions(
       try {
         const natCat =
           (await window.api.resolveNatCat(d.lat, d.lon)) ?? undefined;
-        const risk = await window.api.scoreRisk(
-          d.lat,
-          d.lon,
-          d.assetValue,
-          d.detection,
-          d.boundary,
-          siteRiskParameters(d, get().parameters),
-          natCat,
-          d.hailZone,
-        );
+        const risk = await scoreStoredSite(d, get().parameters, { natCat });
         const latest = get().dealerships.find((x) => x.id === id);
         if (latest) {
           get().upsertDealership({ ...latest, natCat, risk });
@@ -230,7 +216,14 @@ export function analysisActions(
       await runAnalysisQueue(inputs, set, get);
     },
 
-    cancelAnalysis: () => set({ analysisCancelRequested: true }),
+    cancelAnalysis: () => {
+      set({ analysisCancelRequested: true });
+      // A batch in main aborts its sites in flight; a re-analysis run here
+      // stops after the sites it is on (the flag above).
+      cancelAnalysisJob();
+    },
+
+    attachAnalysisJob: () => attachAnalysisJob(set, get),
 
     resumeAnalysis: async () => {
       const inputs = unanalyzedInputs(get());
@@ -426,43 +419,42 @@ async function renewPortfolio(
     .catch((err: unknown) => {
       console.error("Saving the renewed portfolio failed:", err);
     });
-  if (rescore.length > 0) void rescoreSites(rescore, set, get);
+  if (rescore.length > 0) void rescoreRenewedSites(rescore, set, get);
   return skipped;
 }
 
 /** Recomputes the risk of sites on their stored detection and boundary. */
-async function rescoreSites(
+async function rescoreRenewedSites(
   ids: string[],
   set: StoreSet,
   get: () => AppState,
 ): Promise<void> {
   const generation = portfolioGeneration();
-  for (const id of ids) {
-    const d = get().dealerships.find((x) => x.id === id);
-    if (!d || generation !== portfolioGeneration()) return;
-    try {
-      const risk = await window.api.scoreRisk(
-        d.lat,
-        d.lon,
-        d.assetValue,
-        d.detection,
-        d.boundary,
-        siteRiskParameters(d, get().parameters),
-        d.natCat,
-        d.hailZone,
-      );
-      if (generation !== portfolioGeneration()) return;
-      set((s) => ({
-        dealerships: s.dealerships.map((x) =>
-          x.id === id ? { ...x, risk } : x,
-        ),
-      }));
-    } catch (err) {
-      console.error(`Rescoring after the renewal failed (${id}):`, err);
-      set((s) => ({
-        analysisErrors: { ...s.analysisErrors, [id]: errorMessage(err) },
-      }));
-    }
+  const wanted = new Set(ids);
+  const sites = get().dealerships.filter((d) => wanted.has(d.id));
+  try {
+    const { risks, errors } = await rescoreSites(sites, get().parameters);
+    if (generation !== portfolioGeneration()) return;
+    // Only sites whose scored inputs are unchanged take the new risk.
+    const scored = new Map(sites.map((d) => [d.id, d]));
+    set((s) => ({
+      dealerships: s.dealerships.map((x) => {
+        const risk = risks.get(x.id);
+        const before = scored.get(x.id);
+        return risk && before && sameScoringInputs(before, x)
+          ? { ...x, risk }
+          : x;
+      }),
+      analysisErrors: { ...s.analysisErrors, ...Object.fromEntries(errors) },
+    }));
+  } catch (err) {
+    console.error("Rescoring after the renewal failed:", err);
+    set((s) => ({
+      analysisErrors: {
+        ...s.analysisErrors,
+        ...Object.fromEntries(ids.map((id) => [id, errorMessage(err)])),
+      },
+    }));
   }
   await get()
     .saveSession()

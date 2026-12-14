@@ -42,6 +42,7 @@ import {
 } from "./HailEalTables";
 import { ParameterEditor, ResetDialog } from "./ParameterEditor";
 import { ImpactBar } from "./ImpactBar";
+import { ParameterLogSection } from "./ParameterLogSection";
 import { TemplateControls } from "./TemplateControls";
 
 /**
@@ -403,6 +404,7 @@ function ParametersContent(): React.JSX.Element {
           );
         })}
       </div>
+      <ParameterLogSection />
       <ImpactBar />
       <ResetDialog
         open={confirmReset}

@@ -464,7 +464,17 @@ test("Claude Code as an MCP host answers from the tools", async () => {
         config,
         "--strict-mcp-config",
         "--allowedTools",
-        "mcp__dealership-risk__list_portfolios,mcp__dealership-risk__portfolio_summary,mcp__dealership-risk__list_locations,mcp__dealership-risk__get_location",
+        [
+          "list_portfolios",
+          "portfolio_summary",
+          "list_locations",
+          "get_location",
+          "compare_portfolios",
+          "change_report",
+          "event_exposure",
+        ]
+          .map((name) => `mcp__dealership-risk__${name}`)
+          .join(","),
         "--output-format",
         "json",
       ],
@@ -522,6 +532,9 @@ test("Claude Code as an MCP host operates the window", async () => {
           "portfolio_summary",
           "list_locations",
           "get_location",
+          "compare_portfolios",
+          "change_report",
+          "event_exposure",
           "get_app_state",
           "open_portfolio",
           "show_location",

@@ -17,6 +17,8 @@ import type { ImportResult } from "@shared/types";
 import type { ColumnOverrides } from "@shared/import-fields";
 import { ColumnAssignment } from "./ColumnAssignment";
 import { ImportAssumptions } from "./ImportAssumptions";
+import { AiRepairButton, RowRepairDiff } from "./RowRepairParts";
+import { ruleRepair, type GeocodeLabel, type RowRepair } from "./rowRepair";
 import {
   Alert,
   AlertDescription,
@@ -115,6 +117,7 @@ const MAPPED_FIELDS = [
   "productLimitEur",
   "deductibleEur",
   "website",
+  "contractId",
   "salesPartner",
   "subPortfolio",
   "group",
@@ -766,6 +769,10 @@ function ImportPreviewTable({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const [checks, setChecks] = useState<Record<string, AddressCheck>>({});
+  // Corrected addresses the geocoder found for rows it did not find; a row
+  // changes only when the user accepts one (shared/address-repair.ts).
+  const [repairs, setRepairs] = useState<Record<string, RowRepair>>({});
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   // Rows the address check placed only roughly count as needing a look.
   const flagged = rows.filter((row) => {
     if (needsAttention(row)) return true;
@@ -821,6 +828,15 @@ function ImportPreviewTable({
             ? { state: "found", label: hit.label }
             : { state: "notFound" },
         }));
+        // Not found: the fixed repair rules first, each candidate geocoded.
+        if (!hit && !dismissed.has(id)) {
+          const repair = await ruleRepair(
+            row.row.address ?? "",
+            geocodeLabel(row.row.name),
+            () => cancelRef.current,
+          );
+          if (repair) setRepairs((r) => ({ ...r, [id]: repair }));
+        }
       } catch {
         setChecks((c) => ({ ...c, [id]: { state: "error" } }));
       }
@@ -832,8 +848,42 @@ function ImportPreviewTable({
     setEditingId(row.row.id);
     setDraft({ name: row.row.name, address: row.row.address ?? "" });
   }
+  /** The first geocoder hit's label (ranked by the row's name). */
+  function geocodeLabel(name?: string): GeocodeLabel {
+    return async (query) => {
+      const [hit] = await window.api.geocode(query, name);
+      return hit?.label ?? null;
+    };
+  }
+  // Rows still not found and without a suggestion: the optional AI step.
+  const unrepaired = rows.flatMap((row) =>
+    checks[row.row.id]?.state === "notFound" &&
+    !repairs[row.row.id] &&
+    !dismissed.has(row.row.id) &&
+    row.row.address
+      ? [{ id: row.row.id, address: row.row.address.slice(0, 300) }]
+      : [],
+  );
+  function dropRepair(id: string): void {
+    setRepairs((r) => {
+      const next = { ...r };
+      delete next[id];
+      return next;
+    });
+  }
+  function acceptRepair(id: string, repair: RowRepair): void {
+    onPatch(id, { address: repair.to });
+    setChecks((c) => ({ ...c, [id]: { state: "found", label: repair.label } }));
+    dropRepair(id);
+  }
+  function dismissRepair(id: string): void {
+    setDismissed((d) => new Set(d).add(id));
+    dropRepair(id);
+  }
+
   function commitEdit(id: string): void {
     onPatch(id, { name: draft.name, address: draft.address });
+    dropRepair(id);
     setChecks((c) => {
       const next = { ...c };
       delete next[id];
@@ -868,6 +918,13 @@ function ImportPreviewTable({
             <TriangleAlert className="size-3.5" />
             {t("importPreview.onlyFlagged", { count: flagged.length })}
           </Toggle>
+        )}
+        {!checking && (
+          <AiRepairButton
+            rows={unrepaired}
+            geocode={geocodeLabel()}
+            onRepairs={(found) => setRepairs((r) => ({ ...r, ...found }))}
+          />
         )}
         {checking ? (
           <Button
@@ -1045,6 +1102,13 @@ function ImportPreviewTable({
                                 <li key={note}>{note}</li>
                               ))}
                             </ul>
+                          )}
+                          {repairs[id] && (
+                            <RowRepairDiff
+                              repair={repairs[id]}
+                              onAccept={() => acceptRepair(id, repairs[id])}
+                              onDismiss={() => dismissRepair(id)}
+                            />
                           )}
                         </div>
                         <HintButton

@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { point as turfPoint, polygon as turfPolygon } from "@turf/helpers";
 import type { LonLat } from "./boundary-geometry";
@@ -182,8 +183,7 @@ async function fetchLayer(
   lon: number,
   radiusM: number,
 ): Promise<string | null> {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   const crs = "urn:ogc:def:crs:EPSG::4258";
   const box = `${lat - dLat},${lon - dLon},${lat + dLat},${lon + dLon},${crs}`;
   const url =

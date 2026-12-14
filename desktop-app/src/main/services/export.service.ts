@@ -30,18 +30,25 @@ import {
   type ExportLocale,
 } from "./export-content";
 import { safeFileName } from "./location-report.service";
-import { historyCells, workflowLabels } from "./workflow-export-labels";
+import {
+  historyCells,
+  parameterLogLabels,
+  parameterLogRows,
+  workflowLabels,
+} from "./workflow-export-labels";
 import { diffPortfolios, type PortfolioDiff } from "@shared/portfolio-diff";
 
 /**
  * Assigns each location its accumulation cluster ID (only clusters with ≥ 2
  * locations). Locations without coordinates or in single-member clusters remain empty.
  */
-function clusterAssignment(session: Session): Map<string, string> {
+function clusterAssignment(
+  session: Session,
+  /** The whole portfolio when `session` holds a selection. */
+  portfolio: AnalyzedDealership[] = session.dealerships,
+): Map<string, string> {
   const parameters = sessionParameters(session);
-  const withCoords = session.dealerships.filter(
-    (d) => d.lat != null && d.lon != null,
-  );
+  const withCoords = portfolio.filter((d) => d.lat != null && d.lon != null);
   const map = new Map<string, string>();
   for (const c of computeAccumulationClusters(
     withCoords,
@@ -121,9 +128,54 @@ export interface ReportOptions {
   includeNotes?: boolean;
   /**
    * Size of the whole portfolio when `session` holds a filtered selection;
-   * the report then says "n of m sites".
+   * the report then says "n of m sites". Implied by `portfolio`.
    */
   portfolioSites?: number;
+  /**
+   * The whole portfolio when `session` holds a filtered selection: the
+   * accumulations are computed over it and shown for the selected sites
+   * (a cluster reaches beyond any filter), and the notes say so.
+   */
+  portfolio?: AnalyzedDealership[];
+}
+
+/**
+ * The sites an export covers: all, or the selection `siteIds` (in the
+ * portfolio's order) with the whole portfolio kept for the accumulations.
+ */
+export function selectSites(
+  session: Session,
+  siteIds?: readonly string[],
+): { session: Session; portfolio?: AnalyzedDealership[] } {
+  if (!siteIds) return { session };
+  const wanted = new Set(siteIds);
+  const selected = session.dealerships.filter((d) => wanted.has(d.id));
+  if (selected.length === session.dealerships.length) return { session };
+  return {
+    session: { ...session, dealerships: selected },
+    portfolio: session.dealerships,
+  };
+}
+
+/** Size of the whole portfolio when the export holds a selection. */
+function selectionTotal(
+  session: Session,
+  options: ReportOptions,
+): number | null {
+  const total = options.portfolio?.length ?? options.portfolioSites;
+  return total != null && total !== session.dealerships.length ? total : null;
+}
+
+/** The note that accumulations reach beyond a selection. */
+function selectionNotes(
+  session: Session,
+  options: ReportOptions,
+  locale: ExportLocale,
+): string[] {
+  const total = options.portfolio ? selectionTotal(session, options) : null;
+  return total == null
+    ? []
+    : [workflowLabels(locale).pdf.selectionAccumulation(total)];
 }
 
 export async function exportReport(
@@ -347,7 +399,11 @@ function reviewStatusText(d: AnalyzedDealership, locale: ExportLocale): string {
 }
 
 /** Accumulations of two or more sites with their capacity figures. */
-function accumulationRows(session: Session): Array<{
+function accumulationRows(
+  session: Session,
+  /** The whole portfolio when `session` holds a selection. */
+  portfolio: AnalyzedDealership[] = session.dealerships,
+): Array<{
   clusterId: string;
   count: number;
   vehicles: number;
@@ -359,14 +415,15 @@ function accumulationRows(session: Session): Array<{
   share: number;
 }> {
   const parameters = sessionParameters(session);
-  const byId = new Map(session.dealerships.map((d) => [d.id, d]));
-  const total = estimatedExposure(session.dealerships).totalEur;
+  const byId = new Map(portfolio.map((d) => [d.id, d]));
+  const selected = new Set(session.dealerships.map((d) => d.id));
+  const total = estimatedExposure(portfolio).totalEur;
   return computeAccumulationClusters(
-    session.dealerships.filter((d) => d.lat != null && d.lon != null),
+    portfolio.filter((d) => d.lat != null && d.lon != null),
     parameters.accumulationRadiusKm,
     parameters,
   )
-    .filter((c) => c.count >= 2)
+    .filter((c) => c.count >= 2 && c.memberIds.some((id) => selected.has(id)))
     .map((c) => {
       const members = c.memberIds
         .map((id) => byId.get(id))
@@ -422,12 +479,10 @@ export function buildReportPdf(
   doc.text(`${L.portfolio}: ${session.name || "—"}`, margin, 66);
   doc.text(`${L.created}: ${new Date().toLocaleString(L.intl)}`, margin, 82);
   let y = 98;
-  if (
-    options.portfolioSites != null &&
-    options.portfolioSites !== session.dealerships.length
-  ) {
+  const portfolioSites = selectionTotal(session, options);
+  if (portfolioSites != null) {
     doc.text(
-      W.pdf.selection(session.dealerships.length, options.portfolioSites),
+      W.pdf.selection(session.dealerships.length, portfolioSites),
       margin,
       y,
     );
@@ -447,7 +502,7 @@ export function buildReportPdf(
   }
 
   const c = L.headings;
-  const clusters = clusterAssignment(session);
+  const clusters = clusterAssignment(session, options.portfolio);
   autoTable(doc, {
     head: [
       [
@@ -507,7 +562,7 @@ export function buildReportPdf(
   doc.setFontSize(13);
   doc.setTextColor(20);
   doc.text(W.pdf.accumulationTitle, margin, y);
-  const accumulations = accumulationRows(session);
+  const accumulations = accumulationRows(session, options.portfolio);
   if (accumulations.length === 0) {
     doc.setFontSize(10);
     doc.setTextColor(90);
@@ -583,6 +638,25 @@ export function buildReportPdf(
     }
   }
 
+  const parameterRows = options.includeNotes
+    ? parameterLogRows(locale, session.parameterLog)
+    : [];
+  if (parameterRows.length > 0) {
+    const P = parameterLogLabels(locale);
+    doc.addPage();
+    doc.setFontSize(14);
+    doc.setTextColor(20);
+    doc.text(P.title, margin, 46);
+    autoTable(doc, {
+      head: [[...P.headings]],
+      body: parameterRows,
+      startY: 58,
+      margin: tableMargin,
+      styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+    });
+  }
+
   // Methodology and limitations on their own page.
   doc.addPage();
   doc.setFontSize(14);
@@ -590,7 +664,11 @@ export function buildReportPdf(
   doc.text(L.methodTitle, margin, 46);
   doc.setFontSize(10);
   y = 72;
-  for (const line of [...method, W.reviewStatusNote]) {
+  for (const line of [
+    ...method,
+    ...selectionNotes(session, options, locale),
+    W.reviewStatusNote,
+  ]) {
     const wrapped = doc.splitTextToSize(`• ${line}`, contentWidth) as string[];
     if (y + wrapped.length * 13 > pageHeight - 60) {
       doc.addPage();
@@ -684,6 +762,7 @@ export function buildReportWorkbook(
     { header: c.salesPartner, key: "salesPartner", width: 20 },
     { header: c.subPortfolio, key: "subPortfolio", width: 18 },
     { header: c.group, key: "group", width: 18 },
+    { header: c.contractId, key: "contractId", width: 18 },
     { header: c.assetValue, key: "assetValue", width: 18 },
     { header: c.productLimit, key: "productLimit", width: 18 },
     { header: c.deductible, key: "deductible", width: 16 },
@@ -704,7 +783,7 @@ export function buildReportWorkbook(
       : []),
   ];
 
-  const clusters = clusterAssignment(session);
+  const clusters = clusterAssignment(session, options.portfolio);
 
   for (const d of session.dealerships) {
     const p = siteProvenance(d);
@@ -741,6 +820,7 @@ export function buildReportWorkbook(
       salesPartner: d.salesPartner ?? "",
       subPortfolio: d.subPortfolio ?? "",
       group: d.group ?? "",
+      contractId: d.contractId ?? "",
       assetValue: d.assetValue ?? null,
       productLimit: d.productLimitEur ?? null,
       deductible: d.deductibleEur ?? null,
@@ -815,7 +895,11 @@ export function buildReportWorkbook(
     });
   }
   notes.addRow({ text: "" });
-  for (const line of [...methodLines(session, locale), W.reviewStatusNote]) {
+  for (const line of [
+    ...methodLines(session, locale),
+    ...selectionNotes(session, options, locale),
+    W.reviewStatusNote,
+  ]) {
     const row = notes.addRow({ text: line });
     row.alignment = { wrapText: true, vertical: "top" };
   }
@@ -844,6 +928,21 @@ function addHistorySheet(
     for (const change of d.history ?? []) {
       ws.addRow([d.name, ...historyCells(locale, change)]);
     }
+  }
+  // Portfolio-wide parameter changes: who, when, old → new, calibration.
+  const rows = parameterLogRows(locale, session.parameterLog);
+  if (rows.length > 0) {
+    const P = parameterLogLabels(locale);
+    const sheet = wb.addWorksheet(P.sheet, {
+      views: [{ state: "frozen", ySplit: 1 }],
+    });
+    sheet.columns = P.headings.map((header, i) => ({
+      header,
+      key: `p${i}`,
+      width: [22, 10, 32, 16, 16, 18, 40][i],
+    }));
+    sheet.getRow(1).font = { bold: true };
+    for (const row of rows) sheet.addRow(row);
   }
 }
 
@@ -875,7 +974,7 @@ export function toCsv(
   const sep = L.csvSeparator;
   const decimal = (v: number | undefined | null): string =>
     v == null ? "" : sep === ";" ? String(v).replace(".", ",") : String(v);
-  const clusters = clusterAssignment(session);
+  const clusters = clusterAssignment(session, options.portfolio);
   const header = [
     c.name,
     c.address,
@@ -894,6 +993,9 @@ export function toCsv(
     c.ealStatus,
     c.ealLow,
     c.ealHigh,
+    c.ealNet,
+    c.scenarioGross,
+    c.scenarioNet,
     c.boundarySource,
     c.boundaryConfidence,
     c.confidence,
@@ -906,6 +1008,7 @@ export function toCsv(
     c.salesPartner,
     c.subPortfolio,
     c.group,
+    c.contractId,
     c.productLimit,
     c.deductible,
     c.clusterId,
@@ -925,6 +1028,7 @@ export function toCsv(
   for (const d of session.dealerships) {
     const p = siteProvenance(d);
     const zone = dealershipHailZone(d);
+    const net = siteNetCells(d, sessionParameters(session));
     lines.push(
       [
         cell(d.name),
@@ -949,6 +1053,10 @@ export function toCsv(
         locale === "en" ? p.ealStatus : cell(L.ealStatus[p.ealStatus]),
         decimal(d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealLow),
         decimal(d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealHigh),
+        // Net of deductible and maximum indemnity, as in the Excel export.
+        decimal(net.ealNet),
+        decimal(net.scenarioGross),
+        decimal(net.scenarioNet),
         locale === "en"
           ? (p.boundarySource ?? "")
           : cell(sourceName(locale, p.boundarySource)),
@@ -967,6 +1075,7 @@ export function toCsv(
         cell(d.salesPartner ?? ""),
         cell(d.subPortfolio ?? ""),
         cell(d.group ?? ""),
+        cell(d.contractId ?? ""),
         decimal(d.productLimitEur),
         decimal(d.deductibleEur),
         clusters.get(d.id) ?? "",
@@ -1185,6 +1294,8 @@ function zoneHex(zone: number): string {
 export async function exportReadonlyView(
   session: Session,
   locale: ExportLocale = "en",
+  /** The whole portfolio when `session` holds a selection. */
+  portfolio?: AnalyzedDealership[],
 ): Promise<string | null> {
   const L = exportLabels(locale);
   const win = BrowserWindow.getAllWindows()[0];
@@ -1209,7 +1320,7 @@ export async function exportReadonlyView(
 
   await writeFile(
     filePath,
-    buildReadonlyHtml(session, snapshotDataUri, locale),
+    buildReadonlyHtml(session, snapshotDataUri, locale, portfolio),
     "utf-8",
   );
   return filePath;
@@ -1219,21 +1330,26 @@ export function buildReadonlyHtml(
   session: Session,
   snapshotDataUri: string,
   locale: ExportLocale = "en",
+  /**
+   * The whole portfolio when `session` holds a selection: accumulations are
+   * computed over it and listed where they include a selected site.
+   */
+  portfolio?: AnalyzedDealership[],
 ): string {
   const L = exportLabels(locale);
   const c = L.headings;
   const f = formatters(locale);
   const parameters = sessionParameters(session);
-  const clusterMap = clusterAssignment(session);
-  const withCoords = session.dealerships.filter(
-    (d) => d.lat != null && d.lon != null,
-  );
+  const all = portfolio ?? session.dealerships;
+  const clusterMap = clusterAssignment(session, all);
+  const withCoords = all.filter((d) => d.lat != null && d.lon != null);
+  const selected = new Set(session.dealerships.map((d) => d.id));
   const clusters = computeAccumulationClusters(
     withCoords,
     parameters.accumulationRadiusKm,
     parameters,
-  ).filter((cl) => cl.count > 1);
-  const byId = new Map(session.dealerships.map((d) => [d.id, d]));
+  ).filter((cl) => cl.count > 1 && cl.memberIds.some((id) => selected.has(id)));
+  const byId = new Map(all.map((d) => [d.id, d]));
 
   const kpis = [
     ...summaryLines(session, locale),
@@ -1300,7 +1416,10 @@ export function buildReadonlyHtml(
     : "";
 
   const methodSection = `<h2>${esc(L.methodTitle)}</h2>
-    <ul class="method">${methodLines(session, locale)
+    <ul class="method">${[
+      ...methodLines(session, locale),
+      ...selectionNotes(session, { portfolio }, locale),
+    ]
       .map((line) => `<li>${esc(line)}</li>`)
       .join("")}</ul>`;
 

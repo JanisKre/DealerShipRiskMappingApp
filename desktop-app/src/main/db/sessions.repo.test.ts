@@ -138,6 +138,19 @@ describe("damaged session rows", () => {
   });
 });
 
+describe("parameter change log", () => {
+  it("keeps the log through save and load", () => {
+    const entry = {
+      at: "2026-12-01T10:00:00.000Z",
+      editor: "JK",
+      changes: [{ key: "alertHailZone", before: 5, after: 4 }],
+      calibrationStatus: "own" as const,
+    };
+    saveSession(session({ parameterLog: [entry] }));
+    expect(loadSession("s1")?.parameterLog).toEqual([entry]);
+  });
+});
+
 describe("saved states (UW-09)", () => {
   it("keeps the snapshot flag through save, load and list", () => {
     saveSession(session());

@@ -9,12 +9,15 @@ import type {
   ImportReport,
   ManualVehiclePoint,
   ReviewStatus,
+  ParameterLogEntry,
   RiskParameters,
   Session,
 } from "@shared/types";
 import { type PortfolioMergeResult } from "@shared/portfolio-merge";
 import type { RenewalMatchBy } from "@shared/renewal";
 import type { WaybackImage } from "@shared/imagery-wayback";
+import type { HandCount } from "@shared/hand-count";
+import type { AiCommentary } from "@shared/ai-commentary";
 import type {
   ProtectionState,
   SiteAnswer,
@@ -117,6 +120,9 @@ export interface AppState {
   /** Structured portfolio filters (sub-portfolio, partner, group, cluster). */
   filters: PortfolioFilters;
 
+  /** Portfolio-wide parameter changes, oldest first (saved with it). */
+  parameterLog: ParameterLogEntry[];
+
   setSession: (id: string | null, name: string) => void;
   /**
    * Set while a saved state ("Stand") is the open portfolio: the id of the
@@ -163,7 +169,11 @@ export interface AppState {
    */
   setParameters: (
     parameters?: Partial<RiskParameters> | null,
-    stored?: { revision: number | undefined },
+    stored?: {
+      revision: number | undefined;
+      /** The portfolio's parameter change log (restored with it). */
+      log?: ParameterLogEntry[];
+    },
   ) => void;
   updateParameters: (patch: Partial<RiskParameters>) => Promise<void>;
   resetParameters: () => Promise<void>;
@@ -226,6 +236,7 @@ export interface AppState {
         | "salesPartner"
         | "subPortfolio"
         | "group"
+        | "contractId"
         | "productLimitEur"
         | "deductibleEur"
       >
@@ -272,6 +283,19 @@ export interface AppState {
   ) => Promise<void>;
   /** Stores the answers of a model run (one engine, one image) and saves. */
   recordSiteAnswers: (id: string, answers: SiteAnswer[]) => Promise<void>;
+  /**
+   * Takes a checked AI commentary into the site report, or removes it
+   * (null), and saves (shared/ai-commentary.ts).
+   */
+  setAiCommentary: (
+    id: string,
+    commentary: AiCommentary | null,
+  ) => Promise<void>;
+  /**
+   * Stores the hand counts of the site's image series with the site (for
+   * the review queue) and saves; does nothing when they are unchanged.
+   */
+  recordHandCounts: (id: string, counts: HandCount[]) => Promise<void>;
   /**
    * Stores a location's website and persists the session. `null` clears it
    * (back to automatic lookup). An OSM link never replaces a manual one.
@@ -322,7 +346,13 @@ export interface AppState {
   /** Re-resolves the routed NatCat sources and rescores one location. */
   refreshNatCat: (id: string) => Promise<void>;
   analyzeAll: (inputs: DealershipInput[]) => Promise<void>;
+  /** Stops the batch: main aborts the sites in flight, the rest stay queued. */
   cancelAnalysis: () => void;
+  /**
+   * After the open portfolio was loaded: follows its batch analysis in the
+   * main process, if one runs, and stores the results not stored yet.
+   */
+  attachAnalysisJob: () => Promise<void>;
   /**
    * Adds locations to the portfolio (deduplicated against existing
    * entries), shows them immediately as pins, and analyzes them in the

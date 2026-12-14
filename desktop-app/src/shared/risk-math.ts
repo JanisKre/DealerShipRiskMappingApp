@@ -12,6 +12,7 @@ import type {
 import { ACCUMULATION_REINSURE_THRESHOLD_EUR } from "./constants";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import type { RiskParameters } from "./types";
+import { EARTH_RADIUS_KM, haversineKm } from "./geo";
 
 /** Returns the count used for underwriting, preferring a human adjustment. */
 export function effectiveVehicleCount(
@@ -30,24 +31,8 @@ export function effectiveVehicleCount(
  *   - Risk level is tracked via risk.overallScore (0..100) instead of RiskLevel
  */
 
-const EARTH_RADIUS_KM = 6371;
-
-export function haversineKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = EARTH_RADIUS_KM;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
+/** Great-circle distance in km (haversine, shared/geo.ts). */
+export { haversineKm };
 
 function exposureOf(d: Pick<AnalyzedDealership, "risk">): number {
   return d.risk?.exposureEur ?? 0;
@@ -1117,7 +1102,7 @@ export function isHailCoExposed(
   b: { lat: number; lon: number },
   tier: "tight" | "standard" | "stress" = "standard",
 ): boolean {
-  const R = 6371;
+  const R = EARTH_RADIUS_KM;
   const DEG = Math.PI / 180;
   const latMid = ((a.lat + b.lat) / 2) * DEG;
   const theta = STORM_BEARING_DEG * DEG;

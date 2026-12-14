@@ -14,7 +14,8 @@
       "matchedBy": {
         "id": "Met à jour « {{name}} » (même ID)",
         "address": "Met à jour « {{name}} » (même adresse)",
-        "name": "Met à jour « {{name}} » (même nom)"
+        "name": "Met à jour « {{name}} » (même nom)",
+        "contractId": "Met à jour « {{name}} » (même numéro de contrat / ID du site)"
       },
       "noChanges": "Aucune modification des données de contrat"
     },
@@ -82,7 +83,8 @@
       "limit": "Limite",
       "deductible": "Franchise",
       "reviewStatus": "Statut d'examen",
-      "imageDate": "Date de l'image"
+      "imageDate": "Date de l'image",
+      "contractId": "N° de contrat / ID du site"
     },
     "bulk": {
       "reanalyze": "Réanalyser",
@@ -94,7 +96,15 @@
       "reviewStatusSet_other": "Statut d'examen « {{status}} » défini pour {{count}} sites",
       "reports": "Exporter les rapports de site",
       "reportsExported": "Rapports de site enregistrés dans {{name}}",
-      "reportsTooMany": "Au plus {{max}} rapports de site à la fois – sélectionne moins de sites."
+      "reportsTooMany": "Au plus {{max}} rapports de site à la fois – sélectionne moins de sites.",
+      "reviewDialog": {
+        "title": "Définir le statut d’examen",
+        "description_one": "Définir le statut « {{status}} » pour {{count}} site. Un motif existant est remplacé.",
+        "description_other": "Définir le statut « {{status}} » pour {{count}} sites. Un motif existant est remplacé.",
+        "reason": "Motif (facultatif, valable pour tous les sites sélectionnés)",
+        "confirm": "Définir le statut"
+      },
+      "reportsCombined": "Exporter les rapports de site en un seul PDF"
     }
   },
   "nav": {
@@ -322,27 +332,27 @@
       },
       "capacityZone1Eur": {
         "label": "Capacité de souscription zone de grêle 1",
-        "description": "Exposition maximale à souscrire en zone de grêle 1. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 1. 0 = aucune capacité de souscription définie."
       },
       "capacityZone2Eur": {
         "label": "Capacité de souscription zone de grêle 2",
-        "description": "Exposition maximale à souscrire en zone de grêle 2. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 2. 0 = aucune capacité de souscription définie."
       },
       "capacityZone3Eur": {
         "label": "Capacité de souscription zone de grêle 3",
-        "description": "Exposition maximale à souscrire en zone de grêle 3. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 3. 0 = aucune capacité de souscription définie."
       },
       "capacityZone4Eur": {
         "label": "Capacité de souscription zone de grêle 4",
-        "description": "Exposition maximale à souscrire en zone de grêle 4. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 4. 0 = aucune capacité de souscription définie."
       },
       "capacityZone5Eur": {
         "label": "Capacité de souscription zone de grêle 5",
-        "description": "Exposition maximale à souscrire en zone de grêle 5. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 5. 0 = aucune capacité de souscription définie."
       },
       "capacityZone6Eur": {
         "label": "Capacité de souscription zone de grêle 6",
-        "description": "Exposition maximale à souscrire en zone de grêle 6. 0 = aucune capacité définie."
+        "description": "Exposition maximale à souscrire en zone de grêle 6. 0 = aucune capacité de souscription définie."
       },
       "scenarioDamageLow": {
         "label": "Taux scénario faible",
@@ -528,6 +538,13 @@
       "deleted": "Modèle « {{name}} » supprimé",
       "delete": "Supprimer le modèle « {{name}} »",
       "nameRequired": "Saisissez un nom pour enregistrer."
+    },
+    "log": {
+      "title": "Historique des modifications des paramètres",
+      "summary_one": "{{count}} modification",
+      "summary_other": "{{count}} modifications",
+      "hint": "Qui a modifié quel paramètre, de quelle valeur à quelle valeur et quand, avec le statut de calibrage ensuite. Valable pour tout le portefeuille et inclus dans les exports avec l’option notes et historique.",
+      "noEditor": "sans initiales"
     }
   },
   "settings": {
@@ -640,7 +657,7 @@
           "available": "Non connecté"
         },
         "notes": {
-          "screening": "Approximation météo à partir des données Open-Meteo (CAPE sur des semestres d’été fixes) et des zones de grêle par code postal. Pas un modèle catastrophe. L’API gratuite Open-Meteo est réservée à un usage non commercial ; un usage commercial nécessite un abonnement Open-Meteo.",
+          "screening": "Approximation météo à partir des données Open-Meteo (potentiel orageux sur des semestres d’été fixes, d’après la mesure météo CAPE) et des zones de grêle par code postal. Pas un modèle catastrophe. L’API gratuite Open-Meteo est réservée à un usage non commercial ; un usage commercial nécessite un abonnement Open-Meteo.",
           "catnet": "Données d’aléas de Swiss Re pour des sites dans le monde entier ; l’application utilise la valeur grêle.",
           "munichre": "Scores de site notamment pour la grêle (anciennement NATHAN) ; l’application utilise le score grêle.",
           "moodys": "Scores de risque pour plus de 100 pays ; l’application utilise le score grêle.",
@@ -914,7 +931,9 @@
     "general": {
       "description": "Apparence et langue de l’application.",
       "summary": "{{language}} · {{theme}}",
-      "languageHint": "Langue de l’interface."
+      "languageHint": "Langue de l’interface.",
+      "editor": "Initiales",
+      "editorHint": "Figure sur les décisions d’examen et dans l’historique des modifications. Le même champ que dans la section d’examen d’un site."
     },
     "detectionDisplay": {
       "title": "Véhicules sur la carte",
@@ -1151,7 +1170,7 @@
         "hazardProxy": "Les valeurs d’aléa sont des approximations locales à valider avant toute décision de souscription",
         "notEngineeringAssessment": "Ni modèle de catastrophe ni évaluation technique",
         "weatherWindow": "Fenêtre météo de 92 jours avec approximations de présélection",
-        "weatherSeasons": "Fréquence de CAPE sur des semestres d’été fixes (avril–septembre) avec approximations de présélection",
+        "weatherSeasons": "Fréquence du potentiel orageux (CAPE) sur des semestres d’été fixes (avril–septembre) avec approximations de présélection",
         "hailZoneRegional": "La zone de grêle par code postal décrit l’aléa régional, pas le site individuel",
         "openMeteoLicence": "API gratuite Open-Meteo : usage non commercial uniquement ; données CC BY 4.0",
         "noWeatherMethod": "Pas de zone de grêle par code postal, pas de service météo : valeur neutre",
@@ -1188,7 +1207,12 @@
         "boundaryConfirmed": "Limite confirmée visuellement le {{date}}, pas un levé cadastral",
         "vehicleDetectorSource": "Détection des véhicules (modèle de détection local)",
         "vehicleDetectorMethod": "Véhicules détectés sur l’image aérienne ({{resolution}} m par pixel)",
-        "customModel": "Modèle personnel, non vérifié"
+        "customModel": "Modèle personnel, non vérifié",
+        "zoneNoService": "Pas de zone, pas de service météo",
+        "zoneUnreachable": "Service météo injoignable",
+        "zoneNoServiceLimit": "La zone de grêle est une valeur neutre de remplacement, pas une estimation : il n’y a pas de zone par code postal et le service météo est désactivé.",
+        "zoneUnreachableLimit": "La zone de grêle est une valeur neutre de remplacement, pas une estimation : il n’y a pas de zone par code postal et le service météo était injoignable.",
+        "zonePlaceholderMethod": "zone de grêle issue d’une valeur neutre : pas de zone par code postal ni de données météo"
       },
       "osmLoading": "Chargement des infos OSM…",
       "osmHeading": "Depuis OpenStreetMap",
@@ -1542,7 +1566,8 @@
           "hint": "Si le terrain a changé : gardez le contour actuel pour les images prises avant le changement, puis redessinez le contour actuel sur la carte. Les images plus anciennes restent comptées dans le terrain d’alors. Seule la série d’images utilise les contours antérieurs ; le risque garde le contour actuel.",
           "failed": "Les contours n’ont pas pu être enregistrés"
         }
-      }
+      },
+      "contractIdLabel": "Numéro de contrat / ID du site"
     },
     "hailEal": "EAL grêle",
     "noMatchTitle": "Aucun site ne correspond aux filtres",
@@ -2616,7 +2641,8 @@
       "street": "Rue",
       "houseNumber": "Numéro",
       "postalCode": "Code postal",
-      "city": "Ville"
+      "city": "Ville",
+      "contractId": "Numéro de contrat / ID du site"
     },
     "targetTitle": "Destination",
     "targetNew": "Créer un nouveau portefeuille",
@@ -2790,8 +2816,15 @@
     "reason": {
       "boundary": "Vérifier la limite du terrain",
       "imagery": "Image aérienne ancienne",
-      "underwriting": "Note de souscription"
+      "underwriting": "Note de souscription",
+      "boundaryAi": "La limite ne correspond pas selon le contrôle de l’image",
+      "imageUnusableAi": "Image aérienne inutilisable",
+      "handCount": "Écart avec le comptage à la main"
     },
+    "aiObservation": "observation IA de {{model}}, {{date}}",
+    "unknownModel": "modèle inconnu",
+    "handCountDetail_one": "image du {{date}} : détection des véhicules {{detector}}, à la main {{truth}}",
+    "handCountDetail_other": "{{count}} images, dernière image du {{date}} : détection des véhicules {{detector}}, à la main {{truth}}",
     "skip": "Passer",
     "next": "Suivant",
     "confirmBoundaryAndNext": "Confirmer la limite · suivant",
@@ -2806,7 +2839,8 @@
       "correctBoundary": "vérifier ou corriger la limite sur la carte",
       "reanalyze": "réanalyser sur l’image aérienne la plus récente disponible",
       "compareImagery": "comparer dans la série d’images si le site a changé (aucune image aérienne plus récente assez nette pour le comptage n’est disponible)",
-      "readUnderwriting": "lire les remarques de souscription dans la fenêtre"
+      "readUnderwriting": "lire les remarques de souscription dans la fenêtre",
+      "checkHandCount": "comparer les comptages à la main avec la détection des véhicules dans la série d’images"
     },
     "reanalyze": "Réanalyser",
     "aiOrder": "Ordre IA",
@@ -2927,7 +2961,32 @@
     "postcodeDiffers": "Trouvé dans le code postal {{found}} au lieu de {{requested}} – à vérifier",
     "streetOnly": "Seule la rue a été trouvée, pas le n° {{number}} – le site est placé approximativement",
     "fileRow": "Ligne du fichier",
-    "showMore": "Afficher {{count}} de plus"
+    "showMore": "Afficher {{count}} de plus",
+    "repair": {
+      "fromRules": "Correction proposée ({{fixes}})",
+      "fromAi": "Correction proposée par l’IA",
+      "found": "Trouvé : {{label}}",
+      "accept": "Appliquer",
+      "dismiss": "Ignorer",
+      "fix": {
+        "spacing": "espaces",
+        "abbreviation": "abréviation développée",
+        "houseNumber": "numéro séparé",
+        "houseNumberRange": "premier numéro de la plage",
+        "postcodeTown": "code postal avant la ville",
+        "umlauts": "trémas"
+      },
+      "aiLocal_one": "Suggestion IA pour {{count}} adresse",
+      "aiLocal_other": "Suggestion IA pour {{count}} adresses",
+      "aiCloud_one": "Obtenir une suggestion IA pour {{count}} adresse",
+      "aiCloud_other": "Obtenir des suggestions IA pour {{count}} adresses",
+      "consent_one": "Envoyer l’adresse de {{count}} ligne à {{host}} (pour cet import uniquement). Sans nom ni autres colonnes.",
+      "consent_other": "Envoyer les adresses de {{count}} lignes à {{host}} (pour cet import uniquement). Sans noms ni autres colonnes.",
+      "aiNone": "L’IA n’a trouvé aucune adresse confirmée par le géocodeur.",
+      "aiFound_one": "{{count}} suggestion de l’IA trouvée par le géocodeur",
+      "aiFound_other": "{{count}} suggestions de l’IA trouvées par le géocodeur",
+      "aiFailed": "Suggestion IA indisponible"
+    }
   },
   "a2ui": {
     "needsAi": "Les tableaux de bord IA nécessitent un fournisseur d’IA",
@@ -3284,6 +3343,118 @@
     "count_one": "{{count}} point",
     "count_other": "{{count}} points"
   },
+  "portfolioQuery": {
+    "title": "Calculé sur tous les sites",
+    "matched": "{{matched}} sur {{total}} sites",
+    "measure": {
+      "eal": "EAL grêle",
+      "exposure": "Exposition",
+      "vehicles": "Véhicules"
+    },
+    "withoutValue_one": "({{count}} site sans valeur, non compté)",
+    "withoutValue_other": "({{count}} sites sans valeur, non comptés)",
+    "sites_one": "{{count}} site",
+    "sites_other": "{{count}} sites",
+    "none": "non renseigné",
+    "estimate": "Estimation de screening, pas une décision de souscription.",
+    "unsupported": "Le résultat calculé ne couvre pas ces chiffres de la réponse : {{numbers}}",
+    "checked": "Tous les chiffres de la réponse sont couverts par le résultat calculé.",
+    "chip": {
+      "all": "Tous les sites",
+      "hailZone": "Zone de grêle {{zone}}",
+      "hailZoneRange": "Zone de grêle {{min}}–{{max}}",
+      "minHailZone": "Zone de grêle {{zone}} ou plus",
+      "maxHailZone": "Zone de grêle {{zone}} ou moins",
+      "business": {
+        "existing": "Portefeuille existant",
+        "new": "Affaires nouvelles"
+      },
+      "salesPartner": "Partenaire commercial : {{value}}",
+      "subPortfolio": "Sous-portefeuille : {{value}}",
+      "group": "Groupe : {{value}}",
+      "city": "Ville : {{value}}",
+      "postcodePrefix": "Code postal {{value}}…",
+      "boundaryReview": "Limite à vérifier",
+      "status": {
+        "analysed": "analysé",
+        "notAnalysed": "non analysé",
+        "withEal": "avec EAL grêle",
+        "withoutEal": "sans EAL grêle"
+      }
+    }
+  },
+  "screeningRun": {
+    "button": "Screening jusqu'à la vérification",
+    "buttonHint": "Analyse, questions IA optionnelles, puis la liste à vérifier",
+    "title": "Screening jusqu'à la vérification",
+    "description": "Un déroulé fixe : l'application analyse, interroge l'IA si vous le souhaitez et liste ce que vous devez regarder. Rien n'est décidé automatiquement.",
+    "step": {
+      "analysis": "Analyse de tous les sites sans résultat",
+      "ai": "Optionnel : questions IA sur les images aériennes",
+      "review": "Liste à vérifier et résumé"
+    },
+    "withAi": "Inclure les questions IA sur les sites ({{engine}})",
+    "budget": "Au plus {{calls}} requêtes et images aériennes par exécution ; arrêt après {{failures}} échecs consécutifs ou si la politique IA bloque.",
+    "noAi": "Aucune source n'est configurée pour les questions sur les sites : l'exécution analyse et construit la liste sans IA.",
+    "start": "Lancer",
+    "stop": "Arrêter",
+    "again": "Nouvelle exécution",
+    "startReview": "Commencer la vérification",
+    "busy": "Une analyse ou une exécution est déjà en cours, ou le portefeuille est vide.",
+    "progress": "{{done}} sur {{total}}",
+    "phase": {
+      "analysis": "Analyse en cours",
+      "ai": "Questions IA sur les sites",
+      "review": "Création de la liste à vérifier"
+    },
+    "stopped": "L'exécution a été arrêtée ; le résultat montre l'état à ce moment-là.",
+    "result": {
+      "analysis": "{{analysed}} sites sur {{total}} analysés ({{started}} lancés dans cette exécution).",
+      "ai": "Questions IA : {{answered}} sites sur {{asked}} avec réponse ({{calls}} requêtes, {{images}} images aériennes)."
+    },
+    "aiSkip": {
+      "notWanted": "Questions IA : non sélectionnées.",
+      "noEngine": "Questions IA : aucune source configurée.",
+      "notSetUp": "Questions IA : IA non configurée.",
+      "notCapable": "Questions IA : d'après le test de connexion, le modèle configuré ne lit pas les images.",
+      "policy": "Questions IA : non autorisées par la politique IA de votre organisation.",
+      "nothingToAsk": "Questions IA : tous les sites analysés ont déjà des réponses."
+    },
+    "aiStop": {
+      "done": "terminé",
+      "budgetCalls": "budget de requêtes atteint",
+      "budgetImages": "budget d'images atteint",
+      "policyBlocked": "bloqué par la politique IA",
+      "failures": "trop d'échecs consécutifs",
+      "stopped": "arrêté"
+    },
+    "todoTitle": "Ce que vous devez regarder",
+    "todoNone": "Rien en attente : aucun point à vérifier, aucune analyse échouée.",
+    "todo": {
+      "review_one": "{{count}} site avec des points à vérifier",
+      "review_other": "{{count}} sites avec des points à vérifier",
+      "analysisFailed_one": "{{count}} analyse a échoué (vérifier l'adresse, l'image aérienne ou le réseau)",
+      "analysisFailed_other": "{{count}} analyses ont échoué (vérifier l'adresse, l'image aérienne ou le réseau)",
+      "analysisWaiting_one": "{{count}} ligne importée attend encore l'analyse",
+      "analysisWaiting_other": "{{count}} lignes importées attendent encore l'analyse",
+      "aiFailed_one": "Questions IA en échec pour {{count}} site",
+      "aiFailed_other": "Questions IA en échec pour {{count}} sites",
+      "aiNotAsked_one": "{{count}} site sans questions IA ({{reason}})",
+      "aiNotAsked_other": "{{count}} sites sans questions IA ({{reason}})",
+      "aiPolicy": "La politique IA a bloqué les questions sur les sites ; demandez à votre service informatique si elles doivent fonctionner."
+    },
+    "disclaimer": "L'application compte elle-même tous les chiffres. Les réponses de l'IA ne deviennent des points à vérifier que par des règles fixes ; l'EAL grêle reste une estimation de screening, pas une décision de souscription."
+  },
+  "reportCommentary": {
+    "take": "Reprendre dans le rapport",
+    "taken": "Commentaire IA repris dans le rapport du site",
+    "removed": "Commentaire IA retiré du rapport du site",
+    "inReport": "Commentaire IA dans le rapport du site",
+    "meta": "Rédigé par {{model}} ({{promptId}}) le {{written}}, repris le {{approved}}. Signalé comme généré par l'IA dans le rapport.",
+    "outdated": "obsolète",
+    "outdatedHint": "Le site a été recalculé depuis. Le rapport omet le commentaire jusqu'à ce que vous repreniez un nouveau mémo.",
+    "remove": "Retirer du rapport"
+  },
   "evidenceMemo": {
     "write": "Rédiger une note aux chiffres vérifiés",
     "basedOn": "Fondé sur :",
@@ -3409,6 +3580,7 @@
     "more": "Les {{shown}} entrées les plus récentes sur {{total}}. L'export les contient toutes.",
     "refresh": "Actualiser",
     "export": "Exporter en JSON",
+    "exportCsv": "Exporter en CSV",
     "exported": "Journal exporté : {{name}}",
     "clear": "Vider le journal",
     "clearTitle": "Vider le journal de l'IA ?",
@@ -3517,7 +3689,8 @@
     "openedView": "Page « {{view}} » ouverte",
     "startedAnalysis_one": "Analyse lancée pour {{count}} site",
     "startedAnalysis_other": "Analyse lancée pour {{count}} sites",
-    "stoppedAnalysis": "L'analyse est en cours d'arrêt"
+    "stoppedAnalysis": "L'analyse est en cours d'arrêt",
+    "startedScreening": "Screening jusqu'à la vérification lancé"
   },
   "importAssumptions": {
     "title": "Hypothèses pour l’analyse",

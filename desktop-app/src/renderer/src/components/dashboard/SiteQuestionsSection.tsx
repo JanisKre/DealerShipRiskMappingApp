@@ -188,6 +188,7 @@ export function SiteQuestionsSection({
     setError(null);
     try {
       const run = await window.api.answerSiteQuestions({
+        siteId: d.id,
         lat: d.lat,
         lon: d.lon,
         boundary: d.boundary,

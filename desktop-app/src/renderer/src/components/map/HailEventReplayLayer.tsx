@@ -1,3 +1,4 @@
+import { KM_PER_DEGREE } from "@shared/geo";
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import L from "leaflet";
 import {
@@ -249,11 +250,12 @@ export function HailEventReplayLayer(): null {
       const from = dragStart.current;
       if (!from) return;
       const ll = marker.getLatLng();
-      const kx = 111.32 * Math.cos((lat0 * Math.PI) / 180);
+      const kx = KM_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180);
       useHailReplayStore.getState().setShift({
         eastKm: Math.round((from.east + (ll.lng - from.lon) * kx) * 10) / 10,
         northKm:
-          Math.round((from.north + (ll.lat - from.lat) * 111.32) * 10) / 10,
+          Math.round((from.north + (ll.lat - from.lat) * KM_PER_DEGREE) * 10) /
+          10,
       });
     });
     marker.on("dragend", () => {
@@ -274,9 +276,9 @@ export function HailEventReplayLayer(): null {
     if (!marker || !detail || dragStart.current) return;
     const [w, s0, e, n] = detail.summary.bbox;
     const lat0 = (s0 + n) / 2;
-    const kx = 111.32 * Math.cos((lat0 * Math.PI) / 180);
+    const kx = KM_PER_DEGREE * Math.cos((lat0 * Math.PI) / 180);
     marker.setLatLng([
-      lat0 + shift.northKm / 111.32,
+      lat0 + shift.northKm / KM_PER_DEGREE,
       (w + e) / 2 + shift.eastKm / kx,
     ]);
   }, [shift, detail]);

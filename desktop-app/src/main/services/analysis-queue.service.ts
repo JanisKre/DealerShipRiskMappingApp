@@ -1,0 +1,317 @@
+import { randomUUID } from "node:crypto";
+import type {
+  AnalyzedDealership,
+  DealershipInput,
+  RiskParameters,
+} from "@shared/types";
+import {
+  isJobActive,
+  type AnalysisJobEvent,
+  type AnalysisJobStart,
+  type AnalysisJobState,
+  type AnalysisJobSummary,
+  type AnalysisSiteOutcome,
+} from "@shared/analysis-job";
+
+/**
+ * Batch analysis as a main-process job (shared/analysis-job.ts).
+ *
+ * A job analyses a session's sites a few at a time. Every change (a site
+ * started, finished or failed, the job ended) is pushed as an event; each
+ * finished site's outcome is also kept until the window acknowledges it,
+ * so a window that reloads mid-run takes over what it missed. A cancel
+ * aborts the sites in flight through the `AbortSignal` that
+ * `analyzeDealership` passes into every request and detector window; the
+ * sites not finished stay queued in the session (the window's "resume").
+ *
+ * Modelled on the image-series scan queue (stock-series/scan.service.ts),
+ * with concurrency and acknowledged outcomes added.
+ */
+
+/** What the queue needs from the rest of the app; replaced in tests. */
+export interface AnalysisQueueDeps {
+  analyze(
+    input: DealershipInput,
+    parameters: RiskParameters,
+    signal: AbortSignal,
+  ): Promise<AnalyzedDealership>;
+  /** Loads a site's imagery into the cache while another one runs. */
+  prefetch?(lat: number, lon: number): void;
+  /** Checks a result before it leaves the process; throws when invalid. */
+  validate?(result: AnalyzedDealership): AnalyzedDealership;
+}
+
+/**
+ * Sites analysed at once. Each analysis mostly waits on remote services
+ * (boundary sources, imagery, hazard APIs), so a few in parallel cut a
+ * 500-row import from many hours to a fraction of that; the host gates in
+ * `http.service.ts` keep the shared public services within their fair-use
+ * limits.
+ */
+export const ANALYSIS_CONCURRENCY = 3;
+
+interface Job {
+  summary: AnalysisJobSummary;
+  /** Inputs not started yet, in order. */
+  queue: DealershipInput[];
+  /** Ids queued or running, so an appended batch adds each site once. */
+  open: Set<string>;
+  parameters: RiskParameters;
+  controller: AbortController;
+  /** Outcomes the window has not acknowledged, by site id. */
+  outcomes: Map<string, AnalysisSiteOutcome>;
+  workers: number;
+}
+
+type Listener = (event: AnalysisJobEvent) => void;
+
+export class AnalysisJobQueue {
+  private readonly jobs = new Map<string, Job>();
+  /** The newest job of each session. */
+  private readonly latest = new Map<string, string>();
+  private listener: Listener = () => undefined;
+
+  constructor(
+    private readonly deps: AnalysisQueueDeps,
+    private readonly concurrency: number = ANALYSIS_CONCURRENCY,
+  ) {}
+
+  onEvent(listener: Listener): void {
+    this.listener = listener;
+  }
+
+  /**
+   * Starts a job for the session's inputs. While a job of the session
+   * runs, the inputs join it (each site once) and its parameters are
+   * replaced: a single address added during an import is analysed in the
+   * same run.
+   */
+  start(request: AnalysisJobStart): AnalysisJobSummary {
+    const running = this.jobOf(request.sessionId);
+    if (running && running.summary.state === "running") {
+      running.parameters = request.parameters;
+      const fresh = this.unique(request.inputs, running.open);
+      if (fresh.length > 0) {
+        running.queue.push(...fresh);
+        running.summary = {
+          ...running.summary,
+          total: running.summary.total + fresh.length,
+        };
+        this.spawnWorkers(running);
+        this.emit(running);
+      }
+      return this.copy(running.summary);
+    }
+    const open = new Set<string>();
+    const queue = this.unique(request.inputs, open);
+    const job: Job = {
+      summary: {
+        jobId: randomUUID(),
+        sessionId: request.sessionId,
+        state: "running",
+        total: queue.length,
+        done: 0,
+        failed: 0,
+        running: [],
+        startedAt: Date.now(),
+      },
+      queue,
+      open,
+      parameters: request.parameters,
+      controller: new AbortController(),
+      // Outcomes of an earlier job of the session that the window has not
+      // taken over yet stay available after a restart of the batch.
+      outcomes: new Map(running?.outcomes ?? []),
+      workers: 0,
+    };
+    // A job still stopping finishes on its own and is dropped then.
+    if (running && !isJobActive(running.summary)) {
+      this.jobs.delete(running.summary.jobId);
+    }
+    this.jobs.set(job.summary.jobId, job);
+    this.latest.set(request.sessionId, job.summary.jobId);
+    this.emit(job);
+    if (queue.length === 0) this.finish(job);
+    else this.spawnWorkers(job);
+    return this.copy(job.summary);
+  }
+
+  /** Stops the job: queued sites are dropped, sites in flight aborted. */
+  cancel(jobId: string): void {
+    const job = this.jobs.get(jobId);
+    if (!job || job.summary.state !== "running") return;
+    job.queue = [];
+    job.summary = { ...job.summary, state: "cancelling" };
+    job.controller.abort();
+    this.emit(job);
+    if (job.workers === 0) this.finish(job);
+  }
+
+  /** New parameters for the sites the job has not started yet. */
+  setParameters(jobId: string, parameters: RiskParameters): void {
+    const job = this.jobs.get(jobId);
+    if (job && isJobActive(job.summary)) job.parameters = parameters;
+  }
+
+  /** The window stored these outcomes; they are not replayed again. */
+  acknowledge(jobId: string, ids: readonly string[]): void {
+    const sessionId = this.jobs.get(jobId)?.summary.sessionId;
+    if (sessionId == null) return;
+    for (const job of [...this.jobs.values()]) {
+      if (job.summary.sessionId !== sessionId) continue;
+      for (const id of ids) job.outcomes.delete(id);
+      this.forgetIfSettled(job);
+    }
+  }
+
+  /**
+   * The session's job and its unacknowledged outcomes, for a window that
+   * opens the session (start, reload, switch). Active jobs of other
+   * sessions are cancelled: no window would store their results.
+   */
+  attach(sessionId: string): AnalysisJobState {
+    for (const job of this.jobs.values()) {
+      if (job.summary.sessionId !== sessionId) this.cancel(job.summary.jobId);
+    }
+    return this.state(sessionId);
+  }
+
+  /** The session's job and its unacknowledged outcomes. */
+  state(sessionId: string): AnalysisJobState {
+    const job = this.jobOf(sessionId);
+    return {
+      job: job ? this.copy(job.summary) : null,
+      outcomes: job ? [...job.outcomes.values()] : [],
+    };
+  }
+
+  /** Resolves once no job runs (tests). */
+  async idle(): Promise<void> {
+    while ([...this.jobs.values()].some((job) => isJobActive(job.summary))) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+  }
+
+  private jobOf(sessionId: string): Job | undefined {
+    const id = this.latest.get(sessionId);
+    return id ? this.jobs.get(id) : undefined;
+  }
+
+  private unique(
+    inputs: readonly DealershipInput[],
+    open: Set<string>,
+  ): DealershipInput[] {
+    const fresh: DealershipInput[] = [];
+    for (const input of inputs) {
+      if (open.has(input.id)) continue;
+      open.add(input.id);
+      fresh.push(input);
+    }
+    return fresh;
+  }
+
+  private spawnWorkers(job: Job): void {
+    const wanted = Math.min(this.concurrency - job.workers, job.queue.length);
+    for (let i = 0; i < wanted; i++) {
+      job.workers += 1;
+      void this.work(job);
+    }
+  }
+
+  private async work(job: Job): Promise<void> {
+    const { signal } = job.controller;
+    while (job.queue.length > 0 && !signal.aborted) {
+      const input = job.queue.shift()!;
+      // While this one runs, the next site's tiles load into the cache.
+      const upcoming = job.queue[0];
+      if (upcoming?.lat != null && upcoming.lon != null) {
+        try {
+          this.deps.prefetch?.(upcoming.lat, upcoming.lon);
+        } catch {
+          // A failed prefetch only means the analysis loads the tiles.
+        }
+      }
+      job.summary = {
+        ...job.summary,
+        running: [...job.summary.running, input.id],
+      };
+      this.emit(job);
+      const outcome = await this.analyzeOne(job, input, signal);
+      job.open.delete(input.id);
+      job.summary = {
+        ...job.summary,
+        running: job.summary.running.filter((id) => id !== input.id),
+        ...(outcome
+          ? {
+              done: job.summary.done + 1,
+              failed:
+                job.summary.failed + (outcome.status === "failed" ? 1 : 0),
+            }
+          : {}),
+      };
+      if (outcome) job.outcomes.set(outcome.id, outcome);
+      this.emit(job, outcome ?? undefined);
+    }
+    job.workers -= 1;
+    if (job.workers === 0) this.finish(job);
+  }
+
+  /** One site's outcome; null when the cancel stopped it. */
+  private async analyzeOne(
+    job: Job,
+    input: DealershipInput,
+    signal: AbortSignal,
+  ): Promise<AnalysisSiteOutcome | null> {
+    try {
+      const analysed = await this.deps.analyze(input, job.parameters, signal);
+      const result = this.deps.validate
+        ? this.deps.validate(analysed)
+        : analysed;
+      return { id: input.id, status: "done", result };
+    } catch (error) {
+      // Stopped by the cancel: the site stays queued, it did not fail.
+      if (signal.aborted) return null;
+      console.error(`Analysis failed for ${input.name}:`, error);
+      const message = error instanceof Error ? error.message : String(error);
+      return { id: input.id, status: "failed", error: message.slice(0, 2_000) };
+    }
+  }
+
+  private finish(job: Job): void {
+    if (!isJobActive(job.summary)) return;
+    job.summary = {
+      ...job.summary,
+      state: job.controller.signal.aborted ? "cancelled" : "done",
+      running: [],
+    };
+    this.emit(job);
+    this.forgetIfSettled(job);
+  }
+
+  /**
+   * A finished job that is no longer its session's newest is dropped (its
+   * outcomes moved to the newer job); the newest stays as the session's
+   * last state until another job replaces it.
+   */
+  private forgetIfSettled(job: Job): void {
+    if (isJobActive(job.summary)) return;
+    if (this.latest.get(job.summary.sessionId) !== job.summary.jobId) {
+      this.jobs.delete(job.summary.jobId);
+    }
+  }
+
+  private emit(job: Job, outcome?: AnalysisSiteOutcome): void {
+    try {
+      this.listener({
+        job: this.copy(job.summary),
+        ...(outcome ? { outcome } : {}),
+      });
+    } catch (error) {
+      console.error("Sending analysis progress failed:", error);
+    }
+  }
+
+  private copy(summary: AnalysisJobSummary): AnalysisJobSummary {
+    return { ...summary, running: [...summary.running] };
+  }
+}

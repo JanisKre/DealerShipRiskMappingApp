@@ -1,16 +1,22 @@
 import { IMPORT_FIELDS, type ColumnOverrides } from "@shared/import-fields";
 import type { QuestionId } from "@shared/dealer-questionnaire";
 import type { ScenarioDraft } from "@shared/scenario-draft";
+import type {
+  PortfolioQuery,
+  PortfolioQueryContext,
+} from "@shared/portfolio-query";
 import {
   draftScenario,
   extractQuestionnaireAnswers,
   suggestColumnMapping,
+  translatePortfolioQuery,
 } from "../llm-agents.service";
 import type {
   ColumnMappingCase,
   DealerReplyCase,
   EvalSet,
   ExpectedPlace,
+  PortfolioQueryCase,
   ScenarioCase,
 } from "./cases";
 
@@ -30,11 +36,13 @@ import type {
  *   nothing.
  */
 
-export type EvalTask = "columnMapping" | "scenarioDraft" | "dealerReply";
+export type EvalTask =
+  "columnMapping" | "scenarioDraft" | "dealerReply" | "portfolioQuery";
 export const EVAL_TASKS: readonly EvalTask[] = [
   "columnMapping",
   "scenarioDraft",
   "dealerReply",
+  "portfolioQuery",
 ];
 
 /** How one comparison came out. */
@@ -122,6 +130,35 @@ export function compareAnswered(
   const got = new Set(actual);
   const right = asked.filter((q) => want.has(q) === got.has(q)).length;
   return { exact: right === asked.length, right, total: asked.length };
+}
+
+/**
+ * Query vs. expected, one label per part: each filter field, the status, the
+ * measure, the grouping and the top list (missing on both sides counts as
+ * right). "No query" is one label.
+ */
+export function compareQuery(
+  expected: PortfolioQuery | null,
+  actual: PortfolioQuery | null,
+): Comparison {
+  if (expected == null || actual == null) {
+    const exact = expected == null && actual == null;
+    return { exact, right: exact ? 1 : 0, total: 1 };
+  }
+  const flat = (q: PortfolioQuery): Record<string, unknown> => ({
+    ...Object.fromEntries(
+      Object.entries(q.filter ?? {}).map(([k, v]) => [`filter.${k}`, v]),
+    ),
+    status: q.status,
+    measure: q.measure,
+    groupBy: q.groupBy,
+    top: q.top,
+  });
+  const want = flat(expected);
+  const got = flat(actual);
+  const keys = [...new Set([...Object.keys(want), ...Object.keys(got)])];
+  const right = keys.filter((k) => want[k] === got[k]).length;
+  return { exact: right === keys.length, right, total: keys.length };
 }
 
 /** Totals of a task from its case results. */
@@ -308,6 +345,38 @@ export async function scoreDealerReplies(
   return summarise("dealerReply", results);
 }
 
+export async function scorePortfolioQueries(
+  cases: PortfolioQueryCase[],
+  context: PortfolioQueryContext,
+  options: EvalRunOptions = {},
+): Promise<TaskScore> {
+  const results: CaseResult[] = [];
+  for (const c of cases) {
+    options.beforeCase?.("portfolioQuery", c.id);
+    let actual: PortfolioQuery | null;
+    try {
+      actual = await translatePortfolioQuery(c.question, context);
+    } catch (error) {
+      results.push({
+        id: c.id,
+        outcome: "unclear",
+        right: 0,
+        total: compareQuery(c.expected, null).total,
+        detail: message(error),
+      });
+      continue;
+    }
+    results.push(
+      fromComparison(
+        c.id,
+        compareQuery(c.expected, actual),
+        `got ${JSON.stringify(actual)}`,
+      ),
+    );
+  }
+  return summarise("portfolioQuery", results);
+}
+
 /** Every task of the set, one after the other (one request at a time). */
 export async function scoreEvalSet(
   set: EvalSet,
@@ -322,6 +391,14 @@ export async function scoreEvalSet(
   if (tasks.includes("dealerReply"))
     scores.push(
       await scoreDealerReplies(set.dealerReply, set.questionTexts, options),
+    );
+  if (tasks.includes("portfolioQuery"))
+    scores.push(
+      await scorePortfolioQueries(
+        set.portfolioQuery,
+        set.portfolioContext,
+        options,
+      ),
     );
   return scores;
 }

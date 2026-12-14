@@ -5,12 +5,10 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { boundaryNeedsReview } from "@shared/boundary-review";
-import { fetchParcelsNear, PARCEL_SEARCH_RADIUS_M } from "./alkis.service";
 import type { LonLat } from "./boundary-geometry";
 import { osmEvidenceBy } from "./boundary/osm-evidence.service";
 import { officialBuildingsBy } from "./detection/roof-mask.service";
-import { bavariaStreetMask, onStreet } from "./bavaria-landuse.service";
-import { bavariaParcelsNear } from "./bavaria-parcels.service";
+import { countryProfileAt, noParcelSource } from "./parcels/profiles";
 import { vegetationAt, type VegetationMask } from "./boundary/vegetation";
 import { roofRings } from "./detection/roof-mask";
 import { syntheticFallbackBoundary } from "./boundary/synthetic";
@@ -63,7 +61,7 @@ export interface BoundaryRunOptions {
  * They decide how far the site reaches; without them the cascade can only
  * return a cached OSM dealer area, the parcel at the point or the circle.
  *
- * ALKIS and OSM are fetched once, in parallel, and both are cached.
+ * The cadastre and OSM are fetched once, in parallel, and both are cached.
  */
 export async function detectBoundary(
   lat: number,
@@ -75,33 +73,40 @@ export async function detectBoundary(
   options: BoundaryRunOptions = {},
 ): Promise<BoundaryResult> {
   const anchor: LonLat = [lon, lat];
+  // The country's parcel sources (parcels/profiles.ts): the first is the
+  // cadastre of record, the later ones only fill a gap.
+  const profile = countryProfileAt(lat, lon);
+  const [cadastre, ...gapFillers] = profile?.parcelProviders ?? [];
   const [osmLookup, parcelLookup, official] = await Promise.all([
     osmEvidenceBy(lat, lon, options.osmDeadline),
-    fetchParcelsNear(lat, lon, PARCEL_SEARCH_RADIUS_M).catch(() => null),
+    cadastre
+      ? cadastre.parcelsNear(lat, lon).catch(() => null)
+      : Promise.resolve(noParcelSource()),
     officialBuildingsBy(lat, lon, options.buildingsDeadline ?? Infinity),
   ]);
   let parcels = parcelLookup?.parcels ?? [];
-  if (parcels.length === 0) {
-    // Bayern publishes no parcel vectors; its open parcel map is read back
-    // into parcels instead (bavaria-parcels.service.ts). Null elsewhere.
+  for (const provider of gapFillers) {
+    if (parcels.length > 0) break;
+    // In Germany: Bayern publishes no parcel vectors; its open parcel map
+    // is read back into parcels instead (bavaria-parcels.service.ts).
     parcels =
-      (await beforeDeadline(
-        bavariaParcelsNear(lat, lon),
-        options.buildingsDeadline ?? Infinity,
-      )) ?? [];
-  }
-  // Without parcels there are no street parcels to cut the outline back at;
-  // in Bayern the land-use map supplies the traffic areas instead.
-  const streetMask =
-    parcels.length === 0
-      ? await beforeDeadline(
-          bavariaStreetMask(lat, lon),
+      (
+        await beforeDeadline(
+          provider.parcelsNear(lat, lon),
           options.buildingsDeadline ?? Infinity,
         )
-      : null;
-  const isStreetAt = streetMask
-    ? (point: LonLat): boolean => onStreet(streetMask, point)
-    : undefined;
+      )?.parcels ?? [];
+  }
+  // Without parcels there are no street parcels to cut the outline back at;
+  // a land-use map can supply the traffic areas instead (in Germany:
+  // Bayern's).
+  const isStreetAt =
+    (parcels.length === 0 && profile?.streetAt
+      ? await beforeDeadline(
+          profile.streetAt(lat, lon),
+          options.buildingsDeadline ?? Infinity,
+        )
+      : null) ?? undefined;
   const vegetation = options.vegetation ?? null;
   const isVegetationAt = vegetation
     ? (point: LonLat): boolean | null => vegetationAt(vegetation, point)
@@ -154,7 +159,7 @@ export async function detectBoundary(
     trace.push("cadastre service unreachable — re-analyse when online");
   } else if (
     parcelLookup.truncated &&
-    (parcelLookup.completeRadiusM ?? 0) < PARCEL_SEARCH_RADIUS_M
+    (parcelLookup.completeRadiusM ?? 0) < (cadastre?.searchRadiusM ?? Infinity)
   ) {
     trace.push(
       parcelLookup.completeRadiusM

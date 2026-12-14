@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { projectPoint, ringAreaSqm, type LonLat } from "../boundary-geometry";
 import type { ParcelFeature } from "../alkis.service";
 import { addressBaseKeys, parcelStreets } from "./parcel-address";
@@ -175,8 +176,8 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
     });
   const cosLat = Math.max(0.1, Math.cos((origin[1] * Math.PI) / 180));
   const toLonLat = (x: number, y: number): LonLat => [
-    origin[0] + x / (111_320 * cosLat),
-    origin[1] + y / 111_320,
+    origin[0] + x / (METRES_PER_DEGREE * cosLat),
+    origin[1] + y / METRES_PER_DEGREE,
   ];
   /** Vegetation at a border sample: the cell or one beside it; null unseen. */
   const greenAt = (x: number, y: number): boolean | null => {

@@ -1,12 +1,13 @@
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
-import { siteRiskParameters } from "@shared/risk-math";
 import { isUserWebsiteSource, normalizeWebsiteUrl } from "@shared/website";
+import { scoreStoredSite } from "./recompute";
 import { type AppState, type StoreSet } from "./types";
 import { removedIds } from "./runtime";
 import { withoutKey, withChange, withChanges } from "./helpers";
 import { editHistory } from "@shared/renewal";
 import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
+import { sameHandCounts } from "@shared/review-signals";
 
 /** Single locations: metadata, notes, website, vehicle counts, removal. */
 export function dealershipActions(
@@ -22,6 +23,8 @@ export function dealershipActions(
   | "setBoundaryPeriods"
   | "setSiteAnswer"
   | "recordSiteAnswers"
+  | "setAiCommentary"
+  | "recordHandCounts"
   | "updateDealershipWebsite"
   | "setInsuredForDealerships"
   | "updateManualVehicleCount"
@@ -70,16 +73,7 @@ export function dealershipActions(
       let risk = current.risk;
       if (risk) {
         try {
-          risk = await window.api.scoreRisk(
-            next.lat,
-            next.lon,
-            next.assetValue,
-            next.detection,
-            next.boundary,
-            siteRiskParameters(next, get().parameters),
-            next.natCat,
-            next.hailZone,
-          );
+          risk = await scoreStoredSite(next, get().parameters);
         } catch (err) {
           console.error(`Rescoring after a value change failed (${id}):`, err);
         }
@@ -156,6 +150,30 @@ export function dealershipActions(
           d.id === id
             ? { ...d, siteAnswers: mergeAnswers(d.siteAnswers, answers) }
             : d,
+        ),
+      }));
+      await get().saveSession();
+    },
+
+    recordHandCounts: async (id, counts) => {
+      const current = get().dealerships.find((d) => d.id === id);
+      if (!current || sameHandCounts(current.handCounts, counts)) return;
+      set((s) => ({
+        dealerships: s.dealerships.map((d) =>
+          d.id === id
+            ? { ...d, handCounts: counts.length > 0 ? counts : undefined }
+            : d,
+        ),
+      }));
+      await get().saveSession();
+    },
+
+    setAiCommentary: async (id, commentary) => {
+      // A location deleted while the memo was written stays deleted.
+      if (!get().dealerships.some((d) => d.id === id)) return;
+      set((s) => ({
+        dealerships: s.dealerships.map((d) =>
+          d.id === id ? { ...d, aiCommentary: commentary ?? undefined } : d,
         ),
       }));
       await get().saveSession();
@@ -246,16 +264,9 @@ export function dealershipActions(
             }
           : { manualVehicleCount: count }),
       };
-      const risk = await window.api.scoreRisk(
-        current.lat,
-        current.lon,
-        current.assetValue,
+      const risk = await scoreStoredSite(current, get().parameters, {
         detection,
-        current.boundary,
-        siteRiskParameters(current, get().parameters),
-        current.natCat,
-        current.hailZone,
-      );
+      });
       const latest = get().dealerships.find((d) => d.id === id);
       if (latest)
         get().upsertDealership(
@@ -284,16 +295,9 @@ export function dealershipActions(
         manualVehicleRemovedPoints:
           removedPoints.length > 0 ? removedPoints : undefined,
       };
-      const risk = await window.api.scoreRisk(
-        current.lat,
-        current.lon,
-        current.assetValue,
+      const risk = await scoreStoredSite(current, get().parameters, {
         detection,
-        current.boundary,
-        siteRiskParameters(current, get().parameters),
-        current.natCat,
-        current.hailZone,
-      );
+      });
       const latest = get().dealerships.find((d) => d.id === id);
       if (latest)
         get().upsertDealership(
@@ -325,16 +329,7 @@ export function dealershipActions(
       // The risk carries the stock range; a failed rescore keeps the counts.
       let risk = latest.risk;
       try {
-        risk = await window.api.scoreRisk(
-          latest.lat,
-          latest.lon,
-          latest.assetValue,
-          detection,
-          latest.boundary,
-          siteRiskParameters(latest, get().parameters),
-          latest.natCat,
-          latest.hailZone,
-        );
+        risk = await scoreStoredSite(latest, get().parameters, { detection });
       } catch (err) {
         console.error(`Rescoring after the stock count failed (${id}):`, err);
       }

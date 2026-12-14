@@ -7,6 +7,7 @@ import {
   CheckSquare,
   ClipboardCheck,
   FileDown,
+  Files,
   Loader2,
   RefreshCw,
   ChevronRight,
@@ -87,6 +88,7 @@ import { allRowsSelected, frozenOrder } from "./mapSelection";
 import { LocationRow, type Row, neighborSummaryText } from "./LocationRow";
 import { AddLocationField } from "./AddLocationField";
 import { DeleteSelectedDialog } from "./DeleteSelectedDialog";
+import { BulkReviewDialog } from "./BulkReviewDialog";
 
 const ADD_ADDRESS_BUTTON_ID = "locations-add-address";
 
@@ -192,6 +194,9 @@ export function LocationsPanel({
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Status chosen in the bulk menu, waiting for the optional reason.
+  const [pendingReviewStatus, setPendingReviewStatus] =
+    useState<ReviewStatus | null>(null);
   // Large portfolios: search, sort, the shared portfolio filters, and rows
   // rendered in pages so a 500-row list stays quick and scannable.
   const [query, setQuery] = useState("");
@@ -275,9 +280,12 @@ export function LocationsPanel({
   }
 
   /** Records the same review status for every selected site. */
-  function setSelectedReviewStatus(status: ReviewStatus): void {
+  function setSelectedReviewStatus(
+    status: ReviewStatus,
+    reason?: string,
+  ): void {
     const ids = [...selectedIds];
-    setReviewDecision(ids, status)
+    setReviewDecision(ids, status, reason)
       .then(() =>
         notify.success(
           t("workflow.bulk.reviewStatusSet", {
@@ -290,7 +298,7 @@ export function LocationsPanel({
   }
 
   /** One site report per selected site, into a folder the user picks. */
-  async function exportSelectedReports(): Promise<void> {
+  async function exportSelectedReports(combined = false): Promise<void> {
     const state = useAppStore.getState();
     const sites = state.dealerships.filter((d) => selectedIds.has(d.id));
     if (sites.length === 0) return;
@@ -303,6 +311,7 @@ export function LocationsPanel({
     setExportingReports(true);
     try {
       const { path, count } = await window.api.exportLocationReports({
+        ...(combined ? { combined: true } : {}),
         items: sites.map((d) =>
           locationReportItem(t, d, state.dealerships, state.parameters),
         ),
@@ -781,7 +790,7 @@ export function LocationsPanel({
                   {REVIEW_STATUSES.map((status) => (
                     <DropdownMenuItem
                       key={status}
-                      onSelect={() => setSelectedReviewStatus(status)}
+                      onSelect={() => setPendingReviewStatus(status)}
                     >
                       {t(`workflow.review.status.${status}`)}
                     </DropdownMenuItem>
@@ -815,6 +824,16 @@ export function LocationsPanel({
                 ) : (
                   <FileDown />
                 )}
+              </HintButton>
+              <HintButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                disabled={selectedIds.size === 0 || exportingReports}
+                onClick={() => void exportSelectedReports(true)}
+                aria-label={t("workflow.bulk.reportsCombined")}
+              >
+                <Files />
               </HintButton>
               <HintButton
                 type="button"
@@ -1018,6 +1037,15 @@ export function LocationsPanel({
           </div>
         </CollapsibleContent>
 
+        <BulkReviewDialog
+          status={pendingReviewStatus}
+          count={selectedIds.size}
+          onCancel={() => setPendingReviewStatus(null)}
+          onConfirm={(status, reason) => {
+            setPendingReviewStatus(null);
+            setSelectedReviewStatus(status, reason);
+          }}
+        />
         <DeleteSelectedDialog
           open={confirmingDelete}
           count={selectedIds.size}

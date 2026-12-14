@@ -21,6 +21,7 @@ import {
   sourceName,
 } from "./export-content";
 import type { ExportedSeries } from "@shared/stock-series";
+import { reportCommentary } from "@shared/report-commentary";
 import { historyCells, workflowLabels } from "./workflow-export-labels";
 
 /**
@@ -129,6 +130,14 @@ const LABELS = {
     seriesImages: "Luftbilder",
     review: "Offene Prüfpunkte",
     reviewNone: "Keine",
+    aiCommentary: "KI-Kommentar (KI-generiert)",
+    aiCommentaryNote: (
+      model: string,
+      prompt: string,
+      written: string,
+      approved: string,
+    ) =>
+      `KI-generierter Text von ${model} (Vorlage ${prompt}), geschrieben am ${written}, vom Nutzer am ${approved} in den Bericht übernommen. Jede Zahl darin wurde gegen die berechneten Werte der App geprüft; Formulierungen und Schlüsse stammen von der KI und können falsch sein. Keine Zeichnungsentscheidung.`,
     sources: "Datenbasis und Einschränkungen",
     disclaimer:
       "Screening-Schätzung zur Unterstützung des Underwritings - keine ingenieurtechnische, rechtliche oder versicherungstechnische Entscheidung.",
@@ -221,6 +230,14 @@ const LABELS = {
     seriesImages: "Aerial images",
     review: "Open review points",
     reviewNone: "None",
+    aiCommentary: "AI commentary (AI-generated)",
+    aiCommentaryNote: (
+      model: string,
+      prompt: string,
+      written: string,
+      approved: string,
+    ) =>
+      `AI-generated text by ${model} (template ${prompt}), written on ${written}, added to the report by the user on ${approved}. Every figure in it was checked against the values the app computed; wording and conclusions come from the AI and can be wrong. Not an underwriting decision.`,
     sources: "Data basis and limitations",
     disclaimer:
       "Screening estimate to support underwriting - not an engineering, legal or insurance decision.",
@@ -314,6 +331,14 @@ const LABELS = {
     seriesImages: "Orthophotos",
     review: "Points à vérifier",
     reviewNone: "Aucun",
+    aiCommentary: "Commentaire IA (généré par l'IA)",
+    aiCommentaryNote: (
+      model: string,
+      prompt: string,
+      written: string,
+      approved: string,
+    ) =>
+      `Texte généré par l'IA ${model} (modèle de consigne ${prompt}), rédigé le ${written}, repris dans le rapport par l'utilisateur le ${approved}. Chaque chiffre a été vérifié par rapport aux valeurs calculées par l'application ; les formulations et conclusions viennent de l'IA et peuvent être fausses. Pas une décision de souscription.`,
     sources: "Sources et limites",
     disclaimer:
       "Estimation de screening pour l'aide à la souscription - pas une décision technique, juridique ou d'assurance.",
@@ -372,20 +397,29 @@ async function renderLocationReport(
   input: LocationReportInput,
   series: ExportedSeries | null,
 ): Promise<ArrayBuffer> {
-  const { dealership } = input;
+  const { image, history } = await fetchReportData(
+    input.dealership,
+    input.locale,
+  );
+  return buildLocationReportPdf(input, image, history, new Date(), series);
+}
+
+/** Aerial image and hail history of a site; either may be missing. */
+async function fetchReportData(
+  dealership: AnalyzedDealership,
+  locale: ReportLocale,
+): Promise<{ image: ReportImage | null; history: HailHistory | null }> {
   const [image, history] = await Promise.all([
-    renderAerialImage(dealership, INTL_LOCALE[input.locale]).catch(
-      (err: unknown) => {
-        console.warn("Location report: aerial image failed:", err);
-        return null;
-      },
-    ),
+    renderAerialImage(dealership, INTL_LOCALE[locale]).catch((err: unknown) => {
+      console.warn("Location report: aerial image failed:", err);
+      return null;
+    }),
     getHailHistory(dealership.lat, dealership.lon).catch((err: unknown) => {
       console.warn("Location report: hail history failed:", err);
       return null;
     }),
   ]);
-  return buildLocationReportPdf(input, image, history, new Date(), series);
+  return { image, history };
 }
 
 /** File names for a batch: each site once, "Name (2).pdf" for a repeat. */
@@ -427,6 +461,141 @@ export async function exportLocationReports(
     count++;
   }
   return { folder, count };
+}
+
+/** Everything one site's pages need, fetched before drawing. */
+export interface CombinedReportPart {
+  input: LocationReportInput;
+  image: ReportImage | null;
+  history: HailHistory | null;
+  series: ExportedSeries | null;
+}
+
+/** Contents lines per page of the combined report. */
+const TOC_LINES_PER_PAGE = 40;
+
+/**
+ * One PDF of several site reports: a contents page (or more), then the
+ * same pages as the single reports, each starting on a new page. Pure
+ * apart from jsPDF, so it is unit-tested directly.
+ */
+export function buildCombinedReportPdf(
+  parts: CombinedReportPart[],
+  now: Date,
+): ArrayBuffer {
+  if (parts.length === 0) throw new Error("No sites for the combined report");
+  const locale = parts[0].input.locale;
+  const L = LABELS[locale];
+  const W = workflowLabels(locale);
+  const intl = INTL_LOCALE[locale];
+  const doc = newReportDoc();
+  const tocPages = Math.ceil(parts.length / TOC_LINES_PER_PAGE);
+  for (let i = 1; i < tocPages; i++) doc.addPage();
+  const startPages: number[] = [];
+  for (const part of parts) {
+    doc.addPage();
+    startPages.push(doc.getNumberOfPages());
+    drawLocationReport(
+      doc,
+      part.input,
+      part.image,
+      part.history,
+      now,
+      part.series,
+    );
+  }
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 40;
+  for (let page = 1; page <= tocPages; page++) {
+    doc.setPage(page);
+    let y = 48;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text(W.batch.combinedTitle, margin, y);
+    y += 16;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(90);
+    doc.text(
+      `${L.created} ${now.toLocaleDateString(intl)} · ${parts.length}`,
+      margin,
+      y,
+    );
+    y += 22;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    doc.text(W.batch.tocTitle, margin, y);
+    y += 16;
+    doc.setFontSize(9);
+    doc.text(W.batch.tocSite, margin, y);
+    doc.text(W.batch.tocPage, pageWidth - margin, y, { align: "right" });
+    y += 6;
+    doc.setDrawColor(200);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 12;
+    doc.setFont("helvetica", "normal");
+    const first = (page - 1) * TOC_LINES_PER_PAGE;
+    for (
+      let i = first;
+      i < Math.min(parts.length, first + TOC_LINES_PER_PAGE);
+      i++
+    ) {
+      const d = parts[i].input.dealership;
+      const line = [d.name, addressWithoutName(d)].filter(Boolean).join(" · ");
+      const text = doc.splitTextToSize(line, pageWidth - margin * 2 - 50)[0];
+      doc.setTextColor(30);
+      doc.text(String(text), margin, y);
+      doc.text(String(startPages[i]), pageWidth - margin, y, {
+        align: "right",
+      });
+      doc.link(margin, y - 9, pageWidth - margin * 2, 12, {
+        pageNumber: startPages[i],
+      });
+      y += 15;
+    }
+    doc.setFontSize(7.5);
+    doc.setTextColor(110);
+    doc.text(
+      doc.splitTextToSize(L.disclaimer, pageWidth - margin * 2),
+      margin,
+      pageHeight - 28,
+    );
+  }
+  return doc.output("arraybuffer");
+}
+
+/**
+ * One PDF with all selected sites, into a file the user picks. Returns the
+ * file path and how many sites it holds; null when the dialog was
+ * cancelled.
+ */
+export async function exportCombinedLocationReport(
+  inputs: LocationReportInput[],
+  seriesFor: (input: LocationReportInput) => ExportedSeries | null,
+): Promise<{ file: string; count: number } | null> {
+  if (inputs.length === 0) return null;
+  const W = workflowLabels(inputs[0].locale);
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: W.batch.combinedDialog,
+    defaultPath: `${safeFileName(W.batch.combinedTitle)}.pdf`,
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (canceled || !filePath) return null;
+  const parts: CombinedReportPart[] = [];
+  // One after the other: each report fetches aerial tiles.
+  for (const input of inputs) {
+    const fetched = await fetchReportData(input.dealership, input.locale);
+    parts.push({ input, ...fetched, series: seriesFor(input) });
+  }
+  await writeFile(
+    filePath,
+    Buffer.from(buildCombinedReportPdf(parts, new Date())),
+  );
+  return { file: filePath, count: parts.length };
 }
 
 export function safeFileName(name: string): string {
@@ -564,6 +733,13 @@ async function renderAerialImage(
 
 // --- PDF ---------------------------------------------------------------
 
+/** An empty A4 report document. */
+function newReportDoc(): jsPDF {
+  return withPdfSafeText(
+    new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }),
+  );
+}
+
 /** Builds the PDF; pure apart from jsPDF, so it is unit-tested directly. */
 export function buildLocationReportPdf(
   input: LocationReportInput,
@@ -572,6 +748,25 @@ export function buildLocationReportPdf(
   now: Date,
   series: ExportedSeries | null = null,
 ): ArrayBuffer {
+  const doc = newReportDoc();
+  drawLocationReport(doc, input, image, history, now, series);
+  return doc.output("arraybuffer");
+}
+
+/**
+ * Draws one site report onto the current (empty) page of `doc` and the
+ * pages after it; the footer numbers the pages of this report only, so the
+ * same pages serve the single report and the combined document.
+ */
+function drawLocationReport(
+  doc: jsPDF,
+  input: LocationReportInput,
+  image: ReportImage | null,
+  history: HailHistory | null,
+  now: Date,
+  series: ExportedSeries | null,
+): void {
+  const startPage = doc.getNumberOfPages();
   const { dealership: d, locale } = input;
   const L = LABELS[locale];
   const intl = INTL_LOCALE[locale];
@@ -602,9 +797,6 @@ export function buildLocationReportPdf(
   const pct = (n: number | undefined): string =>
     n == null ? "-" : `${Math.round(n * 100)} %`;
 
-  const doc = withPdfSafeText(
-    new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }),
-  );
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 40;
@@ -910,6 +1102,27 @@ export function buildLocationReportPdf(
   );
   y += 4;
 
+  // Optional AI commentary: only what the user took into the report, only
+  // while it describes this result, and only sentences that pass the
+  // figure check again (shared/report-commentary.ts).
+  const commentary = reportCommentary(d);
+  if (commentary) {
+    const c = commentary.commentary;
+    section(L.aiCommentary);
+    paragraph(commentary.sentences.join(" "));
+    paragraph(
+      L.aiCommentaryNote(
+        c.model,
+        c.promptId,
+        new Date(c.createdAt).toLocaleDateString(intl),
+        new Date(c.approvedAt).toLocaleDateString(intl),
+      ),
+      100,
+      7.5,
+    );
+    y += 4;
+  }
+
   if (input.includeNotes) {
     if (d.review?.reason) {
       section(`${W.headings.reviewStatus}: ${W.headings.reviewReason}`);
@@ -955,7 +1168,7 @@ export function buildLocationReportPdf(
 
   // Footer: disclaimer on every page (the sources can spill onto a second).
   const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page++) {
+  for (let page = startPage; page <= pages; page++) {
     doc.setPage(page);
     doc.setFontSize(7.5);
     doc.setTextColor(110);
@@ -965,7 +1178,7 @@ export function buildLocationReportPdf(
       pageHeight - 28,
     );
     doc.text(
-      `${L.page} ${page}/${pages}`,
+      `${L.page} ${page - startPage + 1}/${pages - startPage + 1}`,
       pageWidth - margin,
       pageHeight - 28,
       {
@@ -973,7 +1186,6 @@ export function buildLocationReportPdf(
       },
     );
   }
-  return doc.output("arraybuffer");
 }
 
 /** "Name, 01219 Dresden" → "01219 Dresden": the name is the title already. */

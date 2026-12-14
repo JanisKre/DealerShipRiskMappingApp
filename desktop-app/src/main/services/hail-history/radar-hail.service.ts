@@ -1,3 +1,4 @@
+import { KM_PER_DEGREE } from "@shared/geo";
 import type { RiskEvidence } from "@shared/types";
 import {
   RADAR_HAIL_RADIUS_KM,
@@ -381,8 +382,9 @@ export function cellsNear(
   lon: number,
   radiusKm: number,
 ): StoredHailCell[] {
-  const dLat = radiusKm / 111.32;
-  const dLon = radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180) || 1);
+  const dLat = radiusKm / KM_PER_DEGREE;
+  const dLon =
+    radiusKm / (KM_PER_DEGREE * Math.cos((lat * Math.PI) / 180) || 1);
   const rows = getDb()
     .prepare(
       `SELECT ${CELL_COLUMNS}, c.rings FROM radar_hail_cells_box b

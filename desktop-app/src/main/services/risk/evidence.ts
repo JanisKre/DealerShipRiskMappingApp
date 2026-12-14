@@ -1,5 +1,4 @@
 import type {
-  BoundaryResult,
   DetectionResult,
   HailEalDetail,
   NatCatAssessment,
@@ -12,9 +11,10 @@ import {
   type HailCalibration,
 } from "@shared/risk-math";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import type { RiskBoundary } from "@shared/recompute-site";
 
 export function riskEvidence(
-  boundary: BoundaryResult | undefined,
+  boundary: RiskBoundary | undefined,
   detection: DetectionResult | undefined,
   hazardEvidence?: RiskEvidence,
   hailDetail?: HailEalDetail,
@@ -38,14 +38,31 @@ export function riskEvidence(
       limitations: [HAIL_ZONE_REGIONAL],
     });
   } else if (hailDetail?.zoneSource === "estimated") {
+    // Named after what really delivered the score: Open-Meteo only when it
+    // answered; a switched-off or failed weather service is not a source.
+    const noService = hazardEvidence?.source === NO_WEATHER_SERVICE_SOURCE;
+    const failed = !noService && hazardEvidence?.fallbackUsed === true;
     evidence.push({
-      source: "Open-Meteo",
+      source: noService
+        ? ZONE_SOURCE_NO_SERVICE
+        : failed
+          ? ZONE_SOURCE_UNREACHABLE
+          : "Open-Meteo",
       retrievedAt: now,
-      spatialResolution: "model grid",
-      method: "hail zone estimated from weather-based hail score",
+      spatialResolution: noService || failed ? "none" : "model grid",
+      method:
+        noService || failed
+          ? "hail zone from a neutral placeholder score: no postcode zone and no weather data"
+          : "hail zone estimated from weather-based hail score",
       confidence: 0.3,
       fallbackUsed: true,
-      limitations: [HAIL_ZONE_ESTIMATED],
+      limitations: [
+        noService
+          ? HAIL_ZONE_NO_SERVICE
+          : failed
+            ? HAIL_ZONE_UNREACHABLE
+            : HAIL_ZONE_ESTIMATED,
+      ],
     });
   }
 
@@ -94,6 +111,15 @@ export const HAIL_ZONE_REGIONAL =
   "Postcode hail zone describes regional hazard, not the individual site";
 export const HAIL_ZONE_ESTIMATED =
   "Hail zone estimated from weather data; no postcode hail zone available";
+/** Source of `weather.service.ts` evidence when the service is off. */
+const NO_WEATHER_SERVICE_SOURCE = "No weather service";
+/** Zone evidence names when no weather data stands behind the zone. */
+export const ZONE_SOURCE_NO_SERVICE = "No postcode zone, no weather service";
+export const ZONE_SOURCE_UNREACHABLE = "Weather service unreachable";
+export const HAIL_ZONE_NO_SERVICE =
+  "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service is switched off";
+export const HAIL_ZONE_UNREACHABLE =
+  "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service could not be reached";
 export const HAIL_EAL_PLACEHOLDERS =
   "Hail EAL frequency and severity parameters are uncalibrated placeholders";
 export const HAIL_EAL_OWN_VALUES =
@@ -127,7 +153,12 @@ export const HAIL_VEHICLES_FROM_ASSET_VALUE =
 export const PLACEHOLDER_CONFIDENCE_CAP = UNCALIBRATED_CONFIDENCE_CAP;
 
 /** Evidence entries that belong to the hail chain (hazard and zone). */
-const HAIL_CHAIN_SOURCES = new Set(["Open-Meteo", "Postcode hail zones"]);
+const HAIL_CHAIN_SOURCES = new Set([
+  "Open-Meteo",
+  "Postcode hail zones",
+  ZONE_SOURCE_NO_SERVICE,
+  ZONE_SOURCE_UNREACHABLE,
+]);
 
 /**
  * Overall confidence of an assessment: the mean of all evidence, but never
@@ -161,11 +192,12 @@ export function overallConfidence(
 export const STOCK_SNAPSHOT_PREFIX = "Stock snapshot not typical: ";
 
 export function riskLimitations(
-  boundary: BoundaryResult | undefined,
+  boundary: RiskBoundary | undefined,
   detection: DetectionResult | undefined,
   natCat?: NatCatAssessment,
   hailDetail?: HailEalDetail,
   calibration: HailCalibration = hailCalibration(),
+  hazardEvidence?: RiskEvidence,
 ): string[] {
   const limitations = [
     `Risk model ${RISK_MODEL_VERSION} is a screening model`,
@@ -173,7 +205,13 @@ export function riskLimitations(
     hailCalibrationLimitation(calibration),
   ];
   if (hailDetail?.zoneSource === "estimated")
-    limitations.push(HAIL_ZONE_ESTIMATED);
+    limitations.push(
+      hazardEvidence?.source === NO_WEATHER_SERVICE_SOURCE
+        ? HAIL_ZONE_NO_SERVICE
+        : hazardEvidence?.fallbackUsed
+          ? HAIL_ZONE_UNREACHABLE
+          : HAIL_ZONE_ESTIMATED,
+    );
   if (hailDetail?.vehicleSource === "assetValue")
     limitations.push(HAIL_VEHICLES_FROM_ASSET_VALUE);
   const stock = hailDetail?.stockRange;

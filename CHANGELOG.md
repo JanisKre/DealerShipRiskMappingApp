@@ -9,6 +9,27 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Batch analysis runs in the background process.** "Stop" now aborts the
+  sites in flight (their requests and the detector stop at once, they stay
+  queued for "resume"), and reloading the window no longer ends a run: the
+  portfolio takes over the results when it opens again.
+- **Faster parameter changes and exports for large portfolios.** A
+  parameter change rescores all sites in one call without vehicle boxes or
+  outlines (5,000 sites: 1.3 MB instead of 139 MB); exports name the saved
+  portfolio and the selection instead of sending it (`docs/performance.md`).
+- **Accumulations in filtered exports.** A filtered PDF, Excel or read-only
+  view computes accumulations over the whole portfolio and shows those of
+  the selected sites, and says so in its notes; before, only sites within
+  the selection were grouped.
+- **Contract number / site ID, parameter log, combined site report.** New
+  optional import field "Vertragsnummer / Standort-ID" (contract tab, table
+  column, exports; a renewal matches by it first). The editor short name is
+  also set in the Settings. Bulk review status takes an optional reason. Every
+  portfolio-wide parameter change is logged (who, when, old → new,
+  calibration status; parameters page, Excel/PDF with notes and history).
+  Site reports can be exported as one PDF with a contents page. The CSV export
+  has the net columns. An estimated hail zone without weather data is labelled
+  "keine Zone, kein Wetterdienst" / "Wetterdienst nicht erreichbar".
 - **Net view of the hail EAL and the loss scenario.** The site detail, the
   Excel export and the PDF show the EAL and the loss scenario net of the
   site's deductible (per event) and maximum indemnity next to the gross
@@ -129,6 +150,9 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- The AI policy also gates MCP server connections (test and chat lookups)
+  and Ollama model downloads: `off` blocks them, `local-only` allows only
+  this computer.
 - DOMPurify 3.5.1 (used by jsPDF for the PDF report): two
   `SAFE_FOR_TEMPLATES` bypasses.
 - minimatch 11.0.10: quadratic compile time, unbounded pattern cache and a
@@ -149,6 +173,32 @@ the project follows [Semantic Versioning](https://semver.org/).
   every count it makes says "Eigenes Modell, nicht geprüft".
 
 ### Added
+
+- **Portfolio questions over all sites.** A chat question that counts, sums
+  or ranks locations is turned into a checked filter; the app computes it
+  over every site, shows the filter as chips with the figures and names
+  numbers in the answer that the result does not back.
+- **Screening up to review.** One run from the dashboard menu (or the agent
+  gateway's `run_screening`): analysis, optional AI site questions within a
+  budget, review list and a summary of what needs a human.
+- **AI commentary in the site report.** A checked memo can be taken into the
+  site report ("In Bericht übernehmen"), labelled as AI-generated with model,
+  prompt id and dates, and left out after a re-analysis.
+- **Cancel for AI requests.** The memo, the dealership reply and the column
+  suggestion have a cancel button.
+- **AI record book as CSV.** The record book can also be exported as CSV.
+- **Address repair at import.** Rows the geocoder did not find are tried
+  again with fixed rules (abbreviations, house number, postcode/town order,
+  umlauts); optionally a model suggests an address, a cloud provider only
+  after a per-import opt-in naming its host. Each suggestion is shown as a
+  change and applied only when the geocoder found it and you accept it
+  (`docs/ai-features.md`).
+
+- **Review points from observations.** "Grenze passt laut Bildprüfung
+  nicht" and "Luftbild unbrauchbar" from stored AI answers (with model and
+  date in the text), and "Abweichung zur Handzählung" from the user's hand
+  counts without AI, count in the one review count; fixed rules in
+  `shared/review-signals.ts` (`docs/ai-features.md`).
 
 - **Renewal import "Bestand aktualisieren".** A new file updates the
   contract data (declared value, limit, deductible, business type, group,

@@ -29,6 +29,14 @@ async function contextBudget(): Promise<ContextBudget> {
   }
 }
 import { useLlmStream } from "@renderer/lib/useLlmStream";
+import { filterValues, townValues } from "@shared/a2ui-data";
+import {
+  evaluatePortfolioQuery,
+  mayBePortfolioQuery,
+  portfolioQueryFacts,
+  portfolioQueryNumbers,
+} from "@shared/portfolio-query";
+import type { ComputedPortfolioQuery } from "@renderer/components/ai/PortfolioQueryResult";
 import { useAppStore } from "@renderer/store/appStore";
 import { useConversationStore } from "@renderer/store/conversationStore";
 
@@ -51,6 +59,11 @@ export interface UseChat {
   lookups: LookupRun["done"] | null;
   /** Tools of connected MCP servers used for the latest answer. */
   externalLookups: ExternalLookup[];
+  /**
+   * The portfolio question the app computed over all sites for the latest
+   * answer (filter, matched count, figures); null when none.
+   */
+  portfolioQuery: ComputedPortfolioQuery | null;
   error: string | null;
   send: (question: string) => void;
   /** Asks the last question again, replacing the answer after it. */
@@ -77,6 +90,10 @@ export function useChat(): UseChat {
   const [lookingUp, setLookingUp] = useState(false);
   const [lookups, setLookups] = useState<LookupRun["done"] | null>(null);
   const [externalLookups, setExternalLookups] = useState<ExternalLookup[]>([]);
+  const [portfolioQuery, setPortfolioQuery] =
+    useState<ComputedPortfolioQuery | null>(null);
+  /** Request id of a running portfolio translation, for the stop button. */
+  const queryRequest = useRef<string | null>(null);
   /** Bumped by stop/new requests so a finished lookup does not start a stale answer. */
   const requestRef = useRef(0);
   /**
@@ -102,6 +119,7 @@ export function useChat(): UseChat {
     }
     setLookups(null);
     setExternalLookups([]);
+    setPortfolioQuery(null);
   });
   useEffect(() => {
     conversationOpened();
@@ -167,12 +185,51 @@ export function useChat(): UseChat {
     }
   }
 
+  /**
+   * A question over the whole portfolio: the model translates it into a
+   * validated query, the app computes the result over every site and hands
+   * it to the answer as a lookup. Any failure means the ordinary answer
+   * from the portfolio context.
+   */
+  async function queryPortfolio(question: string): Promise<string | undefined> {
+    if (!mayBePortfolioQuery(question) || dealerships.length === 0)
+      return undefined;
+    const requestId = crypto.randomUUID();
+    queryRequest.current = requestId;
+    try {
+      const { query } = await window.api.translatePortfolioQuery({
+        question: question.slice(0, 2_000),
+        context: {
+          locationCount: dealerships.length,
+          salesPartners: filterValues(dealerships, "salesPartner"),
+          subPortfolios: filterValues(dealerships, "subPortfolio"),
+          groups: filterValues(dealerships, "group"),
+          towns: townValues(dealerships),
+        },
+        requestId,
+      });
+      if (!query || queryRequest.current !== requestId) return undefined;
+      const result = evaluatePortfolioQuery(dealerships, query);
+      setPortfolioQuery({
+        query,
+        result,
+        allowed: portfolioQueryNumbers(question, query, result),
+      });
+      return portfolioQueryFacts(query, result);
+    } catch {
+      return undefined;
+    } finally {
+      if (queryRequest.current === requestId) queryRequest.current = null;
+    }
+  }
+
   /** Streams an answer to the conversation as it stands in the store. */
   async function stream(): Promise<void> {
     const request = ++requestRef.current;
     answerFor.current = { id: useConversationStore.getState().activeId };
     setLookups(null);
     setExternalLookups([]);
+    setPortfolioQuery(null);
     const question = [...useConversationStore.getState().messages]
       .reverse()
       .find((m) => m.role === "user")?.content;
@@ -180,7 +237,14 @@ export function useChat(): UseChat {
     if (question) {
       setLookingUp(true);
       try {
-        toolResults = await lookUp(question);
+        // Computed over all sites first: it is the most reliable lookup.
+        const computed = await queryPortfolio(question);
+        if (request !== requestRef.current) return;
+        toolResults =
+          [computed, await lookUp(question)]
+            .filter(Boolean)
+            .join("\n\n")
+            .slice(0, CHAT_TOOL_RESULTS_MAX_CHARS) || undefined;
         // Read-only tools of MCP servers the user connected (none: no call).
         const external = await lookUpExternal(question);
         if (external) {
@@ -264,12 +328,17 @@ export function useChat(): UseChat {
     lookingUp,
     lookups,
     externalLookups,
+    portfolioQuery,
     error,
     send,
     regenerate,
     respond,
     stop: () => {
       requestRef.current++;
+      const running = queryRequest.current;
+      queryRequest.current = null;
+      if (running)
+        void window.api.cancelLlmRequest(running).catch(() => undefined);
       setLookingUp(false);
       cancel();
     },

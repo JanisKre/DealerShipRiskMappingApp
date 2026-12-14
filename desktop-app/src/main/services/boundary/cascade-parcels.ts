@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import {
   distanceToRingM,
   projectPoint,
@@ -210,7 +211,7 @@ export function greenShare(
   if (hit !== undefined) return hit;
   const [west, south, east, north] = ringBounds(ring);
   const stepM = Math.max(3, Math.sqrt(ringAreaSqm(ring) / 1500));
-  const dLat = stepM / 111_320;
+  const dLat = stepM / METRES_PER_DEGREE;
   const dLon =
     dLat / Math.max(0.1, Math.cos((((south + north) / 2) * Math.PI) / 180));
   // Roofs are not vegetation, whatever their colour (a dark roof in shade
@@ -245,7 +246,7 @@ export function isAdjacent(
   // Cheap reject first: boxes further apart than the adjacency distance.
   const [aw, as, ae, an] = ringBounds(a.ring);
   const [bw, bs, be, bn] = ringBounds(b.ring);
-  const marginLat = CASCADE_LIMITS.adjacentParcelM / 111_320;
+  const marginLat = CASCADE_LIMITS.adjacentParcelM / METRES_PER_DEGREE;
   const marginLon =
     marginLat / Math.max(0.1, Math.cos((((as + an) / 2) * Math.PI) / 180));
   if (

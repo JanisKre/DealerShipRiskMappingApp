@@ -59,7 +59,7 @@ export function PortfolioMetaSection({
   // location's text.
   const textField = (
     label: string,
-    key: "salesPartner" | "subPortfolio" | "group",
+    key: "salesPartner" | "subPortfolio" | "group" | "contractId",
   ): React.JSX.Element => (
     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
       {label}
@@ -176,6 +176,7 @@ export function PortfolioMetaSection({
           "subPortfolio",
         )}
         {textField(t("dashboard.detailDialog.groupLabel"), "group")}
+        {textField(t("dashboard.detailDialog.contractIdLabel"), "contractId")}
         {amountField(
           t("dashboard.detailDialog.declaredValueLabel"),
           "assetValue",

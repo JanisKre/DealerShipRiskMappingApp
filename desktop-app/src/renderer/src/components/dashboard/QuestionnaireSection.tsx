@@ -64,6 +64,7 @@ export function QuestionnaireSection({
       </Button>
       <AiExplanation
         topic="questionnaire"
+        siteId={d.id}
         facts={`Dealership: ${d.name}\n\n${text}`}
         label={t("questionnaire.reword")}
       />

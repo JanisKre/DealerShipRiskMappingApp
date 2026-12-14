@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { equirectangularKm } from "@shared/geo";
 import type { RiskEvidence } from "@shared/types";
 import type { RadarHailClass } from "@shared/radar-hail";
 import {
@@ -45,17 +46,11 @@ export const TRACK_LINK_KM = 12;
 /** Hail-free time that separates two events. */
 export const EVENT_GAP_MS = 3 * 60 * 60 * 1000;
 
-const KM_PER_DEG_LAT = 111.32;
-
-function distanceKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const kx = KM_PER_DEG_LAT * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
-  return Math.hypot((lon2 - lon1) * kx, (lat2 - lat1) * KM_PER_DEG_LAT);
-}
+/**
+ * Cell-to-track distance: the planar approximation, not the haversine; it
+ * runs for every cell pair of a day and the links are a few km long.
+ */
+const distanceKm = equirectangularKm;
 
 function boxesOverlap(a: Bbox, b: Bbox): boolean {
   return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];

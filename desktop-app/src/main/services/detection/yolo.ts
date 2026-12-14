@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import {
   DETECTION_WINDOW_OVERLAP,
   VEHICLE_MAX_ASPECT_RATIO,
@@ -31,7 +32,7 @@ export interface VehicleCandidate {
 
 // --- Ground resolution -------------------------------------------------------
 
-const METERS_PER_DEGREE = 111_320;
+const METERS_PER_DEGREE = METRES_PER_DEGREE;
 
 /**
  * Meters per pixel of a stitched tile mosaic. Must use the mosaic's own

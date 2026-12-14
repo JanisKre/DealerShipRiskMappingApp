@@ -1,3 +1,4 @@
+import { KM_PER_DEGREE } from "./geo";
 import { z } from "zod";
 import { RiskEvidenceSchema } from "./types";
 import {
@@ -156,7 +157,7 @@ export function isStoredEventId(id: string): boolean {
 
 // --- Geometry -------------------------------------------------------------
 
-const KM_PER_DEG_LAT = 111.32;
+const KM_PER_DEG_LAT = KM_PER_DEGREE;
 
 function kmPerDegLon(lat: number): number {
   return KM_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180) || 1e-9;

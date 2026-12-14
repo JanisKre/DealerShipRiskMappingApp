@@ -3,6 +3,7 @@ import type {
   AnalyzedDealership,
   BoundaryPeriod,
   DealershipInput,
+  RiskParameters,
   Session,
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -18,6 +19,14 @@ import {
 import { DEALERSHIP_HISTORY_MAX } from "@shared/constants";
 import { applyMetaFilters } from "@renderer/components/dashboard/PortfolioFilterBar";
 import { changesSince } from "./app/sessionActions";
+import type {
+  AnalysisJobEvent,
+  AnalysisJobStart,
+  AnalysisJobState,
+  AnalysisJobSummary,
+} from "@shared/analysis-job";
+import type { SiteRiskInputs } from "@shared/recompute-site";
+import { siteRiskParameters } from "@shared/risk-math";
 
 const api = {
   analyzeDealership: vi.fn(),
@@ -37,7 +46,93 @@ const api = {
   detectVehicles: vi.fn(),
   scoreRisk: vi.fn(),
   prefetchImagery: vi.fn(async (_lat: number, _lon: number) => null),
+  // The batch analysis runs in main; here the real queue runs in-process
+  // over `analyzeDealership`, and the batched rescore over `scoreRisk`.
+  startAnalysisJob: async (request: AnalysisJobStart) => jobs.start(request),
+  cancelAnalysisJob: async (jobId: string) => jobs.cancel(jobId),
+  setAnalysisJobParameters: async (jobId: string, p: RiskParameters) =>
+    jobs.setParameters(jobId, p),
+  acknowledgeAnalysisJob: vi.fn(async (jobId: string, ids: string[]) =>
+    jobs.acknowledge(jobId, ids),
+  ),
+  attachAnalysisJob: async (sessionId: string) => jobs.attach(sessionId),
+  onAnalysisJobEvent: (listener: (event: AnalysisJobEvent) => void) => {
+    jobListeners.add(listener);
+    return () => jobListeners.delete(listener);
+  },
+  scoreSites: vi.fn(
+    async ({
+      sites,
+      parameters,
+    }: {
+      sites: SiteRiskInputs[];
+      parameters: RiskParameters;
+    }) => ({
+      results: await Promise.all(
+        sites.map(async (site) => {
+          try {
+            const risk: unknown = await api.scoreRisk(
+              site.lat,
+              site.lon,
+              site.assetValue,
+              site.detection,
+              site.boundary,
+              siteRiskParameters(site, parameters),
+              site.natCat,
+              site.hailZone,
+            );
+            return { id: site.id, risk };
+          } catch (err) {
+            return { id: site.id, error: String(err) };
+          }
+        }),
+      ),
+    }),
+  ),
 };
+
+/**
+ * The main process's queue (main/services/analysis-queue.service.ts), run
+ * in-process. It lies outside the renderer's TypeScript project, so it is
+ * loaded by a computed path and typed by the part used here.
+ */
+interface JobQueue {
+  onEvent(listener: (event: AnalysisJobEvent) => void): void;
+  start(request: AnalysisJobStart): AnalysisJobSummary;
+  cancel(jobId: string): void;
+  setParameters(jobId: string, parameters: RiskParameters): void;
+  acknowledge(jobId: string, ids: readonly string[]): void;
+  attach(sessionId: string): AnalysisJobState;
+  state(sessionId: string): AnalysisJobState;
+}
+const queueModule = "../../../main/services/analysis-queue.service";
+const { AnalysisJobQueue } = (await import(/* @vite-ignore */ queueModule)) as {
+  AnalysisJobQueue: new (deps: {
+    analyze(
+      input: DealershipInput,
+      parameters: RiskParameters,
+      signal: AbortSignal,
+    ): Promise<AnalyzedDealership>;
+    prefetch?(lat: number, lon: number): void;
+  }) => JobQueue;
+};
+const jobListeners = new Set<(event: AnalysisJobEvent) => void>();
+const jobs = new AnalysisJobQueue({
+  // A cancel reaches the real analysis through its signal; here it ends
+  // the site once the mock answers.
+  analyze: async (input, parameters, signal): Promise<AnalyzedDealership> => {
+    const result = (await api.analyzeDealership(
+      input,
+      parameters,
+    )) as AnalyzedDealership;
+    signal.throwIfAborted();
+    return result;
+  },
+  prefetch: (lat, lon): void => void api.prefetchImagery(lat, lon),
+});
+jobs.onEvent((event) => {
+  for (const listener of jobListeners) listener(event);
+});
 
 const firstInput: DealershipInput = {
   id: "one",
@@ -202,23 +297,34 @@ describe("analysis batch controls", () => {
     expect(useAppStore.getState().analyzing).toBe(false);
   });
 
-  it("stops after the active location when cancellation is requested", async () => {
-    api.analyzeDealership.mockImplementationOnce(async () => {
-      useAppStore.getState().cancelAnalysis();
-      return {
-        ...firstInput,
-        risk: { overallScore: 20 },
-      } as AnalyzedDealership;
-    });
+  it("aborts the locations in flight when cancellation is requested", async () => {
+    const slow = async (
+      input: DealershipInput,
+    ): Promise<AnalyzedDealership> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { ...input, risk: { overallScore: 20 } } as AnalyzedDealership;
+    };
+    api.analyzeDealership.mockImplementation(slow);
+    api.analyzeDealership.mockImplementationOnce(
+      async (input: DealershipInput) => {
+        useAppStore.getState().cancelAnalysis();
+        return slow(input);
+      },
+    );
 
     await useAppStore.getState().analyzeAll([firstInput, secondInput]);
 
-    expect(api.analyzeDealership).toHaveBeenCalledTimes(1);
-    expect(useAppStore.getState().progress).toMatchObject({
-      done: 1,
-      total: 2,
-    });
+    // Both ran at once; the stop aborted them, neither became a result,
+    // and both stay queued for "resume".
+    expect(api.analyzeDealership).toHaveBeenCalledTimes(2);
+    expect(useAppStore.getState().dealerships).toEqual([]);
+    expect(useAppStore.getState().pendingAnalysis.map((p) => p.id)).toEqual([
+      "one",
+      "two",
+    ]);
+    expect(useAppStore.getState().analysisErrors).toEqual({});
     expect(useAppStore.getState().analyzing).toBe(false);
+    expect(useAppStore.getState().analysisCancelRequested).toBe(false);
   });
 
   it("analyses up to three locations at once and finishes them all", async () => {
@@ -289,13 +395,17 @@ describe("interrupted batch analysis", () => {
     expect(useAppStore.getState().dealerships).toHaveLength(2);
   });
 
-  it("keeps failed and not-started inputs pending after a stop", async () => {
+  it("keeps failed and stopped inputs pending after a stop", async () => {
+    api.analyzeDealership.mockImplementation(async (input: DealershipInput) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { ...input, risk: { overallScore: 20 } } as AnalyzedDealership;
+    });
     api.analyzeDealership.mockImplementationOnce(async () => {
       useAppStore.getState().cancelAnalysis();
       throw new Error("offline");
     });
     await useAppStore.getState().analyzeAll([firstInput, secondInput]);
-    expect(api.analyzeDealership).toHaveBeenCalledTimes(1);
+    expect(api.analyzeDealership).toHaveBeenCalledTimes(2);
     // The second row never started; it must not vanish with the stop.
     expect(useAppStore.getState().pendingAnalysis.map((p) => p.id)).toEqual([
       "one",
@@ -1369,7 +1479,8 @@ describe("portfolio import", () => {
     ]);
     // The declared value moved: rescored on the stored count and boundary.
     expect(api.scoreRisk.mock.calls[0][2]).toBe(1_200_000);
-    expect(api.scoreRisk.mock.calls[0][3]).toBe(detection);
+    // The stored count, without boxes (none here), is what was scored.
+    expect(api.scoreRisk.mock.calls[0][3]).toEqual(detection);
     await vi.waitFor(() =>
       expect(useAppStore.getState().dealerships[0].risk?.eal).toBe(120),
     );
@@ -2234,5 +2345,97 @@ describe("changesSince", () => {
     expect(
       changesSince({ revision: 1, sites: new Map() }, session([a, { ...a }])),
     ).toBeNull();
+  });
+});
+
+describe("batch analysis in the main process", () => {
+  it("takes over the results of a running job after a reload", async () => {
+    api.saveSession.mockResolvedValue(undefined);
+    const waiting = new Map<string, () => void>();
+    const release = (id: string): void => waiting.get(id)?.();
+    api.analyzeDealership.mockImplementation(
+      (input: DealershipInput) =>
+        new Promise((resolve) => {
+          waiting.set(input.id, () =>
+            resolve({ ...input, risk: { overallScore: 5 } }),
+          );
+        }),
+    );
+    // A job of this portfolio that main kept running while the window
+    // reloaded: one site finished before the window came back.
+    const job = jobs.start({
+      sessionId: "reloaded",
+      inputs: [firstInput, secondInput],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    release("one");
+    await vi.waitFor(() =>
+      expect(jobs.state("reloaded").outcomes).toHaveLength(1),
+    );
+    // The reloaded window opens the saved portfolio (both rows queued).
+    useAppStore.setState({
+      sessionId: "reloaded",
+      pendingAnalysis: [firstInput, secondInput],
+      dealerships: [],
+    });
+    await useAppStore.getState().attachAnalysisJob();
+    expect(useAppStore.getState().dealerships.map((d) => d.id)).toEqual([
+      "one",
+    ]);
+    expect(useAppStore.getState().analyzing).toBe(true);
+    expect(useAppStore.getState().progress).toMatchObject({
+      done: 1,
+      total: 2,
+    });
+    // The rest arrives live and ends the run.
+    release("two");
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().analyzing).toBe(false),
+    );
+    expect(useAppStore.getState().pendingAnalysis).toEqual([]);
+    expect(useAppStore.getState().dealerships).toHaveLength(2);
+    // Stored outcomes are acknowledged, so main forgets them.
+    await vi.waitFor(() => expect(jobs.state("reloaded").outcomes).toEqual([]));
+    expect(api.acknowledgeAnalysisJob).toHaveBeenCalledWith(
+      job.jobId,
+      expect.arrayContaining(["two"]),
+    );
+  });
+
+  it("rescores a parameter change in one call, without boxes or outlines", async () => {
+    api.saveSession.mockResolvedValue(undefined);
+    api.scoreRisk.mockResolvedValue({ overallScore: 7, eal: 1 });
+    const analysed = (id: string): AnalyzedDealership =>
+      ({
+        ...firstInput,
+        id,
+        detection: {
+          vehicleCount: 1,
+          confidence: 1,
+          model: "m",
+          boxes: [{ x: 0, y: 0, w: 1, h: 1, score: 1, cls: "car" }],
+        },
+        boundary: {
+          source: "osm",
+          polygon: { type: "Polygon", coordinates: [] },
+          areaSqm: 100,
+          confidence: 1,
+        },
+        risk: { overallScore: 1 },
+      }) as unknown as AnalyzedDealership;
+    useAppStore.setState({
+      dealerships: [analysed("a"), analysed("b"), firstInput as never],
+    });
+    await useAppStore
+      .getState()
+      .updateParameters({ vehicleValueCarEur: 31_000 });
+    expect(api.scoreSites).toHaveBeenCalledTimes(1);
+    const { sites } = api.scoreSites.mock.calls[0][0];
+    expect(sites.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(sites[0].detection).not.toHaveProperty("boxes");
+    expect(sites[0].boundary).not.toHaveProperty("polygon");
+    expect(
+      useAppStore.getState().dealerships.map((d) => d.risk?.overallScore),
+    ).toEqual([7, 7, undefined]);
   });
 });

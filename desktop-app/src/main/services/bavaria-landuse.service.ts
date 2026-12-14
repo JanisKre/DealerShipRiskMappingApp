@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import sharp from "sharp";
 import { cacheGet, cacheSet } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
@@ -72,8 +73,7 @@ function boxAround(
   east: number;
   north: number;
 } {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   return {
     west: lon - dLon,
     south: lat - dLat,

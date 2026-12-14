@@ -173,6 +173,16 @@ export function localizedRiskText(t: TFunction, text: string): string {
     "Hail EAL vehicle count derived from the declared asset value":
       "dashboard.detailDialog.riskText.hailVehiclesFromAssetValue",
     "Postcode hail zones": "dashboard.detailDialog.riskText.postcodeHailZones",
+    "No postcode zone, no weather service":
+      "dashboard.detailDialog.riskText.zoneNoService",
+    "Weather service unreachable":
+      "dashboard.detailDialog.riskText.zoneUnreachable",
+    "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service is switched off":
+      "dashboard.detailDialog.riskText.zoneNoServiceLimit",
+    "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service could not be reached":
+      "dashboard.detailDialog.riskText.zoneUnreachableLimit",
+    "hail zone from a neutral placeholder score: no postcode zone and no weather data":
+      "dashboard.detailDialog.riskText.zonePlaceholderMethod",
     "postcode hail-zone lookup":
       "dashboard.detailDialog.riskText.postcodeHailZoneMethod",
     "hail zone estimated from weather-based hail score":

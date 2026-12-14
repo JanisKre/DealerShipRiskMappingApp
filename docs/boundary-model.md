@@ -1684,6 +1684,56 @@ remaining wait is one timeout per endpoint, one after the other, and a
 repeated lookup pays it again until three lookups in a row have failed and
 the circuit breaker skips the state for 30 s.
 
+### Adding a country
+
+The boundary orchestration (`boundary.service.ts`) and the cascade know no
+country. They ask the **country profile** at the point
+(`src/main/services/parcels/`) for its parcel sources and only ever see
+parcels (`ParcelFeature`). Germany is the only profile today
+(`parcels/germany.ts`); the refactor that introduced it (December 2026)
+changed no result: the replay of all three frozen 76-site dumps and a
+152-run check of `detectBoundary` with every source mocked from the dump
+gave byte-identical output before and after.
+
+A `CountryProfile` (`parcels/types.ts`) holds:
+
+| Field                             | Germany                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `code`, `bbox`                    | `DE`, a rough box with a margin for border sites; it picks the profile for a point        |
+| `regionsAt(lat, lon)`             | federal states by rough box, smallest first (`statesForPoint`)                            |
+| `parcelProviders` (ordered)       | 1. `de-alkis`: the state ALKIS services; 2. `de-by-parcel-map`: Bayern's parcel map       |
+| `streetAt(lat, lon)`, optional    | Bayern's land-use map as a street test for a point without parcels                        |
+| `namesOtherCountry`, `postalCode` | the foreign-country list and the German five-digit postcode rule (hail zone table lookup) |
+
+The order of `parcelProviders` is a contract. The **first** provider is the
+cadastre of record: it is asked in parallel with OSM and the footprints,
+waited for (its own timeouts bound it), and its status, truncation and
+complete radius are what the boundary trace reports. **Later** providers
+only fill a gap: each is asked when no earlier one returned a parcel, and
+only until the analysis' building deadline. A provider checks its own
+coverage and returns null where it has none; it may offer `prefetch`,
+which the analysis calls when it starts (`prefetchParcelSources`).
+
+To add a country:
+
+1. Write its providers, each returning a `ParcelLookup` with
+   `ParcelFeature`s (ring in lon/lat, area, and where the source has them
+   address and land use, which the cascade's address and land-use rules
+   read).
+2. Write its profile and add it to `COUNTRY_PROFILES` in
+   `parcels/profiles.ts`. Boxes may overlap at a border; the first profile
+   whose box holds the point answers, so a smaller country goes first.
+3. Capture frozen inputs for sites in the country (`BOUNDARY_BENCHMARK_DUMP`)
+   and check the cascade's tuned limits there before trusting the result:
+   every threshold in this document was fitted on German parcels.
+
+Not behind the profile yet: official building footprints
+(`detection/roof-mask.service.ts` reads the German state and Bayern LoD2
+services), the boundary editor's parcel lookup (`parcel-picker.service.ts`
+chains ALKIS and Bayern's map itself), house coordinates and object heights
+(state services) and the hail zone table, which is keyed by German
+postcodes.
+
 ## Verified negative results
 
 Recorded so they are not rediscovered. Both were probed live on 14 Sep 2026.

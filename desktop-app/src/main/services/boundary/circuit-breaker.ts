@@ -12,6 +12,8 @@
  * at this location" is *healthy*. Only network and HTTP failures trip it.
  */
 
+import { currentAbortSignal } from "../job-signal";
+
 export interface CircuitBreakerOptions {
   /** Consecutive failures before the circuit opens. */
   failThreshold?: number;
@@ -64,6 +66,9 @@ export function createCircuitBreaker(
       return circuit.failCount >= failThreshold;
     },
     recordFailure(key, openForMs) {
+      // A request ended by a cancelled batch analysis says nothing about
+      // the service.
+      if (currentAbortSignal()?.aborted) return;
       const circuit = circuits.get(key) ?? { failCount: 0, openUntil: 0 };
       circuit.failCount += 1;
       if (openForMs != null && openForMs > 0) {

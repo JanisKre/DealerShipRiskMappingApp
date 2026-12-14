@@ -45,6 +45,7 @@ import {
   type VehicleCandidate,
 } from "./detection/yolo";
 import { sweepThresholds } from "@shared/vehicle-timeline";
+import { throwIfJobAborted, withAbortSignal } from "./job-signal";
 
 /**
  * Swappable detector interface. The ONNX model itself is described by a
@@ -667,6 +668,8 @@ export class OnnxYoloDetector implements VehicleDetector {
             c: (typeof crops)[number];
           }> = [];
           for (const c of shares[w]) {
+            // A cancelled batch analysis stops between windows.
+            throwIfJobAborted();
             const res = await this.runWindow(
               worker,
               this.extractCrop(rgba, width, c.cropX, c.cropY, c.w, c.h),
@@ -1095,8 +1098,12 @@ export async function detectVehicles(
   image: AerialImage,
   boundary?: BoundaryResult,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  /** Stops the detection between windows (a cancelled batch analysis). */
+  signal?: AbortSignal,
 ): Promise<DetectionResult> {
-  return getDetector().detect(image, boundary, parameters);
+  return withAbortSignal(signal, () =>
+    getDetector().detect(image, boundary, parameters),
+  );
 }
 
 /**
@@ -1110,8 +1117,12 @@ export async function detectVehicles(
 export async function detectVehiclesInContext(
   image: AerialImage,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  /** Stops the detection between windows (a cancelled batch analysis). */
+  signal?: AbortSignal,
 ): Promise<DetectionResult> {
-  return getDetector().detect(image, undefined, parameters);
+  return withAbortSignal(signal, () =>
+    getDetector().detect(image, undefined, parameters),
+  );
 }
 
 /**

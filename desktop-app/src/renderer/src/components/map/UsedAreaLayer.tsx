@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { useEffect, useState } from "react";
 import L from "leaflet";
 import { EVIDENCE_MIN_IMAGES, type UsedArea } from "@shared/stock-series";
@@ -14,7 +15,7 @@ const PANE_Z_INDEX = "370";
 export const USED_AREA_COLOR = "#0d9488";
 
 /** Metres per degree of latitude (and of longitude at the equator). */
-const M_PER_DEG = 111_320;
+const M_PER_DEG = METRES_PER_DEGREE;
 
 /** What the layer can show for the selected site. */
 export type UsedAreaStatus =

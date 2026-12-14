@@ -1,5 +1,6 @@
 import type { DealershipInput } from "./types";
 import { addressKey, businessNameKey } from "./name-normalize";
+import { haversineM as haversineMeters } from "./geo";
 
 /**
  * Duplicate detection for imported locations (pure function, used in the
@@ -42,19 +43,5 @@ function isDuplicate(a: DealershipInput, b: DealershipInput): boolean {
   return !a.address && !b.address && a.lat == null && b.lat == null;
 }
 
-/** Haversine distance in meters (dependency-free, sufficient for a proximity check). */
-export function haversineMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-): number {
-  const R = 6_371_000;
-  const toRad = (d: number): number => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
-}
+/** Haversine distance in meters (shared/geo.ts). */
+export { haversineMeters };

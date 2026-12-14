@@ -121,17 +121,18 @@ has not been tested against Claude Desktop.
 ### Remote control
 
 Off by default; switched on with "Allow operating the app" in the same
-card (needs the MCP server). The server then lists six more tools and
+card (needs the MCP server). The server then lists seven more tools and
 tells the host in its `instructions` to call `get_app_state` first:
 
-| Tool             | Does                                                                                                        | Annotation              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `get_app_state`  | Page, open portfolio (id, name, locations, saved), selected location, analysis progress                     | read-only               |
-| `open_portfolio` | Opens a saved portfolio; the open one is saved first. Refused while an analysis runs                        | changes the window      |
-| `show_location`  | Selects a location (id or exact name) on the map; with `details`, opens its detail dialog                   | changes the window      |
-| `open_view`      | Shows `map`, `dashboard`, `parameters` or `settings`                                                        | changes the window      |
-| `start_analysis` | Analyses named locations, or `scope` `unanalysed` (default) or `all`; returns at once, or as a task (below) | destructive, open world |
-| `stop_analysis`  | Stops the running analysis after the locations in progress                                                  | changes the window      |
+| Tool             | Does                                                                                                                                                                                                                                | Annotation              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `get_app_state`  | Page, open portfolio (id, name, locations, saved), selected location, analysis progress                                                                                                                                             | read-only               |
+| `open_portfolio` | Opens a saved portfolio; the open one is saved first. Refused while an analysis runs                                                                                                                                                | changes the window      |
+| `show_location`  | Selects a location (id or exact name) on the map; with `details`, opens its detail dialog                                                                                                                                           | changes the window      |
+| `open_view`      | Shows `map`, `dashboard`, `parameters` or `settings`                                                                                                                                                                                | changes the window      |
+| `start_analysis` | Analyses named locations, or `scope` `unanalysed` (default) or `all`; returns at once, or as a task (below)                                                                                                                         | destructive, open world |
+| `stop_analysis`  | Stops the running analysis after the locations in progress, or the running screening run                                                                                                                                            | changes the window      |
+| `run_screening`  | The fixed screening pipeline (analysis, optional AI site questions within a budget, review queue, summary; [ai-features.md](./ai-features.md#screening-run)); returns at once, `get_app_state` reports `screening` with counts only | open world              |
 
 How it works: the main process validates the arguments, sends a command
 (`agent:command`) to the window and waits up to 15 s for the answer

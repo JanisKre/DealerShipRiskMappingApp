@@ -9,8 +9,14 @@
  * "nonzero"` fills their union once, without darker overlaps.
  */
 
-/** Kilometres per degree of latitude (sphere of radius 6371 km). */
-const KM_PER_DEG = (6371 * Math.PI) / 180;
+import { EARTH_RADIUS_KM } from "@shared/geo";
+
+/**
+ * Kilometres per degree of latitude on the mean sphere (6371 km), the
+ * sphere `computeScenarioImpact` measures on, so the drawn corridor matches
+ * the count; deliberately not `KM_PER_DEGREE`.
+ */
+const KM_PER_DEG = (EARTH_RADIUS_KM * Math.PI) / 180;
 /** Vertices per circle around a path vertex. */
 const CIRCLE_STEPS = 48;
 

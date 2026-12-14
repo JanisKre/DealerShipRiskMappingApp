@@ -235,6 +235,22 @@ describe("OpenAI-compatible requests", () => {
       promptId: "portfolioChat@2",
     });
   });
+
+  it("files a stream under the location it was started for", async () => {
+    fetchMock.mockResolvedValueOnce(
+      sse([{ choices: [{ delta: { content: "Ok" } }] }, "[DONE]"]),
+    );
+    await drain(
+      chatCompleteStream([{ role: "user", content: "q" }], undefined, 50, {
+        promptId: "explain/challenge@1",
+        siteId: "site-7",
+      }),
+    );
+    expect(logged[0]).toMatchObject({
+      promptId: "explain/challenge@1",
+      siteId: "site-7",
+    });
+  });
 });
 
 describe("local and custom servers", () => {

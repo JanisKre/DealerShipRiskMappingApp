@@ -47,6 +47,8 @@ vi.mock("./hail-history/hail-history.service", () => ({
 import {
   addressWithoutName,
   batchFileNames,
+  buildCombinedReportPdf,
+  type CombinedReportPart,
   buildLocationReportPdf,
   evidenceLines,
   exportLocationReport,
@@ -227,6 +229,30 @@ describe("location report", () => {
       },
     });
     expect(lines).toContain(reason);
+  });
+
+  it("builds one document with a contents page for several sites", () => {
+    const part = (name: string): CombinedReportPart => ({
+      input: {
+        dealership: { ...site, id: name, name },
+        locale: "de" as const,
+        reviewNotes: [],
+      },
+      image: null,
+      history,
+      series: null,
+    });
+    const pdf = Buffer.from(
+      buildCombinedReportPdf(
+        [part("Autohaus Alpha"), part("Autohaus Beta")],
+        new Date("2026-11-13T00:00:00Z"),
+      ),
+    ).toString("latin1");
+    // Contents page plus one page per site.
+    expect(pdf).toContain("/Count 3");
+    expect(pdf).toContain("Autohaus Alpha");
+    expect(pdf).toContain("Autohaus Beta");
+    expect(pdf).toContain("Inhalt");
   });
 
   it("builds a one-page PDF without the local notes", async () => {
@@ -442,6 +468,36 @@ describe("location report", () => {
     expect(full).toContain("Zaun Richtung Bahn offen");
     expect(full).toContain("Freifl");
     expect(full).toContain("Verlauf");
+  });
+
+  it("prints an approved AI commentary, labelled, and only on the current result", () => {
+    const build = (d: AnalyzedDealership): string =>
+      Buffer.from(
+        buildLocationReportPdf(
+          { dealership: d, locale: "de", reviewNotes: [] },
+          null,
+          history,
+          new Date("2026-12-02T00:00:00Z"),
+        ),
+      ).toString("latin1");
+    const aiCommentary = {
+      sentences: ["Sie beruht auf 120 erkannten Fahrzeugen."],
+      model: "gpt-test-2026",
+      promptId: "evidenceMemo@1",
+      createdAt: "2026-12-01T09:00:00.000Z",
+      basedOn: site.risk!.computedAt,
+      approvedAt: "2026-12-01T10:00:00.000Z",
+    };
+    expect(build(site)).not.toContain("KI-Kommentar");
+    const withCommentary = build({ ...site, aiCommentary });
+    expect(withCommentary).toContain("KI-Kommentar \\(KI-generiert\\)");
+    expect(withCommentary).toContain("erkannten Fahrzeugen");
+    expect(withCommentary).toContain("gpt-test-2026");
+    const outdated = build({
+      ...site,
+      aiCommentary: { ...aiCommentary, basedOn: "2026-01-01T00:00:00Z" },
+    });
+    expect(outdated).not.toContain("KI-Kommentar");
   });
 
   it("names batch files once per site", () => {

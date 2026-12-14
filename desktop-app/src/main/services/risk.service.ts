@@ -1,5 +1,4 @@
 import type {
-  BoundaryResult,
   DetectionResult,
   HailZone,
   NatCatAssessment,
@@ -21,6 +20,7 @@ import { primaryHailScore, scorePerils } from "./risk/hazard-models";
 import { effectiveVehicleCount, hailCalibration } from "@shared/risk-math";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { RiskParameters } from "@shared/types";
+import type { RiskBoundary } from "@shared/recompute-site";
 
 /**
  * Orchestrator for the risk pipeline:
@@ -33,7 +33,8 @@ export async function scoreRisk(
   lon: number,
   assetValue = 0,
   detection?: DetectionResult,
-  boundary?: BoundaryResult,
+  /** Area and quality are read; the outline is not needed. */
+  boundary?: RiskBoundary,
   hailZone?: HailZone,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
   natCat?: NatCatAssessment,
@@ -116,6 +117,7 @@ export async function scoreRisk(
       natCat,
       ealBreakdown.hailDetail,
       calibration,
+      hazardEvidence,
     ),
     computedAt: new Date().toISOString(),
   };

@@ -224,6 +224,7 @@ function SessionLoader(): null {
           });
           setParameters(session.parameters, {
             revision: session.parametersRevision,
+            log: session.parameterLog,
           });
           setDealerships(session.dealerships, session.boundaryEdits);
           useAppStore.setState({
@@ -231,6 +232,9 @@ function SessionLoader(): null {
             ...restoredPendingErrors(session),
           });
           useAppStore.getState().markSaved();
+          // A batch analysis keeps running in main across a reload: follow
+          // it and store the results this window has not stored yet.
+          void useAppStore.getState().attachAnalysisJob();
         }
       })
       .catch((err: unknown) => {

@@ -3,9 +3,16 @@ import {
   normalizeRiskParameters,
   sessionParameters,
 } from "@shared/parameters";
+import { appendParameterLog, parameterLogEntry } from "@shared/parameter-log";
+import { currentEditor } from "@renderer/lib/editorShortName";
 import { boundaryNeedsReview } from "@shared/boundary-review";
 import { type AppState, type StoreSet } from "./types";
-import { portfolioGeneration, rescoreWithConcurrency } from "./runtime";
+import {
+  portfolioGeneration,
+  rescoreSites,
+  sameScoringInputs,
+} from "./runtime";
+import { analysisJobParametersChanged } from "./analysisJob";
 
 /** Risk parameters: set, change (with rescoring) and reset. */
 export function parameterActions(
@@ -21,6 +28,8 @@ export function parameterActions(
               parametersRevision: stored.revision,
             })
           : normalizeRiskParameters(parameters, { keepRetiredDefaults: true }),
+        // Loading a portfolio brings its log; other callers leave it alone.
+        ...(stored ? { parameterLog: stored.log ?? [] } : {}),
       }),
 
     updateParameters: async (patch) => {
@@ -30,7 +39,21 @@ export function parameterActions(
         { ...get().parameters, ...patch },
         { keepRetiredDefaults: true },
       );
-      set({ parameters, parametersUpdating: true });
+      // Portfolio-level change log: who changed which parameter, old → new.
+      const entry = parameterLogEntry(
+        get().parameters,
+        parameters,
+        currentEditor(),
+      );
+      set((s) => ({
+        parameters,
+        parametersUpdating: true,
+        ...(entry
+          ? { parameterLog: appendParameterLog(s.parameterLog, entry) }
+          : {}),
+      }));
+      // Sites a running batch has not started yet use the new values.
+      analysisJobParametersChanged(parameters);
       const generation = portfolioGeneration();
       try {
         // Only analysed locations are rescored: a location without a
@@ -39,21 +62,29 @@ export function parameterActions(
         const current = get().dealerships.filter(
           (d) => d.risk != null && d.lat != null && d.lon != null,
         );
-        const updates = await rescoreWithConcurrency(current, parameters, 4);
+        // One call for the whole portfolio, without boxes or outlines.
+        const { risks } = await rescoreSites(current, parameters);
         // Another portfolio was opened meanwhile: it has its own parameters.
         if (generation !== portfolioGeneration()) return;
+        const scored = new Map(current.map((d) => [d.id, d]));
         set((s) => ({
           dealerships: s.dealerships.map((d) => {
-            const update = updates.find((x) => x.id === d.id);
-            const boundary = d.boundary
-              ? {
-                  ...d.boundary,
-                  reviewRequired: boundaryNeedsReview(d.boundary, parameters),
-                }
-              : d.boundary;
-            return update
-              ? { ...d, boundary, risk: update.risk }
-              : { ...d, boundary };
+            const reviewRequired = d.boundary
+              ? boundaryNeedsReview(d.boundary, parameters)
+              : undefined;
+            // An unchanged flag keeps the boundary object (and the site,
+            // when it was not rescored), so the save sends only changes.
+            const boundary =
+              d.boundary && d.boundary.reviewRequired !== reviewRequired
+                ? { ...d.boundary, reviewRequired }
+                : d.boundary;
+            const before = scored.get(d.id);
+            const risk =
+              before && sameScoringInputs(before, d)
+                ? risks.get(d.id)
+                : undefined;
+            if (!risk && boundary === d.boundary) return d;
+            return risk ? { ...d, boundary, risk } : { ...d, boundary };
           }),
         }));
       } catch (err) {

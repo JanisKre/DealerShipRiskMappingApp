@@ -12,6 +12,7 @@ import {
   ArrowDown,
   ArrowUp,
   GripVertical,
+  ListChecks,
   ScanSearch,
   LayoutGrid,
   Loader2,
@@ -24,11 +25,8 @@ import {
   X,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
-import type {
-  AccumulationCluster,
-  AnalyzedDealership,
-  Session,
-} from "@shared/types";
+import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
+import type { AccumulationCluster, AnalyzedDealership } from "@shared/types";
 import { SampleDataMenu } from "@renderer/components/upload/SampleDataMenu";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Alert, AlertTitle } from "@renderer/components/ui/alert";
@@ -80,6 +78,9 @@ import { useReviewRun } from "./useReviewRun";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
 import { ealCoverage } from "@shared/estimates";
 import { useSiteQuestionsRun } from "./useSiteQuestionsRun";
+import { ScreeningRunDialog } from "./ScreeningRunDialog";
+import { useScreeningRunStore } from "@renderer/lib/screeningRun";
+import { useDecisionStore } from "@renderer/store/decisionStore";
 import { A2uiSurfaceView } from "./a2ui/A2uiSurfaceView";
 import { defaultDashboardSurface, type A2uiSurface } from "@shared/a2ui";
 import {
@@ -137,6 +138,11 @@ export function DashboardPage(): React.JSX.Element {
   // pop this dialog open the moment the Dashboard mounts. Only the id is
   // kept so edits made in the dialog (notes, website, …) show up live.
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [screeningOpen, setScreeningOpen] = useState(false);
+  // A run started elsewhere (the agent gateway) shows its summary here.
+  const screeningUnseen = useScreeningRunStore((s) => s.unseen);
+  // Loaded by the actions menu (useSiteQuestionsRun).
+  const screeningEngine = useDecisionStore((s) => s.engine);
   const detail = useMemo(
     () => dealerships.find((d) => d.id === detailId) ?? null,
     [dealerships, detailId],
@@ -507,7 +513,10 @@ export function DashboardPage(): React.JSX.Element {
                 )}
                 {/* Export folds into "⋯" when the header itself is narrow
                     (small window or assistant open), not on a fixed width. */}
-                <Actions compact={headerNarrow} />
+                <Actions
+                  compact={headerNarrow}
+                  onScreeningRun={() => setScreeningOpen(true)}
+                />
               </div>
             </div>
             <div className="mt-3">
@@ -705,6 +714,14 @@ export function DashboardPage(): React.JSX.Element {
         }}
         order={tableOrder}
         review={reviewRun.review}
+      />
+      <ScreeningRunDialog
+        open={screeningOpen || screeningUnseen}
+        onOpenChange={setScreeningOpen}
+        aiEngine={
+          screeningEngine ? t(`siteQuestions.engine.${screeningEngine}`) : null
+        }
+        onStartReview={() => reviewRun.start()}
       />
       {/* Stays mounted when the import fills the empty portfolio. */}
       {importDialog}
@@ -947,7 +964,12 @@ function TileMenu({
  */
 function Actions({
   compact,
-}: Readonly<{ compact: boolean }>): React.JSX.Element {
+  onScreeningRun,
+}: Readonly<{
+  compact: boolean;
+  /** Opens the screening run (analysis → AI site questions → review). */
+  onScreeningRun: () => void;
+}>): React.JSX.Element {
   const { t } = useTranslation();
   const [compareOpen, setCompareOpen] = useState(false);
   const snapshot = useSaveSnapshot();
@@ -980,27 +1002,19 @@ function Actions({
     filtered.length !== allDealerships.length;
   const [includeNotes, setIncludeNotes] = useExportIncludesNotes();
 
-  /** The session to export: the whole one or the filtered selection. */
-  function exportSession(): Session {
-    const session = useAppStore.getState().currentSession();
-    if (!exportFiltered) return session;
-    const ids = new Set(filtered.map((d) => d.id));
-    return {
-      ...session,
-      dealerships: session.dealerships.filter((d) => ids.has(d.id)),
-    };
+  /** The filtered selection's site ids; undefined for the whole portfolio. */
+  function exportSiteIds(): string[] | undefined {
+    return exportFiltered ? filtered.map((d) => d.id) : undefined;
   }
 
   async function exportReport(format: "csv" | "pdf" | "excel"): Promise<void> {
     try {
+      const siteIds = exportSiteIds();
       const { path } = await window.api.exportReport(
-        exportSession(),
+        await savedPortfolioId(),
         format,
         exportLocale(),
-        {
-          includeNotes,
-          ...(exportFiltered ? { portfolioSites: allDealerships.length } : {}),
-        },
+        { includeNotes, ...(siteIds ? { siteIds } : {}) },
       );
       if (path) notify.exported("ui.reportExported", path);
     } catch (err) {
@@ -1011,8 +1025,9 @@ function Actions({
   async function exportReadonly(): Promise<void> {
     try {
       const { path } = await window.api.exportReadonlyView(
-        exportSession(),
+        await savedPortfolioId(),
         exportLocale(),
+        exportSiteIds(),
       );
       if (path) notify.exported("ui.viewExported", path);
     } catch (err) {
@@ -1023,7 +1038,7 @@ function Actions({
   async function exportFile(): Promise<void> {
     try {
       const { path } = await window.api.exportPortfolioFile(
-        useAppStore.getState().currentSession(),
+        await savedPortfolioId(),
         exportLocale(),
       );
       if (path) notify.exported("ui.portfolioExported", path);
@@ -1092,6 +1107,13 @@ function Actions({
     <>
       <DropdownMenuItem onSelect={() => setCompareOpen(true)}>
         <GitCompare /> {t("ui.compare")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={onScreeningRun}>
+        <ListChecks />
+        <MenuItemText
+          label={t("screeningRun.button")}
+          hint={t("screeningRun.buttonHint")}
+        />
       </DropdownMenuItem>
       {siteRun.engine && (
         <DropdownMenuItem

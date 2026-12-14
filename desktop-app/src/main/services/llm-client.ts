@@ -144,6 +144,11 @@ export interface CompletionOptions {
    * stream, whose body runs outside the caller's `withAiPrompt` context.
    */
   promptId?: string;
+  /**
+   * The location the request concerns, for the AI record book; for a
+   * stream, like `promptId`, because its body runs outside the context.
+   */
+  siteId?: string;
 }
 
 /** Low temperature for answers parsed as JSON (column mapping, plans …). */
@@ -709,6 +714,7 @@ export async function* chatCompleteStream(
         messages,
         startedAt,
         promptId: options.promptId,
+        siteId: options.siteId,
         resolvedModel: end.model,
         usage: end.usage,
         error: new Error(`${LLM_TRUNCATED} (${limit}); asked again`),
@@ -730,6 +736,7 @@ export async function* chatCompleteStream(
       messages,
       startedAt,
       promptId: options.promptId,
+      siteId: options.siteId,
       response,
       error,
       resolvedModel: reported,

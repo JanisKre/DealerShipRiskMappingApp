@@ -36,6 +36,7 @@ import { loadEvalSet } from "./cases";
 import {
   compareAnswered,
   compareMapping,
+  compareQuery,
   compareScenario,
   formatEvalReport,
   samePlace,
@@ -63,6 +64,20 @@ describe("eval set fixtures", () => {
     expect(set.columnMapping.length).toBeGreaterThanOrEqual(15);
     expect(set.scenarioDraft.length).toBeGreaterThanOrEqual(15);
     expect(set.dealerReply.length).toBeGreaterThanOrEqual(10);
+    expect(set.portfolioQuery.length).toBeGreaterThanOrEqual(20);
+    expect(set.portfolioQuery.length).toBeLessThanOrEqual(50);
+    // Filter values are spelled as listed, so the normalised answer can match.
+    const listed = [
+      ...set.portfolioContext.salesPartners,
+      ...set.portfolioContext.subPortfolios,
+      ...set.portfolioContext.groups,
+      ...set.portfolioContext.towns,
+    ];
+    for (const c of set.portfolioQuery) {
+      const f = c.expected?.filter ?? {};
+      for (const v of [f.salesPartner, f.subPortfolio, f.group, f.city])
+        if (v != null) expect(listed).toContain(v);
+    }
     for (const c of set.dealerReply) {
       for (const q of c.expectedAnswered) expect(c.questions).toContain(q);
       for (const q of c.questions) expect(set.questionTexts[q]).toBeTruthy();
@@ -75,6 +90,7 @@ describe("eval set fixtures", () => {
       columnMapping: set.columnMapping.map((c) => c.id),
       scenarioDraft: set.scenarioDraft.map((c) => c.id),
       dealerReply: set.dealerReply.map((c) => c.id),
+      portfolioQuery: set.portfolioQuery.map((c) => c.id),
     };
     for (const task of Object.keys(ids) as EvalTask[]) {
       expect(Object.keys(fakeAnswers[task]).sort()).toEqual(
@@ -134,6 +150,21 @@ describe("comparisons", () => {
         intensityLevel: "LOW",
       }),
     ).toEqual({ exact: false, right: 1, total: 3 });
+  });
+
+  it("labels each part of a portfolio query", () => {
+    expect(
+      compareQuery(
+        { filter: { minHailZone: 4, business: "new" }, measure: "eal" },
+        { filter: { minHailZone: 4 }, measure: "eal", top: 5 },
+      ),
+    ).toEqual({ exact: false, right: 4, total: 6 });
+    expect(compareQuery(null, null)).toEqual({
+      exact: true,
+      right: 1,
+      total: 1,
+    });
+    expect(compareQuery(null, { measure: "count" }).exact).toBe(false);
   });
 
   it("labels each question asked as answered or not", () => {
@@ -200,6 +231,18 @@ describe("scoring the fake answers offline", () => {
       "dr09-de-later": "unclear",
     });
     expect(byTask.dealerReply.partial).toBeGreaterThan(0.85);
+
+    // A zone off by one (wrong) and an unknown field twice (unclear). A
+    // partner in lower case is written as listed, which makes it right.
+    expect(byTask.portfolioQuery).toMatchObject({
+      cases: 32,
+      correct: 30,
+      unclear: 1,
+    });
+    expect(misses("portfolioQuery")).toEqual({
+      "pq21-en-count": "wrong",
+      "pq28-fr-eal-city": "unclear",
+    });
 
     const report = formatEvalReport(scores, "fake answers");
     expect(report).toMatch(/columnMapping\s+accuracy\s+83\.3 %/);

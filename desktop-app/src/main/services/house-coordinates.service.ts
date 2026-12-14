@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import { haversineMeters } from "@shared/dedupe";
 import { cached, TTL } from "./cache.service";
 import { firstAccepted } from "./first-answer";
@@ -156,8 +157,7 @@ export function addressFilter(
   radiusM: number,
   numbers: string[],
 ): string {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   const [geom, numberPath, crs, ns] =
     kind === "inspire"
       ? [

@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryResult } from "@shared/types";
 import { polygonAreaSqm } from "../geo-math";
 
@@ -12,7 +13,7 @@ export const SYNTHETIC_BOUNDARY_RADIUS_M = 160;
 /** Corners of the fallback shape: at most eight points to adjust. */
 export const SYNTHETIC_BOUNDARY_VERTICES = 8;
 
-const METRES_PER_DEGREE_LAT = 111_320;
+const METRES_PER_DEGREE_LAT = METRES_PER_DEGREE;
 
 export function syntheticFallbackBoundary(
   lat: number,

@@ -30,19 +30,27 @@ import {
   recountVehicles,
   sweepVehiclesOnImage,
 } from "../services/analyze.service";
+import { analysisJobs } from "../services/analysis-jobs";
+import { scoreSites } from "../services/recompute.service";
+import { AnalysisJobEventSchema } from "@shared/analysis-job";
+import type { Session } from "@shared/types";
 import {
+  AGENT_PROMPT_IDS,
   explainStream,
   draftScenario,
   extractQuestionnaireAnswers,
   planChatTools,
   proposeReviewOrder,
   suggestColumnMapping,
+  translatePortfolioQuery,
   writeEvidenceMemo,
 } from "../services/llm-agents.service";
 import { closeDb } from "../db/database";
 import { clearAiLog, getAiLogEntry, listAiLog } from "../db/ai-log.repo";
 import { withAiFeature, withAiSite } from "../services/ai-log.service";
 import { captureAiModel } from "../services/llm-client";
+import { cancelLlmRequest, withCancellable } from "../services/llm-cancel";
+import { suggestAddressRepairs } from "../services/address-repair.service";
 import { exportAiLog } from "../services/ai-log-export.service";
 import {
   agentGatewayStatus,
@@ -93,13 +101,16 @@ import {
   exportReport,
   exportReadonlyView,
   exportComparison,
+  selectSites,
   importPortfolioFile,
   captureMap,
 } from "../services/export.service";
 import { geocode } from "../services/geocoding.service";
 import {
   exportLocationReport,
+  exportCombinedLocationReport,
   exportLocationReports,
+  type LocationReportInput,
 } from "../services/location-report.service";
 import { rememberExport, showExportInFolder } from "../services/exported-files";
 import { getHailZoneOverlay } from "../services/hail-zone-overlay/overlay.service";
@@ -224,6 +235,13 @@ let mainWindowProvider: MainWindowProvider = () => null;
  * the app's own page: not from an embedded frame, and not after the
  * window was somehow navigated elsewhere.
  */
+/** A saved portfolio for an export; refused when it is not stored. */
+function storedSession(id: string): Session {
+  const session = loadSession(id);
+  if (!session) throw new Error("The portfolio to export is not saved.");
+  return session;
+}
+
 function isTrustedSender(event: {
   sender: Electron.WebContents;
   senderFrame: Electron.WebFrameMain | null;
@@ -403,6 +421,32 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.analyzeDealership, ({ dealership, parameters }) =>
     analyzeDealership(dealership, parameters),
   );
+  handle(IPC.scoreSites, async ({ sites, parameters }) => ({
+    results: await scoreSites(sites, parameters),
+  }));
+  // Batch analysis job: its events go to the window, checked against the
+  // push schema (a result that does not fit fails its site in the queue).
+  analysisJobs.onEvent((event) => {
+    const window = mainWindowProvider();
+    if (!window || window.webContents.isDestroyed()) return;
+    const checked = AnalysisJobEventSchema.safeParse(event);
+    if (!checked.success) {
+      console.error("Analysis job event does not match its schema");
+      return;
+    }
+    window.webContents.send(IPC.analysisJobEvent, checked.data);
+  });
+  handle(IPC.analysisJobStart, (request) => analysisJobs.start(request));
+  handle(IPC.analysisJobCancel, ({ jobId }) => analysisJobs.cancel(jobId));
+  handle(IPC.analysisJobParameters, ({ jobId, parameters }) =>
+    analysisJobs.setParameters(jobId, parameters),
+  );
+  handle(IPC.analysisJobAck, ({ jobId, ids }) =>
+    analysisJobs.acknowledge(jobId, ids),
+  );
+  handle(IPC.analysisJobAttach, ({ sessionId }) =>
+    analysisJobs.attach(sessionId),
+  );
 
   handle(IPC.listSessions, () => listSessions());
   handle(IPC.loadSession, ({ id }) => loadSession(id));
@@ -437,7 +481,16 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.llmChatTools, async ({ question, locations, selectedId }) => ({
     calls: await planChatTools(question, locations, selectedId),
   }));
-  handle(IPC.llmColumnMapping, ({ columns }) => suggestColumnMapping(columns));
+  handle(IPC.llmColumnMapping, ({ columns, requestId }) =>
+    withCancellable(requestId, (signal) =>
+      suggestColumnMapping(columns, signal),
+    ),
+  );
+  handle(IPC.llmAddressRepair, ({ rows, consentOrigin, requestId }) =>
+    withCancellable(requestId, (signal) =>
+      suggestAddressRepairs(rows, consentOrigin, signal),
+    ),
+  );
   handle(IPC.llmDashboardSurface, ({ prompt, current, context }) =>
     generateDashboardSurface(prompt, current, context),
   );
@@ -452,42 +505,65 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     return { ok: true };
   });
 
-  handle(IPC.exportPortfolioFile, async ({ session, locale }) => ({
-    path: rememberExport(await exportPortfolioFile(session, locale)),
+  // Exports read the saved portfolio; the window saves before it asks.
+  handle(IPC.exportPortfolioFile, async ({ sessionId, locale }) => ({
+    path: rememberExport(
+      await exportPortfolioFile(storedSession(sessionId), locale),
+    ),
   }));
   handle(IPC.importPortfolioFile, (request) =>
     importPortfolioFile(request?.locale),
   );
   handle(
     IPC.exportReport,
-    async ({ session, format, locale, includeNotes, portfolioSites }) => ({
-      path: rememberExport(
-        await exportReport(
-          session,
-          format,
-          locale,
-          getSettings().decisions?.thresholds,
-          { includeNotes, portfolioSites },
+    async ({ sessionId, format, locale, includeNotes, siteIds }) => {
+      const { session, portfolio } = selectSites(
+        storedSession(sessionId),
+        siteIds,
+      );
+      return {
+        path: rememberExport(
+          await exportReport(
+            session,
+            format,
+            locale,
+            getSettings().decisions?.thresholds,
+            { includeNotes, portfolio },
+          ),
         ),
-      ),
-    }),
+      };
+    },
   );
-  handle(IPC.exportComparison, async ({ current, baseline, locale }) => ({
-    path: rememberExport(await exportComparison(current, baseline, locale)),
+  handle(IPC.exportComparison, async ({ currentId, baselineId, locale }) => ({
+    path: rememberExport(
+      await exportComparison(
+        storedSession(currentId),
+        storedSession(baselineId),
+        locale,
+      ),
+    ),
   }));
   handle(IPC.exportLocationReports, async (request) => {
-    const result = await exportLocationReports(
-      request.items.map((item) => ({
-        ...item,
-        locale: request.locale,
-        includeNotes: request.includeNotes,
-        sessionId: request.sessionId,
-      })),
-      (input) =>
-        input.sessionId
-          ? reportStockSeries(input.sessionId, input.dealership)
-          : null,
-    );
+    const inputs = request.items.map((item) => ({
+      ...item,
+      locale: request.locale,
+      includeNotes: request.includeNotes,
+      sessionId: request.sessionId,
+    }));
+    const seriesFor = (
+      input: LocationReportInput,
+    ): ReturnType<typeof reportStockSeries> | null =>
+      input.sessionId
+        ? reportStockSeries(input.sessionId, input.dealership)
+        : null;
+    if (request.combined) {
+      const combined = await exportCombinedLocationReport(inputs, seriesFor);
+      return {
+        path: rememberExport(combined?.file ?? null),
+        count: combined?.count ?? 0,
+      };
+    }
+    const result = await exportLocationReports(inputs, seriesFor);
     return {
       path: rememberExport(result?.folder ?? null),
       count: result?.count ?? 0,
@@ -503,9 +579,17 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
       ),
     ),
   }));
-  handle(IPC.exportReadonlyView, async ({ session, locale }) => ({
-    path: rememberExport(await exportReadonlyView(session, locale)),
-  }));
+  handle(IPC.exportReadonlyView, async ({ sessionId, locale, siteIds }) => {
+    const { session, portfolio } = selectSites(
+      storedSession(sessionId),
+      siteIds,
+    );
+    return {
+      path: rememberExport(
+        await exportReadonlyView(session, locale, portfolio),
+      ),
+    };
+  });
 
   handle(IPC.llmTestConnection, () => testLlmConnection());
   handle(IPC.llmListModels, () => listLlmModels());
@@ -629,8 +713,10 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     clearAiLog();
     return { ok: true };
   });
-  handle(IPC.aiLogExport, async () => ({
-    path: rememberExport(await exportAiLog(mainWindowProvider())),
+  handle(IPC.aiLogExport, async (request) => ({
+    path: rememberExport(
+      await exportAiLog(mainWindowProvider(), request?.format ?? "json"),
+    ),
   }));
 
   handle(IPC.gatewayStatus, () => agentGatewayStatus());
@@ -656,8 +742,8 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   handle(IPC.llmBoundaryOpinion, ({ siteId, lat, lon, boundary }) =>
     withAiSite(siteId, () => boundaryOpinion(lat, lon, boundary)),
   );
-  handle(IPC.decisionsAnswer, ({ lat, lon, boundary, engine }) =>
-    answerSiteQuestions(lat, lon, boundary, engine),
+  handle(IPC.decisionsAnswer, ({ siteId, lat, lon, boundary, engine }) =>
+    withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
   );
   handle(IPC.decisionsTest, ({ engine }) => testDecisionEngine(engine));
   handle(IPC.decisionsEngine, () => {
@@ -690,18 +776,40 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
     return { ok: true };
   });
   // The model is returned so an adopted text can name it.
-  handle(IPC.llmEvidenceMemo, async ({ dealership, parameters }) => {
+  handle(IPC.llmEvidenceMemo, async ({ dealership, parameters, requestId }) => {
     const { result, model } = await captureAiModel(() =>
-      writeEvidenceMemo(dealership, parameters),
+      withCancellable(requestId, (signal) =>
+        writeEvidenceMemo(dealership, parameters, signal),
+      ),
     );
-    return { ...result, ...(model ? { model } : {}) };
+    return {
+      ...result,
+      ...(model ? { model } : {}),
+      // Stored with a commentary taken into the site report.
+      promptId: AGENT_PROMPT_IDS.evidenceMemo,
+    };
   });
-  handle(IPC.llmQuestionnaireAnswers, async ({ siteId, questions, reply }) => {
-    const { result, model } = await captureAiModel(() =>
-      withAiSite(siteId, () => extractQuestionnaireAnswers(questions, reply)),
-    );
-    return { answers: result, ...(model ? { model } : {}) };
-  });
+  handle(
+    IPC.llmQuestionnaireAnswers,
+    async ({ siteId, questions, reply, requestId }) => {
+      const { result, model } = await captureAiModel(() =>
+        withAiSite(siteId, () =>
+          withCancellable(requestId, (signal) =>
+            extractQuestionnaireAnswers(questions, reply, signal),
+          ),
+        ),
+      );
+      return { answers: result, ...(model ? { model } : {}) };
+    },
+  );
+  handle(IPC.llmPortfolioQuery, async ({ question, context, requestId }) => ({
+    query: await withCancellable(requestId, (signal) =>
+      translatePortfolioQuery(question, context, signal),
+    ),
+  }));
+  handle(IPC.llmCancel, ({ requestId }) => ({
+    ok: cancelLlmRequest(requestId),
+  }));
 
   registerLlmStreaming();
   registerModelDownload();
@@ -919,7 +1027,7 @@ async function runStream(
           signal,
           req.toolResults,
         )
-      : explainStream(req.topic, req.facts, signal);
+      : explainStream(req.topic, req.facts, signal, req.siteId);
   // Read by hand: the stream's return value names the model that answered.
   for (;;) {
     const step = await stream.next();

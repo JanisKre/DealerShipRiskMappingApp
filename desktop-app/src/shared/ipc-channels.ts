@@ -63,6 +63,18 @@ export const IPC = {
 
   // Complete analysis pipeline run for one dataset
   analyzeDealership: "analyze:dealership",
+  // Batch analysis as a main-process job (shared/analysis-job.ts): start
+  // (or add sites to the running job), cancel, new parameters, acknowledge
+  // stored results, and attach after a window (re)load. Progress and each
+  // site's outcome are pushed over `analysisJob:event` (main -> renderer).
+  analysisJobStart: "analysisJob:start",
+  analysisJobCancel: "analysisJob:cancel",
+  analysisJobParameters: "analysisJob:parameters",
+  analysisJobAck: "analysisJob:ack",
+  analysisJobAttach: "analysisJob:attach",
+  analysisJobEvent: "analysisJob:event",
+  // Rescores many sites in one call (parameter change), without geometry
+  scoreSites: "risk:scoreSites",
 
   // Reveal a file this run exported in the file manager
   showExportedFile: "file:showExported",
@@ -86,6 +98,7 @@ export const IPC = {
   // Optional AI layer over deterministic features (docs/ai-features.md)
   llmReviewPlan: "llm:reviewPlan", // reorders the review queue, notes per location
   llmColumnMapping: "llm:columnMapping", // suggests fields for unused import columns
+  llmAddressRepair: "llm:addressRepair", // proposes addresses for import rows not found
   llmChatTools: "llm:chatTools", // picks read-only lookups before a chat answer
   llmScenarioDraft: "llm:scenarioDraft", // places, width and intensity from one sentence
   listDashboards: "dashboards:list",
@@ -222,6 +235,8 @@ export const IPC = {
   decisionsSetKey: "decisions:setKey", // key of a decision endpoint (keychain)
   llmEvidenceMemo: "llm:evidenceMemo", // note whose figures are checked against the facts
   llmQuestionnaireAnswers: "llm:questionnaireAnswers", // dealership reply -> answers with quotes
+  llmCancel: "llm:cancel", // aborts an invoke-based AI request by its request id
+  llmPortfolioQuery: "llm:portfolioQuery", // chat question -> validated filter/aggregation
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];

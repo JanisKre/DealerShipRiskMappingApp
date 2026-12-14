@@ -79,6 +79,7 @@ export function useSiteQuestionsRun(): {
         if (!d) continue;
         try {
           const result = await window.api.answerSiteQuestions({
+            siteId: id,
             lat: d.lat,
             lon: d.lon,
             boundary: d.boundary,

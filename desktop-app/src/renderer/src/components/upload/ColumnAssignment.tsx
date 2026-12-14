@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Square } from "lucide-react";
+import {
+  AI_REQUEST_CANCELLED,
+  useCancellableAiRequest,
+} from "@renderer/components/ai/useCancellableAiRequest";
 import {
   IMPORT_FIELDS,
   MAPPING_MAX_COLUMNS,
@@ -54,7 +58,11 @@ export function ColumnAssignment({
   const llmReady = useLlmReady("json");
   const [draft, setDraft] = useState<ColumnOverrides>(overrides);
   const [applying, setApplying] = useState(false);
-  const [suggesting, setSuggesting] = useState(false);
+  const {
+    busy: suggesting,
+    run: runSuggestion,
+    cancel: cancelSuggestion,
+  } = useCancellableAiRequest();
 
   const assigned = useMemo(
     () => new Set(Object.values(overrides)),
@@ -97,11 +105,14 @@ export function ColumnAssignment({
   }
 
   async function suggest(): Promise<void> {
-    setSuggesting(true);
     try {
-      const suggestion = await window.api.suggestColumnMapping({
-        columns: columns.slice(0, MAPPING_MAX_COLUMNS),
-      });
+      const suggestion = await runSuggestion((requestId) =>
+        window.api.suggestColumnMapping({
+          columns: columns.slice(0, MAPPING_MAX_COLUMNS),
+          requestId,
+        }),
+      );
+      if (suggestion === AI_REQUEST_CANCELLED) return;
       const fresh = (
         Object.entries(suggestion) as Array<[ImportField, string]>
       ).filter(([f, c]) => draft[f] == null && fieldOf(c) == null);
@@ -115,8 +126,6 @@ export function ColumnAssignment({
       );
     } catch (error) {
       notify.error(t("portfolioImport.assign.suggestFailed"), { cause: error });
-    } finally {
-      setSuggesting(false);
     }
   }
 
@@ -206,6 +215,11 @@ export function ColumnAssignment({
               {t("portfolioImport.assign.suggestHint")}
             </TooltipContent>
           </Tooltip>
+        )}
+        {suggesting && (
+          <Button size="sm" variant="ghost" onClick={cancelSuggestion}>
+            <Square /> {t("common.cancel")}
+          </Button>
         )}
         <span className="text-xs text-muted-foreground">
           {t("portfolioImport.assign.applyHint")}

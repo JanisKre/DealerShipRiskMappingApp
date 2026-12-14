@@ -46,6 +46,13 @@ export interface ControlDeps {
   pathname: () => string;
   navigate: (route: string) => void;
   listPortfolios: () => Promise<Array<{ id: string }>>;
+  /** The screening run (lib/screeningRun.ts); missing in tests without it. */
+  screening?: {
+    state: () => NonNullable<WindowState["screening"]>;
+    /** False when refused (a run or an analysis is running). */
+    start: (siteQuestions: boolean) => boolean;
+    stop: () => void;
+  };
 }
 
 export function readWindowState(deps: ControlDeps): WindowState {
@@ -72,6 +79,7 @@ export function readWindowState(deps: ControlDeps): WindowState {
       failed: Object.keys(s.analysisErrors).length,
       startedAt: s.progress?.startedAt ?? 0,
     },
+    ...(deps.screening ? { screening: deps.screening.state() } : {}),
   };
 }
 
@@ -176,9 +184,24 @@ export async function executeAgentCommand(
       return done(open.length);
     }
 
-    case "stopAnalysis":
-      if (!s.analyzing) return { ok: false, error: "noAnalysisRunning" };
-      s.cancelAnalysis();
+    case "stopAnalysis": {
+      const screening = deps.screening?.state().running ?? false;
+      if (!s.analyzing && !screening)
+        return { ok: false, error: "noAnalysisRunning" };
+      if (screening) deps.screening?.stop();
+      else s.cancelAnalysis();
       return done();
+    }
+
+    case "runScreening": {
+      if (!deps.screening) return { ok: false, error: "failed" };
+      if (s.analyzing || deps.screening.state().running)
+        return { ok: false, error: "analysisRunning" };
+      if (s.dealerships.length === 0)
+        return { ok: false, error: "nothingToAnalyse" };
+      if (!deps.screening.start(command.siteQuestions))
+        return { ok: false, error: "analysisRunning" };
+      return done();
+    }
   }
 }

@@ -201,6 +201,7 @@ export function sessionActions(
         dealerships: s.dealerships,
         parameters: s.parameters,
         parametersRevision: PARAMETERS_REVISION,
+        ...(s.parameterLog.length > 0 ? { parameterLog: s.parameterLog } : {}),
         ...(s.pendingAnalysis.length > 0
           ? { pendingAnalysis: s.pendingAnalysis }
           : {}),
@@ -227,6 +228,7 @@ export function sessionActions(
       get().setDealerships(session.dealerships, session.boundaryEdits);
       get().setParameters(session.parameters, {
         revision: session.parametersRevision,
+        log: session.parameterLog,
       });
       // Rows the other side had not located yet come along and are offered
       // for resuming, as after a restart.

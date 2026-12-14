@@ -4,12 +4,17 @@ The rulesets of this repository as they are set on GitHub. GitHub is the
 live state; these files are the reviewed copy. Change a file here first, then
 apply it, so that a change to the rules shows up in the history.
 
-| File                      | Ruleset on GitHub                   | Bypass      | What it enforces                                                                |
-| ------------------------- | ----------------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `main-integrity.json`     | Main: integrity (no bypass)         | nobody      | No force-push, no deletion, linear history on `main`                            |
-| `main-review-and-ci.json` | Main: review and CI                 | repo admins | Pull request, code-owner approval, required checks, CodeQL results, squash only |
-| `tags-immutable.json`     | Release tags: immutable (no bypass) | nobody      | `v*` and `model-*` tags cannot be moved or deleted                              |
-| `tags-creation.json`      | Protect release tags                | repo admins | Only admins create `v*` and `model-*` tags                                      |
+| File                      | Ruleset on GitHub                   | Bypass      | What it enforces                                                                                |
+| ------------------------- | ----------------------------------- | ----------- | ----------------------------------------------------------------------------------------------- |
+| `main-integrity.json`     | Main: integrity (no bypass)         | nobody      | No force-push, no deletion, linear history on `main`                                            |
+| `main-review-and-ci.json` | Main: review and CI                 | repo admins | Pull request, code-owner approval, required checks, CodeQL results, signed commits, squash only |
+| `tags-immutable.json`     | Release tags: immutable (no bypass) | nobody      | `v*` and `model-*` tags cannot be moved or deleted                                              |
+| `tags-creation.json`      | Protect release tags                | repo admins | Only admins create `v*` and `model-*` tags, and the tags must be signed                         |
+
+Both rulesets that carry an admin bypass also require signatures
+(`required_signatures`: signed commits on `main`, signed tags for `v*` and
+`model-*`), as the JSON files and the live rulesets on GitHub say. A bypass
+applies to the whole ruleset, the signature rule included.
 
 The split is deliberate. The maintainer pushes to `main` directly, so the
 review and CI rules carry an admin bypass. The rules that protect history do

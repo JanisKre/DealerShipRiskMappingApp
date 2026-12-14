@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import { gunzipSync } from "node:zlib";
 import { cacheGet, cacheSet, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
@@ -121,8 +122,7 @@ export function boxAround(
   lon: number,
   radiusM: number,
 ): LonLatBox {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   return {
     west: lon - dLon,
     south: lat - dLat,

@@ -119,6 +119,7 @@ export const OPTIONAL_COLUMNS = [
   "reviewStatus",
   "imageDate",
   "ealRate",
+  "contractId",
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
@@ -349,6 +350,15 @@ export function DealershipTable({
               columnHelper.accessor((d) => postcodeOf(d.address) ?? "", {
                 id: "postcode",
                 header: t("workflow.table.postcode"),
+                cell: (info) => info.getValue() || "–",
+              }),
+            ]
+          : []),
+        ...(shownColumns.has("contractId")
+          ? [
+              columnHelper.accessor((d) => d.contractId ?? "", {
+                id: "contractId",
+                header: t("workflow.table.contractId"),
                 cell: (info) => info.getValue() || "–",
               }),
             ]

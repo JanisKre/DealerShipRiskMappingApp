@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import {
   boundsOverlap,
   hostWithin,
@@ -85,8 +86,8 @@ function ringLengthM(ring: readonly (readonly number[])[]): number {
   for (let i = 1; i < ring.length; i += 1) {
     const cosLat = Math.cos((ring[i][1] * Math.PI) / 180);
     length += Math.hypot(
-      (ring[i][0] - ring[i - 1][0]) * 111_320 * cosLat,
-      (ring[i][1] - ring[i - 1][1]) * 111_320,
+      (ring[i][0] - ring[i - 1][0]) * METRES_PER_DEGREE * cosLat,
+      (ring[i][1] - ring[i - 1][1]) * METRES_PER_DEGREE,
     );
   }
   return length;

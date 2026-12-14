@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "./geo";
 import { z } from "zod";
 
 /**
@@ -161,8 +162,8 @@ export function buildingOverlayRadiusM(
   for (const [pLon, pLat] of points) {
     reach = Math.max(
       reach,
-      Math.abs(pLon - lon) * 111_320 * cosLat,
-      Math.abs(pLat - lat) * 111_320,
+      Math.abs(pLon - lon) * METRES_PER_DEGREE * cosLat,
+      Math.abs(pLat - lat) * METRES_PER_DEGREE,
     );
   }
   return Math.min(

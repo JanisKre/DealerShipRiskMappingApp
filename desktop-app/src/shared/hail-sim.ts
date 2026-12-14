@@ -1,3 +1,4 @@
+import { KM_PER_DEGREE } from "./geo";
 import { radarHailRank, type RadarHailClass } from "./radar-hail";
 import type { RiskEvidence } from "./types";
 import type { Bbox, HailEventCell } from "./hail-events";
@@ -14,7 +15,7 @@ import type { Bbox, HailEventCell } from "./hail-events";
  */
 
 export const SIM_STEP_MS = 5 * 60 * 1000;
-const KM_PER_DEG_LAT = 111.32;
+const KM_PER_DEG_LAT = KM_PER_DEGREE;
 
 /** Germany's bounding box, where random storms start. */
 export const GERMANY_BBOX: Bbox = [5.9, 47.3, 15.0, 55.0];

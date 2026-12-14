@@ -2,6 +2,8 @@ import type {
   ContractField,
   DealershipChange,
   DealershipChangeKind,
+  ParameterChange,
+  ParameterLogEntry,
   ReviewStatus,
 } from "@shared/types";
 import type { DiffStatus } from "@shared/portfolio-diff";
@@ -72,6 +74,7 @@ const LABELS = {
       group: "Gruppe",
       salesPartner: "Vertriebspartner",
       subPortfolio: "Teilportfolio",
+      contractId: "Vertragsnummer / Standort-ID",
     } satisfies Record<ContractField, string>,
     existing: "Bestand",
     fresh: "Neugeschäft",
@@ -110,6 +113,8 @@ const LABELS = {
       page: "Seite",
       selection: (n: number, m: number) =>
         `Gefilterte Auswahl: ${n} von ${m} Standorten`,
+      selectionAccumulation: (m: number) =>
+        `Kumulationen sind über das ganze Portfolio (${m} Standorte) berechnet und für die ausgewählten Standorte gezeigt; Anzahl, Fahrzeuge und Exposure einer Kumulation umfassen auch nicht ausgewählte Standorte.`,
       accumulationTitle: "Kumulationen und Kapazität",
       accumulationHead: [
         "Kumulation",
@@ -125,6 +130,11 @@ const LABELS = {
     batch: {
       dialog: "Ordner für die Standortberichte",
       button: "Hier speichern",
+      combinedDialog: "Ein PDF mit allen gewählten Standorten",
+      combinedTitle: "Standortberichte",
+      tocTitle: "Inhalt",
+      tocSite: "Standort",
+      tocPage: "Seite",
     },
   },
   en: {
@@ -184,6 +194,7 @@ const LABELS = {
       group: "Group",
       salesPartner: "Sales partner",
       subPortfolio: "Sub-portfolio",
+      contractId: "Contract number / site ID",
     } satisfies Record<ContractField, string>,
     existing: "existing business",
     fresh: "new business",
@@ -222,6 +233,8 @@ const LABELS = {
       page: "Page",
       selection: (n: number, m: number) =>
         `Filtered selection: ${n} of ${m} sites`,
+      selectionAccumulation: (m: number) =>
+        `Accumulations are computed over the whole portfolio (${m} sites) and shown for the selected sites; an accumulation's count, vehicles and exposure include sites outside the selection.`,
       accumulationTitle: "Accumulations and capacity",
       accumulationHead: [
         "Accumulation",
@@ -237,6 +250,11 @@ const LABELS = {
     batch: {
       dialog: "Folder for the site reports",
       button: "Save here",
+      combinedDialog: "One PDF with all selected sites",
+      combinedTitle: "Site reports",
+      tocTitle: "Contents",
+      tocSite: "Site",
+      tocPage: "Page",
     },
   },
   fr: {
@@ -296,6 +314,7 @@ const LABELS = {
       group: "Groupe",
       salesPartner: "Partenaire commercial",
       subPortfolio: "Sous-portefeuille",
+      contractId: "Numéro de contrat / ID du site",
     } satisfies Record<ContractField, string>,
     existing: "portefeuille existant",
     fresh: "affaire nouvelle",
@@ -334,6 +353,8 @@ const LABELS = {
       page: "Page",
       selection: (n: number, m: number) =>
         `Sélection filtrée : ${n} sur ${m} sites`,
+      selectionAccumulation: (m: number) =>
+        `Les cumuls sont calculés sur l'ensemble du portefeuille (${m} sites) et affichés pour les sites sélectionnés ; le nombre, les véhicules et l'exposition d'un cumul incluent des sites hors sélection.`,
       accumulationTitle: "Cumuls et capacité",
       accumulationHead: [
         "Cumul",
@@ -349,6 +370,11 @@ const LABELS = {
     batch: {
       dialog: "Dossier pour les rapports de site",
       button: "Enregistrer ici",
+      combinedDialog: "Un PDF avec tous les sites sélectionnés",
+      combinedTitle: "Rapports de site",
+      tocTitle: "Sommaire",
+      tocSite: "Site",
+      tocPage: "Page",
     },
   },
 } as const;
@@ -418,4 +444,102 @@ export function historyCells(
     change.editor ?? "",
     change.reason ?? "",
   ];
+}
+
+/**
+ * Portfolio-level parameter change log (who, when, which parameter
+ * old → new, calibration status). Parameter names stay the technical keys
+ * of the risk parameters, which the methodology sheet and docs use too.
+ */
+const PARAMETER_LOG_LABELS = {
+  de: {
+    sheet: "Parameterverlauf",
+    title: "Parameteränderungen des Portfolios",
+    headings: [
+      "Zeitpunkt",
+      "Kürzel",
+      "Parameter",
+      "Vorher",
+      "Nachher",
+      "Kalibrierstatus",
+      "Quelle der Kalibrierung",
+    ],
+    status: {
+      placeholder: "Platzhalter",
+      own: "Eigene Werte",
+      calibrated: "Kalibriert",
+    },
+  },
+  en: {
+    sheet: "Parameter history",
+    title: "Portfolio parameter changes",
+    headings: [
+      "Time",
+      "Editor",
+      "Parameter",
+      "Before",
+      "After",
+      "Calibration status",
+      "Calibration source",
+    ],
+    status: {
+      placeholder: "Placeholder",
+      own: "Own values",
+      calibrated: "Calibrated",
+    },
+  },
+  fr: {
+    sheet: "Historique des paramètres",
+    title: "Modifications des paramètres du portefeuille",
+    headings: [
+      "Date et heure",
+      "Initiales",
+      "Paramètre",
+      "Avant",
+      "Après",
+      "Statut de calibrage",
+      "Source du calibrage",
+    ],
+    status: {
+      placeholder: "Valeurs provisoires",
+      own: "Valeurs propres",
+      calibrated: "Calibré",
+    },
+  },
+} as const;
+
+export function parameterLogLabels(
+  locale: ExportLocale = "en",
+): (typeof PARAMETER_LOG_LABELS)["de"] {
+  return PARAMETER_LOG_LABELS[locale] as (typeof PARAMETER_LOG_LABELS)["de"];
+}
+
+/** The parameter change log as table rows, one per changed parameter. */
+export function parameterLogRows(
+  locale: ExportLocale,
+  log: readonly ParameterLogEntry[] | undefined,
+): string[][] {
+  const L = parameterLogLabels(locale);
+  const intl = { de: "de-DE", en: "en-GB", fr: "fr-FR" }[locale];
+  const text = (v: ParameterChange["before"]): string =>
+    typeof v === "number"
+      ? new Intl.NumberFormat(intl, { maximumFractionDigits: 6 }).format(v)
+      : typeof v === "boolean"
+        ? v
+          ? "true"
+          : "false"
+        : (L.status[v as keyof typeof L.status] ?? v ?? "");
+  return (log ?? []).flatMap((entry) =>
+    entry.changes.map((change) => [
+      entry.at,
+      entry.editor ?? "",
+      change.key,
+      text(change.before),
+      text(change.after),
+      L.status[entry.calibrationStatus],
+      [entry.calibrationSource, entry.calibrationDate]
+        .filter(Boolean)
+        .join(", "),
+    ]),
+  );
 }

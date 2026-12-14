@@ -11,6 +11,11 @@ import { executeAgentCommand } from "@renderer/lib/agentControl";
 import { isSavedState } from "@renderer/store/app/runtime";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
+import {
+  screeningState,
+  startScreeningRun,
+  stopScreeningRun,
+} from "@renderer/lib/screeningRun";
 
 /**
  * Remote control through the agent gateway (MCP), off unless the user
@@ -42,7 +47,9 @@ export function AgentControlBridge(): null {
                 ? t("agentControl.startedAnalysis", {
                     count: result.started ?? 0,
                   })
-                : t("agentControl.stoppedAnalysis");
+                : command.type === "runScreening"
+                  ? t("agentControl.startedScreening")
+                  : t("agentControl.stoppedAnalysis");
       notify.info(text, { description: t("agentControl.source") });
     }
 
@@ -64,6 +71,11 @@ export function AgentControlBridge(): null {
         pathname: () => window.location.hash.replace(/^#/, "") || "/",
         navigate: (route) => void navigate(route),
         listPortfolios: () => window.api.listSessions(),
+        screening: {
+          state: screeningState,
+          start: (siteQuestions) => startScreeningRun({ ai: siteQuestions }),
+          stop: stopScreeningRun,
+        },
       })
         .catch((error: unknown): AgentCommandResult => ({
           ok: false,

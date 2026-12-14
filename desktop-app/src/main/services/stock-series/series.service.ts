@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import {
   edgeMarginM,
@@ -178,7 +179,7 @@ export function markDuplicates(scenes: StockSeriesScene[]): StockSeriesScene[] {
 }
 
 /** Metres per degree of latitude (and of longitude at the equator). */
-const M_PER_DEG = 111_320;
+const M_PER_DEG = METRES_PER_DEGREE;
 
 /**
  * The used-area grid of a site (`UsedArea`): for every comparable

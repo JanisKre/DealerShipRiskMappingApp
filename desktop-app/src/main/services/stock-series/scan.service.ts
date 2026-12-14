@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { ImageryCandidate } from "@shared/imagery-sources";
 import {
   distinctScenes,
@@ -87,8 +88,9 @@ function siteId(site: SiteRef): string {
 }
 
 function movedM(a: { lat: number; lon: number }, b: typeof a): number {
-  const dy = (a.lat - b.lat) * 111_320;
-  const dx = (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  const dy = (a.lat - b.lat) * METRES_PER_DEGREE;
+  const dx =
+    (a.lon - b.lon) * METRES_PER_DEGREE * Math.cos((a.lat * Math.PI) / 180);
   return Math.hypot(dx, dy);
 }
 

@@ -14,7 +14,8 @@
       "matchedBy": {
         "id": "Aktualisiert „{{name}}“ (gleiche ID)",
         "address": "Aktualisiert „{{name}}“ (gleiche Adresse)",
-        "name": "Aktualisiert „{{name}}“ (gleicher Name)"
+        "name": "Aktualisiert „{{name}}“ (gleicher Name)",
+        "contractId": "Aktualisiert „{{name}}“ (gleiche Vertragsnummer / Standort-ID)"
       },
       "noChanges": "Keine Änderung der Vertragsdaten"
     },
@@ -82,7 +83,8 @@
       "limit": "Limit",
       "deductible": "Selbstbehalt",
       "reviewStatus": "Prüfstatus",
-      "imageDate": "Bilddatum"
+      "imageDate": "Bilddatum",
+      "contractId": "Vertragsnr. / Standort-ID"
     },
     "bulk": {
       "reanalyze": "Neu analysieren",
@@ -94,7 +96,15 @@
       "reviewStatusSet_other": "Prüfstatus „{{status}}“ für {{count}} Standorte gesetzt",
       "reports": "Standortberichte exportieren",
       "reportsExported": "Standortberichte gespeichert in {{name}}",
-      "reportsTooMany": "Höchstens {{max}} Standortberichte auf einmal – wähle weniger Standorte."
+      "reportsTooMany": "Höchstens {{max}} Standortberichte auf einmal – wähle weniger Standorte.",
+      "reviewDialog": {
+        "title": "Prüfstatus setzen",
+        "description_one": "Prüfstatus „{{status}}“ für {{count}} Standort setzen. Ein vorhandener Grund wird ersetzt.",
+        "description_other": "Prüfstatus „{{status}}“ für {{count}} Standorte setzen. Ein vorhandener Grund wird ersetzt.",
+        "reason": "Grund (optional, gilt für alle ausgewählten Standorte)",
+        "confirm": "Status setzen"
+      },
+      "reportsCombined": "Standortberichte als ein PDF exportieren"
     }
   },
   "nav": {
@@ -322,27 +332,27 @@
       },
       "capacityZone1Eur": {
         "label": "Zeichnungskapazität Hagelzone 1",
-        "description": "Höchstes Exposure, das in Hagelzone 1 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 1 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "capacityZone2Eur": {
         "label": "Zeichnungskapazität Hagelzone 2",
-        "description": "Höchstes Exposure, das in Hagelzone 2 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 2 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "capacityZone3Eur": {
         "label": "Zeichnungskapazität Hagelzone 3",
-        "description": "Höchstes Exposure, das in Hagelzone 3 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 3 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "capacityZone4Eur": {
         "label": "Zeichnungskapazität Hagelzone 4",
-        "description": "Höchstes Exposure, das in Hagelzone 4 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 4 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "capacityZone5Eur": {
         "label": "Zeichnungskapazität Hagelzone 5",
-        "description": "Höchstes Exposure, das in Hagelzone 5 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 5 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "capacityZone6Eur": {
         "label": "Zeichnungskapazität Hagelzone 6",
-        "description": "Höchstes Exposure, das in Hagelzone 6 gezeichnet werden soll. 0 = keine Kapazität gesetzt."
+        "description": "Höchstes Exposure, das in Hagelzone 6 gezeichnet werden soll. 0 = keine Zeichnungskapazität gesetzt."
       },
       "scenarioDamageLow": {
         "label": "Szenarioquote Niedrig",
@@ -528,6 +538,13 @@
       "deleted": "Vorlage „{{name}}“ gelöscht",
       "delete": "Vorlage „{{name}}“ löschen",
       "nameRequired": "Zum Speichern einen Namen eingeben."
+    },
+    "log": {
+      "title": "Änderungsverlauf der Parameter",
+      "summary_one": "{{count}} Änderung",
+      "summary_other": "{{count}} Änderungen",
+      "hint": "Wer hat wann welchen Parameter von welchem auf welchen Wert gesetzt, samt Kalibrierstatus danach. Gilt für das ganze Portfolio und steht in Exporten mit der Option Notizen und Verlauf.",
+      "noEditor": "ohne Kürzel"
     }
   },
   "settings": {
@@ -640,7 +657,7 @@
           "available": "Nicht verbunden"
         },
         "notes": {
-          "screening": "Wetterbasierte Näherung aus Open-Meteo-Daten (CAPE über feste Sommerhalbjahre) plus PLZ-Hagelzonen. Kein Katastrophenmodell. Die kostenlose Open-Meteo-API ist nur für nicht-kommerzielle Nutzung freigegeben; für kommerziellen Einsatz ist ein Open-Meteo-Abo nötig.",
+          "screening": "Wetterbasierte Näherung aus Open-Meteo-Daten (Gewitterneigung über feste Sommerhalbjahre, aus dem Wettermaß CAPE) plus PLZ-Hagelzonen. Kein Katastrophenmodell. Die kostenlose Open-Meteo-API ist nur für nicht-kommerzielle Nutzung freigegeben; für kommerziellen Einsatz ist ein Open-Meteo-Abo nötig.",
           "catnet": "Gefahrendaten von Swiss Re für Standorte weltweit; die App nutzt den Hagelwert.",
           "munichre": "Standort-Scores u. a. für Hagel (früher NATHAN); die App nutzt den Hagel-Score.",
           "moodys": "Risk-Scores für über 100 Länder; die App nutzt den Hagel-Score.",
@@ -914,7 +931,9 @@
     "general": {
       "description": "Aussehen und Sprache der App.",
       "summary": "{{language}} · {{theme}}",
-      "languageHint": "Sprache der Oberfläche."
+      "languageHint": "Sprache der Oberfläche.",
+      "editor": "Dein Kürzel",
+      "editorHint": "Steht bei Prüfentscheidungen und im Änderungsverlauf. Dasselbe Feld wie im Prüfbereich eines Standorts."
     },
     "detectionDisplay": {
       "title": "Fahrzeuge auf der Karte",
@@ -1151,7 +1170,7 @@
         "hazardProxy": "Gefahrenwerte sind standortbezogene Näherungen und sollten vor Underwriting-Entscheidungen geprüft werden",
         "notEngineeringAssessment": "Kein Katastrophenmodell und keine ingenieurtechnische Bewertung",
         "weatherWindow": "92-Tage-Wetterfenster mit Screening-Näherungen",
-        "weatherSeasons": "Häufigkeit gewittertauglicher Wetterlagen (CAPE) über feste Sommerhalbjahre (April–September) mit Screening-Näherungen",
+        "weatherSeasons": "Häufigkeit gewittertauglicher Wetterlagen über feste Sommerhalbjahre (April–September) mit Screening-Näherungen",
         "hailZoneRegional": "Die PLZ-Hagelzone beschreibt die regionale Gefährdung, nicht den einzelnen Standort",
         "openMeteoLicence": "Kostenlose Open-Meteo-API nur für nicht-kommerzielle Nutzung; Daten CC BY 4.0",
         "noWeatherMethod": "Keine PLZ-Hagelzone, kein Wetterdienst: neutraler Platzhalter",
@@ -1188,7 +1207,12 @@
         "boundaryConfirmed": "Grenze am {{date}} visuell bestätigt, keine Katastervermessung",
         "vehicleDetectorSource": "Fahrzeugerkennung (lokales Erkennungsmodell)",
         "vehicleDetectorMethod": "Fahrzeuge im Luftbild erkannt ({{resolution}} m pro Pixel)",
-        "customModel": "Eigenes Modell, nicht geprüft"
+        "customModel": "Eigenes Modell, nicht geprüft",
+        "zoneNoService": "Keine Zone, kein Wetterdienst",
+        "zoneUnreachable": "Wetterdienst nicht erreichbar",
+        "zoneNoServiceLimit": "Die Hagelzone ist ein neutraler Platzhalter, keine Schätzung: Es gibt keine PLZ-Hagelzone und der Wetterdienst ist ausgeschaltet.",
+        "zoneUnreachableLimit": "Die Hagelzone ist ein neutraler Platzhalter, keine Schätzung: Es gibt keine PLZ-Hagelzone und der Wetterdienst war nicht erreichbar.",
+        "zonePlaceholderMethod": "Hagelzone aus neutralem Platzhalterwert: keine PLZ-Zone und keine Wetterdaten"
       },
       "osmLoading": "OSM-Infos werden geladen…",
       "osmHeading": "Aus OpenStreetMap",
@@ -1542,7 +1566,8 @@
           "hint": "Wenn sich das Gelände verändert hat: die heutige Grenze für die Bilder vor der Änderung behalten und danach die heutige Grenze auf der Karte neu zeichnen. Ältere Bilder werden weiter im damaligen Gelände gezählt. Nur die Bildreihe nutzt frühere Grenzen; das Risiko behält die heutige.",
           "failed": "Die Grenzen konnten nicht gespeichert werden"
         }
-      }
+      },
+      "contractIdLabel": "Vertragsnummer / Standort-ID"
     },
     "hailEal": "Hagel-EAL",
     "noMatchTitle": "Kein Standort passt zu den Filtern",
@@ -2616,7 +2641,8 @@
       "street": "Straße",
       "houseNumber": "Hausnummer",
       "postalCode": "PLZ",
-      "city": "Ort"
+      "city": "Ort",
+      "contractId": "Vertragsnummer / Standort-ID"
     },
     "targetTitle": "Ziel",
     "targetNew": "Neues Portfolio anlegen",
@@ -2790,8 +2816,15 @@
     "reason": {
       "boundary": "Grundstücksgrenze prüfen",
       "imagery": "Luftbild veraltet",
-      "underwriting": "Underwriting-Hinweis"
+      "underwriting": "Underwriting-Hinweis",
+      "boundaryAi": "Grenze passt laut Bildprüfung nicht",
+      "imageUnusableAi": "Luftbild unbrauchbar",
+      "handCount": "Abweichung zur Handzählung"
     },
+    "aiObservation": "KI-Beobachtung von {{model}}, {{date}}",
+    "unknownModel": "unbekanntes Modell",
+    "handCountDetail_one": "Bild vom {{date}}: Fahrzeugerkennung {{detector}}, von Hand {{truth}}",
+    "handCountDetail_other": "{{count}} Bilder, zuletzt Bild vom {{date}}: Fahrzeugerkennung {{detector}}, von Hand {{truth}}",
     "skip": "Überspringen",
     "next": "Weiter",
     "confirmBoundaryAndNext": "Grenze bestätigen · weiter",
@@ -2806,7 +2839,8 @@
       "correctBoundary": "Grenze auf der Karte prüfen oder korrigieren",
       "reanalyze": "auf dem neuesten verfügbaren Luftbild neu analysieren",
       "compareImagery": "in der Bildreihe vergleichen, ob sich das Gelände verändert hat (ein neueres Luftbild, das scharf genug für die Zählung ist, gibt es nicht)",
-      "readUnderwriting": "Underwriting-Hinweise im Dialog lesen"
+      "readUnderwriting": "Underwriting-Hinweise im Dialog lesen",
+      "checkHandCount": "Handzählung und Fahrzeugerkennung in der Bildreihe vergleichen"
     },
     "reanalyze": "Neu analysieren",
     "aiOrder": "KI-Reihenfolge",
@@ -2927,7 +2961,32 @@
     "postcodeDiffers": "Gefunden in PLZ {{found}} statt {{requested}} – bitte prüfen",
     "streetOnly": "Nur die Straße gefunden, nicht Nr. {{number}} – der Standort wird ungenau verortet",
     "fileRow": "Zeile in Datei",
-    "showMore": "{{count}} weitere anzeigen"
+    "showMore": "{{count}} weitere anzeigen",
+    "repair": {
+      "fromRules": "Korrekturvorschlag ({{fixes}})",
+      "fromAi": "Korrekturvorschlag der KI",
+      "found": "Gefunden: {{label}}",
+      "accept": "Übernehmen",
+      "dismiss": "Verwerfen",
+      "fix": {
+        "spacing": "Leerzeichen",
+        "abbreviation": "Abkürzung ausgeschrieben",
+        "houseNumber": "Hausnummer getrennt",
+        "houseNumberRange": "erste Hausnummer des Bereichs",
+        "postcodeTown": "PLZ vor den Ort",
+        "umlauts": "Umlaute"
+      },
+      "aiLocal_one": "KI-Vorschlag für {{count}} Adresse",
+      "aiLocal_other": "KI-Vorschlag für {{count}} Adressen",
+      "aiCloud_one": "KI-Vorschlag für {{count}} Adresse holen",
+      "aiCloud_other": "KI-Vorschlag für {{count}} Adressen holen",
+      "consent_one": "Die Adresse von {{count}} Zeile an {{host}} senden (nur für diesen Import). Ohne Name und andere Spalten.",
+      "consent_other": "Die Adressen von {{count}} Zeilen an {{host}} senden (nur für diesen Import). Ohne Namen und andere Spalten.",
+      "aiNone": "Die KI hat keine Adresse gefunden, die der Geocoder bestätigt.",
+      "aiFound_one": "{{count}} Vorschlag der KI, vom Geocoder gefunden",
+      "aiFound_other": "{{count}} Vorschläge der KI, vom Geocoder gefunden",
+      "aiFailed": "KI-Vorschlag nicht verfügbar"
+    }
   },
   "a2ui": {
     "needsAi": "KI-Dashboards brauchen einen KI-Anbieter",
@@ -3284,6 +3343,118 @@
     "count_one": "{{count}} Punkt",
     "count_other": "{{count}} Punkte"
   },
+  "portfolioQuery": {
+    "title": "Über alle Standorte berechnet",
+    "matched": "{{matched}} von {{total}} Standorten",
+    "measure": {
+      "eal": "Hagel-EAL",
+      "exposure": "Exposure",
+      "vehicles": "Fahrzeuge"
+    },
+    "withoutValue_one": "({{count}} Standort ohne Wert, nicht mitgezählt)",
+    "withoutValue_other": "({{count}} Standorte ohne Wert, nicht mitgezählt)",
+    "sites_one": "{{count}} Standort",
+    "sites_other": "{{count}} Standorte",
+    "none": "ohne Angabe",
+    "estimate": "Screening-Schätzung, keine Zeichnungsentscheidung.",
+    "unsupported": "Diese Zahlen der Antwort deckt das berechnete Ergebnis nicht: {{numbers}}",
+    "checked": "Alle Zahlen der Antwort sind durch das berechnete Ergebnis gedeckt.",
+    "chip": {
+      "all": "Alle Standorte",
+      "hailZone": "Hagelzone {{zone}}",
+      "hailZoneRange": "Hagelzone {{min}}–{{max}}",
+      "minHailZone": "Hagelzone ab {{zone}}",
+      "maxHailZone": "Hagelzone bis {{zone}}",
+      "business": {
+        "existing": "Bestandsgeschäft",
+        "new": "Neugeschäft"
+      },
+      "salesPartner": "Vertriebspartner: {{value}}",
+      "subPortfolio": "Teilportfolio: {{value}}",
+      "group": "Gruppe: {{value}}",
+      "city": "Ort: {{value}}",
+      "postcodePrefix": "PLZ {{value}}…",
+      "boundaryReview": "Grenze zu prüfen",
+      "status": {
+        "analysed": "analysiert",
+        "notAnalysed": "nicht analysiert",
+        "withEal": "mit Hagel-EAL",
+        "withoutEal": "ohne Hagel-EAL"
+      }
+    }
+  },
+  "screeningRun": {
+    "button": "Screening bis zur Prüfung",
+    "buttonHint": "Analyse, optional KI-Standortfragen, dann die Prüfliste",
+    "title": "Screening bis zur Prüfung",
+    "description": "Ein fester Ablauf: Die App analysiert, fragt optional die KI und stellt zusammen, was du dir ansehen musst. Entschieden wird nichts automatisch.",
+    "step": {
+      "analysis": "Analyse aller Standorte ohne Ergebnis",
+      "ai": "Optional: KI-Standortfragen auf den Luftbildern",
+      "review": "Prüfliste und Zusammenfassung"
+    },
+    "withAi": "KI-Standortfragen einbeziehen ({{engine}})",
+    "budget": "Höchstens {{calls}} Anfragen und Luftbilder je Lauf; Abbruch nach {{failures}} Fehlern in Folge oder wenn die KI-Richtlinie blockiert.",
+    "noAi": "Keine Quelle für die Standortfragen eingerichtet: Der Lauf analysiert und baut die Prüfliste ohne KI.",
+    "start": "Lauf starten",
+    "stop": "Anhalten",
+    "again": "Neuer Lauf",
+    "startReview": "Prüfung starten",
+    "busy": "Gerade läuft schon eine Analyse oder ein Lauf, oder das Portfolio ist leer.",
+    "progress": "{{done}} von {{total}}",
+    "phase": {
+      "analysis": "Analyse läuft",
+      "ai": "KI-Standortfragen",
+      "review": "Prüfliste wird erstellt"
+    },
+    "stopped": "Der Lauf wurde angehalten; das Ergebnis zeigt den Stand bis dahin.",
+    "result": {
+      "analysis": "{{analysed}} von {{total}} Standorten analysiert ({{started}} in diesem Lauf gestartet).",
+      "ai": "KI-Standortfragen: {{answered}} von {{asked}} Standorten beantwortet ({{calls}} Anfragen, {{images}} Luftbilder)."
+    },
+    "aiSkip": {
+      "notWanted": "KI-Standortfragen: nicht gewählt.",
+      "noEngine": "KI-Standortfragen: keine Quelle eingerichtet.",
+      "notSetUp": "KI-Standortfragen: KI nicht eingerichtet.",
+      "notCapable": "KI-Standortfragen: Das eingestellte Modell kann laut Verbindungstest keine Bilder lesen.",
+      "policy": "KI-Standortfragen: von der KI-Richtlinie deines Unternehmens nicht erlaubt.",
+      "nothingToAsk": "KI-Standortfragen: Alle analysierten Standorte haben schon Antworten."
+    },
+    "aiStop": {
+      "done": "fertig",
+      "budgetCalls": "Anfragebudget erreicht",
+      "budgetImages": "Bildbudget erreicht",
+      "policyBlocked": "von der KI-Richtlinie blockiert",
+      "failures": "zu viele Fehler in Folge",
+      "stopped": "angehalten"
+    },
+    "todoTitle": "Was du dir ansehen musst",
+    "todoNone": "Nichts offen: Keine Prüfpunkte, keine fehlgeschlagenen Analysen.",
+    "todo": {
+      "review_one": "{{count}} Standort mit offenen Prüfpunkten",
+      "review_other": "{{count}} Standorte mit offenen Prüfpunkten",
+      "analysisFailed_one": "{{count}} Analyse fehlgeschlagen (Adresse, Luftbild oder Netz prüfen)",
+      "analysisFailed_other": "{{count}} Analysen fehlgeschlagen (Adresse, Luftbild oder Netz prüfen)",
+      "analysisWaiting_one": "{{count}} importierte Zeile wartet noch auf die Analyse",
+      "analysisWaiting_other": "{{count}} importierte Zeilen warten noch auf die Analyse",
+      "aiFailed_one": "KI-Standortfragen für {{count}} Standort fehlgeschlagen",
+      "aiFailed_other": "KI-Standortfragen für {{count}} Standorte fehlgeschlagen",
+      "aiNotAsked_one": "{{count}} Standort ohne KI-Standortfragen ({{reason}})",
+      "aiNotAsked_other": "{{count}} Standorte ohne KI-Standortfragen ({{reason}})",
+      "aiPolicy": "Die KI-Richtlinie hat die Standortfragen blockiert; frag deine IT, wenn sie laufen sollen."
+    },
+    "disclaimer": "Alle Zahlen zählt die App selbst. KI-Antworten werden nur über feste Regeln zu Prüfpunkten; die Hagel-EAL bleibt eine Screening-Schätzung, keine Zeichnungsentscheidung."
+  },
+  "reportCommentary": {
+    "take": "In Bericht übernehmen",
+    "taken": "KI-Kommentar in den Standortbericht übernommen",
+    "removed": "KI-Kommentar aus dem Standortbericht entfernt",
+    "inReport": "KI-Kommentar im Standortbericht",
+    "meta": "Geschrieben von {{model}} ({{promptId}}) am {{written}}, übernommen am {{approved}}. Im Bericht als KI-generiert gekennzeichnet.",
+    "outdated": "veraltet",
+    "outdatedHint": "Der Standort wurde seitdem neu berechnet. Der Bericht lässt den Kommentar weg, bis du ein neues Memo übernimmst.",
+    "remove": "Aus Bericht entfernen"
+  },
   "evidenceMemo": {
     "write": "Memo mit Zahlenprüfung schreiben",
     "basedOn": "Beleg:",
@@ -3409,6 +3580,7 @@
     "more": "Die neuesten {{shown}} von {{total}} Einträgen. Der Export enthält alle.",
     "refresh": "Aktualisieren",
     "export": "Als JSON exportieren",
+    "exportCsv": "Als CSV exportieren",
     "exported": "Protokollbuch exportiert: {{name}}",
     "clear": "Protokoll leeren",
     "clearTitle": "KI-Protokollbuch leeren?",
@@ -3517,7 +3689,8 @@
     "openedView": "Seite „{{view}}“ geöffnet",
     "startedAnalysis_one": "Analyse für {{count}} Standort gestartet",
     "startedAnalysis_other": "Analyse für {{count}} Standorte gestartet",
-    "stoppedAnalysis": "Analyse wird gestoppt"
+    "stoppedAnalysis": "Analyse wird gestoppt",
+    "startedScreening": "Screening bis zur Prüfung gestartet"
   },
   "importAssumptions": {
     "title": "Annahmen für die Analyse",

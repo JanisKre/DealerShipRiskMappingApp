@@ -3,13 +3,16 @@ import {
   AnalyzedDealershipSchema,
   BoundaryEditStateSchema,
   DealershipInputSchema,
+  ParameterLogEntrySchema,
   RiskParametersSchema,
   type AnalyzedDealership,
   type BoundaryEditState,
   type DealershipInput,
+  type ParameterLogEntry,
   type RiskParameters,
   type Session,
 } from "@shared/types";
+import { PARAMETER_LOG_MAX } from "@shared/constants";
 import { stripRetiredPerils } from "@shared/retired-perils";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { getDb } from "../db/database";
@@ -109,6 +112,9 @@ export function loadSession(id: string): Session | null {
       : {}),
     ...(!Array.isArray(stored) && stored.pendingErrors
       ? { pendingErrors: validPendingErrors(stored.pendingErrors) }
+      : {}),
+    ...(!Array.isArray(stored) && stored.parameterLog
+      ? validParameterLog(stored.parameterLog)
       : {}),
     ...(!Array.isArray(stored) &&
     typeof stored.snapshotOf === "string" &&
@@ -354,6 +360,19 @@ interface StoredEnvelope {
   pendingAnalysis?: unknown;
   pendingErrors?: unknown;
   snapshotOf?: unknown;
+  parameterLog?: unknown;
+}
+
+/** Stored parameter change log; an entry that no longer parses is dropped. */
+function validParameterLog(value: unknown): {
+  parameterLog?: ParameterLogEntry[];
+} {
+  if (!Array.isArray(value)) return {};
+  const log = value.flatMap((entry) => {
+    const parsed = ParameterLogEntrySchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return log.length > 0 ? { parameterLog: log.slice(-PARAMETER_LOG_MAX) } : {};
 }
 
 /**
@@ -540,6 +559,9 @@ function writeSessionRow(
           ? { pendingErrors: session.pendingErrors }
           : {}),
         ...(session.snapshotOf ? { snapshotOf: session.snapshotOf } : {}),
+        ...(session.parameterLog && session.parameterLog.length > 0
+          ? { parameterLog: session.parameterLog }
+          : {}),
       }),
     }) as { revision: number };
   return row.revision;

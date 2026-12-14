@@ -68,6 +68,9 @@ export const REVIEW_REASON_MAX_LENGTH = 2_000;
 /** Upper bound for the editor's short name ("Kürzel"). */
 export const EDITOR_SHORT_NAME_MAX_LENGTH = 12;
 
+/** Entries kept in a portfolio's parameter change log. */
+export const PARAMETER_LOG_MAX = 200;
+
 // --- Hail EAL: EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L) -------------
 //
 // Uncalibrated screening placeholders, agreed as starting values until the

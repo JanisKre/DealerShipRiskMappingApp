@@ -23,8 +23,11 @@ export function AiExplanation({
   facts,
   label,
   className,
+  siteId,
 }: Readonly<{
   topic: ExplainTopic;
+  /** The location the facts are about, for the AI record book. */
+  siteId?: string;
   /** Facts computed by the app; null while there is nothing to explain. */
   facts: string | null;
   label: string;
@@ -52,7 +55,14 @@ export function AiExplanation({
           variant="outline"
           size="sm"
           disabled={streaming}
-          onClick={() => start({ kind: "explain", topic, facts })}
+          onClick={() =>
+            start({
+              kind: "explain",
+              topic,
+              facts,
+              ...(siteId ? { siteId } : {}),
+            })
+          }
         >
           {streaming ? <Loader2 className="animate-spin" /> : <Sparkles />}
           {label}

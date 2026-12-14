@@ -129,9 +129,15 @@ the number of comparisons and the date.
   protection in one word and who gave the answers.
 - **Dealer questions**: protection seen only by a model, a boundary answered
   as not fitting, and reported construction each select a question.
+- **Review queue**: a model's "no" to `boundaryFits` (unless a person
+  answered) and a model run that found the image unusable become review
+  points with the model and date in their text
+  ([ai-features.md](./ai-features.md), "Review points from observations").
+  Every model answer stores whether the image was judged usable.
 - **MCP** `get_location` includes the answered questions with their source.
 - The existing aerial image check also files its findings as answers of the
-  AI model.
+  AI model, and the boundary second opinion its verdict as the answer to
+  `boundaryFits` ("plausible" = yes; too large, too small, wrong place = no).
 
 ## Limitations
 

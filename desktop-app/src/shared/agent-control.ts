@@ -60,6 +60,14 @@ export const AgentCommandSchema = z.discriminatedUnion("type", [
     scope: z.enum(ANALYSIS_SCOPES),
   }),
   z.object({ type: z.literal("stopAnalysis") }),
+  z.object({
+    /**
+     * The screening run (shared/screening-run.ts): analysis, optional AI
+     * site questions, review queue, summary. Stopped by `stopAnalysis`.
+     */
+    type: z.literal("runScreening"),
+    siteQuestions: z.boolean(),
+  }),
 ]);
 export type AgentCommand = z.infer<typeof AgentCommandSchema>;
 
@@ -93,6 +101,29 @@ export const AppStateSchema = z.object({
      */
     startedAt: z.number().int().nonnegative(),
   }),
+  /** The screening run; missing in windows that have none. */
+  screening: z
+    .object({
+      running: z.boolean(),
+      phase: z.enum(["analysis", "ai", "review"]).nullable(),
+      done: z.number().int().nonnegative(),
+      total: z.number().int().nonnegative(),
+      /** Summary of the last finished run (counts only, no names). */
+      last: z
+        .object({
+          finishedAt: z.number().int().nonnegative(),
+          stopped: z.boolean(),
+          analysed: z.number().int().nonnegative(),
+          analysisFailed: z.number().int().nonnegative(),
+          /** Why the AI step ended, or why it did not run. */
+          ai: z.string().max(40),
+          aiAnswered: z.number().int().nonnegative(),
+          /** Locations with open review points: the human's work. */
+          needsReview: z.number().int().nonnegative(),
+        })
+        .nullable(),
+    })
+    .optional(),
 });
 export type AppState = z.infer<typeof AppStateSchema>;
 

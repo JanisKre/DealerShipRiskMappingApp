@@ -254,4 +254,71 @@ describe("remote control in the window", () => {
     await executeAgentCommand({ type: "stopAnalysis" }, busy.deps);
     expect(busy.app.cancelAnalysis).toHaveBeenCalled();
   });
+
+  describe("screening run", () => {
+    function withScreening(running = false): ReturnType<typeof window> & {
+      screening: NonNullable<ControlDeps["screening"]> & {
+        start: ReturnType<typeof vi.fn>;
+        stop: ReturnType<typeof vi.fn>;
+      };
+    } {
+      const w = window();
+      const state = {
+        running,
+        phase: running ? ("ai" as const) : null,
+        done: 0,
+        total: 0,
+        last: null,
+      };
+      const screening = {
+        state: () => state,
+        start: vi.fn((_siteQuestions: boolean) => {
+          state.running = true;
+          return true;
+        }),
+        stop: vi.fn(),
+      };
+      w.deps.screening = screening;
+      return { ...w, screening };
+    }
+
+    it("starts the run and reports it in the window state", async () => {
+      const w = withScreening();
+      const result = await executeAgentCommand(
+        { type: "runScreening", siteQuestions: false },
+        w.deps,
+      );
+      expect(w.screening.start).toHaveBeenCalledWith(false);
+      expect(result).toMatchObject({
+        ok: true,
+        state: { screening: { running: true } },
+      });
+    });
+
+    it("refuses a second run, a run under an analysis and an empty portfolio", async () => {
+      const running = withScreening(true);
+      expect(
+        await executeAgentCommand(
+          { type: "runScreening", siteQuestions: true },
+          running.deps,
+        ),
+      ).toEqual({ ok: false, error: "analysisRunning" });
+      const empty = withScreening();
+      empty.app.dealerships = [];
+      expect(
+        await executeAgentCommand(
+          { type: "runScreening", siteQuestions: true },
+          empty.deps,
+        ),
+      ).toEqual({ ok: false, error: "nothingToAnalyse" });
+      expect(empty.screening.start).not.toHaveBeenCalled();
+    });
+
+    it("stops a running screening run with stop_analysis", async () => {
+      const w = withScreening(true);
+      await executeAgentCommand({ type: "stopAnalysis" }, w.deps);
+      expect(w.screening.stop).toHaveBeenCalled();
+      expect(w.app.cancelAnalysis).not.toHaveBeenCalled();
+    });
+  });
 });

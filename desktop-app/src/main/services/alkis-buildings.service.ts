@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import {
   cadastreAttribution,
   STATE_CADASTRE_SERVICES,
@@ -268,8 +269,7 @@ function requestUrl(
     const [east, north] = toUtm32(lat, lon);
     bbox = `${east - radiusM},${north - radiusM},${east + radiusM},${north + radiusM},urn:ogc:def:crs:EPSG::25832`;
   } else {
-    const dLat = radiusM / 111_320;
-    const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+    const { dLat, dLon } = degreesAround(lat, radiusM);
     bbox = `${lat - dLat},${lon - dLon},${lat + dLat},${lon + dLon},${crsUrn}`;
   }
   return (

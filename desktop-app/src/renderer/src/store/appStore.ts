@@ -29,6 +29,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   dealerships: [],
   parameters: DEFAULT_RISK_PARAMETERS,
   parametersUpdating: false,
+  parameterLog: [],
   selectedId: null,
   analyzing: false,
   progress: null,

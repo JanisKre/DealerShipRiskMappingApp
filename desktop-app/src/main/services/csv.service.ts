@@ -287,6 +287,35 @@ export const HEADER_ALIASES = {
     "franchise",
     "franchiseeur",
   ],
+  // A stable key from the customer's own system; renewal matches it first.
+  contractId: [
+    "vertragsnummer",
+    "vertragsnr",
+    "vertragsid",
+    "policenummer",
+    "policennummer",
+    "policenr",
+    "policynumber",
+    "policyno",
+    "policynr",
+    "policyid",
+    "contractid",
+    "contractnumber",
+    "contractno",
+    "contractnr",
+    "standortid",
+    "standortnummer",
+    "standortnr",
+    "siteid",
+    "sitenumber",
+    "sitenr",
+    "locationid",
+    "locationnumber",
+    "locationno",
+    "numerodecontrat",
+    "numerodepolice",
+    "idstandort",
+  ],
   website: [
     "website",
     "webseite",
@@ -317,6 +346,7 @@ const FIELD_ALIASES: Record<ImportField, keyof typeof HEADER_ALIASES> = {
   productLimitEur: "limit",
   deductibleEur: "deductible",
   website: "website",
+  contractId: "contractId",
 };
 
 /** Every recognised header, for finding the header row. */
@@ -461,6 +491,7 @@ function rowsFromMatrix(
   const cityIdx = idx("city");
   const latIdx = idx("lat");
   const lonIdx = idx("lon");
+  const contractIdIdx = idx("contractId");
   // Without a name column, use the first column that is not a row id —
   // otherwise every location would be called "1", "2", "3", ….
   const fallbackNameIdx = header.findIndex(
@@ -474,6 +505,7 @@ function rowsFromMatrix(
         houseNumberIdx,
         postalCodeIdx,
         cityIdx,
+        contractIdIdx,
       ].includes(i),
   );
   const nameCol = nameIdx >= 0 ? nameIdx : fallbackNameIdx;
@@ -545,6 +577,7 @@ function rowsFromMatrix(
     ["productLimitEur", limitIdx],
     ["deductibleEur", deductibleIdx],
     ["website", websiteIdx],
+    ["contractId", contractIdIdx],
   ] as Array<[ImportField, number]>) {
     if (index >= 0 && !fieldByColumn.has(index))
       fieldByColumn.set(index, field);
@@ -662,6 +695,10 @@ function rowsFromMatrix(
       productLimitEur: productLimitEur != null ? productLimitEur : undefined,
       deductibleEur: deductibleEur != null ? deductibleEur : undefined,
       ...websiteFields(websiteIdx >= 0 ? cols[websiteIdx] : undefined),
+      contractId:
+        contractIdIdx >= 0
+          ? cols[contractIdIdx]?.trim().slice(0, 80) || undefined
+          : undefined,
     });
   }
 
@@ -703,6 +740,7 @@ function rowsFromMatrix(
         productLimitEur: rawHeader[limitIdx] ?? null,
         deductibleEur: rawHeader[deductibleIdx] ?? null,
         website: rawHeader[websiteIdx] ?? null,
+        contractId: rawHeader[contractIdIdx] ?? null,
       },
       columns,
       issues,

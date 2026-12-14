@@ -8,6 +8,7 @@ import {
   nextInReview,
   recommendedActions,
   reviewPlanItems,
+  reviewReasonTitle,
   reviewReasons,
 } from "./reviewQueue";
 
@@ -203,5 +204,108 @@ describe("review recommendations", () => {
     ]);
     expect(JSON.stringify(items)).not.toContain("Autohaus");
     expect(JSON.stringify(items)).not.toContain("Notiz");
+  });
+});
+
+describe("review points from stored observations", () => {
+  const counted = {
+    vehicleCount: 30,
+    confidence: 0.8,
+    model: "yolo",
+    imagery: { chosen: { capturedAt: "2026-05-01" } },
+  } as unknown as AnalyzedDealership["detection"];
+  const settled = { ...boundary, reviewRequired: false };
+  const mismatch = {
+    question: "boundaryFits" as const,
+    value: "no",
+    source: "model" as const,
+    at: "2026-12-01T09:00:00Z",
+    engine: "llm" as const,
+    model: "gpt-vision-test",
+    imageCapturedAt: "2026-05-01",
+  };
+  const unusable = {
+    question: "hailNet" as const,
+    value: "unclear",
+    source: "model" as const,
+    at: "2026-12-02T09:00:00Z",
+    engine: "llm" as const,
+    model: "llava:13b",
+    imageCapturedAt: "2026-05-01",
+    imageUsable: false,
+  };
+  const handCount = {
+    key: "k",
+    capturedAt: "2023-04-01",
+    detector: 12,
+    truth: 30,
+    countedAt: "2026-12-03T09:00:00Z",
+  };
+
+  it("adds the AI and hand-count reasons", () => {
+    const d = site("j", {
+      boundary: settled,
+      detection: counted,
+      siteAnswers: [mismatch, unusable],
+      handCounts: [handCount],
+    });
+    expect(reviewReasons(t, d, [d], DEFAULT_RISK_PARAMETERS)).toEqual([
+      "boundaryAi",
+      "imageUnusableAi",
+      "handCount",
+    ]);
+    expect(buildReviewQueue(t, [d], DEFAULT_RISK_PARAMETERS)).toEqual(["j"]);
+    expect(
+      recommendedActions(["boundaryAi", "imageUnusableAi", "handCount"], d),
+    ).toEqual(["correctBoundary", "reanalyze", "checkHandCount"]);
+  });
+
+  it("names model and date of the AI observation, and both counts", () => {
+    const echo = ((key: string, options?: Record<string, unknown>) =>
+      options
+        ? `${key} ${JSON.stringify(options)}`
+        : key) as unknown as TFunction;
+    const d = site("k", {
+      boundary: settled,
+      detection: counted,
+      siteAnswers: [mismatch],
+      handCounts: [handCount],
+    });
+    const boundaryLine = reviewReasonTitle(echo, "boundaryAi", d);
+    expect(boundaryLine).toContain("review.reason.boundaryAi");
+    expect(boundaryLine).toContain("review.aiObservation");
+    expect(boundaryLine).toContain("gpt-vision-test");
+    const handLine = reviewReasonTitle(echo, "handCount", d);
+    expect(handLine).toContain('"detector":12');
+    expect(handLine).toContain('"truth":30');
+    expect(reviewReasonTitle(echo, "imagery", d)).toBe("review.reason.imagery");
+  });
+
+  it("reopens a review when a newer observation arrives", () => {
+    const reviewedBefore = site("l", {
+      boundary: settled,
+      siteAnswers: [mismatch],
+      history: [{ at: "2026-11-30T00:00:00Z", kind: "reviewed" }],
+    });
+    expect(isReviewCurrent(reviewedBefore)).toBe(false);
+    const reviewedAfter = site("m", {
+      boundary: settled,
+      siteAnswers: [mismatch],
+      history: [{ at: "2026-12-05T00:00:00Z", kind: "reviewed" }],
+    });
+    expect(isReviewCurrent(reviewedAfter)).toBe(true);
+    expect(
+      buildReviewQueue(
+        t,
+        [reviewedBefore, reviewedAfter],
+        DEFAULT_RISK_PARAMETERS,
+      ),
+    ).toEqual(["l"]);
+  });
+
+  it("passes the new reasons to the AI order", () => {
+    const d = site("n", { boundary: settled, handCounts: [handCount] });
+    const [item] = reviewPlanItems(t, ["n"], [d], DEFAULT_RISK_PARAMETERS);
+    expect(item.reasons).toEqual(["handCount"]);
   });
 });

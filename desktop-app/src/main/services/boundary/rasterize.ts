@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryGeometry } from "@shared/types";
 import { polygonParts } from "@shared/boundary-geometry-utils";
 import type { LonLat } from "../boundary-geometry";
@@ -499,8 +500,8 @@ export function coveringGrid(
   }
   const origin: LonLat = [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
   const cosLat = Math.cos((origin[1] * Math.PI) / 180);
-  const widthM = (maxLon - minLon) * 111_320 * cosLat;
-  const heightM = (maxLat - minLat) * 111_320;
+  const widthM = (maxLon - minLon) * METRES_PER_DEGREE * cosLat;
+  const heightM = (maxLat - minLat) * METRES_PER_DEGREE;
   const extentM = Math.max(widthM, heightM) + 2 * paddingM;
 
   let resolution = resolutionM;

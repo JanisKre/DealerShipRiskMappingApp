@@ -6,6 +6,8 @@
  * requests opt out by default so they are never duplicated accidentally.
  */
 
+import { currentAbortSignal } from "./job-signal";
+
 export interface HttpRequestOptions {
   /** Time until the response headers arrive. */
   timeoutMs?: number;
@@ -263,9 +265,21 @@ function ranOutOfTime(error: unknown): boolean {
 
 export async function fetchWithResilience(
   input: RequestInfo | URL,
-  init: RequestInit = {},
+  requestInit: RequestInit = {},
   options: HttpRequestOptions = {},
 ): Promise<Response> {
+  // A request made for a background job (a batch analysis) ends when the
+  // job is cancelled, also while it waits for a slot or a retry.
+  const jobSignal = currentAbortSignal();
+  const init: RequestInit = jobSignal
+    ? {
+        ...requestInit,
+        signal: requestInit.signal
+          ? AbortSignal.any([requestInit.signal, jobSignal])
+          : jobSignal,
+      }
+    : requestInit;
+  init.signal?.throwIfAborted();
   const method = (init.method ?? "GET").toUpperCase();
   const isIdempotent = ["GET", "HEAD", "OPTIONS"].includes(method);
   const retries = options.retries ?? (isIdempotent ? DEFAULT_RETRIES : 0);
@@ -280,6 +294,7 @@ export async function fetchWithResilience(
     const release = gate ? await gate.acquire() : null;
     let retryAfterMs = 0;
     try {
+      init.signal?.throwIfAborted();
       const response = await fetchOnce(
         input,
         withUserAgent(withCredentialRedirectPolicy(init)),
@@ -318,6 +333,7 @@ export async function fetchWithResilience(
         retryAfterMs,
         (options.backoffMs ?? DEFAULT_BACKOFF_MS) * 2 ** attempt,
       ),
+      init.signal ?? undefined,
     );
   }
 
@@ -525,11 +541,26 @@ async function fetchOnce(
 function isAbortFromCaller(error: unknown, signal?: AbortSignal): boolean {
   return Boolean(
     signal?.aborted &&
-    error instanceof DOMException &&
-    error.name === "AbortError",
+    (error === signal.reason ||
+      (error instanceof DOMException && error.name === "AbortError")),
   );
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits `ms`; an abort of `signal` ends the wait with its reason. */
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason as Error);
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal?.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }

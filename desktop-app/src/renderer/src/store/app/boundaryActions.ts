@@ -1,9 +1,9 @@
 import { hasEalBasis } from "@shared/estimates";
 import { countedWaybackVersion } from "@shared/imagery-wayback";
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
-import { siteRiskParameters } from "@shared/risk-math";
-import type { DetectionResult } from "@shared/types";
 import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
+import { scoreStoredSite } from "./recompute";
+import { withManualCount } from "@shared/recompute-site";
 import { type AppState, type StoreSet } from "./types";
 import { DETECTION_BOUNDARY_ATTEMPTS, saveBoundaryDraft } from "./runtime";
 import { withoutKey, withChange } from "./helpers";
@@ -79,16 +79,7 @@ export function boundaryActions(
       }));
       // 2) Recompute risk with the new area (capacity/utilisation/EAL).
       try {
-        const risk = await window.api.scoreRisk(
-          d.lat,
-          d.lon,
-          d.assetValue,
-          d.detection,
-          boundary,
-          siteRiskParameters(d, get().parameters),
-          d.natCat,
-          d.hailZone,
-        );
+        const risk = await scoreStoredSite(d, get().parameters, { boundary });
         const latest = get().dealerships.find((x) => x.id === id);
         if (latest) get().upsertDealership({ ...latest, risk });
       } catch (err) {
@@ -129,16 +120,10 @@ export function boundaryActions(
           }
           // Manual counts are read now: they may have been set meanwhile.
           const detection = withManualCount(detected, before.detection);
-          const risk = await window.api.scoreRisk(
-            d.lat,
-            d.lon,
-            d.assetValue,
+          const risk = await scoreStoredSite(d, get().parameters, {
             detection,
             boundary,
-            siteRiskParameters(d, get().parameters),
-            d.natCat,
-            d.hailZone,
-          );
+          });
           const current = get().dealerships.find((x) => x.id === id);
           if (!current?.boundary) return;
           if (current.boundary.polygon !== boundary.polygon) {
@@ -197,16 +182,7 @@ export function boundaryActions(
         const detection = timeline
           ? attachVehicleTimeline(kept, timeline)
           : kept;
-        const risk = await window.api.scoreRisk(
-          d.lat,
-          d.lon,
-          d.assetValue,
-          detection,
-          d.boundary,
-          siteRiskParameters(d, get().parameters),
-          d.natCat,
-          d.hailZone,
-        );
+        const risk = await scoreStoredSite(d, get().parameters, { detection });
         const current = get().dealerships.find((x) => x.id === id);
         if (!current || current.boundary !== d.boundary) return null;
         get().upsertDealership({ ...current, detection, risk });
@@ -273,16 +249,7 @@ export function boundaryActions(
       );
       // Evidence limitations depend on the review flag, so rescore.
       try {
-        const risk = await window.api.scoreRisk(
-          d.lat,
-          d.lon,
-          d.assetValue,
-          d.detection,
-          boundary,
-          siteRiskParameters(d, get().parameters),
-          d.natCat,
-          d.hailZone,
-        );
+        const risk = await scoreStoredSite(d, get().parameters, { boundary });
         const latest = get().dealerships.find((x) => x.id === id);
         if (latest) get().upsertDealership({ ...latest, risk });
       } catch (err) {
@@ -367,16 +334,9 @@ export function boundaryActions(
           : [...s.pendingBoundaryDetectionIds, id],
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
-      const risk = await window.api.scoreRisk(
-        current.lat,
-        current.lon,
-        current.assetValue,
-        current.detection,
-        previous,
-        siteRiskParameters(current, get().parameters),
-        current.natCat,
-        current.hailZone,
-      );
+      const risk = await scoreStoredSite(current, get().parameters, {
+        boundary: previous,
+      });
       const latest = get().dealerships.find((d) => d.id === id);
       if (latest) get().upsertDealership({ ...latest, risk });
       await saveBoundaryDraft(get);
@@ -406,33 +366,12 @@ export function boundaryActions(
           : [...s.pendingBoundaryDetectionIds, id],
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
-      const risk = await window.api.scoreRisk(
-        current.lat,
-        current.lon,
-        current.assetValue,
-        current.detection,
-        baseBoundary,
-        siteRiskParameters(current, get().parameters),
-        current.natCat,
-        current.hailZone,
-      );
+      const risk = await scoreStoredSite(current, get().parameters, {
+        boundary: baseBoundary,
+      });
       const latest = get().dealerships.find((d) => d.id === id);
       if (latest) get().upsertDealership({ ...latest, risk });
       await saveBoundaryDraft(get);
     },
-  };
-}
-
-/** A new model count, keeping the reviewer's manual count and points. */
-function withManualCount(
-  detected: DetectionResult,
-  previous: DetectionResult | undefined,
-): DetectionResult {
-  if (previous?.manualVehicleCount == null) return detected;
-  return {
-    ...detected,
-    manualVehicleCount: previous.manualVehicleCount,
-    manualVehiclePoints: previous.manualVehiclePoints,
-    manualVehicleRemovedPoints: previous.manualVehicleRemovedPoints,
   };
 }

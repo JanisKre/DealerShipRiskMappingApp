@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { DetectionResult } from "@shared/types";
 import {
   BUILDING_OVERLAY_SOURCES,
@@ -292,8 +293,10 @@ function canopiesOf(
   const near = (b: BuildingOverlayBuilding): boolean =>
     b.ring.some(
       ([pLon, pLat]) =>
-        Math.hypot((pLon - lon) * 111_320 * cosLat, (pLat - lat) * 111_320) <=
-        HEIGHT_RADIUS_M,
+        Math.hypot(
+          (pLon - lon) * METRES_PER_DEGREE * cosLat,
+          (pLat - lat) * METRES_PER_DEGREE,
+        ) <= HEIGHT_RADIUS_M,
     );
   const roofs = drawn.filter(
     (b) => (b.role === "roof" || b.role === "deck") && near(b),

@@ -137,6 +137,13 @@ export const SiteAnswerSchema = z.object({
   /** Model answers: the image looked at. */
   imageCapturedAt: z.string().max(40).nullable().optional(),
   imageLabel: z.string().max(200).optional(),
+  /**
+   * Model answers: whether the model judged the image usable (false:
+   * clouds, snow, shadow or blur; every answer of the run is then
+   * "unclear"). Absent when the run did not judge it (older answers, the
+   * boundary second opinion). Feeds the review point "image unusable".
+   */
+  imageUsable: z.boolean().optional(),
 });
 export type SiteAnswer = z.infer<typeof SiteAnswerSchema>;
 
@@ -400,6 +407,7 @@ export function toRun(input: {
       ...(probabilities ? { probabilities, probabilityKind: "decision" } : {}),
       imageCapturedAt: input.imageCapturedAt,
       imageLabel: input.imageLabel.slice(0, 200),
+      imageUsable: usable,
     });
   }
   return {

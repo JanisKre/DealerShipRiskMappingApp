@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { DETECTION_ZOOM } from "@shared/constants";
 import {
   IMAGERY_TOLERANCE_DAYS,
@@ -45,8 +46,8 @@ export function timelineRadiusM(
     ...polygons.flatMap((rings) =>
       (rings[0] ?? []).map(([x, y]) =>
         Math.max(
-          Math.abs(y - lat) * 111_320,
-          Math.abs(x - lon) * 111_320 * cosLat,
+          Math.abs(y - lat) * METRES_PER_DEGREE,
+          Math.abs(x - lon) * METRES_PER_DEGREE * cosLat,
         ),
       ),
     ),

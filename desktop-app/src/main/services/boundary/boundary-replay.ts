@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryGeometry, RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { boundaryReviewReasons } from "@shared/boundary-review";
@@ -71,7 +72,7 @@ export function imageBoundsAround(
   anchor: LonLat,
   radiusM: number,
 ): [number, number, number, number] {
-  const dLat = radiusM / 111_320;
+  const dLat = radiusM / METRES_PER_DEGREE;
   const dLon = dLat / Math.max(0.1, Math.cos((anchor[1] * Math.PI) / 180));
   return [
     anchor[0] - dLon,

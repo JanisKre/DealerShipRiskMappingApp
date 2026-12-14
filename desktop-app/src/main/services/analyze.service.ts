@@ -1,5 +1,5 @@
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
-import { hailZoneToRiskTier, siteRiskParameters } from "@shared/risk-math";
+import { hailZoneToRiskTier } from "@shared/risk-math";
 import { lookupHailZone } from "@shared/hail-zones";
 import { detectBoundary } from "./boundary.service";
 import { osmEvidenceBy } from "./boundary/osm-evidence.service";
@@ -26,8 +26,11 @@ import {
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { boundaryNeedsReview } from "@shared/boundary-review";
 import { imageryAgeYears } from "@shared/imagery-metadata";
-import { bavariaStreetMask } from "./bavaria-landuse.service";
-import { bavariaParcelsNear } from "./bavaria-parcels.service";
+import {
+  GERMANY,
+  prefetchParcelSources,
+  profileCovers,
+} from "./parcels/profiles";
 import { vegetationMask } from "./boundary/vegetation";
 import { officialHouseCoordinate } from "./house-coordinates.service";
 import {
@@ -37,7 +40,8 @@ import {
   pickGeocodeHit,
 } from "./geocoding.service";
 import { websiteFromEvidence } from "./osmDetails.service";
-import { scoreRisk } from "./risk.service";
+import { mainScoreDeps } from "./recompute.service";
+import { scoreSite } from "@shared/recompute-site";
 import {
   aerialImageForContext,
   CONTEXT_CAPTURE_RADIUS_M,
@@ -62,23 +66,13 @@ import type { LonLat } from "./boundary-geometry";
 import { resolveNatCat } from "./natcat.service";
 import { cachedHailZoneAt } from "./hail-zone-overlay/overlay.service";
 import { isPoBox } from "@shared/address-parts";
-
-/** Rough bounding box of Germany (incl. a margin for border sites). */
-const GERMANY_BBOX = { south: 47.2, north: 55.1, west: 5.8, east: 15.1 };
+import { withAbortSignal } from "./job-signal";
 
 /**
- * Country names and codes that mark an address as not German. A five-digit
- * number in a French, Italian, Spanish or US address is a postcode of that
- * country and must not be looked up in the German hail zone table.
- */
-const FOREIGN_COUNTRY =
-  /\b(?:france|frankreich|italia|italien|italy|espa[ñn]a|spanien|spain|usa|united states|vereinigte staaten|finland|finnland|suomi|estonia|estland|croatia|kroatien|hrvatska|serbia|serbien|mexico|mexiko|turkey|türkei|türkiye|ukraine|ukraina|polska|polen|poland|czech|tschechien|česko|slovakia|slowakei|greece|griechenland|morocco|marokko|algeria|algerien|malaysia|indonesia|indonesien|thailand)\b/i;
-
-/**
- * Extracts a German postal code from an address. Only for sites inside
- * Germany and addresses that name no other country; a five-digit number
- * followed by a place name ("80331 München") wins over one inside the
- * street; of several, the last one (the postcode follows the street).
+ * Extracts a German postal code from an address, for the hail zone table,
+ * which is keyed by German postcodes. Only for sites inside Germany's box
+ * and addresses that name no other country; the reading rules are the
+ * German profile's (parcels/germany.ts).
  */
 export function extractPostalCode(
   address: string | undefined,
@@ -86,24 +80,9 @@ export function extractPostalCode(
   lon?: number,
 ): string | null {
   if (!address) return null;
-  if (
-    lat != null &&
-    lon != null &&
-    (lat < GERMANY_BBOX.south ||
-      lat > GERMANY_BBOX.north ||
-      lon < GERMANY_BBOX.west ||
-      lon > GERMANY_BBOX.east)
-  )
+  if (lat != null && lon != null && !profileCovers(GERMANY, lat, lon))
     return null;
-  if (FOREIGN_COUNTRY.test(address)) return null;
-  // The postcode follows the street in German addresses: take the last
-  // five-digit number that is followed by a place name.
-  const beforePlace = [
-    ...address.matchAll(/(?:^|[\s,]|D-)(\d{5})\s+\p{L}/gu),
-  ].at(-1);
-  if (beforePlace) return beforePlace[1];
-  const any = address.match(/\b(\d{5})\b/);
-  return any ? any[1] : null;
+  return GERMANY.postalCode(address);
 }
 
 // Re-exported for the tests and callers that read the analysis's OSM wait.
@@ -237,6 +216,20 @@ function withAnchorAmbiguity(
 export async function analyzeDealership(
   input: DealershipInput,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  /**
+   * Ends the analysis when its batch is cancelled: every request it makes
+   * (`fetchWithResilience`) and every detector window stop, and the steps
+   * below do not start (job-signal.ts).
+   */
+  signal?: AbortSignal,
+): Promise<AnalyzedDealership> {
+  return withAbortSignal(signal, () => analyzeSite(input, parameters, signal));
+}
+
+async function analyzeSite(
+  input: DealershipInput,
+  parameters: RiskParameters,
+  signal: AbortSignal | undefined,
 ): Promise<AnalyzedDealership> {
   const timer = new StepTimer();
   let { lat, lon } = input;
@@ -260,6 +253,7 @@ export async function analyzeDealership(
   }
   const siteLat = lat;
   const siteLon = lon;
+  signal?.throwIfAborted();
 
   // Postal code from the address, else from the cached postcode outlines at
   // the coordinates (sites imported with coordinates only).
@@ -273,10 +267,9 @@ export async function analyzeDealership(
   // Started now so the official footprints are usually in by the time the
   // roof mask runs after imagery and detection; the mask joins this request.
   prefetchRoofFootprints(siteLat, siteLon);
-  // Bayern only: traffic areas for the outline, which has no street parcels
-  // there. A no-op elsewhere; started now so it is in by the boundary step.
-  void bavariaStreetMask(siteLat, siteLon);
-  void bavariaParcelsNear(siteLat, siteLon);
+  // Parcel sources that are slow to read (in Germany: Bayern's parcel and
+  // land-use maps), started now so they are in by the boundary step.
+  prefetchParcelSources(siteLat, siteLon);
 
   // Detection uses the whole context image, independently of the boundary
   // (P5): the vehicles are what the boundary is built from, so a boundary
@@ -293,10 +286,12 @@ export async function analyzeDealership(
       "imagery",
       aerialImageForContext(siteLat, siteLon, undefined, radiusM),
     );
+    signal?.throwIfAborted();
     const detected = await timer.time(
       "detection",
-      detectVehiclesInContext(image, parameters),
+      detectVehiclesInContext(image, parameters, signal),
     );
+    signal?.throwIfAborted();
     // The footprints were requested when the analysis started; give a slow
     // state service a bounded moment instead of silently skipping it.
     const buildingsDeadline = Date.now() + OFFICIAL_BUILDINGS_WAIT_MS;
@@ -372,24 +367,29 @@ export async function analyzeDealership(
   const detection = attachImageryProvenance(
     filterDetectionToBoundary(context.detection, boundary) ??
       (await maskRoofDetections(
-        await detectVehicles(contextImage, boundary, parameters),
+        await detectVehicles(contextImage, boundary, parameters, signal),
         siteLat,
         siteLon,
         osmDeadline,
       )),
     contextImage.imagery,
   );
+  signal?.throwIfAborted();
 
-  const risk = await scoreRisk(
-    siteLat,
-    siteLon,
-    input.assetValue,
-    detection,
-    boundary,
-    hailZone ?? undefined,
-    // A vehicle value set on the site replaces the portfolio's.
-    siteRiskParameters(input, parameters),
-    natCat,
+  // Boundary → count → risk (shared/recompute-site.ts); the site's own
+  // vehicle value replaces the portfolio's there.
+  const risk = await scoreSite(
+    {
+      ...input,
+      lat: siteLat,
+      lon: siteLon,
+      detection,
+      boundary,
+      natCat,
+      hailZone: hailZone ?? undefined,
+    },
+    parameters,
+    mainScoreDeps,
   );
   timer.log(input.name);
 

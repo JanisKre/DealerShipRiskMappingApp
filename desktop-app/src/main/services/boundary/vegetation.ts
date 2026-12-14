@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import type { LonLat } from "../boundary-geometry";
 
 /**
@@ -64,8 +65,9 @@ export function vegetationMask(image: GeoImage): VegetationMask | null {
   const { rgba } = image;
   if (!rgba || image.width <= 0 || image.height <= 0) return null;
   const midLat = image.originLat - image.latSpan / 2;
-  const widthM = image.lonSpan * 111_320 * Math.cos((midLat * Math.PI) / 180);
-  const heightM = image.latSpan * 111_320;
+  const widthM =
+    image.lonSpan * METRES_PER_DEGREE * Math.cos((midLat * Math.PI) / 180);
+  const heightM = image.latSpan * METRES_PER_DEGREE;
   const width = Math.max(1, Math.round(widthM / VEGETATION_CELL_M));
   const height = Math.max(1, Math.round(heightM / VEGETATION_CELL_M));
   const cells = new Uint8Array(width * height);

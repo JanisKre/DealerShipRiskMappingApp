@@ -25,6 +25,7 @@ describe("site table columns", () => {
       "reviewStatus",
       "imageDate",
       "ealRate",
+      "contractId",
     ]);
   });
 

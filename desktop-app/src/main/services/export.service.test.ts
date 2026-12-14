@@ -37,6 +37,8 @@ import {
   buildComparisonWorkbook,
   buildReportPdf,
   buildReportWorkbook,
+  buildReadonlyHtml,
+  selectSites,
 } from "./export.service";
 import { diffPortfolios } from "@shared/portfolio-diff";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -464,5 +466,74 @@ describe("underwriting file: notes, decision, history, scope", () => {
     expect(totals?.getRow(2).values).toEqual(
       expect.arrayContaining(["Standorte", 1, 2, 1]),
     );
+  });
+});
+
+describe("filtered exports: accumulations over the whole portfolio", () => {
+  const near = (id: string, dLat: number): AnalyzedDealership => ({
+    ...site(id, 100, 3),
+    lat: 51.02 + dLat,
+  });
+  const whole: Session = SessionSchema.parse({
+    id: "s2",
+    name: "Drei",
+    createdAt: "2026-11-11T00:00:00Z",
+    updatedAt: "2026-11-11T00:00:00Z",
+    dealerships: [
+      near("A", 0),
+      near("B", 0.001),
+      { ...site("C", 10, 1), lat: 48.1, lon: 11.5 },
+    ],
+  });
+
+  it("selects the sites by id and keeps the whole portfolio", () => {
+    const { session: selected, portfolio } = selectSites(whole, ["A"]);
+    expect(selected.dealerships.map((d) => d.id)).toEqual(["A"]);
+    expect(portfolio?.map((d) => d.id)).toEqual(["A", "B", "C"]);
+    expect(selectSites(whole, ["A", "B", "C"]).portfolio).toBeUndefined();
+    expect(selectSites(whole).session).toBe(whole);
+  });
+
+  it("assigns a selected site the cluster it shares with sites outside the selection", async () => {
+    const { session: selected, portfolio } = selectSites(whole, ["A"]);
+    const wb = buildReportWorkbook(selected, "en", undefined, { portfolio });
+    const buffer = await wb.xlsx.writeBuffer();
+    const read = new ExcelJS.Workbook();
+    await read.xlsx.load(buffer);
+    const sheet = read.worksheets[0];
+    const clusterColumn = (sheet.getRow(1).values as string[]).indexOf(
+      "Accumulation",
+    );
+    expect(clusterColumn).toBeGreaterThan(0);
+    expect(String(sheet.getRow(2).getCell(clusterColumn).value)).not.toBe("");
+    const notes = read.worksheets[1]
+      .getColumn(1)
+      .values.map((v) => String(v ?? ""));
+    expect(notes.join("\n")).toContain(
+      "Accumulations are computed over the whole portfolio (3 sites)",
+    );
+    // Without the whole portfolio, the lone site forms no accumulation.
+    const alone = buildReportWorkbook(selected, "en");
+    const aloneBuffer = await alone.xlsx.writeBuffer();
+    const aloneRead = new ExcelJS.Workbook();
+    await aloneRead.xlsx.load(aloneBuffer);
+    expect(
+      String(
+        aloneRead.worksheets[0].getRow(2).getCell(clusterColumn).value ?? "",
+      ),
+    ).toBe("");
+  });
+
+  it("lists the accumulation of a selected site with the whole cluster in the PDF and the view", () => {
+    const { session: selected, portfolio } = selectSites(whole, ["A"]);
+    const pdf = Buffer.from(
+      buildReportPdf(selected, "en", { portfolio }),
+    ).toString("latin1");
+    expect(pdf).toContain("Filtered selection: 1 of 3 sites");
+    expect(pdf).toContain("computed over the whole portfolio");
+    const html = buildReadonlyHtml(selected, "", "en", portfolio);
+    expect(html).toContain("computed over the whole portfolio (3 sites)");
+    // The cluster row counts both members, A and B.
+    expect(html).toMatch(/<td class="num">2<\/td>/);
   });
 });

@@ -118,7 +118,7 @@ const ABOUT_THE_DATA =
 
 const INSTRUCTIONS = `Read-only access to the user's motor-dealer portfolios in Dealership Risk Mapping, a hail-risk screening tool: portfolios, locations and their evidence, a comparison with a saved state, what changed since the last analysis and which locations a hail event reached. ${ABOUT_THE_DATA}`;
 
-const CONTROL_INSTRUCTIONS = `Access to the user's motor-dealer portfolios in Dealership Risk Mapping, a hail-risk screening tool, and remote control of its window. The read tools (list_portfolios, portfolio_summary, list_locations, get_location, compare_portfolios, change_report, event_exposure) read saved portfolios and stored hail data; the app saves the open one a few seconds after a change. The control tools act in the window the user is looking at: get_app_state says which portfolio and location are open and whether an analysis runs; open_portfolio, show_location and open_view change what is shown; start_analysis and stop_analysis run the vehicle count and hail estimate. Call get_app_state first and pass its portfolio.id to the read tools, because the open portfolio is not always the most recently changed one. An analysis takes from seconds to minutes per location and downloads aerial imagery: start it only when the user asked for it. start_analysis returns at once unless your host follows it as a task; poll get_app_state for progress. ${ABOUT_THE_DATA}`;
+const CONTROL_INSTRUCTIONS = `Access to the user's motor-dealer portfolios in Dealership Risk Mapping, a hail-risk screening tool, and remote control of its window. The read tools (list_portfolios, portfolio_summary, list_locations, get_location, compare_portfolios, change_report, event_exposure) read saved portfolios and stored hail data; the app saves the open one a few seconds after a change. The control tools act in the window the user is looking at: get_app_state says which portfolio and location are open and whether an analysis runs; open_portfolio, show_location and open_view change what is shown; start_analysis and stop_analysis run the vehicle count and hail estimate; run_screening runs the fixed screening pipeline up to the human review. Call get_app_state first and pass its portfolio.id to the read tools, because the open portfolio is not always the most recently changed one. An analysis takes from seconds to minutes per location and downloads aerial imagery: start it only when the user asked for it. start_analysis returns at once unless your host follows it as a task; poll get_app_state for progress. ${ABOUT_THE_DATA}`;
 
 const portfolioId = {
   type: "string",
@@ -375,13 +375,36 @@ export const MCP_CONTROL_TOOLS = [
     name: "stop_analysis",
     title: "Stop analysis",
     description:
-      "Stops the running analysis after the locations in progress. What is analysed so far is kept.",
+      "Stops the running analysis after the locations in progress, or the running screening run (run_screening). What is analysed so far is kept.",
     inputSchema: {
       type: "object",
       properties: {},
       additionalProperties: false,
     },
     annotations: WINDOW,
+  },
+  {
+    name: "run_screening",
+    title: "Run screening up to review",
+    description:
+      "Runs the app's fixed screening pipeline in the open portfolio and returns at once: analysis of every location without a result, then (with siteQuestions, the default) the AI site questions on the aerial images if the user set up an engine that the AI policy allows, within a fixed budget of requests and images, then the review queue. Nothing is decided: the result is a list of what the user has to check. Poll get_app_state: screening.running, and screening.last with counts (analysed, failed, needsReview) once it ends. Stop it with stop_analysis. Downloads aerial imagery; with siteQuestions, sends aerial images to the configured AI engine.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        siteQuestions: {
+          type: "boolean",
+          description:
+            "Include the AI site questions (default true; skipped by the app when no engine is set up or the policy does not allow it).",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
 ] as const;
 
@@ -400,6 +423,7 @@ const CONTROL_ARGS = {
     })
     .strict(),
   stop_analysis: z.object({}).strict(),
+  run_screening: z.object({ siteQuestions: z.boolean().optional() }).strict(),
 } as const;
 type ControlToolName = keyof typeof CONTROL_ARGS;
 
@@ -438,6 +462,12 @@ function controlCommand(name: ControlToolName, args: unknown): AgentCommand {
     }
     case "stop_analysis":
       return { type: "stopAnalysis" };
+    case "run_screening":
+      return {
+        type: "runScreening",
+        siteQuestions:
+          (args as { siteQuestions?: boolean }).siteQuestions ?? true,
+      };
   }
 }
 

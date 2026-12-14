@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { featureCollection, polygon as turfPolygon } from "@turf/helpers";
 import { union } from "@turf/union";
@@ -160,7 +161,7 @@ export function ringShareInside(
   const [gw, gs, ge, gn] = geometryBounds(geometry);
   if (west > ge || east < gw || south > gn || north < gs) return 0;
   const stepM = Math.max(0.75, Math.sqrt(ringAreaSqm(ring) / samples));
-  const dLat = stepM / 111_320;
+  const dLat = stepM / METRES_PER_DEGREE;
   const dLon =
     dLat / Math.max(0.1, Math.cos((((south + north) / 2) * Math.PI) / 180));
   let total = 0;
@@ -306,7 +307,7 @@ export function interiorPoint(ring: LonLat[]): LonLat {
 
 /** Octagon of `radiusM` around a point, closed. */
 export function discRing(center: LonLat, radiusM: number): LonLat[] {
-  const dLat = radiusM / 111_320;
+  const dLat = radiusM / METRES_PER_DEGREE;
   const dLon = dLat / Math.max(0.1, Math.cos((center[1] * Math.PI) / 180));
   const ring: LonLat[] = [];
   for (let i = 0; i <= 8; i += 1) {

@@ -10,6 +10,7 @@ import {
   isReviewCurrent,
   nextInReview,
   recommendedActions,
+  reviewReasonTitle,
   reviewReasons,
   type ReviewReason,
 } from "../reviewQueue";
@@ -189,7 +190,7 @@ export function ReviewStrip({
             return (
               <li key={reason}>
                 <p className="font-medium">
-                  {notice?.title ?? t(`review.reason.${reason}`)}
+                  {notice?.title ?? reviewReasonTitle(t, reason, d)}
                 </p>
                 {notice?.detail && (
                   <p className="text-xs text-muted-foreground">
@@ -245,12 +246,15 @@ export function ReviewStrip({
             {t("review.reanalyze")}
           </Button>
         )}
-        {confirmsBoundary && !done && onCorrectBoundary && d.boundary && (
-          <Button size="xs" variant="outline" onClick={onCorrectBoundary}>
-            <Pencil />
-            {t("review.correctBoundary")}
-          </Button>
-        )}
+        {actions.includes("correctBoundary") &&
+          !done &&
+          onCorrectBoundary &&
+          d.boundary && (
+            <Button size="xs" variant="outline" onClick={onCorrectBoundary}>
+              <Pencil />
+              {t("review.correctBoundary")}
+            </Button>
+          )}
         <Button size="xs" disabled={busy} onClick={() => void complete()}>
           {busy ? <Loader2 className="animate-spin" /> : <Check />}
           {done

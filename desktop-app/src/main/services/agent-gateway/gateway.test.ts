@@ -378,10 +378,19 @@ describe("MCP server", () => {
       const started = await callMcpTool("start_analysis", {}, data, control);
       expect(started.structuredContent).toMatchObject({ started: 2 });
       await callMcpTool("open_view", { view: "dashboard" }, data, control);
+      await callMcpTool("run_screening", {}, data, control);
+      await callMcpTool(
+        "run_screening",
+        { siteQuestions: false },
+        data,
+        control,
+      );
       expect(commands).toEqual([
         { type: "showLocation", location: "Autohaus Beta", details: false },
         { type: "startAnalysis", scope: "unanalysed" },
         { type: "openView", view: "dashboard" },
+        { type: "runScreening", siteQuestions: true },
+        { type: "runScreening", siteQuestions: false },
       ]);
     });
 
@@ -392,6 +401,7 @@ describe("MCP server", () => {
         ["open_portfolio", {}],
         ["show_location", { location: "a", path: "/etc/passwd" }],
         ["start_analysis", { locations: [] }],
+        ["run_screening", { siteQuestions: "yes", budget: 1000 }],
       ] as const) {
         const result = await callMcpTool(name, args, data, control);
         expect(result.isError, name).toBe(true);

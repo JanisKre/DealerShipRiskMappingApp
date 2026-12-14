@@ -1,3 +1,4 @@
+import { METRES_PER_DEGREE } from "@shared/geo";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { point as turfPoint } from "@turf/helpers";
 import type { BoundaryResult } from "@shared/types";
@@ -63,7 +64,7 @@ function insideOutline(
   );
 }
 
-const M_PER_DEG = 111_320;
+const M_PER_DEG = METRES_PER_DEGREE;
 
 /** Distance in metres from a point to the outline's edges (all rings). */
 export function distanceToOutlineM(

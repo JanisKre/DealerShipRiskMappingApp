@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import type { AgentCommandRequest } from "@shared/agent-control";
+import type { AnalysisJobEvent } from "@shared/analysis-job";
 import type {
   DealerDirectoryChunk,
   IpcRequest,
@@ -305,6 +306,67 @@ const api = {
       parameters,
     } satisfies IpcRequest["analyze:dealership"]),
 
+  /** Scores many sites in one call (counts and areas, no geometry). */
+  scoreSites: (
+    request: IpcRequest["risk:scoreSites"],
+  ): Promise<IpcResponse["risk:scoreSites"]> =>
+    ipcRenderer.invoke(
+      IPC.scoreSites,
+      request satisfies IpcRequest["risk:scoreSites"],
+    ),
+
+  /** Starts a batch analysis in main, or adds sites to the running one. */
+  startAnalysisJob: (
+    request: IpcRequest["analysisJob:start"],
+  ): Promise<IpcResponse["analysisJob:start"]> =>
+    ipcRenderer.invoke(
+      IPC.analysisJobStart,
+      request satisfies IpcRequest["analysisJob:start"],
+    ),
+  /** Stops the job; the sites in flight are aborted. */
+  cancelAnalysisJob: (
+    jobId: string,
+  ): Promise<IpcResponse["analysisJob:cancel"]> =>
+    ipcRenderer.invoke(IPC.analysisJobCancel, {
+      jobId,
+    } satisfies IpcRequest["analysisJob:cancel"]),
+  /** New parameters for the sites the job has not started yet. */
+  setAnalysisJobParameters: (
+    jobId: string,
+    parameters: IpcRequest["analysisJob:parameters"]["parameters"],
+  ): Promise<IpcResponse["analysisJob:parameters"]> =>
+    ipcRenderer.invoke(IPC.analysisJobParameters, {
+      jobId,
+      parameters,
+    } satisfies IpcRequest["analysisJob:parameters"]),
+  /** These outcomes are stored in the portfolio; main drops them. */
+  acknowledgeAnalysisJob: (
+    jobId: string,
+    ids: string[],
+  ): Promise<IpcResponse["analysisJob:ack"]> =>
+    ipcRenderer.invoke(IPC.analysisJobAck, {
+      jobId,
+      ids,
+    } satisfies IpcRequest["analysisJob:ack"]),
+  /** The session's job and the outcomes not stored yet (after a load). */
+  attachAnalysisJob: (
+    sessionId: string,
+  ): Promise<IpcResponse["analysisJob:attach"]> =>
+    ipcRenderer.invoke(IPC.analysisJobAttach, {
+      sessionId,
+    } satisfies IpcRequest["analysisJob:attach"]),
+  /** Calls `onEvent` on every change of any analysis job; returns the unsubscribe. */
+  onAnalysisJobEvent: (
+    onEvent: (event: AnalysisJobEvent) => void,
+  ): (() => void) => {
+    const listener = (_e: unknown, event: AnalysisJobEvent): void =>
+      onEvent(event);
+    ipcRenderer.on(IPC.analysisJobEvent, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.analysisJobEvent, listener);
+    };
+  },
+
   listSessions: (): Promise<IpcResponse["sessions:list"]> =>
     ipcRenderer.invoke(IPC.listSessions),
 
@@ -390,6 +452,18 @@ const api = {
       request satisfies IpcRequest["llm:columnMapping"],
     ),
 
+  /**
+   * Optional AI addresses for import rows the geocoder did not find (address
+   * text only; a cloud provider needs `consentOrigin`, the run's opt-in).
+   */
+  suggestAddressRepairs: (
+    request: IpcRequest["llm:addressRepair"],
+  ): Promise<IpcResponse["llm:addressRepair"]> =>
+    ipcRenderer.invoke(
+      IPC.llmAddressRepair,
+      request satisfies IpcRequest["llm:addressRepair"],
+    ),
+
   /** Optional AI order for the review queue (the fixed queue always works). */
   proposeReviewOrder: (
     request: IpcRequest["llm:reviewPlan"],
@@ -427,12 +501,13 @@ const api = {
       id,
     } satisfies IpcRequest["dashboards:delete"]),
 
+  /** Exports the saved portfolio `sessionId` (save it first). */
   exportPortfolioFile: (
-    session: IpcRequest["portfolio:export"]["session"],
+    sessionId: string,
     locale?: IpcRequest["portfolio:export"]["locale"],
   ): Promise<IpcResponse["portfolio:export"]> =>
     ipcRenderer.invoke(IPC.exportPortfolioFile, {
-      session,
+      sessionId,
       locale,
     } satisfies IpcRequest["portfolio:export"]),
 
@@ -449,17 +524,15 @@ const api = {
       path,
     } satisfies IpcRequest["file:showExported"]),
 
+  /** Report of the saved portfolio `sessionId`, or of the sites `siteIds`. */
   exportReport: (
-    session: IpcRequest["report:export"]["session"],
+    sessionId: string,
     format: IpcRequest["report:export"]["format"],
     locale?: IpcRequest["report:export"]["locale"],
-    options?: Pick<
-      IpcRequest["report:export"],
-      "includeNotes" | "portfolioSites"
-    >,
+    options?: Pick<IpcRequest["report:export"], "includeNotes" | "siteIds">,
   ): Promise<IpcResponse["report:export"]> =>
     ipcRenderer.invoke(IPC.exportReport, {
-      session,
+      sessionId,
       format,
       locale,
       ...options,
@@ -492,12 +565,14 @@ const api = {
     ),
 
   exportReadonlyView: (
-    session: IpcRequest["report:readonlyView"]["session"],
+    sessionId: string,
     locale?: IpcRequest["report:readonlyView"]["locale"],
+    siteIds?: IpcRequest["report:readonlyView"]["siteIds"],
   ): Promise<IpcResponse["report:readonlyView"]> =>
     ipcRenderer.invoke(IPC.exportReadonlyView, {
-      session,
+      sessionId,
       locale,
+      ...(siteIds ? { siteIds } : {}),
     } satisfies IpcRequest["report:readonlyView"]),
 
   /**
@@ -832,9 +907,13 @@ const api = {
     ipcRenderer.invoke(IPC.aiLogClear, {
       confirm: "clear-ai-log",
     } satisfies IpcRequest["aiLog:clear"]),
-  /** Saves the record book as JSON where the user picks. */
-  exportAiLog: (): Promise<IpcResponse["aiLog:export"]> =>
-    ipcRenderer.invoke(IPC.aiLogExport),
+  /** Saves the record book as JSON or CSV where the user picks. */
+  exportAiLog: (
+    format: NonNullable<IpcRequest["aiLog:export"]>["format"] = "json",
+  ): Promise<IpcResponse["aiLog:export"]> =>
+    ipcRenderer.invoke(IPC.aiLogExport, {
+      format,
+    } satisfies IpcRequest["aiLog:export"]),
 
   // --- Agent gateway (MCP, A2A, AG-UI) -------------------------------------
   gatewayStatus: (): Promise<IpcResponse["gateway:status"]> =>
@@ -948,6 +1027,19 @@ const api = {
       IPC.llmEvidenceMemo,
       request satisfies IpcRequest["llm:evidenceMemo"],
     ),
+  /** A chat question as a validated portfolio query (the app computes it). */
+  translatePortfolioQuery: (
+    request: IpcRequest["llm:portfolioQuery"],
+  ): Promise<IpcResponse["llm:portfolioQuery"]> =>
+    ipcRenderer.invoke(
+      IPC.llmPortfolioQuery,
+      request satisfies IpcRequest["llm:portfolioQuery"],
+    ),
+  /** Aborts an AI request started with this `requestId` (cancel button). */
+  cancelLlmRequest: (requestId: string): Promise<IpcResponse["llm:cancel"]> =>
+    ipcRenderer.invoke(IPC.llmCancel, {
+      requestId,
+    } satisfies IpcRequest["llm:cancel"]),
   /** Assigns passages of a dealership's reply to the questions asked. */
   extractQuestionnaireAnswers: (
     request: IpcRequest["llm:questionnaireAnswers"],

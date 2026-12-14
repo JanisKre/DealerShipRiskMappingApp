@@ -1,3 +1,4 @@
+import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -223,8 +224,8 @@ function DiffResult({
     setExporting(true);
     try {
       const { path } = await window.api.exportComparison({
-        current: useAppStore.getState().currentSession(),
-        baseline,
+        currentId: await savedPortfolioId(),
+        baselineId: baseline.id,
         locale: exportLocale(),
       });
       if (path) notify.exported("workflow.comparison.exported", path);

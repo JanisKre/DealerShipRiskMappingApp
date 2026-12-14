@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import type { AnalyzedDealership } from "@shared/types";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { useAppStore } from "@renderer/store/appStore";
+import { renderWithProviders } from "@renderer/test/renderWithProviders";
+import { SummaryCards } from "./SummaryCards";
+import { UnderwritingMessages } from "./UnderwritingMessages";
+
+function site(
+  id: string,
+  lat: number,
+  extra: Partial<AnalyzedDealership> = {},
+): AnalyzedDealership {
+  return {
+    id,
+    name: `Autohaus ${id}`,
+    lat,
+    lon: 10,
+    insured: true,
+    detection: { vehicleCount: 10, confidence: 0.9, model: "yolo" },
+    risk: {
+      overallScore: 70,
+      perils: [{ peril: "hail", score: 70, hazardValue: 0, unit: "score" }],
+      eal: 1000,
+      exposureEur: 1_000_000,
+      computedAt: "2026-11-13T00:00:00Z",
+    },
+    ...extra,
+  } as AnalyzedDealership;
+}
+
+const portfolio = [site("a", 51.0), site("b", 51.01)];
+
+/** Text of the page with non-breaking spaces turned into plain ones. */
+function pageText(): string {
+  return (document.body.textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
+}
+
+beforeEach(() => {
+  useAppStore.setState({
+    dealerships: portfolio,
+    parameters: { ...DEFAULT_RISK_PARAMETERS },
+  });
+});
+
+describe("SummaryCards", () => {
+  it("labels the EAL tile per year and shows the sum and its basis", () => {
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    expect(screen.getByText("Hagel-EAL pro Jahr")).toBeTruthy();
+    expect(pageText()).toContain("2.000 €");
+    expect(pageText()).toContain("aus 2 von 2 Standorten mit Fahrzeugzahl");
+  });
+
+  it("flags placeholder parameters on the EAL tile", () => {
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    expect(pageText()).toContain("Platzhalter-Parameter");
+  });
+
+  it("names edited but uncalibrated parameters as such", () => {
+    useAppStore.setState({
+      parameters: { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone3: 0.9 },
+    });
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    expect(pageText()).toContain("eigene, nicht kalibrierte Parameter");
+  });
+
+  it("shows no calibration badge once the parameters are calibrated", () => {
+    useAppStore.setState({
+      parameters: {
+        ...DEFAULT_RISK_PARAMETERS,
+        hailCalibrationStatus: "calibrated",
+      },
+    });
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    expect(pageText()).not.toContain("Platzhalter-Parameter");
+    expect(pageText()).not.toContain("nicht kalibrierte");
+  });
+
+  it("shows a dash instead of 0 € when no site has a vehicle count", () => {
+    const uncounted = [site("a", 51, { detection: undefined })];
+    renderWithProviders(<SummaryCards dealerships={uncounted} />);
+    const card = screen
+      .getByText("Hagel-EAL pro Jahr")
+      .closest("[data-slot=card], .rounded-xl, div.border") as HTMLElement;
+    expect(card.textContent).toContain("–");
+    expect(card.textContent).not.toContain("0 €");
+  });
+
+  it("marks the figures as provisional while the analysis runs", () => {
+    const running = [site("a", 51), site("b", 52, { risk: undefined })];
+    renderWithProviders(<SummaryCards dealerships={running} />);
+    expect(pageText()).toContain("vorläufig · 1/2 analysiert");
+  });
+
+  it("uses no price or reinsurance decision wording", () => {
+    renderWithProviders(<SummaryCards dealerships={portfolio} />);
+    expect(pageText()).not.toMatch(/Prämie|Preis|Tarif|Rückversichern: ja/);
+  });
+});
+
+describe("UnderwritingMessages", () => {
+  it("states the screening qualification under the messages", () => {
+    renderWithProviders(<UnderwritingMessages d={portfolio[0]} />);
+    expect(screen.getByText("Systemmeldungen")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Screening-Hinweise, keine Zeichnungs- oder Preisentscheidung.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("asks for a check above the threshold, never a yes or no on reinsurance", () => {
+    useAppStore.setState({
+      parameters: {
+        ...DEFAULT_RISK_PARAMETERS,
+        accumulationRadiusKm: 5,
+        accumulationReinsureThresholdEur: 1_000_000,
+      },
+    });
+    renderWithProviders(<UnderwritingMessages d={portfolio[0]} />);
+    const text = pageText();
+    expect(text).toContain("Rückversicherungsbedarf prüfen");
+    expect(text).not.toContain("Rückversichern: ja");
+    expect(text).not.toMatch(/Prämie|Tarif|Preisvorschlag/);
+  });
+});

@@ -810,9 +810,9 @@ export function AiLogCard({
   }, []);
   useEffect(load, [load]);
 
-  async function exportLog(): Promise<void> {
+  async function exportLog(format: "json" | "csv"): Promise<void> {
     try {
-      const { path } = await window.api.exportAiLog();
+      const { path } = await window.api.exportAiLog(format);
       if (path) notify.exported("aiLog.exported", path);
     } catch (error) {
       notify.failed(error, t("ui.exportFailed"));
@@ -926,9 +926,17 @@ export function AiLogCard({
           variant="outline"
           size="sm"
           disabled={!page || page.total === 0}
-          onClick={() => void exportLog()}
+          onClick={() => void exportLog("json")}
         >
           <FileDown /> {t("aiLog.export")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!page || page.total === 0}
+          onClick={() => void exportLog("csv")}
+        >
+          <FileDown /> {t("aiLog.exportCsv")}
         </Button>
         <Button
           variant="ghost"

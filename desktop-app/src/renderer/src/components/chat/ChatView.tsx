@@ -1,3 +1,4 @@
+import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
 import { exportLocale } from "@renderer/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -35,6 +36,7 @@ import { useDashboardStore } from "@renderer/store/dashboardStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { ConversationPicker } from "./ConversationPicker";
 import { MessageBubble } from "./MessageBubble";
+import { PortfolioQueryResult } from "@renderer/components/ai/PortfolioQueryResult";
 import { useChat } from "./useChat";
 import { portfolioName } from "@renderer/lib/portfolioName";
 
@@ -99,6 +101,7 @@ export function ChatView({
     lookingUp,
     lookups,
     externalLookups,
+    portfolioQuery,
     error,
     send,
     regenerate,
@@ -175,7 +178,7 @@ export function ChatView({
         return buildDashboard(action.prompt, action.mode);
       case "export": {
         const { path } = await window.api.exportReport(
-          useAppStore.getState().currentSession(),
+          await savedPortfolioId(),
           action.format,
           exportLocale(),
         );
@@ -488,6 +491,17 @@ export function ChatView({
                         ? t("a2ui.updating")
                         : t("a2ui.building")
                       : undefined
+                  }
+                />
+              )}
+              {portfolioQuery && (
+                <PortfolioQueryResult
+                  computed={portfolioQuery}
+                  // Checked once the answer is complete.
+                  answer={
+                    streaming || lastAssistant < 0
+                      ? null
+                      : (messages[lastAssistant]?.content ?? null)
                   }
                 />
               )}

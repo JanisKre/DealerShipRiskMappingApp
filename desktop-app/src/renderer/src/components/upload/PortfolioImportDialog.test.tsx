@@ -1,0 +1,212 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ImportResult } from "@shared/types";
+import { useAppStore } from "@renderer/store/appStore";
+import { renderWithProviders } from "@renderer/test/renderWithProviders";
+import { usePortfolioImport } from "./PortfolioImportDialog";
+
+const notifyMock = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
+  dismiss: vi.fn(),
+  failed: vi.fn(),
+}));
+vi.mock("@renderer/lib/notify", () => ({ notify: notifyMock }));
+
+const CSV =
+  "Name;Adresse\nAutohaus Nord;Weg 1, 01219 Dresden\nBMW Süd;Weg 2, 20095 Hamburg\n";
+
+function parsed(rows: ImportResult["rows"]): ImportResult {
+  return {
+    rows,
+    rowNumbers: rows.map((_, i) => i + 2),
+    report: {
+      format: "csv",
+      totalRows: rows.length,
+      importedRows: rows.length,
+      skippedRows: 0,
+      duplicateRows: 0,
+      columnMapping: { name: "Name", address: "Adresse" },
+      columns: [],
+      issues: [],
+      warnings: [],
+      createdAt: "2026-12-14T00:00:00.000Z",
+    },
+  } as ImportResult;
+}
+
+const twoRows = parsed([
+  { id: "1", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+  { id: "2", name: "BMW Süd", address: "Weg 2, 20095 Hamburg" },
+] as ImportResult["rows"]);
+
+function Harness({
+  onImported,
+}: {
+  onImported?: () => void;
+}): React.JSX.Element {
+  const { startImport, dialog } = usePortfolioImport(onImported);
+  return (
+    <MemoryRouter>
+      <input
+        type="file"
+        aria-label="Datei wählen"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void startImport(file);
+        }}
+      />
+      {dialog}
+    </MemoryRouter>
+  );
+}
+
+function mount(
+  result: ImportResult | Error = twoRows,
+): ReturnType<typeof renderWithProviders> {
+  return renderWithProviders(<Harness />, {
+    api: {
+      parseCsv: async () => {
+        if (result instanceof Error) throw result;
+        return result;
+      },
+      listSessions: async () => [],
+    },
+  });
+}
+
+function chooseFile(name: string, content = CSV): void {
+  const file = new File([content], name, { type: "text/csv" });
+  fireEvent.change(screen.getByLabelText("Datei wählen"), {
+    target: { files: [file] },
+  });
+}
+
+const importPortfolio = vi.fn(async () => 0);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  importPortfolio.mockImplementation(async () => 0);
+  useAppStore.setState({
+    dealerships: [],
+    analyzing: false,
+    importPortfolio,
+  });
+});
+
+describe("portfolio import dialog", () => {
+  it("previews the rows of a chosen file", async () => {
+    const { api } = mount();
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    expect(api.parseCsv).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByText(
+        /haendler\.csv: 2 von 2 Zeilen lassen sich importieren/,
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByText("Autohaus Nord")).toBeTruthy();
+    expect(within(dialog).getByText("BMW Süd")).toBeTruthy();
+    // The new portfolio is named after the file.
+    expect(
+      (within(dialog).getByLabelText("Name des Portfolios") as HTMLInputElement)
+        .value,
+    ).toBe("haendler");
+  });
+
+  it("asks for the business type before it lets the import start", async () => {
+    mount();
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", {
+      name: "2 Standorte importieren",
+    });
+    expect(confirm).toHaveProperty("disabled", true);
+    expect(within(dialog).getByText(/Geschäftsart wählen/)).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: /Gesamtes Portfolio ist Bestandsgeschäft/,
+      }),
+    );
+    expect(confirm).toHaveProperty("disabled", false);
+  });
+
+  it("imports the ticked rows and reports the result", async () => {
+    const onImported = vi.fn();
+    renderWithProviders(<Harness onImported={onImported} />, {
+      api: { parseCsv: async () => twoRows, listSessions: async () => [] },
+    });
+    importPortfolio.mockImplementation(async () => 0);
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: /Gesamtes Portfolio ist Neugeschäft/,
+      }),
+    );
+    // Leave the second row out.
+    fireEvent.click(
+      within(dialog).getByRole("checkbox", { name: "„BMW Süd“ importieren" }),
+    );
+    expect(within(dialog).getByText("1 von 2 ausgewählt")).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "1 Standort importieren" }),
+    );
+    await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    const [options] = importPortfolio.mock.calls[0] as unknown as [
+      {
+        rows: { name: string }[];
+        business: string;
+        name: string;
+        target: string;
+      },
+    ];
+    expect(options.rows.map((r) => r.name)).toEqual(["Autohaus Nord"]);
+    expect(options).toMatchObject({
+      business: "new",
+      name: "haendler",
+      target: "current",
+    });
+    await waitFor(() => expect(notifyMock.success).toHaveBeenCalled());
+    expect(notifyMock.success.mock.calls[0][0]).toMatch(/1 Standort in „/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onImported).toHaveBeenCalledTimes(1);
+  });
+
+  it("imports nothing when the dialog is cancelled", async () => {
+    mount();
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(importPortfolio).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file type the parser does not read", async () => {
+    const { api } = mount();
+    chooseFile("bild.png", "x");
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(notifyMock.error.mock.calls[0][0]).toBe(
+      "Dieser Dateityp lässt sich nicht importieren",
+    );
+    expect(api.parseCsv).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says so when a file has no usable rows, without opening the dialog", async () => {
+    mount(parsed([]));
+    chooseFile("leer.csv");
+    await waitFor(() => expect(notifyMock.warning).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("reports a parser failure instead of opening the dialog", async () => {
+    mount(new Error("kaputt"));
+    chooseFile("haendler.csv");
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

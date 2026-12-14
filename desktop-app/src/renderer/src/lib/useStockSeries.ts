@@ -8,6 +8,7 @@ import type {
 } from "@shared/stock-series";
 import type { ImageryCandidate } from "@shared/imagery-sources";
 import type { AnalyzedDealership } from "@shared/types";
+import { handCountsFromScenes } from "@shared/review-signals";
 import { useAppStore } from "@renderer/store/appStore";
 
 /**
@@ -60,6 +61,8 @@ function subscribe(): void {
             error,
           ),
         );
+      // A recount changes the detector's side of the hand counts.
+      void syncHandCounts(progress.siteId);
     }
   });
 }
@@ -123,6 +126,33 @@ export async function reviewStockScene(
   useStockScanStore.setState((s) => ({
     revision: { ...s.revision, [siteId]: (s.revision[siteId] ?? 0) + 1 },
   }));
+  await syncHandCounts(siteId);
+}
+
+/**
+ * Copies the hand counts of a site's series into the site, where the review
+ * queue reads them ("deviation from the hand count",
+ * shared/review-signals.ts). Logs and gives up on an error: the series
+ * stays the source and the next review or scan tries again.
+ */
+export async function syncHandCounts(siteId: string): Promise<void> {
+  const app = useAppStore.getState();
+  const d = app.dealerships.find((x) => x.id === siteId);
+  if (!d || !app.sessionId) return;
+  try {
+    const series = await window.api.stockSeries({
+      sessionId: app.sessionId,
+      siteId,
+      lat: d.lat,
+      lon: d.lon,
+      outlines: outlinesOf(d),
+    });
+    await useAppStore
+      .getState()
+      .recordHandCounts(siteId, handCountsFromScenes(siteId, series.scenes));
+  } catch (error: unknown) {
+    console.error(`Hand count update failed (${siteId}):`, error);
+  }
 }
 
 export async function cancelStockScan(siteId: string): Promise<void> {

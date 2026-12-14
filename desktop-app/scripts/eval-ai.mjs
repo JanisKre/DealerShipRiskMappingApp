@@ -4,7 +4,7 @@
 //   npm run eval:ai -- --provider local --model qwen3:1.7b
 //   DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model gpt-5-mini
 //   npm run eval:ai -- --provider custom --model m --base-url https://llm.example/v1 \
-//     [--tasks columnMapping,scenarioDraft,dealerReply] [--out scores.json] [--language de]
+//     [--tasks columnMapping,scenarioDraft,dealerReply,portfolioQuery] [--out scores.json] [--language de]
 //
 // The API key is read from DRM_EVAL_API_KEY only, never from a flag (shell
 // history) and never from the app's keychain.
@@ -13,7 +13,12 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const PROVIDERS = ["openai", "claude", "custom", "local"];
-const TASKS = ["columnMapping", "scenarioDraft", "dealerReply"];
+const TASKS = [
+  "columnMapping",
+  "scenarioDraft",
+  "dealerReply",
+  "portfolioQuery",
+];
 const LANGUAGES = ["de", "en", "fr"];
 
 function usage(message) {

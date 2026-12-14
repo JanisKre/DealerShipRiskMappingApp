@@ -10,6 +10,7 @@ import {
   validateOllamaOrigin,
 } from "@shared/decision-engines";
 import { fetchWithResilience } from "./http.service";
+import { assertAiEndpointAllowed } from "./policy.service";
 import { getSettings } from "./settings.service";
 
 /**
@@ -78,6 +79,9 @@ export async function pullOllamaModel(
     throw new Error("Invalid model reference");
   }
   const origin = pullOrigin(model);
+  // A model is an AI feature: the machine-wide AI policy decides ("off"
+  // blocks every pull; the origin is on this computer anyway).
+  assertAiEndpointAllowed(origin);
   let res: Response;
   try {
     res = await fetchWithResilience(

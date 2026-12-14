@@ -38,6 +38,7 @@ import {
 import { AppSupportCard } from "./AppSupportCard";
 import { DealerDirectoryCard } from "./DealerDirectoryCard";
 import { DetectionDisplayCard } from "./DetectionDisplayCard";
+import { EditorShortNameRow } from "./EditorShortNameRow";
 import { DetectionModelCard } from "./DetectionModelCard";
 import { ImagerySourceCard } from "./ImagerySourceCard";
 import { LlmSettingsCard } from "./LlmSettingsCard";
@@ -239,6 +240,7 @@ export function SettingsPage(): React.JSX.Element {
                 ))}
               </ToggleGroup>
             </SettingRow>
+            <EditorShortNameRow />
           </FoldableCard>
           <DetectionDisplayCard />
           <AppSupportCard settings={settings} onUpdateSettings={update} />

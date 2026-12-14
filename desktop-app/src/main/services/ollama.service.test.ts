@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./settings.service", () => ({ getSettings: () => mocks.settings }));
 
+import { setPolicyForTests } from "./policy.service";
 import {
   OllamaUnreachableError,
   parsePullEvent,
@@ -27,9 +28,33 @@ describe("Ollama pull", () => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     mocks.settings = { language: "en" };
+    setPolicyForTests(null);
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setPolicyForTests(null);
+  });
+
+  it("is refused when the machine-wide policy switches AI off", async () => {
+    setPolicyForTests({ ai: { mode: "off" } });
+    await expect(
+      pullOllamaModel(MODEL, () => undefined, new AbortController().signal),
+    ).rejects.toThrow(/AI_BLOCKED_BY_POLICY/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still pulls on this computer under local-only", async () => {
+    setPolicyForTests({ ai: { mode: "local-only" } });
+    fetchMock.mockResolvedValueOnce(ndjson([{ status: "success" }]));
+    const chunks: OllamaPullChunk[] = [];
+    await pullOllamaModel(
+      MODEL,
+      (c) => chunks.push(c),
+      new AbortController().signal,
+    );
+    expect(chunks).toEqual([{ type: "done", model: MODEL }]);
+  });
 
   it("streams progress and finishes on success", async () => {
     fetchMock.mockResolvedValueOnce(

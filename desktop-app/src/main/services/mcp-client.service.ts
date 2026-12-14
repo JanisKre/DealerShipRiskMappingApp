@@ -13,6 +13,7 @@ import {
 import { fenced } from "@shared/prompt-fence";
 import { fetchWithResilience, readTextLimited } from "./http.service";
 import { completeJson } from "./llm-agents.service";
+import { assertAiEndpointAllowed } from "./policy.service";
 import { getMcpServerToken, getSettings } from "./settings.service";
 
 /**
@@ -125,6 +126,10 @@ async function connect(server: McpServerConfig): Promise<{
 }> {
   const check = validateMcpServerUrl(server.url);
   if (!check.ok) throw new Error(`Invalid MCP server URL (${check.problem})`);
+  // External tool servers feed the AI chat: the machine-wide AI policy
+  // applies to them as to a provider ("off": none, "local-only": this
+  // computer only, "allowed-hosts": the listed hosts). Also the test.
+  assertAiEndpointAllowed(check.url);
   const connection: Connection = {
     url: check.url,
     token: getMcpServerToken(server.id),

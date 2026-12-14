@@ -1,3 +1,4 @@
+import { degreesAround } from "@shared/geo";
 import type { SourceStatus } from "@shared/types";
 import { cacheGet, cacheSet, TTL } from "./cache.service";
 import { fetchWithResilience } from "./http.service";
@@ -614,8 +615,7 @@ async function fetchAlkisXml(
   radiusM: number,
   startIndex = 0,
 ): Promise<string | null | "error"> {
-  const dLat = radiusM / 111_320;
-  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const { dLat, dLon } = degreesAround(lat, radiusM);
   const crsUrn = endpoint.utmZone
     ? `urn:ogc:def:crs:EPSG::258${endpoint.utmZone}`
     : `urn:ogc:def:crs:EPSG::${endpoint.crs}`;

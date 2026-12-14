@@ -111,6 +111,7 @@ const RENDERER_TO_MAIN = [
 ];
 const MAIN_TO_RENDERER = [
   IPC.stockSeriesProgress,
+  IPC.analysisJobEvent,
   IPC.updateChanged,
   IPC.appFlushRequest,
   IPC.agentCommand,

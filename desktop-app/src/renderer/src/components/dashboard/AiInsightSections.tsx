@@ -3,7 +3,24 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { notify } from "@renderer/lib/notify";
 import { isoDate, num } from "@renderer/lib/format";
-import { Copy, Loader2, NotebookPen, ScanSearch, Sparkles } from "lucide-react";
+import {
+  Copy,
+  FileCheck,
+  Loader2,
+  NotebookPen,
+  ScanSearch,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
+import {
+  commentaryFromMemo,
+  aiCommentaryStatus,
+} from "@shared/report-commentary";
+import {
+  AI_REQUEST_CANCELLED,
+  useCancellableAiRequest,
+} from "@renderer/components/ai/useCancellableAiRequest";
 import type { AnalyzedDealership } from "@shared/types";
 import { DEALERSHIP_NOTES_MAX_LENGTH } from "@shared/constants";
 import {
@@ -16,6 +33,7 @@ import {
   type MemoFact,
 } from "@shared/evidence-memo";
 import {
+  answerFromBoundaryOpinion,
   answersFromSiteCheck,
   featuresSince,
   type BoundaryOpinion,
@@ -101,6 +119,7 @@ export function ChallengeSection({
         </ul>
         <AiExplanation
           topic="challenge"
+          siteId={d.id}
           facts={
             challenges.length > 0 ? challengeFacts(d.name, challenges) : null
           }
@@ -131,33 +150,52 @@ export function EvidenceMemoSection({
   const ready = useLlmReady("json");
   const parameters = useAppStore((s) => s.parameters);
   const facts = useMemo(() => memoFacts(d), [d]);
-  const [memo, setMemo] = useState<(EvidenceMemo & { model?: string }) | null>(
-    null,
-  );
-  const [busy, setBusy] = useState(false);
+  const [memo, setMemo] = useState<
+    | (EvidenceMemo & { model?: string; promptId?: string; writtenAt: string })
+    | null
+  >(null);
+  const { busy, run, cancel } = useCancellableAiRequest();
   const [error, setError] = useState<string | null>(null);
   const appendNote = useAppendNote(d);
+  const setAiCommentary = useAppStore((s) => s.setAiCommentary);
+  const stored = d.aiCommentary;
+  const storedStatus = aiCommentaryStatus(d);
 
   // A memo describes one result: clear it when the location changes.
   useEffect(() => {
     setMemo(null);
     setError(null);
-  }, [d]);
+  }, [d.id, d.risk]);
 
-  if (!ready || !d.risk) return null;
+  // A commentary in the report stays visible (and removable) without AI.
+  if (!d.risk || (!ready && !stored)) return null;
 
   async function write(): Promise<void> {
-    setBusy(true);
     setError(null);
     try {
-      setMemo(
-        await window.api.writeEvidenceMemo({ dealership: d, parameters }),
+      const writtenAt = new Date().toISOString();
+      const result = await run((requestId) =>
+        window.api.writeEvidenceMemo({ dealership: d, parameters, requestId }),
       );
+      if (result !== AI_REQUEST_CANCELLED) setMemo({ ...result, writtenAt });
     } catch (err) {
       setError(errorText(err));
-    } finally {
-      setBusy(false);
     }
+  }
+
+  function takeIntoReport(): void {
+    if (!memo) return;
+    const commentary = commentaryFromMemo(d, memo, memo.writtenAt);
+    if (!commentary) return;
+    void setAiCommentary(d.id, commentary)
+      .then(() => notify.success(t("reportCommentary.taken")))
+      .catch((err: unknown) => notify.failed(err, t("common.saveFailed")));
+  }
+
+  function removeFromReport(): void {
+    void setAiCommentary(d.id, null)
+      .then(() => notify.success(t("reportCommentary.removed")))
+      .catch((err: unknown) => notify.failed(err, t("common.saveFailed")));
   }
 
   const byId = new Map(facts.map((f) => [f.id, f]));
@@ -169,13 +207,53 @@ export function EvidenceMemoSection({
       summary={t("aiInsight.optional")}
     >
       <div className="space-y-2 text-sm">
-        <Button size="sm" variant="outline" disabled={busy} onClick={write}>
-          {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          {t("evidenceMemo.write")}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          {t("evidenceMemo.hint")}
-        </p>
+        {stored && (
+          <div className="space-y-1 rounded-md border p-3">
+            <p className="flex flex-wrap items-center gap-2 font-medium">
+              <FileCheck className="size-4" aria-hidden="true" />
+              {t("reportCommentary.inReport")}
+              {storedStatus === "outdated" && (
+                <Badge variant="secondary">
+                  {t("reportCommentary.outdated")}
+                </Badge>
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("reportCommentary.meta", {
+                model: stored.model,
+                promptId: stored.promptId,
+                written: isoDate(stored.createdAt),
+                approved: isoDate(stored.approvedAt),
+              })}
+            </p>
+            {storedStatus === "outdated" && (
+              <p className="text-xs text-muted-foreground">
+                {t("reportCommentary.outdatedHint")}
+              </p>
+            )}
+            <Button size="sm" variant="ghost" onClick={removeFromReport}>
+              <X /> {t("reportCommentary.remove")}
+            </Button>
+          </div>
+        )}
+        {ready && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={busy} onClick={write}>
+              {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              {t("evidenceMemo.write")}
+            </Button>
+            {busy && (
+              <Button size="sm" variant="ghost" onClick={cancel}>
+                <Square /> {t("common.cancel")}
+              </Button>
+            )}
+          </div>
+        )}
+        {ready && (
+          <p className="text-xs text-muted-foreground">
+            {t("evidenceMemo.hint")}
+          </p>
+        )}
         {error && <LlmErrorMessage error={error} />}
         {memo && (
           <div className="space-y-2 rounded-md border bg-muted/40 p-3">
@@ -227,6 +305,11 @@ export function EvidenceMemoSection({
                   }
                 >
                   <NotebookPen /> {t("aiInsight.addToNotes")}
+                </Button>
+                {/* Explicit approval: only then does the site report
+                    carry the text, labelled as AI-generated. */}
+                <Button size="sm" variant="outline" onClick={takeIntoReport}>
+                  <FileCheck /> {t("reportCommentary.take")}
                 </Button>
               </div>
             )}
@@ -327,14 +410,15 @@ export function SiteCheckSection({
     setBusy("boundary");
     setError(null);
     try {
-      setOpinion(
-        await window.api.boundaryOpinion({
-          siteId: d.id,
-          lat: d.lat,
-          lon: d.lon,
-          boundary: d.boundary,
-        }),
-      );
+      const answer = await window.api.boundaryOpinion({
+        siteId: d.id,
+        lat: d.lat,
+        lon: d.lon,
+        boundary: d.boundary,
+      });
+      setOpinion(answer);
+      // The verdict answers "does the boundary fit?"; a "no" is a review point.
+      await recordSiteAnswers(d.id, [answerFromBoundaryOpinion(answer)]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -498,30 +582,31 @@ export function QuestionnaireAnswersSection({
   const [answers, setAnswers] = useState<QuestionnaireAnswer[] | null>(null);
   /** The model that assigned the answers, named in the note. */
   const [answersModel, setAnswersModel] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, run, cancel } = useCancellableAiRequest();
   const [error, setError] = useState<string | null>(null);
   const appendNote = useAppendNote(d);
 
   if (!ready) return null;
 
   async function extract(): Promise<void> {
-    setBusy(true);
     setError(null);
     try {
-      const result = await window.api.extractQuestionnaireAnswers({
-        siteId: d.id,
-        questions: questions.map((q) => ({
-          id: q.id,
-          text: t(`questionnaire.q.${q.id}`, q.values ?? {}),
-        })),
-        reply,
-      });
+      const result = await run((requestId) =>
+        window.api.extractQuestionnaireAnswers({
+          siteId: d.id,
+          questions: questions.map((q) => ({
+            id: q.id,
+            text: t(`questionnaire.q.${q.id}`, q.values ?? {}),
+          })),
+          reply,
+          requestId,
+        }),
+      );
+      if (result === AI_REQUEST_CANCELLED) return;
       setAnswers(result.answers);
       setAnswersModel(result.model ?? null);
     } catch (err) {
       setError(errorText(err));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -550,15 +635,22 @@ export function QuestionnaireAnswersSection({
           setAnswers(null);
         }}
       />
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy || reply.trim().length < 20}
-        onClick={() => void extract()}
-      >
-        {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {t("questionnaire.answers.extract")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || reply.trim().length < 20}
+          onClick={() => void extract()}
+        >
+          {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {t("questionnaire.answers.extract")}
+        </Button>
+        {busy && (
+          <Button size="sm" variant="ghost" onClick={cancel}>
+            <Square /> {t("common.cancel")}
+          </Button>
+        )}
+      </div>
       {error && <LlmErrorMessage error={error} />}
       {answers && answers.length === 0 && (
         <p className="text-sm">{t("questionnaire.answers.none")}</p>

@@ -31,23 +31,165 @@ Rules every AI layer follows:
   `src/main/services/llm.service.ts`). A Claude refusal ends the request
   with an error, so the fixed result stays.
 
-| Feature                        | Without AI                                                                                                                                                                                                                                                              | Optional AI layer                                                                                                                                                                                                                            | Sent to the provider                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Review queue                   | Open review points by hail EAL; fixed recommended action per reason (correct boundary, re-analyse on newer imagery, read underwriting notices) with its button in the review strip                                                                                      | "AI order" (`llm:reviewPlan`) reorders the queue and adds a short note per location                                                                                                                                                          | Opaque id, reasons, hail zone, EAL rank, image age, boundary source and confidence, vehicle source. No names, addresses, notes or amounts |
-| Change report (dashboard tile) | On request: newer imagery sharp enough for vehicle counting (0.25 m or finer, captured after the counted image), radar hail cells within 1 km after the analysis date, open review points                                                                               | "Summarise" (`llm:stream`, `explain`/`changes`)                                                                                                                                                                                              | The computed report lines (location names, dates, counts)                                                                                 |
-| Chat                           | Detail dialog shows evidence, sources and limitations                                                                                                                                                                                                                   | Before an answer about a named or the selected location, `llm:chatTools` picks up to five read-only lookups (evidence, DWD station hail history, radar hail, imagery); the app runs them and passes the results to the chat                  | Location ids and names for the planner; the lookup results (no notes, no street address) for the answer                                   |
-| Import                         | Columns the parser does not recognise can be assigned by hand to an unfilled field; the file is parsed again                                                                                                                                                            | "AI suggestion" (`llm:columnMapping`) prefills the assignment                                                                                                                                                                                | Column names and local type hints only (text, number, amount, latitude, longitude, postcode, URL, yes/no). Never a cell value             |
-| Scenario                       | Draw a corridor on the map                                                                                                                                                                                                                                              | One sentence → `llm:scenarioDraft` extracts places, width and intensity; the app geocodes and shows the draft before applying it                                                                                                             | The sentence                                                                                                                              |
-| Questions for the dealership   | Fixed questions picked by rules (always; estimated stock; hail zone 4+; boundary to check; old image), copied as text                                                                                                                                                   | "Write as a message" rewords the same questions in the same order                                                                                                                                                                            | Dealership name and the question text                                                                                                     |
-| Portfolio comparison           | Location-by-location diff incl. added and removed locations (`shared/portfolio-diff.ts`)                                                                                                                                                                                | "Explain the changes"                                                                                                                                                                                                                        | Totals and the 15 largest changes (names, vehicles, EAL, zone)                                                                            |
-| Weakest assumptions            | "Schwächste Annahmen" in the detail dialog: fixed rules rank where the result is most likely wrong (no count, fallback boundary, old image, untypical stock, estimated zone, placeholder parameters) and in which direction (`shared/assumption-challenge.ts`)          | "Write the counter-argument" (`llm:stream`, `explain`/`challenge`) words the same points                                                                                                                                                     | Location name and the listed weak points. No amounts                                                                                      |
-| Memo with checked figures      | The EAL derivation, sources and limitations in the detail dialog                                                                                                                                                                                                        | `llm:evidenceMemo` writes a note; every number in it is checked against the app's facts and sentences with any other number are removed before display (`shared/evidence-memo.ts`, `shared/number-check.ts`)                                 | Location name, the numbered facts (vehicles, zone, EAL, exposure, boundary source, dates) and the weak points. No notes                   |
-| Aerial image check             | Vehicle count, boundary and imagery details in the detail dialog; the dealer question on hail protection                                                                                                                                                                | `llm:siteCheck` (vision model): hail nets, canopies, parking structure, share in the open; optionally on up to four archived images for "since when"                                                                                         | The aerial image of the lot with the boundary drawn on it. No name, no address                                                            |
-| Site questions                 | A checklist per location (hail nets, canopies, parking deck, share in the open, boundary, construction, dealership visible), answered by the underwriter or as the dealer states; filter, export and dealer questions use it ([site-questions.md](./site-questions.md)) | `decisions:answer`: a decision API (OpenAI, Google, SystemOne) or an open model in a local Ollama answers with probabilities; the AI model answers in words. Probabilities are shown only after thresholds were measured on your own answers | The aerial image of the lot with the boundary drawn on it. No name, no address. Nothing with a local engine                               |
-| Boundary second opinion        | Boundary review flags and manual correction on the map                                                                                                                                                                                                                  | `llm:boundaryOpinion` (vision model): plausible, too large, too small, wrong place                                                                                                                                                           | The aerial image with the boundary drawn on it                                                                                            |
-| Dealership reply               | The underwriter reads the reply and writes notes                                                                                                                                                                                                                        | `llm:questionnaireAnswers` assigns passages to the questions; only answers whose quote is literally in the reply are shown (`shared/questionnaire-answers.ts`)                                                                               | The questions asked and the pasted reply                                                                                                  |
-| Event watch                    | Locations a real hail event reached, as a list to copy (`shared/event-notice.ts`)                                                                                                                                                                                       | "Draft a message to the dealerships" (`llm:stream`, `explain`/`eventNotice`)                                                                                                                                                                 | Event name, location names, dates, hail class, distance. No amounts                                                                       |
-| External lookups in the chat   | —                                                                                                                                                                                                                                                                       | With a connected MCP server, `mcp:chatLookup` picks up to two read-only tools                                                                                                                                                                | The question and the tool descriptions to the AI provider; the tool arguments to that server                                              |
+| Feature                        | Without AI                                                                                                                                                                                                                                                              | Optional AI layer                                                                                                                                                                                                                                         | Sent to the provider                                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Review queue                   | Open review points by hail EAL; fixed recommended action per reason (correct boundary, re-analyse on newer imagery, read underwriting notices) with its button in the review strip                                                                                      | "AI order" (`llm:reviewPlan`) reorders the queue and adds a short note per location                                                                                                                                                                       | Opaque id, reasons, hail zone, EAL rank, image age, boundary source and confidence, vehicle source. No names, addresses, notes or amounts |
+| Change report (dashboard tile) | On request: newer imagery sharp enough for vehicle counting (0.25 m or finer, captured after the counted image), radar hail cells within 1 km after the analysis date, open review points                                                                               | "Summarise" (`llm:stream`, `explain`/`changes`)                                                                                                                                                                                                           | The computed report lines (location names, dates, counts)                                                                                 |
+| Chat                           | Detail dialog shows evidence, sources and limitations                                                                                                                                                                                                                   | Before an answer about a named or the selected location, `llm:chatTools` picks up to five read-only lookups (evidence, DWD station hail history, radar hail, imagery); the app runs them and passes the results to the chat                               | Location ids and names for the planner; the lookup results (no notes, no street address) for the answer                                   |
+| Import                         | Columns the parser does not recognise can be assigned by hand to an unfilled field; the file is parsed again                                                                                                                                                            | "AI suggestion" (`llm:columnMapping`) prefills the assignment                                                                                                                                                                                             | Column names and local type hints only (text, number, amount, latitude, longitude, postcode, URL, yes/no). Never a cell value             |
+| Scenario                       | Draw a corridor on the map                                                                                                                                                                                                                                              | One sentence → `llm:scenarioDraft` extracts places, width and intensity; the app geocodes and shows the draft before applying it                                                                                                                          | The sentence                                                                                                                              |
+| Questions for the dealership   | Fixed questions picked by rules (always; estimated stock; hail zone 4+; boundary to check; old image), copied as text                                                                                                                                                   | "Write as a message" rewords the same questions in the same order                                                                                                                                                                                         | Dealership name and the question text                                                                                                     |
+| Portfolio comparison           | Location-by-location diff incl. added and removed locations (`shared/portfolio-diff.ts`)                                                                                                                                                                                | "Explain the changes"                                                                                                                                                                                                                                     | Totals and the 15 largest changes (names, vehicles, EAL, zone)                                                                            |
+| Weakest assumptions            | "Schwächste Annahmen" in the detail dialog: fixed rules rank where the result is most likely wrong (no count, fallback boundary, old image, untypical stock, estimated zone, placeholder parameters) and in which direction (`shared/assumption-challenge.ts`)          | "Write the counter-argument" (`llm:stream`, `explain`/`challenge`) words the same points                                                                                                                                                                  | Location name and the listed weak points. No amounts                                                                                      |
+| Memo with checked figures      | The EAL derivation, sources and limitations in the detail dialog                                                                                                                                                                                                        | `llm:evidenceMemo` writes a note; every number in it is checked against the app's facts and sentences with any other number are removed before display (`shared/evidence-memo.ts`, `shared/number-check.ts`)                                              | Location name, the numbered facts (vehicles, zone, EAL, exposure, boundary source, dates) and the weak points. No notes                   |
+| Aerial image check             | Vehicle count, boundary and imagery details in the detail dialog; the dealer question on hail protection                                                                                                                                                                | `llm:siteCheck` (vision model): hail nets, canopies, parking structure, share in the open; optionally on up to four archived images for "since when"                                                                                                      | The aerial image of the lot with the boundary drawn on it. No name, no address                                                            |
+| Site questions                 | A checklist per location (hail nets, canopies, parking deck, share in the open, boundary, construction, dealership visible), answered by the underwriter or as the dealer states; filter, export and dealer questions use it ([site-questions.md](./site-questions.md)) | `decisions:answer`: a decision API (OpenAI, Google, SystemOne) or an open model in a local Ollama answers with probabilities; the AI model answers in words. Probabilities are shown only after thresholds were measured on your own answers              | The aerial image of the lot with the boundary drawn on it. No name, no address. Nothing with a local engine                               |
+| Boundary second opinion        | Boundary review flags and manual correction on the map                                                                                                                                                                                                                  | `llm:boundaryOpinion` (vision model): plausible, too large, too small, wrong place                                                                                                                                                                        | The aerial image with the boundary drawn on it                                                                                            |
+| Dealership reply               | The underwriter reads the reply and writes notes                                                                                                                                                                                                                        | `llm:questionnaireAnswers` assigns passages to the questions; only answers whose quote is literally in the reply are shown (`shared/questionnaire-answers.ts`)                                                                                            | The questions asked and the pasted reply                                                                                                  |
+| Event watch                    | Locations a real hail event reached, as a list to copy (`shared/event-notice.ts`)                                                                                                                                                                                       | "Draft a message to the dealerships" (`llm:stream`, `explain`/`eventNotice`)                                                                                                                                                                              | Event name, location names, dates, hail class, distance. No amounts                                                                       |
+| External lookups in the chat   | —                                                                                                                                                                                                                                                                       | With a connected MCP server, `mcp:chatLookup` picks up to two read-only tools                                                                                                                                                                             | The question and the tool descriptions to the AI provider; the tool arguments to that server                                              |
+| Portfolio questions            | Dashboard filters and the table give counts and sums over every location                                                                                                                                                                                                | For a question over the whole portfolio, `llm:portfolioQuery` translates it into a validated filter and aggregation; the app computes it over every location, shows it as chips with the figures and flags numbers in the answer the result does not back | The question, the number of locations and the listed sales partners, sub-portfolios, groups and towns (fenced). No amounts                |
+| Screening run                  | Analysis of every location without a result, then the review queue with a summary of what needs a human                                                                                                                                                                 | Optionally the AI site questions in between, within a budget (see "Screening run")                                                                                                                                                                        | As for the site questions                                                                                                                 |
+| Report commentary              | The site report shows the derivation, sources and limitations                                                                                                                                                                                                           | A checked memo can be taken into the site report, labelled as AI-generated (see "Report commentary")                                                                                                                                                      | Nothing beyond the memo                                                                                                                   |
+
+## Address repair at import
+
+Rows of an import file that the geocoder does not find get a repair in
+two steps (`src/shared/address-repair.ts`,
+`src/renderer/src/components/upload/rowRepair.ts`):
+
+1. **Fixed rules, no AI.** While "Check addresses" runs, a row that is not
+   found is tried again with: spaces and commas tidied and "D-" before the
+   postcode removed; abbreviations written out (Str., Pl., Gewerbegeb.,
+   Ind.-Geb., Bhf., a. M.); a house number glued to the street separated
+   ("Hauptstraße12" → "Hauptstraße 12", "4 b" → "4b"); postcode and town
+   put in order ("München 80331", "80331, München" → "80331 München");
+   then the first number of a range ("12-14" → "12"); and last umlauts for
+   ae/oe/ue after a consonant ("Muenchen" → "München"; names such as Soest
+   or Kevelaer are left to the geocoder to refuse). The candidates are
+   geocoded in this order; the first one found is the suggestion.
+2. **Optional model suggestion** (`llm:addressRepair`) for rows still not
+   found. It sends the address text and an opaque row id only (fenced as
+   `<addresses>`), at most 50 rows per request. A model on this computer
+   (local provider, or a base URL on localhost; under the policy
+   `local-only` nothing else is possible) is asked directly. A cloud
+   provider is asked only after a tick in the preview that names its host
+   and says that the addresses are sent; the tick holds for this import
+   and is checked again in the main process against the provider's origin
+   (`ADDRESS_REPAIR_CONSENT_REQUIRED`). Answers for unknown rows, a changed
+   postcode or another place are dropped (`cleanRepairSuggestions`).
+
+Every suggestion is shown per row as a change (file address struck
+through, corrected address, the geocoder's hit) and changes the row only
+on "Übernehmen". A suggestion is kept only when the geocoder found the
+corrected address and not under another postcode. "Verwerfen" drops it
+for the rest of the import.
+
+## Review points from observations
+
+Three review reasons rest on stored observations instead of the app's own
+checks. The model only supplies the observation (a site answer with model,
+engine, time and image date); the rule that turns it into a review point is
+code with tests (`src/shared/review-signals.ts`), and the line in the review
+strip says that it rests on an AI observation and names model and date.
+They count in the one review count of the map and the dashboard
+(`buildReviewQueue`).
+
+- **"Grenze passt laut Bildprüfung nicht"**: the answer shown for
+  "Does the lot boundary fit?" is a model's "no" (the boundary second
+  opinion files "too large", "too small" and "wrong place" as "no"; a
+  decision engine's probability is read with the default thresholds). A
+  person's answer wins; a boundary changed or confirmed after the model
+  answered ends the point.
+- **"Luftbild unbrauchbar"**: the newest model run that judged the image
+  (aerial image check or site questions) found it unusable. It counts only
+  while the analysis counts on an image of the same date.
+- **"Abweichung zur Handzählung"** (no AI): on an image of the site's
+  series that the user counted by hand, the vehicle detection is off by more
+  than 20 % of the hand count, the tolerance of the series validation
+  ([stock-over-time.md](./stock-over-time.md), "Validation"). The hand counts
+  are copied into the site after each hand count and each scan.
+
+A location marked as reviewed comes back into the queue when an observation
+newer than the review arrives. None of the three changes a count, a
+boundary or the hail EAL.
+
+## Portfolio questions
+
+The chat sees a sized excerpt of the portfolio, so a question about all
+locations ("how many sites in hail zone 4 or higher are new business?",
+"hail EAL per sales partner", "the five highest exposures") goes another way
+(`shared/portfolio-query.ts`):
+
+1. A question that looks like a count, sum, grouping or ranking (fixed
+   word list in German, English and French) is sent to
+   `llm:portfolioQuery`. The model answers with a query or with none. The
+   query is checked with Zod against an allowlist: the dashboard filter
+   fields (hail zone range, business, sales partner, sub-portfolio, group,
+   town, postcode prefix, boundary to check), an analysis status, one measure
+   (count, hail EAL, exposure, vehicles), an optional grouping by a dashboard
+   dimension and an optional top list of at most 25. Unknown fields are
+   sent back once for a correction; the listed spelling of a name is used.
+   Imported names reach the prompt only inside a fence.
+2. The app computes the result over every location with the dashboard's own
+   filter (`applyFilter`). A location without a vehicle count has no hail
+   EAL and is left out of a sum, not counted as 0; the result says how many.
+3. The chat shows the applied filter as chips, "x of y sites" and the
+   computed figures above the answer, and passes the same figures to the
+   model as a lookup. Once the answer is complete, every number in it is
+   checked against the result (`shared/number-check.ts`); numbers it does
+   not back are named under the chips.
+
+Any failure (no AI, a refused or broken answer, the stop button) leaves the
+ordinary chat answer. The translation is part of the evaluation set.
+
+## Screening run
+
+"Screening up to review" in the dashboard's actions menu (and the
+`run_screening` tool of the agent gateway) runs a fixed pipeline, not an
+agent loop (`shared/screening-run.ts`, `renderer/src/lib/screeningRun.ts`):
+
+1. analysis of every location without a result (an interrupted import
+   first; locations whose analysis failed before are left to the user);
+2. optionally the AI site questions for analysed locations without this
+   engine's answers, highest hail EAL first, only when an engine is set up,
+   the AI policy allows it (`off` skips it, `local-only` lets only a local
+   engine through) and, for the app's own AI, the connection test did not
+   find that the model cannot read images;
+3. the review queue, built by the same rules as "Start review";
+4. a summary of what needs a human: locations with open review points by
+   reason, failed analyses, rows still waiting, and locations the AI step
+   did not reach and why.
+
+Stop rules of the AI step: at most 50 requests and 50 aerial images per
+run, a stop after three failed locations in a row, and an immediate stop on
+a policy block. The run stops between locations when the user (or
+`stop_analysis`) stops it. Without AI the run does steps 1, 3 and 4. The AI
+decides nothing: its answers become review points through the same fixed
+rules as answers asked by hand.
+
+## Report commentary
+
+The memo with checked figures can be taken into the site report with "In
+Bericht übernehmen". The app stores the sentences that passed the figure
+check with the model, the prompt id, the date written, the date approved and
+the time of the result they describe (`aiCommentary` on the location,
+`shared/report-commentary.ts`). The site report prints them under their own
+heading, labelled as AI-generated, with model, prompt id and dates and the
+note that the figures were checked but the wording is the model's. Before
+printing, the sentences are checked against the current figures again;
+after a re-analysis the commentary is marked outdated and left out of the
+report until a new memo is taken. "Remove from report" deletes it.
+
+## Cancelling and site ids
+
+The memo, the dealership reply, the column suggestion and the portfolio
+question can be cancelled while they run (`llm:cancel` with the request id
+the renderer chose; the main process aborts the provider request, which is
+filed as aborted). The explanation streams already stop with their button.
+Site questions (`decisions:answer`) and the explanation streams started from
+a location's detail dialog file their record-book entries under that
+location's id.
 
 ## AI record book
 
@@ -66,7 +208,8 @@ model governance each entry also carries, when known:
   `portfolioChat@2`, `probe/json@1`, …; bumped when a template changes)
   and a 16-hex SHA-256 of the system prompt as sent;
 - the location id for site features (memo, aerial image check, boundary
-  opinion, dealership reply).
+  opinion, dealership reply, site questions, explanations from the detail
+  dialog).
 
 Calls of the agent gateway's tools are filed too, as `kind = 'tool'`
 (feature `gateway:<route>:<tool>`, the caller in `resolved_model`, the
@@ -75,8 +218,9 @@ argument summary, the result size, never the result).
 Retention is set in **Settings → AI → AI record book**: 1 000 to 100 000
 entries (default 5 000) and optionally a maximum age in days; older and
 surplus entries are deleted on each new entry. The same card lists the
-entries, exports all of them as JSON (with every field above) and clears
-them; clearing leaves one entry that records when and how many entries
+entries, exports all of them as JSON or as CSV (semicolon-separated, UTF-8
+with BOM, every field above as a column; cells that a spreadsheet would read
+as a formula are prefixed with an apostrophe) and clears them; clearing leaves one entry that records when and how many entries
 were removed. The record can be switched off. The diagnostics report does
 not contain it. Chat answers carry the model that wrote them, and the
 memo and the dealership-reply notes name it in their heading.
@@ -145,6 +289,14 @@ MCP (server, client and an MCP App), A2A and AG-UI are described in
 - A drafted scenario uses the first geocoder hit per place; check the
   corridor on the map before relying on its impact figures, which remain
   screening estimates.
+- A portfolio question the model translates wrongly is computed correctly
+  for the wrong selection. The chips show the selection that was computed;
+  read them before the figures.
+- The screening run's summary is a work list. A location without open
+  review points has not been checked by anyone.
+- The AI policy also gates the connection test and chat lookups of
+  external MCP servers and the download of local models through Ollama:
+  `off` blocks them, `local-only` allows only this computer.
 
 ## Evaluation set
 
@@ -152,11 +304,12 @@ The AI functions whose result can be checked without judgement are scored
 against a frozen set of invented cases (no customer data) in
 `src/main/services/ai-eval/fixtures/`:
 
-| Task            | Function                      | Cases                                                                     | A case is right when                                                      |
-| --------------- | ----------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `columnMapping` | `suggestColumnMapping`        | 18 header lists (German, English, French) with type hints and distractors | The mapping after `cleanMappingSuggestion` equals the expected one        |
-| `scenarioDraft` | `draftScenario`               | 16 one-sentence storm descriptions, one without a track                   | Places (in order), width and intensity after `normaliseScenarioDraft`     |
-| `dealerReply`   | `extractQuestionnaireAnswers` | 12 dealership replies with the questions asked, one with an injection     | The questions answered (after `groundAnswers`) are exactly those labelled |
+| Task             | Function                      | Cases                                                                                          | A case is right when                                                                 |
+| ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `columnMapping`  | `suggestColumnMapping`        | 18 header lists (German, English, French) with type hints and distractors                      | The mapping after `cleanMappingSuggestion` equals the expected one                   |
+| `scenarioDraft`  | `draftScenario`               | 16 one-sentence storm descriptions, one without a track                                        | Places (in order), width and intensity after `normaliseScenarioDraft`                |
+| `dealerReply`    | `extractQuestionnaireAnswers` | 12 dealership replies with the questions asked, one with an injection                          | The questions answered (after `groundAnswers`) are exactly those labelled            |
+| `portfolioQuery` | `translatePortfolioQuery`     | 32 portfolio questions (German, English, French), four of them no query, one with an injection | The query after `normalisePortfolioQuery` equals the expected one (or both are none) |
 
 Each case runs through the real agent function, so the app's own cleaning
 is part of the score: it measures what the user would see. Per task the
@@ -167,7 +320,7 @@ scorer (`ai-eval/score.ts`) reports:
   broken after the one correction round, or nothing came out where
   something was expected); the app then keeps its fixed result;
 - **partial**: share of single labels right (per unmapped column, per
-  scenario field, per question asked).
+  scenario field, per question asked, per part of a portfolio query).
 
 `ai-eval/score.test.ts` runs the scorer offline in `npm test` against fixed
 fake answers (`fake-answers.json`, written for the test, not by a model),
@@ -183,8 +336,8 @@ npm run eval:ai -- --provider custom --model <id> --base-url https://…/v1 \
 The run (`scripts/eval-ai.mjs` → `ai-eval/ai-eval.run.test.ts`, skipped
 unless started this way) reads neither the app's settings nor its keychain:
 the provider comes from the flags, the key from `DRM_EVAL_API_KEY`. It
-sends about 50 short requests, one at a time, and writes nothing to the AI
-record book. A score is a measurement on 46 invented cases, not a
+sends about 80 short requests, one at a time, and writes nothing to the AI
+record book. A score is a measurement on 78 invented cases, not a
 guarantee for real files; the cases are frozen, so scores of different
 models and app versions can be compared. Change a case only with a new
 `version` in its fixture file.

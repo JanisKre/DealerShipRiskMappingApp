@@ -351,6 +351,13 @@ which images enter the typical and highest count: a class that meets the
 bar is admitted only by a methodology change with its own note and
 tests. Nothing here enters the risk model.
 
+**Per site, in the review queue.** The same samples, copied into the site
+after each hand count and each scan (`handCountsFromScenes`,
+`shared/review-signals.ts`), put a site in the review queue as
+"Abweichung zur Handzählung" when the detector misses one hand-counted
+image by more than 20 % ([ai-features.md](./ai-features.md), "Review
+points from observations"). This needs no AI and changes no figure.
+
 ## Filter order
 
 The roof mask keeps a roof whose detections are packed like a parking deck,

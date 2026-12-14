@@ -116,6 +116,30 @@ describe("website column", () => {
   });
 });
 
+describe("contract number column", () => {
+  it("reads a contract number or site ID from common headers", () => {
+    for (const header of ["Vertragsnummer", "Policy Number", "Standort-ID"]) {
+      const result = parseCsvWithReport(
+        [
+          `Name;Adresse;${header}`,
+          "Autohaus Nord;Hauptstr. 1, Hamburg; V-1001 ",
+          "Autohaus Süd;Ringstr. 2, München;",
+        ].join("\n"),
+      );
+      expect(result.rows[0].contractId).toBe("V-1001");
+      expect(result.rows[1].contractId).toBeUndefined();
+      expect(result.report.columnMapping.contractId).toBe(header);
+    }
+  });
+
+  it("does not take the column for the location name", () => {
+    const result = parseCsvWithReport(
+      ["Vertragsnummer;Adresse", "V-7;Hauptstr. 1, Hamburg"].join("\n"),
+    );
+    expect(result.rows[0].contractId).toBe("V-7");
+  });
+});
+
 describe("portfolio terms and business type", () => {
   it("imports maximum indemnity and deductible from German headers", () => {
     const result = parseCsvWithReport(

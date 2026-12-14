@@ -1,5 +1,6 @@
 import { AgentGatewaySettingsSchema } from "./agent-gateway";
 import { AiLogRetentionSchema } from "./ai-log";
+import { AiCommentarySchema } from "./ai-commentary";
 import { LlmCapabilitiesSchema } from "./llm-capabilities";
 import { MCP_CLIENT_MAX_SERVERS, McpServerConfigSchema } from "./mcp-client";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import { ImagerySelectionSchema } from "./imagery-sources";
 import { ImportColumnSchema } from "./import-fields";
 import { isHttpWebsiteUrl, WEBSITE_SOURCES } from "./website";
 import { SiteAnswersSchema } from "./site-questions";
+import { HandCountsSchema } from "./hand-count";
 import { DecisionSettingsSchema } from "./decision-engines";
 
 /**
@@ -179,6 +181,7 @@ export const CONTRACT_FIELDS = [
   "group",
   "salesPartner",
   "subPortfolio",
+  "contractId",
 ] as const;
 export const ContractFieldSchema = z.enum(CONTRACT_FIELDS);
 export type ContractField = z.infer<typeof ContractFieldSchema>;
@@ -269,6 +272,11 @@ export const DealershipInputSchema = z.object({
   subPortfolio: z.string().optional(),
   /** Group/corporate membership (multiple locations of one customer). */
   group: z.string().optional(),
+  /**
+   * Contract number or site id from the customer's own system (optional
+   * import field). A stable key: a renewal file is matched by it first.
+   */
+  contractId: z.string().trim().max(80).optional(),
   /**
    * Product limit / maximum indemnity (EUR) — hard coverage cap per
    * location.
@@ -937,6 +945,18 @@ export const AnalyzedDealershipSchema = DealershipInputSchema.extend({
    * neither the count, the boundary nor the hail EAL.
    */
   siteAnswers: SiteAnswersSchema.optional(),
+  /**
+   * AI commentary the user took into the site report (shared/ai-commentary.ts):
+   * checked memo sentences with model, prompt id and dates. Printed as
+   * AI-generated, and only while it describes the current result.
+   */
+  aiCommentary: AiCommentarySchema.optional(),
+  /**
+   * Hand counts of the site's images next to the detector's count
+   * (shared/hand-count.ts), copied from the image series for the review
+   * queue. They change no figure.
+   */
+  handCounts: HandCountsSchema.optional(),
 });
 export type AnalyzedDealership = z.infer<typeof AnalyzedDealershipSchema>;
 
@@ -1088,6 +1108,33 @@ export const RiskParametersSchema = z.object({
 });
 export type RiskParameters = z.infer<typeof RiskParametersSchema>;
 
+/** One changed parameter of a portfolio-wide parameter change. */
+export const ParameterChangeSchema = z.object({
+  key: z.string().max(80),
+  before: z.union([z.number(), z.string().max(500), z.boolean()]).optional(),
+  after: z.union([z.number(), z.string().max(500), z.boolean()]).optional(),
+});
+export type ParameterChange = z.infer<typeof ParameterChangeSchema>;
+
+/**
+ * Portfolio-level change log entry: who changed which risk parameters
+ * when (old → new), and the hail calibration status valid afterwards.
+ * Written when the parameters change, never edited; the log keeps the last
+ * `PARAMETER_LOG_MAX` entries.
+ */
+export const ParameterLogEntrySchema = z.object({
+  at: z.string().max(40),
+  /** Editor short name ("Kürzel") at the time, if one is set. */
+  editor: z.string().max(40).optional(),
+  changes: z.array(ParameterChangeSchema).min(1).max(200),
+  /** Calibration status of the hail EAL parameters after the change. */
+  calibrationStatus: z.enum(["placeholder", "own", "calibrated"]),
+  /** Source and date of the calibration after the change, as stored. */
+  calibrationSource: z.string().max(500).optional(),
+  calibrationDate: z.string().max(10).optional(),
+});
+export type ParameterLogEntry = z.infer<typeof ParameterLogEntrySchema>;
+
 export const SessionSchema = z.object({
   id: z.string().min(1).max(200),
   name: z.string().max(1_000),
@@ -1123,6 +1170,8 @@ export const SessionSchema = z.object({
    * opened as the active portfolio at start-up (UW-09).
    */
   snapshotOf: z.string().min(1).max(200).optional(),
+  /** Portfolio-wide parameter changes, oldest first (see ParameterLogEntry). */
+  parameterLog: z.array(ParameterLogEntrySchema).max(500).optional(),
 });
 export type Session = z.infer<typeof SessionSchema>;
 

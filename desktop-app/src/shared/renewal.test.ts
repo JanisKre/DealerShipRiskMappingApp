@@ -27,6 +27,65 @@ function row(
   return { id, name, address, ...extra };
 }
 
+describe("matching by contract number", () => {
+  const existing = [
+    site("a", "Autohaus Müller", "Hauptstraße 1, 01219 Dresden", {
+      contractId: "V-100",
+    }),
+    site("b", "Autohaus Müller", "Neue Straße 7, 01219 Dresden", {
+      contractId: "V-200",
+    }),
+    site("c", "Autohaus Nord", "Hafen 3, 20095 Hamburg", {
+      contractId: "V-300",
+    }),
+    site("d", "Autohaus Süd", "Ring 4, 80331 München", { contractId: "V-300" }),
+  ];
+
+  it("matches by the contract number before address and name", () => {
+    const matches = matchRenewalRows(
+      [
+        // Address and name point at "a", the contract number at "b".
+        row("x1", "Autohaus Müller", "Hauptstraße 1, 01219 Dresden", {
+          contractId: " v-200 ",
+        }),
+      ],
+      existing,
+    );
+    expect(matches[0]).toEqual({
+      kind: "matched",
+      existingId: "b",
+      by: "contractId",
+    });
+  });
+
+  it("falls back to address and name when the number is unknown or shared", () => {
+    const matches = matchRenewalRows(
+      [
+        row("x1", "Autohaus Müller", "Hauptstraße 1, 01219 Dresden", {
+          contractId: "V-999",
+        }),
+        // V-300 belongs to two stored sites: no key, address decides.
+        row("x2", "Autohaus Nord", "Hafen 3, 20095 Hamburg", {
+          contractId: "V-300",
+        }),
+      ],
+      existing,
+    );
+    expect(matches[0]).toMatchObject({ existingId: "a", by: "address" });
+    expect(matches[1]).toMatchObject({ existingId: "c", by: "address" });
+  });
+
+  it("records a changed contract number in the contract changes", () => {
+    const changes = contractChanges(
+      site("a", "A", undefined, { contractId: "V-1" }),
+      row("x", "A", undefined, { contractId: "V-2" }),
+    );
+    expect(changes).toEqual([
+      { field: "contractId", before: "V-1", after: "V-2" },
+    ]);
+  });
+});
+
 describe("matchRenewalRows", () => {
   const existing = [
     site("a", "Autohaus Müller GmbH", "Hauptstraße 1, 01219 Dresden"),

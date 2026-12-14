@@ -20,6 +20,8 @@ export const PROMPT_FENCE_TAGS = [
   "description",
   "reply",
   "tools",
+  "addresses",
+  "values",
 ] as const;
 export type PromptFenceTag = (typeof PROMPT_FENCE_TAGS)[number];
 

@@ -82,6 +82,7 @@ import {
 import { HistorySection } from "./detail/HistorySection";
 import { addressLine, Disclosure } from "./detail/shared";
 import { isReviewCurrent, reviewReasons } from "./reviewQueue";
+import type { ReviewReason } from "@shared/review-plan";
 import { HailOverview } from "./detail/HailSections";
 import { BoundaryPanel } from "./detail/BoundaryPanel";
 import { VehiclePanel } from "./detail/VehiclePanel";
@@ -182,6 +183,21 @@ export function DealershipDetailDialog({
   );
 }
 
+/** Review reasons checked on the site tab. */
+const SITE_TAB_REASONS: ReadonlySet<ReviewReason> = new Set([
+  "boundary",
+  "boundaryAi",
+  "imagery",
+  "imageUnusableAi",
+  "handCount",
+]);
+/** Review reasons checked in the image history on the site tab. */
+const HISTORY_REASONS: ReadonlySet<ReviewReason> = new Set([
+  "imagery",
+  "imageUnusableAi",
+  "handCount",
+]);
+
 function DetailBody({
   d,
   onClose,
@@ -240,13 +256,13 @@ function DetailBody({
   stepRef.current = step;
 
   // A review run opens each location where its open point is checked: the
-  // boundary and the aerial image are on the site tab.
+  // boundary, the aerial image, the image checks and the hand counts are on
+  // the site tab.
   const reasons = reviewReasons(t, d, dealerships, parameters);
   const reviewOpen = inReview && !isReviewCurrent(d);
-  const reviewTab: DetailTab =
-    reasons.includes("boundary") || reasons.includes("imagery")
-      ? "site"
-      : "overview";
+  const reviewTab: DetailTab = reasons.some((r) => SITE_TAB_REASONS.has(r))
+    ? "site"
+    : "overview";
   const reviewTabRef = useRef(reviewTab);
   reviewTabRef.current = reviewTab;
   // An old image is checked in the image history, so a review opens it.
@@ -262,7 +278,10 @@ function DetailBody({
     bodyRef.current?.scrollTo({ top: 0 });
   }, [tab, d.id]);
   const reviewImageryRef = useRef(false);
-  reviewImageryRef.current = reviewOpen && reasons.includes("imagery");
+  // An old image, an unusable one and a hand-count deviation are checked in
+  // the image history.
+  reviewImageryRef.current =
+    reviewOpen && reasons.some((r) => HISTORY_REASONS.has(r));
   useEffect(() => {
     if (inReview) setTab(reviewTabRef.current);
     setHistoryOpen(reviewImageryRef.current);

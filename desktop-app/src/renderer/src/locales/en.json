@@ -14,7 +14,8 @@
       "matchedBy": {
         "id": "Updates “{{name}}” (same ID)",
         "address": "Updates “{{name}}” (same address)",
-        "name": "Updates “{{name}}” (same name)"
+        "name": "Updates “{{name}}” (same name)",
+        "contractId": "Updates “{{name}}” (same contract number / site ID)"
       },
       "noChanges": "No change to the contract data"
     },
@@ -82,7 +83,8 @@
       "limit": "Limit",
       "deductible": "Deductible",
       "reviewStatus": "Review status",
-      "imageDate": "Image date"
+      "imageDate": "Image date",
+      "contractId": "Contract no. / site ID"
     },
     "bulk": {
       "reanalyze": "Reanalyze",
@@ -94,7 +96,15 @@
       "reviewStatusSet_other": "Review status “{{status}}” set for {{count}} sites",
       "reports": "Export site reports",
       "reportsExported": "Site reports saved in {{name}}",
-      "reportsTooMany": "At most {{max}} site reports at once – select fewer sites."
+      "reportsTooMany": "At most {{max}} site reports at once – select fewer sites.",
+      "reviewDialog": {
+        "title": "Set review status",
+        "description_one": "Set review status “{{status}}” for {{count}} site. An existing reason is replaced.",
+        "description_other": "Set review status “{{status}}” for {{count}} sites. An existing reason is replaced.",
+        "reason": "Reason (optional, applies to all selected sites)",
+        "confirm": "Set status"
+      },
+      "reportsCombined": "Export site reports as one PDF"
     }
   },
   "nav": {
@@ -322,27 +332,27 @@
       },
       "capacityZone1Eur": {
         "label": "Underwriting capacity hail zone 1",
-        "description": "Highest exposure to be written in hail zone 1. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 1. 0 = no underwriting capacity set."
       },
       "capacityZone2Eur": {
         "label": "Underwriting capacity hail zone 2",
-        "description": "Highest exposure to be written in hail zone 2. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 2. 0 = no underwriting capacity set."
       },
       "capacityZone3Eur": {
         "label": "Underwriting capacity hail zone 3",
-        "description": "Highest exposure to be written in hail zone 3. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 3. 0 = no underwriting capacity set."
       },
       "capacityZone4Eur": {
         "label": "Underwriting capacity hail zone 4",
-        "description": "Highest exposure to be written in hail zone 4. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 4. 0 = no underwriting capacity set."
       },
       "capacityZone5Eur": {
         "label": "Underwriting capacity hail zone 5",
-        "description": "Highest exposure to be written in hail zone 5. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 5. 0 = no underwriting capacity set."
       },
       "capacityZone6Eur": {
         "label": "Underwriting capacity hail zone 6",
-        "description": "Highest exposure to be written in hail zone 6. 0 = no capacity set."
+        "description": "Highest exposure to be written in hail zone 6. 0 = no underwriting capacity set."
       },
       "scenarioDamageLow": {
         "label": "Low scenario damage share",
@@ -528,6 +538,13 @@
       "deleted": "Template “{{name}}” deleted",
       "delete": "Delete template “{{name}}”",
       "nameRequired": "Enter a name to save."
+    },
+    "log": {
+      "title": "Parameter change log",
+      "summary_one": "{{count}} change",
+      "summary_other": "{{count}} changes",
+      "hint": "Who set which parameter from which value to which, and when, with the calibration status afterwards. Applies to the whole portfolio and is part of exports with the notes and history option.",
+      "noEditor": "no short name"
     }
   },
   "settings": {
@@ -640,7 +657,7 @@
           "available": "Not connected"
         },
         "notes": {
-          "screening": "Weather-based approximation from Open-Meteo data (CAPE over fixed summer half-years) plus postcode hail zones. Not a catastrophe model. The free Open-Meteo API is for non-commercial use only; commercial use needs an Open-Meteo subscription.",
+          "screening": "Weather-based approximation from Open-Meteo data (thunderstorm potential over fixed summer half-years, from the CAPE weather measure) plus postcode hail zones. Not a catastrophe model. The free Open-Meteo API is for non-commercial use only; commercial use needs an Open-Meteo subscription.",
           "catnet": "Swiss Re hazard data for locations worldwide; the app uses the hail value.",
           "munichre": "Location scores including hail (formerly NATHAN); the app uses the hail score.",
           "moodys": "Risk scores for more than 100 countries; the app uses the hail score.",
@@ -914,7 +931,9 @@
     "general": {
       "description": "How the app looks and which language it uses.",
       "summary": "{{language}} · {{theme}}",
-      "languageHint": "Language of the interface."
+      "languageHint": "Language of the interface.",
+      "editor": "Your short name",
+      "editorHint": "Shown on review decisions and in the change history. The same field as in a site's review section."
     },
     "detectionDisplay": {
       "title": "Vehicles on the map",
@@ -1151,7 +1170,7 @@
         "hazardProxy": "Hazard values are location-level proxies and should be validated before underwriting decisions",
         "notEngineeringAssessment": "Not a catastrophe-model or engineering assessment",
         "weatherWindow": "92-day weather window with screening proxies",
-        "weatherSeasons": "CAPE frequency over fixed summer half-years (April–September) with screening proxies",
+        "weatherSeasons": "Thunderstorm-potential frequency (CAPE) over fixed summer half-years (April–September) with screening proxies",
         "hailZoneRegional": "Postcode hail zone describes regional hazard, not the individual site",
         "openMeteoLicence": "Open-Meteo free API: non-commercial use only; data CC BY 4.0",
         "noWeatherMethod": "No postcode hail zone, no weather service: neutral placeholder",
@@ -1182,13 +1201,18 @@
         "cascadeOsmDealerArea": "dealer area from OpenStreetMap",
         "cascadeParcel": "parcel at the point",
         "cascadeSiteParcels": "cadastral parcels of the site (site model)",
-        "cascadeParcelsNoLot": "cadastral parcels at the point, no vehicle lot seen",
+        "cascadeParcelsNoLot": "cadastral parcels at the point, no dealership lot seen",
         "anchor": "anchor point: {{source}}",
         "anchorOfficial": "official house coordinate ({{register}})",
         "boundaryConfirmed": "Boundary visually confirmed on {{date}}, not a cadastral survey",
         "vehicleDetectorSource": "Vehicle detection (local detection model)",
         "vehicleDetectorMethod": "Vehicles detected in the aerial image ({{resolution}} m per pixel)",
-        "customModel": "Own model, not verified"
+        "customModel": "Own model, not verified",
+        "zoneNoService": "No zone, no weather service",
+        "zoneUnreachable": "Weather service unreachable",
+        "zoneNoServiceLimit": "The hail zone is a neutral placeholder, not an estimate: there is no postcode hail zone and the weather service is switched off.",
+        "zoneUnreachableLimit": "The hail zone is a neutral placeholder, not an estimate: there is no postcode hail zone and the weather service could not be reached.",
+        "zonePlaceholderMethod": "hail zone from a neutral placeholder score: no postcode zone and no weather data"
       },
       "osmLoading": "Loading OSM info…",
       "osmHeading": "From OpenStreetMap",
@@ -1408,7 +1432,7 @@
         "noLotAtPoint": "no dealership vehicles at the point – check where the point is",
         "winterImagery": "winter image: vehicles in shadow may be missing",
         "legacyEngine": "detected by an older version – re-analyze",
-        "anchorOffLot": "the point lies beside the vehicle lot – check the plot",
+        "anchorOffLot": "the point lies beside the dealership lot – check the plot",
         "staleImagery": "the aerial image is several years old – the site may have changed",
         "pointOffSite": "the point lies in woodland or open land with no building or vehicles – correct the position"
       },
@@ -1542,7 +1566,8 @@
           "hint": "When the lot changed: keep today's outline for the images taken before the change, then redraw today's outline on the map. Older images stay counted inside the lot as it was. Only the image series uses earlier outlines; the risk keeps today's.",
           "failed": "The outlines could not be saved"
         }
-      }
+      },
+      "contractIdLabel": "Contract number / site ID"
     },
     "hailEal": "Hail EAL",
     "noMatchTitle": "No locations match the filters",
@@ -2616,7 +2641,8 @@
       "street": "Street",
       "houseNumber": "House number",
       "postalCode": "Postal code",
-      "city": "City"
+      "city": "City",
+      "contractId": "Contract number / site ID"
     },
     "targetTitle": "Destination",
     "targetNew": "Create a new portfolio",
@@ -2790,8 +2816,15 @@
     "reason": {
       "boundary": "Check lot boundary",
       "imagery": "Aerial image outdated",
-      "underwriting": "Underwriting notice"
+      "underwriting": "Underwriting notice",
+      "boundaryAi": "Boundary does not fit according to the image check",
+      "imageUnusableAi": "Aerial image unusable",
+      "handCount": "Deviation from the hand count"
     },
+    "aiObservation": "AI observation by {{model}}, {{date}}",
+    "unknownModel": "unknown model",
+    "handCountDetail_one": "image of {{date}}: vehicle detection {{detector}}, by hand {{truth}}",
+    "handCountDetail_other": "{{count}} images, latest image of {{date}}: vehicle detection {{detector}}, by hand {{truth}}",
     "skip": "Skip",
     "next": "Next",
     "confirmBoundaryAndNext": "Confirm boundary · next",
@@ -2806,7 +2839,8 @@
       "correctBoundary": "check or correct the boundary on the map",
       "reanalyze": "re-analyze on the newest available aerial image",
       "compareImagery": "compare in the image series whether the site has changed (no newer aerial image sharp enough for counting is available)",
-      "readUnderwriting": "read the underwriting notices in the dialog"
+      "readUnderwriting": "read the underwriting notices in the dialog",
+      "checkHandCount": "compare the hand counts with the vehicle detection in the image series"
     },
     "reanalyze": "Re-analyze",
     "aiOrder": "AI order",
@@ -2927,7 +2961,32 @@
     "postcodeDiffers": "Found in postcode {{found}} instead of {{requested}} – please check",
     "streetOnly": "Only the street was found, not no. {{number}} – the site is placed roughly",
     "fileRow": "Row in file",
-    "showMore": "Show {{count}} more"
+    "showMore": "Show {{count}} more",
+    "repair": {
+      "fromRules": "Suggested correction ({{fixes}})",
+      "fromAi": "Correction suggested by the AI",
+      "found": "Found: {{label}}",
+      "accept": "Apply",
+      "dismiss": "Dismiss",
+      "fix": {
+        "spacing": "spacing",
+        "abbreviation": "abbreviation written out",
+        "houseNumber": "house number separated",
+        "houseNumberRange": "first number of the range",
+        "postcodeTown": "postcode before the town",
+        "umlauts": "umlauts"
+      },
+      "aiLocal_one": "AI suggestion for {{count}} address",
+      "aiLocal_other": "AI suggestion for {{count}} addresses",
+      "aiCloud_one": "Get AI suggestion for {{count}} address",
+      "aiCloud_other": "Get AI suggestions for {{count}} addresses",
+      "consent_one": "Send the address of {{count}} row to {{host}} (this import only). No name and no other columns.",
+      "consent_other": "Send the addresses of {{count}} rows to {{host}} (this import only). No names and no other columns.",
+      "aiNone": "The AI found no address that the geocoder confirms.",
+      "aiFound_one": "{{count}} AI suggestion found by the geocoder",
+      "aiFound_other": "{{count}} AI suggestions found by the geocoder",
+      "aiFailed": "AI suggestion not available"
+    }
   },
   "a2ui": {
     "needsAi": "AI dashboards need an AI provider",
@@ -3284,6 +3343,118 @@
     "count_one": "{{count}} point",
     "count_other": "{{count}} points"
   },
+  "portfolioQuery": {
+    "title": "Computed over all sites",
+    "matched": "{{matched}} of {{total}} sites",
+    "measure": {
+      "eal": "Hail EAL",
+      "exposure": "Exposure",
+      "vehicles": "Vehicles"
+    },
+    "withoutValue_one": "({{count}} site without a value, not counted)",
+    "withoutValue_other": "({{count}} sites without a value, not counted)",
+    "sites_one": "{{count}} site",
+    "sites_other": "{{count}} sites",
+    "none": "not given",
+    "estimate": "Screening estimate, not an underwriting decision.",
+    "unsupported": "The computed result does not back these numbers in the answer: {{numbers}}",
+    "checked": "Every number in the answer is backed by the computed result.",
+    "chip": {
+      "all": "All sites",
+      "hailZone": "Hail zone {{zone}}",
+      "hailZoneRange": "Hail zone {{min}}–{{max}}",
+      "minHailZone": "Hail zone {{zone}} or higher",
+      "maxHailZone": "Hail zone {{zone}} or lower",
+      "business": {
+        "existing": "Existing business",
+        "new": "New business"
+      },
+      "salesPartner": "Sales partner: {{value}}",
+      "subPortfolio": "Sub-portfolio: {{value}}",
+      "group": "Group: {{value}}",
+      "city": "Town: {{value}}",
+      "postcodePrefix": "Postcode {{value}}…",
+      "boundaryReview": "Boundary to check",
+      "status": {
+        "analysed": "analyzed",
+        "notAnalysed": "not analyzed",
+        "withEal": "with hail EAL",
+        "withoutEal": "without hail EAL"
+      }
+    }
+  },
+  "screeningRun": {
+    "button": "Screening up to review",
+    "buttonHint": "Analysis, optional AI site questions, then the review list",
+    "title": "Screening up to review",
+    "description": "A fixed sequence: the app analyzes, optionally asks the AI and lists what you need to look at. Nothing is decided automatically.",
+    "step": {
+      "analysis": "Analysis of every site without a result",
+      "ai": "Optional: AI site questions on the aerial images",
+      "review": "Review list and summary"
+    },
+    "withAi": "Include AI site questions ({{engine}})",
+    "budget": "At most {{calls}} requests and aerial images per run; stops after {{failures}} failures in a row or when the AI policy blocks.",
+    "noAi": "No source for the site questions is set up: the run analyzes and builds the review list without AI.",
+    "start": "Start run",
+    "stop": "Stop",
+    "again": "New run",
+    "startReview": "Start review",
+    "busy": "An analysis or a run is already running, or the portfolio is empty.",
+    "progress": "{{done}} of {{total}}",
+    "phase": {
+      "analysis": "Analysis running",
+      "ai": "AI site questions",
+      "review": "Building the review list"
+    },
+    "stopped": "The run was stopped; the result shows the state up to then.",
+    "result": {
+      "analysis": "{{analysed}} of {{total}} sites analyzed ({{started}} started in this run).",
+      "ai": "AI site questions: {{answered}} of {{asked}} sites answered ({{calls}} requests, {{images}} aerial images)."
+    },
+    "aiSkip": {
+      "notWanted": "AI site questions: not selected.",
+      "noEngine": "AI site questions: no source set up.",
+      "notSetUp": "AI site questions: AI not set up.",
+      "notCapable": "AI site questions: the connection test found that the configured model cannot read images.",
+      "policy": "AI site questions: not allowed by your organization's AI policy.",
+      "nothingToAsk": "AI site questions: every analyzed site already has answers."
+    },
+    "aiStop": {
+      "done": "done",
+      "budgetCalls": "request budget reached",
+      "budgetImages": "image budget reached",
+      "policyBlocked": "blocked by the AI policy",
+      "failures": "too many failures in a row",
+      "stopped": "stopped"
+    },
+    "todoTitle": "What you need to look at",
+    "todoNone": "Nothing open: no review points, no failed analyses.",
+    "todo": {
+      "review_one": "{{count}} site with open review points",
+      "review_other": "{{count}} sites with open review points",
+      "analysisFailed_one": "{{count}} analysis failed (check address, aerial image or network)",
+      "analysisFailed_other": "{{count}} analyses failed (check address, aerial image or network)",
+      "analysisWaiting_one": "{{count}} imported row still waits for the analysis",
+      "analysisWaiting_other": "{{count}} imported rows still wait for the analysis",
+      "aiFailed_one": "AI site questions failed for {{count}} site",
+      "aiFailed_other": "AI site questions failed for {{count}} sites",
+      "aiNotAsked_one": "{{count}} site without AI site questions ({{reason}})",
+      "aiNotAsked_other": "{{count}} sites without AI site questions ({{reason}})",
+      "aiPolicy": "The AI policy blocked the site questions; ask your IT if they should run."
+    },
+    "disclaimer": "The app counts every number itself. AI answers become review points only through fixed rules; the hail EAL remains a screening estimate, not an underwriting decision."
+  },
+  "reportCommentary": {
+    "take": "Add to report",
+    "taken": "AI commentary added to the site report",
+    "removed": "AI commentary removed from the site report",
+    "inReport": "AI commentary in the site report",
+    "meta": "Written by {{model}} ({{promptId}}) on {{written}}, added on {{approved}}. Labelled as AI-generated in the report.",
+    "outdated": "outdated",
+    "outdatedHint": "The site has been recalculated since. The report leaves the commentary out until you add a new memo.",
+    "remove": "Remove from report"
+  },
   "evidenceMemo": {
     "write": "Write a memo with checked figures",
     "basedOn": "Based on:",
@@ -3409,6 +3580,7 @@
     "more": "The newest {{shown}} of {{total}} entries. The export contains all of them.",
     "refresh": "Refresh",
     "export": "Export as JSON",
+    "exportCsv": "Export as CSV",
     "exported": "Record book exported: {{name}}",
     "clear": "Clear the record",
     "clearTitle": "Clear the AI record book?",
@@ -3517,7 +3689,8 @@
     "openedView": "Page “{{view}}” opened",
     "startedAnalysis_one": "Analysis started for {{count}} location",
     "startedAnalysis_other": "Analysis started for {{count}} locations",
-    "stoppedAnalysis": "Analysis is being stopped"
+    "stoppedAnalysis": "Analysis is being stopped",
+    "startedScreening": "Screening up to review started"
   },
   "importAssumptions": {
     "title": "Assumptions for the analysis",
