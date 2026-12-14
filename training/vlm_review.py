@@ -159,7 +159,7 @@ def cmd_score(args) -> None:
     print(f"→ {out}")
 
 
-def trusted_kinds(reviewer: str) -> set[str]:
+def decidable_kinds(reviewer: str) -> set[str]:
     path = REVIEWS / f"score-{reviewer}.json"
     if not path.exists():
         return set()
@@ -170,8 +170,8 @@ def trusted_kinds(reviewer: str) -> set[str]:
 def cmd_apply(args) -> None:
     if not args.auto:
         raise SystemExit("answers are stored as hints already (the studio shows them); pass --auto to let trusted answers decide")
-    trusted = trusted_kinds(args.reviewer)
-    if not trusted:
+    decidable = decidable_kinds(args.reviewer)
+    if not decidable:
         raise SystemExit(f"{args.reviewer} is not trusted for any kind of question yet — `score {args.reviewer}` first (needs ≥ {MIN_SCORED} scored answers)")
     protected = val_sites() | test_sites()
     decided = 0
@@ -184,13 +184,13 @@ def cmd_apply(args) -> None:
             review = (b.get("reviews") or {}).get(args.reviewer)
             if not review or b.get("decision") is not None or b.get("origin") != "model":
                 continue
-            if review["answer"] == "no" and kind(b) in trusted:
+            if review["answer"] == "no" and kind(b) in decidable:
                 b.update(decision="no", decidedBy=f"reviewer:{args.reviewer}", decidedAt=dt.datetime.now().isoformat(timespec="seconds"))
                 decided += 1
                 changed = True
         if changed:
             write_json_atomic(path, tile)
-    print(f"{decided} questions decided by {args.reviewer} (only 'no' on: {', '.join(sorted(trusted)) or 'nothing'})")
+    print(f"{decided} questions decided by {args.reviewer} (only 'no' on: {', '.join(sorted(decidable)) or 'nothing'})")
 
 
 def main() -> None:

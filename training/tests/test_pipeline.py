@@ -129,8 +129,8 @@ class Reviewers(unittest.TestCase):
             {"kind": "edge", "answer": "car", "n": 80, "right": 80, "wilsonLower": 0.95},
         ]
         (vlm_review.REVIEWS / "score-unit.json").write_text(json.dumps({"rows": rows}))
-        self.assertEqual(vlm_review.trusted_kinds("unit"), {"small"})
-        self.assertEqual(vlm_review.trusted_kinds("nobody"), set())
+        self.assertEqual(vlm_review.decidable_kinds("unit"), {"small"})
+        self.assertEqual(vlm_review.decidable_kinds("nobody"), set())
 
 
 class Ledger(unittest.TestCase):
