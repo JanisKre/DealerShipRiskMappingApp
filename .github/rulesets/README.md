@@ -52,9 +52,10 @@ These live in the repository settings and are not stored as files:
   tokens should not carry it.
 - Anyone with write access can start a workflow from their own branch,
   including a changed one, and give it a write token and an OIDC token.
-  Environments protect the workflows on `main`, not that. Collaborators
-  who do not need to push get the Triage role, and a release attestation
-  is checked against its tag (`--source-ref`), which only admins create.
+  Environments protect the workflows on `main`, not that, so write access
+  goes only to people the maintainer trusts (the current collaborators are),
+  and a release attestation is checked against its tag (`--source-ref`),
+  which only admins create.
 - CI and release installs run with `--ignore-scripts`: the runners' npm 10
   does not read `allowScripts` in package.json. No check needs a script;
   the release builds the native modules for Electron with `npm run rebuild`.
