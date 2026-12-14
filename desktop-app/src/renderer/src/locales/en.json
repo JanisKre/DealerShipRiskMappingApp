@@ -208,6 +208,7 @@
     "aiNotConfigured": "AI is not set up yet. Choose a provider and model in Settings → AI.",
     "aiBlockedByPolicy": "Your IT does not allow this AI request on this computer (policy).",
     "proxyAuthMissing": "Proxy sign-in missing or cancelled.",
+    "egressBlocked": "Request not sent: the server is neither one of the app’s services nor an address from the settings.",
     "pickDate": "Pick a date",
     "loading": "Loading…",
     "operationFailed": "The operation could not be completed.",

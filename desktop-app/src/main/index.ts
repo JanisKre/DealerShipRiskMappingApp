@@ -41,6 +41,7 @@ import {
   stopAgentGateway,
   syncAgentGateway,
 } from "./services/ai/agent-gateway/gateway.service";
+import { configuredEgressHosts } from "@shared/egress-hosts";
 import { IPC } from "@shared/ipc-channels";
 import { applyPendingDataReset } from "./services/core/data-reset.service";
 import {
@@ -49,10 +50,12 @@ import {
   setHttpTransport,
   setUserAgent,
 } from "./services/core/http.service";
+import { setConfiguredEgressHosts } from "./services/core/egress";
 import { installFileLogging, logToFile } from "./services/core/log.service";
 import { startUpdateChecks } from "./services/core/update.service";
 import {
   applyProxyPolicy,
+  getPolicy,
   loadPolicy,
   policyWindowHosts,
   proxyPromptAllowed,
@@ -589,6 +592,12 @@ app.whenReady().then(() => {
   }
   // Databases, backups and logs: readable by this user only.
   restrictDataFiles(userDataDir);
+  // Requests beyond the built-in services go only to the addresses saved in
+  // the settings and the policy (@shared/egress-hosts); read from the
+  // database, hence installed once it is open.
+  setConfiguredEgressHosts(() =>
+    configuredEgressHosts(getSettings(), getPolicy(), policyWindowHosts()),
+  );
   // AI record book: every provider request is written to the local database.
   configureAiLog(
     (entry) =>

@@ -190,7 +190,10 @@ dealership-risk-desktop/
   off the app/IPC event loop (equivalent to DRM's worker_threads)
 - Outgoing HTTP goes through `fetchWithResilience` (`http.service.ts`), whose
   transport is Electron's `net.fetch` in the main and utility processes:
-  system proxy and OS certificate store, HTTP(S) only, no cookies
+  system proxy and OS certificate store, HTTP(S) only, no cookies. It
+  sends only to this computer, the built-in services
+  (`src/shared/egress-hosts.ts`) and addresses from the settings or the
+  policy; anything else is refused before it leaves (`EGRESS_BLOCKED`)
 - The renderer is served from its own `app://bundle/` scheme
   (`app-protocol.ts`), never `file://`: only files below `out/renderer` can
   be read through it, and every answer carries the Content Security Policy

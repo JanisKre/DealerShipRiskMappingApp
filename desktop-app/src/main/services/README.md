@@ -98,6 +98,7 @@ Every feature works without AI (docs/ai-features.md); these add to it.
 | `policy.service.ts`, `proxy-auth.service.ts`            | Machine-wide policy; proxy credential prompt.           |
 | `proxy-signin.service.ts`                               | Proxy sign-in for the app's own requests.               |
 | `http.service.ts`, `cache.service.ts`, `log.service.ts` | Bounded HTTP, the persistent cache, the local log file. |
+| `egress.ts`                                             | Which hosts a request may go to.                        |
 | `backup.service.ts`, `data-reset.service.ts`            | Database backup/restore and "delete all data".          |
 | `diagnostics.service.ts`, `diagnostics-report.ts`       | Diagnostics report for support.                         |
 | `update.service.ts`, `update-release.ts`                | Update check against the GitHub releases.               |

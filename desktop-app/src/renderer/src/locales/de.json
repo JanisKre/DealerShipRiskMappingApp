@@ -208,6 +208,7 @@
     "aiNotConfigured": "KI ist noch nicht eingerichtet. Anbieter und Modell unter Einstellungen → KI wählen.",
     "aiBlockedByPolicy": "Deine IT erlaubt diese KI-Anfrage auf diesem Rechner nicht (Richtlinie).",
     "proxyAuthMissing": "Anmeldung am Proxy fehlt oder wurde abgebrochen.",
+    "egressBlocked": "Anfrage nicht gesendet: Der Server gehört weder zu den Diensten der App noch zu einer Adresse aus den Einstellungen.",
     "pickDate": "Datum wählen",
     "loading": "Lädt…",
     "operationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",

@@ -61,6 +61,15 @@ Relevant security properties already in place:
   `x-goog-api-key`) refuse redirects, so a redirect cannot forward the key
   to another host. Responses of user-configured servers (MCP, own tile
   server) are size-limited while they stream
+- The main process and its workers send requests only to this computer,
+  to the services built into the app, and to the addresses saved in the
+  settings or the managed policy; beyond this computer only over HTTPS.
+  The check sits in the one function every request passes
+  (`fetchWithResilience`), so a service that forgot to validate an address
+  cannot send to it. `src/shared/egress-hosts.ts` is the complete list of
+  built-in hosts; a test fails when the code names a host that is not on
+  it. Redirects of a listed service are followed (release assets, model
+  files); requests that carry a key never follow one
 - The agent gateway token never reaches the window: the settings card
   copies setup text with a placeholder that the main process fills in
 - Images: the window's CSP allows `img-src https:` (for a user's own tile

@@ -6,8 +6,10 @@
  * requests opt out by default so they are never duplicated accidentally.
  */
 
+import { EGRESS_BLOCKED } from "@shared/egress-hosts";
 import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import { currentAbortSignal } from "../analysis/job-signal";
+import { refusedEgressHost } from "./egress";
 
 export interface HttpRequestOptions {
   /** Time until the response headers arrive. */
@@ -64,6 +66,25 @@ export class ProxyAuthError extends HttpRequestError {
       { status: 407 },
     );
     this.name = "ProxyAuthError";
+    this.host = host;
+  }
+}
+
+/**
+ * The request's host is neither this computer, nor a service built into
+ * the app, nor an address from the settings or the managed policy
+ * (`@shared/egress-hosts`). Nothing was sent, and nothing is retried. The
+ * message starts with `EGRESS_BLOCKED`, which the window translates
+ * (`errorReason` in renderer/lib/notify.ts).
+ */
+export class EgressBlockedError extends HttpRequestError {
+  readonly host: string;
+
+  constructor(host: string) {
+    super(
+      `${EGRESS_BLOCKED}: ${host} is not a service of this app or an address from the settings.`,
+    );
+    this.name = "EgressBlockedError";
     this.host = host;
   }
 }
@@ -259,11 +280,14 @@ class HostGate {
 
 const hostGates = new Map<string, HostGate>();
 
+function requestUrl(input: RequestInfo | URL): string {
+  return input instanceof Request ? input.url : String(input);
+}
+
 function hostGateFor(input: RequestInfo | URL): HostGate | null {
   let host: string;
   try {
-    host = new URL(input instanceof Request ? input.url : String(input))
-      .hostname;
+    host = new URL(requestUrl(input)).hostname;
   } catch {
     return null;
   }
@@ -313,6 +337,9 @@ export async function fetchWithResilience(
       }
     : requestInit;
   init.signal?.throwIfAborted();
+  // The one place every request passes: no caller can skip the host check.
+  const refused = refusedEgressHost(requestUrl(input));
+  if (refused !== null) throw new EgressBlockedError(refused);
   const method = (init.method ?? "GET").toUpperCase();
   const isIdempotent = ["GET", "HEAD", "OPTIONS"].includes(method);
   const retries = options.retries ?? (isIdempotent ? DEFAULT_RETRIES : 0);

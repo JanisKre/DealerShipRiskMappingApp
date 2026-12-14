@@ -178,7 +178,9 @@ Unknown keys count as errors. A UTF-8 byte order mark is accepted.
 URLs must use HTTPS, or HTTP on this computer (`localhost`, `127.0.0.1`,
 `[::1]`), and carry no user name, password, query or fragment, the same
 rules as a custom Overpass server. Geocoder requests are made by the main
-process, which has no host allowlist, so no other setting is needed.
+process. It sends requests only to the app's built-in services and to the
+addresses in the settings and in this policy, so a geocoder named here is
+reachable without any other setting.
 
 ### Example
 

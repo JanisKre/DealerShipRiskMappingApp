@@ -13,6 +13,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     environment: "node",
+    // The HTTP service's host check is on by default (fail closed); tests
+    // use made-up hosts and switch it off here.
+    setupFiles: ["src/main/services/core/egress.test-setup.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov", "json-summary"],

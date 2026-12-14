@@ -9,6 +9,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Settings open on what matters.** Each tab starts with one card open
+  (General, AI assistant, Hail data source); a card whose state needs the
+  user opens too (no detection model, a waiting update, a gateway that is
+  on but not running). Folded cards name the current value, the hail
+  provider list folds inside its card, and a card the user opened or
+  folded stays that way across tab changes until the app is closed
+  ([rules](./docs/ui-system.md#folding-progressive-disclosure)).
 - **Main-process services sorted into domain folders.** The flat files in
   `desktop-app/src/main/services/` moved, with their tests, into `analysis/`,
   `search/`, `boundary/`, `parcels/`, `geodata/`, `imagery/`, `hail/`, `io/`,
@@ -215,6 +222,17 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- **The main process sends requests only where the app is meant to send
+  them.** Every request already went through one function
+  (`fetchWithResilience`); it now refuses a host that is neither this
+  computer, nor a service built into the app
+  (`desktop-app/src/shared/egress-hosts.ts`, the complete list), nor an
+  address saved in the settings or the managed policy. Beyond this computer
+  only HTTPS is sent. Until now each service checked its own address, so a
+  new caller that forgot would have sent to whatever it was handed. A
+  refused request is logged once per host and shown as "Request not sent
+  …" (`EGRESS_BLOCKED`). A test fails when the code names a host that is
+  not on the list. Redirects of a listed service are still followed.
 - The AI policy also gates MCP server connections (test and chat lookups)
   and Ollama model downloads: `off` blocks them, `local-only` allows only
   this computer.

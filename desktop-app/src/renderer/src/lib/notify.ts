@@ -1,5 +1,6 @@
 import { toast, type ExternalToast } from "sonner";
 import i18n from "@renderer/i18n";
+import { EGRESS_BLOCKED } from "@shared/egress-hosts";
 import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
 import { AI_BLOCKED_BY_POLICY } from "@shared/policy";
 import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
@@ -76,6 +77,7 @@ export function errorReason(error: unknown): string {
   // Also inside a service's own message ("Geocoding failed: PROXY_AUTH_…").
   if (reason.includes(PROXY_AUTH_MISSING))
     return i18n.t("common.proxyAuthMissing");
+  if (reason.includes(EGRESS_BLOCKED)) return i18n.t("common.egressBlocked");
   return reason;
 }
 

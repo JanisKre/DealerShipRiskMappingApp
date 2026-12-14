@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setConfiguredEgressHosts, setEgressEnforced } from "./egress";
 import {
+  EgressBlockedError,
   electronNetTransport,
   fetchWithResilience,
   parseRetryAfter,
@@ -13,6 +15,59 @@ afterEach(() => {
   setHttpTransport(null);
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe("the host check", () => {
+  afterEach(() => {
+    setEgressEnforced(false);
+    setConfiguredEgressHosts(null);
+  });
+
+  it("sends nothing to a host the app does not know, and does not retry", async () => {
+    setEgressEnforced(true);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("ok"));
+
+    const request = fetchWithResilience(
+      "https://unlisted.example/collect?data=secret",
+      {},
+      { backoffMs: 0 },
+    );
+
+    await expect(request).rejects.toBeInstanceOf(EgressBlockedError);
+    await expect(request).rejects.toThrow(/^EGRESS_BLOCKED: unlisted\.example/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends to built-in services, this computer and saved addresses", async () => {
+    setEgressEnforced(true);
+    setConfiguredEgressHosts(() => ["ai.corp.example"]);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("ok"));
+
+    for (const url of [
+      "https://api.github.com/repos/x/y/releases/latest",
+      "http://localhost:11434/api/tags",
+      "https://ai.corp.example/v1/models",
+    ])
+      expect((await fetchWithResilience(url)).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses plain HTTP beyond this computer, also to a saved address", async () => {
+    setEgressEnforced(true);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    setConfiguredEgressHosts(() => ["ai.corp.example"]);
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    await expect(
+      fetchWithResilience("http://ai.corp.example/v1/models"),
+    ).rejects.toBeInstanceOf(EgressBlockedError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("fetchWithResilience", () => {

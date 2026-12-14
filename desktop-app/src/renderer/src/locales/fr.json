@@ -208,6 +208,7 @@
     "aiNotConfigured": "L'IA n'est pas encore configurée. Choisissez un fournisseur et un modèle dans Paramètres → IA.",
     "aiBlockedByPolicy": "Votre service informatique n’autorise pas cette requête IA sur cet ordinateur (stratégie).",
     "proxyAuthMissing": "Connexion au proxy manquante ou annulée.",
+    "egressBlocked": "Requête non envoyée : le serveur ne fait partie ni des services de l’application ni d’une adresse des paramètres.",
     "pickDate": "Choisir une date",
     "loading": "Chargement…",
     "operationFailed": "L’opération n’a pas pu aboutir.",
