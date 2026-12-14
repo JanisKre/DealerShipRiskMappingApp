@@ -307,6 +307,16 @@ lies above the reference (`rankByRatio`); sites without one come last. The
 figures follow the stock view threshold. There is no portfolio-wide scan:
 a site enters the ranking once its series was scanned in its details.
 
+## The boundary
+
+A scanned series is evidence for the site's outline as well: a new
+analysis of the site reads the vehicles of every usable archived image
+(`archiveVehicles`), and the boundary cascade drops joined parcels no
+image shows in use and joins bordering parcels in use with the site on
+most images. The rules, how they were set and their blind check are in
+`docs/boundary-model.md`, "Archive images". The figures above are not
+affected; the series is never scanned for the boundary alone.
+
 ## Validation
 
 No number existed for how well the detector counts on Esri's archive or

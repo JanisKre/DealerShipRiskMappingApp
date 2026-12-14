@@ -14,8 +14,8 @@ import { prefetchContextImagery } from "../imagery/tiles.service";
  * with the main process's recount and score, under the job's signal.
  */
 export const analysisJobs = new AnalysisJobQueue({
-  analyze: (input, parameters, signal) =>
-    analyzeDealership(input, parameters, signal),
+  analyze: (input, parameters, signal, sessionId) =>
+    analyzeDealership(input, parameters, signal, sessionId),
   prefetch: (lat, lon) => prefetchContextImagery(lat, lon),
   validate: (result) => AnalyzedDealershipSchema.parse(result),
   keep: (result, keep, parameters, signal) =>

@@ -57,6 +57,122 @@ import {
  * the evidence ends, not at a distance from the geocoded point.
  */
 
+// --- Archive images (v17) -------------------------------------------------
+
+/**
+ * Rules for the site's archived images (docs/boundary-model.md, "Archive
+ * images"). Set on 49 frozen sites and checked unchanged on 38 blind ones.
+ */
+export const ARCHIVE_LIMITS = {
+  /** Fewest dated images for the rules to apply. */
+  minScenes: 2,
+  /** A parcel is in use on an image with this many vehicles … */
+  usedMinVehicles: 3,
+  /** … and at least this many per 1,000 m² of it. */
+  usedPerThousandSqm: 4,
+  /** A joined parcel in use on fewer than this share of images leaves. */
+  dropBelowShare: 0.1,
+  /** A parcel left out joins when in use on this share of images … */
+  joinFromShare: 0.67,
+  /** … on at least this share of the images that show the seed in use … */
+  joinCoUsedShare: 0.5,
+  /** … and the model gave it at least this probability. */
+  joinMinProbability: 0.1,
+} as const;
+
+/** Per image, whether parcel `index` was in use on it. */
+function archiveUse(
+  input: CascadeInput,
+  index: number,
+  scenes: readonly LonLat[][],
+): boolean[] {
+  const parcel = input.parcels[index];
+  const needed = Math.max(
+    ARCHIVE_LIMITS.usedMinVehicles,
+    (ARCHIVE_LIMITS.usedPerThousandSqm * parcel.areaSqm) / 1000,
+  );
+  return scenes.map(
+    (vehicles) =>
+      vehicles.filter((vehicle) => contains(parcel.ring, vehicle)).length >=
+      needed,
+  );
+}
+
+/**
+ * The site after reading its archived images: joined parcels no image
+ * shows in use leave (a hall or a neighbour's yard the current image made
+ * look like the dealer's), and parcels left out join when most images show
+ * them in use together with the parcel at the point (stock that happened
+ * to be elsewhere on the current image). Parcels cut off from the seed by
+ * a departure leave too. Returns the parcels that left and joined.
+ */
+function applyArchive(
+  input: CascadeInput,
+  graph: SiteGraph,
+  seed: number,
+  growth: SiteGrowth,
+  members: Set<number>,
+  excluded: (index: number) => boolean,
+): { dropped: number[]; joined: number[] } {
+  const scenes = input.archiveScenes ?? [];
+  if (scenes.length < ARCHIVE_LIMITS.minScenes) {
+    return { dropped: [], joined: [] };
+  }
+  const share = (used: boolean[]): number =>
+    used.filter(Boolean).length / used.length;
+  const seedUse = archiveUse(input, seed, scenes);
+  const seedUsed = seedUse.filter(Boolean).length;
+
+  const dropped = [...members].filter(
+    (index) =>
+      index !== seed &&
+      share(archiveUse(input, index, scenes)) < ARCHIVE_LIMITS.dropBelowShare,
+  );
+  for (const index of dropped) members.delete(index);
+
+  const lastDecision = new Map<number, SiteDecision>();
+  for (const decision of growth.rejected) {
+    lastDecision.set(decision.parcel, decision);
+  }
+  const joined: number[] = [];
+  for (const decision of lastDecision.values()) {
+    const index = decision.parcel;
+    if (members.has(index) || excluded(index) || dropped.includes(index)) {
+      continue;
+    }
+    if (decision.probability < ARCHIVE_LIMITS.joinMinProbability) continue;
+    const used = archiveUse(input, index, scenes);
+    const together = used.filter((u, k) => u && seedUse[k]).length;
+    if (
+      share(used) >= ARCHIVE_LIMITS.joinFromShare &&
+      together >= ARCHIVE_LIMITS.joinCoUsedShare * Math.max(1, seedUsed)
+    ) {
+      members.add(index);
+      joined.push(index);
+    }
+  }
+
+  // Only what still hangs together with the seed stays.
+  const reached = new Set<number>([seed]);
+  const queue = [seed];
+  while (queue.length > 0) {
+    const at = queue.pop()!;
+    for (const next of graph.shared[at].keys()) {
+      if (members.has(next) && !reached.has(next)) {
+        reached.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  for (const index of [...members]) {
+    if (!reached.has(index)) {
+      members.delete(index);
+      dropped.push(index);
+    }
+  }
+  return { dropped, joined: joined.filter((index) => members.has(index)) };
+}
+
 // --- The parcel the dealership stands on ----------------------------------
 
 /**
@@ -448,6 +564,7 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
     members: Set<number>;
     enclosed: number[];
     confirmed: number[];
+    archive: { dropped: number[]; joined: number[] };
   } => {
     const growth = growSite(graph, seed, site, {
       excluded,
@@ -455,6 +572,7 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
       joinAt,
     });
     const members = new Set(growth.members);
+    const archive = applyArchive(input, graph, seed, growth, members, excluded);
     const confirmed = joinConfirmedAddresses(
       graph,
       members,
@@ -463,7 +581,7 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
       maxAreaSqm,
     );
     const enclosed = encloseParcels(graph, members, site, excluded, maxAreaSqm);
-    return { growth, members, enclosed, confirmed };
+    return { growth, members, enclosed, confirmed, archive };
   };
   const geometryOf = (
     members: Set<number>,
@@ -584,6 +702,11 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
   const parts = [
     `${start}${joinedCount > 0 ? ` + ${joinedCount} adjacent parcel(s)${chosen.enclosed.length > 0 ? ` (${chosen.enclosed.length} enclosed)` : ""}` : ""}, ${Math.round(shape.areaSqm)} m²` +
       (input.vehicles != null ? ` with ${vehicles} vehicles` : ""),
+    ...(chosen.archive.dropped.length + chosen.archive.joined.length > 0
+      ? [
+          `${input.archiveScenes!.length} archived images: ${chosen.archive.dropped.length} parcel(s) no image shows in use left out, ${chosen.archive.joined.length} parcel(s) in use with the site joined`,
+        ]
+      : []),
     ...(chosen.confirmed.length > 0
       ? [
           `${chosen.confirmed.length} parcel(s) of a further address confirmed in the editor joined`,

@@ -81,8 +81,8 @@ export function registerSiteHandlers(): void {
   handle(IPC.testNatCatConnector, ({ provider }) =>
     testNatCatConnector(provider),
   );
-  handle(IPC.analyzeDealership, ({ dealership, parameters }) =>
-    analyzeDealership(dealership, parameters),
+  handle(IPC.analyzeDealership, ({ dealership, parameters, sessionId }) =>
+    analyzeDealership(dealership, parameters, undefined, sessionId),
   );
   handle(IPC.buildingOverlay, (request) => buildingOverlayAt(request));
 }

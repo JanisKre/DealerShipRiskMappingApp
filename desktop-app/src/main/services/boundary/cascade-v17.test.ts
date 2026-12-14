@@ -4,6 +4,7 @@ import { ringAreaSqm, unprojectPoint, type LonLat } from "./boundary-geometry";
 import type { ParcelFeature } from "../geodata/alkis.service";
 import {
   ADDRESS_SITE_LIMITS,
+  ARCHIVE_LIMITS,
   geometryContains,
   runCascade,
   type CascadeInput,
@@ -198,5 +199,47 @@ describe("cascade v17: further addresses confirmed in the editor", () => {
     );
     expect(outcome.result).not.toBeNull();
     expect(geometryContains(outcome.result!.polygon, at(230, 0))).toBe(false);
+  });
+});
+
+describe("cascade v17: archived images of the site", () => {
+  /** The dealer's yard at the point. */
+  const yard = parcel(rect(-40, -40, 40, 40), { address: "Hauptstraße 5" });
+  /** East: full of cars today, never in use on the archived images. */
+  const east = parcel(rect(40, -40, 100, 40), { address: "Hauptstraße 5" });
+  /** West: empty today, in use with the yard on every archived image. */
+  const west = parcel(rect(-100, -40, -40, 40), { address: "Hauptstraße 5" });
+  const today = [...cars(-38, -38, 38, 38), ...cars(42, -38, 98, 38)];
+  const archived = [...cars(-38, -38, 38, 38), ...cars(-98, -38, -42, 38)];
+  const site = (archiveScenes?: LonLat[][]): CascadeInput => ({
+    anchor: ANCHOR,
+    address: "Autohaus Beispiel, Hauptstraße 5, 55743 Idar-Oberstein",
+    vehicles: today,
+    osm: null,
+    parcels: [yard, east, west],
+    buildings: [],
+    parameters: DEFAULT_RISK_PARAMETERS,
+    ...(archiveScenes ? { archiveScenes } : {}),
+  });
+
+  it("follows today's image without archived images", () => {
+    const outcome = runCascade(site());
+    expect(geometryContains(outcome.result!.polygon, at(70, 0))).toBe(true);
+    expect(geometryContains(outcome.result!.polygon, at(-70, 0))).toBe(false);
+  });
+
+  it("drops the parcel no archived image shows in use and joins the one in use", () => {
+    const outcome = runCascade(site([archived, archived, archived]));
+    expect(geometryContains(outcome.result!.polygon, at(0, 0))).toBe(true);
+    expect(geometryContains(outcome.result!.polygon, at(70, 0))).toBe(false);
+    expect(geometryContains(outcome.result!.polygon, at(-70, 0))).toBe(true);
+    expect(outcome.trace.join(" ")).toContain("3 archived images");
+  });
+
+  it("needs at least two archived images", () => {
+    expect(ARCHIVE_LIMITS.minScenes).toBe(2);
+    const outcome = runCascade(site([archived]));
+    expect(geometryContains(outcome.result!.polygon, at(70, 0))).toBe(true);
+    expect(outcome.trace.join(" ")).not.toContain("archived images");
   });
 });

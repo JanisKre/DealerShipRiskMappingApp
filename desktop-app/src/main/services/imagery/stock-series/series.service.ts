@@ -14,6 +14,7 @@ import {
   type StockSeries,
   type StockSeriesScene,
   type StockScene,
+  sceneComparability,
 } from "@shared/stock-series";
 import type {
   BoundaryResult,
@@ -368,4 +369,46 @@ export function stockRangeTimeline(
     ...summary,
     ...(thresholds.length > 1 ? { thresholds, threshold: standard } : {}),
   };
+}
+
+/**
+ * The vehicles of every archived image of a site that the boundary engine
+ * may read (cascade v17, docs/boundary-model.md, "Archive images"): dated,
+ * at most `COARSE_MAX_RESOLUTION_M`, every tile loaded, not a repeat of
+ * another image and not excluded by a reviewer. Per image, the vehicles
+ * of the whole capture at its standard threshold, roofs masked as in the
+ * analysis; newest first. Empty when the site has no counted image.
+ */
+export function archiveVehicles(site: SiteRef): Array<[number, number][]> {
+  const blobs = allSceneVehicles(site);
+  const reviews = listSceneReviews(site);
+  const read = listScenes(site)
+    .sort(byCapture)
+    .flatMap((scene) => {
+      const blob = blobs.get(scene.key);
+      if (scene.status !== "done" || !blob || scene.standard == null) {
+        return [];
+      }
+      const stored = storeOf(site, scene, blob);
+      const lot = stored ? derived(stored, scene, null) : null;
+      if (!stored || !lot) return [];
+      return [{ scene: { ...scene, counts: lot.counts }, stored, lot }];
+    });
+  const marked = markDuplicates(read.map((r) => r.scene));
+  return read.flatMap(({ scene, stored, lot }, i) => {
+    const comparability = sceneComparability({
+      ...marked[i],
+      ...(reviews.has(scene.key) ? { review: reviews.get(scene.key)! } : {}),
+    });
+    if (comparability !== "comparable" && comparability !== "coarse") {
+      return [];
+    }
+    const standard = Math.max(0, scene.thresholds!.indexOf(scene.standard!));
+    return [
+      stored.vehicles.flatMap((vehicle, v): [number, number][] => {
+        const kept = lot.kept[v];
+        return kept && has(kept, standard) ? [[vehicle.lon, vehicle.lat]] : [];
+      }),
+    ];
+  });
 }

@@ -230,6 +230,14 @@ export interface CascadeInput {
    */
   siteAddresses?: string[];
   /**
+   * Vehicle centres on each archived image of the site, when a user had its
+   * image series scanned (`archiveVehicles`, imagery/stock-series/series.service.ts):
+   * one array per image, roofs masked. With two or more images the site
+   * drops parcels no image shows in use and joins those used with it
+   * (`ARCHIVE_LIMITS`, v17).
+   */
+  archiveScenes?: LonLat[][];
+  /**
    * Georeferenced vehicle centres from the context image, roofs masked.
    * Null when no detector or no image was available.
    */

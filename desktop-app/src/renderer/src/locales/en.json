@@ -1487,7 +1487,7 @@
         "scanFailedOther": "The archived images could not be loaded. Try again later.",
         "notScanned_one": "{{count}} archived image found, not counted yet.",
         "notScanned_other": "{{count}} archived images found, not counted yet.",
-        "hint": "“Scan all images” counts every archived image of the lot once (a few seconds per image, longer when the tiles are not cached). The scan keeps running in the background, can be stopped, and next time counts only what is missing.",
+        "hint": "“Scan all images” counts every archived image of the lot once (a few seconds per image, longer when the tiles are not cached). The scan keeps running in the background, can be stopped, and next time counts only what is missing. A new analysis also uses the counted images for the site boundary.",
         "typical": "Typical stock",
         "typicalHint_one": "Median of {{count}} comparable image",
         "typicalHint_other": "Median of {{count}} comparable images",

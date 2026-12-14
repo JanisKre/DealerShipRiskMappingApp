@@ -14,8 +14,13 @@ vi.mock("../../../db/database", async (importOriginal) => ({
 const { default: Database } = await import("better-sqlite3");
 const { migrateDatabase } = await import("../../../db/database");
 const { StockScanQueue } = await import("./scan.service");
-const { readSeries, readSceneBoxes, readUsedArea, stockRangeTimeline } =
-  await import("./series.service");
+const {
+  archiveVehicles,
+  readSeries,
+  readSceneBoxes,
+  readUsedArea,
+  stockRangeTimeline,
+} = await import("./series.service");
 const { listScenes, writeSceneReview: reviewStockScene } =
   await import("../../../db/stock-series.repo");
 
@@ -477,6 +482,24 @@ describe("image series scan", () => {
     const boxes = readSceneBoxes(site, key, { current: lot, periods: [] })!;
     expect(boxes.counts).toEqual([9, 6, 3]);
     expect(boxes.boxes).toHaveLength(9);
+  });
+
+  it("hands the boundary the vehicles of each usable archived image", async () => {
+    const queue = queueWith(IMAGES, { 2024: 9, 2021: 6, 2018: 3 });
+    run(queue);
+    await queue.idle();
+    const scenes = archiveVehicles(site);
+    // Newest first, at the standard threshold (two in three of the row);
+    // the 0.45 m image of 2018 is too coarse for the boundary.
+    expect(scenes.map((vehicles) => vehicles.length)).toEqual([6, 4]);
+    // Positions as stored: the row east of the point.
+    expect(scenes[0].every(([lon, lat]) => lat === LAT && lon > LON)).toBe(
+      true,
+    );
+  });
+
+  it("reads no archived images for a site without a series", () => {
+    expect(archiveVehicles({ sessionId: "s1", siteId: "none" })).toEqual([]);
   });
 
   it("builds the stock range from sharp dated images only", async () => {

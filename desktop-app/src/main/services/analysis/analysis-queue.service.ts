@@ -40,6 +40,8 @@ export interface AnalysisQueueDeps {
     input: DealershipInput,
     parameters: RiskParameters,
     signal: AbortSignal,
+    /** The job's portfolio (its sites' image series are read by it). */
+    sessionId: string,
   ): Promise<AnalyzedDealership>;
   /** Loads a site's imagery into the cache while another one runs. */
   prefetch?(lat: number, lon: number): void;
@@ -285,7 +287,12 @@ export class AnalysisJobQueue {
     const marked = keep ? { reanalysis: true as const } : {};
     try {
       const parameters = job.parameters;
-      let analysed = await this.deps.analyze(input, parameters, signal);
+      let analysed = await this.deps.analyze(
+        input,
+        parameters,
+        signal,
+        job.summary.sessionId,
+      );
       let recountError: string | undefined;
       if (keep && this.deps.keep) {
         ({ site: analysed, recountError } = await this.deps.keep(

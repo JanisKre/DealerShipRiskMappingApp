@@ -301,10 +301,12 @@ const api = {
   analyzeDealership: (
     dealership: IpcRequest["analyze:dealership"]["dealership"],
     parameters?: IpcRequest["analyze:dealership"]["parameters"],
+    sessionId?: IpcRequest["analyze:dealership"]["sessionId"],
   ): Promise<IpcResponse["analyze:dealership"]> =>
     ipcRenderer.invoke(IPC.analyzeDealership, {
       dealership,
       parameters,
+      ...(sessionId ? { sessionId } : {}),
     } satisfies IpcRequest["analyze:dealership"]),
 
   /** Scores many sites in one call (counts and areas, no geometry). */

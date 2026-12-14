@@ -85,6 +85,11 @@ export interface BoundaryRunOptions {
    */
   siteAddresses?: string[];
   /**
+   * Vehicles on each archived image of the site's scanned image series
+   * (cascade v17, `CascadeInput.archiveScenes`).
+   */
+  archiveScenes?: LonLat[][];
+  /**
    * Centre of a wider image that is not centred on the point (cascade v17):
    * the parcels around it are read as well, so the site can grow to the
    * edge of that image.
@@ -175,6 +180,9 @@ export async function detectBoundary(
     anchor,
     name,
     address,
+    ...(options.archiveScenes?.length
+      ? { archiveScenes: options.archiveScenes }
+      : {}),
     ...(options.siteAddresses?.length
       ? { siteAddresses: options.siteAddresses }
       : {}),

@@ -66,6 +66,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   an older version and offers to recompute it. The ground-truth export
   (`scripts/export-boundary-groundtruth.mjs`) now reads the per-location
   table of schema 6, multi-part outlines and confirmed boundaries.
+- **Scanned image series inform the boundary.** When a site's image series
+  has been scanned, a new analysis reads the archived images for its
+  outline: a joined parcel no archived image shows in use leaves, and a
+  bordering parcel in use with the site on most images joins
+  ([methodology](./docs/boundary-model.md#archive-images)). Checked
+  unchanged on 45 blind sites: 38 instead of 36 fine, none worse. Without
+  a scanned series nothing changes.
 - **Proxy sign-in prompt.** A proxy that asks for a user name and password
   (Basic, Digest) now gets a prompt in the app window instead of a silent
   refusal; the password is never saved or logged, "Für diese Sitzung

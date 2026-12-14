@@ -1487,7 +1487,7 @@
         "scanFailedOther": "Die Archivbilder konnten nicht geladen werden. Später erneut versuchen.",
         "notScanned_one": "{{count}} Archivbild gefunden, noch nicht gezählt.",
         "notScanned_other": "{{count}} Archivbilder gefunden, noch nicht gezählt.",
-        "hint": "„Alle Bilder scannen“ zählt jedes archivierte Bild des Geländes einmal (je Bild einige Sekunden, ohne geladene Kacheln länger). Der Scan läuft im Hintergrund weiter, lässt sich anhalten und zählt beim nächsten Mal nur, was fehlt.",
+        "hint": "„Alle Bilder scannen“ zählt jedes archivierte Bild des Geländes einmal (je Bild einige Sekunden, ohne geladene Kacheln länger). Der Scan läuft im Hintergrund weiter, lässt sich anhalten und zählt beim nächsten Mal nur, was fehlt. Eine neue Analyse nutzt die gezählten Bilder auch für die Grenze des Standorts.",
         "typical": "Typischer Bestand",
         "typicalHint_one": "Median von {{count}} vergleichbaren Bild",
         "typicalHint_other": "Median von {{count}} vergleichbaren Bildern",

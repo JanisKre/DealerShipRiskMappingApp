@@ -1,3 +1,4 @@
+import { archiveVehicles } from "../imagery/stock-series/series.service";
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
 import { hailZoneToRiskTier } from "@shared/risk-math";
 import { lookupHailZone } from "@shared/hail-zones";
@@ -223,14 +224,40 @@ export async function analyzeDealership(
    * below do not start (job-signal.ts).
    */
   signal?: AbortSignal,
+  /**
+   * The portfolio the site belongs to: its scanned image series, if any,
+   * is read for the boundary (cascade v17, "Archive images").
+   */
+  sessionId?: string,
 ): Promise<AnalyzedDealership> {
-  return withAbortSignal(signal, () => analyzeSite(input, parameters, signal));
+  return withAbortSignal(signal, () =>
+    analyzeSite(input, parameters, signal, sessionId),
+  );
+}
+
+/**
+ * The vehicles on the archived images of a site's scanned series; empty
+ * without a portfolio, without a series or when it cannot be read: the
+ * archive is optional evidence and never stops an analysis.
+ */
+function archiveScenesOf(
+  sessionId: string | undefined,
+  siteId: string,
+): LonLat[][] {
+  if (!sessionId) return [];
+  try {
+    return archiveVehicles({ sessionId, siteId });
+  } catch (error) {
+    console.error(`Archived images of ${siteId} unreadable:`, error);
+    return [];
+  }
 }
 
 async function analyzeSite(
   input: DealershipInput,
   parameters: RiskParameters,
   signal: AbortSignal | undefined,
+  sessionId?: string,
 ): Promise<AnalyzedDealership> {
   const timer = new StepTimer();
   let { lat, lon } = input;
@@ -276,6 +303,7 @@ async function analyzeSite(
   // (P5): the vehicles are what the boundary is built from, so a boundary
   // must never decide which vehicles the model gets to see. Roofs are masked
   // first so a car park on a roof deck cannot pull the lot onto a building.
+  const archiveScenes = archiveScenesOf(sessionId, input.id);
   const runContext = async (
     radiusM: number,
     centre: LonLat = [siteLon, siteLat],
@@ -327,6 +355,8 @@ async function analyzeSite(
           ...(centre[0] !== siteLon || centre[1] !== siteLat
             ? { parcelCentre: centre }
             : {}),
+          // The site's scanned image series, when there is one.
+          ...(archiveScenes.length > 0 ? { archiveScenes } : {}),
           // Further addresses of the site a user added in the editor.
           ...(input.siteAddresses?.length
             ? { siteAddresses: input.siteAddresses }

@@ -1714,10 +1714,79 @@ Measured the same way and not kept, so they are not tried again:
   at 0.2 it would catch 3 more wrong results and flag 18 more correct ones.
   The stage confidences stay; a doubtful join or a capped growth still
   lowers stage 1 to 0.6.
-- **The stock image series as evidence** (used area per neighbouring
-  parcel over the archive flights) could not be tested: one site of the
-  local portfolios has a scanned series. It needs scans of the error cases
-  first.
+- **The archived images as a model feature** (share of images on which
+  a bordering parcel is in use, and share in use together with the parcel
+  at the point): refitted with cross-validation on the 49 sites below, the
+  misassigned area grew (180,000 → 183,000–193,000 m²). The model already
+  sees most of what the archive shows; only the two narrow rules below
+  carry.
+
+### Archive images
+
+A user can have the image series of a site scanned (`docs/stock-over-time.md`):
+every archived image of the lot is counted with the analysis detector.
+Since v17 a new analysis of that site reads those counts for the boundary
+as well (`archiveVehicles` in `imagery/stock-series/series.service.ts`,
+`CascadeInput.archiveScenes`, `ARCHIVE_LIMITS` in `cascade-site.ts`).
+Without a scanned series nothing changes; the series is never scanned for
+the boundary alone, since it takes minutes per site.
+
+**What is read.** Dated images of at most 0.31 m, every tile loaded, not a
+repeat of another image (`markDuplicates`) and not excluded by a reviewer;
+on each, the vehicles of the whole capture at its standard threshold with
+roofs masked. A parcel is _in use_ on an image with at least 3 vehicles
+and 4 per 1,000 m². The rules need two such images or more.
+
+**The two rules,** applied after the model's growth and before parcels of
+confirmed addresses and enclosed gaps join:
+
+1. A joined parcel (not the one at the point) in use on fewer than 10 % of
+   the images leaves the site: a hall, a neighbour's lot or a car park that
+   happened to be full on today's image.
+2. A bordering parcel the model left out joins when it is in use on at
+   least two thirds of the images, on at least half of the images that
+   show the parcel at the point in use, and the model gave it at least
+   0.1: stock that happened to stand elsewhere on today's image.
+
+Parcels cut off from the parcel at the point by a departure leave too. The
+trace names how many parcels left and joined, and on how many images.
+
+**How it was found and checked.** The archive of 56 frozen sites (all 28
+wrong results of v17 and 28 drawn at random from the correct stage-1
+results) was captured on 14 December 2026 as the app scans it (Esri
+Wayback and the state archives, dated images of at most 0.31 m, at most 8
+per site, detector and roof mask of the analysis); 49 had two or more
+usable images (median 6). As a feature the archive did not help (above).
+The two rules were chosen there, then applied unchanged to the 45 blind
+directory sites, whose archive was captured the same way (38 with two or
+more images). The whole engine, frozen inputs, with and without the
+archive:
+
+|                                         | Without archive | With archive |
+| --------------------------------------- | --------------- | ------------ |
+| November sites fine (of 56; in-sample)  | 28              | 31           |
+| … wrong and not flagged                 | 12              | 10           |
+| Blind sites fine (of 45; out-of-sample) | 36              | 38           |
+| … wrong and not flagged                 | 1               | 1            |
+
+No site went from fine to wrong in either set. On the blind set the rules
+changed seven results: two wrong ones became fine (a yard joined that was
+empty on today's image; a neighbouring parcel full of cars on it
+left), three fine ones moved by a few parcels and stayed fine, and two
+wrong ones changed size and stayed wrong (one took a further parcel, one
+lost one). On the blind set the archive alone separates members from
+non-members among the bordering parcels with an AUC of 0.92, the model
+with 0.95.
+
+**Limitations.** The rules rest on 87 sites, of which 38 were not used to
+set them; two blind sites improved, which is too few to state a rate. The
+archive shows parking, not ownership: a neighbour's lot in use with the
+dealer's on every image still joins, and a showroom parcel without cars
+around it leaves when the model had joined it (the parcel at the point
+never leaves). Images of different years show different sites when the
+site changed; the rules do not read the outlines a user drew for earlier
+periods. Wayback lists one picture under several dates now and then; such
+repeats are dropped, others may remain.
 
 ### Limitations of v17
 
@@ -1728,7 +1797,8 @@ Measured the same way and not kept, so they are not tried again:
   kept on re-analysis, so they matter once the outline is reset.
 - The parcels around a shifted image centre are read with the same 250 m
   radius; the corners of the 190 m image beyond that stay unknown.
-- Measured on 45 blind sites v17 is as good as v16, no better; the gains
+- Measured on 45 blind sites v17 is as good as v16, no better, unless the
+  site's image series is scanned (see "Archive images"); the other gains
   are in-sample.
 - Everything else in "Limitations of v16" still holds.
 

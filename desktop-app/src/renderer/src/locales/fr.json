@@ -1487,7 +1487,7 @@
         "scanFailedOther": "Les images archivées n’ont pas pu être chargées. Réessayer plus tard.",
         "notScanned_one": "{{count}} image archivée trouvée, pas encore comptée.",
         "notScanned_other": "{{count}} images archivées trouvées, pas encore comptées.",
-        "hint": "« Analyser toutes les images » compte une fois chaque image archivée du terrain (quelques secondes par image, plus si les tuiles ne sont pas en cache). L’analyse continue en arrière-plan, peut être arrêtée et ne compte la fois suivante que ce qui manque.",
+        "hint": "« Analyser toutes les images » compte une fois chaque image archivée du terrain (quelques secondes par image, plus si les tuiles ne sont pas en cache). L’analyse continue en arrière-plan, peut être arrêtée et ne compte la fois suivante que ce qui manque. Une nouvelle analyse utilise aussi les images comptées pour la limite du site.",
         "typical": "Stock typique",
         "typicalHint_one": "Médiane de {{count}} image comparable",
         "typicalHint_other": "Médiane de {{count}} images comparables",

@@ -288,6 +288,8 @@ export const ipcRequest = {
   "analyze:dealership": z.object({
     dealership: DealershipInputSchema,
     parameters: RiskParametersSchema.optional(),
+    /** The open portfolio: the site's scanned image series is read. */
+    sessionId: z.string().min(1).max(200).optional(),
   }),
   "analysisJob:start": AnalysisJobStartSchema,
   "analysisJob:cancel": AnalysisJobIdSchema,

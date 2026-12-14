@@ -66,7 +66,12 @@ export function analysisActions(
         // confirmed boundary and the manual count (shared/reanalysis.ts).
         const { input, keep } = reanalysisRequestOf(d);
         const parameters = get().parameters;
-        const fresh = await window.api.analyzeDealership(input, parameters);
+        // The portfolio lets the run read the site's scanned image series.
+        const fresh = await window.api.analyzeDealership(
+          input,
+          parameters,
+          get().sessionId ?? undefined,
+        );
         const { site, recountError } = await keepCorrections(
           fresh,
           keep,
