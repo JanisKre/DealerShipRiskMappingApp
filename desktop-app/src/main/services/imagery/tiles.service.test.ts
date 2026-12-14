@@ -5,11 +5,23 @@ const mocks = vi.hoisted(() => {
     resize: vi.fn(),
     removeAlpha: vi.fn(),
     raw: vi.fn(),
+    extract: vi.fn(),
+    png: vi.fn(),
+    jpeg: vi.fn(),
+    composite: vi.fn(),
     toBuffer: vi.fn(),
   };
-  sharpChain.resize.mockReturnValue(sharpChain);
-  sharpChain.removeAlpha.mockReturnValue(sharpChain);
-  sharpChain.raw.mockReturnValue(sharpChain);
+  for (const step of [
+    sharpChain.resize,
+    sharpChain.removeAlpha,
+    sharpChain.raw,
+    sharpChain.extract,
+    sharpChain.png,
+    sharpChain.jpeg,
+    sharpChain.composite,
+  ]) {
+    step.mockReturnValue(sharpChain);
+  }
   return {
     sharp: vi.fn(() => sharpChain),
     sharpChain,
@@ -195,6 +207,43 @@ describe("aerial tile mosaics", () => {
     const keys = mocks.cacheGet.mock.calls.map((c) => String(c[0]));
     expect(keys.every((k) => k.startsWith("tile:v2:dop:BY:"))).toBe(true);
     expect(capture.imagery?.chosen.id).toBe("dop:BY");
+  });
+
+  it("draws Sachsen's tiles from its WMTS, each from the parts it overlaps", async () => {
+    mocks.selectImageryForDetection.mockResolvedValue(
+      selectionOf({
+        id: "dop:SN",
+        kind: "state-dop",
+        state: "SN",
+        label: "DOP20 Sachsen",
+        resolutionM: 0.2,
+      }),
+    );
+
+    const capture = await aerialImageForBbox(
+      [13.7735, 51.0137, 13.7737, 51.0139],
+      20,
+    );
+
+    const urls = mocks.fetchWithResilience.mock.calls.map((c) => String(c[0]));
+    expect(urls.length).toBe(capture.tileCount * 4);
+    expect(
+      urls.every((u) =>
+        u.startsWith(
+          "https://geodienste.sachsen.de/wmts_geosn_dop-rgb/guest?SERVICE=WMTS&REQUEST=GetTile",
+        ),
+      ),
+    ).toBe(true);
+    // Every part is clipped to the tile and composed into one image.
+    for (const [region] of mocks.sharpChain.extract.mock.calls) {
+      const { left, top, width, height } = region as Record<string, number>;
+      expect(left + width).toBeLessThanOrEqual(TILE_SIZE);
+      expect(top + height).toBeLessThanOrEqual(TILE_SIZE);
+    }
+    expect(mocks.sharpChain.composite).toHaveBeenCalledTimes(capture.tileCount);
+    const keys = mocks.cacheGet.mock.calls.map((c) => String(c[0]));
+    expect(keys.every((k) => k.startsWith("tile:v2:dop:SN:"))).toBe(true);
+    expect(capture.validTileCount).toBe(capture.tileCount);
   });
 
   it("caps the capture at the zoom of the chosen Esri scene", async () => {

@@ -17,6 +17,8 @@ import {
   type ImageryCandidate,
   type ImagerySelection,
   type OwnSourceGap,
+  wmtsTileParts,
+  type WmtsTilePart,
 } from "@shared/imagery-sources";
 import { buildWaybackTileUrl } from "@shared/imagery-wayback";
 import {
@@ -413,6 +415,12 @@ export interface TileSource {
   cacheId: string;
   url: (z: number, y: number, x: number, time?: string) => string;
   /**
+   * A tile drawn from several tiles of a service on its own grid (WMTS
+   * with another origin, imagery-sources `wmtsTileParts`); `url` is unused
+   * then.
+   */
+  parts?: (z: number, y: number, x: number) => WmtsTilePart[];
+  /**
    * The user typed this server into the settings: fetched with the
    * address check, without redirects and capped (custom-tile-fetch.ts).
    */
@@ -430,6 +438,14 @@ export function tileSourceForCandidate(
   if (candidate.kind === "state-dop" && candidate.state) {
     const service = candidateStateService(candidate);
     if (service) {
+      const { wmts } = service;
+      if (wmts) {
+        return {
+          cacheId: `dop:${service.state}:${cacheKeyFragment(`${wmts.url}|${wmts.layer}|${wmts.matrixSet}`)}`,
+          url: () => wmts.url,
+          parts: (z, y, x) => wmtsTileParts(wmts, z, x, y),
+        };
+      }
       return {
         cacheId: `dop:${service.state}:${cacheKeyFragment(`${service.url}|${service.layer ?? ""}`)}`,
         url: (z, y, x) => buildStateTileUrl(service, z, x, y),

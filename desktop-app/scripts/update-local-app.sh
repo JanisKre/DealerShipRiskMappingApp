@@ -90,14 +90,6 @@ if [[ ! -d node_modules || "$(cat "$STAMP" 2>/dev/null || true)" != "$deps" ]]; 
   echo "$deps" >"$STAMP"
 fi
 
-say "Building"
-build_log="$(mktemp -t update-local-app-build)"
-if ! npm run build >"$build_log" 2>&1; then
-  tail -40 "$build_log" >&2
-  fail "Build failed (full log: $build_log). The app in out/ may be incomplete."
-fi
-rm -f "$build_log"
-
 # The built app runs the Electron binary from this checkout's node_modules.
 # Electron downloads that binary on first use, not during `npm ci`; resolving
 # its path here fetches it when it is missing.
@@ -105,6 +97,41 @@ rm -f "$build_log"
 ELECTRON_BIN="$(env -u ELECTRON_RUN_AS_NODE node -p 'require("electron")' | tail -n 1)"
 [[ -x "$ELECTRON_BIN" ]] || fail "Electron binary not found ($ELECTRON_BIN)."
 running() { pgrep -f "$ELECTRON_BIN" >/dev/null 2>&1; }
+
+# A running app loads its pages and main-process modules lazily, by the
+# hashed file names of the build it started with. A build deletes those
+# files, and the running app then shows "This page could not be displayed"
+# until it is restarted. So the files of the running build are put back next
+# to the new ones; the next build while the app is closed clears them out.
+kept=""
+if running && [[ -d out ]]; then
+  kept="$(mktemp -d -t update-local-app-kept)"
+  for dir in out/renderer/assets out/main/chunks; do
+    [[ -d "$dir" ]] && mkdir -p "$kept/$dir" && cp -R "$dir/." "$kept/$dir/"
+  done
+fi
+
+restore_kept() {
+  [[ -n "$kept" ]] || return 0
+  # -n: a file of the new build is never overwritten by an old one.
+  for dir in out/renderer/assets out/main/chunks; do
+    if [[ -d "$kept/$dir" ]]; then
+      mkdir -p "$dir"
+      cp -Rn "$kept/$dir/." "$dir/" 2>/dev/null || true
+    fi
+  done
+  rm -rf "$kept"
+}
+
+say "Building"
+build_log="$(mktemp -t update-local-app-build)"
+if ! npm run build >"$build_log" 2>&1; then
+  restore_kept
+  tail -40 "$build_log" >&2
+  fail "Build failed (full log: $build_log). The app in out/ may be incomplete."
+fi
+rm -f "$build_log"
+restore_kept
 
 start_app() {
   local log="${TMPDIR:-/tmp}/dealership-risk-local-app.log"

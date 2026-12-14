@@ -34,6 +34,20 @@ licence and is not used.
 Bayern's WMTS answers HTTP 400 at z20; captures and the map use z19 there
 (`maxZoom`), the map upscales it.
 
+Sachsen's tiles come from its WMTS (`wmts_geosn_dop-rgb`, matrix set
+`grid_3857`), not from its WMS: in December 2026 the WMS took 6–30 s per
+256 px tile and the WMTS about 0.1 s. The WMTS grid has Web Mercator's
+resolutions but its own origin (matrix `00` is z5), so each XYZ tile is drawn
+from the up to four WMTS tiles it overlaps (`wmtsTileParts`, offsets rounded
+to whole pixels, under 8 cm at z20). The map draws them on a canvas, the
+capture composes them with sharp, both at the same offsets. Checked against
+the WMS tile by tile: the same flight, aligned (a one-pixel shift makes the
+difference larger), nearly identical at z20 and slightly lighter at z18.
+The server keeps levels up to z18 pre-rendered; z19 and z20 are rendered on
+request (2–12 s per tile), so the map first shows the z18 tile upscaled and
+sharpens it when the deeper tiles arrive. The WMS stays for the flight-date
+layer.
+
 ## Decision rule (`selectImagery`)
 
 1. Candidates are Esri at z20 (only where Esri publishes z20 metadata, since

@@ -9,6 +9,19 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Sachsen's orthophotos load in a fraction of a second.** The map and
+  the vehicle count fetch Sachsen's aerial images from the state's
+  pre-rendered tile service (WMTS) instead of its WMS, which took 6 to
+  30 s per tile in December 2026. Its grid is offset from the map's, so
+  each map tile is put together from the tiles it overlaps, at the same
+  place for the map and the count. At the two deepest zoom levels, which
+  the state renders on request, the map shows the next coarser image at
+  once and sharpens it when the fine tiles arrive.
+- **A rebuild no longer breaks the running app.**
+  `scripts/update-local-app.sh` keeps the page and module files of the
+  build a running app started with, so its pages keep opening ("This page
+  could not be displayed" before) until it is restarted.
+
 - **Website opens in English, and the user guide covers the current app.**
   The website no longer follows the browser language: it is English unless
   a language was chosen on the site or the link carries `?lang=` (links

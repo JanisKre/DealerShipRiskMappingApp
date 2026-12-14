@@ -14,7 +14,10 @@ import {
   stateTileTemplate,
   tileBboxEpsg3857,
   unstatedResolutionLimitations,
+  wmtsGridOfTemplate,
+  wmtsTileParts,
   type ImageryCandidate,
+  type WmtsGridService,
 } from "./imagery-sources";
 
 function candidate(
@@ -153,6 +156,65 @@ describe("tile templates", () => {
     );
     expect(url.searchParams.get("language")).toBe("ger");
     expect(url.searchParams.get("LAYERS")).toBe("he_dop20_rgb");
+  });
+});
+
+describe("WMTS on its own grid (Sachsen)", () => {
+  const sachsen = STATE_DOP_SERVICES.SN!.wmts!;
+
+  it("is recognised from the template the map and capture share", () => {
+    const template = stateTileTemplate(STATE_DOP_SERVICES.SN!);
+    expect(wmtsGridOfTemplate(template)).toBe(sachsen);
+    expect(new URL(template).searchParams.get("REQUEST")).toBe("GetTile");
+    expect(
+      wmtsGridOfTemplate(stateTileTemplate(STATE_DOP_SERVICES.NW!)),
+    ).toBeNull();
+  });
+
+  it("draws an XYZ tile from the four WMTS tiles it overlaps", () => {
+    // Dresden-Leubnitz at z18 (matrix 13). Checked live in December 2026:
+    // the composed tile matches the WMS GetMap tile, and a one-pixel shift
+    // makes the difference larger.
+    const parts = wmtsTileParts(sachsen, 18, 141101, 87744);
+    expect(parts.map((p) => [p.dx, p.dy])).toEqual([
+      [-82, -60],
+      [174, -60],
+      [-82, 196],
+      [174, 196],
+    ]);
+    const first = new URL(parts[0]!.url);
+    expect(first.searchParams.get("TILEMATRIX")).toBe("13");
+    expect(first.searchParams.get("TILEMATRIXSET")).toBe("grid_3857");
+    // Each part's corner lies on the WMTS grid: origin + whole tiles.
+    const resolution = (2 * Math.PI * 6378137) / 256 / 2 ** 18;
+    const [minX, , , maxY] = tileBboxEpsg3857(18, 141101, 87744);
+    const col = Number(first.searchParams.get("TILECOL"));
+    const row = Number(first.searchParams.get("TILEROW"));
+    expect(
+      minX +
+        parts[0]!.dx * resolution -
+        (sachsen.originX + col * 256 * resolution),
+    ).toBeLessThan(resolution);
+    expect(
+      sachsen.originY -
+        row * 256 * resolution -
+        (maxY - parts[0]!.dy * resolution),
+    ).toBeLessThan(resolution);
+  });
+
+  it("needs one part when the grids line up, none outside the levels", () => {
+    const aligned: WmtsGridService = {
+      ...sachsen,
+      originX: -Math.PI * 6378137,
+      originY: Math.PI * 6378137,
+      zoomOffset: 0,
+      maxLevel: 20,
+    };
+    expect(wmtsTileParts(aligned, 5, 3, 7).map((p) => [p.dx, p.dy])).toEqual([
+      [0, 0],
+    ]);
+    expect(wmtsTileParts(sachsen, 4, 8, 5)).toEqual([]);
+    expect(wmtsTileParts(sachsen, 21, 1, 1)).toEqual([]);
   });
 });
 

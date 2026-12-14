@@ -33,6 +33,46 @@ export const GERMAN_STATES = [
 ] as const;
 export type GermanState = (typeof GERMAN_STATES)[number];
 
+/**
+ * A WMTS whose EPSG:3857 tile matrix set has Web Mercator's resolutions but
+ * its own origin, so its tiles do not line up with the map's XYZ tiles. An
+ * XYZ tile is drawn from the (up to four) WMTS tiles it overlaps
+ * (`wmtsTileParts`).
+ */
+export interface WmtsGridService {
+  /** KVP GetTile endpoint (no query string). */
+  url: string;
+  layer: string;
+  style: string;
+  matrixSet: string;
+  format: "image/png" | "image/jpeg";
+  /** Top-left corner of the tile matrices, EPSG:3857 metres. */
+  originX: number;
+  originY: number;
+  /** Matrix "00" is XYZ zoom `zoomOffset`; identifiers have two digits. */
+  zoomOffset: number;
+  /** Highest matrix identifier the service has. */
+  maxLevel: number;
+  /**
+   * Deepest level the server keeps pre-rendered. Deeper levels are rendered
+   * on request (Sachsen: 2 to 12 s per tile at z19 and z20, December 2026),
+   * so the map shows this level upscaled until they arrive.
+   */
+  seededMaxLevel?: number;
+}
+
+/** Placeholders of a WMTS-grid template, filled per part by wmtsTileParts. */
+const WMTS_MATRIX = "{wmts-matrix}";
+const WMTS_ROW = "{wmts-row}";
+const WMTS_COL = "{wmts-col}";
+
+/** One WMTS tile of an XYZ tile: drawn with its top-left corner at (dx, dy). */
+export interface WmtsTilePart {
+  url: string;
+  dx: number;
+  dy: number;
+}
+
 export interface StateDopService {
   state: GermanState;
   /** Product name shown in the legend and provenance. */
@@ -69,6 +109,13 @@ export interface StateDopService {
    * two years behind it at test points in Köln and München (November 2026).
    */
   flightInfo?: { url: string; layer: string };
+  /**
+   * The same imagery as a pre-rendered WMTS on a grid of its own, used for
+   * tiles (map and capture) instead of WMS GetMap. Sachsen's WMS renders
+   * each tile on request and took 6 to 30 s per tile in December 2026, its
+   * WMTS about 0.1 s. The WMS (`url`, `layer`) stays for the flight dates.
+   */
+  wmts?: WmtsGridService;
   /**
    * Services published per flight year: the layer whose year matches the
    * BKG flight date at the point is used (and dated); without a match the
@@ -254,6 +301,20 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
       kind: "wms",
       url: "https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest",
       layer: "sn_dop_020",
+      // Grid from the service's capabilities (grid_3857), checked against
+      // the WMS image tile by tile in December 2026.
+      wmts: {
+        url: "https://geodienste.sachsen.de/wmts_geosn_dop-rgb/guest",
+        layer: "sn_dop_020",
+        style: "default",
+        matrixSet: "grid_3857",
+        format: "image/png",
+        originX: 1302438.0422813005,
+        originY: 6746062.317560978,
+        zoomOffset: 5,
+        maxLevel: 15,
+        seededMaxLevel: 13,
+      },
       resolutionM: 0.2,
       attribution: "© GeoSN ({year}), dl-de/by-2-0",
       license: "dl-de/by-2-0",
@@ -398,6 +459,7 @@ export function tileBboxEpsg3857(
  * and by Leaflet in the renderer (map), so both always show the same image.
  */
 export function stateTileTemplate(service: StateDopService): string {
+  if (service.wmts) return wmtsGridTemplate(service.wmts);
   if (service.kind === "xyz") return service.url;
   const params = new URLSearchParams({
     SERVICE: "WMS",
@@ -412,6 +474,78 @@ export function stateTileTemplate(service: StateDopService): string {
   });
   const sep = service.url.includes("?") ? "&" : "?";
   return `${service.url}${sep}${params.toString()}&BBOX={bbox-epsg-3857}`;
+}
+
+/** GetTile template of a WMTS-grid service, with its own placeholders. */
+function wmtsGridTemplate(wmts: WmtsGridService): string {
+  const params = new URLSearchParams({
+    SERVICE: "WMTS",
+    REQUEST: "GetTile",
+    VERSION: "1.0.0",
+    LAYER: wmts.layer,
+    STYLE: wmts.style,
+    TILEMATRIXSET: wmts.matrixSet,
+    FORMAT: wmts.format,
+  });
+  return `${wmts.url}?${params.toString()}&TILEMATRIX=${WMTS_MATRIX}&TILEROW=${WMTS_ROW}&TILECOL=${WMTS_COL}`;
+}
+
+/**
+ * The WMTS-grid service a tile template belongs to, or null for an XYZ or
+ * WMS template. The map and the capture use it to draw such a template
+ * from its parts instead of filling it as one URL.
+ */
+export function wmtsGridOfTemplate(template: string): WmtsGridService | null {
+  if (!template.includes(WMTS_MATRIX)) return null;
+  for (const service of Object.values(STATE_DOP_SERVICES)) {
+    if (service?.wmts && wmtsGridTemplate(service.wmts) === template) {
+      return service.wmts;
+    }
+  }
+  return null;
+}
+
+/**
+ * The WMTS tiles that cover XYZ tile z/x/y and where each goes in it.
+ * Resolutions are equal at each level, so only the origin differs; the
+ * offset is rounded to whole pixels (under 8 cm at z20), so the map and
+ * the capture place every part identically. Empty below the grid's first
+ * level or above its last.
+ */
+export function wmtsTileParts(
+  wmts: WmtsGridService,
+  z: number,
+  x: number,
+  y: number,
+): WmtsTilePart[] {
+  const level = z - wmts.zoomOffset;
+  if (level < 0 || level > wmts.maxLevel) return [];
+  const resolution = (2 * EARTH_HALF_CIRCUMFERENCE) / 256 / 2 ** z;
+  // The XYZ tile's top-left corner in the WMTS grid's pixel space.
+  const u = x * 256 - (wmts.originX + EARTH_HALF_CIRCUMFERENCE) / resolution;
+  const v = y * 256 - (EARTH_HALF_CIRCUMFERENCE - wmts.originY) / resolution;
+  const col0 = Math.floor(u / 256);
+  const row0 = Math.floor(v / 256);
+  const template = wmtsGridTemplate(wmts);
+  const matrix = String(level).padStart(2, "0");
+  const parts: WmtsTilePart[] = [];
+  for (let row = row0; row <= row0 + 1; row++) {
+    const dy = Math.round(row * 256 - v);
+    if (row < 0 || dy >= 256 || dy <= -256) continue;
+    for (let col = col0; col <= col0 + 1; col++) {
+      const dx = Math.round(col * 256 - u);
+      if (col < 0 || dx >= 256 || dx <= -256) continue;
+      parts.push({
+        url: template
+          .replace(WMTS_MATRIX, matrix)
+          .replace(WMTS_ROW, String(row))
+          .replace(WMTS_COL, String(col)),
+        dx,
+        dy,
+      });
+    }
+  }
+  return parts;
 }
 
 /** Fills {z}/{x}/{y} and {bbox-epsg-3857} in a tile template. */

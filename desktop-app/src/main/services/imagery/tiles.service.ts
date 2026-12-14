@@ -8,6 +8,7 @@ import {
   lon2tile,
   type ImageryCandidate,
   type ImagerySelection,
+  type WmtsTilePart,
 } from "@shared/imagery-sources";
 import {
   pruneExpired,
@@ -110,6 +111,49 @@ export function pruneExpiredTiles(): void {
   }
 }
 
+/**
+ * One XYZ tile drawn from the WMTS tiles it overlaps (each placed at its
+ * offset, clipped to the tile), encoded for the tile cache. Null when a
+ * part is missing: a tile with a hole must not count as imagery.
+ */
+async function composeTileParts(
+  parts: readonly WmtsTilePart[],
+): Promise<Buffer | null> {
+  if (parts.length === 0) return null;
+  const layers = await Promise.all(
+    parts.map(async (part) => {
+      const res = await fetchWithResilience(part.url, {});
+      if (!res.ok) return null;
+      const bytes = await readBodyLimited(res, TILE_MAX_BYTES);
+      const left = Math.max(0, part.dx);
+      const top = Math.max(0, part.dy);
+      const input = await sharp(bytes)
+        .resize(TILE_SIZE, TILE_SIZE, { fit: "fill" })
+        .extract({
+          left: left - part.dx,
+          top: top - part.dy,
+          width: Math.min(TILE_SIZE, part.dx + TILE_SIZE) - left,
+          height: Math.min(TILE_SIZE, part.dy + TILE_SIZE) - top,
+        })
+        .png()
+        .toBuffer();
+      return { input, left, top };
+    }),
+  );
+  if (layers.some((layer) => layer == null)) return null;
+  return sharp({
+    create: {
+      width: TILE_SIZE,
+      height: TILE_SIZE,
+      channels: 3,
+      background: { r: 128, g: 128, b: 128 },
+    },
+  })
+    .composite(layers.filter((layer) => layer != null))
+    .jpeg({ quality: 92 })
+    .toBuffer();
+}
+
 /** Loads a single tile as a raw RGB buffer (persistent cache as bytes). */
 async function loadTileRgb(
   z: number,
@@ -128,7 +172,9 @@ async function loadTileRgb(
     try {
       const url = source.url(z, y, x, time);
       let fetched: Buffer | null = null;
-      if (source.userConfigured) {
+      if (source.parts) {
+        fetched = await composeTileParts(source.parts(z, y, x));
+      } else if (source.userConfigured) {
         const res = await fetchCustomTile(url);
         if (res.ok) fetched = res.bytes;
       } else {
