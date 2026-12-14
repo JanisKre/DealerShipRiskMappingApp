@@ -170,6 +170,10 @@ Unknown keys count as errors. A UTF-8 byte order mark is accepted.
 | `allowedHosts`                         | host names                                 | Extra hosts the app window may load map images from (an in-house tile server), added to the window's built-in image-host allowlist.                                                                                                                                                                                      |
 | `proxy.authServerAllowlist`            | Chromium host list, e.g. `*.corp.example`  | Servers that receive the signed-in user's integrated credentials (NTLM, Kerberos, Negotiate). Passed as Electron's `--auth-server-whitelist`.                                                                                                                                                                            |
 | `proxy.authNegotiateDelegateAllowlist` | Chromium host list                         | Servers Kerberos credentials may be delegated to (`--auth-negotiate-delegate-whitelist`).                                                                                                                                                                                                                                |
+| `proxy.prompt`                         | `true`, `false`                            | `false`: no credential prompt; a proxy that asks for a user name and password (Basic, Digest) is refused and the log says why. Unset or `true`: the focused app window asks the user (see "Network, proxy and TLS inspection").                                                                                          |
+| `screeningRun.maxAiCalls`              | 1–500                                      | Upper limit for the AI requests of one screening run ("Screening bis zur Prüfung"). Lowers the user's own setting (default 50), never raises it.                                                                                                                                                                         |
+| `screeningRun.maxImages`               | 1–500                                      | Upper limit for the aerial images one screening run sends to the AI. Lowers the user's setting (default 50).                                                                                                                                                                                                             |
+| `screeningRun.maxConsecutiveFailures`  | 1–20                                       | The screening run's AI step stops after this many failed locations in a row at the latest. Lowers the user's setting (default 3).                                                                                                                                                                                        |
 
 URLs must use HTTPS, or HTTP on this computer (`localhost`, `127.0.0.1`,
 `[::1]`), and carry no user name, password, query or fragment, the same
@@ -195,7 +199,8 @@ process, which has no host allowlist, so no other setting is needed.
   },
   "openMeteo": "commercial-only",
   "allowedHosts": ["tiles.corp.example"],
-  "proxy": { "authServerAllowlist": "*.corp.example" }
+  "proxy": { "authServerAllowlist": "*.corp.example", "prompt": false },
+  "screeningRun": { "maxAiCalls": 20, "maxImages": 20 }
 }
 ```
 
@@ -214,12 +219,28 @@ through Chromium's network stack (Electron `net.fetch`), not Node's.
   by Chromium with the signed-in user's credentials. For authenticated
   servers behind the proxy (for example an in-house Nominatim with
   Kerberos), list them in `proxy.authServerAllowlist`.
-- **Basic or Digest proxy authentication is not supported.** The app has no
-  credential prompt and stores no proxy passwords. Such a challenge is
-  refused and the log names the proxy
-  (`Proxy … asked for basic credentials; only integrated authentication …`).
-  Give the app's hosts a proxy exception, or use integrated
-  authentication.
+- **Basic or Digest proxy authentication** gets a prompt in the app
+  window ("Anmeldung am Proxy": proxy host and port, the proxy's realm,
+  user name, password, "Abbrechen"). The rules:
+  - Only the focused app window asks. When the app is in the background,
+    the challenge is refused.
+  - Each challenge is answered once: with the user's entry, refused on
+    "Abbrechen", and refused after two minutes without an answer.
+    Requests to the same proxy that arrive while the prompt is open wait
+    for the same answer.
+  - The password is never written to disk, the settings or the log. It
+    goes to Chromium, which keeps accepted credentials in memory for the
+    rest of the session. "Für diese Sitzung merken" also keeps the entry
+    in the app's memory until the app quits, so a later challenge of the
+    same proxy is answered without asking; if the proxy turns it down, it
+    is forgotten and the user is asked again (the prompt then says the
+    last sign-in was refused).
+  - The log names the proxy and the outcome (entered, cancelled, timed
+    out, refused by policy), never the user name or the password.
+  - `"proxy": { "prompt": false }` in the policy switches the prompt off:
+    such a challenge is refused as in earlier versions, and the log names
+    the proxy and says that the policy switched the prompt off. Then give
+    the app's hosts a proxy exception, or use integrated authentication.
 - **TLS inspection**: on Windows and macOS Chromium trusts root
   certificates installed in the operating system's store (Windows
   certificate store, macOS keychain), so a company's inspection root

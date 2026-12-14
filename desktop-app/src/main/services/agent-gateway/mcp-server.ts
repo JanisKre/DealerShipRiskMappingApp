@@ -387,7 +387,7 @@ export const MCP_CONTROL_TOOLS = [
     name: "run_screening",
     title: "Run screening up to review",
     description:
-      "Runs the app's fixed screening pipeline in the open portfolio and returns at once: analysis of every location without a result, then (with siteQuestions, the default) the AI site questions on the aerial images if the user set up an engine that the AI policy allows, within a fixed budget of requests and images, then the review queue. Nothing is decided: the result is a list of what the user has to check. Poll get_app_state: screening.running, and screening.last with counts (analysed, failed, needsReview) once it ends. Stop it with stop_analysis. Downloads aerial imagery; with siteQuestions, sends aerial images to the configured AI engine.",
+      "Runs the app's fixed screening pipeline in the open portfolio and returns at once: analysis of every location without a result, then (with siteQuestions, the default) the AI site questions on the aerial images if the user set up an engine that the AI policy allows, within the budget of requests and images the user set in the AI settings (an IT policy can lower it), then the review queue. Nothing is decided: the result is a list of what the user has to check. Poll get_app_state: screening.running, and screening.last with counts (analysed, failed, needsReview) once it ends. Stop it with stop_analysis. Downloads aerial imagery; with siteQuestions, sends aerial images to the configured AI engine.",
     inputSchema: {
       type: "object",
       properties: {

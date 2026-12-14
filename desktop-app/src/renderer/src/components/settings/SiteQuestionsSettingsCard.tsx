@@ -46,6 +46,7 @@ import { num, pct } from "@renderer/lib/format";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
+import { ScreeningBudgetRows } from "./ScreeningBudgetRows";
 import { SettingInfo } from "./SettingInfo";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
@@ -684,6 +685,8 @@ export function SiteQuestionsSettingsCard({
           {test && <span className="text-xs">{test}</span>}
         </div>
       )}
+
+      <ScreeningBudgetRows settings={settings} onUpdate={onUpdate} />
 
       <Calibration
         thresholds={decisions?.thresholds}

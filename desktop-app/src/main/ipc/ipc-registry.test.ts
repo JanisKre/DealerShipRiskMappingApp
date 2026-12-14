@@ -115,6 +115,7 @@ const MAIN_TO_RENDERER = [
   IPC.updateChanged,
   IPC.appFlushRequest,
   IPC.agentCommand,
+  IPC.proxyAuthRequest,
 ];
 
 const invokeChannels = Object.keys(ipcRequest).sort();

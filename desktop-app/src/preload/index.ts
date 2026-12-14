@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import type { AgentCommandRequest } from "@shared/agent-control";
+import type { ProxyAuthPush } from "@shared/proxy-auth";
 import type { AnalysisJobEvent } from "@shared/analysis-job";
 import type {
   DealerDirectoryChunk,
@@ -950,6 +951,27 @@ const api = {
     ipcRenderer.invoke(
       IPC.agentCommandResult,
       request satisfies IpcRequest["agent:commandResult"],
+    ),
+
+  // --- Proxy credential prompt ----------------------------------------------
+  /**
+   * Calls `onPush` when a proxy asks for a user name and password (`open`)
+   * and when such a prompt ended without an answer (`close`). The window
+   * answers an `open` once with `answerProxyAuth`. Returns the unsubscribe.
+   */
+  onProxyAuth: (onPush: (push: ProxyAuthPush) => void): (() => void) => {
+    const listener = (_e: unknown, push: ProxyAuthPush): void => onPush(push);
+    ipcRenderer.on(IPC.proxyAuthRequest, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.proxyAuthRequest, listener);
+    };
+  },
+  answerProxyAuth: (
+    request: IpcRequest["proxy:authAnswer"],
+  ): Promise<IpcResponse["proxy:authAnswer"]> =>
+    ipcRenderer.invoke(
+      IPC.proxyAuthAnswer,
+      request satisfies IpcRequest["proxy:authAnswer"],
     ),
 
   // --- External MCP servers ------------------------------------------------

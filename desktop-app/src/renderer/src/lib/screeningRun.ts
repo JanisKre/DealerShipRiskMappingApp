@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { isLlmConfigured } from "@shared/llm-config";
 import { capabilitiesFor, modelServes } from "@shared/llm-capabilities";
 import { aiAllowedAtAll, type ManagedPolicy } from "@shared/policy";
+import { effectiveScreeningBudget } from "@shared/screening-budget";
 import {
   countReviewReasons,
   runScreening,
@@ -170,7 +171,15 @@ function liveDeps(): ScreeningDeps {
       });
       if (!allowed.ok) return allowed;
       if (!engine) return { ok: false, reason: "noEngine" };
-      return { ok: true, ids: siteRunCandidates(app().dealerships, engine) };
+      return {
+        ok: true,
+        ids: siteRunCandidates(app().dealerships, engine),
+        // The user's budget, lowered where the policy sets a cap.
+        budget: effectiveScreeningBudget(
+          settings.screeningBudget,
+          policy.policy.screeningRun,
+        ).budget,
+      };
     },
     askSite: async (id) => {
       const d = app().dealerships.find((x) => x.id === id);

@@ -1,0 +1,127 @@
+import { join } from "path";
+import { app, BrowserWindow, dialog, session } from "electron";
+import { IPC } from "@shared/ipc-channels";
+import { rendererFlushed } from "../../close-flush";
+import { closeDb } from "../../db/database";
+import { createBackup, requestRestore } from "../../services/backup.service";
+import { scheduleDataReset } from "../../services/data-reset.service";
+import {
+  checkDealerDirectoryUpdate,
+  dealerDirectoryStatus,
+} from "../../services/dealer-directory.service";
+import { isModelAvailable, modelsDir } from "../../services/detection.service";
+import { exportDiagnostics } from "../../services/diagnostics.service";
+import { rememberExport } from "../../services/exported-files";
+import { clearGeocodingCache } from "../../services/geocoding.service";
+import {
+  MODEL_DOWNLOAD_URL,
+  MODEL_INSTALL_FILENAME,
+} from "../../services/model.service";
+import { getPolicyStatus } from "../../services/policy.service";
+import { getSettings } from "../../services/settings.service";
+import {
+  checkForUpdates,
+  downloadUpdate,
+  getUpdateStatus,
+  installUpdate,
+} from "../../services/update.service";
+import { handle, mainWindow } from "../handle";
+
+/**
+ * The app itself: detection model status, dealer directory, updates, the
+ * close flush, diagnostics, data reset, policy, backup and caches.
+ */
+export function registerAppHandlers(): void {
+  handle(IPC.modelStatus, () => ({
+    available: isModelAvailable(),
+    installDir: join(modelsDir(), MODEL_INSTALL_FILENAME),
+    downloadConfigured: MODEL_DOWNLOAD_URL.length > 0,
+  }));
+
+  handle(IPC.dealerDirectoryStatus, () => dealerDirectoryStatus());
+  handle(IPC.dealerDirectoryUpdate, () => checkDealerDirectoryUpdate());
+
+  handle(IPC.updateStatus, () => getUpdateStatus());
+  handle(IPC.updateCheck, () => checkForUpdates());
+  handle(IPC.appFlushDone, () => {
+    rendererFlushed();
+    return { ok: true };
+  });
+  handle(IPC.updateDownload, () => downloadUpdate());
+  handle(IPC.updateInstall, () => ({ ok: installUpdate() }));
+
+  handle(IPC.diagnosticsExport, async () => ({
+    path: await exportDiagnostics(mainWindow()),
+  }));
+  handle(IPC.dataResetAll, async () => {
+    // The window is untrusted: the main process asks once more itself, in
+    // a native dialog the page cannot click or fake.
+    if (!(await confirmDataReset(mainWindow()))) return { ok: false };
+    // The files go on the next start, before anything opens them (see
+    // data-reset.service.ts); Chromium's own storage is cleared right away.
+    scheduleDataReset(app.getPath("userData"));
+    await session.defaultSession.clearStorageData();
+    await session.defaultSession.clearCache();
+    console.warn("Deleting all local data on restart, as requested.");
+    setTimeout(() => {
+      closeDb();
+      app.relaunch();
+      app.exit(0);
+    }, 200);
+    return { ok: true };
+  });
+
+  handle(IPC.policyGet, () => getPolicyStatus());
+  handle(IPC.backupCreate, async () => ({
+    path: rememberExport(await createBackup(mainWindow())),
+  }));
+  // The main process asks once more in a native dialog (backup.service.ts).
+  handle(IPC.backupRestore, () => requestRestore(mainWindow()));
+  handle(IPC.geocodingCacheClear, () => ({ removed: clearGeocodingCache() }));
+}
+
+const DATA_RESET_TEXT = {
+  de: {
+    message: "Alle lokalen Daten löschen?",
+    detail:
+      "Portfolios, Chats, Dashboards, Einstellungen, gespeicherte API-Schlüssel, Caches und Protokolle werden gelöscht, die App startet neu. Das lässt sich nicht rückgängig machen.",
+    buttons: ["Abbrechen", "Alles löschen"],
+  },
+  en: {
+    message: "Delete all local data?",
+    detail:
+      "Portfolios, chats, dashboards, settings, saved API keys, caches and logs are deleted and the app restarts. This cannot be undone.",
+    buttons: ["Cancel", "Delete everything"],
+  },
+  fr: {
+    message: "Supprimer toutes les données locales ?",
+    detail:
+      "Les portefeuilles, conversations, tableaux de bord, paramètres, clés API enregistrées, caches et journaux sont supprimés et l’application redémarre. Action irréversible.",
+    buttons: ["Annuler", "Tout supprimer"],
+  },
+} as const;
+
+/** Native confirmation of "delete all data"; Cancel is the default. */
+async function confirmDataReset(win: BrowserWindow | null): Promise<boolean> {
+  let language: keyof typeof DATA_RESET_TEXT = "en";
+  try {
+    const chosen = getSettings().language;
+    if (chosen === "de" || chosen === "fr") language = chosen;
+  } catch {
+    // Unreadable settings: ask in English.
+  }
+  const text = DATA_RESET_TEXT[language];
+  const options = {
+    type: "warning" as const,
+    message: text.message,
+    detail: text.detail,
+    buttons: [...text.buttons],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options);
+  return response === 1;
+}

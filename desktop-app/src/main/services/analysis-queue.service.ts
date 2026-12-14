@@ -12,6 +12,7 @@ import {
   type AnalysisJobSummary,
   type AnalysisSiteOutcome,
 } from "@shared/analysis-job";
+import type { KeptReanalysis, ReanalysisKeep } from "@shared/reanalysis";
 
 /**
  * Batch analysis as a main-process job (shared/analysis-job.ts).
@@ -23,6 +24,11 @@ import {
  * aborts the sites in flight through the `AbortSignal` that
  * `analyzeDealership` passes into every request and detector window; the
  * sites not finished stay queued in the session (the window's "resume").
+ *
+ * A job also re-analyses stored sites (`reanalyze` of the start request):
+ * the analysis runs as for a new input, then `keep` puts the manual
+ * corrections back (shared/reanalysis.ts) and the outcome is marked, so the
+ * window merges it into the stored site instead of adding it.
  *
  * Modelled on the image-series scan queue (stock-series/scan.service.ts),
  * with concurrency and acknowledged outcomes added.
@@ -39,6 +45,13 @@ export interface AnalysisQueueDeps {
   prefetch?(lat: number, lon: number): void;
   /** Checks a result before it leaves the process; throws when invalid. */
   validate?(result: AnalyzedDealership): AnalyzedDealership;
+  /** Re-analysis: puts the kept corrections back into a fresh result. */
+  keep?(
+    result: AnalyzedDealership,
+    keep: ReanalysisKeep,
+    parameters: RiskParameters,
+    signal: AbortSignal,
+  ): Promise<KeptReanalysis>;
 }
 
 /**
@@ -50,10 +63,16 @@ export interface AnalysisQueueDeps {
  */
 export const ANALYSIS_CONCURRENCY = 3;
 
+/** A site of a job; with `keep` it is a re-analysis of a stored site. */
+interface QueuedSite {
+  input: DealershipInput;
+  keep?: ReanalysisKeep;
+}
+
 interface Job {
   summary: AnalysisJobSummary;
-  /** Inputs not started yet, in order. */
-  queue: DealershipInput[];
+  /** Sites not started yet, in order. */
+  queue: QueuedSite[];
   /** Ids queued or running, so an appended batch adds each site once. */
   open: Set<string>;
   parameters: RiskParameters;
@@ -90,7 +109,7 @@ export class AnalysisJobQueue {
     const running = this.jobOf(request.sessionId);
     if (running && running.summary.state === "running") {
       running.parameters = request.parameters;
-      const fresh = this.unique(request.inputs, running.open);
+      const fresh = this.unique(queuedSites(request), running.open);
       if (fresh.length > 0) {
         running.queue.push(...fresh);
         running.summary = {
@@ -103,7 +122,7 @@ export class AnalysisJobQueue {
       return this.copy(running.summary);
     }
     const open = new Set<string>();
-    const queue = this.unique(request.inputs, open);
+    const queue = this.unique(queuedSites(request), open);
     const job: Job = {
       summary: {
         jobId: randomUUID(),
@@ -198,14 +217,14 @@ export class AnalysisJobQueue {
   }
 
   private unique(
-    inputs: readonly DealershipInput[],
+    sites: readonly QueuedSite[],
     open: Set<string>,
-  ): DealershipInput[] {
-    const fresh: DealershipInput[] = [];
-    for (const input of inputs) {
-      if (open.has(input.id)) continue;
-      open.add(input.id);
-      fresh.push(input);
+  ): QueuedSite[] {
+    const fresh: QueuedSite[] = [];
+    for (const site of sites) {
+      if (open.has(site.input.id)) continue;
+      open.add(site.input.id);
+      fresh.push(site);
     }
     return fresh;
   }
@@ -221,9 +240,10 @@ export class AnalysisJobQueue {
   private async work(job: Job): Promise<void> {
     const { signal } = job.controller;
     while (job.queue.length > 0 && !signal.aborted) {
-      const input = job.queue.shift()!;
+      const site = job.queue.shift()!;
+      const { input } = site;
       // While this one runs, the next site's tiles load into the cache.
-      const upcoming = job.queue[0];
+      const upcoming = job.queue[0]?.input;
       if (upcoming?.lat != null && upcoming.lon != null) {
         try {
           this.deps.prefetch?.(upcoming.lat, upcoming.lon);
@@ -236,7 +256,7 @@ export class AnalysisJobQueue {
         running: [...job.summary.running, input.id],
       };
       this.emit(job);
-      const outcome = await this.analyzeOne(job, input, signal);
+      const outcome = await this.analyzeOne(job, site, signal);
       job.open.delete(input.id);
       job.summary = {
         ...job.summary,
@@ -259,21 +279,45 @@ export class AnalysisJobQueue {
   /** One site's outcome; null when the cancel stopped it. */
   private async analyzeOne(
     job: Job,
-    input: DealershipInput,
+    { input, keep }: QueuedSite,
     signal: AbortSignal,
   ): Promise<AnalysisSiteOutcome | null> {
+    const marked = keep ? { reanalysis: true as const } : {};
     try {
-      const analysed = await this.deps.analyze(input, job.parameters, signal);
+      const parameters = job.parameters;
+      let analysed = await this.deps.analyze(input, parameters, signal);
+      let recountError: string | undefined;
+      if (keep && this.deps.keep) {
+        ({ site: analysed, recountError } = await this.deps.keep(
+          analysed,
+          keep,
+          parameters,
+          signal,
+        ));
+        // A count stopped by the cancel is not a failed count.
+        if (recountError != null && signal.aborted) return null;
+      }
       const result = this.deps.validate
         ? this.deps.validate(analysed)
         : analysed;
-      return { id: input.id, status: "done", result };
+      return {
+        id: input.id,
+        status: "done",
+        result,
+        ...marked,
+        ...(recountError != null ? { recountError } : {}),
+      };
     } catch (error) {
       // Stopped by the cancel: the site stays queued, it did not fail.
       if (signal.aborted) return null;
       console.error(`Analysis failed for ${input.name}:`, error);
       const message = error instanceof Error ? error.message : String(error);
-      return { id: input.id, status: "failed", error: message.slice(0, 2_000) };
+      return {
+        id: input.id,
+        status: "failed",
+        error: message.slice(0, 2_000),
+        ...marked,
+      };
     }
   }
 
@@ -314,4 +358,12 @@ export class AnalysisJobQueue {
   private copy(summary: AnalysisJobSummary): AnalysisJobSummary {
     return { ...summary, running: [...summary.running] };
   }
+}
+
+/** The sites of a start request: new inputs first, then re-analyses. */
+function queuedSites(request: AnalysisJobStart): QueuedSite[] {
+  return [
+    ...request.inputs.map((input) => ({ input })),
+    ...(request.reanalyze ?? []).map(({ input, keep }) => ({ input, keep })),
+  ];
 }

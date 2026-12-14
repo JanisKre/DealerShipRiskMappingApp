@@ -9,7 +9,8 @@ import {
   isSavedState,
   applyLoadedSession,
   resetToBlankPortfolio,
-  rescoreWithConcurrency,
+  rescoreSites,
+  sameScoringInputs,
 } from "./runtime";
 import { boundaryEditsOf, errorMessage } from "./helpers";
 import type { IpcRequest } from "@shared/ipc-schema";
@@ -243,16 +244,27 @@ export function sessionActions(
       const changedIds = new Set([...result.addedIds, ...result.updatedIds]);
       const changed = get().dealerships.filter((d) => changedIds.has(d.id));
       if (changed.length > 0) {
-        const updates = await rescoreWithConcurrency(
-          changed,
-          get().parameters,
-          4,
-        );
+        // One `risk:scoreSites` call without boxes or outlines; the results
+        // are applied through a map, not a search per site.
+        const { risks, errors } = await rescoreSites(changed, get().parameters);
+        const scored = new Map(changed.map((d) => [d.id, d]));
         set((s) => ({
           dealerships: s.dealerships.map((d) => {
-            const update = updates.find((x) => x.id === d.id);
-            return update ? { ...d, risk: update.risk } : d;
+            const risk = risks.get(d.id);
+            const before = scored.get(d.id);
+            // A site edited while the rescore ran keeps that edit's score.
+            return risk && before && sameScoringInputs(before, d)
+              ? { ...d, risk }
+              : d;
           }),
+          ...(errors.size > 0
+            ? {
+                analysisErrors: {
+                  ...s.analysisErrors,
+                  ...Object.fromEntries(errors),
+                },
+              }
+            : {}),
         }));
       }
       await get().saveSession();

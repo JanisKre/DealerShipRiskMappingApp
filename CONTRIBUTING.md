@@ -48,7 +48,8 @@ npm run smoke       # starts the built app briefly where a display is available
 - **IPC is the boundary.** Every new channel needs:
   1. A channel name as a constant in `src/shared/ipc-channels.ts`
   2. A Zod schema for the payload in `src/shared/ipc-schema.ts`
-  3. A handler in `src/main/ipc/`
+  3. A handler in the domain module under `src/main/ipc/handlers/`,
+     registered through the validating `handle()` of `src/main/ipc/handle.ts`
   4. Exposure in the preload (`window.api`) — this is the only way the
      renderer reaches Node.
 - **Shared types** live in `src/shared/` and are imported by both Main

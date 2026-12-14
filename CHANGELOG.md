@@ -9,6 +9,16 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Proxy sign-in prompt.** A proxy that asks for a user name and password
+  (Basic, Digest) now gets a prompt in the app window instead of a silent
+  refusal; the password is never saved or logged, "Für diese Sitzung
+  merken" keeps it in memory until quit, and the policy key
+  `proxy.prompt: false` restores the refusal (`docs/admin-guide.md`).
+- **Screening run limits are settings.** The AI step's limits (requests,
+  aerial images, failures in a row) can be set in the AI settings; the new
+  policy key `screeningRun` can only lower them, and the run's dialog shows
+  the limits that apply.
+
 - **Coverage ratchet raised** to lines 63 %, statements 61 %, functions
   52 % and branches 52 % (measured 63.7 / 62.0 / 52.5 / 52.6 % after the
   component tests and the role-review fixes).
@@ -17,6 +27,21 @@ the project follows [Semantic Versioning](https://semver.org/).
   sites in flight (their requests and the detector stop at once, they stay
   queued for "resume"), and reloading the window no longer ends a run: the
   portfolio takes over the results when it opens again.
+- **Re-analysis runs in the background process too.** "Analyse again" for
+  several sites (or the whole portfolio) is a job like the batch analysis:
+  "Stop" aborts the sites in flight, a window reload no longer ends it, and
+  manual or confirmed outlines, manual counts, notes, review decisions,
+  site answers, the history, hand counts and earlier outlines are kept; a
+  report AI commentary stays stored but is marked outdated when the risk
+  changed (before, these three were dropped). A site with a manual count is now
+  scored with that count after a re-analysis (before, the new run's
+  automatic count was scored next to it), and "Retry" on such a site
+  re-analyses it keeping its corrections.
+- **Faster report exports of large portfolios.** Reports, the read-only
+  view and the comparison load the saved portfolio without vehicle boxes
+  and earlier outlines (5,000 box-heavy sites: 0.4 s instead of 2–5 s;
+  `docs/performance.md`). Merging a portfolio file rescores the merged
+  sites in one call.
 - **Faster parameter changes and exports for large portfolios.** A
   parameter change rescores all sites in one call without vehicle boxes or
   outlines (5,000 sites: 1.3 MB instead of 139 MB); exports name the saved

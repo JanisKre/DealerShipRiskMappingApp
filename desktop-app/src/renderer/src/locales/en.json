@@ -3383,6 +3383,17 @@
       }
     }
   },
+  "proxyAuth": {
+    "title": "Proxy sign-in",
+    "description": "The proxy {{host}}:{{port}} asks for a user name and password before the app can reach the internet.",
+    "realm": "Realm: {{realm}}",
+    "retry": "The proxy turned down the last sign-in. Check the user name and password.",
+    "username": "User name",
+    "password": "Password",
+    "remember": "Remember for this session",
+    "rememberHint": "In memory only, until you quit the app. The password is never saved.",
+    "submit": "Sign in"
+  },
   "screeningRun": {
     "button": "Screening up to review",
     "buttonHint": "Analysis, optional AI site questions, then the review list",
@@ -3394,7 +3405,19 @@
       "review": "Review list and summary"
     },
     "withAi": "Include AI site questions ({{engine}})",
-    "budget": "At most {{calls}} requests and aerial images per run; stops after {{failures}} failures in a row or when the AI policy blocks.",
+    "budget": "At most {{calls}} requests and {{images}} aerial images per run; stops after {{failures}} failures in a row or when the AI policy blocks.",
+    "settings": {
+      "title": "Screening up to review: AI limits",
+      "summary": "{{calls}} requests · {{images}} aerial images · {{failures}} failures in a row",
+      "maxAiCalls": "AI requests per run",
+      "maxAiCallsHint": "After that the run asks about no further sites. Default: 50.",
+      "maxImages": "Aerial images per run",
+      "maxImagesHint": "Each request sends one aerial image to the AI. Default: 50.",
+      "maxConsecutiveFailures": "Stop after failures in a row",
+      "maxConsecutiveFailuresHint": "This many failed sites in a row end the AI step. Default: 3.",
+      "range": "Enter a whole number from {{min}} to {{max}}.",
+      "capped": "Your IT limits this value to {{value}}; the run uses the lower value."
+    },
     "noAi": "No source for the site questions is set up: the run analyzes and builds the review list without AI.",
     "start": "Start run",
     "stop": "Stop",

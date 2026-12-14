@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isLoopbackUrl } from "./llm-config";
 import { validateOverpassUrl } from "./overpass-url";
+import { ScreeningBudgetPolicySchema } from "./screening-budget";
 
 /**
  * Machine-wide policy set by an administrator (docs/admin-guide.md).
@@ -113,16 +114,30 @@ export const ManagedPolicySchema = z
      * tile server). Added to the window's existing image-host allowlist.
      */
     allowedHosts: z.array(HostNameSchema).max(50).optional(),
-    /** Integrated (NTLM/Kerberos) authentication for servers and proxies. */
+    /**
+     * Proxy authentication: integrated (NTLM/Kerberos) credentials for
+     * servers and proxies, and whether a proxy that asks for a user name
+     * and password (Basic, Digest) gets a prompt.
+     */
     proxy: z
       .object({
         /** Hosts allowed to receive integrated credentials (Electron `auth-server-whitelist`). */
         authServerAllowlist: ChromiumAllowlistSchema.optional(),
         /** Hosts Kerberos credentials may be delegated to (`auth-negotiate-delegate-whitelist`). */
         authNegotiateDelegateAllowlist: ChromiumAllowlistSchema.optional(),
+        /**
+         * false: no credential prompt; a Basic or Digest proxy challenge is
+         * refused and logged. Unset or true: the window asks the user.
+         */
+        prompt: z.boolean().optional(),
       })
       .strict()
       .optional(),
+    /**
+     * Upper limits for the screening run's AI step. Each key lowers the
+     * user's own budget (shared/screening-budget.ts); it never raises it.
+     */
+    screeningRun: ScreeningBudgetPolicySchema.optional(),
   })
   .strict();
 export type ManagedPolicy = z.infer<typeof ManagedPolicySchema>;

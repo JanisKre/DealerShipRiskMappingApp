@@ -29,6 +29,7 @@ const {
   deleteSession,
   listSessions,
   loadSession,
+  loadSessionForReport,
   saveSession,
   saveSessionChanges,
   salvageParse,
@@ -441,6 +442,28 @@ describe("locations stored by older versions", () => {
     error.mockRestore();
   });
 
+  it("repairs and requeues the same way on a read-only load", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    storeRaw([
+      ...oldSites,
+      // Not JSON at all: skipped, as on a full load.
+    ]);
+    memoryDb!
+      .prepare(
+        "INSERT INTO session_sites (session_id, site_id, data) VALUES ('old', 'broken', '{not json')",
+      )
+      .run();
+    const loaded = loadSessionForReport("old")!;
+    expect(loaded.dealerships.map((d) => d.id)).toEqual(["kept"]);
+    const [kept] = loaded.dealerships;
+    expect(kept.hailZone).toBeUndefined();
+    expect(kept.detection).toMatchObject({ vehicleCount: 2 });
+    expect(kept.detection).not.toHaveProperty("boxes");
+    expect(loaded.pendingAnalysis?.map((d) => d.id)).toEqual(["unlocated"]);
+    vi.restoreAllMocks();
+  });
+
   it("saves a repaired portfolio again", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -518,5 +541,88 @@ describe("salvageParse", () => {
       id: "x",
       limit: 5,
     });
+  });
+});
+
+describe("read-only load for exports", () => {
+  const heavy: AnalyzedDealership = {
+    id: "h",
+    name: "Autohaus Schwer",
+    lat: 51,
+    lon: 7,
+    notes: "Gate locked",
+    hailZone: 3,
+    boundary: {
+      ...boundary(1_000),
+      candidates: [{ ...boundary(800), label: "c1" }],
+    },
+    boundaryBeforeManualEdit: boundary(1_200),
+    boundaryPeriods: [
+      {
+        until: "2020-01-01",
+        polygon: boundary(1).polygon,
+        areaSqm: 1,
+        createdAt: "2026-01-01",
+      },
+    ],
+    detection: {
+      vehicleCount: 2,
+      manualVehicleCount: 3,
+      confidence: 0.8,
+      model: "m",
+      boxes: [{ x: 0, y: 0, w: 1, h: 1, score: 0.9 }],
+      manualVehiclePoints: [{ lat: 51, lon: 7 }],
+      manualVehicleRemovedPoints: [{ lat: 51.0001, lon: 7 }],
+    },
+  };
+
+  it("leaves out boxes, map points and other outlines and keeps the rest", () => {
+    saveSession(session({ dealerships: [heavy] }));
+    const full = loadSession("s1")!;
+    const slim = loadSessionForReport("s1")!;
+    const [site] = slim.dealerships;
+    expect(site.detection).toEqual({
+      vehicleCount: 2,
+      manualVehicleCount: 3,
+      confidence: 0.8,
+      model: "m",
+    });
+    expect(site.boundary).toEqual(boundary(1_000));
+    expect(site).not.toHaveProperty("boundaryBeforeManualEdit");
+    expect(site).not.toHaveProperty("boundaryPeriods");
+    expect(site).toMatchObject({ notes: "Gate locked", hailZone: 3 });
+    // The full load still has everything; the rest of the session matches.
+    expect(full.dealerships[0]).toEqual(heavy);
+    const { dealerships: _a, ...fullMeta } = full;
+    const { dealerships: _b, ...slimMeta } = slim;
+    expect(slimMeta).toEqual(fullMeta);
+  });
+
+  it("validates what it keeps", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    saveSession(session({ dealerships: [heavy] }));
+    memoryDb!
+      .prepare(
+        "UPDATE session_sites SET data = json_set(data, '$.detection.vehicleCount', -4)",
+      )
+      .run();
+    const [site] = loadSessionForReport("s1")!.dealerships;
+    // A broken count is repaired away, as on a full load.
+    expect(site.detection).toBeUndefined();
+    expect(site.name).toBe("Autohaus Schwer");
+    vi.restoreAllMocks();
+  });
+
+  it("leaves the parts out of locations stored inline too", () => {
+    saveSession(session({ dealerships: [heavy, { ...heavy, name: "Twin" }] }));
+    // Duplicate ids are kept inline in the portfolio row.
+    expect(storedData("s1").dealerships).toHaveLength(2);
+    const slim = loadSessionForReport("s1")!;
+    expect(slim.dealerships).toHaveLength(2);
+    for (const site of slim.dealerships) {
+      expect(site.detection).not.toHaveProperty("boxes");
+      expect(site.boundary).not.toHaveProperty("candidates");
+      expect(site).not.toHaveProperty("boundaryPeriods");
+    }
   });
 });

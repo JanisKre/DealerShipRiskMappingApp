@@ -144,6 +144,22 @@ describe("runScreening", () => {
     });
   });
 
+  it("uses the budget of the plan (settings and policy) unless the run has its own", async () => {
+    const plan = {
+      ok: true as const,
+      ids: ["a", "b", "c", "d"],
+      budget: { ...SCREENING_DEFAULT_BUDGET, maxImages: 1 },
+    };
+    const d = deps({ aiPlan: async () => plan });
+    const report = await runScreening(d, { ai: true });
+    expect(d.asked).toEqual(["a"]);
+    expect(report.ai).toMatchObject({ stopReason: "budgetImages", images: 1 });
+
+    const own = deps({ aiPlan: async () => plan });
+    await runScreening(own, { ai: true, budget: SCREENING_DEFAULT_BUDGET });
+    expect(own.asked).toEqual(["a", "b", "c", "d"]);
+  });
+
   it("stops on a policy block at once", async () => {
     const d = deps({
       askSite: async () => {

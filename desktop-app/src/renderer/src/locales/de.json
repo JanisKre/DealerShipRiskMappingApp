@@ -3383,6 +3383,17 @@
       }
     }
   },
+  "proxyAuth": {
+    "title": "Anmeldung am Proxy",
+    "description": "Der Proxy {{host}}:{{port}} verlangt einen Benutzernamen und ein Passwort, bevor die App ins Internet darf.",
+    "realm": "Bereich: {{realm}}",
+    "retry": "Der Proxy hat die letzte Anmeldung abgelehnt. Prüfe Benutzername und Passwort.",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "remember": "Für diese Sitzung merken",
+    "rememberHint": "Nur im Arbeitsspeicher, bis du die App beendest. Gespeichert wird das Passwort nie.",
+    "submit": "Anmelden"
+  },
   "screeningRun": {
     "button": "Screening bis zur Prüfung",
     "buttonHint": "Analyse, optional KI-Standortfragen, dann die Prüfliste",
@@ -3394,7 +3405,19 @@
       "review": "Prüfliste und Zusammenfassung"
     },
     "withAi": "KI-Standortfragen einbeziehen ({{engine}})",
-    "budget": "Höchstens {{calls}} Anfragen und Luftbilder je Lauf; Abbruch nach {{failures}} Fehlern in Folge oder wenn die KI-Richtlinie blockiert.",
+    "budget": "Höchstens {{calls}} Anfragen und {{images}} Luftbilder je Lauf; Abbruch nach {{failures}} Fehlern in Folge oder wenn die KI-Richtlinie blockiert.",
+    "settings": {
+      "title": "Screening bis zur Prüfung: Grenzen für die KI",
+      "summary": "{{calls}} Anfragen · {{images}} Luftbilder · {{failures}} Fehler in Folge",
+      "maxAiCalls": "KI-Anfragen je Lauf",
+      "maxAiCallsHint": "Danach fragt der Lauf keine weiteren Standorte. Standard: 50.",
+      "maxImages": "Luftbilder je Lauf",
+      "maxImagesHint": "Jede Anfrage sendet ein Luftbild an die KI. Standard: 50.",
+      "maxConsecutiveFailures": "Abbruch nach Fehlern in Folge",
+      "maxConsecutiveFailuresHint": "So viele fehlgeschlagene Standorte nacheinander beenden den KI-Schritt. Standard: 3.",
+      "range": "Bitte eine ganze Zahl von {{min}} bis {{max}} eingeben.",
+      "capped": "Deine IT begrenzt diesen Wert auf {{value}}; der Lauf nimmt den kleineren Wert."
+    },
     "noAi": "Keine Quelle für die Standortfragen eingerichtet: Der Lauf analysiert und baut die Prüfliste ohne KI.",
     "start": "Lauf starten",
     "stop": "Anhalten",

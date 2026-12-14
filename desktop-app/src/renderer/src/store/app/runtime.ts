@@ -213,16 +213,6 @@ export function sameScoringInputs(
   );
 }
 
-/** `rescoreSites` as a list (callers that predate the batch call). */
-export async function rescoreWithConcurrency(
-  dealerships: AnalyzedDealership[],
-  parameters: RiskParameters,
-  _concurrency?: number,
-): Promise<Array<{ id: string; risk: AnalyzedDealership["risk"] }>> {
-  const { risks } = await rescoreSites(dealerships, parameters);
-  return [...risks].map(([id, risk]) => ({ id, risk }));
-}
-
 /**
  * Failed queued inputs as they were before the app closed: the error and
  * the input, so the list says "not found" instead of "queued" and the

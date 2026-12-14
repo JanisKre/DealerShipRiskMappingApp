@@ -1,57 +1,90 @@
 import { z } from "zod";
-import {
-  PortfolioQueryContextSchema,
-  PortfolioQuerySchema,
-} from "./portfolio-query";
-import { PolicyStatusSchema } from "./policy";
-import {
-  REVIEW_PLAN_MAX_ITEMS,
-  ReviewPlanItemSchema,
-  ReviewPlanSchema,
-} from "./review-plan";
+import { A2UI_MAX_TOWNS, A2uiSurfaceSchema } from "./a2ui";
 import {
   ADDRESS_REPAIR_MAX_ROWS,
   AddressRepairRowSchema,
 } from "./address-repair";
-import { ScenarioDraftSchema } from "./scenario-draft";
-import {
-  BuildingOverlayRequestSchema,
-  BuildingOverlaySchema,
-} from "./building-overlay";
-import {
-  CHAT_TOOL_MAX_LOCATIONS,
-  CHAT_TOOL_RESULTS_MAX_CHARS,
-  ChatToolCallSchema,
-} from "./chat-tools";
-import {
-  ColumnOverridesSchema,
-  ImportColumnSchema,
-  MAPPING_MAX_COLUMNS,
-} from "./import-fields";
-import { A2UI_MAX_TOWNS, A2uiSurfaceSchema } from "./a2ui";
-import { AiLogDetailSchema, AiLogPageSchema } from "./ai-log";
-import { LlmCapabilitiesSchema } from "./llm-capabilities";
+import { AgentCommandResultSchema } from "./agent-control";
+import { ProxyAuthAnswerSchema } from "./proxy-auth";
 import {
   AgentGatewayStatusSchema,
   GATEWAY_SETUP_MAX_CHARS,
   GATEWAY_TOKEN_PLACEHOLDER,
 } from "./agent-gateway";
-import { AgentCommandResultSchema } from "./agent-control";
-import { McpServerToolsSchema } from "./mcp-client";
-import { BoundaryOpinionSchema, SiteCheckResultSchema } from "./site-check";
-import { DecisionEngineSchema, DecisionRunSchema } from "./site-questions";
-import { isLocalDecisionModel } from "./decision-engines";
+import { AiLogDetailSchema, AiLogPageSchema } from "./ai-log";
+import {
+  ANALYSIS_JOB_MAX_SITES,
+  AnalysisJobAckSchema,
+  AnalysisJobIdSchema,
+  AnalysisJobParametersSchema,
+  AnalysisJobStartSchema,
+  AnalysisJobStateRequestSchema,
+  AnalysisJobStateSchema,
+  AnalysisJobSummarySchema,
+} from "./analysis-job";
+import {
+  AsIfHistorySchema,
+  AsIfRequestSchema,
+  CandidateDaysRequestSchema,
+  CandidateDaysSchema,
+} from "./as-if-history";
+import {
+  BuildingOverlayRequestSchema,
+  BuildingOverlaySchema,
+} from "./building-overlay";
+import { CHAT_TOOL_MAX_LOCATIONS, ChatToolCallSchema } from "./chat-tools";
+import { QUESTION_IDS } from "./dealer-questionnaire";
 import { EvidenceMemoSchema } from "./evidence-memo";
+import {
+  HailEventCellSchema,
+  HailEventDetailSchema,
+  HailEventListSchema,
+  MAX_EVENT_CELLS,
+  HailEventSummarySchema,
+  MAX_FOOTPRINT_BYTES,
+} from "./hail-events";
+import {
+  ImageryCandidateSchema,
+  ImagerySelectionSchema,
+  ImageryViewRequestSchema,
+} from "./imagery-sources";
+import { ImageryTimelineSchema, PinnedWaybackSchema } from "./imagery-wayback";
+import {
+  ColumnOverridesSchema,
+  ImportColumnSchema,
+  MAPPING_MAX_COLUMNS,
+} from "./import-fields";
+import { HF_REPO_ID_PATTERN } from "./llm-config";
+import { McpServerToolsSchema } from "./mcp-client";
 import { AddressParcelsSchema, ParcelsAroundSchema } from "./parcel-picker";
+import { PolicyStatusSchema } from "./policy";
+import {
+  PortfolioQueryContextSchema,
+  PortfolioQuerySchema,
+} from "./portfolio-query";
 import {
   QuestionnaireAnswerSchema,
   REPLY_MAX_CHARS,
 } from "./questionnaire-answers";
-import { QUESTION_IDS } from "./dealer-questionnaire";
+import { RadarHailResultSchema } from "./radar-hail";
+import { RiskBoundarySchema, SiteRiskInputsSchema } from "./recompute-site";
+import {
+  REVIEW_PLAN_MAX_ITEMS,
+  ReviewPlanItemSchema,
+  ReviewPlanSchema,
+} from "./review-plan";
+import { ScenarioDraftSchema } from "./scenario-draft";
+import { BoundaryOpinionSchema, SiteCheckResultSchema } from "./site-check";
+import { DecisionEngineSchema, DecisionRunSchema } from "./site-questions";
+import {
+  StockSceneBoxesSchema,
+  StockScanProgressSchema,
+  StockSeriesSchema,
+  UsedAreaSchema,
+} from "./stock-series";
 import {
   AnalyzedDealershipSchema,
   BoundaryResultSchema,
-  ChatMessageSchema,
   ConversationSchema,
   DashboardSchema,
   DealershipInputSchema,
@@ -71,378 +104,65 @@ import {
   SessionSchema,
   SettingsSchema,
 } from "./types";
-import type { BoundaryResult, RiskParameters } from "./types";
 import {
-  StockOutlinesSchema,
-  StockSceneBoxesSchema,
-  StockSceneKeySchema,
-  StockSceneReviewSchema,
-  StockScanProgressSchema,
-  StockSeriesSchema,
-  UsedAreaSchema,
-  type StockOutlines,
-  type StockSceneReview,
-} from "./stock-series";
-import { HF_REPO_ID_PATTERN, OLLAMA_HF_MODEL_PATTERN } from "./llm-config";
+  UpdateStatusSchema,
+  NatCatConnectorTestSchema,
+  ImagerySourceTestSchema,
+  LlmConnectionTestSchema,
+  LocalRuntimeStatusSchema,
+  HfModelSortSchema,
+  HfModelSummarySchema,
+  HfModelFilesSchema,
+} from "./ipc-schema/provider-setup";
 import {
-  ANALYSIS_JOB_MAX_SITES,
-  AnalysisJobAckSchema,
-  AnalysisJobIdSchema,
-  AnalysisJobParametersSchema,
-  AnalysisJobStartSchema,
-  AnalysisJobStateRequestSchema,
-  AnalysisJobStateSchema,
-  AnalysisJobSummarySchema,
-} from "./analysis-job";
-import { RiskBoundarySchema, SiteRiskInputsSchema } from "./recompute-site";
+  DealerDirectoryStatusSchema,
+  DealerDirectoryUpdateSchema,
+  PlaceSuggestionSchema,
+} from "./ipc-schema/places";
 import {
-  ImageryCandidateSchema,
-  ImagerySelectionSchema,
-  ImageryViewRequestSchema,
-  type ImageryCandidate,
-} from "./imagery-sources";
-import {
-  ImageryTimelineSchema,
-  PinnedWaybackSchema,
-  WaybackImageSchema,
-  type WaybackImage,
-} from "./imagery-wayback";
-import { RadarHailResultSchema } from "./radar-hail";
-import {
-  HailEventCellSchema,
-  HailEventDetailSchema,
-  HailEventListSchema,
-  MAX_EVENT_CELLS,
-  HailEventSummarySchema,
-  MAX_FOOTPRINT_BYTES,
-} from "./hail-events";
-import {
-  AsIfHistorySchema,
-  AsIfRequestSchema,
-  CandidateDaysRequestSchema,
-  CandidateDaysSchema,
-} from "./as-if-history";
+  McpServerIdSchema,
+  HailEventIdSchema,
+  DetectVehiclesRequestSchema,
+  StockSiteIdSchema,
+  StockSiteRequestSchema,
+  StockSeriesRequestSchema,
+  StockScanRequestSchema,
+  StockSceneBoxesRequestSchema,
+  StockUsedAreaRequestSchema,
+  StockSceneReviewRequestSchema,
+  StockRangeRequestSchema,
+  CLIPBOARD_TEXT_MAX_CHARS,
+  ExportLocaleSchema,
+  ExportSessionIdSchema,
+  ExportSiteIdsSchema,
+  SettingsUpdateSchema,
+  API_KEY_MAX_CHARS,
+  LatitudeSchema,
+  LongitudeSchema,
+  IMPORT_TEXT_MAX_CHARS,
+  IMPORT_BASE64_MAX_CHARS,
+  LlmRequestIdSchema,
+} from "./ipc-schema/request-parts";
 
-/** Id of a connected MCP server (see McpServerConfigSchema). */
-const McpServerIdSchema = z.string().regex(/^[a-z0-9-]{1,40}$/);
-
-/** Ids of radar events, imports, saved scenarios and historic days. */
-const HailEventIdSchema = z
-  .string()
-  .regex(/^(radar|import|saved|radklim)-[0-9A-Za-z]{1,40}$/);
-
-// --- App updates ---------------------------------------------------------------
-
-/**
- * Update state shown in the settings and as a notification. `canAutoInstall`
- * is true only where the app can update itself (Windows installer builds);
- * elsewhere an update is offered as a link to the release page.
- */
-export const UpdateStatusSchema = z.object({
-  state: z.enum([
-    "unsupported", // development build: no update checks
-    "idle",
-    "checking",
-    "up-to-date",
-    "available",
-    "downloading",
-    "ready", // downloaded, installs on restart
-    "error",
-  ]),
-  currentVersion: z.string(),
-  latestVersion: z.string().optional(),
-  releaseUrl: z.string().url().optional(),
-  canAutoInstall: z.boolean(),
-  /** Download progress 0..1 while `downloading`. */
-  progress: z.number().min(0).max(1).optional(),
-  checkedAt: z.string().optional(),
-  message: z.string().optional(),
-});
-export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
-
-// --- NatCat connectors --------------------------------------------------------
-
-/** Outcome of a connector test: which perils the endpoint answered. */
-export const NatCatConnectorTestSchema = z.object({
-  ok: z.boolean(),
-  perils: z.array(z.string()),
-  message: z.string().optional(),
-  latencyMs: z.number().nonnegative(),
-});
-export type NatCatConnectorTest = z.infer<typeof NatCatConnectorTestSchema>;
-
-/**
- * Outcome of "Test connection" for the custom tile source: one sample tile.
- * `blank` is a reachable source that answers with one flat colour, as
- * services do outside their coverage.
- */
-export const ImagerySourceTestSchema = z.object({
-  ok: z.boolean(),
-  code: z.enum([
-    "ok",
-    "not-configured",
-    "unreachable",
-    "http-error",
-    "not-an-image",
-    "blank",
-  ]),
-  /** HTTP status for `http-error`. */
-  status: z.number().int().optional(),
-  /** Start of the server's answer or the network error, for diagnosis. */
-  detail: z.string().max(300).optional(),
-  /** The sample tile as a PNG data URL. */
-  preview: z.string().startsWith("data:image/png;base64,").optional(),
-  /** Where the sample tile was requested. */
-  lat: z.number(),
-  lon: z.number(),
-  zoom: z.number().int(),
-  latencyMs: z.number().nonnegative(),
-});
-export type ImagerySourceTest = z.infer<typeof ImagerySourceTestSchema>;
-
-// --- AI provider setup -------------------------------------------------------
-
-/**
- * Outcome of "Test connection". `code` tells the renderer which hint to show;
- * `detail` carries the (truncated) provider response for diagnosis.
- */
-export const LlmConnectionTestSchema = z.object({
-  ok: z.boolean(),
-  code: z.enum([
-    "ok",
-    "not_configured",
-    "auth",
-    "not_found",
-    "unreachable",
-    "error",
-  ]),
-  detail: z.string().optional(),
-  latencyMs: z.number().nonnegative(),
-  /** What the model can serve (capability probe after a passed test). */
-  capabilities: LlmCapabilitiesSchema.optional(),
-});
-export type LlmConnectionTest = z.infer<typeof LlmConnectionTestSchema>;
-
-/** Whether a known local runtime answers on its default port. */
-export const LocalRuntimeStatusSchema = z.object({
-  runtime: z.enum(["ollama", "lmstudio", "llamacpp"]),
-  baseUrl: z.string(),
-  reachable: z.boolean(),
-  modelCount: z.number().optional(),
-});
-export type LocalRuntimeStatus = z.infer<typeof LocalRuntimeStatusSchema>;
-
-export const HfModelSortSchema = z.enum(["trending", "downloads", "likes"]);
-export type HfModelSort = z.infer<typeof HfModelSortSchema>;
-
-/** One GGUF text-generation repository from the Hugging Face Hub search. */
-export const HfModelSummarySchema = z.object({
-  id: z.string(),
-  downloads: z.number(),
-  likes: z.number(),
-  createdAt: z.string().optional(),
-});
-export type HfModelSummary = z.infer<typeof HfModelSummarySchema>;
-
-/** Pullable GGUF quantizations of one repository. */
-export const HfModelFilesSchema = z.object({
-  repoId: z.string(),
-  gated: z.boolean(),
-  parameters: z.number().optional(),
-  contextLength: z.number().optional(),
-  quants: z.array(
-    z.object({
-      tag: z.string(),
-      file: z.string(),
-      sizeBytes: z.number().optional(),
-    }),
-  ),
-});
-export type HfModelFiles = z.infer<typeof HfModelFilesSchema>;
+// Schemas that are not channel maps live in `./ipc-schema/`, one module per
+// topic; they are re-exported here so imports from "…/ipc-schema" keep working.
+export * from "./ipc-schema/provider-setup";
+export * from "./ipc-schema/places";
+export * from "./ipc-schema/streams";
+export {
+  CLIPBOARD_TEXT_MAX_CHARS,
+  ExportLocaleSchema,
+  SettingsUpdateSchema,
+  IMPORT_TEXT_MAX_CHARS,
+  IMPORT_BASE64_MAX_CHARS,
+  type DetectVehiclesRequest,
+} from "./ipc-schema/request-parts";
 
 /**
  * Request/response schemas per IPC channel.
  * Requests are validated at the boundary in the main process with .parse(),
  * before any handler code runs.
  */
-
-export const DealerDirectoryStatusSchema = z.object({
-  release: z.string(),
-  retrievedAt: z.string(),
-  count: z.number().int().nonnegative(),
-});
-export type DealerDirectoryStatus = z.infer<typeof DealerDirectoryStatusSchema>;
-
-export const DealerDirectoryUpdateSchema = z.object({
-  latestRelease: z.string(),
-  checkedAt: z.string(),
-  updateAvailable: z.boolean(),
-});
-export type DealerDirectoryUpdate = z.infer<typeof DealerDirectoryUpdateSchema>;
-
-const PlaceSourceSchema = z.enum(["osm", "overture"]);
-
-export const PlaceSuggestionSchema = z.object({
-  label: z.string(),
-  lat: z.number(),
-  lon: z.number(),
-  /** Source of the label shown next to the suggestion. */
-  source: PlaceSourceSchema.optional(),
-  /** Every source that knows the place; both = confirmed. */
-  sources: z.array(PlaceSourceSchema).optional(),
-  /** No source knows the street; the point may lie off the site. */
-  approximate: z.boolean().optional(),
-  /** Saved portfolio locations this place already is (local notes excerpt). */
-  portfolio: z
-    .array(
-      z.object({
-        sessionId: z.string(),
-        sessionName: z.string(),
-        dealershipId: z.string(),
-        name: z.string(),
-        notesExcerpt: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
-export type PlaceSuggestion = z.infer<typeof PlaceSuggestionSchema>;
-
-/** Location, optional boundary and parameters of a vehicle count. */
-export interface DetectVehiclesRequest {
-  lat: number;
-  lon: number;
-  boundary?: BoundaryResult;
-  parameters?: RiskParameters;
-  /**
-   * Count on this archived Esri version instead of the automatic choice
-   * (the image the map shows when a version is pinned). Only the version and
-   * the zoom it is seen at are sent; the main process resolves its tiles.
-   */
-  wayback?: WaybackImage;
-}
-
-// Explicitly typed and shared by two channels: inlining the boundary and
-// parameter types twice pushes `ipcRequest` past the compiler's
-// serialization limit (TS7056).
-const DetectVehiclesRequestSchema: z.ZodType<DetectVehiclesRequest, unknown> =
-  z.object({
-    lat: z.number(),
-    lon: z.number(),
-    boundary: BoundaryResultSchema.optional(),
-    parameters: RiskParametersSchema.optional(),
-    wayback: WaybackImageSchema.optional(),
-  });
-
-interface StockSiteRequest {
-  sessionId: string;
-  siteId: string;
-}
-const StockSiteIdSchema = z.string().min(1).max(200);
-const StockSiteRequestSchema = z.object({
-  sessionId: StockSiteIdSchema,
-  siteId: StockSiteIdSchema,
-});
-
-interface StockSeriesRequest extends StockSiteRequest {
-  lat: number;
-  lon: number;
-  outlines: StockOutlines;
-}
-
-interface StockScanRequest extends StockSeriesRequest {
-  parameters?: RiskParameters;
-  /** Only these images (a retry, "count this image"); default: all due. */
-  keys?: string[];
-  /** Images to add first (the one the map shows), so no lookup is needed. */
-  images?: ImageryCandidate[];
-}
-
-// Explicitly typed like the detection request (TS7056).
-const StockSeriesRequestSchema: z.ZodType<StockSeriesRequest, unknown> =
-  StockSiteRequestSchema.extend({
-    lat: z.number().min(-90).max(90),
-    lon: z.number().min(-180).max(180),
-    outlines: StockOutlinesSchema,
-  });
-
-const StockScanRequestSchema: z.ZodType<StockScanRequest, unknown> =
-  StockSiteRequestSchema.extend({
-    lat: z.number().min(-90).max(90),
-    lon: z.number().min(-180).max(180),
-    outlines: StockOutlinesSchema,
-    parameters: RiskParametersSchema.optional(),
-    keys: z.array(StockSceneKeySchema).min(1).max(300).optional(),
-    images: z.array(ImageryCandidateSchema).min(1).max(10).optional(),
-  });
-
-const StockSceneBoxesRequestSchema: z.ZodType<
-  StockSiteRequest & { key: string; outlines: StockOutlines },
-  unknown
-> = StockSiteRequestSchema.extend({
-  key: StockSceneKeySchema,
-  outlines: StockOutlinesSchema,
-});
-
-const StockUsedAreaRequestSchema: z.ZodType<
-  StockSeriesRequest & { threshold: number | null },
-  unknown
-> = StockSiteRequestSchema.extend({
-  lat: z.number().min(-90).max(90),
-  lon: z.number().min(-180).max(180),
-  outlines: StockOutlinesSchema,
-  threshold: z.number().min(0).max(1).nullable(),
-});
-
-const StockSceneReviewRequestSchema: z.ZodType<
-  StockSiteRequest & { key: string; review: StockSceneReview | null },
-  unknown
-> = StockSiteRequestSchema.extend({
-  key: StockSceneKeySchema,
-  review: StockSceneReviewSchema.nullable(),
-});
-
-const StockRangeRequestSchema: z.ZodType<
-  StockSiteRequest & { boundary?: BoundaryResult },
-  unknown
-> = StockSiteRequestSchema.extend({
-  boundary: BoundaryResultSchema.optional(),
-});
-
-/** Longest text the renderer may put on the clipboard (a long chat answer). */
-export const CLIPBOARD_TEXT_MAX_CHARS = 100_000;
-
-/** UI language passed to exports so files and dialogs match the app. */
-export const ExportLocaleSchema = z.enum(["de", "en", "fr"]);
-
-/** The saved portfolio an export reads (main loads it from the database). */
-const ExportSessionIdSchema = z.string().min(1).max(200);
-/** The sites of a filtered selection, by id. */
-const ExportSiteIdsSchema = z
-  .array(z.string().min(1).max(200))
-  .max(ANALYSIS_JOB_MAX_SITES);
-
-/**
- * A settings update names only the fields it changes. `partial()` alone
- * keeps the default of `language`, so an update without a language would
- * carry "de" and reset the stored language on every other save.
- */
-export const SettingsUpdateSchema = SettingsSchema.partial().extend({
-  language: SettingsSchema.shape.language.unwrap().optional(),
-});
-
-/** Longest API key accepted for the key store (real keys are far shorter). */
-const API_KEY_MAX_CHARS = 4_000;
-
-/** Coordinates in a request: a point on the globe, nothing else. */
-const LatitudeSchema = z.number().min(-90).max(90);
-const LongitudeSchema = z.number().min(-180).max(180);
-
-/** Largest import the main process parses (about 20 MB of text). */
-export const IMPORT_TEXT_MAX_CHARS = 20_000_000;
-export const IMPORT_BASE64_MAX_CHARS = 28_000_000;
-
-/** Random id the window gives an AI request so it can cancel it. */
-const LlmRequestIdSchema = z.string().uuid();
 
 export const ipcRequest = {
   /** Only paths the main process remembered from a save dialog are shown. */
@@ -813,6 +533,8 @@ export const ipcRequest = {
     id: z.string().uuid(),
     result: AgentCommandResultSchema,
   }),
+  // The user's answer to a proxy credential prompt (null: cancelled).
+  "proxy:authAnswer": ProxyAuthAnswerSchema,
   "mcp:serverTools": z.object({ serverId: McpServerIdSchema }),
   "mcp:setServerToken": z.object({
     serverId: McpServerIdSchema,
@@ -1072,6 +794,7 @@ export const ipcResponse = {
   "gateway:rotateToken": AgentGatewayStatusSchema,
   "gateway:copySetup": z.object({ ok: z.boolean() }),
   "agent:commandResult": z.object({ ok: z.boolean() }),
+  "proxy:authAnswer": z.object({ ok: z.boolean() }),
   "mcp:serverTools": McpServerToolsSchema,
   "mcp:setServerToken": z.object({ ok: z.boolean() }),
   "mcp:chatLookup": z.object({
@@ -1124,134 +847,3 @@ export type IpcRequest = {
 export type IpcResponse = {
   [K in keyof typeof ipcResponse]: z.infer<(typeof ipcResponse)[K]>;
 };
-
-/**
- * Streaming payloads (channel `llm:stream`, NOT via invoke).
- * The renderer starts a stream with one of these payloads; the main process
- * sends chunks back (see LlmStreamChunkSchema).
- */
-/** Upper bound for the portfolio context a stream request may carry. */
-export const LLM_CONTEXT_MAX_CHARS = 60_000;
-/** Facts of one explanation request (a few dozen lines). */
-export const LLM_EXPLAIN_MAX_CHARS = 12_000;
-
-export const llmStreamRequest = {
-  chat: z.object({
-    kind: z.literal("chat"),
-    messages: z.array(ChatMessageSchema).max(20),
-    sessionContext: z.string().max(LLM_CONTEXT_MAX_CHARS).optional(),
-    /** Results of the lookups the app ran for this question (optional AI planner). */
-    toolResults: z.string().max(CHAT_TOOL_RESULTS_MAX_CHARS).optional(),
-  }),
-  /**
-   * Optional AI explanation of facts the app computed (comparison, change
-   * report, dealer questionnaire). The main process picks the prompt by
-   * topic; the facts are fenced as data.
-   */
-  explain: z.object({
-    kind: z.literal("explain"),
-    topic: z.enum([
-      "comparison",
-      "changes",
-      "questionnaire",
-      "challenge",
-      "eventNotice",
-    ]),
-    facts: z.string().min(1).max(LLM_EXPLAIN_MAX_CHARS),
-    /** The location the explanation is about, for the AI record book. */
-    siteId: z.string().max(200).optional(),
-  }),
-} as const;
-
-export const LlmStreamRequestSchema = z.discriminatedUnion("kind", [
-  llmStreamRequest.chat,
-  llmStreamRequest.explain,
-]);
-export type LlmStreamRequest = z.infer<typeof LlmStreamRequestSchema>;
-
-/** Validated envelopes for the send/receive streaming IPC channels. */
-const StreamIdSchema = z.string().uuid();
-export const LlmStreamEnvelopeSchema = z.object({
-  streamId: StreamIdSchema,
-  req: LlmStreamRequestSchema,
-});
-export const StreamCancelSchema = z.object({ streamId: StreamIdSchema });
-export const ModelDownloadEnvelopeSchema = z.object({
-  streamId: StreamIdSchema,
-});
-export const OllamaPullEnvelopeSchema = z.object({
-  streamId: StreamIdSchema,
-  // A Hugging Face GGUF, or one of the listed open decision models.
-  model: z
-    .string()
-    .max(300)
-    .refine(
-      (m) => OLLAMA_HF_MODEL_PATTERN.test(m) || isLocalDecisionModel(m),
-      "Not a model that can be installed",
-    ),
-});
-
-/** A single chunk that the main process sends over the stream response channel. */
-export const LlmStreamChunkSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("token"), token: z.string() }),
-  // `model`: the model id the provider reported for the answer, if any.
-  z.object({ type: z.literal("done"), model: z.string().max(200).optional() }),
-  z.object({ type: z.literal("error"), message: z.string() }),
-]);
-export type LlmStreamChunk = z.infer<typeof LlmStreamChunkSchema>;
-
-/**
- * Chunks of the model download (channel `model:download`, same send/receive
- * pattern as `llm:stream`). `unavailable` = no download source configured
- * -> the renderer shows the manual installation instructions instead.
- */
-export const DealerDirectoryRefreshEnvelopeSchema = z.object({
-  streamId: StreamIdSchema,
-});
-
-/** Chunks of `dealerDirectory:refresh` (same pattern as `model:download`). */
-export const DealerDirectoryChunkSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("progress"),
-    phase: z.enum(["discover", "read"]),
-    doneRowGroups: z.number().int().nonnegative(),
-    totalRowGroups: z.number().int().nonnegative(),
-    found: z.number().int().nonnegative(),
-  }),
-  z.object({ type: z.literal("done"), status: DealerDirectoryStatusSchema }),
-  z.object({ type: z.literal("error"), message: z.string() }),
-]);
-export type DealerDirectoryChunk = z.infer<typeof DealerDirectoryChunkSchema>;
-
-export const ModelDownloadChunkSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("progress"),
-    receivedBytes: z.number().nonnegative(),
-    totalBytes: z.number().nonnegative().nullable(),
-  }),
-  z.object({ type: z.literal("done") }),
-  z.object({ type: z.literal("error"), message: z.string() }),
-  z.object({ type: z.literal("unavailable") }),
-]);
-export type ModelDownloadChunk = z.infer<typeof ModelDownloadChunkSchema>;
-
-/**
- * Chunks of an Ollama model pull (channel `ollama:pull`, same send/receive
- * pattern as `model:download`). `status` is Ollama's own progress label.
- */
-export const OllamaPullChunkSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("progress"),
-    status: z.string(),
-    completedBytes: z.number().nonnegative().nullable(),
-    totalBytes: z.number().nonnegative().nullable(),
-  }),
-  z.object({ type: z.literal("done"), model: z.string() }),
-  z.object({
-    type: z.literal("error"),
-    message: z.string(),
-    /** `unreachable` = no Ollama listening → the renderer shows install hints. */
-    code: z.enum(["unreachable", "error"]),
-  }),
-]);
-export type OllamaPullChunk = z.infer<typeof OllamaPullChunkSchema>;

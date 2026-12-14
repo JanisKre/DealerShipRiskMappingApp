@@ -3383,6 +3383,17 @@
       }
     }
   },
+  "proxyAuth": {
+    "title": "Connexion au proxy",
+    "description": "Le proxy {{host}}:{{port}} demande un nom d'utilisateur et un mot de passe avant que l'application puisse accéder à Internet.",
+    "realm": "Domaine : {{realm}}",
+    "retry": "Le proxy a refusé la dernière connexion. Vérifiez le nom d'utilisateur et le mot de passe.",
+    "username": "Nom d'utilisateur",
+    "password": "Mot de passe",
+    "remember": "Mémoriser pour cette session",
+    "rememberHint": "En mémoire uniquement, jusqu'à la fermeture de l'application. Le mot de passe n'est jamais enregistré.",
+    "submit": "Se connecter"
+  },
   "screeningRun": {
     "button": "Screening jusqu'à la vérification",
     "buttonHint": "Analyse, questions IA optionnelles, puis la liste à vérifier",
@@ -3394,7 +3405,19 @@
       "review": "Liste à vérifier et résumé"
     },
     "withAi": "Inclure les questions IA sur les sites ({{engine}})",
-    "budget": "Au plus {{calls}} requêtes et images aériennes par exécution ; arrêt après {{failures}} échecs consécutifs ou si la politique IA bloque.",
+    "budget": "Au plus {{calls}} requêtes et {{images}} images aériennes par exécution ; arrêt après {{failures}} échecs consécutifs ou si la politique IA bloque.",
+    "settings": {
+      "title": "Screening jusqu'à la vérification : limites de l'IA",
+      "summary": "{{calls}} requêtes · {{images}} images aériennes · {{failures}} échecs consécutifs",
+      "maxAiCalls": "Requêtes IA par exécution",
+      "maxAiCallsHint": "Ensuite, l'exécution n'interroge plus d'autres sites. Par défaut : 50.",
+      "maxImages": "Images aériennes par exécution",
+      "maxImagesHint": "Chaque requête envoie une image aérienne à l'IA. Par défaut : 50.",
+      "maxConsecutiveFailures": "Arrêt après des échecs consécutifs",
+      "maxConsecutiveFailuresHint": "Ce nombre de sites en échec à la suite met fin à l'étape IA. Par défaut : 3.",
+      "range": "Saisissez un nombre entier de {{min}} à {{max}}.",
+      "capped": "Votre service informatique limite cette valeur à {{value}} ; l'exécution utilise la valeur la plus basse."
+    },
     "noAi": "Aucune source n'est configurée pour les questions sur les sites : l'exécution analyse et construit la liste sans IA.",
     "start": "Lancer",
     "stop": "Arrêter",

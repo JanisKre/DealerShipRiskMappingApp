@@ -25,7 +25,9 @@ import { SessionSchema } from "@shared/types";
  * search per site. New: one `risk:scoreSites` call with counts and areas
  * only, results applied through a map.
  * Old export: the whole session sent and validated. New: the portfolio id
- * and the selection's ids; main loads the saved portfolio.
+ * and the selection's ids; main loads the saved portfolio without the
+ * vehicle boxes and other outlines (`loadSessionForReport`); the full load
+ * is timed next to it.
  */
 
 let memoryDb: BetterSqlite3.Database | null = null;
@@ -35,7 +37,8 @@ vi.mock("../db/database", async (importOriginal) => ({
 }));
 const { default: Database } = await import("better-sqlite3");
 const { migrateDatabase } = await import("../db/database");
-const { loadSession, saveSession } = await import("../db/sessions.repo");
+const { loadSession, loadSessionForReport, saveSession } =
+  await import("../db/sessions.repo");
 const { setHttpTransport } = await import("./http.service");
 const { scoreRisk } = await import("./risk.service");
 const { scoreSites } = await import("./recompute.service");
@@ -229,8 +232,12 @@ describe("5,000-site portfolio: rescore and export payloads", () => {
     const newWire = serialize(newRequest);
     const newBytes = newWire.byteLength;
     ipcRequest["report:export"].parse(deserialize(newWire));
-    const loaded = loadSession("perf");
+    const loaded = loadSessionForReport("perf");
     const newMs = ms(start);
+    // The full load (window, portfolio file), for comparison.
+    start = performance.now();
+    const full = loadSession("perf");
+    const fullMs = ms(start);
     // What of the load is reading the row and parsing the JSON.
     start = performance.now();
     const row = memoryDb
@@ -241,9 +248,15 @@ describe("5,000-site portfolio: rescore and export payloads", () => {
 
     console.info(
       `Export request for ${SITES} sites: before ${mb(oldBytes)} (send + validate ${oldMs} ms); ` +
-        `after ${mb(newBytes)} with a 2,500-site selection (validate + load ${newMs} ms, of which row + JSON ${rawMs} ms)`,
+        `after ${mb(newBytes)} with a 2,500-site selection (validate + read-only load ${newMs} ms; ` +
+        `full load ${fullMs} ms; portfolio row + JSON ${rawMs} ms)`,
     );
     expect(loaded?.dealerships).toHaveLength(SITES);
+    expect(full?.dealerships).toHaveLength(SITES);
+    // The read-only load leaves the boxes out and keeps what exports read.
+    expect(loaded?.dealerships[0].detection).not.toHaveProperty("boxes");
+    expect(loaded?.dealerships[0].detection?.vehicleCount).toBe(BOXES);
+    expect(loaded?.dealerships[0].risk).toEqual(full?.dealerships[0].risk);
     expect(newBytes).toBeLessThan(oldBytes / 50);
   }, 120_000);
 });

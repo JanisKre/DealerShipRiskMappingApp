@@ -1,5 +1,9 @@
 import { AI_BLOCKED_BY_POLICY } from "./policy";
 import { REVIEW_REASONS, type ReviewReason } from "./review-plan";
+import {
+  SCREENING_DEFAULT_BUDGET,
+  type ScreeningBudget,
+} from "./screening-budget";
 
 /**
  * Screening run up to the human (docs/ai-features.md, "Screening run"): a
@@ -10,7 +14,8 @@ import { REVIEW_REASONS, type ReviewReason } from "./review-plan";
  * 2. optionally, the AI site questions on the aerial images, only when an
  *    engine is set up, the AI policy allows it and the model reads images;
  *    within a budget of AI calls and images, stopping on a policy block and
- *    after N failures in a row;
+ *    after N failures in a row (the user's budget from the settings, lowered
+ *    by the machine-wide policy; shared/screening-budget.ts);
  * 3. the review queue (the same fixed rules as "Prüfung starten");
  * 4. a summary of what needs a human.
  *
@@ -20,20 +25,10 @@ import { REVIEW_REASONS, type ReviewReason } from "./review-plan";
  * app.
  */
 
-export interface ScreeningBudget {
-  /** AI requests one run may send. */
-  maxAiCalls: number;
-  /** Aerial images one run may send to the AI. */
-  maxImages: number;
-  /** The AI step stops after this many failed locations in a row. */
-  maxConsecutiveFailures: number;
-}
-
-export const SCREENING_DEFAULT_BUDGET: ScreeningBudget = {
-  maxAiCalls: 50,
-  maxImages: 50,
-  maxConsecutiveFailures: 3,
-};
+export {
+  SCREENING_DEFAULT_BUDGET,
+  type ScreeningBudget,
+} from "./screening-budget";
 
 /** One site-question request sends one aerial image. */
 export const SCREENING_IMAGES_PER_CALL = 1;
@@ -178,10 +173,13 @@ export interface ScreeningDeps {
   analysisState: () => Omit<ScreeningReport["analysis"], "started">;
   /**
    * Whether the AI step may run, and for which locations (highest hail EAL
-   * first). Checked after the analysis, so new results are included.
+   * first). Checked after the analysis, so new results are included. The
+   * budget given here (the settings, capped by the policy) applies unless
+   * the run was started with its own.
    */
   aiPlan: () => Promise<
-    { ok: true; ids: string[] } | { ok: false; reason: ScreeningAiSkipReason }
+    | { ok: true; ids: string[]; budget?: ScreeningBudget }
+    | { ok: false; reason: ScreeningAiSkipReason }
   >;
   /** Asks the site questions for one location and saves the answers. */
   askSite: (id: string) => Promise<void>;
@@ -214,7 +212,6 @@ export async function runScreening(
   options: { ai: boolean; budget?: ScreeningBudget },
 ): Promise<ScreeningReport> {
   const now = deps.now ?? Date.now;
-  const budget = options.budget ?? SCREENING_DEFAULT_BUDGET;
   const startedAt = now();
 
   // 1. Analysis.
@@ -244,6 +241,7 @@ export async function runScreening(
     } else if (plan.ids.length === 0) {
       ai = { ran: false, skipReason: "nothingToAsk" };
     } else {
+      const budget = options.budget ?? plan.budget ?? SCREENING_DEFAULT_BUDGET;
       const counter: ScreeningAiCounter = {
         calls: 0,
         images: 0,

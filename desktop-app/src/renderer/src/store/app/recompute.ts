@@ -1,10 +1,5 @@
-import type {
-  DetectionResult,
-  RiskAssessment,
-  RiskParameters,
-} from "@shared/types";
+import type { RiskAssessment, RiskParameters } from "@shared/types";
 import {
-  recomputeSite,
   scoreSite,
   type RecomputableSite,
   type RecomputeDeps,
@@ -40,13 +35,4 @@ export function scoreStoredSite(
   change: SiteChange = {},
 ): Promise<RiskAssessment> {
   return scoreSite(site, parameters, rendererRecompute, change);
-}
-
-/** Boundary → count → risk for one site (see `recomputeSite`). */
-export function recomputeStoredSite(
-  site: RecomputableSite,
-  change: SiteChange,
-  parameters: RiskParameters,
-): Promise<{ detection?: DetectionResult; risk: RiskAssessment }> {
-  return recomputeSite(site, change, parameters, rendererRecompute);
 }

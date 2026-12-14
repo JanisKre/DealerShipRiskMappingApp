@@ -4,6 +4,7 @@ import {
   DealershipInputSchema,
   RiskParametersSchema,
 } from "./types";
+import { ReanalysisRequestSchema } from "./reanalysis";
 
 /**
  * A batch analysis runs in the main process as a job (main/services/
@@ -12,6 +13,10 @@ import {
  * from pushed events and writes each finished site into the portfolio
  * through the usual save; after a reload it asks for the job's state and
  * takes over the results it has not stored yet.
+ *
+ * A job also re-analyses sites already in the portfolio (shared/
+ * reanalysis.ts): their outcomes are marked `reanalysis` and keep the
+ * manual corrections the request named.
  */
 
 /** Longest batch a job takes (the session's own limit for queued rows). */
@@ -52,11 +57,19 @@ export const AnalysisSiteOutcomeSchema = z.discriminatedUnion("status", [
     id: IdSchema,
     status: z.literal("done"),
     result: AnalyzedDealershipSchema,
+    /** A re-analysis of a stored site, not a new input. */
+    reanalysis: z.literal(true).optional(),
+    /**
+     * Re-analysis only: counting or scoring on the kept boundary or count
+     * failed; the window keeps the site's previous count and risk.
+     */
+    recountError: z.string().max(2_000).optional(),
   }),
   z.object({
     id: IdSchema,
     status: z.literal("failed"),
     error: z.string().max(2_000),
+    reanalysis: z.literal(true).optional(),
   }),
 ]);
 export type AnalysisSiteOutcome = z.infer<typeof AnalysisSiteOutcomeSchema>;
@@ -82,6 +95,11 @@ export type AnalysisJobState = z.infer<typeof AnalysisJobStateSchema>;
 export const AnalysisJobStartSchema = z.object({
   sessionId: IdSchema,
   inputs: z.array(DealershipInputSchema).max(ANALYSIS_JOB_MAX_SITES),
+  /** Stored sites to analyse again, with what each run keeps. */
+  reanalyze: z
+    .array(ReanalysisRequestSchema)
+    .max(ANALYSIS_JOB_MAX_SITES)
+    .optional(),
   parameters: RiskParametersSchema,
 });
 export type AnalysisJobStart = z.infer<typeof AnalysisJobStartSchema>;

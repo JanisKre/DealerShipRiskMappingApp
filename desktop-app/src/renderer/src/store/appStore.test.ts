@@ -26,6 +26,16 @@ import type {
   AnalysisJobSummary,
 } from "@shared/analysis-job";
 import type { SiteRiskInputs } from "@shared/recompute-site";
+import {
+  keepCorrections,
+  type KeptReanalysis,
+  type ReanalysisKeep,
+} from "@shared/reanalysis";
+import { rendererRecompute } from "./app/recompute";
+import {
+  aiCommentaryStatus,
+  reportCommentary,
+} from "@shared/report-commentary";
 import { siteRiskParameters } from "@shared/risk-math";
 
 const api = {
@@ -114,6 +124,12 @@ const { AnalysisJobQueue } = (await import(/* @vite-ignore */ queueModule)) as {
       signal: AbortSignal,
     ): Promise<AnalyzedDealership>;
     prefetch?(lat: number, lon: number): void;
+    keep?(
+      result: AnalyzedDealership,
+      keep: ReanalysisKeep,
+      parameters: RiskParameters,
+      signal: AbortSignal,
+    ): Promise<KeptReanalysis>;
   }) => JobQueue;
 };
 const jobListeners = new Set<(event: AnalysisJobEvent) => void>();
@@ -129,6 +145,9 @@ const jobs = new AnalysisJobQueue({
     return result;
   },
   prefetch: (lat, lon): void => void api.prefetchImagery(lat, lon),
+  // Main binds its own recount and score; here they are the window's mocks.
+  keep: (result, kept, parameters) =>
+    keepCorrections(result, kept, parameters, rendererRecompute),
 });
 jobs.onEvent((event) => {
   for (const listener of jobListeners) listener(event);
@@ -735,9 +754,35 @@ describe("merging a portfolio file", () => {
     expect(merged.map((d) => d.id)).toEqual(["one", "two"]);
     expect(merged[0].boundary?.source).toBe("manual");
     expect(merged.every((d) => d.risk?.overallScore === 42)).toBe(true);
+    // One batched score call for the merged sites, not one per site.
+    expect(api.scoreSites).toHaveBeenCalledTimes(1);
+    expect(
+      api.scoreSites.mock.calls[0][0].sites.map((s: SiteRiskInputs) => s.id),
+    ).toEqual(["one", "two"]);
     expect(api.saveSession).toHaveBeenCalled();
     // The open portfolio stays the open portfolio.
     expect(useAppStore.getState().sessionId).toBe("s1");
+  });
+
+  it("keeps the previous risk of a site whose score failed and notes the error", async () => {
+    const local = {
+      ...firstInput,
+      risk: { overallScore: 1 },
+    } as AnalyzedDealership;
+    useAppStore.setState({ dealerships: [local], sessionId: "s1" });
+    api.scoreRisk.mockRejectedValue(new Error("weather down"));
+
+    await useAppStore.getState().mergeSession({
+      id: "other",
+      name: "Shared",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      dealerships: [{ ...secondInput, risk: { overallScore: 7 } }],
+    } as never);
+
+    const merged = useAppStore.getState().dealerships;
+    expect(merged.find((d) => d.id === "two")?.risk?.overallScore).toBe(7);
+    expect(useAppStore.getState().analysisErrors.two).toContain("weather down");
   });
 });
 
@@ -2437,5 +2482,317 @@ describe("batch analysis in the main process", () => {
     expect(
       useAppStore.getState().dealerships.map((d) => d.risk?.overallScore),
     ).toEqual([7, 7, undefined]);
+  });
+});
+
+describe("re-analysis as a job in the main process", () => {
+  const manualBoundary = {
+    source: "manual",
+    areaSqm: 900,
+    confidence: 1,
+  } as AnalyzedDealership["boundary"];
+  const earlier = {
+    at: "2026-11-01T10:00:00.000Z",
+    kind: "boundaryConfirmed" as const,
+  };
+  const review = {
+    status: "write",
+    at: "2026-11-02T10:00:00.000Z",
+  } as AnalyzedDealership["review"];
+  const handCounts: NonNullable<AnalyzedDealership["handCounts"]> = [
+    {
+      key: "wayback-2021",
+      capturedAt: "2021-05-01",
+      detector: 10,
+      truth: 18,
+      countedAt: "2026-11-04T10:00:00Z",
+    },
+  ];
+  const boundaryPeriods: NonNullable<AnalyzedDealership["boundaryPeriods"]> = [
+    {
+      until: "2019-01-01",
+      polygon: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [7, 51],
+            [7.001, 51],
+            [7.001, 51.001],
+            [7, 51],
+          ],
+        ],
+      },
+      areaSqm: 700,
+      createdAt: "2026-11-05T10:00:00Z",
+    },
+  ];
+  // Describes the stored result: its basedOn is that risk's computedAt.
+  const commentary: NonNullable<AnalyzedDealership["aiCommentary"]> = {
+    sentences: ["Hail zone 3, about 6 vehicles."],
+    model: "test-model",
+    promptId: "evidenceMemo@1",
+    createdAt: "2026-11-06T10:00:00Z",
+    basedOn: "old",
+    approvedAt: "2026-11-06T10:05:00Z",
+  };
+  const stored = (): AnalyzedDealership[] => [
+    {
+      ...firstInput,
+      boundary: manualBoundary,
+      detection: {
+        vehicleCount: 3,
+        confidence: 0.5,
+        model: "m",
+        manualVehicleCount: 6,
+        boxes: [{ x: 0, y: 0, w: 1, h: 1, score: 1 }],
+      },
+      notes: "Gate locked at night",
+      review,
+      history: [earlier],
+      siteAnswers: [
+        {
+          question: "hailNet",
+          value: "yes",
+          source: "underwriter",
+          at: "2026-11-03T10:00:00Z",
+        },
+      ],
+      website: "https://manual.de/",
+      websiteSource: "manual",
+      risk: { overallScore: 1, computedAt: "old" },
+      handCounts,
+      boundaryPeriods,
+      aiCommentary: commentary,
+    } as AnalyzedDealership,
+    {
+      ...secondInput,
+      detection: { vehicleCount: 2, confidence: 0.5, model: "m" },
+      risk: { overallScore: 2, computedAt: "old" },
+    } as AnalyzedDealership,
+  ];
+
+  beforeEach(() => {
+    api.saveSession.mockResolvedValue(undefined);
+  });
+
+  it("re-analyses through the job and keeps corrections, notes, review, answers and history", async () => {
+    useAppStore.setState({ dealerships: stored(), sessionId: "re" });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        boundary: { source: "osm", areaSqm: 4_000, confidence: 0.5 },
+        detection: { vehicleCount: 30, confidence: 0.9, model: "m" },
+        website: "https://found.de/",
+        websiteSource: "osm",
+        risk: { overallScore: 9, computedAt: `fresh-${input.id}` },
+      }),
+    );
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 4,
+      confidence: 0.7,
+      model: "m",
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 5, computedAt: "kept" });
+
+    await useAppStore.getState().reanalyzeDealerships(["one", "two"]);
+
+    // Only input fields travel: no boxes, outline or risk.
+    const sent = api.analyzeDealership.mock.calls.map(
+      ([input]) => input as Record<string, unknown>,
+    );
+    expect(sent.map((input) => input.id)).toEqual(["one", "two"]);
+    for (const input of sent) {
+      expect(input).not.toHaveProperty("detection");
+      expect(input).not.toHaveProperty("boundary");
+    }
+    const [one, two] = useAppStore.getState().dealerships;
+    expect(one.boundary).toEqual(manualBoundary);
+    expect(one.detection).toMatchObject({
+      vehicleCount: 4,
+      manualVehicleCount: 6,
+    });
+    expect(one.risk?.computedAt).toBe("kept");
+    expect(one).toMatchObject({
+      notes: "Gate locked at night",
+      review,
+      website: "https://manual.de/",
+      websiteSource: "manual",
+    });
+    expect(one.siteAnswers).toHaveLength(1);
+    // The user's hand counts and earlier outlines stay; the commentary
+    // stays stored but no longer describes the new result.
+    expect(one.handCounts).toEqual(handCounts);
+    expect(one.boundaryPeriods).toEqual(boundaryPeriods);
+    expect(one.aiCommentary).toEqual(commentary);
+    expect(aiCommentaryStatus(one)).toBe("outdated");
+    expect(one.history?.[0]).toEqual(earlier);
+    expect(one.history?.at(-1)?.kind).toBe("analyzed");
+    // A site without corrections takes the run as it is.
+    expect(two.detection?.vehicleCount).toBe(30);
+    expect(two.risk?.computedAt).toBe("fresh-two");
+    expect(two.website).toBe("https://found.de/");
+    const state = useAppStore.getState();
+    expect(state.analyzing).toBe(false);
+    expect(state.pendingAnalysis).toEqual([]);
+    expect(state.progress).toMatchObject({ done: 2, total: 2 });
+    expect(api.saveSession).toHaveBeenCalled();
+  });
+
+  it("stops on cancel; stored sites keep their results", async () => {
+    useAppStore.setState({ dealerships: stored(), sessionId: "re" });
+    const slow = async (
+      input: DealershipInput,
+    ): Promise<AnalyzedDealership> => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return { ...input, risk: { overallScore: 9 } } as AnalyzedDealership;
+    };
+    api.analyzeDealership.mockImplementation(slow);
+    api.analyzeDealership.mockImplementationOnce(
+      async (input: DealershipInput) => {
+        useAppStore.getState().cancelAnalysis();
+        return slow(input);
+      },
+    );
+
+    await useAppStore.getState().reanalyzeDealerships(["one", "two"]);
+
+    const state = useAppStore.getState();
+    expect(state.dealerships.map((d) => d.risk?.computedAt)).toEqual([
+      "old",
+      "old",
+    ]);
+    expect(state.analyzing).toBe(false);
+    expect(state.analysisCancelRequested).toBe(false);
+    // Nothing is queued for "resume": the sites were analysed before.
+    expect(state.pendingAnalysis).toEqual([]);
+  });
+
+  it("shows a failed re-analysis on the site and keeps it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    useAppStore.setState({ dealerships: stored(), sessionId: "re" });
+    api.analyzeDealership.mockRejectedValue(new Error("imagery down"));
+
+    await useAppStore.getState().reanalyzeDealerships(["two"]);
+
+    const state = useAppStore.getState();
+    expect(state.analysisErrors).toEqual({ two: "imagery down" });
+    expect(state.failedInputs).toEqual({});
+    expect(state.dealerships[1].risk?.computedAt).toBe("old");
+  });
+
+  it("keeps the previous count and risk when the recount on the kept boundary fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    useAppStore.setState({ dealerships: stored(), sessionId: "re" });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        detection: { vehicleCount: 30, confidence: 0.9, model: "m" },
+        risk: { overallScore: 9, computedAt: "fresh" },
+      }),
+    );
+    api.detectVehicles.mockRejectedValue(new Error("no model"));
+
+    await useAppStore.getState().reanalyzeDealerships(["one"]);
+
+    const [one] = useAppStore.getState().dealerships;
+    expect(one.boundary).toEqual(manualBoundary);
+    expect(one.detection?.vehicleCount).toBe(3);
+    expect(one.risk?.computedAt).toBe("old");
+    expect(useAppStore.getState().analysisErrors.one).toBe("no model");
+    // The kept risk is the one the commentary describes.
+    expect(aiCommentaryStatus(one)).toBe("current");
+    expect(one.handCounts).toEqual(handCounts);
+  });
+
+  it("re-analyses a stored site whose re-analysis failed when retried", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    useAppStore.setState({
+      dealerships: stored(),
+      sessionId: "re",
+      analysisErrors: { one: "imagery down" },
+    });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        risk: { overallScore: 9, computedAt: "fresh" },
+      }),
+    );
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 4,
+      confidence: 0.7,
+      model: "m",
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 5, computedAt: "kept" });
+
+    await useAppStore.getState().retryFailedAnalyses();
+
+    const [one] = useAppStore.getState().dealerships;
+    expect(one.boundary).toEqual(manualBoundary);
+    expect(one.notes).toBe("Gate locked at night");
+    expect(useAppStore.getState().analysisErrors).toEqual({});
+    expect(useAppStore.getState().pendingAnalysis).toEqual([]);
+  });
+
+  it("keeps hand counts, earlier outlines and the commentary on a single-site re-analysis", async () => {
+    useAppStore.setState({ dealerships: stored(), sessionId: "re" });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        risk: { overallScore: 9, computedAt: "fresh" },
+      }),
+    );
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 4,
+      confidence: 0.7,
+      model: "m",
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 5, computedAt: "kept" });
+
+    await useAppStore.getState().reanalyzeDealership("one");
+
+    const [one] = useAppStore.getState().dealerships;
+    expect(one.handCounts).toEqual(handCounts);
+    expect(one.boundaryPeriods).toEqual(boundaryPeriods);
+    expect(one.aiCommentary).toEqual(commentary);
+    expect(aiCommentaryStatus(one)).toBe("outdated");
+    // The report prints only a commentary that describes the result.
+    expect(reportCommentary(one)).toBeNull();
+  });
+
+  it("takes over the re-analysis results after a reload, each once", async () => {
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        risk: { overallScore: 9, computedAt: `fresh-${input.id}` },
+      }),
+    );
+    // The job ran on while the window reloaded.
+    jobs.start({
+      sessionId: "re-reloaded",
+      inputs: [],
+      reanalyze: [
+        { input: secondInput, keep: {} },
+        { input: { ...firstInput, id: "gone" }, keep: {} },
+      ],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    await vi.waitFor(() =>
+      expect(jobs.state("re-reloaded").job?.state).toBe("done"),
+    );
+    useAppStore.setState({ dealerships: stored(), sessionId: "re-reloaded" });
+
+    // Two attaches before the first acknowledgement arrived.
+    await useAppStore.getState().attachAnalysisJob();
+    await useAppStore.getState().attachAnalysisJob();
+
+    const state = useAppStore.getState();
+    // A site deleted before the reload stays deleted.
+    expect(state.dealerships.map((d) => d.id)).toEqual(["one", "two"]);
+    const two = state.dealerships[1];
+    expect(two.risk?.computedAt).toBe("fresh-two");
+    expect(two.history?.filter((h) => h.kind === "analyzed")).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(jobs.state("re-reloaded").outcomes).toEqual([]),
+    );
   });
 });

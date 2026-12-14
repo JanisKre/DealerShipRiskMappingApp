@@ -237,6 +237,12 @@ export const IPC = {
   llmQuestionnaireAnswers: "llm:questionnaireAnswers", // dealership reply -> answers with quotes
   llmCancel: "llm:cancel", // aborts an invoke-based AI request by its request id
   llmPortfolioQuery: "llm:portfolioQuery", // chat question -> validated filter/aggregation
+
+  // Proxy credential prompt (Basic/Digest): main pushes the challenge to the
+  // focused window (`proxy:authRequest`, main -> renderer); the window
+  // answers once over `proxy:authAnswer` (invoke). Nothing is stored.
+  proxyAuthRequest: "proxy:authRequest",
+  proxyAuthAnswer: "proxy:authAnswer",
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];

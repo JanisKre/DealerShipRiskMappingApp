@@ -1,4 +1,9 @@
-import type { DealershipInput, RiskParameters } from "@shared/types";
+import type {
+  AnalyzedDealership,
+  DealershipInput,
+  RiskParameters,
+} from "@shared/types";
+import type { ReanalysisRequest } from "@shared/reanalysis";
 import {
   isJobActive,
   type AnalysisJobEvent,
@@ -25,6 +30,10 @@ import {
  * An outcome is applied only while its site is still queued in the open
  * portfolio (`pendingAnalysis`): a site deleted meanwhile stays deleted, and
  * an outcome stored before a reload is not applied twice.
+ *
+ * A re-analysis of stored sites runs as the same kind of job; its outcomes
+ * are merged into the stored site (`storeReanalysis`) while the site still
+ * exists, whether or not it is queued.
  */
 
 /**
@@ -92,9 +101,28 @@ function applyOutcome(jobId: string, outcome: AnalysisSiteOutcome): void {
   if (!bound) return;
   const { set, get } = bound;
   const { id } = outcome;
-  const input = get().pendingAnalysis.find((p) => p.id === id);
   markUnsaved(jobId, id);
   checkpoint.request();
+  if (outcome.reanalysis) {
+    if (outcome.status === "failed") {
+      if (get().dealerships.some((d) => d.id === id)) {
+        set((s) => ({
+          analysisErrors: { ...s.analysisErrors, [id]: outcome.error },
+        }));
+      }
+      return;
+    }
+    const latest = get().dealerships.find((d) => d.id === id);
+    // Stored before a reload and replayed: the same run is not added twice.
+    const stored =
+      latest?.risk?.computedAt != null &&
+      outcome.recountError == null &&
+      latest.risk.computedAt === outcome.result.risk?.computedAt;
+    if (!stored)
+      storeReanalysis(set, get, outcome.result, outcome.recountError);
+    return;
+  }
+  const input = get().pendingAnalysis.find((p) => p.id === id);
   if (!input || removedIds.has(id)) return;
   if (outcome.status === "failed") {
     set((s) => ({
@@ -117,6 +145,55 @@ function applyOutcome(jobId: string, outcome: AnalysisSiteOutcome): void {
     analysisErrors: withoutKey(s.analysisErrors, id),
     failedInputs: withoutKey(s.failedInputs, id),
   }));
+}
+
+/**
+ * Stores a re-analysis result over the stored site, keeping what is the
+ * underwriter's: notes and website edited while the run went, the review
+ * decision, site answers, the history (plus an "analysed" entry), hand
+ * counts, earlier outlines and the AI commentary. The commentary stays
+ * stored; it names the `risk.computedAt` it describes, so a new risk makes
+ * it "outdated" (`aiCommentaryStatus`) and the report leaves it out until
+ * the user takes a new one. With `recountError` the site keeps its
+ * previous count and risk (and so a commentary that still describes it)
+ * and shows the error. A site deleted meanwhile stays deleted.
+ */
+export function storeReanalysis(
+  set: StoreSet,
+  get: () => AppState,
+  result: AnalyzedDealership,
+  recountError?: string,
+): void {
+  const { id } = result;
+  const latest = get().dealerships.find((x) => x.id === id);
+  if (!latest) return;
+  const site: AnalyzedDealership =
+    recountError != null
+      ? { ...result, detection: latest.detection, risk: latest.risk }
+      : result;
+  get().upsertDealership({
+    ...withChange({ ...site, history: latest.history }, analyzedChange(site)),
+    notes: latest.notes,
+    notesUpdatedAt: latest.notesUpdatedAt,
+    review: latest.review,
+    // The IPC input does not carry the site answers.
+    siteAnswers: latest.siteAnswers,
+    // A link found by this run fills an empty slot only.
+    website: latest.website ?? site.website,
+    websiteSource: latest.website ? latest.websiteSource : site.websiteSource,
+    // The user's work on the image series and in the report: the IPC
+    // input does not carry it, so it comes from the stored site.
+    ...(latest.handCounts ? { handCounts: latest.handCounts } : {}),
+    ...(latest.boundaryPeriods
+      ? { boundaryPeriods: latest.boundaryPeriods }
+      : {}),
+    ...(latest.aiCommentary ? { aiCommentary: latest.aiCommentary } : {}),
+  });
+  if (recountError != null) {
+    set((s) => ({
+      analysisErrors: { ...s.analysisErrors, [id]: recountError },
+    }));
+  }
 }
 
 /** Progress, sites in flight, and the end of the followed job. */
@@ -155,14 +232,15 @@ async function finish(jobId: string): Promise<void> {
 }
 
 /**
- * Analyses `inputs` as a job in the main process (or adds them to the
- * portfolio's running job) and resolves once that job has ended and its
- * results are saved.
+ * Analyses `inputs` (new sites) and re-analyses `reanalyze` (stored sites)
+ * as a job in the main process, or adds them to the portfolio's running
+ * job, and resolves once that job has ended and its results are saved.
  */
 export async function runAnalysisQueue(
   inputs: DealershipInput[],
   set: StoreSet,
   get: () => AppState,
+  reanalyze: ReanalysisRequest[] = [],
 ): Promise<void> {
   bind(set, get);
   for (const input of inputs) removedIds.delete(input.id);
@@ -185,11 +263,22 @@ export async function runAnalysisQueue(
       Object.entries(s.failedInputs).filter(([id]) => !ids.has(id)),
     ),
   }));
+  // A re-analysed site is not queued: it stays in the portfolio as it is
+  // until its result arrives. Its last error goes.
+  const again = new Set(reanalyze.map((r) => r.input.id));
+  if (again.size > 0) {
+    set((s) => ({
+      analysisErrors: Object.fromEntries(
+        Object.entries(s.analysisErrors).filter(([id]) => !again.has(id)),
+      ),
+    }));
+  }
   let started: AnalysisJobSummary;
   try {
     started = await window.api.startAnalysisJob({
       sessionId,
       inputs,
+      ...(reanalyze.length > 0 ? { reanalyze } : {}),
       parameters: get().parameters,
     });
   } catch (err) {

@@ -1,0 +1,182 @@
+import { IPC } from "@shared/ipc-channels";
+import { isLocalEngine } from "@shared/decision-engines";
+import { clearAiLog, getAiLogEntry, listAiLog } from "../../db/ai-log.repo";
+import { suggestAddressRepairs } from "../../services/address-repair.service";
+import {
+  agentGatewayStatus,
+  answerAgentCommand,
+  copyGatewaySetup,
+  rotateAgentGatewayToken,
+} from "../../services/agent-gateway/gateway.service";
+import { exportAiLog } from "../../services/ai-log-export.service";
+import { withAiSite } from "../../services/ai-log.service";
+import {
+  answerSiteQuestions,
+  currentEngine,
+  engineTarget,
+  localDecisionModels,
+  testDecisionEngine,
+} from "../../services/decision.service";
+import { rememberExport } from "../../services/exported-files";
+import {
+  AGENT_PROMPT_IDS,
+  draftScenario,
+  extractQuestionnaireAnswers,
+  planChatTools,
+  proposeReviewOrder,
+  suggestColumnMapping,
+  translatePortfolioQuery,
+  writeEvidenceMemo,
+} from "../../services/llm-agents.service";
+import { cancelLlmRequest, withCancellable } from "../../services/llm-cancel";
+import { captureAiModel } from "../../services/llm-client";
+import {
+  classifyChatIntent,
+  generateDashboardSurface,
+} from "../../services/llm.service";
+import {
+  listMcpServerTools,
+  mcpChatLookup,
+} from "../../services/mcp-client.service";
+import {
+  getSettings,
+  setDecisionApiKey,
+  setMcpServerToken,
+} from "../../services/settings.service";
+import { boundaryOpinion, checkSite } from "../../services/site-check.service";
+import { handle, mainWindow } from "../handle";
+
+/**
+ * The optional AI layer: chat helpers, agents, the AI record book, the agent
+ * gateway, MCP servers, site checks and site-question engines. Streams are
+ * in `./streams.ts`.
+ */
+export function registerAiHandlers(): void {
+  handle(IPC.llmChatIntent, async ({ message, dashboardTitle }) => ({
+    intent: await classifyChatIntent(message, dashboardTitle),
+  }));
+  handle(IPC.llmReviewPlan, ({ items }) => proposeReviewOrder(items));
+  handle(IPC.llmScenarioDraft, ({ description, fallbackName }) =>
+    draftScenario(description, fallbackName),
+  );
+  handle(IPC.llmChatTools, async ({ question, locations, selectedId }) => ({
+    calls: await planChatTools(question, locations, selectedId),
+  }));
+  handle(IPC.llmColumnMapping, ({ columns, requestId }) =>
+    withCancellable(requestId, (signal) =>
+      suggestColumnMapping(columns, signal),
+    ),
+  );
+  handle(IPC.llmAddressRepair, ({ rows, consentOrigin, requestId }) =>
+    withCancellable(requestId, (signal) =>
+      suggestAddressRepairs(rows, consentOrigin, signal),
+    ),
+  );
+  handle(IPC.llmDashboardSurface, ({ prompt, current, context }) =>
+    generateDashboardSurface(prompt, current, context),
+  );
+
+  handle(IPC.aiLogList, ({ offset }) => listAiLog(offset));
+  handle(IPC.aiLogGet, ({ id }) => getAiLogEntry(id));
+  handle(IPC.aiLogClear, () => {
+    clearAiLog();
+    return { ok: true };
+  });
+  handle(IPC.aiLogExport, async (request) => ({
+    path: rememberExport(
+      await exportAiLog(mainWindow(), request?.format ?? "json"),
+    ),
+  }));
+
+  handle(IPC.gatewayStatus, () => agentGatewayStatus());
+  handle(IPC.gatewayRotateToken, () => rotateAgentGatewayToken());
+  handle(IPC.gatewayCopySetup, ({ text }) => ({ ok: copyGatewaySetup(text) }));
+  handle(IPC.agentCommandResult, ({ id, result }) => ({
+    ok: answerAgentCommand(id, result),
+  }));
+
+  handle(IPC.mcpServerTools, ({ serverId }) => listMcpServerTools(serverId));
+  handle(IPC.mcpSetServerToken, ({ serverId, token }) => {
+    // A token belongs to a server the user connected.
+    if (!(getSettings().mcpServers ?? []).some((s) => s.id === serverId))
+      throw new Error("Unknown MCP server");
+    setMcpServerToken(serverId, token);
+    return { ok: true };
+  });
+  handle(IPC.mcpChatLookup, ({ question }) => mcpChatLookup(question));
+
+  handle(IPC.llmSiteCheck, ({ siteId, lat, lon, boundary, history }) =>
+    withAiSite(siteId, () => checkSite(lat, lon, boundary, history)),
+  );
+  handle(IPC.llmBoundaryOpinion, ({ siteId, lat, lon, boundary }) =>
+    withAiSite(siteId, () => boundaryOpinion(lat, lon, boundary)),
+  );
+  handle(IPC.decisionsAnswer, ({ siteId, lat, lon, boundary, engine }) =>
+    withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
+  );
+  handle(IPC.decisionsTest, ({ engine }) => testDecisionEngine(engine));
+  handle(IPC.decisionsEngine, () => {
+    const settings = getSettings();
+    let engine: ReturnType<typeof currentEngine> | null;
+    try {
+      engine = currentEngine();
+    } catch {
+      engine = null;
+    }
+    if (!engine) return { engine: null, model: "", local: false };
+    let model = "";
+    try {
+      model = engineTarget(engine).model;
+    } catch {
+      // Not set up completely; the section says so when it runs.
+    }
+    return {
+      engine,
+      model,
+      local: isLocalEngine(engine, {
+        llmProvider: settings.llm?.provider ?? null,
+        systemoneBaseUrl: settings.decisions?.systemoneBaseUrl,
+      }),
+    };
+  });
+  handle(IPC.decisionsLocalModels, () => localDecisionModels());
+  handle(IPC.decisionsSetKey, ({ kind, key }) => {
+    setDecisionApiKey(kind, key);
+    return { ok: true };
+  });
+  // The model is returned so an adopted text can name it.
+  handle(IPC.llmEvidenceMemo, async ({ dealership, parameters, requestId }) => {
+    const { result, model } = await captureAiModel(() =>
+      withCancellable(requestId, (signal) =>
+        writeEvidenceMemo(dealership, parameters, signal),
+      ),
+    );
+    return {
+      ...result,
+      ...(model ? { model } : {}),
+      // Stored with a commentary taken into the site report.
+      promptId: AGENT_PROMPT_IDS.evidenceMemo,
+    };
+  });
+  handle(
+    IPC.llmQuestionnaireAnswers,
+    async ({ siteId, questions, reply, requestId }) => {
+      const { result, model } = await captureAiModel(() =>
+        withAiSite(siteId, () =>
+          withCancellable(requestId, (signal) =>
+            extractQuestionnaireAnswers(questions, reply, signal),
+          ),
+        ),
+      );
+      return { answers: result, ...(model ? { model } : {}) };
+    },
+  );
+  handle(IPC.llmPortfolioQuery, async ({ question, context, requestId }) => ({
+    query: await withCancellable(requestId, (signal) =>
+      translatePortfolioQuery(question, context, signal),
+    ),
+  }));
+  handle(IPC.llmCancel, ({ requestId }) => ({
+    ok: cancelLlmRequest(requestId),
+  }));
+}

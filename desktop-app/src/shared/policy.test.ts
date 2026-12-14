@@ -57,6 +57,23 @@ describe("parsePolicy", () => {
     );
   });
 
+  it("accepts the proxy prompt switch and screening caps", () => {
+    const parsed = parsePolicy(
+      '{"proxy":{"prompt":false},"screeningRun":{"maxAiCalls":20,"maxImages":10,"maxConsecutiveFailures":2}}',
+    );
+    expect(parsed).toEqual({
+      ok: true,
+      policy: {
+        proxy: { prompt: false },
+        screeningRun: {
+          maxAiCalls: 20,
+          maxImages: 10,
+          maxConsecutiveFailures: 2,
+        },
+      },
+    });
+  });
+
   it("accepts an empty policy", () => {
     expect(parsePolicy("{}")).toEqual({ ok: true, policy: {} });
   });
@@ -89,6 +106,26 @@ describe("parsePolicy", () => {
       "a switch value with spaces",
       '{"proxy":{"authServerAllowlist":"a b"}}',
       "proxy.authServerAllowlist",
+    ],
+    [
+      "a prompt switch that is no boolean",
+      '{"proxy":{"prompt":"no"}}',
+      "proxy.prompt",
+    ],
+    [
+      "a screening cap of zero",
+      '{"screeningRun":{"maxAiCalls":0}}',
+      "screeningRun.maxAiCalls",
+    ],
+    [
+      "a screening cap that is no whole number",
+      '{"screeningRun":{"maxImages":2.5}}',
+      "screeningRun.maxImages",
+    ],
+    [
+      "an unknown screening key",
+      '{"screeningRun":{"maxTokens":10}}',
+      "screeningRun",
     ],
   ])("rejects %s as a whole", (_label, text, path) => {
     const parsed = parsePolicy(text);

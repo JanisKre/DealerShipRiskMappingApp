@@ -11,9 +11,7 @@ import {
   DEFAULT_PORTFOLIO_NAME,
   withoutKey,
   errorMessage,
-  withChange,
   withChanges,
-  analyzedChange,
 } from "./helpers";
 import {
   portfolioGeneration,
@@ -21,8 +19,13 @@ import {
   runAnalysisQueue,
   sameScoringInputs,
 } from "./runtime";
-import { attachAnalysisJob, cancelAnalysisJob } from "./analysisJob";
-import { recomputeStoredSite, scoreStoredSite } from "./recompute";
+import {
+  attachAnalysisJob,
+  cancelAnalysisJob,
+  storeReanalysis,
+} from "./analysisJob";
+import { rendererRecompute, scoreStoredSite } from "./recompute";
+import { keepCorrections, reanalysisRequestOf } from "@shared/reanalysis";
 import {
   applyContractChanges,
   changesExposure,
@@ -59,81 +62,27 @@ export function analysisActions(
         analysisErrors: withoutKey(s.analysisErrors, id),
       }));
       try {
-        const result = await window.api.analyzeDealership(d, get().parameters);
-        if (d.detection && result.detection) {
-          result.detection = {
-            ...result.detection,
-            manualVehicleCount: d.detection.manualVehicleCount,
-            manualVehiclePoints: d.detection.manualVehiclePoints,
-            manualVehicleRemovedPoints: d.detection.manualVehicleRemovedPoints,
-          };
+        // Only the input fields travel; the run keeps a manual or
+        // confirmed boundary and the manual count (shared/reanalysis.ts).
+        const { input, keep } = reanalysisRequestOf(d);
+        const parameters = get().parameters;
+        const fresh = await window.api.analyzeDealership(input, parameters);
+        const { site, recountError } = await keepCorrections(
+          fresh,
+          keep,
+          parameters,
+          rendererRecompute,
+        );
+        if (recountError != null) {
+          console.error(
+            `Recounting on the kept corrections failed (${id}):`,
+            recountError,
+          );
         }
-        // A manually-confirmed boundary must survive re-analysis
-        // (docs/boundary-improvement-plan.md P7): re-running detection is
-        // useful, but it must never silently discard a human's correction —
-        // neither an edited outline nor a suggestion the reviewer confirmed.
-        // Vehicles and risk are recomputed against the *preserved* boundary
-        // rather than the freshly (re-)detected one that `result` carries.
-        if (
-          d.boundary?.source === "manual" ||
-          d.boundary?.confirmedAt != null
-        ) {
-          result.boundary = d.boundary;
-          result.boundaryBeforeManualEdit = d.boundaryBeforeManualEdit;
-          try {
-            // Boundary → count → risk on the preserved outline, with the
-            // hazard inputs this run resolved.
-            const recomputed = await recomputeStoredSite(
-              d,
-              {
-                boundary: d.boundary,
-                natCat: result.natCat,
-                hailZone: result.hailZone ?? d.hailZone,
-              },
-              get().parameters,
-            );
-            result.detection = recomputed.detection;
-            result.risk = recomputed.risk;
-          } catch (err) {
-            // Never store vehicles and risk of the freshly detected boundary
-            // next to the preserved one: keep the previous, consistent pair.
-            console.error(
-              `Re-detecting vehicles for the preserved manual boundary failed (${id}):`,
-              err,
-            );
-            result.detection = d.detection;
-            result.risk = d.risk;
-            set((s) => ({
-              analysisErrors: {
-                ...s.analysisErrors,
-                [id]: errorMessage(err),
-              },
-            }));
-          }
-        }
-        // Notes and website edited while the re-analysis ran must not be
-        // overwritten by the snapshot `result` was built from. A location
-        // deleted meanwhile (or another portfolio opened) stays gone.
-        const latest = get().dealerships.find((x) => x.id === id);
-        if (!latest || generation !== portfolioGeneration()) return;
-        get().upsertDealership({
-          ...withChange(
-            { ...result, history: latest.history },
-            analyzedChange(result),
-          ),
-          notes: latest.notes,
-          notesUpdatedAt: latest.notesUpdatedAt,
-          // The underwriter's review decision is theirs, like the notes.
-          review: latest.review,
-          // Site answers are the underwriter's and the dealer's: a new run
-          // keeps them (the IPC input does not carry them).
-          siteAnswers: latest.siteAnswers,
-          // A link found by this run fills an empty slot only.
-          website: latest.website ?? result.website,
-          websiteSource: latest.website
-            ? latest.websiteSource
-            : result.websiteSource,
-        });
+        // A location deleted meanwhile (or another portfolio opened) stays
+        // gone; notes, review and the rest are the stored site's.
+        if (generation !== portfolioGeneration()) return;
+        storeReanalysis(set, get, site, recountError);
       } catch (err) {
         console.error(`Re-analysis failed for ${d.name}:`, err);
         if (generation === portfolioGeneration()) {
@@ -147,42 +96,17 @@ export function analysisActions(
     },
 
     reanalyzeDealerships: async (ids) => {
-      const known = ids.filter((id) =>
-        get().dealerships.some((d) => d.id === id),
-      );
-      if (known.length === 0 || get().analyzing) return;
-      const generation = portfolioGeneration();
-      let next = 0;
-      let done = 0;
+      const wanted = new Set(ids);
+      const sites = get().dealerships.filter((d) => wanted.has(d.id));
+      if (sites.length === 0 || get().analyzing) return;
       set({
         analyzing: true,
-        progress: { done: 0, total: known.length, startedAt: Date.now() },
+        progress: { done: 0, total: sites.length, startedAt: Date.now() },
         analysisCancelRequested: false,
       });
-      async function worker(): Promise<void> {
-        while (
-          next < known.length &&
-          !get().analysisCancelRequested &&
-          generation === portfolioGeneration()
-        ) {
-          await get().reanalyzeDealership(known[next++]);
-          done++;
-          set((s) => ({
-            progress: s.progress ? { ...s.progress, done } : s.progress,
-          }));
-        }
-      }
-      // Same parallelism as a batch import (see runAnalysisQueue).
-      await Promise.all(
-        Array.from({ length: Math.min(3, known.length) }, () => worker()),
-      );
-      if (generation !== portfolioGeneration()) return;
-      set({ analyzing: false, analysisCancelRequested: false });
-      await get()
-        .saveSession()
-        .catch((err: unknown) => {
-          console.error("Saving after the re-analysis failed:", err);
-        });
+      // A job in main, like a batch import: cancellable, with progress,
+      // and still running while the window reloads.
+      await runAnalysisQueue([], set, get, sites.map(reanalysisRequestOf));
     },
 
     refreshNatCat: async (id) => {
@@ -218,8 +142,7 @@ export function analysisActions(
 
     cancelAnalysis: () => {
       set({ analysisCancelRequested: true });
-      // A batch in main aborts its sites in flight; a re-analysis run here
-      // stops after the sites it is on (the flag above).
+      // The job in main (batch or re-analysis) aborts its sites in flight.
       cancelAnalysisJob();
     },
 
@@ -264,17 +187,26 @@ export function analysisActions(
 
     retryFailedAnalyses: async () => {
       const { analysisErrors, failedInputs, dealerships } = get();
-      const inputs = Object.keys(analysisErrors).flatMap((id) => {
-        const input = failedInputs[id] ?? dealerships.find((d) => d.id === id);
-        return input ? [input] : [];
-      });
-      if (inputs.length === 0 || get().analyzing) return;
+      const byId = new Map(dealerships.map((d) => [d.id, d]));
+      const inputs: DealershipInput[] = [];
+      const again: AnalyzedDealership[] = [];
+      for (const id of Object.keys(analysisErrors)) {
+        const queued = failedInputs[id];
+        const stored = byId.get(id);
+        // A queued input that failed is analysed as new; a stored site
+        // whose re-analysis or rescore failed is re-analysed, keeping its
+        // corrections.
+        if (queued) inputs.push(queued);
+        else if (stored) again.push(stored);
+      }
+      const total = inputs.length + again.length;
+      if (total === 0 || get().analyzing) return;
       set({
         analyzing: true,
-        progress: { done: 0, total: inputs.length, startedAt: Date.now() },
+        progress: { done: 0, total, startedAt: Date.now() },
         analysisCancelRequested: false,
       });
-      await runAnalysisQueue(inputs, set, get);
+      await runAnalysisQueue(inputs, set, get, again.map(reanalysisRequestOf));
     },
 
     addAndAnalyze: async (inputs) => {

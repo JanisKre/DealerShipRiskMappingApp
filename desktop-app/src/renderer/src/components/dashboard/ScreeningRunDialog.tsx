@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { REVIEW_REASONS } from "@shared/review-plan";
 import {
-  SCREENING_DEFAULT_BUDGET,
+  effectiveScreeningBudget,
+  type ScreeningBudgetSettings,
+} from "@shared/screening-budget";
+import {
   screeningTodos,
   type ScreeningReport,
   type ScreeningTodo,
@@ -19,6 +22,7 @@ import {
   DialogTitle,
 } from "@renderer/components/ui/dialog";
 import { Progress } from "@renderer/components/ui/progress";
+import { useManagedPolicy } from "@renderer/components/settings/ManagedPolicy";
 import { notify } from "@renderer/lib/notify";
 import {
   startScreeningRun,
@@ -49,6 +53,23 @@ export function ScreeningRunDialog({
   const analyzing = useAppStore((s) => s.analyzing);
   const empty = useAppStore((s) => s.dealerships.length === 0);
   const [withAi, setWithAi] = useState(true);
+  const policy = useManagedPolicy();
+  const [userBudget, setUserBudget] = useState<ScreeningBudgetSettings>();
+  // The budget the run will use: the settings, lowered by the policy.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    window.api
+      .getSettings()
+      .then((s) => {
+        if (!cancelled) setUserBudget(s.screeningBudget);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+  const { budget } = effectiveScreeningBudget(userBudget, policy.screeningRun);
 
   function close(next: boolean): void {
     if (!next && run.report) useScreeningRunStore.setState({ unseen: false });
@@ -101,8 +122,9 @@ export function ScreeningRunDialog({
                   {t("screeningRun.withAi", { engine: aiEngine })}
                   <span className="block text-xs text-muted-foreground">
                     {t("screeningRun.budget", {
-                      calls: SCREENING_DEFAULT_BUDGET.maxAiCalls,
-                      failures: SCREENING_DEFAULT_BUDGET.maxConsecutiveFailures,
+                      calls: budget.maxAiCalls,
+                      images: budget.maxImages,
+                      failures: budget.maxConsecutiveFailures,
                     })}
                   </span>
                 </span>

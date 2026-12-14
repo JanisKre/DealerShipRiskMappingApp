@@ -172,6 +172,14 @@ export function geocodingCacheDays(): number | undefined {
   return getPolicy().geocoding?.cacheDays;
 }
 
+/**
+ * false when the policy switches the proxy credential prompt off
+ * (`proxy.prompt`); a Basic or Digest proxy challenge is refused then.
+ */
+export function proxyPromptAllowed(): boolean {
+  return getPolicy().proxy?.prompt !== false;
+}
+
 /** Extra hosts the window may load images from. */
 export function policyWindowHosts(): string[] {
   return getPolicy().allowedHosts ?? [];

@@ -1,0 +1,152 @@
+import { clipboard } from "electron";
+import { IPC } from "@shared/ipc-channels";
+import type { Session } from "@shared/types";
+import { loadSession, loadSessionForReport } from "../../db/sessions.repo";
+import { parseCsvWithReport } from "../../services/csv.service";
+import {
+  captureMap,
+  exportComparison,
+  exportPortfolioFile,
+  exportReadonlyView,
+  exportReport,
+  importPortfolioFile,
+  selectSites,
+} from "../../services/export.service";
+import {
+  rememberExport,
+  showExportInFolder,
+} from "../../services/exported-files";
+import {
+  exportCombinedLocationReport,
+  exportLocationReport,
+  exportLocationReports,
+  type LocationReportInput,
+} from "../../services/location-report.service";
+import { getSettings } from "../../services/settings.service";
+import { reportStockSeries } from "../../services/stock-series";
+import { parseXlsxIsolated } from "../../services/xlsx-import.service";
+import { handle } from "../handle";
+
+/**
+ * A saved portfolio for an export; refused when it is not stored. Reports,
+ * the read-only view and the comparison read no vehicle boxes or earlier
+ * outlines, so they take the slim load; the portfolio file is whole.
+ */
+function storedSession(id: string, whole = false): Session {
+  const session = whole ? loadSession(id) : loadSessionForReport(id);
+  if (!session) throw new Error("The portfolio to export is not saved.");
+  return session;
+}
+
+/**
+ * Files in and out: portfolio import (CSV, Excel, portfolio file), reports
+ * and exports, the map capture, "show in folder" and the clipboard.
+ */
+export function registerFileHandlers(): void {
+  handle(IPC.parseCsv, ({ content, overrides }) =>
+    parseCsvWithReport(content, overrides),
+  );
+  // Read in a separate process: a crafted workbook cannot hang the app.
+  handle(IPC.parseXlsx, ({ base64, overrides }) =>
+    parseXlsxIsolated(base64, overrides),
+  );
+
+  // Exports read the saved portfolio; the window saves before it asks.
+  handle(IPC.exportPortfolioFile, async ({ sessionId, locale }) => ({
+    path: rememberExport(
+      await exportPortfolioFile(storedSession(sessionId, true), locale),
+    ),
+  }));
+  handle(IPC.importPortfolioFile, (request) =>
+    importPortfolioFile(request?.locale),
+  );
+  handle(
+    IPC.exportReport,
+    async ({ sessionId, format, locale, includeNotes, siteIds }) => {
+      const { session, portfolio } = selectSites(
+        storedSession(sessionId),
+        siteIds,
+      );
+      return {
+        path: rememberExport(
+          await exportReport(
+            session,
+            format,
+            locale,
+            getSettings().decisions?.thresholds,
+            { includeNotes, portfolio },
+          ),
+        ),
+      };
+    },
+  );
+  handle(IPC.exportComparison, async ({ currentId, baselineId, locale }) => ({
+    path: rememberExport(
+      await exportComparison(
+        storedSession(currentId),
+        storedSession(baselineId),
+        locale,
+      ),
+    ),
+  }));
+  handle(IPC.exportLocationReports, async (request) => {
+    const inputs = request.items.map((item) => ({
+      ...item,
+      locale: request.locale,
+      includeNotes: request.includeNotes,
+      sessionId: request.sessionId,
+    }));
+    const seriesFor = (
+      input: LocationReportInput,
+    ): ReturnType<typeof reportStockSeries> | null =>
+      input.sessionId
+        ? reportStockSeries(input.sessionId, input.dealership)
+        : null;
+    if (request.combined) {
+      const combined = await exportCombinedLocationReport(inputs, seriesFor);
+      return {
+        path: rememberExport(combined?.file ?? null),
+        count: combined?.count ?? 0,
+      };
+    }
+    const result = await exportLocationReports(inputs, seriesFor);
+    return {
+      path: rememberExport(result?.folder ?? null),
+      count: result?.count ?? 0,
+    };
+  });
+  handle(IPC.exportLocationReport, async (input) => ({
+    path: rememberExport(
+      await exportLocationReport(
+        input,
+        input.sessionId
+          ? reportStockSeries(input.sessionId, input.dealership)
+          : null,
+      ),
+    ),
+  }));
+  handle(IPC.exportReadonlyView, async ({ sessionId, locale, siteIds }) => {
+    const { session, portfolio } = selectSites(
+      storedSession(sessionId),
+      siteIds,
+    );
+    return {
+      path: rememberExport(
+        await exportReadonlyView(session, locale, portfolio),
+      ),
+    };
+  });
+
+  handle(IPC.mapCapture, async ({ rect, mode, locale }) => {
+    const result = await captureMap(rect, mode, locale);
+    rememberExport(result.path);
+    return result;
+  });
+  handle(IPC.showExportedFile, ({ path }) => ({
+    ok: showExportInFolder(path),
+  }));
+  handle(IPC.clipboardWriteText, ({ text }) => {
+    clipboard.writeText(text);
+    return { ok: true };
+  });
+}

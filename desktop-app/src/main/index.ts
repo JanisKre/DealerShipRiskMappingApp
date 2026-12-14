@@ -52,7 +52,10 @@ import {
   applyProxyPolicy,
   loadPolicy,
   policyWindowHosts,
+  proxyPromptAllowed,
 } from "./services/policy.service";
+import { configureProxyAuth } from "./services/proxy-auth.service";
+import { ProxyAuthPushSchema } from "@shared/proxy-auth";
 import { applyPendingRestore } from "./services/backup.service";
 import { pruneGeocodingCache } from "./services/geocoding.service";
 
@@ -368,32 +371,53 @@ function restrictWindowRequests(): void {
   );
 }
 
-/** Proxy hosts already reported, so a retrying request logs once. */
-const reportedProxyChallenges = new Set<string>();
-
 /**
  * Authentication challenges. Integrated authentication (NTLM, Kerberos,
  * Negotiate) is answered by Chromium itself with the signed-in user's
  * credentials, for proxies and for the servers in the policy's
  * `proxy.authServerAllowlist`; it never reaches this handler. A proxy that
- * asks for a user name and password (Basic, Digest) is not supported: the
- * app has no credential prompt and stores no proxy passwords. The request
- * is refused and the log says why (docs/admin-guide.md, "Proxy"). Every
+ * asks for a user name and password (Basic, Digest) gets a prompt in the
+ * focused app window (services/proxy-auth.service.ts): answered once,
+ * refused on cancel, after two minutes, without a focused window, or when
+ * the policy's `proxy.prompt` is false. The password is never stored or
+ * logged (docs/admin-guide.md, "Network, proxy and TLS inspection"). Every
  * other challenge keeps Electron's default (refused).
  */
 function handleProxyLogins(): void {
+  const prompter = configureProxyAuth({
+    promptAllowed: proxyPromptAllowed,
+    focusedTarget: () => {
+      const focused = BrowserWindow.getFocusedWindow();
+      // Only the app window has the prompt (and passes the IPC sender check).
+      if (!focused || focused !== mainWindow || focused.isDestroyed())
+        return null;
+      const contents = focused.webContents;
+      return {
+        isDestroyed: () => contents.isDestroyed(),
+        send: (push) => {
+          const checked = ProxyAuthPushSchema.safeParse(push);
+          if (checked.success)
+            contents.send(IPC.proxyAuthRequest, checked.data);
+        },
+      };
+    },
+    log: (message) => console.warn(message),
+  });
   app.on("login", (event, _webContents, _details, authInfo, callback) => {
     if (!authInfo.isProxy) return;
     event.preventDefault();
-    const key = `${authInfo.scheme}:${authInfo.host}:${authInfo.port}`;
-    if (!reportedProxyChallenges.has(key)) {
-      reportedProxyChallenges.add(key);
-      console.warn(
-        `Proxy ${authInfo.host}:${authInfo.port} asked for ${authInfo.scheme} credentials; only integrated authentication (NTLM/Kerberos) is supported. Ask IT for a proxy exception or integrated auth (see the admin guide).`,
-      );
-    }
-    callback();
+    prompter.handle(
+      {
+        host: authInfo.host,
+        port: authInfo.port,
+        realm: authInfo.realm ?? "",
+        scheme: authInfo.scheme,
+      },
+      callback,
+    );
   });
+  // Remembered answers live in memory until quit; open prompts are refused.
+  app.on("will-quit", () => prompter.clear());
 }
 
 let mainWindow: BrowserWindow | null = null;

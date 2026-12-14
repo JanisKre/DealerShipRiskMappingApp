@@ -1,37 +1,20 @@
-import { exportLocale } from "@renderer/lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
   ClipboardCheck,
-  Download,
   FunnelX,
-  GitCompare,
-  ArrowDown,
-  ArrowUp,
-  GripVertical,
-  ListChecks,
-  ScanSearch,
   LayoutGrid,
   Loader2,
-  MoreHorizontal,
-  RotateCcw,
-  Save,
   Sparkles,
-  Settings2,
-  TriangleAlert,
-  X,
 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
-import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
 import type { AccumulationCluster, AnalyzedDealership } from "@shared/types";
 import { SampleDataMenu } from "@renderer/components/upload/SampleDataMenu";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Alert, AlertTitle } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
-import { HintButton } from "@renderer/components/ui/hint-button";
 import {
   Tooltip,
   TooltipContent,
@@ -40,48 +23,19 @@ import {
 import { AI_SETTINGS_PATH } from "@renderer/components/ai/LlmSetupNotice";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { usePortfolioImport } from "@renderer/components/upload/PortfolioImportDialog";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@renderer/components/ui/dropdown-menu";
-import {
-  ComparisonView,
-  useSaveSnapshot,
-} from "@renderer/components/dashboard/ComparisonView";
-import {
-  AccumulationClusterTable,
-  largestAccumulations,
-} from "@renderer/components/dashboard/AccumulationClusterTable";
+import { largestAccumulations } from "@renderer/components/dashboard/AccumulationClusterTable";
 import { DashboardAssistant } from "@renderer/components/dashboard/DashboardAssistant";
 import { DealershipDetailDialog } from "@renderer/components/dashboard/DealershipDetailDialog";
-import { DealershipTable } from "@renderer/components/dashboard/DealershipTable";
-import { AsIfHistoryPanel } from "@renderer/components/dashboard/AsIfHistoryPanel";
-import { PortfolioStockTrendPanel } from "@renderer/components/dashboard/PortfolioStockTrendPanel";
-import { SeriesRankingPanel } from "@renderer/components/dashboard/SeriesRankingPanel";
-import { HailZoneDistribution } from "@renderer/components/dashboard/HailZoneDistribution";
-import { InsightsPanel } from "@renderer/components/dashboard/InsightsPanel";
-import { ChangeReportPanel } from "@renderer/components/dashboard/ChangeReportPanel";
 import { ModelVersionBanner } from "@renderer/components/dashboard/ModelVersionBanner";
 import { PortfolioFilterBar } from "@renderer/components/dashboard/PortfolioFilterBar";
-import { SummaryCards } from "@renderer/components/dashboard/SummaryCards";
-import { TopLocationsChart } from "@renderer/components/dashboard/TopLocationsChart";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
-import { useExportIncludesNotes } from "@renderer/lib/exportOptions";
 import { useReviewRun } from "./useReviewRun";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
-import { ealCoverage } from "@shared/estimates";
-import { useSiteQuestionsRun } from "./useSiteQuestionsRun";
 import { ScreeningRunDialog } from "./ScreeningRunDialog";
 import { useScreeningRunStore } from "@renderer/lib/screeningRun";
 import { useDecisionStore } from "@renderer/store/decisionStore";
-import { A2uiSurfaceView } from "./a2ui/A2uiSurfaceView";
 import { defaultDashboardSurface, type A2uiSurface } from "@shared/a2ui";
 import {
   dashboardDisplayName,
@@ -89,7 +43,6 @@ import {
   localizeTemplateSurface,
   templateLabels,
 } from "./a2ui/templateLabels";
-import { dropComponent, shiftComponent } from "@shared/a2ui-layout";
 import {
   DashboardTabPanel,
   DashboardTabs,
@@ -110,6 +63,9 @@ import {
   parseTileLayout,
   serializeTileLayout,
 } from "./dashboardTiles";
+import { Actions, TileMenu } from "./DashboardActions";
+import { DashboardTile, renderTile } from "./DashboardTileParts";
+import { DashboardSurfaceSection } from "./a2ui/DashboardSurfaceSection";
 
 // v3: hail-focused layout. Bumped so stored v2 layouts (PML, coverage,
 // seasonal tiles) do not carry over.
@@ -589,52 +545,17 @@ export function DashboardPage(): React.JSX.Element {
                   }
                 />
               ) : aiDashboard && shownSurface ? (
-                <section
-                  aria-label={dashboardDisplayName(aiDashboard.name, i18n, t)}
-                  className={
-                    building
-                      ? "space-y-4 opacity-60 transition-opacity"
-                      : "space-y-4 transition-opacity"
-                  }
-                >
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
-                    <Sparkles className="mr-1 inline size-3.5 text-primary" />
-                    {requestLine(t, aiDashboard.prompt)}
-                  </p>
-                  <A2uiSurfaceView
-                    surface={shownSurface}
-                    dealerships={filtered}
-                    onOpenLocation={(id) => {
-                      setDetailId(id);
-                      select(id);
-                    }}
-                    onMove={
-                      building
-                        ? undefined
-                        : (dragged, target) =>
-                            arrangeSurface(
-                              dropComponent(
-                                aiDashboard.surface,
-                                dragged,
-                                target,
-                              ),
-                            )
-                    }
-                    onShift={
-                      building
-                        ? undefined
-                        : (id, step) =>
-                            arrangeSurface(
-                              shiftComponent(aiDashboard.surface, id, step),
-                            )
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {aiDashboard.prompt.trim()
-                      ? t("a2ui.provenance")
-                      : t("a2ui.provenanceTemplate")}
-                  </p>
-                </section>
+                <DashboardSurfaceSection
+                  dashboard={aiDashboard}
+                  surface={shownSurface}
+                  building={building}
+                  dealerships={filtered}
+                  onOpenLocation={(id) => {
+                    setDetailId(id);
+                    select(id);
+                  }}
+                  onArrange={arrangeSurface}
+                />
               ) : visibleTiles.length === 0 ? (
                 <EmptyState
                   icon={LayoutGrid}
@@ -726,522 +647,5 @@ export function DashboardPage(): React.JSX.Element {
       {/* Stays mounted when the import fills the empty portfolio. */}
       {importDialog}
     </div>
-  );
-}
-
-/** "Erstellt aus „…“", plus the latest change when there was one. */
-function requestLine(t: TFunction, prompt: string): string {
-  const requests = prompt.split("\n").filter((line) => line.trim());
-  // The app's own starter template, built without an AI request.
-  if (requests.length === 0) return t("a2ui.builtFromTemplate");
-  const first = requests[0] ?? "";
-  const last = requests[requests.length - 1] ?? "";
-  return requests.length > 1
-    ? t("a2ui.builtFromChanged", { first, last })
-    : t("a2ui.builtFrom", { prompt: first });
-}
-
-function renderTile(
-  id: DashboardTileId,
-  props: {
-    filtered: AnalyzedDealership[];
-    dealerships: AnalyzedDealership[];
-    onSelect: (d: AnalyzedDealership) => void;
-    onShowOnMap: (d: AnalyzedDealership) => void;
-    onShowAccumulation: (cluster: AccumulationCluster) => void;
-    onShowLocations: (ids: string[]) => void;
-    onTableOrder: (ids: string[]) => void;
-  },
-): React.JSX.Element {
-  switch (id) {
-    case "summary":
-      return <SummaryCards dealerships={props.filtered} />;
-    case "clusters":
-      return (
-        <AccumulationClusterTable
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-          onShowOnMap={props.onShowAccumulation}
-        />
-      );
-    case "asIf":
-      return (
-        <AsIfHistoryPanel
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-        />
-      );
-    case "stockTrend":
-      return <PortfolioStockTrendPanel dealerships={props.filtered} />;
-    case "seriesRanking":
-      return (
-        <SeriesRankingPanel
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-        />
-      );
-    case "zones":
-      return <HailZoneDistribution dealerships={props.filtered} />;
-    case "topLocations":
-      return (
-        <TopLocationsChart
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-          onShowOnMap={props.onShowOnMap}
-        />
-      );
-    case "insights":
-      return (
-        <InsightsPanel
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-          onShowAccumulation={props.onShowLocations}
-        />
-      );
-    case "changes":
-      return (
-        <ChangeReportPanel
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-        />
-      );
-    case "table":
-      return (
-        <DealershipTable
-          dealerships={props.filtered}
-          onSelect={props.onSelect}
-          onShowOnMap={props.onShowOnMap}
-          onOrderChange={props.onTableOrder}
-        />
-      );
-  }
-}
-
-function DashboardTile({
-  span,
-  label,
-  dragged,
-  onDragStart,
-  onDragEnd,
-  onDrop,
-  onShift,
-  first,
-  last,
-  onRemove,
-  t,
-  children,
-}: Readonly<{
-  id: DashboardTileId;
-  span: string;
-  label: string;
-  dragged: boolean;
-  onDragStart: () => void;
-  onDragEnd: () => void;
-  onDrop: () => void;
-  /** Moves the tile one place earlier (-1) or later (1). */
-  onShift: (step: -1 | 1) => void;
-  first: boolean;
-  last: boolean;
-  onRemove: () => void;
-  t: (key: string) => string;
-  children: React.ReactNode;
-}>): React.JSX.Element {
-  return (
-    <section
-      className={`group relative flex min-w-0 flex-col [&>:last-child]:flex-1 ${span} ${dragged ? "opacity-50" : ""}`}
-      draggable
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={onDrop}
-      aria-label={label}
-    >
-      {/* Sits in the gap above the tile, not inside it, so it covers
-          neither the tile title nor the KPI icons. Transparent rather than
-          invisible while idle: the remove button stays reachable with Tab
-          and the toolbar shows as soon as it has keyboard focus. */}
-      <div className="pointer-events-none absolute -top-5 right-3 z-20 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-        <span
-          aria-hidden
-          className="pointer-events-auto cursor-grab rounded-md border bg-background p-0.5 text-muted-foreground shadow-sm"
-        >
-          <GripVertical className="size-4" />
-        </span>
-        <HintButton
-          type="button"
-          variant="outline"
-          size="icon-xs"
-          className="pointer-events-auto bg-background"
-          onClick={() => onShift(-1)}
-          disabled={first}
-          aria-label={`${t("dashboard.moveTileEarlier")}: ${label}`}
-        >
-          <ArrowUp className="size-3.5" />
-        </HintButton>
-        <HintButton
-          type="button"
-          variant="outline"
-          size="icon-xs"
-          className="pointer-events-auto bg-background"
-          onClick={() => onShift(1)}
-          disabled={last}
-          aria-label={`${t("dashboard.moveTileLater")}: ${label}`}
-        >
-          <ArrowDown className="size-3.5" />
-        </HintButton>
-        <HintButton
-          type="button"
-          variant="outline"
-          size="icon-xs"
-          className="pointer-events-auto bg-background"
-          onClick={onRemove}
-          aria-label={`${t("dashboard.removeTile")}: ${label}`}
-        >
-          <X className="size-3.5" />
-        </HintButton>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function TileMenu({
-  tileOrder,
-  tileLabels,
-  emptyHints,
-  onToggle,
-  onReset,
-}: Readonly<{
-  tileOrder: DashboardTileId[];
-  tileLabels: Map<DashboardTileId, string>;
-  /** Why a tile shows nothing now (it is left out of the page). */
-  emptyHints?: Map<DashboardTileId, string>;
-  onToggle: (id: DashboardTileId, checked: boolean) => void;
-  onReset: () => void;
-}>): React.JSX.Element {
-  const { t } = useTranslation();
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <Settings2 /> {t("dashboard.manageTiles")}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>{t("dashboard.visibleTiles")}</DropdownMenuLabel>
-        {TILE_DEFINITIONS.map((tile) => (
-          <DropdownMenuCheckboxItem
-            key={tile.id}
-            checked={tileOrder.includes(tile.id)}
-            onCheckedChange={(checked) => onToggle(tile.id, checked)}
-            // Keep the menu open so several tiles can be toggled in a row.
-            onSelect={(event) => event.preventDefault()}
-          >
-            <MenuItemText
-              label={tileLabels.get(tile.id) ?? tile.id}
-              hint={emptyHints?.get(tile.id)}
-            />
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onReset}>
-          <RotateCcw /> {t("dashboard.resetTiles")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
- * Compare, snapshot and export. The portfolio autosaves, so there is no
- * "Save": "Stand speichern" keeps a copy as a comparison point. From 1280 px
- * they are buttons; narrower windows (or an open assistant) fold them into
- * one "…" menu, so the header stays one row.
- */
-function Actions({
-  compact,
-  onScreeningRun,
-}: Readonly<{
-  compact: boolean;
-  /** Opens the screening run (analysis → AI site questions → review). */
-  onScreeningRun: () => void;
-}>): React.JSX.Element {
-  const { t } = useTranslation();
-  const [compareOpen, setCompareOpen] = useState(false);
-  const snapshot = useSaveSnapshot();
-  const siteRun = useSiteQuestionsRun();
-  const llmReady = useLlmReady();
-  const navigate = useNavigate();
-  // The "AI model" engine answers with the AI provider of the settings.
-  const siteNeedsAi = siteRun.engine === "llm" && llmReady === false;
-  function notifyAiMissing(): void {
-    notify.info(t("aiSetup.missingTitle"), {
-      description: t("common.aiNotConfigured"),
-      action: {
-        label: t("aiSetup.openSettings"),
-        onClick: () => navigate(AI_SETTINGS_PATH),
-      },
-    });
-  }
-
-  // Export scope: with a filter on, the filtered selection by default
-  // (what the page shows), or the whole portfolio on request.
-  const allDealerships = useAppStore((s) => s.dealerships);
-  const filtered = useFilteredDealerships(allDealerships);
-  const filterActive = useAppStore((s) =>
-    Object.values(s.filters).some((v) => v != null),
-  );
-  const [scope, setScope] = useState<"filtered" | "all">("filtered");
-  const exportFiltered =
-    filterActive &&
-    scope === "filtered" &&
-    filtered.length !== allDealerships.length;
-  const [includeNotes, setIncludeNotes] = useExportIncludesNotes();
-
-  /** The filtered selection's site ids; undefined for the whole portfolio. */
-  function exportSiteIds(): string[] | undefined {
-    return exportFiltered ? filtered.map((d) => d.id) : undefined;
-  }
-
-  async function exportReport(format: "csv" | "pdf" | "excel"): Promise<void> {
-    try {
-      const siteIds = exportSiteIds();
-      const { path } = await window.api.exportReport(
-        await savedPortfolioId(),
-        format,
-        exportLocale(),
-        { includeNotes, ...(siteIds ? { siteIds } : {}) },
-      );
-      if (path) notify.exported("ui.reportExported", path);
-    } catch (err) {
-      notify.error(t("ui.exportFailed"), { cause: err });
-    }
-  }
-
-  async function exportReadonly(): Promise<void> {
-    try {
-      const { path } = await window.api.exportReadonlyView(
-        await savedPortfolioId(),
-        exportLocale(),
-        exportSiteIds(),
-      );
-      if (path) notify.exported("ui.viewExported", path);
-    } catch (err) {
-      notify.error(t("ui.exportFailed"), { cause: err });
-    }
-  }
-
-  async function exportFile(): Promise<void> {
-    try {
-      const { path } = await window.api.exportPortfolioFile(
-        await savedPortfolioId(),
-        exportLocale(),
-      );
-      if (path) notify.exported("ui.portfolioExported", path);
-    } catch (err) {
-      notify.error(t("ui.exportFailed"), { cause: err });
-    }
-  }
-
-  const exportItems = (
-    <>
-      {filterActive && filtered.length !== allDealerships.length && (
-        <>
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            {t("workflow.export.scope")}
-          </DropdownMenuLabel>
-          <DropdownMenuCheckboxItem
-            checked={scope === "filtered"}
-            onCheckedChange={() => setScope("filtered")}
-            onSelect={(e) => e.preventDefault()}
-          >
-            {t("workflow.export.filtered", { count: filtered.length })}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem
-            checked={scope === "all"}
-            onCheckedChange={() => setScope("all")}
-            onSelect={(e) => e.preventDefault()}
-          >
-            {t("workflow.export.all", { count: allDealerships.length })}
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuSeparator />
-        </>
-      )}
-      <DropdownMenuCheckboxItem
-        checked={includeNotes}
-        onCheckedChange={(checked) =>
-          void setIncludeNotes(checked === true).catch((err: unknown) =>
-            notify.failed(err, t("common.saveFailed")),
-          )
-        }
-        onSelect={(e) => e.preventDefault()}
-      >
-        {t("workflow.export.includeNotes")}
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={() => exportReport("pdf")}>
-        {t("ui.pdfReport")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => exportReport("excel")}>
-        {t("ui.excelReport")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => exportReport("csv")}>
-        {t("ui.csvReport")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={exportReadonly}>
-        {t("ui.readonlyView")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={exportFile}>
-        {t("ui.portfolioFile")}
-      </DropdownMenuItem>
-    </>
-  );
-
-  // Rarely used actions share one menu; review and export stay buttons
-  // (UX review, November 2026: six buttons in a row hid the main step).
-  const moreItems = (
-    <>
-      <DropdownMenuItem onSelect={() => setCompareOpen(true)}>
-        <GitCompare /> {t("ui.compare")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={onScreeningRun}>
-        <ListChecks />
-        <MenuItemText
-          label={t("screeningRun.button")}
-          hint={t("screeningRun.buttonHint")}
-        />
-      </DropdownMenuItem>
-      {siteRun.engine && (
-        <DropdownMenuItem
-          disabled={siteRun.running}
-          onSelect={() => {
-            // The AI engine without a provider: say so, as "New dashboard"
-            // does, instead of failing on every location.
-            if (siteNeedsAi) {
-              notifyAiMissing();
-              return;
-            }
-            siteRun.start();
-          }}
-        >
-          {siteRun.running ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            <ScanSearch />
-          )}
-          <MenuItemText
-            label={t("siteQuestions.run.button")}
-            hint={
-              siteNeedsAi
-                ? t("aiSetup.missingTitle")
-                : siteRun.local
-                  ? t("siteQuestions.run.hintLocal")
-                  : t("siteQuestions.run.hint", {
-                      engine: t(`siteQuestions.engine.${siteRun.engine}`),
-                    })
-            }
-          />
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuItem
-        disabled={snapshot.saving}
-        onSelect={() => void snapshot.save()}
-      >
-        {snapshot.saving ? <Loader2 className="animate-spin" /> : <Save />}
-        {t("ui.saveSnapshot")}
-      </DropdownMenuItem>
-    </>
-  );
-
-  return (
-    <>
-      <div className={compact ? "hidden" : "flex items-center gap-2"}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm">
-              <Download /> {t("common.export")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <ExportPrecheck />
-            {exportItems}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <HintButton
-            variant="outline"
-            size="icon-sm"
-            aria-label={t("ui.moreActions")}
-          >
-            <MoreHorizontal />
-          </HintButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          {moreItems}
-          <div className={compact ? "" : "hidden"}>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t("common.export")}</DropdownMenuLabel>
-            <ExportPrecheck />
-            {exportItems}
-          </div>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <ComparisonView open={compareOpen} onOpenChange={setCompareOpen} />
-    </>
-  );
-}
-
-/** A menu item's label with an optional short second line. */
-function MenuItemText({
-  label,
-  hint,
-}: Readonly<{ label: string; hint?: string }>): React.JSX.Element {
-  if (!hint) return <span>{label}</span>;
-  return (
-    <span className="flex min-w-0 flex-col">
-      {label}
-      <span className="text-xs text-muted-foreground">{hint}</span>
-    </span>
-  );
-}
-
-/**
- * Before a report leaves the app: what in it is still provisional. The
- * export is not blocked; the report marks the same points.
- */
-function ExportPrecheck(): React.JSX.Element | null {
-  const { t } = useTranslation();
-  const dealerships = useAppStore((s) => s.dealerships);
-  const { withBasis, analyzed } = ealCoverage(dealerships);
-  const boundaries = dealerships.filter(
-    (d) => d.boundary?.reviewRequired,
-  ).length;
-  const missing = analyzed - withBasis;
-  if (missing === 0 && boundaries === 0) return null;
-  return (
-    <>
-      <div className="flex items-start gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
-        <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <span>
-          {[
-            missing > 0 &&
-              t("dashboard.exportPrecheck.noCount", { count: missing }),
-            boundaries > 0 &&
-              t("dashboard.exportPrecheck.boundaries", { count: boundaries }),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          {" – "}
-          {t("dashboard.exportPrecheck.marked")}
-        </span>
-      </div>
-      <DropdownMenuSeparator />
-    </>
   );
 }

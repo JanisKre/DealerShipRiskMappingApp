@@ -30,6 +30,7 @@ import {
   SETTINGS_ITEM,
 } from "@renderer/components/layout/navigation";
 import { AgentControlBridge } from "@renderer/components/layout/AgentControlBridge";
+import { ProxyAuthDialog } from "@renderer/components/layout/ProxyAuthDialog";
 import { PortfolioSwitcher } from "@renderer/components/layout/PortfolioSwitcher";
 import { ThemeToggle } from "@renderer/components/theme/ThemeToggle";
 import { HintButton } from "@renderer/components/ui/hint-button";
@@ -316,6 +317,7 @@ export function AppShell(): React.JSX.Element {
       <SessionLoader />
       <AutosaveController />
       <AgentControlBridge />
+      <ProxyAuthDialog />
       <BoundaryImpactToast />
       <NarrowWindowWatcher />
       <Sidebar collapsible="icon">

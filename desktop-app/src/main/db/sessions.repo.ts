@@ -2,7 +2,9 @@ import type { z } from "zod";
 import {
   AnalyzedDealershipSchema,
   BoundaryEditStateSchema,
+  BoundaryResultSchema,
   DealershipInputSchema,
+  DetectionResultSchema,
   ParameterLogEntrySchema,
   RiskParametersSchema,
   type AnalyzedDealership,
@@ -49,7 +51,60 @@ export function listSessions(): Array<{
   );
 }
 
+/**
+ * What a site holds that no export or other read-only consumer reads: the
+ * vehicle boxes (with their corners), the map points of a manual count,
+ * alternative outlines, the outline before a manual edit and the outlines
+ * of earlier periods. A box-heavy site spends most of its load time on
+ * them (docs/performance.md).
+ */
+const READ_ONLY_OMITTED = [
+  "$.detection.boxes",
+  "$.detection.manualVehiclePoints",
+  "$.detection.manualVehicleRemovedPoints",
+  "$.boundary.candidates",
+  "$.boundaryBeforeManualEdit",
+  "$.boundaryPeriods",
+] as const;
+
+/**
+ * A stored site without the parts in `READ_ONLY_OMITTED`. Everything else
+ * is validated as on a full load; the left-out fields are optional, so the
+ * result is still an `AnalyzedDealership`.
+ */
+const ReadOnlySiteSchema = AnalyzedDealershipSchema.omit({
+  boundaryBeforeManualEdit: true,
+  boundaryPeriods: true,
+}).extend({
+  detection: DetectionResultSchema.omit({
+    boxes: true,
+    manualVehiclePoints: true,
+    manualVehicleRemovedPoints: true,
+  }).optional(),
+  boundary: BoundaryResultSchema.omit({ candidates: true }).optional(),
+});
+
+/** How a portfolio is loaded: whole, or without what read-only use skips. */
+type LoadMode = "full" | "readOnly";
+
+/** A saved portfolio, whole: for the window and the portfolio file. */
 export function loadSession(id: string): Session | null {
+  return loadStoredSession(id, "full");
+}
+
+/**
+ * A saved portfolio for exports and other read-only consumers (reports,
+ * the read-only view, the comparison): its sites come without vehicle
+ * boxes, manual map points and other outlines than the current one
+ * (`READ_ONLY_OMITTED`), which are neither parsed nor validated. Broken
+ * rows are repaired as on a full load. Never save what this returns: the
+ * left-out parts would be lost.
+ */
+export function loadSessionForReport(id: string): Session | null {
+  return loadStoredSession(id, "readOnly");
+}
+
+function loadStoredSession(id: string, mode: LoadMode): Session | null {
   const db = getDb();
   const row = db
     .prepare(
@@ -77,8 +132,11 @@ export function loadSession(id: string): Session | null {
   const sites = restoreSites(
     id,
     Array.isArray(inline)
-      ? inline
-      : storedSites(id, Array.isArray(stored) ? undefined : stored.order),
+      ? mode === "readOnly"
+        ? inline.map(withoutReadOnlyOmitted)
+        : inline
+      : storedSites(id, Array.isArray(stored) ? undefined : stored.order, mode),
+    mode,
   );
   const dealerships = sites.dealerships;
   const parameters = Array.isArray(stored)
@@ -127,12 +185,25 @@ export function loadSession(id: string): Session | null {
 /**
  * The locations of a portfolio stored one per row, in the saved `order`;
  * rows the order does not name (it should name all) follow in insert
- * order. A row that no longer parses is skipped.
+ * order. A row that no longer parses is skipped. A read-only load has
+ * SQLite drop the `READ_ONLY_OMITTED` parts before the row reaches
+ * JavaScript, so they are not even parsed; a row that is not valid JSON
+ * comes as stored and is skipped below.
  */
-function storedSites(sessionId: string, order: unknown): unknown[] {
+function storedSites(
+  sessionId: string,
+  order: unknown,
+  mode: LoadMode,
+): unknown[] {
+  const data =
+    mode === "readOnly"
+      ? `CASE WHEN json_valid(data) THEN json_remove(data, ${READ_ONLY_OMITTED.map(
+          (path) => `'${path}'`,
+        ).join(", ")}) ELSE data END`
+      : "data";
   const rows = getDb()
     .prepare(
-      "SELECT site_id, data FROM session_sites WHERE session_id = ? ORDER BY rowid",
+      `SELECT site_id, ${data} AS data FROM session_sites WHERE session_id = ? ORDER BY rowid`,
     )
     .all(sessionId) as Array<{ site_id: string; data: string }>;
   // Raw JSON values: `restoreSites` validates them.
@@ -174,15 +245,15 @@ function storedSites(sessionId: string, order: unknown): unknown[] {
 function restoreSites(
   sessionId: string,
   raw: unknown[],
+  mode: LoadMode,
 ): { dealerships: AnalyzedDealership[]; unanalysed: DealershipInput[] } {
+  const schema: z.ZodType<AnalyzedDealership> =
+    mode === "readOnly" ? ReadOnlySiteSchema : AnalyzedDealershipSchema;
   const dealerships: AnalyzedDealership[] = [];
   const unanalysed: DealershipInput[] = [];
   for (const value of raw) {
     const siteId = idOf(value);
-    const restored = salvageParse(
-      AnalyzedDealershipSchema,
-      withoutRetiredPerils(value),
-    );
+    const restored = salvageParse(schema, withoutRetiredPerils(value));
     if (restored) {
       if (restored.dropped.length > 0) {
         console.warn("Stored location repaired on load", {
@@ -236,6 +307,35 @@ function restoreParameters(
   return merged?.success ? merged.data : undefined;
 }
 
+/** A raw stored location without the `READ_ONLY_OMITTED` parts. */
+function withoutReadOnlyOmitted(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const {
+    boundaryBeforeManualEdit: _before,
+    boundaryPeriods: _periods,
+    ...site
+  } = value as Record<string, unknown>;
+  const detection = site.detection;
+  if (typeof detection === "object" && detection !== null) {
+    const {
+      boxes: _boxes,
+      manualVehiclePoints: _added,
+      manualVehicleRemovedPoints: _removed,
+      ...rest
+    } = detection as Record<string, unknown>;
+    site.detection = rest;
+  }
+  const boundary = site.boundary;
+  if (typeof boundary === "object" && boundary !== null) {
+    const { candidates: _candidates, ...rest } = boundary as Record<
+      string,
+      unknown
+    >;
+    site.boundary = rest;
+  }
+  return site;
+}
+
 /** The id of a raw stored location, for logs. */
 function idOf(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null) return undefined;
@@ -273,6 +373,10 @@ export function salvageParse<T>(
   schema: z.ZodType<T>,
   value: unknown,
 ): { data: T; dropped: string[] } | null {
+  // A valid value (nearly every stored row) is parsed once, without the
+  // copy that a repair needs.
+  const whole = schema.safeParse(value);
+  if (whole.success) return { data: whole.data, dropped: [] };
   let current: unknown;
   try {
     current = structuredClone(value);

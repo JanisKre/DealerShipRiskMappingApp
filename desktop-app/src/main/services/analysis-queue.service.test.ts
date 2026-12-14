@@ -264,3 +264,138 @@ describe("analysis job queue", () => {
     ]);
   });
 });
+
+describe("re-analysis jobs", () => {
+  const manualBoundary = {
+    source: "manual" as const,
+    polygon: { type: "Polygon" as const, coordinates: [] },
+    areaSqm: 900,
+    confidence: 1,
+  };
+
+  it("runs stored sites through the analysis and puts the kept corrections back", async () => {
+    const keep = vi.fn(
+      async (result: AnalyzedDealership, kept: { boundary?: unknown }) => ({
+        site: { ...result, boundary: kept.boundary } as AnalyzedDealership,
+      }),
+    );
+    const queue = new AnalysisJobQueue({
+      analyze: async (input) => ({ ...input }) as AnalyzedDealership,
+      keep,
+    });
+    queue.start({
+      sessionId: "p",
+      inputs: [site("new")],
+      reanalyze: [
+        { input: site("old"), keep: { boundary: manualBoundary } },
+        { input: site("plain"), keep: {} },
+      ],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    await queue.idle();
+    const { outcomes, job } = queue.state("p");
+    expect(job).toMatchObject({ state: "done", total: 3, done: 3 });
+    // A new input is not marked; re-analyses are, with what they kept.
+    expect(outcomes.find((o) => o.id === "new")).not.toHaveProperty(
+      "reanalysis",
+    );
+    expect(outcomes.find((o) => o.id === "old")).toMatchObject({
+      status: "done",
+      reanalysis: true,
+      result: { boundary: manualBoundary },
+    });
+    expect(outcomes.find((o) => o.id === "plain")).toMatchObject({
+      reanalysis: true,
+    });
+    expect(keep).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a failed recount with the result and a failed run as failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const queue = new AnalysisJobQueue({
+      analyze: async (input) => {
+        if (input.id === "broken") throw new Error("imagery down");
+        return { ...input } as AnalyzedDealership;
+      },
+      keep: async (result) => ({ site: result, recountError: "no model" }),
+    });
+    queue.start({
+      sessionId: "p",
+      inputs: [],
+      reanalyze: [
+        { input: site("counted"), keep: { boundary: manualBoundary } },
+        { input: site("broken"), keep: {} },
+      ],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    await queue.idle();
+    const { outcomes } = queue.state("p");
+    expect(outcomes.find((o) => o.id === "counted")).toMatchObject({
+      status: "done",
+      reanalysis: true,
+      recountError: "no model",
+    });
+    expect(outcomes.find((o) => o.id === "broken")).toEqual({
+      id: "broken",
+      status: "failed",
+      error: "imagery down",
+      reanalysis: true,
+    });
+  });
+
+  it("stops a re-analysis on cancel, also while it recounts", async () => {
+    let recounting = false;
+    const queue = new AnalysisJobQueue({
+      analyze: async (input) => ({ ...input }) as AnalyzedDealership,
+      // A recount that only ends with the cancel, as the detector does.
+      keep: (result, _keep, _p, signal) =>
+        new Promise((resolve) => {
+          recounting = true;
+          signal.addEventListener("abort", () =>
+            resolve({ site: result, recountError: "aborted" }),
+          );
+        }),
+    });
+    const job = queue.start({
+      sessionId: "p",
+      inputs: [],
+      reanalyze: [{ input: site("a"), keep: { boundary: manualBoundary } }],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    await tick();
+    expect(recounting).toBe(true);
+    queue.cancel(job.jobId);
+    await queue.idle();
+    // No outcome: the stored site stays as it was.
+    expect(queue.state("p")).toMatchObject({
+      job: { state: "cancelled", done: 0 },
+      outcomes: [],
+    });
+  });
+
+  it("does not add a site twice when it is queued already", async () => {
+    const { analyze, release } = controllableAnalysis();
+    const queue = new AnalysisJobQueue({ analyze });
+    queue.start({
+      sessionId: "p",
+      inputs: [],
+      reanalyze: [{ input: site("a"), keep: {} }],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    const again = queue.start({
+      sessionId: "p",
+      inputs: [],
+      reanalyze: [
+        { input: site("a"), keep: {} },
+        { input: site("b"), keep: {} },
+      ],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    expect(again.total).toBe(2);
+    release.get("a")!();
+    await tick();
+    release.get("b")!();
+    await queue.idle();
+    expect(analyze.mock.calls.map(([input]) => input.id)).toEqual(["a", "b"]);
+  });
+});

@@ -163,7 +163,13 @@ agent loop (`shared/screening-run.ts`, `renderer/src/lib/screeningRun.ts`):
 
 Stop rules of the AI step: at most 50 requests and 50 aerial images per
 run, a stop after three failed locations in a row, and an immediate stop on
-a policy block. The run stops between locations when the user (or
+a policy block. The three limits are settings (AI tab, site questions card,
+"Screening bis zur Prüfung: Grenzen für die KI"; 1–500 requests, 1–500
+images, 1–20 failures, `shared/screening-budget.ts`). The machine-wide
+policy can lower each of them (`screeningRun` in the
+[administrator guide](admin-guide.md#keys)); the run uses the lower value
+and the settings name the cap. The run's dialog shows the limits that
+apply. The run stops between locations when the user (or
 `stop_analysis`) stops it. Without AI the run does steps 1, 3 and 4. The AI
 decides nothing: its answers become review points through the same fixed
 rules as answers asked by hand.

@@ -72,8 +72,11 @@ Importable from both Main **and** Renderer, providing type safety across the
 IPC boundary:
 
 - `ipc-channels.ts` — channel names as constants (no magic strings)
-- `ipc-schema.ts` — Zod schemas per IPC payload → type-safe + runtime validation
-- `types.ts` — shared domain types (Dealership, BoundaryResult, RiskScore, …)
+- `ipc-schema.ts` — Zod schemas per IPC payload → type-safe + runtime validation;
+  the `ipcRequest`/`ipcResponse` channel maps live here, the other schemas in
+  `ipc-schema/` by topic (re-exported by `ipc-schema.ts`)
+- `types.ts` — shared domain types (Dealership, BoundaryResult, RiskScore, …),
+  defined per domain in `types/` and re-exported by `types.ts`
 
 ## Risk pipeline and provenance
 
@@ -142,7 +145,7 @@ as the map's satellite basemap; see docs/imagery-sources.md.
 
 | DRM (Express server)              | Electron equivalent                          |
 | ---------------------------------- | --------------------------------------------- |
-| REST routes (`server/routes/*`)   | IPC handlers (`src/main/ipc/index.ts`)        |
+| REST routes (`server/routes/*`)   | IPC handlers (`src/main/ipc/handlers/*`)      |
 | `server/lib/*` business logic      | `src/main/services/*` (largely 1:1)           |
 | Express proxy (CORS/caching)       | Resilient HTTP client in Main + local cache    |
 | oauth2-proxy / nginx / rate limit  | dropped entirely                              |
@@ -158,8 +161,8 @@ dealership-risk-desktop/
 ├─ src/
 │  ├─ main/
 │  │  ├─ index.ts              # app lifecycle, BrowserWindow
-│  │  ├─ ipc/                  # index.ts: all IPC handlers
-│  │  ├─ services/             # boundary, detection, risk, weather, llm, export, …
+│  │  ├─ ipc/                  # handle.ts: validated wrapper; handlers/: per domain
+│  │  ├─ services/             # boundary, detection, risk, … (map: services/README.md)
 │  │  ├─ db/                   # database.ts, versioned migrations, *.repo.ts
 │  │  └─ workers/              # onnx-inference, overture-dealers (utilityProcess)
 │  ├─ preload/
@@ -173,8 +176,8 @@ dealership-risk-desktop/
 │  │     └─ App.tsx
 │  └─ shared/
 │     ├─ ipc-channels.ts
-│     ├─ ipc-schema.ts         # Zod
-│     └─ types.ts
+│     ├─ ipc-schema.ts         # Zod channel maps; ipc-schema/: other schemas
+│     └─ types.ts              # barrel; types/: domain types per module
 ```
 
 ## Security Baseline
