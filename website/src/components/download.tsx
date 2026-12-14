@@ -23,7 +23,6 @@ import {
 const T: Localized<{
   recommended: string;
   download: string;
-  eyebrow: string;
   title: string;
   unsigned: string;
   releases: string;
@@ -31,7 +30,6 @@ const T: Localized<{
   en: {
     recommended: "Recommended",
     download: "Download",
-    eyebrow: "Download",
     title: "Get the desktop app",
     unsigned: "Opening an unsigned build",
     releases: "All releases",
@@ -39,7 +37,6 @@ const T: Localized<{
   de: {
     recommended: "Empfohlen",
     download: "Download",
-    eyebrow: "Download",
     title: "Desktop-App herunterladen",
     unsigned: "Unsignierten Build öffnen",
     releases: "Alle Releases",
@@ -47,7 +44,6 @@ const T: Localized<{
   fr: {
     recommended: "Recommandé",
     download: "Télécharger",
-    eyebrow: "Téléchargement",
     title: "Obtenir l’application",
     unsigned: "Ouvrir une version non signée",
     releases: "Toutes les versions",
@@ -102,7 +98,7 @@ export function DownloadCards(): React.JSX.Element {
 export function Download(): React.JSX.Element {
   const t = T[useLang()];
   return (
-    <Section id="download" eyebrow={t.eyebrow} title={t.title} className="bg-muted/40">
+    <Section id="download" title={t.title} className="bg-muted/40">
       <DownloadCards />
       <div className="text-muted-foreground mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <a

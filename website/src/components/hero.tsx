@@ -1,102 +1,61 @@
-import {
-  ArrowRight,
-  BookOpen,
-  Car,
-  CloudHail,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  LayoutDashboard,
-  MapPinned,
-} from "lucide-react";
-import { GithubIcon } from "@/components/github-icon";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, BookOpen, Download } from "lucide-react";
+import { Screenshot } from "@/components/screenshot";
 import { Button } from "@/components/ui/button";
 import { type Localized, useLang } from "@/lib/i18n";
-import { DOWNLOADS, detectPlatform, REPO_URL, sitePath } from "@/lib/site";
-
-const PIPELINE = [
-  { icon: FileSpreadsheet, key: "import" },
-  { icon: MapPinned, key: "boundaries" },
-  { icon: Car, key: "vehicles" },
-  { icon: CloudHail, key: "hail" },
-  { icon: LayoutDashboard, key: "dashboard" },
-  { icon: FileText, key: "memo" },
-] as const;
-
-type Step = (typeof PIPELINE)[number]["key"];
+import { DOWNLOADS, detectPlatform, sitePath } from "@/lib/site";
 
 const T: Localized<{
-  badges: [string, string, string];
-  titleStart: string;
-  titleEnd: string;
+  title: string;
   intro: string;
   download: string;
   downloadFor: (os: string) => string;
   docs: string;
+  facts: string;
   otherPlatforms: string;
-  window: string;
-  steps: Record<Step, string>;
+  shotAlt: string;
+  caption: string;
 }> = {
   en: {
-    badges: ["Open source · AGPL-3.0", "macOS · Windows", "Work in progress"],
-    titleStart: "Hail risk for every dealership lot,",
-    titleEnd: "on your own machine.",
+    title: "Hail risk for every dealership lot, on your own machine.",
     intro:
-      "A desktop app that screens car dealership portfolios for hail exposure — locally, without accounts or telemetry.",
+      "A desktop app that screens car dealership portfolios for hail exposure. It finds each lot on aerial imagery, counts the vehicles on it and shows how the expected loss is calculated. Everything runs locally, without accounts or telemetry.",
     download: "Download",
     downloadFor: (os) => `Download for ${os}`,
     docs: "Read the docs",
+    facts: "Open source under AGPL-3.0 · macOS and Windows · still in development",
     otherPlatforms: "Other platforms and install notes",
-    window: "One portfolio, six steps",
-    steps: {
-      import: "Import portfolio",
-      boundaries: "Detect lot boundaries",
-      vehicles: "Count vehicles",
-      hail: "Score hail & EAL",
-      dashboard: "Map & dashboard",
-      memo: "Memo & export",
-    },
+    shotAlt:
+      "App window: a list of dealerships with hail zone and expected annual loss, next to an aerial image with a lot outlined and a dot on every counted vehicle.",
+    caption:
+      "The app with the public sample portfolio: one lot outlined from cadastral parcels, 65 vehicles counted on it. The hail figures are screening estimates with placeholder values, not a pricing or underwriting decision. Aerial image: © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
   },
   de: {
-    badges: ["Open Source · AGPL-3.0", "macOS · Windows", "In Entwicklung"],
-    titleStart: "Hagelrisiko für jedes Autohaus-Gelände,",
-    titleEnd: "auf deinem eigenen Rechner.",
+    title: "Hagelrisiko für jedes Autohaus-Gelände, auf deinem eigenen Rechner.",
     intro:
-      "Eine Desktop-App, die Autohaus-Portfolios auf ihr Hagelrisiko prüft — lokal, ohne Konto und ohne Telemetrie.",
+      "Eine Desktop-App, die Autohaus-Portfolios auf ihr Hagelrisiko prüft. Sie findet jedes Gelände im Luftbild, zählt die Fahrzeuge darauf und zeigt, wie der erwartete Schaden berechnet wird. Alles läuft lokal, ohne Konto und ohne Telemetrie.",
     download: "Download",
     downloadFor: (os) => `Download für ${os}`,
     docs: "Zur Doku",
+    facts: "Open Source unter AGPL-3.0 · macOS und Windows · noch in Entwicklung",
     otherPlatforms: "Andere Plattformen und Installationshinweise",
-    window: "Ein Portfolio, sechs Schritte",
-    steps: {
-      import: "Portfolio importieren",
-      boundaries: "Grundstücksgrenzen erkennen",
-      vehicles: "Fahrzeuge zählen",
-      hail: "Hagel & EAL bewerten",
-      dashboard: "Karte & Dashboard",
-      memo: "Memo & Export",
-    },
+    shotAlt:
+      "App-Fenster: eine Liste von Autohäusern mit Hagelzone und erwartetem Jahresschaden, daneben ein Luftbild mit umrissenem Gelände und einem Punkt auf jedem gezählten Fahrzeug.",
+    caption:
+      "Die App mit dem öffentlichen Beispiel-Portfolio: ein Gelände, aus Flurstücken umrissen, mit 65 gezählten Fahrzeugen. Die Hagelwerte sind Screening-Schätzungen mit Platzhalterwerten, keine Tarif- oder Zeichnungsentscheidung. Luftbild: © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
   },
   fr: {
-    badges: ["Open source · AGPL-3.0", "macOS · Windows", "En développement"],
-    titleStart: "Le risque de grêle de chaque concession,",
-    titleEnd: "sur votre propre machine.",
+    title: "Le risque de grêle de chaque concession, sur votre propre machine.",
     intro:
-      "Une application de bureau qui évalue l’exposition à la grêle des portefeuilles de concessions automobiles — en local, sans compte ni télémétrie.",
+      "Une application de bureau qui évalue l’exposition à la grêle des portefeuilles de concessions automobiles. Elle repère chaque site sur l’image aérienne, compte les véhicules qui s’y trouvent et montre comment la perte attendue est calculée. Tout fonctionne en local, sans compte ni télémétrie.",
     download: "Télécharger",
     downloadFor: (os) => `Télécharger pour ${os}`,
     docs: "Lire la documentation",
+    facts: "Open source sous AGPL-3.0 · macOS et Windows · encore en développement",
     otherPlatforms: "Autres plateformes et notes d’installation",
-    window: "Un portefeuille, six étapes",
-    steps: {
-      import: "Importer le portefeuille",
-      boundaries: "Détecter les limites de parcelle",
-      vehicles: "Compter les véhicules",
-      hail: "Évaluer la grêle & l’EAL",
-      dashboard: "Carte & tableau de bord",
-      memo: "Note & export",
-    },
+    shotAlt:
+      "Fenêtre de l’application : une liste de concessions avec zone de grêle et perte annuelle attendue, à côté d’une image aérienne avec le site délimité et un point sur chaque véhicule compté.",
+    caption:
+      "L’application avec le portefeuille d’exemple public : un site délimité à partir des parcelles cadastrales, 65 véhicules comptés. Les valeurs de grêle sont des estimations de screening avec des valeurs provisoires, pas une décision de tarification ou de souscription. Image aérienne : © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
   },
 };
 
@@ -106,35 +65,14 @@ export function Hero(): React.JSX.Element {
   const primary = DOWNLOADS.find((d) => d.platform === platform);
 
   return (
-    <section id="top" className="relative overflow-hidden border-b">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black_20%,transparent_70%)] opacity-60"
-      />
-      <div
-        aria-hidden
-        className="bg-primary/20 pointer-events-none absolute -top-40 left-1/2 h-80 w-[48rem] max-w-full -translate-x-1/2 rounded-full blur-3xl"
-      />
-
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1.25fr_1fr]">
-        <div className="flex flex-col items-start gap-6">
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="outline" className="bg-background/60">
-              {t.badges[0]}
-            </Badge>
-            <Badge variant="outline" className="bg-background/60">
-              {t.badges[1]}
-            </Badge>
-            <Badge variant="secondary">{t.badges[2]}</Badge>
-          </div>
-
-          <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-            {t.titleStart} <span className="text-primary">{t.titleEnd}</span>
+    <section id="top" className="border-b">
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pt-14 pb-12 sm:px-6 md:gap-14 md:pt-20 md:pb-16">
+        <div className="flex max-w-3xl flex-col items-start gap-6">
+          <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+            {t.title}
           </h1>
 
-          <p className="text-muted-foreground max-w-xl text-lg text-pretty">
-            {t.intro}
-          </p>
+          <p className="text-muted-foreground text-lg text-pretty">{t.intro}</p>
 
           <div className="flex flex-wrap gap-3">
             <Button size="lg" asChild>
@@ -153,61 +91,35 @@ export function Hero(): React.JSX.Element {
                 {t.docs}
               </a>
             </Button>
-            <Button size="lg" variant="ghost" asChild>
-              <a href={REPO_URL}>
-                <GithubIcon className="size-4" />
-                GitHub
-              </a>
-            </Button>
           </div>
 
-          {primary && (
-            <a
-              href="#download"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-            >
-              {t.otherPlatforms} <ArrowRight className="size-3.5" />
-            </a>
-          )}
+          <div className="text-muted-foreground flex flex-col gap-1 text-sm">
+            <p>{t.facts}</p>
+            {primary && (
+              <a
+                href="#download"
+                className="hover:text-foreground inline-flex items-center gap-1 self-start"
+              >
+                {t.otherPlatforms} <ArrowRight className="size-3.5" />
+              </a>
+            )}
+          </div>
         </div>
 
-        <PipelineWindow title={t.window} steps={t.steps} />
+        <figure className="flex flex-col gap-3">
+          {/* On phones the window is cropped to the map, where the lot is. */}
+          <Screenshot
+            shot="map"
+            alt={t.shotAlt}
+            priority
+            className="shadow-sm"
+            imgClassName="max-sm:aspect-[4/3] max-sm:object-cover max-sm:object-[68%_50%]"
+          />
+          <figcaption className="text-muted-foreground max-w-3xl text-sm text-pretty">
+            {t.caption}
+          </figcaption>
+        </figure>
       </div>
     </section>
-  );
-}
-
-function PipelineWindow({
-  title,
-  steps,
-}: {
-  title: string;
-  steps: Record<Step, string>;
-}): React.JSX.Element {
-  return (
-    <div className="bg-card/80 rounded-xl border shadow-xl backdrop-blur">
-      <div className="flex items-center gap-2 border-b px-4 py-3">
-        <span className="size-3 rounded-full bg-[#ff5f57]" />
-        <span className="size-3 rounded-full bg-[#febc2e]" />
-        <span className="size-3 rounded-full bg-[#28c840]" />
-        <span className="text-muted-foreground ml-2 text-xs">{title}</span>
-      </div>
-      <ol className="relative p-4 sm:p-5">
-        {PIPELINE.map((step, i) => (
-          <li key={step.key} className="relative flex gap-4 pb-4 last:pb-0">
-            {i < PIPELINE.length - 1 && (
-              <span
-                aria-hidden
-                className="bg-border absolute top-9 bottom-0 left-[17px] w-px"
-              />
-            )}
-            <span className="bg-accent text-accent-foreground relative flex size-9 shrink-0 items-center justify-center rounded-lg">
-              <step.icon className="size-4" />
-            </span>
-            <div className="min-w-0 pt-2 text-sm font-medium">{steps[step.key]}</div>
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }

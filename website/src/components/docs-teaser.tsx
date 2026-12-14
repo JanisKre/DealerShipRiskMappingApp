@@ -18,19 +18,16 @@ const HIGHLIGHTS: DocSlug[] = [
   "build",
 ];
 
-const T: Localized<{ eyebrow: string; title: string; open: string }> = {
+const T: Localized<{ title: string; open: string }> = {
   en: {
-    eyebrow: "Documentation",
     title: "Up and running in minutes",
     open: "Open the documentation",
   },
   de: {
-    eyebrow: "Dokumentation",
     title: "In wenigen Minuten startklar",
     open: "Zur Dokumentation",
   },
   fr: {
-    eyebrow: "Documentation",
     title: "Opérationnel en quelques minutes",
     open: "Ouvrir la documentation",
   },
@@ -42,7 +39,7 @@ export function DocsTeaser(): React.JSX.Element {
   const pages = DOC_PAGES.filter((p) => HIGHLIGHTS.includes(p.slug));
 
   return (
-    <Section id="docs" eyebrow={t.eyebrow} title={t.title}>
+    <Section id="docs" title={t.title}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {pages.map((page) => (
           <a

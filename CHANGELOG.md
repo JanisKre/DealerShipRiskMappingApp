@@ -9,6 +9,16 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Homepage shows the app instead of describing it.** The hero has a
+  screenshot of the app on the public sample portfolio (a lot outlined from
+  cadastral parcels, the vehicles counted on it) in place of the drawn
+  window, and the six feature cards became three steps with crops of the
+  real screens: boundary with its confidence, vehicle detections, and the
+  hail calculation with its formula. The pictures follow the page's language
+  and colour scheme; their caption names the imagery source and says that
+  the hail figures are screening estimates with placeholder values.
+  `website/scripts/capture-screenshots.cjs` re-shoots them from a running
+  app.
 - **Hail scenarios that can be worked with.** The section stays in the
   layer panel; what it does changed
   ([methodology](./docs/risk-model.md#generated-and-drawn-storms)):
