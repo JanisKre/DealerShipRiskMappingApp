@@ -9,6 +9,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Coverage ratchet raised** to lines 63 %, statements 61 %, functions
+  52 % and branches 52 % (measured 63.7 / 62.0 / 52.5 / 52.6 % after the
+  component tests and the role-review fixes).
+
 - **Batch analysis runs in the background process.** "Stop" now aborts the
   sites in flight (their requests and the detector stop at once, they stay
   queued for "resume"), and reloading the window no longer ends a run: the
