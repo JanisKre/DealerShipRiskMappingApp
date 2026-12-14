@@ -1,4 +1,4 @@
-import type { ParcelLookup } from "../alkis.service";
+import type { ParcelLookup } from "../geodata/alkis.service";
 import { GERMANY } from "./germany";
 import type { CountryProfile } from "./types";
 

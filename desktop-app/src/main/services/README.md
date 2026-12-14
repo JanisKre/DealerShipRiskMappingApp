@@ -5,11 +5,11 @@ native module lives here and runs in the main process only. The renderer
 reaches a service through one IPC channel (`src/main/ipc/handlers/<domain>.ts`,
 validated by `src/main/ipc/handle.ts`), never directly.
 
-Most files still sit flat in this folder; the larger areas already have
-their own subfolder. The map below groups them by domain so you know where
-to look. Tests sit next to the file they test (`*.test.ts`).
+Each domain has its own folder; the map below lists what is in it. Paths in
+the tables are relative to that folder. Tests sit next to the file they test
+(`*.test.ts`).
 
-## Site analysis and risk
+## `analysis/` — site analysis and risk
 
 | File                                                               | What it does                                                                   |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -19,7 +19,7 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `natcat.service.ts`, `hazard-api.service.ts`, `hazard-provider.ts` | Licensed NatCat sources through the app's hazard API contract.                 |
 | `analysis-queue.service.ts`, `analysis-jobs.ts`, `job-signal.ts`   | The background batch analysis queue and its abort signal.                      |
 
-## Finding a site
+## `search/` — finding a site
 
 | File                                                      | What it does                                                   |
 | --------------------------------------------------------- | -------------------------------------------------------------- |
@@ -31,16 +31,16 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `dealer-directory.service.ts`, `dealer-directory/`        | Local directory of German car dealers (Overture Maps places).  |
 | `first-answer.ts`                                         | Asks several services at once and takes the first good answer. |
 
-## Lot boundary and parcels
+## `boundary/` and `parcels/` — lot boundary and parcels
 
-| File                                                                     | What it does                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `boundary.service.ts`, `boundary/`                                       | Boundary detection: source cascade, OSM evidence, Overpass client. |
-| `parcel-picker.service.ts`, `parcel-sections.ts`, `parcels/`             | Parcels for the boundary editor and sub-parcel land use.           |
-| `boundary-geometry.ts`, `footprint-geometry.ts`, `geo-math.ts`, `utm.ts` | Geometry helpers: projection, areas, overlaps, UTM.                |
-| `boundary-benchmark.ts`                                                  | Boundary quality benchmark (developer tool).                       |
+| File                                                                              | What it does                                                       |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `boundary/boundary.service.ts`, the rest of `boundary/`                           | Boundary detection: source cascade, OSM evidence, Overpass client. |
+| `parcels/parcel-picker.service.ts`, `parcels/parcel-sections.ts`, `parcels/`      | Parcels for the boundary editor and sub-parcel land use.           |
+| `boundary/boundary-geometry.ts`, `footprint-geometry.ts`, `geo-math.ts`, `utm.ts` | Geometry helpers: projection, areas, overlaps, UTM.                |
+| `boundary/boundary-benchmark.ts`                                                  | Boundary quality benchmark (developer tool).                       |
 
-## Official geodata (Germany)
+## `geodata/` — official geodata (Germany)
 
 | File                                                                                  | What it does                                                   |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -49,7 +49,7 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `bavaria-parcels.service.ts`, `bavaria-landuse.service.ts`, `bw-parcel-attributes.ts` | State-specific parcels, land use and parcel attributes.        |
 | `object-heights.service.ts`, `float-tiff.ts`, `mvt.ts`                                | Object heights (nDOM) and the GeoTIFF and vector-tile readers. |
 
-## Imagery and vehicle detection
+## `imagery/` — imagery and vehicle detection
 
 | File                                                                           | What it does                                               |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
@@ -60,7 +60,7 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `model.service.ts`, `detection-benchmark.ts`                                   | Detector model download; count benchmark (developer tool). |
 | `vehicle-timeline.service.ts`, `stock-series/`                                 | Vehicle counts on archived images: stock over time.        |
 
-## Hail data
+## `hail/` — hail data
 
 | File                 | What it does                                                      |
 | -------------------- | ----------------------------------------------------------------- |
@@ -68,7 +68,7 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `hail-zone-overlay/` | The postcode hail zone map overlay.                               |
 | `weather.service.ts` | Open-Meteo weather data (hail proxy for sites without a zone).    |
 
-## Import and export
+## `io/` — import and export
 
 | File                                                                                 | What it does                                         |
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------- |
@@ -77,7 +77,7 @@ to look. Tests sit next to the file they test (`*.test.ts`).
 | `location-report.service.ts`                                                         | One-page PDF per site.                               |
 | `exported-files.ts`                                                                  | Files written this run ("show in folder" allowlist). |
 
-## Optional AI layer
+## `ai/` — optional AI layer
 
 Every feature works without AI (docs/ai-features.md); these add to it.
 
@@ -90,12 +90,13 @@ Every feature works without AI (docs/ai-features.md); these add to it.
 | `mcp-client.service.ts`, `agent-gateway/`                                   | External MCP servers; the local agent gateway (MCP, A2A, AG-UI). |
 | `ai-eval/`                                                                  | Evaluation cases for the AI features (developer tool).           |
 
-## App infrastructure
+## `core/` — app infrastructure
 
 | File                                                    | What it does                                            |
 | ------------------------------------------------------- | ------------------------------------------------------- |
 | `settings.service.ts`                                   | Settings and the encrypted key store.                   |
 | `policy.service.ts`, `proxy-auth.service.ts`            | Machine-wide policy; proxy credential prompt.           |
+| `proxy-signin.service.ts`                               | Proxy sign-in for the app's own requests.               |
 | `http.service.ts`, `cache.service.ts`, `log.service.ts` | Bounded HTTP, the persistent cache, the local log file. |
 | `backup.service.ts`, `data-reset.service.ts`            | Database backup/restore and "delete all data".          |
 | `diagnostics.service.ts`, `diagnostics-report.ts`       | Diagnostics report for support.                         |
@@ -103,5 +104,5 @@ Every feature works without AI (docs/ai-features.md); these add to it.
 
 ## Test helpers
 
-`float-tiff.fixture.ts` and `mvt.fixture.ts` write test inputs; they are not
-used by the app.
+`geodata/float-tiff.fixture.ts` and `geodata/mvt.fixture.ts` write test
+inputs; they are not used by the app.

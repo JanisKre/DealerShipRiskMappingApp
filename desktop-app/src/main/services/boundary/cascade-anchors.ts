@@ -2,9 +2,9 @@ import {
   distanceToRingM,
   projectPoint,
   type LonLat,
-} from "../boundary-geometry";
+} from "./boundary-geometry";
 import type { BoundaryGeometry } from "@shared/types";
-import type { ParcelFeature } from "../alkis.service";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import { CASCADE_LIMITS, type CascadeInput } from "./cascade-config";
 import { contains, metres, withWholeBuildings } from "./cascade-geometry";
 

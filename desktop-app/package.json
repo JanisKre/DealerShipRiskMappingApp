@@ -31,7 +31,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "benchmark:boundary": "BOUNDARY_BENCHMARK=1 vitest run src/main/services/boundary/boundary-benchmark.run.test.ts",
-    "benchmark:detection": "vitest run src/main/services/detection/detection-sweep.run.test.ts",
+    "benchmark:detection": "vitest run src/main/services/imagery/detection/detection-sweep.run.test.ts",
     "benchmark:boundary:replay": "vitest run src/main/services/boundary/boundary-replay.run.test.ts",
     "benchmark:boundary:fit": "vitest run src/main/services/boundary/site-model-fit.run.test.ts --reporter=verbose",
     "notices": "node scripts/generate-third-party-notices.mjs",

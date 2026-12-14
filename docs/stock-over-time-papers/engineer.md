@@ -4,7 +4,7 @@ Paths are relative to `desktop-app/src/`. Timings are the repo's own measurement
 
 ## 1. How it works today
 
-**Finding images.** `waybackSiteHistory` (`main/services/wayback.service.ts:278`) runs `waybackTimeline` at z20 and z19 and merges them (`shared/imagery-wayback.ts:303`). Each walk asks Esri's tilemap for the one tile under the geocoded point (`wayback.service.ts:145-146`), jumps from holder release to holder release, and stops after 8 holders or 24 requests (`:39, :46, :151`). Date and resolution come from the holder's metadata layer (`:99`).
+**Finding images.** `waybackSiteHistory` (`main/services/imagery/wayback.service.ts:278`) runs `waybackTimeline` at z20 and z19 and merges them (`shared/imagery-wayback.ts:303`). Each walk asks Esri's tilemap for the one tile under the geocoded point (`wayback.service.ts:145-146`), jumps from holder release to holder release, and stops after 8 holders or 24 requests (`:39, :46, :151`). Date and resolution come from the holder's metadata layer (`:99`).
 **De-duplication.** Within a zoom by `capturedAt|collection|resolution` (`:252-256`); across zooms by `isSameImage` = date + resolution only (`imagery-wayback.ts:224`).
 **Gate and cap.** Dated and `resolutionM <= 0.25` (`vehicle-timeline.service.ts:139-146`, `imagery-sources.ts:455`), then the newest 8 (`VEHICLE_TIMELINE_MAX_DATES`, `shared/vehicle-timeline.ts:21`); stated reason: each count is a full detector run.
 **One count.** Context capture of 125 m, or 190 m when the boundary reaches past it (`:70-95`), one retry for failed tiles (`:230`); one sweep inference giving 71 thresholds 0.10-0.80 (`detection.service.ts:597`); per threshold boundary filter, then roof mask with footprints fetched once per run (`:127, :165-173`).
@@ -13,7 +13,7 @@ Paths are relative to `desktop-app/src/`. Timings are the repo's own measurement
 **Duration.** About 2 s inference per image; 6 images 12 s warm; 8 images of a large lot 184 s cold, of which ~18 s per image are ~400 tiles.
 **Cancel / quit.** One blocking `ipcMain.handle` (`main/ipc/index.ts:257`): no progress, no abort signal, nothing persisted until the last image. Quit or any error loses everything. The portfolio batch is a renderer loop that stops only between sites (`dealershipActions.ts:260-275`).
 **Layer panel.** A separate path and store: `recountVehicles(..., wayback)` (`analyze.service.ts:531`) **overwrites the site's primary detection** after a confirm dialog (`components/map/LayerPanel.tsx:521-548`, `boundaryActions.ts:183-212`); the threshold preview (`sweepVehiclesOnImage`, `analyze.service.ts:577`) is "not stored". Neither touches the timeline.
-**Risk model.** The timeline feeds only `hailDetail.stockRange` (EAL at min/median/max and the snapshot flag: `shared/vehicle-timeline.ts:228-280`, `main/services/risk/financial-loss.ts:75-101`) plus one evidence line. The point EAL uses the current count.
+**Risk model.** The timeline feeds only `hailDetail.stockRange` (EAL at min/median/max and the snapshot flag: `shared/vehicle-timeline.ts:228-280`, `main/services/analysis/risk/financial-loss.ts:75-101`) plus one evidence line. The point EAL uses the current count.
 
 ## 2. Weaknesses and bugs
 

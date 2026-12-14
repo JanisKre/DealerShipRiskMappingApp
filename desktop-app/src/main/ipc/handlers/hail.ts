@@ -2,7 +2,7 @@ import { IPC } from "@shared/ipc-channels";
 import {
   asIfHistory,
   suggestHistoricDays,
-} from "../../services/hail-history/as-if-history.service";
+} from "../../services/hail/hail-history/as-if-history.service";
 import {
   deleteImportedEvent,
   hailEventDetail,
@@ -10,11 +10,11 @@ import {
   listHailEvents,
   loadHistoricDay,
   saveScenario,
-} from "../../services/hail-history/hail-events.service";
-import { getHailHistory } from "../../services/hail-history/hail-history.service";
-import { radarHailAt } from "../../services/hail-history/radar-hail.service";
-import { getHailZoneOverlay } from "../../services/hail-zone-overlay/overlay.service";
-import { fetchWeather } from "../../services/weather.service";
+} from "../../services/hail/hail-history/hail-events.service";
+import { getHailHistory } from "../../services/hail/hail-history/hail-history.service";
+import { radarHailAt } from "../../services/hail/hail-history/radar-hail.service";
+import { getHailZoneOverlay } from "../../services/hail/hail-zone-overlay/overlay.service";
+import { fetchWeather } from "../../services/hail/weather.service";
 import { handle } from "../handle";
 
 /** Weather, observed hail history, radar hail events and the zone overlay. */

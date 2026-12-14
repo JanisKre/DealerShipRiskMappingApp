@@ -9,7 +9,7 @@ import {
   rasterCoverage,
   rasterIoU,
 } from "./grid";
-import type { LonLat } from "../boundary-geometry";
+import type { LonLat } from "./boundary-geometry";
 
 const ORIGIN: LonLat = [13.4, 52.5];
 

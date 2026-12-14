@@ -4,7 +4,7 @@ import {
   inferWindow,
   inferWindowSweep,
   type InferWindow,
-} from "../services/detection/onnx-infer";
+} from "../services/imagery/detection/onnx-infer";
 
 /**
  * ONNX inference in an Electron utilityProcess (its own Node process, keeping

@@ -3,8 +3,8 @@ import type {
   BoundaryReviewFlag,
   RiskParameters,
 } from "@shared/types";
-import { type LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import { type LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import type { OsmEvidence } from "./osm-overpass";
 
 /** Version, limits, priors and data shapes of the source cascade (`cascade.ts`). */

@@ -17,7 +17,7 @@ Rules every AI layer follows:
 - **Validated answers.** Structured answers are parsed with Zod in the main
   process, unknown ids, tools and fields are dropped, and a broken answer is
   sent back once for a correction (`completeJson` in
-  `src/main/services/llm-agents.service.ts`). If it still fails, the fixed
+  `src/main/services/ai/llm-agents.service.ts`). If it still fails, the fixed
   result stays.
 - **Data minimisation.** Underwriting notes never leave the app. What each
   feature sends is listed below and in `PRIVACY.md`.
@@ -28,7 +28,7 @@ Rules every AI layer follows:
   limit. Their requests get 4 096 extra tokens; an answer cut off before
   its first character, or after visible reasoning (local models), is asked
   for once more with 12 288 more (`chatComplete`/`chatCompleteStream` in
-  `src/main/services/llm.service.ts`). A Claude refusal ends the request
+  `src/main/services/ai/llm.service.ts`). A Claude refusal ends the request
   with an error, so the fixed result stays.
 
 | Feature                        | Without AI                                                                                                                                                                                                                                                              | Optional AI layer                                                                                                                                                                                                                                         | Sent to the provider                                                                                                                      |
@@ -308,7 +308,7 @@ MCP (server, client and an MCP App), A2A and AG-UI are described in
 
 The AI functions whose result can be checked without judgement are scored
 against a frozen set of invented cases (no customer data) in
-`src/main/services/ai-eval/fixtures/`:
+`src/main/services/ai/ai-eval/fixtures/`:
 
 | Task             | Function                      | Cases                                                                                          | A case is right when                                                                 |
 | ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -361,7 +361,7 @@ running app over HTTP; with `DRM_E2E_CLAUDE_HOST=1` it also connects the
 
 ## Implementation
 
-- Agents: `src/main/services/llm-agents.service.ts` (tests:
+- Agents: `src/main/services/ai/llm-agents.service.ts` (tests:
   `llm-agents.service.test.ts`, `ai-layer.test.ts`), vision in
   `site-check.service.ts`, decision engines in `decision.service.ts`, record
   book in `ai-log.service.ts`.

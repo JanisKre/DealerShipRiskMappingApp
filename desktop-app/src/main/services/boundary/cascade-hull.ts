@@ -1,9 +1,5 @@
 import { geometryAreaSqm, outerRings } from "@shared/boundary-geometry-utils";
-import {
-  distanceToRingM,
-  ringAreaSqm,
-  type LonLat,
-} from "../boundary-geometry";
+import { distanceToRingM, ringAreaSqm, type LonLat } from "./boundary-geometry";
 import {
   cellCount,
   cellIndex,

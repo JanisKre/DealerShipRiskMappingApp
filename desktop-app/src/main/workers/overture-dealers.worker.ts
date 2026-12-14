@@ -3,13 +3,13 @@ import {
   electronNetTransport,
   holdHeaderTimeouts,
   setHttpTransport,
-} from "../services/http.service";
-import { withProxySignIn } from "../services/proxy-signin.service";
+} from "../services/core/http.service";
+import { withProxySignIn } from "../services/core/proxy-signin.service";
 import {
   extractGermanDealers,
   type ExtractProgress,
   type ExtractResult,
-} from "../services/dealer-directory/overture-dealers";
+} from "../services/search/dealer-directory/overture-dealers";
 
 /**
  * Overture dealer extraction in an Electron utilityProcess: zstd-decompressing

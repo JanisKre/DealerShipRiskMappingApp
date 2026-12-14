@@ -14,14 +14,14 @@ Both only refine existing steps. Neither changes the risk formula, and both
 fall back silently to the previous behaviour when a service is missing,
 slow or fails.
 
-Implementation: `desktop-app/src/main/services/alkis-buildings.service.ts`,
-`desktop-app/src/main/services/bkg-buildings.service.ts` (nationwide building
+Implementation: `desktop-app/src/main/services/geodata/alkis-buildings.service.ts`,
+`desktop-app/src/main/services/geodata/bkg-buildings.service.ts` (nationwide building
 tiles, read with `mvt.ts`),
-`desktop-app/src/main/services/detection/roof-mask.ts`,
-`desktop-app/src/main/services/detection/roof-outlines.ts` and
-`desktop-app/src/main/services/footprint-geometry.ts` (one outline per
+`desktop-app/src/main/services/imagery/detection/roof-mask.ts`,
+`desktop-app/src/main/services/imagery/detection/roof-outlines.ts` and
+`desktop-app/src/main/services/boundary/footprint-geometry.ts` (one outline per
 building from several tiles and sources),
-`desktop-app/src/main/services/house-coordinates.service.ts`,
+`desktop-app/src/main/services/search/house-coordinates.service.ts`,
 `geocodeDealership` in `analyze.service.ts`. Tests:
 `alkis-buildings.service.test.ts`, `bkg-buildings.service.test.ts`,
 `mvt.test.ts`, `roof-mask.test.ts`, `roof-mask.service.test.ts`,

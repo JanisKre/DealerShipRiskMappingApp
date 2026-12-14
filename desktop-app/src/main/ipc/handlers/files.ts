@@ -2,7 +2,7 @@ import { clipboard } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import type { Session } from "@shared/types";
 import { loadSession, loadSessionForReport } from "../../db/sessions.repo";
-import { parseCsvWithReport } from "../../services/csv.service";
+import { parseCsvWithReport } from "../../services/io/csv.service";
 import {
   captureMap,
   exportComparison,
@@ -11,20 +11,20 @@ import {
   exportReport,
   importPortfolioFile,
   selectSites,
-} from "../../services/export.service";
+} from "../../services/io/export.service";
 import {
   rememberExport,
   showExportInFolder,
-} from "../../services/exported-files";
+} from "../../services/io/exported-files";
 import {
   exportCombinedLocationReport,
   exportLocationReport,
   exportLocationReports,
   type LocationReportInput,
-} from "../../services/location-report.service";
-import { getSettings } from "../../services/settings.service";
-import { reportStockSeries } from "../../services/stock-series";
-import { parseXlsxIsolated } from "../../services/xlsx-import.service";
+} from "../../services/io/location-report.service";
+import { getSettings } from "../../services/core/settings.service";
+import { reportStockSeries } from "../../services/imagery/stock-series";
+import { parseXlsxIsolated } from "../../services/io/xlsx-import.service";
 import { handle } from "../handle";
 
 /**

@@ -74,7 +74,7 @@ const child = spawn(
   [
     vitest,
     "run",
-    "src/main/services/ai-eval/ai-eval.run.test.ts",
+    "src/main/services/ai/ai-eval/ai-eval.run.test.ts",
     "--reporter=verbose",
   ],
   {

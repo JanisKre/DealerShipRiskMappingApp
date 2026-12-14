@@ -1,4 +1,4 @@
-import { cacheGet, cacheSet, TTL } from "../cache.service";
+import { cacheGet, cacheSet, TTL } from "../core/cache.service";
 import { fetchOverpass } from "./overpass-client";
 import {
   buildOsmEvidenceQuery,

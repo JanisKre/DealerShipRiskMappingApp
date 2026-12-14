@@ -5,7 +5,7 @@ large images outside Git when possible; commit only a small manifest with the
 sample id, expected total, and optional class counts.
 
 The manifest is consumed by
-`src/main/services/detection-benchmark.ts`. Compare every detector/model
+`src/main/services/imagery/detection-benchmark.ts`. Compare every detector/model
 version on the same manifest and record the resulting MAE, bias, tolerance
 rate, and class-level errors.
 

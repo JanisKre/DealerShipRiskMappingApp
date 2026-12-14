@@ -39,9 +39,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import type { BoundaryGeometry } from "@shared/types";
-import type { LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
-import { evaluateBoundaryBenchmark } from "../boundary-benchmark";
+import type { LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
+import { evaluateBoundaryBenchmark } from "./boundary-benchmark";
 import { imageBoundsAround, type ReplaySample } from "./boundary-replay";
 import {
   geometryContains,

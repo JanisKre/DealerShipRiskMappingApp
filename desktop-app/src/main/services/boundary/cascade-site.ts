@@ -2,8 +2,8 @@ import { STATE_CADASTRE_SERVICES } from "@shared/cadastre-sources";
 import type { GermanState } from "@shared/imagery-sources";
 import type { BoundaryGeometry, BoundaryResult } from "@shared/types";
 import { geometryAreaSqm } from "@shared/boundary-geometry-utils";
-import { distanceToRingM, type LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import { distanceToRingM, type LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import { addressBaseKeys, addressKeys, sharesAddress } from "./parcel-address";
 import {
   CASCADE_LIMITS,

@@ -1,13 +1,13 @@
 import { IPC } from "@shared/ipc-channels";
-import { testCustomImagery } from "../../services/custom-imagery.service";
-import { selectImageryForView } from "../../services/imagery-source.service";
-import { prefetchContextImagery } from "../../services/tiles.service";
+import { testCustomImagery } from "../../services/imagery/custom-imagery.service";
+import { selectImageryForView } from "../../services/imagery/imagery-source.service";
+import { prefetchContextImagery } from "../../services/imagery/tiles.service";
 import {
   WAYBACK_QUICK_METADATA_MS,
   waybackSiteHistory,
   waybackTimeline,
   waybackVersionImage,
-} from "../../services/wayback.service";
+} from "../../services/imagery/wayback.service";
 import { handle } from "../handle";
 
 /** Aerial imagery: source choice, custom source test, archive timeline. */

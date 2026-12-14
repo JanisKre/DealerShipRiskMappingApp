@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { BoundaryResult } from "@shared/types";
 import { boundaryNeedsReview } from "@shared/boundary-review";
-import { ringAreaSqm, unprojectPoint, type LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import { ringAreaSqm, unprojectPoint, type LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import type { EvidenceArea, OsmEvidence } from "./osm-overpass";
 import {
   CASCADE_CONFIDENCE,

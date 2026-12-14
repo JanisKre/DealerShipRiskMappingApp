@@ -1,8 +1,4 @@
-import {
-  projectPoint,
-  unprojectPoint,
-  type LonLat,
-} from "../boundary-geometry";
+import { projectPoint, unprojectPoint, type LonLat } from "./boundary-geometry";
 
 /**
  * The metric evidence raster the boundary engine reasons in.

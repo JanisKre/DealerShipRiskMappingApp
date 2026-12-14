@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringAreaSqm, unprojectPoint, type LonLat } from "../boundary-geometry";
+import { ringAreaSqm, unprojectPoint, type LonLat } from "./boundary-geometry";
 import {
   replayBoundarySamples,
   replayDiagnostics,

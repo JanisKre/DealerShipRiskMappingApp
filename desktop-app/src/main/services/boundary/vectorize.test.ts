@@ -16,7 +16,7 @@ import {
   unprojectPoint,
   type LonLat,
   type Point2D,
-} from "../boundary-geometry";
+} from "./boundary-geometry";
 
 const ORIGIN: LonLat = [13.4, 52.5];
 const SPEC: GridSpec = createGridSpec(ORIGIN, 0.5, 400);

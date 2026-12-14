@@ -1,7 +1,7 @@
 import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryGeometry } from "@shared/types";
 import { polygonParts } from "@shared/boundary-geometry-utils";
-import type { LonLat } from "../boundary-geometry";
+import type { LonLat } from "./boundary-geometry";
 import {
   cellIndex,
   createGridSpec,

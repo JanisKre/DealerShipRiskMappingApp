@@ -1,4 +1,4 @@
-import type { LonLat } from "../boundary-geometry";
+import type { LonLat } from "./boundary-geometry";
 
 /**
  * One combined OSM evidence query, and the pure classification of what comes

@@ -3,28 +3,34 @@ import { app, BrowserWindow, dialog, session } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import { rendererFlushed } from "../../close-flush";
 import { closeDb } from "../../db/database";
-import { createBackup, requestRestore } from "../../services/backup.service";
-import { scheduleDataReset } from "../../services/data-reset.service";
+import {
+  createBackup,
+  requestRestore,
+} from "../../services/core/backup.service";
+import { scheduleDataReset } from "../../services/core/data-reset.service";
 import {
   checkDealerDirectoryUpdate,
   dealerDirectoryStatus,
-} from "../../services/dealer-directory.service";
-import { isModelAvailable, modelsDir } from "../../services/detection.service";
-import { exportDiagnostics } from "../../services/diagnostics.service";
-import { rememberExport } from "../../services/exported-files";
-import { clearGeocodingCache } from "../../services/geocoding.service";
+} from "../../services/search/dealer-directory.service";
+import {
+  isModelAvailable,
+  modelsDir,
+} from "../../services/imagery/detection.service";
+import { exportDiagnostics } from "../../services/core/diagnostics.service";
+import { rememberExport } from "../../services/io/exported-files";
+import { clearGeocodingCache } from "../../services/search/geocoding.service";
 import {
   MODEL_DOWNLOAD_URL,
   MODEL_INSTALL_FILENAME,
-} from "../../services/model.service";
-import { getPolicyStatus } from "../../services/policy.service";
-import { getSettings } from "../../services/settings.service";
+} from "../../services/imagery/model.service";
+import { getPolicyStatus } from "../../services/core/policy.service";
+import { getSettings } from "../../services/core/settings.service";
 import {
   checkForUpdates,
   downloadUpdate,
   getUpdateStatus,
   installUpdate,
-} from "../../services/update.service";
+} from "../../services/core/update.service";
 import { handle, mainWindow } from "../handle";
 
 /**

@@ -1,4 +1,4 @@
-import { readXlsxMatrix } from "../services/csv.service";
+import { readXlsxMatrix } from "../services/io/csv.service";
 
 /**
  * Reads an imported workbook in an Electron utilityProcess. A spreadsheet

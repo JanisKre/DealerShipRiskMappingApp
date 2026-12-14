@@ -3,21 +3,21 @@ import {
   analyzeDealership,
   recountVehicles,
   sweepVehiclesOnImage,
-} from "../../services/analyze.service";
-import { detectBoundary } from "../../services/boundary.service";
-import { buildingOverlayAt } from "../../services/detection/roof-mask.service";
-import { geocode } from "../../services/geocoding.service";
+} from "../../services/analysis/analyze.service";
+import { detectBoundary } from "../../services/boundary/boundary.service";
+import { buildingOverlayAt } from "../../services/imagery/detection/roof-mask.service";
+import { geocode } from "../../services/search/geocoding.service";
 import {
   resolveNatCat,
   testNatCatConnector,
-} from "../../services/natcat.service";
-import { getOsmDetails } from "../../services/osmDetails.service";
+} from "../../services/analysis/natcat.service";
+import { getOsmDetails } from "../../services/search/osmDetails.service";
 import {
   parcelsAround,
   parcelsForAddress,
-} from "../../services/parcel-picker.service";
-import { placesAutocomplete } from "../../services/places.service";
-import { scoreRisk } from "../../services/risk.service";
+} from "../../services/parcels/parcel-picker.service";
+import { placesAutocomplete } from "../../services/search/places.service";
+import { scoreRisk } from "../../services/analysis/risk.service";
 import { handle } from "../handle";
 
 /**

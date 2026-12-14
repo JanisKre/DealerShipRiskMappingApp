@@ -83,7 +83,7 @@ chosen, else the local AI model.
 - Every request is filed in the AI record book as `decisions:<engine>`.
 
 The request formats follow each vendor's documentation as read in November
-2026 (`src/main/services/decision.service.ts`). They are covered by tests
+2026 (`src/main/services/ai/decision.service.ts`). They are covered by tests
 against recorded shapes. The Ollama format was checked against Ollama
 0.40.17 with `d1:2b` on real aerial images: about 10–13 s per location on an
 Apple M4. Run it with `DRM_E2E_DECISION_MODEL=d1:2b npx playwright test

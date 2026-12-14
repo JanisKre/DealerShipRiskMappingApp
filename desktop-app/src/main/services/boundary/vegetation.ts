@@ -1,5 +1,5 @@
 import { METRES_PER_DEGREE } from "@shared/geo";
-import type { LonLat } from "../boundary-geometry";
+import type { LonLat } from "./boundary-geometry";
 
 /**
  * Vegetation seen on the aerial image, as a coarse raster.

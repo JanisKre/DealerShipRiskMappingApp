@@ -1,6 +1,6 @@
 import { METRES_PER_DEGREE } from "@shared/geo";
-import { projectPoint, ringAreaSqm, type LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import { projectPoint, ringAreaSqm, type LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import { addressBaseKeys, parcelStreets } from "./parcel-address";
 
 /**

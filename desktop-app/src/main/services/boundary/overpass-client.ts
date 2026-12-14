@@ -1,4 +1,4 @@
-import { fetchWithResilience } from "../http.service";
+import { fetchWithResilience } from "../core/http.service";
 import { createCircuitBreaker } from "./circuit-breaker";
 
 /**

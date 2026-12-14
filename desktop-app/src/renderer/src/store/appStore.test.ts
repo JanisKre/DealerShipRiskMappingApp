@@ -102,7 +102,7 @@ const api = {
 };
 
 /**
- * The main process's queue (main/services/analysis-queue.service.ts), run
+ * The main process's queue (main/services/analysis/analysis-queue.service.ts), run
  * in-process. It lies outside the renderer's TypeScript project, so it is
  * loaded by a computed path and typed by the part used here.
  */
@@ -115,7 +115,7 @@ interface JobQueue {
   attach(sessionId: string): AnalysisJobState;
   state(sessionId: string): AnalysisJobState;
 }
-const queueModule = "../../../main/services/analysis-queue.service";
+const queueModule = "../../../main/services/analysis/analysis-queue.service";
 const { AnalysisJobQueue } = (await import(/* @vite-ignore */ queueModule)) as {
   AnalysisJobQueue: new (deps: {
     analyze(

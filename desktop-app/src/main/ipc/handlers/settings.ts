@@ -1,15 +1,15 @@
 import { IPC } from "@shared/ipc-channels";
-import { syncAgentGateway } from "../../services/agent-gateway/gateway.service";
+import { syncAgentGateway } from "../../services/ai/agent-gateway/gateway.service";
 import { configureCustomOverpass } from "../../services/boundary/overpass-client";
 import {
   getGgufFiles,
   searchGgufModels,
-} from "../../services/huggingface.service";
+} from "../../services/ai/huggingface.service";
 import {
   detectLocalRuntimes,
   listLlmModels,
   testLlmConnection,
-} from "../../services/llm.service";
+} from "../../services/ai/llm.service";
 import {
   deleteLlmApiKey,
   deleteNatCatApiKey,
@@ -18,7 +18,7 @@ import {
   setNatCatApiKey,
   setSettings,
   setWeatherApiKey,
-} from "../../services/settings.service";
+} from "../../services/core/settings.service";
 import { handle } from "../handle";
 
 /**

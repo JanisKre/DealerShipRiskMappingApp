@@ -1,0 +1,848 @@
+import {
+  protectionState,
+  resolveAll,
+  type AnswerSource,
+  type ProtectionState,
+  type ThresholdTable,
+} from "@shared/site-questions";
+import type {
+  AnalyzedDealership,
+  RiskParameters,
+  Session,
+} from "@shared/types";
+import { RISK_MODEL_VERSION } from "@shared/constants";
+import {
+  displayedHailVehicleSource,
+  hailCalibration,
+  isAreaEstimatedDetection,
+  meanHailSeverityEur,
+  siteNetHail,
+  type HailCalibration,
+} from "@shared/risk-math";
+import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import {
+  ealCoverage,
+  estimateReasons,
+  estimatedExposure,
+  hasEalBasis,
+} from "@shared/estimates";
+
+/**
+ * Localised text and per-site provenance for the portfolio exports
+ * (PDF, Excel, CSV, read-only HTML). Every export carries the screening
+ * qualification, the calibration status of λ/p/S, the EAL coverage, the
+ * share of estimated exposure, the net view and the data sources (UW-11,
+ * UW-03).
+ */
+
+export type ExportLocale = "de" | "en" | "fr";
+
+/** Where the vehicle figure of a site comes from, for the export columns. */
+export type VehicleProvenance =
+  "manual" | "detected" | "areaEstimate" | "estimated" | "assetValue" | "none";
+
+export function vehicleProvenance(d: AnalyzedDealership): VehicleProvenance {
+  if (d.detection?.manualVehicleCount != null) return "manual";
+  if (isAreaEstimatedDetection(d.detection)) return "areaEstimate";
+  if (!d.risk && !d.detection) return "none";
+  return displayedHailVehicleSource(
+    d.risk?.ealBreakdown?.hailDetail?.vehicleSource,
+    d.detection,
+  );
+}
+
+const LABELS = {
+  de: {
+    intl: "de-DE",
+    csvSeparator: ";",
+    reportTitle: "Hagel-Risikobericht",
+    viewTitle: "Hagel-Risikoübersicht (schreibgeschützt)",
+    snapshot: "Ansicht zum Zeitpunkt des Exports",
+    footer: "Dealership Risk Mapping – statischer Export, keine Live-Daten.",
+    clusterScenario: (pct: string) => `Schadenszenario ${pct}`,
+    /** Prefix of the net figure under a gross one. */
+    net: "netto",
+    sourceNames: {
+      postcode: `eigenes PLZ-Zonierungsmodell (Stand ${HAIL_ZONE_MODEL.stateDate})`,
+      provider: "Hagel-Datenquelle",
+      estimated: "geschätzt",
+      alkis: "ALKIS-Kataster",
+      osm: "OpenStreetMap",
+      overture: "Overture Maps",
+      aerial: "Luftbild (Fahrzeug-Umriss)",
+      fused: "mehrere Quellen",
+      synthetic: "geschätzte Grenze (Kreis)",
+      manual: "manuell gezeichnet",
+    } as Record<string, string>,
+    portfolio: "Portfolio",
+    created: "Erstellt",
+    locations: "Standorte",
+    totalExposure: "Gesamt-Exposure",
+    totalEal: "Hagel-EAL / Jahr",
+    elevated: (zone: number) => `In Hagelzone ≥ ${zone}`,
+    clusters: "Kumulationen",
+    ealCoverage: (withBasis: number, analyzed: number) =>
+      `aus ${withBasis} von ${analyzed} Standorten mit Fahrzeugzahl`,
+    estimatedShare: (share: number) => `davon ${share} % geschätzt`,
+    noEal: "keine Fahrzeugzahl",
+    yes: "ja",
+    no: "nein",
+    dialog: {
+      report: "Bericht exportieren",
+      view: "Schreibgeschützte Ansicht exportieren",
+      portfolioExport: "Portfolio exportieren",
+      portfolioImport: "Portfolio importieren",
+      screenshot: "Kartenausschnitt speichern",
+      portfolioFilter: "Dealership-Risk-Portfolio",
+      htmlFilter: "HTML-Datei",
+      pngFilter: "PNG-Bild",
+    },
+    vehicleSource: {
+      manual: "manuell geprüft",
+      detected: "Luftbild-Erkennung",
+      areaEstimate: "Flächenschätzung (nicht in der EAL)",
+      estimated: "geschätzt (Altbestand)",
+      assetValue: "aus Asset-Wert (Altbestand)",
+      none: "keine Fahrzeugzahl",
+    } satisfies Record<VehicleProvenance, string>,
+    columns: {
+      name: "Name",
+      address: "Adresse",
+      lat: "Breite",
+      lon: "Länge",
+      assetValue: "Versicherungssumme (EUR)",
+      machineVehicles: "Fahrzeuge Erkennung/Schätzung",
+      manualVehicles: "Fahrzeuge manuell",
+      vehicles: "Fahrzeuge verwendet",
+      vehicleSource: "Quelle Fahrzeugzahl",
+      hailZone: "Hagelzone",
+      hailZoneSource: "Quelle Hagelzone",
+      exposure: "Exposure (EUR)",
+      exposureEstimated: "Exposure geschätzt",
+      eal: "Hagel-EAL (EUR/Jahr)",
+      ealStatus: "Status Hagel-EAL",
+      ealLow: "EAL Spanne niedrig (EUR)",
+      ealHigh: "EAL Spanne hoch (EUR)",
+      ealNet: "Hagel-EAL netto (EUR/Jahr)",
+      scenarioGross: "Schadenszenario brutto (EUR)",
+      scenarioNet: "Schadenszenario netto (EUR)",
+      boundarySource: "Quelle Grundstücksgrenze",
+      boundaryConfidence: "Konfidenz Grenze",
+      confidence: "Konfidenz Ergebnis",
+      modelVersion: "Modellversion",
+      imageDate: "Bilddatum",
+      analysedAt: "Analysedatum",
+      boundaryReview: "Prüfung Grenze",
+      fallbackUsed: "Rückfallquelle verwendet",
+      insured: "Bestandsgeschäft",
+      salesPartner: "Vertriebspartner",
+      subPortfolio: "Teilportfolio",
+      group: "Gruppe",
+      contractId: "Vertragsnummer / Standort-ID",
+      productLimit: "Höchstentschädigung (EUR)",
+      deductible: "Selbstbehalt (EUR)",
+      clusterId: "Kumulation",
+    },
+    boundaryReview: {
+      confirmed: "bestätigt",
+      open: "offen",
+      none: "",
+    },
+    ealStatus: {
+      ok: "berechnet",
+      noCount: "keine Fahrzeugzahl",
+      pending: "nicht analysiert",
+    },
+    methodTitle: "Methodik, Datenquellen und Einschränkungen",
+    method: (m: MethodFacts) => [
+      "Screening-Schätzung zur Unterstützung des Underwritings – keine Zeichnungs-, Tarif-, Engineering-, Rechts- oder Versicherungsentscheidung.",
+      `Hagel-EAL = N × λ(Zone) × Σ p·S. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
+      `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je Fahrzeug und Ereignis ${m.meanSeverity} €.`,
+      `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Schadenszenario = Exposure × ${m.scenarioPct}.`,
+      `Hagelzonen: ${m.hailZones}.`,
+      `Exposure = Fahrzeuge × Fahrzeugwert. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
+      `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
+      `Datenquellen: ${m.sources}.`,
+      `Modellversion: ${m.modelVersions}.`,
+    ],
+  },
+  en: {
+    intl: "en-GB",
+    csvSeparator: ",",
+    reportTitle: "Hail Risk Report",
+    viewTitle: "Hail Risk View (read-only)",
+    snapshot: "View at the time of export",
+    footer: "Dealership Risk Mapping – static export, no live data.",
+    clusterScenario: (pct: string) => `Loss scenario ${pct}`,
+    /** Prefix of the net figure under a gross one. */
+    net: "net",
+    sourceNames: {
+      postcode: `own postcode zoning model (as of ${HAIL_ZONE_MODEL.stateDate})`,
+      provider: "hail data source",
+      estimated: "estimated",
+      alkis: "ALKIS cadastre",
+      osm: "OpenStreetMap",
+      overture: "Overture Maps",
+      aerial: "aerial image (vehicle outline)",
+      fused: "several sources",
+      synthetic: "estimated boundary (circle)",
+      manual: "drawn manually",
+    } as Record<string, string>,
+    portfolio: "Portfolio",
+    created: "Created",
+    locations: "Locations",
+    totalExposure: "Total exposure",
+    totalEal: "Hail EAL / year",
+    elevated: (zone: number) => `In hail zone ≥ ${zone}`,
+    clusters: "Accumulations",
+    ealCoverage: (withBasis: number, analyzed: number) =>
+      `from ${withBasis} of ${analyzed} sites with a vehicle count`,
+    estimatedShare: (share: number) => `${share}% estimated`,
+    noEal: "no vehicle count",
+    yes: "yes",
+    no: "no",
+    dialog: {
+      report: "Export Report",
+      view: "Export Read-Only View",
+      portfolioExport: "Export Portfolio",
+      portfolioImport: "Import Portfolio",
+      screenshot: "Save Map Screenshot",
+      portfolioFilter: "Dealership Risk Portfolio",
+      htmlFilter: "HTML File",
+      pngFilter: "PNG Image",
+    },
+    vehicleSource: {
+      manual: "manually reviewed",
+      detected: "aerial detection",
+      areaEstimate: "area estimate (not in EAL)",
+      estimated: "estimated (legacy)",
+      assetValue: "from asset value (legacy)",
+      none: "no vehicle count",
+    } satisfies Record<VehicleProvenance, string>,
+    // Machine-readable keys: the English CSV header stays stable for
+    // scripts that read it.
+    columns: {
+      name: "name",
+      address: "address",
+      lat: "lat",
+      lon: "lon",
+      assetValue: "assetValue",
+      machineVehicles: "machineVehicleCount",
+      manualVehicles: "manualVehicleCount",
+      vehicles: "vehicleCount",
+      vehicleSource: "vehicleSource",
+      hailZone: "hailZone",
+      hailZoneSource: "hailZoneSource",
+      exposure: "exposureEur",
+      exposureEstimated: "exposureEstimated",
+      eal: "eal",
+      ealStatus: "ealStatus",
+      ealLow: "ealLowStockRange",
+      ealHigh: "ealHighStockRange",
+      ealNet: "ealNet",
+      scenarioGross: "scenarioLossEur",
+      scenarioNet: "scenarioLossNetEur",
+      boundarySource: "boundarySource",
+      boundaryConfidence: "boundaryConfidence",
+      confidence: "confidence",
+      modelVersion: "modelVersion",
+      imageDate: "imageDate",
+      analysedAt: "analysedAt",
+      boundaryReview: "boundaryReview",
+      fallbackUsed: "fallbackUsed",
+      insured: "insured",
+      salesPartner: "salesPartner",
+      subPortfolio: "subPortfolio",
+      group: "group",
+      contractId: "contractId",
+      productLimit: "productLimitEur",
+      deductible: "deductibleEur",
+      clusterId: "clusterId",
+    },
+    boundaryReview: {
+      confirmed: "confirmed",
+      open: "open",
+      none: "",
+    },
+    ealStatus: {
+      ok: "computed",
+      noCount: "no vehicle count",
+      pending: "not analysed",
+    },
+    methodTitle: "Methodology, data sources and limitations",
+    method: (m: MethodFacts) => [
+      "Screening estimate in support of underwriting – not an underwriting, tariff, engineering, legal or insurance decision.",
+      `Hail EAL = N × λ(zone) × Σ p·S. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
+      `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per vehicle and event ${m.meanSeverity} EUR.`,
+      `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. Loss scenario = exposure × ${m.scenarioPct}.`,
+      `Hail zones: ${m.hailZones}.`,
+      `Exposure = vehicles × vehicle value. ${m.estimatedShare}% of the exposure rests on estimates (vehicle count from the lot area or an estimated circular boundary) and is flagged "estimated".`,
+      `Accumulations: sites chained via neighbours ≤ ${m.radiusKm} km (single linkage); an accumulation can be much larger than ${m.radiusKm} km.`,
+      `Data sources: ${m.sources}.`,
+      `Model version: ${m.modelVersions}.`,
+    ],
+  },
+  fr: {
+    intl: "fr-FR",
+    csvSeparator: ";",
+    reportTitle: "Rapport de risque grêle",
+    viewTitle: "Vue du risque grêle (lecture seule)",
+    snapshot: "Vue au moment de l’export",
+    footer:
+      "Dealership Risk Mapping – export statique, pas de données en direct.",
+    clusterScenario: (pct: string) => `Scénario de sinistre ${pct}`,
+    /** Prefix of the net figure under a gross one. */
+    net: "net",
+    sourceNames: {
+      postcode: `modèle de zonage propre par code postal (état ${HAIL_ZONE_MODEL.stateDate})`,
+      provider: "source de données de grêle",
+      estimated: "estimée",
+      alkis: "cadastre ALKIS",
+      osm: "OpenStreetMap",
+      overture: "Overture Maps",
+      aerial: "image aérienne (contour des véhicules)",
+      fused: "plusieurs sources",
+      synthetic: "limite estimée (cercle)",
+      manual: "tracée manuellement",
+    } as Record<string, string>,
+    portfolio: "Portefeuille",
+    created: "Créé le",
+    locations: "Sites",
+    totalExposure: "Exposition totale",
+    totalEal: "EAL grêle / an",
+    elevated: (zone: number) => `En zone de grêle ≥ ${zone}`,
+    clusters: "Cumuls",
+    ealCoverage: (withBasis: number, analyzed: number) =>
+      `sur ${withBasis} des ${analyzed} sites avec nombre de véhicules`,
+    estimatedShare: (share: number) => `dont ${share} % estimés`,
+    noEal: "aucun nombre de véhicules",
+    yes: "oui",
+    no: "non",
+    dialog: {
+      report: "Exporter le rapport",
+      view: "Exporter la vue en lecture seule",
+      portfolioExport: "Exporter le portefeuille",
+      portfolioImport: "Importer un portefeuille",
+      screenshot: "Enregistrer la capture de carte",
+      portfolioFilter: "Portefeuille Dealership Risk",
+      htmlFilter: "Fichier HTML",
+      pngFilter: "Image PNG",
+    },
+    vehicleSource: {
+      manual: "vérifié manuellement",
+      detected: "détection aérienne",
+      areaEstimate: "estimation surface (hors EAL)",
+      estimated: "estimé (ancien)",
+      assetValue: "d’après la valeur (ancien)",
+      none: "aucun nombre de véhicules",
+    } satisfies Record<VehicleProvenance, string>,
+    columns: {
+      name: "Nom",
+      address: "Adresse",
+      lat: "Latitude",
+      lon: "Longitude",
+      assetValue: "Somme assurée (EUR)",
+      machineVehicles: "Véhicules détection/estimation",
+      manualVehicles: "Véhicules manuels",
+      vehicles: "Véhicules utilisés",
+      vehicleSource: "Source nombre de véhicules",
+      hailZone: "Zone de grêle",
+      hailZoneSource: "Source zone de grêle",
+      exposure: "Exposition (EUR)",
+      exposureEstimated: "Exposition estimée",
+      eal: "EAL grêle (EUR/an)",
+      ealStatus: "Statut EAL grêle",
+      ealLow: "EAL fourchette basse (EUR)",
+      ealHigh: "EAL fourchette haute (EUR)",
+      ealNet: "EAL grêle nette (EUR/an)",
+      scenarioGross: "Scénario de sinistre brut (EUR)",
+      scenarioNet: "Scénario de sinistre net (EUR)",
+      boundarySource: "Source limite du terrain",
+      boundaryConfidence: "Confiance limite",
+      confidence: "Confiance résultat",
+      modelVersion: "Version du modèle",
+      imageDate: "Date de l’image",
+      analysedAt: "Date d’analyse",
+      boundaryReview: "Contrôle de la limite",
+      fallbackUsed: "Source de repli utilisée",
+      insured: "Portefeuille existant",
+      salesPartner: "Partenaire commercial",
+      subPortfolio: "Sous-portefeuille",
+      group: "Groupe",
+      contractId: "Numéro de contrat / ID du site",
+      productLimit: "Indemnité maximale (EUR)",
+      deductible: "Franchise (EUR)",
+      clusterId: "Cumul",
+    },
+    boundaryReview: {
+      confirmed: "confirmée",
+      open: "à contrôler",
+      none: "",
+    },
+    ealStatus: {
+      ok: "calculée",
+      noCount: "aucun nombre de véhicules",
+      pending: "non analysé",
+    },
+    methodTitle: "Méthodologie, sources et limites",
+    method: (m: MethodFacts) => [
+      "Estimation de criblage à l’appui de la souscription – pas une décision de souscription, tarifaire, technique, juridique ou d’assurance.",
+      `EAL grêle = N × λ(zone) × Σ p·S. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
+      `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule et événement ${m.meanSeverity} EUR.`,
+      `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
+      `Zones de grêle : ${m.hailZones}.`,
+      `Exposition = véhicules × valeur du véhicule. ${m.estimatedShare} % de l’exposition reposent sur des estimations (nombre de véhicules d’après la surface ou limite circulaire estimée) et sont marqués « estimé ».`,
+      `Cumuls : sites chaînés par voisins ≤ ${m.radiusKm} km (single linkage) ; un cumul peut dépasser largement ${m.radiusKm} km.`,
+      `Sources de données : ${m.sources}.`,
+      `Version du modèle : ${m.modelVersions}.`,
+    ],
+  },
+} as const;
+
+export type ExportLabels = (typeof LABELS)[ExportLocale];
+
+/**
+ * Column headings for people (PDF, HTML, Excel). The English CSV keeps its
+ * machine-readable keys for scripts; everywhere else English gets words.
+ */
+const EN_HEADINGS: Record<keyof (typeof LABELS)["en"]["columns"], string> = {
+  name: "Name",
+  address: "Address",
+  lat: "Latitude",
+  lon: "Longitude",
+  assetValue: "Sum insured (EUR)",
+  machineVehicles: "Vehicles detected",
+  manualVehicles: "Vehicles reviewed",
+  vehicles: "Vehicles",
+  vehicleSource: "Vehicle source",
+  hailZone: "Hail zone",
+  hailZoneSource: "Hail zone source",
+  exposure: "Exposure (EUR)",
+  exposureEstimated: "Exposure estimated",
+  eal: "Hail EAL (EUR/year)",
+  ealStatus: "Hail EAL status",
+  ealLow: "EAL range low (EUR)",
+  ealHigh: "EAL range high (EUR)",
+  ealNet: "Net hail EAL (EUR/year)",
+  scenarioGross: "Loss scenario gross (EUR)",
+  scenarioNet: "Loss scenario net (EUR)",
+  boundarySource: "Boundary source",
+  boundaryConfidence: "Boundary confidence",
+  confidence: "Result confidence",
+  modelVersion: "Model version",
+  imageDate: "Image date",
+  analysedAt: "Analysed on",
+  boundaryReview: "Boundary review",
+  fallbackUsed: "Fallback source used",
+  insured: "Existing business",
+  salesPartner: "Sales partner",
+  subPortfolio: "Sub-portfolio",
+  group: "Group",
+  contractId: "Contract number / site ID",
+  productLimit: "Maximum indemnity (EUR)",
+  deductible: "Deductible (EUR)",
+  clusterId: "Accumulation",
+};
+
+export function exportLabels(locale: ExportLocale = "en"): ExportLabels & {
+  headings: ExportLabels["columns"];
+} {
+  const labels = LABELS[locale];
+  return {
+    ...labels,
+    headings: (locale === "en"
+      ? EN_HEADINGS
+      : labels.columns) as ExportLabels["columns"],
+  };
+}
+
+/** A source code ("postcode", "osm") in words; unknown codes stay. */
+export function sourceName(
+  locale: ExportLocale,
+  code: string | null | undefined,
+): string {
+  if (!code) return "";
+  return LABELS[locale].sourceNames[code] ?? code;
+}
+
+export interface MethodFacts {
+  withBasis: number;
+  analyzed: number;
+  lambdas: string;
+  shares: string;
+  severities: string;
+  meanSeverity: string;
+  estimatedShare: number;
+  radiusKm: number;
+  sources: string;
+  modelVersions: string;
+  /** The calibration status of λ, p and S as one sentence. */
+  calibration: string;
+  /** Damage fraction of the loss scenario, formatted ("15 %"). */
+  scenarioPct: string;
+  /** What the postcode hail zones are. */
+  hailZones: string;
+}
+
+/** The calibration status of λ, p and S, as printed in every export. */
+const CALIBRATION_TEXT: Record<
+  ExportLocale,
+  (status: HailCalibration["status"], documented: string) => string
+> = {
+  de: (status, documented) =>
+    status === "placeholder"
+      ? "λ, p und S sind Platzhalterwerte – Kalibrierung durch das Underwriting steht aus."
+      : status === "own"
+        ? `λ, p und S sind eigene Werte, nicht an Schadendaten kalibriert${documented ? ` (${documented})` : ""}.`
+        : `λ, p und S sind kalibriert (${documented || "Quelle nicht angegeben"}).`,
+  en: (status, documented) =>
+    status === "placeholder"
+      ? "λ, p and S are placeholder values – calibration by underwriting is pending."
+      : status === "own"
+        ? `λ, p and S are own values, not calibrated against loss data${documented ? ` (${documented})` : ""}.`
+        : `λ, p and S are calibrated (${documented || "source not stated"}).`,
+  fr: (status, documented) =>
+    status === "placeholder"
+      ? "λ, p et S sont des valeurs provisoires – calibrage par la souscription en attente."
+      : status === "own"
+        ? `λ, p et S sont des valeurs propres, non calibrées sur des données de sinistres${documented ? ` (${documented})` : ""}.`
+        : `λ, p et S sont calibrés (${documented || "source non indiquée"}).`,
+};
+
+/** The postcode hail zones in one line: what the table is and is not. */
+const HAIL_ZONE_TEXT: Record<ExportLocale, string> = {
+  de: `eigenes PLZ-Zonierungsmodell, Stand ${HAIL_ZONE_MODEL.stateDate} (${HAIL_ZONE_MODEL.postcodes.toLocaleString("de-DE")} PLZ) – keine GDV- oder Tarifzone; beschreibt die regionale Gefährdung, nicht den einzelnen Standort`,
+  en: `own postcode zoning model, as of ${HAIL_ZONE_MODEL.stateDate} (${HAIL_ZONE_MODEL.postcodes.toLocaleString("en-GB")} postcodes) – not a GDV or tariff zone; describes regional hazard, not the individual site`,
+  fr: `modèle de zonage propre par code postal, état ${HAIL_ZONE_MODEL.stateDate} (${HAIL_ZONE_MODEL.postcodes.toLocaleString("fr-FR")} codes postaux) – ni zone GDV ni zone tarifaire ; décrit l’aléa régional, pas le site individuel`,
+};
+
+/** The calibration status sentence of a parameter set, in the locale. */
+export function calibrationText(
+  parameters: RiskParameters,
+  locale: ExportLocale,
+): string {
+  const calibration = hailCalibration(parameters);
+  const documented = [calibration.source, calibration.date]
+    .filter(Boolean)
+    .join(", ");
+  return CALIBRATION_TEXT[locale](calibration.status, documented);
+}
+
+/** The figures quoted in the methodology block, from the session itself. */
+export function methodFacts(
+  session: Session,
+  parameters: RiskParameters,
+  locale: ExportLocale,
+): MethodFacts {
+  const intl = LABELS[locale].intl;
+  const n = (v: number, digits = 3): string =>
+    v.toLocaleString(intl, { maximumFractionDigits: digits });
+  const coverage = ealCoverage(session.dealerships);
+  const sources = new Set<string>();
+  const versions = new Set<string>();
+  for (const d of session.dealerships) {
+    for (const e of d.risk?.evidence ?? []) sources.add(e.source);
+    if (d.risk?.modelVersion) versions.add(d.risk.modelVersion);
+  }
+  return {
+    withBasis: coverage.withBasis,
+    analyzed: coverage.analyzed,
+    lambdas: ([1, 2, 3, 4, 5, 6] as const)
+      .map((z) => n(parameters[`hailFrequencyZone${z}`]))
+      .join(" / "),
+    shares: [
+      parameters.hailShareSmall,
+      parameters.hailShareMedium,
+      parameters.hailShareLarge,
+    ]
+      .map((v) => n(v, 2))
+      .join(" / "),
+    severities: [
+      parameters.hailSeveritySmallEur,
+      parameters.hailSeverityMediumEur,
+      parameters.hailSeverityLargeEur,
+    ]
+      .map((v) => n(v, 0))
+      .join(" / "),
+    meanSeverity: n(meanHailSeverityEur(parameters), 0),
+    estimatedShare: Math.round(
+      estimatedExposure(session.dealerships).share * 100,
+    ),
+    radiusKm: parameters.accumulationRadiusKm,
+    sources: sources.size ? [...sources].sort().join("; ") : "–",
+    modelVersions: versions.size
+      ? [...versions].sort().join(", ")
+      : RISK_MODEL_VERSION,
+    calibration: calibrationText(parameters, locale),
+    scenarioPct: parameters.scenarioDamageMedium.toLocaleString(intl, {
+      style: "percent",
+      maximumFractionDigits: 1,
+    }),
+    hailZones: HAIL_ZONE_TEXT[locale],
+  };
+}
+
+/**
+ * The calibration status a site was scored with, read from its stored
+ * limitations (main/services/analysis/risk/evidence.ts writes one per result), in
+ * the locale; null for a result without such a line. For the site report,
+ * which has the site but not the parameters.
+ */
+export function siteCalibrationText(
+  d: AnalyzedDealership,
+  locale: ExportLocale,
+): string | null {
+  for (const line of d.risk?.limitations ?? []) {
+    if (line.startsWith(PLACEHOLDER_LINE))
+      return CALIBRATION_TEXT[locale]("placeholder", "");
+    const own = OWN_LINE.exec(line);
+    if (own) return CALIBRATION_TEXT[locale]("own", own[1] ?? "");
+    if (line.startsWith(CALIBRATED_PREFIX)) {
+      const documented = line.slice(CALIBRATED_PREFIX.length);
+      return CALIBRATION_TEXT[locale](
+        "calibrated",
+        documented === "source not stated" ? "" : documented,
+      );
+    }
+  }
+  return null;
+}
+
+// The limitation texts of main/services/analysis/risk/evidence.ts (English, stored).
+const PLACEHOLDER_LINE =
+  "Hail EAL frequency and severity parameters are uncalibrated placeholders";
+const OWN_LINE =
+  /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data(?: \((.+)\))?$/;
+const CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";
+
+/**
+ * Net figures of a site for the export columns: the hail EAL net of the
+ * deductible and maximum indemnity (null without an EAL basis) and the
+ * medium loss scenario gross and net (`siteNetHail`).
+ */
+export function siteNetCells(
+  d: AnalyzedDealership,
+  parameters: RiskParameters,
+): { ealNet: number | null; scenarioGross: number; scenarioNet: number } {
+  const net = siteNetHail(d, parameters);
+  return {
+    ealNet:
+      net.ealNetEur == null || !hasEalBasis(d)
+        ? null
+        : Math.round(net.ealNetEur),
+    scenarioGross: net.midEventGrossEur,
+    scenarioNet: net.midEventNetEur,
+  };
+}
+
+/** Per-site provenance shared by every export format. */
+export interface SiteProvenance {
+  vehicleSource: VehicleProvenance;
+  exposureEstimated: boolean;
+  ealStatus: "ok" | "noCount" | "pending";
+  boundarySource?: string;
+  boundaryConfidence?: number;
+  confidence?: number;
+  modelVersion?: string;
+  /** Capture date of the image the vehicles were counted on (ISO date). */
+  imageDate?: string;
+  /** When the risk was computed (ISO date). */
+  analysedAt?: string;
+  /** Boundary review: confirmed by a person, still open, or not needed. */
+  boundaryReview: "confirmed" | "open" | "none";
+  /** Whether any source of the result used a fallback. */
+  fallbackUsed: boolean;
+}
+
+export function siteProvenance(d: AnalyzedDealership): SiteProvenance {
+  return {
+    vehicleSource: vehicleProvenance(d),
+    exposureEstimated: estimateReasons(d).length > 0,
+    ealStatus: !d.risk ? "pending" : hasEalBasis(d) ? "ok" : "noCount",
+    boundarySource: d.boundary?.source,
+    boundaryConfidence: d.boundary?.confidence,
+    confidence: d.risk?.confidence,
+    modelVersion: d.risk?.modelVersion,
+    imageDate:
+      d.detection?.imagery?.chosen.capturedAt?.slice(0, 10) ?? undefined,
+    analysedAt: d.risk?.computedAt?.slice(0, 10),
+    boundaryReview: d.boundary?.confirmedAt
+      ? "confirmed"
+      : d.boundary?.reviewRequired
+        ? "open"
+        : "none",
+    fallbackUsed: (d.risk?.evidence ?? []).some((e) => e.fallbackUsed),
+  };
+}
+
+// --- Site questions --------------------------------------------------------
+
+const SITE_COLUMN_KEYS = [
+  "hailProtection",
+  "siteHailNet",
+  "siteCanopy",
+  "siteParkingStructure",
+  "siteOpenAirShare",
+  "siteBoundaryFits",
+  "siteConstruction",
+  "siteDealershipVisible",
+  "siteAnswerSources",
+] as const;
+
+const SITE_LABELS: Record<
+  ExportLocale,
+  {
+    columns: string[];
+    values: Record<string, string>;
+    protection: Record<ProtectionState, string>;
+    sources: Record<AnswerSource, string>;
+  }
+> = {
+  de: {
+    columns: [
+      "Hagelschutz",
+      "Hagelnetz",
+      "Überdachung",
+      "Parkhaus/Parkdeck",
+      "Fahrzeuge im Freien",
+      "Grenze passt",
+      "Baustelle",
+      "Autohaus erkennbar",
+      "Quelle Standort-Fragen",
+    ],
+    values: {
+      yes: "ja",
+      no: "nein",
+      unclear: "unklar",
+      few: "wenige",
+      aboutHalf: "etwa die Hälfte",
+      most: "die meisten",
+      unanswered: "",
+    },
+    protection: {
+      seen: "erkennbar",
+      notSeen: "nicht erkennbar",
+      unclear: "unklar",
+      unanswered: "",
+    },
+    sources: {
+      underwriter: "Underwriter",
+      dealer: "Händler",
+      model: "Bildmodell",
+    },
+  },
+  en: {
+    columns: [
+      "Hail protection",
+      "Hail nets",
+      "Canopies",
+      "Parking deck",
+      "Vehicles in the open",
+      "Boundary fits",
+      "Construction",
+      "Dealership visible",
+      "Site answers by",
+    ],
+    values: {
+      yes: "yes",
+      no: "no",
+      unclear: "unclear",
+      few: "few",
+      aboutHalf: "about half",
+      most: "most",
+      unanswered: "",
+    },
+    protection: {
+      seen: "seen",
+      notSeen: "not seen",
+      unclear: "unclear",
+      unanswered: "",
+    },
+    sources: {
+      underwriter: "underwriter",
+      dealer: "dealer",
+      model: "image model",
+    },
+  },
+  fr: {
+    columns: [
+      "Protection grêle",
+      "Filets anti-grêle",
+      "Auvents",
+      "Parking à étages",
+      "Véhicules à découvert",
+      "Limite plausible",
+      "Chantier",
+      "Concession visible",
+      "Réponses de",
+    ],
+    values: {
+      yes: "oui",
+      no: "non",
+      unclear: "incertain",
+      few: "peu",
+      aboutHalf: "environ la moitié",
+      most: "la plupart",
+      unanswered: "",
+    },
+    protection: {
+      seen: "visible",
+      notSeen: "non visible",
+      unclear: "incertain",
+      unanswered: "",
+    },
+    sources: {
+      underwriter: "souscripteur",
+      dealer: "concessionnaire",
+      model: "modèle d'image",
+    },
+  },
+};
+
+/**
+ * Headings of the site-question columns. The English CSV keeps machine
+ * keys for scripts, as its other columns do.
+ */
+export function siteAnswerHeadings(
+  locale: ExportLocale,
+  machine: boolean,
+): string[] {
+  return machine && locale === "en"
+    ? [...SITE_COLUMN_KEYS]
+    : SITE_LABELS[locale].columns;
+}
+
+/**
+ * The answers shown in the app (underwriter before dealer before the image
+ * model), one cell per question, plus hail protection in one word and who
+ * gave the answers. Empty cells for questions nobody answered.
+ */
+export function siteAnswerCells(
+  d: AnalyzedDealership,
+  locale: ExportLocale,
+  machine: boolean,
+  thresholds?: ThresholdTable,
+): string[] {
+  const raw = machine && locale === "en";
+  const labels = SITE_LABELS[locale];
+  const resolved = resolveAll(d.siteAnswers, thresholds);
+  const protection = protectionState(d.siteAnswers, thresholds);
+  const sources = [
+    ...new Set(resolved.flatMap((r) => (r.answer ? [r.answer.source] : []))),
+  ];
+  return [
+    raw
+      ? protection === "unanswered"
+        ? ""
+        : protection
+      : labels.protection[protection],
+    ...resolved.map((r) =>
+      raw
+        ? r.value === "unanswered"
+          ? ""
+          : r.value
+        : (labels.values[r.value] ?? r.value),
+    ),
+    sources.map((s) => (raw ? s : labels.sources[s])).join(raw ? " " : ", "),
+  ];
+}

@@ -5,8 +5,8 @@ note documents which imagery the app uses, how the capture date is
 determined, and how a source is chosen per location.
 
 Implementation: `desktop-app/src/shared/imagery-sources.ts` (registry and
-decision rule), `desktop-app/src/main/services/imagery-source.service.ts`
-(candidates), `desktop-app/src/main/services/tiles.service.ts` (capture).
+decision rule), `desktop-app/src/main/services/imagery/imagery-source.service.ts`
+(candidates), `desktop-app/src/main/services/imagery/tiles.service.ts` (capture).
 Tests: `imagery-sources.test.ts`, `imagery-source.service.test.ts`,
 `tiles.service.test.ts`.
 
@@ -237,7 +237,7 @@ viewed on the map. These versions do **not** change the automatic selection
 or the risk model: `selectImagery` never sees Wayback candidates.
 
 Implementation: `desktop-app/src/shared/imagery-wayback.ts` (URLs, parsing),
-`desktop-app/src/main/services/wayback.service.ts` (lookup), IPC
+`desktop-app/src/main/services/imagery/wayback.service.ts` (lookup), IPC
 `imagery:timeline`. Tests: `imagery-wayback.test.ts`,
 `wayback.service.test.ts`.
 
@@ -310,7 +310,7 @@ image series. Methodology, comparability classes and figures:
 to eight images (four until 25 November 2026) and the dashboard could start
 a batch for 20 sites; both are gone, a scan is started per site.
 
-Implementation: `desktop-app/src/main/services/stock-series/`,
+Implementation: `desktop-app/src/main/services/imagery/stock-series/`,
 `desktop-app/src/shared/stock-series.ts`, IPC `stockSeries:*`, tables
 `stock_series` and `stock_scenes` (migration 7). The capture helpers are
 still in `vehicle-timeline.service.ts` (`completeCapture`,

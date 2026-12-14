@@ -9,8 +9,8 @@ import {
   approximatePolygonIoU,
   distanceToRingM,
   type LonLat,
-} from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+} from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import {
   CASCADE_VERSION,
   CASCADE_LIMITS,

@@ -1,23 +1,23 @@
 import { IPC } from "@shared/ipc-channels";
 import { isLocalEngine } from "@shared/decision-engines";
 import { clearAiLog, getAiLogEntry, listAiLog } from "../../db/ai-log.repo";
-import { suggestAddressRepairs } from "../../services/address-repair.service";
+import { suggestAddressRepairs } from "../../services/ai/address-repair.service";
 import {
   agentGatewayStatus,
   answerAgentCommand,
   copyGatewaySetup,
   rotateAgentGatewayToken,
-} from "../../services/agent-gateway/gateway.service";
-import { exportAiLog } from "../../services/ai-log-export.service";
-import { withAiSite } from "../../services/ai-log.service";
+} from "../../services/ai/agent-gateway/gateway.service";
+import { exportAiLog } from "../../services/ai/ai-log-export.service";
+import { withAiSite } from "../../services/ai/ai-log.service";
 import {
   answerSiteQuestions,
   currentEngine,
   engineTarget,
   localDecisionModels,
   testDecisionEngine,
-} from "../../services/decision.service";
-import { rememberExport } from "../../services/exported-files";
+} from "../../services/ai/decision.service";
+import { rememberExport } from "../../services/io/exported-files";
 import {
   AGENT_PROMPT_IDS,
   draftScenario,
@@ -27,23 +27,29 @@ import {
   suggestColumnMapping,
   translatePortfolioQuery,
   writeEvidenceMemo,
-} from "../../services/llm-agents.service";
-import { cancelLlmRequest, withCancellable } from "../../services/llm-cancel";
-import { captureAiModel } from "../../services/llm-client";
+} from "../../services/ai/llm-agents.service";
+import {
+  cancelLlmRequest,
+  withCancellable,
+} from "../../services/ai/llm-cancel";
+import { captureAiModel } from "../../services/ai/llm-client";
 import {
   classifyChatIntent,
   generateDashboardSurface,
-} from "../../services/llm.service";
+} from "../../services/ai/llm.service";
 import {
   listMcpServerTools,
   mcpChatLookup,
-} from "../../services/mcp-client.service";
+} from "../../services/ai/mcp-client.service";
 import {
   getSettings,
   setDecisionApiKey,
   setMcpServerToken,
-} from "../../services/settings.service";
-import { boundaryOpinion, checkSite } from "../../services/site-check.service";
+} from "../../services/core/settings.service";
+import {
+  boundaryOpinion,
+  checkSite,
+} from "../../services/ai/site-check.service";
 import { handle, mainWindow } from "../handle";
 
 /**

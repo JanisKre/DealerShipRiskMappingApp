@@ -1,6 +1,6 @@
 import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryResult } from "@shared/types";
-import { polygonAreaSqm } from "../geo-math";
+import { polygonAreaSqm } from "./geo-math";
 
 /**
  * Fallback radius (centre to corner of the octagon). Chosen on version 1 of

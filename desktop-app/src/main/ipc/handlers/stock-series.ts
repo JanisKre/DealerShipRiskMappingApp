@@ -9,7 +9,7 @@ import {
   stockSceneBoxes,
   stockSeries,
   stockUsedArea,
-} from "../../services/stock-series";
+} from "../../services/imagery/stock-series";
 import { handle, mainWindow } from "../handle";
 
 /** Vehicle stock over time: the image series scan, its review and ranges. */

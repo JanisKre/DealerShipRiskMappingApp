@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import type { AnalyzedDealership, Session } from "@shared/types";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  calibrationText,
+  exportLabels,
+  methodFacts,
+  siteCalibrationText,
+  siteNetCells,
+  sourceName,
+} from "./export-content";
+import {
+  HAIL_EAL_CALIBRATED_PREFIX,
+  HAIL_EAL_OWN_VALUES,
+  HAIL_EAL_PLACEHOLDERS,
+} from "../analysis/risk/evidence";
+
+/** 100 counted vehicles, λ = 0.1, default p and S: gross EAL 20,800 €. */
+function site(over: Partial<AnalyzedDealership> = {}): AnalyzedDealership {
+  return {
+    id: "s1",
+    name: "Autohaus",
+    lat: 48.1,
+    lon: 11.5,
+    detection: {
+      vehicleCount: 100,
+      confidence: 0.8,
+      model: "dealer_vehicles",
+      boxes: [],
+    } as unknown as AnalyzedDealership["detection"],
+    risk: {
+      overallScore: 80,
+      perils: [],
+      eal: 20_800,
+      exposureEur: 2_500_000,
+      computedAt: "2026-12-01T00:00:00Z",
+      ealBreakdown: {
+        hail: 20_800,
+        total: 20_800,
+        hailDetail: {
+          vehicles: 100,
+          exposedVehicles: 100,
+          vehicleSource: "detected",
+          zone: 5,
+          zoneSource: "postcode",
+          frequency: 0.1,
+          meanSeverityEur: 2_080,
+        },
+      },
+    },
+    ...over,
+  };
+}
+
+describe("export labels for sum insured, maximum indemnity and deductible", () => {
+  it("keeps the three apart in every language", () => {
+    expect(exportLabels("de").headings).toMatchObject({
+      assetValue: "Versicherungssumme (EUR)",
+      productLimit: "Höchstentschädigung (EUR)",
+      deductible: "Selbstbehalt (EUR)",
+    });
+    expect(exportLabels("en").headings).toMatchObject({
+      assetValue: "Sum insured (EUR)",
+      productLimit: "Maximum indemnity (EUR)",
+      deductible: "Deductible (EUR)",
+    });
+    expect(exportLabels("fr").headings).toMatchObject({
+      assetValue: "Somme assurée (EUR)",
+      productLimit: "Indemnité maximale (EUR)",
+      deductible: "Franchise (EUR)",
+    });
+    // The English CSV keeps its machine keys.
+    expect(exportLabels("en").columns.productLimit).toBe("productLimitEur");
+  });
+});
+
+describe("siteNetCells", () => {
+  it("gives the net EAL and the scenario gross and net", () => {
+    expect(
+      siteNetCells(
+        site({ deductibleEur: 50_000, productLimitEur: 500_000 }),
+        DEFAULT_RISK_PARAMETERS,
+      ),
+    ).toEqual({ ealNet: 14_300, scenarioGross: 375_000, scenarioNet: 325_000 });
+  });
+
+  it("leaves the net EAL empty without a vehicle count", () => {
+    const d = site();
+    d.risk!.ealBreakdown!.hailDetail!.vehicleSource = "none";
+    expect(siteNetCells(d, DEFAULT_RISK_PARAMETERS).ealNet).toBeNull();
+  });
+});
+
+describe("calibration status in exports", () => {
+  it("prints the status of the parameter set", () => {
+    expect(calibrationText(DEFAULT_RISK_PARAMETERS, "de")).toContain(
+      "Platzhalterwerte",
+    );
+    expect(
+      calibrationText(
+        { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone2: 0.03 },
+        "en",
+      ),
+    ).toContain("own values, not calibrated");
+    expect(
+      calibrationText(
+        {
+          ...DEFAULT_RISK_PARAMETERS,
+          hailCalibrationStatus: "calibrated",
+          hailCalibrationSource: "Loss data",
+          hailCalibrationDate: "2026-12-01",
+        },
+        "de",
+      ),
+    ).toBe("λ, p und S sind kalibriert (Loss data, 2026-12-01).");
+  });
+
+  it("puts status, net formula and zone model into the method lines", () => {
+    const session = {
+      id: "p",
+      name: "P",
+      createdAt: "",
+      updatedAt: "",
+      dealerships: [site()],
+    } as Session;
+    const lines = exportLabels("de").method(
+      methodFacts(session, DEFAULT_RISK_PARAMETERS, "de"),
+    );
+    const text = lines.join("\n");
+    expect(text).toContain("Platzhalterwerte");
+    expect(text).toContain("Netto-Sicht");
+    expect(text).toContain("Näherung");
+    expect(text).toMatch(/Exposure × 15\s?%/);
+    expect(text).toContain("keine GDV- oder Tarifzone");
+  });
+
+  it("reads a site's status back from its stored limitations", () => {
+    const withLine = (line: string): AnalyzedDealership =>
+      site({ risk: { ...site().risk!, limitations: [line] } });
+    expect(
+      siteCalibrationText(withLine(HAIL_EAL_PLACEHOLDERS), "de"),
+    ).toContain("Platzhalterwerte");
+    expect(
+      siteCalibrationText(withLine(`${HAIL_EAL_OWN_VALUES} (UW, 2026)`), "en"),
+    ).toBe(
+      "λ, p and S are own values, not calibrated against loss data (UW, 2026).",
+    );
+    expect(
+      siteCalibrationText(
+        withLine(`${HAIL_EAL_CALIBRATED_PREFIX}Loss data`),
+        "fr",
+      ),
+    ).toBe("λ, p et S sont calibrés (Loss data).");
+    expect(siteCalibrationText(site(), "de")).toBeNull();
+  });
+});
+
+describe("hail zone source", () => {
+  it("names the own zoning model, not a 'postcode table'", () => {
+    expect(sourceName("de", "postcode")).toBe(
+      "eigenes PLZ-Zonierungsmodell (Stand 2024)",
+    );
+    expect(sourceName("en", "postcode")).toContain("own postcode zoning model");
+  });
+
+  it("names the cluster scenario after its damage fraction", () => {
+    expect(exportLabels("de").clusterScenario("15 %")).toBe(
+      "Schadenszenario 15 %",
+    );
+  });
+});

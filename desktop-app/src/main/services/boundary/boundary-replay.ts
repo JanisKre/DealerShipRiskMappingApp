@@ -2,12 +2,12 @@ import { METRES_PER_DEGREE } from "@shared/geo";
 import type { BoundaryGeometry, RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { boundaryReviewReasons } from "@shared/boundary-review";
-import type { LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import type { LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import {
   evaluateBoundaryBenchmark,
   type BoundaryBenchmarkResult,
-} from "../boundary-benchmark";
+} from "./boundary-benchmark";
 import { syntheticFallbackBoundary } from "./synthetic";
 import {
   cutBuildings,

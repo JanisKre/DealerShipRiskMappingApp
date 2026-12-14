@@ -16,7 +16,7 @@ for any feature of the app.
 
 ## Agent gateway
 
-One HTTP server in the main process (`src/main/services/agent-gateway/`).
+One HTTP server in the main process (`src/main/services/ai/agent-gateway/`).
 
 - **Loopback only.** It binds to `127.0.0.1` (default port 47821) and is not
   reachable from the network.
@@ -50,7 +50,7 @@ One HTTP server in the main process (`src/main/services/agent-gateway/`).
   length, nested objects not at all. The result itself is not stored.
   Recording follows the record book's switch and retention
   (`agent-gateway/tool-log.ts`, `recordToolCall` in
-  `src/main/services/ai-log.service.ts`).
+  `src/main/services/ai/ai-log.service.ts`).
 
 ### What is passed on
 

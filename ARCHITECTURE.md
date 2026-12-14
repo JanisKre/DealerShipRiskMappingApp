@@ -81,8 +81,8 @@ IPC boundary:
 ## Risk pipeline and provenance
 
 Risk calculations follow an explicit `hazard → exposure → vulnerability →
-loss` pipeline. The orchestration entry point is `main/services/risk.service.ts`;
-the individual layers live under `main/services/risk/`. Hazard and boundary
+loss` pipeline. The orchestration entry point is `main/services/analysis/risk.service.ts`;
+the individual layers live under `main/services/analysis/risk/`. Hazard and boundary
 sources are adapter-shaped so additional providers can be added without
 changing the renderer contract. Boundary results additionally carry a geometry
 role, validation diagnostics, source agreement, ranking margin and review

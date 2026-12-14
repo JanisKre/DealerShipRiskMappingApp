@@ -10,7 +10,7 @@ import {
   projectPoint,
   ringAreaSqm,
   type LonLat,
-} from "../boundary-geometry";
+} from "./boundary-geometry";
 
 export const now = (): string => new Date().toISOString();
 

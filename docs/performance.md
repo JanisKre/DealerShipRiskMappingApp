@@ -15,7 +15,7 @@ one second for 500 and for 5,000 sites (CHANGELOG, 0.6.0).
 Repeat with:
 
 ```bash
-npx vitest run src/main/services/portfolio-5000.perf.test.ts --silent=false
+npx vitest run src/main/services/analysis/portfolio-5000.perf.test.ts --silent=false
 ```
 
 The test builds a synthetic portfolio of 5,000 analysed sites with 120
@@ -36,7 +36,7 @@ What changed:
 - **Rescore.** A parameter change used to call `risk:score` once per site,
   each call carrying every detection box and the outline, and applied the
   results with a linear search per site. The score reads only counts,
-  areas and sources (`main/services/risk`), so the window now sends one
+  areas and sources (`main/services/analysis/risk`), so the window now sends one
   `risk:scoreSites` call with `riskInputsOf(site)` (no boxes, no manual
   points, no outline) and applies the results through a map. A site whose
   boundary or count changed while the rescore ran keeps the score of that
@@ -66,10 +66,10 @@ What changed:
 ## Batch analysis
 
 A batch analysis runs as a job in the main process
-(`main/services/analysis-queue.service.ts`), three sites at a time. A
+(`main/services/analysis/analysis-queue.service.ts`), three sites at a time. A
 cancel aborts the sites in flight: their requests (`fetchWithResilience`)
 and the detector's remaining windows stop through the job's `AbortSignal`
-(`main/services/job-signal.ts`), so a stop takes effect within one request
+(`main/services/analysis/job-signal.ts`), so a stop takes effect within one request
 or one detector window instead of after the sites in flight finished. A
 window reload no longer ends the run; the window attaches to the job and
 stores the results it missed.

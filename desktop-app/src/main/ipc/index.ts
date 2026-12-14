@@ -1,8 +1,8 @@
 import { IPC } from "@shared/ipc-channels";
 import { AnalysisJobEventSchema } from "@shared/analysis-job";
-import { analysisJobs } from "../services/analysis-jobs";
-import { scoreSites } from "../services/recompute.service";
-import { answerProxyAuth } from "../services/proxy-auth.service";
+import { analysisJobs } from "../services/analysis/analysis-jobs";
+import { scoreSites } from "../services/analysis/recompute.service";
+import { answerProxyAuth } from "../services/core/proxy-auth.service";
 import { handle, mainWindow, setMainWindowProvider } from "./handle";
 import type { MainWindowProvider } from "./handle";
 import { registerAiHandlers } from "./handlers/ai";
@@ -40,7 +40,7 @@ export function registerIpcHandlers(getMainWindow: MainWindowProvider): void {
   registerAppHandlers();
   registerAiHandlers();
   // The user's answer to a proxy credential prompt; an unknown or late id
-  // answers nothing (services/proxy-auth.service.ts).
+  // answers nothing (services/core/proxy-auth.service.ts).
   handle(IPC.proxyAuthAnswer, ({ id, answer }) => ({
     ok: answerProxyAuth(id, answer),
   }));

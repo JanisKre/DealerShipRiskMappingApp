@@ -1,13 +1,19 @@
 import { parcelAtPoint } from "@shared/parcel-picker";
-import type { LonLat } from "../boundary-geometry";
-import { fetchParcelsNear, PARCEL_SEARCH_RADIUS_M } from "../alkis.service";
-import { statesForPoint } from "../alkis-endpoints";
+import type { LonLat } from "../boundary/boundary-geometry";
+import {
+  fetchParcelsNear,
+  PARCEL_SEARCH_RADIUS_M,
+} from "../geodata/alkis.service";
+import { statesForPoint } from "../geodata/alkis-endpoints";
 import {
   BAVARIA_PARCEL_RADIUS_M,
   BAVARIA_PARCEL_STATE,
   bavariaParcelsNear,
-} from "../bavaria-parcels.service";
-import { bavariaStreetMask, onStreet } from "../bavaria-landuse.service";
+} from "../geodata/bavaria-parcels.service";
+import {
+  bavariaStreetMask,
+  onStreet,
+} from "../geodata/bavaria-landuse.service";
 import type { CountryProfile, GeoBox, ParcelProvider } from "./types";
 
 /**

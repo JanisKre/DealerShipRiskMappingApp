@@ -6,7 +6,7 @@ import {
   type IpcRequest,
   type IpcResponse,
 } from "@shared/ipc-schema";
-import { withAiFeature } from "../services/ai-log.service";
+import { withAiFeature } from "../services/ai/ai-log.service";
 import { isAppRendererUrl } from "../app-protocol";
 
 /**

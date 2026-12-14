@@ -18,12 +18,12 @@ import {
 } from "./app-protocol";
 import { registerIpcHandlers } from "./ipc";
 import { saveBeforeClose } from "./close-flush";
-import { startRadarHailBackgroundSync } from "./services/hail-history/radar-hail.service";
-import { checkDealerDirectoryUpdate } from "./services/dealer-directory.service";
-import { warmUpDetector } from "./services/detection.service";
-import { pruneExpiredTiles } from "./services/tiles.service";
+import { startRadarHailBackgroundSync } from "./services/hail/hail-history/radar-hail.service";
+import { checkDealerDirectoryUpdate } from "./services/search/dealer-directory.service";
+import { warmUpDetector } from "./services/imagery/detection.service";
+import { pruneExpiredTiles } from "./services/imagery/tiles.service";
 import { configureCustomOverpass } from "./services/boundary/overpass-client";
-import { getSettings } from "./services/settings.service";
+import { getSettings } from "./services/core/settings.service";
 import {
   BASEMAP_IMAGE_HOST_SUFFIXES,
   BASEMAP_IMAGE_HOSTS,
@@ -34,42 +34,42 @@ import { closeDb, getDb, reclaimDatabaseSpace } from "./db/database";
 import { closeCacheDb } from "./db/cache-database";
 import { restrictDataFiles } from "./db/file-mode";
 import { insertAiLogEntry } from "./db/ai-log.repo";
-import { configureAiLog } from "./services/ai-log.service";
+import { configureAiLog } from "./services/ai/ai-log.service";
 import { effectiveAiLogRetention } from "@shared/ai-log";
 import {
   setAgentControlWindow,
   stopAgentGateway,
   syncAgentGateway,
-} from "./services/agent-gateway/gateway.service";
+} from "./services/ai/agent-gateway/gateway.service";
 import { IPC } from "@shared/ipc-channels";
-import { applyPendingDataReset } from "./services/data-reset.service";
+import { applyPendingDataReset } from "./services/core/data-reset.service";
 import {
   electronNetTransport,
   fetchWithResilience,
   setHttpTransport,
   setUserAgent,
-} from "./services/http.service";
-import { installFileLogging, logToFile } from "./services/log.service";
-import { startUpdateChecks } from "./services/update.service";
+} from "./services/core/http.service";
+import { installFileLogging, logToFile } from "./services/core/log.service";
+import { startUpdateChecks } from "./services/core/update.service";
 import {
   applyProxyPolicy,
   loadPolicy,
   policyWindowHosts,
   proxyPromptAllowed,
-} from "./services/policy.service";
+} from "./services/core/policy.service";
 import {
   configureProxyAuth,
   currentProxyAuth,
-} from "./services/proxy-auth.service";
+} from "./services/core/proxy-auth.service";
 import {
   electronSignInRequest,
   ProxySignInScheduler,
   signInToProxy,
   withProxySignIn,
-} from "./services/proxy-signin.service";
+} from "./services/core/proxy-signin.service";
 import { ProxyAuthPushSchema } from "@shared/proxy-auth";
-import { applyPendingRestore } from "./services/backup.service";
-import { pruneGeocodingCache } from "./services/geocoding.service";
+import { applyPendingRestore } from "./services/core/backup.service";
+import { pruneGeocodingCache } from "./services/search/geocoding.service";
 
 // Unpackaged dev runs are an unsigned generic "Electron", so macOS re-asks for
 // the Keychain password on every start. A mock keychain avoids that; it is
@@ -389,7 +389,7 @@ function restrictWindowRequests(): void {
  * credentials, for proxies and for the servers in the policy's
  * `proxy.authServerAllowlist`; it never reaches this handler. A proxy that
  * asks for a user name and password (Basic, Digest) gets a prompt in the
- * app window (services/proxy-auth.service.ts): answered once, refused on
+ * app window (services/core/proxy-auth.service.ts): answered once, refused on
  * cancel, after two minutes, without an app window, or when the policy's
  * `proxy.prompt` is false. The password is never stored or logged
  * (docs/admin-guide.md, "Network, proxy and TLS inspection").
@@ -397,7 +397,7 @@ function restrictWindowRequests(): void {
  * The challenges come from two places: `app.on("login")` below (utility
  * processes forked with `respondToAuthRequestsFromMainProcess`, and window
  * requests that may ask), and the main process's own sign-in handshake
- * (services/proxy-signin.service.ts), since its `net.fetch` never raises
+ * (services/core/proxy-signin.service.ts), since its `net.fetch` never raises
  * `login`. Every other challenge keeps Electron's default (refused).
  *
  * A window in the background still asks: a background analysis must be
@@ -518,7 +518,7 @@ app.whenReady().then(() => {
   serveRenderer(join(__dirname, "../renderer"));
   // Chromium's network stack: system proxy and OS certificate store. A
   // proxy that asks for a password gets a sign-in handshake, since
-  // `net.fetch` itself never raises `login` (services/proxy-signin.service.ts).
+  // `net.fetch` itself never raises `login` (services/core/proxy-signin.service.ts).
   const openSignInRequest = electronSignInRequest((options) =>
     net.request(options),
   );

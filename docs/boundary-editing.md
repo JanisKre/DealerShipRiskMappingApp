@@ -139,6 +139,6 @@ it that way.
   again. Removing parcels by hand removes no stored address.
 
 Tests: `shared/parcel-picker.test.ts` (geometry, narrow parcels, second
-tap, stored boundary), `main/services/parcel-picker.service.test.ts`
+tap, stored boundary), `main/services/parcels/parcel-picker.service.test.ts`
 (lookup, address matching, which parcels an address reads) and
 `renderer/src/lib/boundaryUndo.test.ts` (which edit the save prompt shows).

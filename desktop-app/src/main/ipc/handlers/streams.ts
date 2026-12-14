@@ -13,18 +13,18 @@ import {
   type ModelDownloadChunk,
   type OllamaPullChunk,
 } from "@shared/ipc-schema";
-import { withAiFeature } from "../../services/ai-log.service";
-import { refreshDealerDirectory } from "../../services/dealer-directory.service";
-import { explainStream } from "../../services/llm-agents.service";
-import { portfolioChatStream } from "../../services/llm.service";
+import { withAiFeature } from "../../services/ai/ai-log.service";
+import { refreshDealerDirectory } from "../../services/search/dealer-directory.service";
+import { explainStream } from "../../services/ai/llm-agents.service";
+import { portfolioChatStream } from "../../services/ai/llm.service";
 import {
   downloadModel,
   ModelDownloadUnavailableError,
-} from "../../services/model.service";
+} from "../../services/imagery/model.service";
 import {
   OllamaUnreachableError,
   pullOllamaModel,
-} from "../../services/ollama.service";
+} from "../../services/ai/ollama.service";
 import { isTrustedSender } from "../handle";
 
 /**

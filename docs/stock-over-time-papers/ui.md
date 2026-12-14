@@ -10,7 +10,7 @@ Paths are relative to `desktop-app/`; `R` = `src/renderer/src`.
 
 ## 2. Weaknesses
 
-1. **Not all images.** Two caps: `VEHICLE_TIMELINE_MAX_DATES = 8` (`src/shared/vehicle-timeline.ts`) and `WAYBACK_TIMELINE_LIMIT = 8` (`src/main/services/wayback.service.ts:39`).
+1. **Not all images.** Two caps: `VEHICLE_TIMELINE_MAX_DATES = 8` (`src/shared/vehicle-timeline.ts`) and `WAYBACK_TIMELINE_LIMIT = 8` (`src/main/services/imagery/wayback.service.ts:39`).
 2. **Blind, all-or-nothing run.** 73–184 s for eight images (`docs/imagery-sources.md`) with no progress, cancel or partial result; `counting` is local state, so closing the dialog loses it.
 3. **Fragile results.** The timeline hangs on `detection.timeline`; a re-detection drops it. No per-image cache.
 4. **The chart hides the answer.** Maximum, median and the analysed image are not marked; the snapshot verdict (`stockRangeVehicles`) is absent; points are not clickable; seasons are invisible.

@@ -5,7 +5,7 @@ model quality measurable when changing the ONNX weights, imagery provider,
 tile size, or confidence threshold.
 
 Use `evaluateDetectionBenchmark` from
-`desktop-app/src/main/services/detection-benchmark.ts` with a small labelled
+`desktop-app/src/main/services/imagery/detection-benchmark.ts` with a small labelled
 set of real dealership aerial images. Each sample should contain the manually
 verified total and, where possible, class counts for car, van, truck, and bus.
 

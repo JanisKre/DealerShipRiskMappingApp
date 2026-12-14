@@ -38,7 +38,7 @@ of which 8 of 17 references were showroom roofs — see
 ["Reference set v2"](#reference-set-v2-november-2026) before comparing
 numbers across that date.
 
-Reported metrics come from `src/main/services/boundary-benchmark.ts`:
+Reported metrics come from `src/main/services/boundary/boundary-benchmark.ts`:
 
 | Metric                 | Reads as                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------- |

@@ -4,7 +4,7 @@ import {
   unprojectPoint,
   type LonLat,
   type Point2D,
-} from "../boundary-geometry";
+} from "./boundary-geometry";
 import { cellIndex, cornerToOffset, isInside, type GridSpec } from "./grid";
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ringAreaSqm, unprojectPoint, type LonLat } from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+import { ringAreaSqm, unprojectPoint, type LonLat } from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import {
   buildSiteGraph,
   frontier,

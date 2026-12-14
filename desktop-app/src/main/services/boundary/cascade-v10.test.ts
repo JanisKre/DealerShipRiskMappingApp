@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { geometryAreaSqm } from "@shared/boundary-geometry-utils";
-import { ringAreaSqm, unprojectPoint, type LonLat } from "../boundary-geometry";
-import type { ParcelFeature, ParcelLandUse } from "../alkis.service";
+import { ringAreaSqm, unprojectPoint, type LonLat } from "./boundary-geometry";
+import type { ParcelFeature, ParcelLandUse } from "../geodata/alkis.service";
 import { siteStage, type CascadeInput } from "./cascade";
 
 /**

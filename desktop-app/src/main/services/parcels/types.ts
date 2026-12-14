@@ -1,5 +1,5 @@
-import type { LonLat } from "../boundary-geometry";
-import type { ParcelLookup } from "../alkis.service";
+import type { LonLat } from "../boundary/boundary-geometry";
+import type { ParcelLookup } from "../geodata/alkis.service";
 
 /**
  * The contracts that keep the boundary orchestration free of any one

@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchOverpass: vi.fn(),
 }));
 
-vi.mock("../cache.service", () => ({
+vi.mock("../core/cache.service", () => ({
   cacheGet: mocks.cacheGet,
   cacheSet: mocks.cacheSet,
   cached: vi.fn(),

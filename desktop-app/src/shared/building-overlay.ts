@@ -3,7 +3,7 @@ import { z } from "zod";
 
 /**
  * Building footprints around the selected site, as the roof mask of the
- * vehicle count sees them (main/services/detection/roof-mask.ts). A display
+ * vehicle count sees them (main/services/imagery/detection/roof-mask.ts). A display
  * aid that explains why detections on roofs were removed; it changes no
  * count and no risk figure. Methodology: docs/official-buildings.md,
  * "Map overlay".
@@ -16,7 +16,7 @@ import { z } from "zod";
  *   on a parking deck,
  * - `canopy`: roof beyond a footprint (canopy, overhang) found in height
  *   data; drawn only, the mask does not use it
- *   (main/services/detection/roof-extension.ts).
+ *   (main/services/imagery/detection/roof-extension.ts).
  */
 export const BUILDING_OVERLAY_ROLES = [
   "roof",

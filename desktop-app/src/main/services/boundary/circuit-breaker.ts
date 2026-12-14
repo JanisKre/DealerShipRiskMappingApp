@@ -12,7 +12,7 @@
  * at this location" is *healthy*. Only network and HTTP failures trip it.
  */
 
-import { currentAbortSignal } from "../job-signal";
+import { currentAbortSignal } from "../analysis/job-signal";
 
 export interface CircuitBreakerOptions {
   /** Consecutive failures before the circuit opens. */

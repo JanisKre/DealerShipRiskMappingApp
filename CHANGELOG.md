@@ -9,6 +9,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Main-process services sorted into domain folders.** The flat files in
+  `desktop-app/src/main/services/` moved, with their tests, into `analysis/`,
+  `search/`, `boundary/`, `parcels/`, `geodata/`, `imagery/`, `hail/`, `io/`,
+  `ai/` and `core/` (map in `desktop-app/src/main/services/README.md`). Only
+  import paths and path references in docs changed; no behaviour change.
 - **Boundary cascade v17.** A review of how sites are outlined, measured
   on the frozen sets of November (68 reference lots, 91 labelled
   directory sites), led to five narrow changes

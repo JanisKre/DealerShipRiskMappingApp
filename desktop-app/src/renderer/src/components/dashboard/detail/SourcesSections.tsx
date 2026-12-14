@@ -17,10 +17,10 @@ import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
 import { Disclosure } from "./shared";
 import { boundaryRoleLabel } from "./boundaryText";
 
-/** Evidence source of the postcode zone (main/services/risk/evidence.ts). */
+/** Evidence source of the postcode zone (main/services/analysis/risk/evidence.ts). */
 const POSTCODE_ZONE_SOURCE = "Postcode hail zones";
 
-/** The analysis's limitation text (main/services/risk/evidence.ts). */
+/** The analysis's limitation text (main/services/analysis/risk/evidence.ts). */
 const BOUNDARY_DISAGREEMENT = "Boundary sources do not sufficiently agree";
 
 /**

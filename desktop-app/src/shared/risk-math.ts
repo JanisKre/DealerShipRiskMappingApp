@@ -776,7 +776,7 @@ export type HailCalibrationStatus = RiskParameters["hailCalibrationStatus"];
 
 /**
  * Upper bound of a result's overall confidence while λ, p and S are not
- * calibrated (main/services/risk/evidence.ts).
+ * calibrated (main/services/analysis/risk/evidence.ts).
  */
 export const UNCALIBRATED_CONFIDENCE_CAP = 0.6;
 

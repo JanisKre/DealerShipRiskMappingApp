@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { statesForPoint } from "../alkis-endpoints";
-import { isInBavariaBox } from "../bavaria-lod2.service";
+import { statesForPoint } from "../geodata/alkis-endpoints";
+import { isInBavariaBox } from "../geodata/bavaria-lod2.service";
 import {
   COUNTRY_PROFILES,
   countryProfileAt,

@@ -11,7 +11,7 @@ import {
   rasterizePolygon,
   rasterizePolyline,
 } from "./rasterize";
-import { unprojectPoint, type LonLat } from "../boundary-geometry";
+import { unprojectPoint, type LonLat } from "./boundary-geometry";
 import type { Polygon } from "@shared/types";
 
 const ORIGIN: LonLat = [13.4, 52.5];

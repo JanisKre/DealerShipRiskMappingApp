@@ -21,7 +21,7 @@ import {
 
 /**
  * The window's side of a batch analysis. The queue itself runs in the main
- * process (main/services/analysis-queue.service.ts); this module starts and
+ * process (main/services/analysis/analysis-queue.service.ts); this module starts and
  * cancels it, shows its progress, and writes every finished site into the
  * portfolio through the usual save. After each save the stored outcomes are
  * acknowledged, so main forgets them; a window that reloads mid-run

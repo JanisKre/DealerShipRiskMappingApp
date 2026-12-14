@@ -45,7 +45,7 @@ export type RiskBoundary = z.infer<typeof RiskBoundarySchema>;
 /**
  * What a site's risk is computed from. The vehicle boxes, manual points
  * and outlines are left out: the score reads only counts, areas and
- * sources (main/services/risk), so a portfolio rescore does not carry
+ * sources (main/services/analysis/risk), so a portfolio rescore does not carry
  * megabytes of geometry over IPC.
  */
 export const SiteRiskInputsSchema = z.object({

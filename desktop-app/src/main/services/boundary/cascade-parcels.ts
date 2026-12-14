@@ -4,8 +4,8 @@ import {
   projectPoint,
   ringAreaSqm,
   type LonLat,
-} from "../boundary-geometry";
-import type { ParcelFeature } from "../alkis.service";
+} from "./boundary-geometry";
+import type { ParcelFeature } from "../geodata/alkis.service";
 import { addressKeys } from "./parcel-address";
 import { CASCADE_LIMITS, type CascadeInput } from "./cascade-config";
 import { anchorParcelOf } from "./cascade-anchors";

@@ -54,7 +54,7 @@ const stubs = vi.hoisted(() => {
   };
 });
 
-vi.mock("../cache.service", async () => ({
+vi.mock("../core/cache.service", async () => ({
   cacheGet: stubs.cacheGet,
   cacheSet: stubs.cacheSet,
   cached: stubs.cached,
@@ -71,7 +71,7 @@ vi.mock("../cache.service", async () => ({
   },
 }));
 
-vi.mock("../settings.service", () => ({
+vi.mock("../core/settings.service", () => ({
   getSettings: () => ({
     satelliteProvider: (process.env.BOUNDARY_BENCHMARK_IMAGERY ?? "auto") as
       "auto" | "esri",
@@ -135,14 +135,15 @@ vi.mock("electron", async () => {
               return;
             }
             void (async () => {
-              const { inferWindow } = await import("../detection/onnx-infer");
+              const { inferWindow } =
+                await import("../imagery/detection/onnx-infer");
               try {
                 const { ort, session, manifest } = await ready!;
                 const detections = await inferWindow(
                   ort,
                   session,
                   manifest,
-                  message as unknown as import("../detection/onnx-infer").InferWindow,
+                  message as unknown as import("../imagery/detection/onnx-infer").InferWindow,
                 );
                 emit({ type: "result", id: message.id, detections });
               } catch (error) {
@@ -164,15 +165,15 @@ import {
   evaluateBoundaryBenchmark,
   type BoundaryBenchmarkResult,
   type BoundaryBenchmarkSample,
-} from "../boundary-benchmark";
-import { detectBoundary } from "../boundary.service";
+} from "./boundary-benchmark";
+import { detectBoundary } from "./boundary.service";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
   detectVehiclesInContext,
   isModelAvailable,
-} from "../detection.service";
-import { aerialImageForContext } from "../tiles.service";
-import { maskRoofDetections } from "../detection/roof-mask.service";
+} from "../imagery/detection.service";
+import { aerialImageForContext } from "../imagery/tiles.service";
+import { maskRoofDetections } from "../imagery/detection/roof-mask.service";
 import { CASCADE_VERSION } from "./cascade";
 import {
   replayDiagnostics,
@@ -180,10 +181,10 @@ import {
   type ReplaySample,
 } from "./boundary-replay";
 import { vegetationMask } from "./vegetation";
-import { fetchParcelsNear } from "../alkis.service";
-import { bavariaParcelsNear } from "../bavaria-parcels.service";
-import { fetchOfficialBuildings } from "../alkis-buildings.service";
-import type { LonLat } from "../boundary-geometry";
+import { fetchParcelsNear } from "../geodata/alkis.service";
+import { bavariaParcelsNear } from "../geodata/bavaria-parcels.service";
+import { fetchOfficialBuildings } from "../geodata/alkis-buildings.service";
+import type { LonLat } from "./boundary-geometry";
 
 interface PublicFixture {
   id: string;

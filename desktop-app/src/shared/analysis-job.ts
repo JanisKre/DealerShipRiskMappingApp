@@ -8,7 +8,7 @@ import { ReanalysisRequestSchema } from "./reanalysis";
 
 /**
  * A batch analysis runs in the main process as a job (main/services/
- * analysis-queue.service.ts): a few sites at a time, cancellable, and
+ * analysis/analysis-queue.service.ts): a few sites at a time, cancellable, and
  * still running while the window reloads. The window shows its progress
  * from pushed events and writes each finished site into the portfolio
  * through the usual save; after a reload it asks for the job's state and

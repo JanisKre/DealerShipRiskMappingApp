@@ -87,7 +87,7 @@ vi.mock("electron", () => {
 });
 
 const geocode = vi.hoisted(() => vi.fn());
-vi.mock("../services/geocoding.service", () => ({ geocode }));
+vi.mock("../services/search/geocoding.service", () => ({ geocode }));
 
 import { IPC } from "@shared/ipc-channels";
 import { ipcRequest, ipcResponse } from "@shared/ipc-schema";

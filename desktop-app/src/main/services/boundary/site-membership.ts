@@ -1,6 +1,6 @@
-import { distanceToRingM, type LonLat } from "../boundary-geometry";
+import { distanceToRingM, type LonLat } from "./boundary-geometry";
 import { houseNumberOf, postcodeOf } from "@shared/address-parts";
-import type { ParcelFeature } from "../alkis.service";
+import type { ParcelFeature } from "../geodata/alkis.service";
 
 /**
  * Site-membership signals (docs/boundary-improvement-plan.md, P3).

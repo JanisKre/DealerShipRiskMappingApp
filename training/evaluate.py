@@ -2,7 +2,7 @@
 
 Reports detection quality (mAP50 via Ultralytics) and — what the app
 actually uses — per-site vehicle counts: MAE, signed bias, and the share of
-sites within 10 % (same metrics as desktop-app/src/main/services/detection-benchmark.ts),
+sites within 10 % (same metrics as desktop-app/src/main/services/imagery/detection-benchmark.ts),
 overall and per native imagery resolution. Hard-negative sites (select_negatives.py)
 are left out of those metrics and reported as false detections per tile instead.
 
