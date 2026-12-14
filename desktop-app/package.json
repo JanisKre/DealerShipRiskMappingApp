@@ -163,6 +163,9 @@
     },
     "@eslint/config-array": {
       "minimatch": "11.0.10"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
     }
   }
 }
