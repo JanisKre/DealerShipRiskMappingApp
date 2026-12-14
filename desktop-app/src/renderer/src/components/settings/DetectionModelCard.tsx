@@ -49,6 +49,9 @@ export function DetectionModelCard(): React.JSX.Element {
           </Badge>
         )
       }
+      foldId="settings.detectionModel"
+      // Without the model the counts are estimates: show the way to install.
+      defaultOpen={available === false}
       summary={t("settings.detectionModel.summary")}
       description={t("settings.detectionModel.description")}
       contentClassName="space-y-3 text-sm"

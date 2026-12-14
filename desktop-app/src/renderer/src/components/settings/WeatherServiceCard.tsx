@@ -62,6 +62,7 @@ export function WeatherServiceCard({
     <FoldableCard
       title={t("settings.weather.title")}
       badge={<Badge variant="secondary">{badge}</Badge>}
+      foldId="settings.weather"
       summary={t("settings.weather.summary")}
       description={t("settings.weather.description")}
       contentClassName="divide-y text-sm"

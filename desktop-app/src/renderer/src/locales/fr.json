@@ -651,6 +651,9 @@
       "catalog": {
         "title": "Fournisseurs",
         "description": "Sources courantes de données grêle. Un fournisseur commercial nécessite un contrat ; le service informatique le connecte via une interface au format de l’application (hazard API), avec un service de traduction si nécessaire. Seule la valeur grêle est utilisée. Couverture selon les éditeurs, octobre 2026.",
+        "connected_one": "{{count}} connecté",
+        "connected_other": "{{count}} connectés",
+        "connectedNone": "Aucun connecté",
         "customName": "Hazard API personnalisée",
         "website": "Site du fournisseur",
         "license": {
@@ -3648,7 +3651,10 @@
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · images : {{images}}",
     "request": "Requête",
     "response": "Réponse",
-    "summary": "Chaque requête envoyée à un fournisseur d’IA, enregistrée uniquement sur cet ordinateur."
+    "summary": "Chaque requête envoyée à un fournisseur d’IA, enregistrée uniquement sur cet ordinateur.",
+    "summaryOff": "Désactivé : les requêtes ne sont pas enregistrées.",
+    "summaryCount_one": "{{total}} requête enregistrée",
+    "summaryCount_other": "{{total}} requêtes enregistrées"
   },
   "mcpServers": {
     "title": "Vos sources de données dans le chat (MCP)",

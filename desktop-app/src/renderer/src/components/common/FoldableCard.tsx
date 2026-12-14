@@ -1,4 +1,4 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import {
   Card,
@@ -13,6 +13,7 @@ import {
   CollapsibleTrigger,
 } from "@renderer/components/ui/collapsible";
 import { cn } from "@renderer/lib/utils";
+import { useFoldStore } from "@renderer/store/foldStore";
 
 /**
  * The app's one fold for a whole card (Settings, Parameters): title, its ⓘ
@@ -20,6 +21,10 @@ import { cn } from "@renderer/lib/utils";
  * the full description and the content. A section inside a card folds with
  * Disclosure, the same Collapsible and chevron. The content stays mounted
  * once opened, so a half-typed entry survives folding it again.
+ *
+ * What starts open is the caller's `defaultOpen`: the card the user came
+ * for, or one whose state needs them. With a `foldId` the user's own choice
+ * wins over that default until the app is closed.
  */
 export const FoldableCard = forwardRef<
   HTMLDivElement,
@@ -35,7 +40,13 @@ export const FoldableCard = forwardRef<
     description?: React.ReactNode;
     /** Controlled open state; otherwise `defaultOpen`. */
     open?: boolean;
+    /**
+     * Open without the user asking. May turn true after loading (a missing
+     * model, an update): the card then opens, unless the user folded it.
+     */
     defaultOpen?: boolean;
+    /** Keeps the user's fold across tab and page changes, by this id. */
+    foldId?: string;
     onOpenChange?: (open: boolean) => void;
     className?: string;
     contentClassName?: string;
@@ -50,6 +61,7 @@ export const FoldableCard = forwardRef<
     description,
     open: openProp,
     defaultOpen = false,
+    foldId,
     onOpenChange,
     className,
     contentClassName,
@@ -57,8 +69,15 @@ export const FoldableCard = forwardRef<
   },
   ref,
 ) {
+  const remembered = useFoldStore((s) =>
+    foldId === undefined ? undefined : s.open[foldId],
+  );
+  const remember = useFoldStore((s) => s.setOpen);
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
-  const open = openProp ?? ownOpen;
+  useEffect(() => {
+    if (defaultOpen) setOwnOpen(true);
+  }, [defaultOpen]);
+  const open = openProp ?? remembered ?? ownOpen;
   const [mountedOnce, setMountedOnce] = useState(open);
   const mounted = mountedOnce || open;
 
@@ -68,6 +87,7 @@ export const FoldableCard = forwardRef<
       onOpenChange={(next) => {
         if (next) setMountedOnce(true);
         setOwnOpen(next);
+        if (foldId !== undefined) remember(foldId, next);
         onOpenChange?.(next);
       }}
       asChild

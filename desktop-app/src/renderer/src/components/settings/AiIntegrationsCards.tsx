@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { useTranslation } from "react-i18next";
 import { Copy, FileDown, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { formatDateTime } from "@renderer/lib/format";
+import { formatDateTime, num } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
 import i18n from "@renderer/i18n";
 import type { Settings } from "@shared/types";
@@ -333,6 +333,9 @@ export function AgentGatewayCard({
           </Badge>
         )
       }
+      foldId="settings.gateway"
+      // Switched on but not running needs the user.
+      defaultOpen={gateway.enabled && status?.running === false}
       summary={t("agentGateway.summary")}
       // No long description under the title: the ⓘ holds it, the summary
       // line stays (FIX_RULES 6, R-SET-05).
@@ -591,7 +594,12 @@ export function McpServersCard({
           doc="settings#mcp"
         />
       }
-      summary={t("mcpServers.summary")}
+      foldId="settings.mcp"
+      summary={
+        servers.length > 0
+          ? servers.map((server) => server.name).join(" · ")
+          : t("mcpServers.summary")
+      }
       // No long description under the title: the ⓘ holds it, the summary
       // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-4"
@@ -832,7 +840,17 @@ export function AiLogCard({
   return (
     <FoldableCard
       title={t("aiLog.title")}
-      summary={t("aiLog.summary")}
+      foldId="settings.aiLog"
+      summary={
+        !enabled
+          ? t("aiLog.summaryOff")
+          : page && page.total > 0
+            ? t("aiLog.summaryCount", {
+                count: page.total,
+                total: num(page.total),
+              })
+            : t("aiLog.summary")
+      }
       description={t("aiLog.description")}
       contentClassName="space-y-4"
     >

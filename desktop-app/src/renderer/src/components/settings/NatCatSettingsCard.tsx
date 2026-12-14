@@ -28,6 +28,7 @@ import {
   type NatCatSettings,
   type Settings,
 } from "@shared/types";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { TileInfo } from "@renderer/components/dashboard/TileInfo";
 import { Badge } from "@renderer/components/ui/badge";
@@ -122,6 +123,9 @@ export function NatCatSettingsCard({
           )}
         </Badge>
       }
+      // The Data tab's lead card: where the hail score comes from.
+      defaultOpen
+      foldId="settings.natCat"
       summary={t("settings.natCat.summary")}
       description={t("settings.natCat.intro")}
       contentClassName="space-y-6"
@@ -147,15 +151,25 @@ export function NatCatSettingsCard({
         </div>
       )}
 
-      <section className="space-y-3">
-        <h3 className="flex items-center gap-1 text-sm font-medium">
-          {t("settings.natCat.catalog.title")}
+      {/* The provider list is detail: one row says how many are connected. */}
+      <Disclosure
+        title={t("settings.natCat.catalog.title")}
+        titleExtra={
           <TileInfo
             text={t("settings.natCat.catalog.description")}
             label={t("settings.natCat.catalog.title")}
           />
-        </h3>
-        <ul className="divide-y rounded-md border">
+        }
+        summary={
+          connected.length > 0
+            ? t("settings.natCat.catalog.connected", {
+                count: connected.length,
+              })
+            : t("settings.natCat.catalog.connectedNone")
+        }
+        contentClassName="p-0"
+      >
+        <ul className="divide-y">
           {NAT_CAT_CATALOG.map((entry) => (
             <CatalogRow
               key={entry.id}
@@ -195,7 +209,7 @@ export function NatCatSettingsCard({
             />
           ))}
         </ul>
-      </section>
+      </Disclosure>
     </FoldableCard>
   );
 }

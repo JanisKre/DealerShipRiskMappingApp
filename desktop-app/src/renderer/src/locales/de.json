@@ -651,6 +651,9 @@
       "catalog": {
         "title": "Anbieter",
         "description": "Gängige Hagel-Datenquellen. Ein kommerzieller Anbieter braucht einen Vertrag; angebunden wird er von der IT über eine Schnittstelle im Format der App, ggf. mit einem Übersetzungsdienst. Verwendet wird nur der Hagelwert. Abdeckung laut Herstellern, Stand Oktober 2026.",
+        "connected_one": "{{count}} angebunden",
+        "connected_other": "{{count}} angebunden",
+        "connectedNone": "Keiner angebunden",
         "customName": "Eigene Gefahren-Schnittstelle",
         "website": "Website des Anbieters",
         "license": {
@@ -3648,7 +3651,10 @@
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · Bilder: {{images}}",
     "request": "Anfrage",
     "response": "Antwort",
-    "summary": "Jede Anfrage an einen KI-Anbieter, gespeichert nur auf diesem Computer."
+    "summary": "Jede Anfrage an einen KI-Anbieter, gespeichert nur auf diesem Computer.",
+    "summaryOff": "Aus: Anfragen werden nicht protokolliert.",
+    "summaryCount_one": "{{total}} Anfrage protokolliert",
+    "summaryCount_other": "{{total}} Anfragen protokolliert"
   },
   "mcpServers": {
     "title": "Eigene Datenquellen im Chat (MCP)",

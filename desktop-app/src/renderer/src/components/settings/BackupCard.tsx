@@ -68,6 +68,7 @@ export function BackupCard(): React.JSX.Element {
   return (
     <FoldableCard
       title={t("settings.backup.title")}
+      foldId="settings.backup"
       summary={t("settings.backup.summary")}
       description={t("settings.backup.description")}
       contentClassName="divide-y text-sm"

@@ -55,6 +55,7 @@ import {
   SelectValue,
 } from "@renderer/components/ui/select";
 import { cn } from "@renderer/lib/utils";
+import { useFoldStore } from "@renderer/store/foldStore";
 import { ChoiceCards } from "./ChoiceCards";
 import { HuggingFaceModelBrowser } from "./HuggingFaceModelBrowser";
 import { SettingInfo } from "./SettingInfo";
@@ -115,6 +116,8 @@ function canListModels(llm: LlmSettings | undefined): boolean {
   return Boolean(llm?.hasApiKey) || hasBaseUrl;
 }
 
+const LLM_FOLD_ID = "settings.llm";
+
 /**
  * Guided AI provider setup: 1) provider, 2) access (API key / endpoint, or an
  * auto-detected local runtime), 3) model from the provider's live list. The
@@ -137,10 +140,12 @@ export function LlmSettingsCard({
   ref?: React.Ref<HTMLDivElement>;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(highlight);
+  // Arriving from the AI setup prompt opens the card even if the user
+  // folded it earlier.
+  const setFold = useFoldStore((s) => s.setOpen);
   useEffect(() => {
-    if (highlight) setOpen(true);
-  }, [highlight]);
+    if (highlight) setFold(LLM_FOLD_ID, true);
+  }, [highlight, setFold]);
   const llm = settings.llm;
   const provider = llm?.provider ?? "openai";
   const model = llm?.model ?? "";
@@ -368,9 +373,9 @@ export function LlmSettingsCard({
     <FoldableCard
       ref={ref}
       className={cn(highlight && !ready && "ring-2 ring-primary")}
-      // Open when the user came from the AI setup prompt.
-      open={open}
-      onOpenChange={setOpen}
+      // The AI tab's lead card: everything below it depends on it.
+      defaultOpen
+      foldId={LLM_FOLD_ID}
       title={t("settings.llmProvider")}
       titleExtra={
         <SettingInfo
@@ -387,7 +392,12 @@ export function LlmSettingsCard({
           {t(ready ? "settings.llmReady" : "settings.llmNotReady")}
         </Badge>
       }
-      summary={t("settings.llmSummary")}
+      // Once set up, the line names what answers.
+      summary={
+        ready && model
+          ? `${t(`settings.providers.${provider}.title`)} · ${model}`
+          : t("settings.llmSummary")
+      }
       // No long description under the title: the ⓘ holds it, the summary
       // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-6"

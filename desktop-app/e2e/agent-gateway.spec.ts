@@ -245,7 +245,7 @@ test("AG-UI: without an AI provider the run ends with RUN_ERROR", async () => {
 test("the settings offer a prompt, a command and a Claude Desktop entry to copy", async () => {
   await page.getByRole("link", { name: "Einstellungen" }).click();
   await page.getByRole("tab", { name: "KI" }).click();
-  // Every card of the AI tab starts folded.
+  // Only the AI assistant starts open on the AI tab.
   await page
     .getByRole("button", {
       name: "Zugriff für andere KI-Werkzeuge",

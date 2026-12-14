@@ -19,6 +19,7 @@ import { cn } from "@renderer/lib/utils";
  */
 export function Disclosure({
   title,
+  titleExtra,
   summary,
   defaultOpen = false,
   open: openProp,
@@ -28,6 +29,8 @@ export function Disclosure({
   children,
 }: Readonly<{
   title: React.ReactNode;
+  /** After the row, outside the toggle (the ⓘ button). */
+  titleExtra?: React.ReactNode;
   /** The current value or state, shown while closed and open. */
   summary?: React.ReactNode;
   defaultOpen?: boolean;
@@ -42,6 +45,25 @@ export function Disclosure({
   const open = openProp ?? ownOpen;
   const [mountedOnce, setMounted] = useState(defaultOpen);
   const mounted = mountedOnce || open;
+  const trigger = (
+    <CollapsibleTrigger
+      className={cn(
+        "flex items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        titleExtra == null ? "w-full" : "min-w-0 flex-1",
+      )}
+    >
+      <ChevronRight
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 [[data-state=open]>&]:rotate-90"
+      />
+      <span className="min-w-0 font-medium">{title}</span>
+      {summary != null && summary !== "" && (
+        <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+          {summary}
+        </span>
+      )}
+    </CollapsibleTrigger>
+  );
   return (
     <Collapsible
       open={open}
@@ -52,18 +74,14 @@ export function Disclosure({
       }}
       className={cn("group/disclosure rounded-md border text-sm", className)}
     >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <ChevronRight
-          aria-hidden
-          className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 [[data-state=open]>&]:rotate-90"
-        />
-        <span className="min-w-0 font-medium">{title}</span>
-        {summary != null && summary !== "" && (
-          <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-            {summary}
-          </span>
-        )}
-      </CollapsibleTrigger>
+      {titleExtra == null ? (
+        trigger
+      ) : (
+        <div className="flex items-center gap-1 pr-2">
+          {trigger}
+          {titleExtra}
+        </div>
+      )}
       {/* forceMount keeps the content once created; closed it is hidden. */}
       {mounted && (
         <CollapsibleContent

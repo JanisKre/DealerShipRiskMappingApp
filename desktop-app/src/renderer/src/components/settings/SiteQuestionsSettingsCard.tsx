@@ -556,7 +556,12 @@ export function SiteQuestionsSettingsCard({
           {answering ? t("settings.llmReady") : t("settings.llmNotReady")}
         </Badge>
       }
-      summary={t("siteQuestions.settings.summary")}
+      foldId="settings.siteQuestions"
+      summary={
+        answering && resolvedModel
+          ? `${t(`siteQuestions.engine.${answering}`)} · ${resolvedModel}`
+          : t("siteQuestions.settings.summary")
+      }
       // No long description under the title: the ⓘ holds it, the summary
       // line stays (FIX_RULES 6, R-SET-05).
       contentClassName="space-y-4"

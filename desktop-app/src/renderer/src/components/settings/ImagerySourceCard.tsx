@@ -76,6 +76,7 @@ export function ImagerySourceCard({
           )}
         </Badge>
       }
+      foldId="settings.imagery"
       summary={t("settings.satelliteSource.summary")}
       // No long description under the title: the ⓘ holds it, the summary
       // line stays (FIX_RULES 6, R-SET-05).

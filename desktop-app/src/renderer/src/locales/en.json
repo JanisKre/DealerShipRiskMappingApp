@@ -651,6 +651,9 @@
       "catalog": {
         "title": "Providers",
         "description": "Common hail data sources. A commercial provider needs a contract; your IT connects it through an interface in the app’s format (hazard API), with a translation service if needed. Only the hail value is used. Coverage per vendor information, October 2026.",
+        "connected_one": "{{count}} connected",
+        "connected_other": "{{count}} connected",
+        "connectedNone": "None connected",
         "customName": "Custom hazard API",
         "website": "Provider website",
         "license": {
@@ -3648,7 +3651,10 @@
     "detailMeta": "{{time}} · {{provider}} · {{model}} · {{host}} · {{seconds}} s · images: {{images}}",
     "request": "Request",
     "response": "Answer",
-    "summary": "Every request sent to an AI provider, stored on this computer only."
+    "summary": "Every request sent to an AI provider, stored on this computer only.",
+    "summaryOff": "Off: requests are not recorded.",
+    "summaryCount_one": "{{total}} request recorded",
+    "summaryCount_other": "{{total}} requests recorded"
   },
   "mcpServers": {
     "title": "Your own data sources in the chat (MCP)",

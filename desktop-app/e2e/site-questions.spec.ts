@@ -166,7 +166,8 @@ test("a local open model is downloaded, chosen and tested without leaving the co
     })
     .first();
   await expect(card).toBeVisible();
-  // Every card of the AI tab starts folded, with a one-line summary.
+  // Only the AI assistant starts open; the other cards of the AI tab are
+  // folded, with a one-line summary.
   const toggle = card.getByRole("button", {
     name: "Standort-Fragen am Luftbild",
     exact: true,

@@ -56,6 +56,7 @@ export function DealerDirectoryCard(): React.JSX.Element {
                 })}
         </Badge>
       }
+      foldId="settings.dealerDirectory"
       summary={t("settings.dealerDirectory.summary")}
       description={t("settings.dealerDirectory.description")}
       contentClassName="space-y-3 text-sm"

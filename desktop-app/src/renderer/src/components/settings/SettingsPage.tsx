@@ -50,7 +50,12 @@ import { AiPolicyNotice } from "./ManagedPolicy";
 import { BackupCard } from "./BackupCard";
 import { WeatherServiceCard } from "./WeatherServiceCard";
 
-/** The settings are split into three tabs instead of one long page. */
+/**
+ * The settings are split into three tabs instead of one long page. Each tab
+ * opens on its lead card (General, AI assistant, Hail data source); the rest
+ * is folded to a title, a status badge and the current value. A card whose
+ * state needs the user (no detection model, a waiting update) opens too.
+ */
 const SECTIONS = ["general", "ai", "data"] as const;
 type Section = (typeof SECTIONS)[number];
 
@@ -197,6 +202,7 @@ export function SettingsPage(): React.JSX.Element {
             })}
             description={t("settings.general.description")}
             defaultOpen
+            foldId="settings.general"
             contentClassName="divide-y"
           >
             <SettingRow
@@ -301,6 +307,7 @@ export function SettingsPage(): React.JSX.Element {
                   : t("settings.osmSource.badgePublic")}
               </Badge>
             }
+            foldId="settings.osm"
             summary={t("settings.osmSource.summary")}
             description={t("settings.osmSource.description")}
             contentClassName="space-y-1"

@@ -49,12 +49,31 @@ left of the title that turns down when open:
 - **`FoldableCard`**: title, its ⓘ, a status badge and a one-line summary
   while folded. Settings and Parameters use it for every card.
 - **`Disclosure`**: a bordered row with the title, the current value on the
-  right, and the detail on demand.
+  right, and the detail on demand. Its ⓘ goes into `titleExtra`, beside the
+  row and outside the toggle.
+
+Three levels, so a page shows what matters without opening anything and
+still does not flood:
+
+1. **Folded** answers "what is set?": the badge carries the state, the
+   summary the current value ("Anthropic Claude · model", "3 requests
+   recorded"). Until there is a value, the summary says what the card is for.
+2. **Open** shows the few controls most users need.
+3. **A `Disclosure` inside** holds lists and rare options (the hail provider
+   list, "Advanced …").
 
 Rules:
 
-- Folded by default, except the one thing the user came for (General in
-  Settings, the first tab's key facts).
+- Folded by default. Open by default (`defaultOpen`) is:
+  - the one lead card of a view, the thing the user came for. Settings:
+    General, AI assistant, Hail data source, one per tab. A lead card must
+    stay short when open; move its long lists into a `Disclosure`.
+  - a card whose state needs the user (no detection model, a waiting update,
+    a service that is on but not running). `defaultOpen` may turn true after
+    loading; the card then opens and stays open.
+- Cards on tabbed or revisited pages get a `foldId`: the user's own fold wins
+  over the default until the app is closed (`store/foldStore`), so a tab
+  change does not undo it. It is not saved: the next start is calm again.
 - "Advanced …" is the last row of a card and starts closed.
 - Content is created on first open and then kept, so a half-typed entry or a
   computed chart survives closing it.

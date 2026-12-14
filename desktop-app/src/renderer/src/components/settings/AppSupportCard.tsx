@@ -71,6 +71,8 @@ export function AppSupportCard({
 
   const supported = status !== null && status.state !== "unsupported";
   const busy = status?.state === "checking" || status?.state === "downloading";
+  const updateWaiting =
+    status?.state === "available" || status?.state === "ready";
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
@@ -150,7 +152,10 @@ export function AppSupportCard({
           {t("settings.support.version", { version: __APP_VERSION__ })}
         </Badge>
       }
-      summary={t("settings.support.summary")}
+      foldId="settings.support"
+      // A waiting update is the one thing here that needs the user.
+      defaultOpen={updateWaiting}
+      summary={updateWaiting ? statusText() : t("settings.support.summary")}
       description={t("settings.support.description")}
       contentClassName="divide-y text-sm"
     >

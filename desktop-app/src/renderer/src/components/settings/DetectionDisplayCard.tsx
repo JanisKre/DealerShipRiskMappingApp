@@ -128,6 +128,7 @@ export function DetectionDisplayCard(): React.JSX.Element {
   return (
     <FoldableCard
       title={t("settings.detectionDisplay.title")}
+      foldId="settings.detectionDisplay"
       summary={t("settings.detectionDisplay.summary", {
         shape: t(`settings.detectionDisplay.shapes.${display.shape}`),
         color: t(`settings.detectionDisplay.colors.${display.color}`),
