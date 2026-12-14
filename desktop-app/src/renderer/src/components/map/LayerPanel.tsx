@@ -412,6 +412,7 @@ export function LayerPanel({
             title={t("hailReplay.title")}
             badge={hailBadge}
             forceOpen={hailMapMode != null}
+            tall
           >
             <HailSimSection />
           </Section>

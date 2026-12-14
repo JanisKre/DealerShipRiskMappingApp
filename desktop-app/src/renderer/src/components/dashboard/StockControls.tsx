@@ -96,7 +96,11 @@ export function ThresholdSlider({
     >
       <div className="space-y-1">
         <div className="flex min-h-7 items-center justify-between gap-2">
-          <Label htmlFor={id} className="whitespace-nowrap text-xs">
+          <Label
+            id={`${id}-label`}
+            htmlFor={id}
+            className="whitespace-nowrap text-xs"
+          >
             {t("dashboard.detailDialog.imageryHistory.trend.threshold")}{" "}
             <span className="tabular-nums">
               {formatThreshold(value, i18n.language)}
@@ -113,6 +117,7 @@ export function ThresholdSlider({
         </div>
         <Slider
           id={id}
+          aria-labelledby={`${id}-label`}
           min={min}
           max={max}
           step={0.01}

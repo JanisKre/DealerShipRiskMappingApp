@@ -3,18 +3,16 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { errorReason, notify } from "@renderer/lib/notify";
 import {
+  classDamageFromParameters,
   MAX_FOOTPRINT_BYTES,
   summarizeEvent,
-  type HailEventCell,
   type HailEventDetail,
 } from "@shared/hail-events";
 import {
-  generateOutbreak,
-  generateStorm,
-  rng,
-  SIM_HEADINGS,
+  findWorstTrack,
+  simulateRecipe,
   simulationEvidence,
-  stormAlongPath,
+  type SimRecipe,
 } from "@shared/hail-sim";
 import {
   showCorridor,
@@ -23,7 +21,7 @@ import {
 } from "@renderer/store/hailReplayStore";
 import { useAppStore } from "@renderer/store/appStore";
 import { SCENARIO_MODEL_VERSION } from "@renderer/components/map/ScenarioFromSentence";
-import { usePortfolioTargets } from "./useHailEventImpact";
+import { usePortfolioSites, usePortfolioTargets } from "./useHailEventImpact";
 
 /** Afternoon of today (13:00 UTC): when generated storms start. */
 function simulationStart(): number {
@@ -31,17 +29,28 @@ function simulationStart(): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 13);
 }
 
-function simulationDetail(
-  id: string,
+/**
+ * Shows the storm of a recipe at the panel's settings and keeps the recipe,
+ * so the settings go on changing this storm. False when the recipe gives
+ * no storm (a line without length).
+ */
+function showRecipe(
+  recipe: SimRecipe,
   source: "simulation" | "drawn",
   name: string,
-  cells: HailEventCell[],
-): HailEventDetail {
-  return {
-    summary: summarizeEvent(id, source, name, true, cells),
+): boolean {
+  const cells = simulateRecipe(recipe, useHailReplayStore.getState().sim);
+  if (cells.length === 0) return false;
+  const detail: HailEventDetail = {
+    summary: summarizeEvent(`sim-${recipe.seed}`, source, name, true, cells),
     cells,
-    evidence: simulationEvidence(source),
+    evidence: simulationEvidence(
+      source,
+      recipe.kind === "through" ? recipe.searched : undefined,
+    ),
   };
+  showStorm(detail, true, recipe);
+  return true;
 }
 
 /** Known import errors of the main process, in the UI's language. */
@@ -70,6 +79,8 @@ export function useHailSimActions(): {
   simulateOutbreak: (aim: "portfolio" | "germany") => void;
   simulateAt: (point: [number, number]) => void;
   simulateAlong: (path: [number, number][]) => void;
+  /** False when the portfolio has no location to search from. */
+  simulateWorstTrack: () => boolean;
   finishDrawing: (path: [number, number][]) => void;
   loadHistoric: (day: string) => Promise<void>;
   saveCurrent: () => Promise<void>;
@@ -79,6 +90,7 @@ export function useHailSimActions(): {
   const { t } = useTranslation();
   const store = useHailReplayStore;
   const targets = usePortfolioTargets();
+  const sites = usePortfolioSites();
 
   const refresh = useCallback(async (): Promise<void> => {
     const s = store.getState();
@@ -126,64 +138,33 @@ export function useHailSimActions(): {
   const simulateOutbreak = useCallback(
     (aim: "portfolio" | "germany"): void => {
       const seed = nextSeed();
-      const { sim } = store.getState();
-      let aimed: Array<[number, number]> | undefined;
-      if (aim === "portfolio" && targets.length > 0) {
-        // A random pick of locations, the same for the same seed.
-        const random = rng(seed * 7919);
-        const pool = [...targets];
-        aimed = [];
-        while (aimed.length < sim.storms && pool.length > 0) {
-          aimed.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-        }
-      }
-      const cells = generateOutbreak({
-        seed,
-        storms: sim.storms,
-        strength: sim.strength,
-        heading: sim.heading,
-        t0: simulationStart(),
-        targets: aimed,
-      });
-      const name = t(
-        aim === "portfolio"
-          ? "hailReplay.simNamePortfolio"
-          : "hailReplay.simNameGermany",
-        { seed },
-      );
-      showStorm(
-        simulationDetail(`sim-${seed}`, "simulation", name, cells),
-        true,
+      const onPortfolio = aim === "portfolio" && targets.length > 0;
+      showRecipe(
+        {
+          kind: "outbreak",
+          seed,
+          t0: simulationStart(),
+          pool: onPortfolio ? targets : undefined,
+        },
+        "simulation",
+        t(
+          onPortfolio
+            ? "hailReplay.simNamePortfolio"
+            : "hailReplay.simNameGermany",
+          { seed },
+        ),
       );
     },
-    [nextSeed, store, t, targets],
+    [nextSeed, t, targets],
   );
 
   const simulateAt = useCallback(
     (point: [number, number]): void => {
       const seed = nextSeed();
-      const { sim } = store.getState();
-      const random = rng(seed);
-      const cells = generateStorm(
-        {
-          start: point,
-          headingDeg: SIM_HEADINGS[sim.heading] + (random() - 0.5) * 10,
-          speedKmh: 45,
-          durationMin: 90,
-          strength: sim.strength,
-          t0: simulationStart(),
-          track: 0,
-        },
-        random,
-      );
-      showStorm(
-        simulationDetail(
-          `sim-${seed}`,
-          "simulation",
-          t("hailReplay.simNamePoint", { seed }),
-          cells,
-        ),
-        true,
+      showRecipe(
+        { kind: "point", seed, t0: simulationStart(), start: point },
+        "simulation",
+        t("hailReplay.simNamePoint", { seed }),
       );
       store.getState().setMapMode(null);
     },
@@ -193,28 +174,45 @@ export function useHailSimActions(): {
   const simulateAlong = useCallback(
     (path: [number, number][]): void => {
       const seed = nextSeed();
-      const { draw, sim } = store.getState();
-      const cells = stormAlongPath(
-        path,
-        draw.speedKmh,
-        sim.strength,
-        simulationStart(),
-        seed,
+      const shown = showRecipe(
+        { kind: "track", seed, t0: simulationStart(), path },
+        "drawn",
+        t("hailReplay.drawnName", { seed }),
       );
-      if (cells.length === 0) return;
-      showStorm(
-        simulationDetail(
-          `sim-${seed}`,
-          "drawn",
-          t("hailReplay.drawnName", { seed }),
-          cells,
-        ),
-        true,
-      );
-      store.getState().setMapMode(null);
+      if (shown) store.getState().setMapMode(null);
     },
     [nextSeed, store, t],
   );
+
+  /**
+   * The straight track with the largest loss at the panel's strength,
+   * speed and duration. The direction found becomes the panel's direction,
+   * so turning it from there shows how much the loss depends on it.
+   */
+  const simulateWorstTrack = useCallback((): boolean => {
+    const { sim, radiusKm } = store.getState();
+    const seed = nextSeed();
+    const t0 = simulationStart();
+    const worst = findWorstTrack(
+      sites,
+      classDamageFromParameters(useAppStore.getState().parameters),
+      sim,
+      { seed, t0, radiusKm },
+    );
+    if (!worst) return false;
+    store.getState().setSim({ headingDeg: worst.headingDeg });
+    return showRecipe(
+      {
+        kind: "through",
+        seed,
+        t0,
+        center: worst.center,
+        searched: worst.searched,
+      },
+      "simulation",
+      t("hailReplay.worstName", { seed }),
+    );
+  }, [nextSeed, sites, store, t]);
 
   /**
    * A finished line on the map: a storm along it, or the corridor (which
@@ -327,6 +325,7 @@ export function useHailSimActions(): {
     simulateOutbreak,
     simulateAt,
     simulateAlong,
+    simulateWorstTrack,
     finishDrawing,
     loadHistoric,
     saveCurrent,

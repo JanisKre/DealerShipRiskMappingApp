@@ -19,6 +19,7 @@ export function Section({
   badge,
   defaultOpen = false,
   forceOpen = false,
+  tall = false,
   children,
 }: Readonly<{
   icon?: React.ReactNode;
@@ -27,6 +28,11 @@ export function Section({
   defaultOpen?: boolean;
   /** Opens the section when it turns true (e.g. editing started elsewhere). */
   forceOpen?: boolean;
+  /**
+   * A section with a whole form (hail scenarios): opened, it moves to the
+   * top of the panel, so as much of it as fits is in view.
+   */
+  tall?: boolean;
   children: React.ReactNode;
 }>): React.JSX.Element {
   const [open, setOpen] = useState(defaultOpen || forceOpen);
@@ -40,8 +46,11 @@ export function Section({
   useEffect(() => {
     if (!open || !openedByClick.current) return;
     openedByClick.current = false;
-    rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [open]);
+    rootRef.current?.scrollIntoView({
+      block: tall ? "start" : "nearest",
+      behavior: "smooth",
+    });
+  }, [open, tall]);
   return (
     <div ref={rootRef} className="-mx-3 border-t first:border-t-0">
       <Disclosure

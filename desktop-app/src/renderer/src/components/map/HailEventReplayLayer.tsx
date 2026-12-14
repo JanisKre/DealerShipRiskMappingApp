@@ -13,7 +13,7 @@ import {
   useHailEventImpact,
   useShiftedEventCells,
 } from "@renderer/lib/useHailEventImpact";
-import { groundKm } from "@shared/hail-sim";
+import { groundKm, headingOf } from "@shared/hail-sim";
 import { useHailSimActions } from "@renderer/lib/useHailSimActions";
 import { useMap } from "./leaflet-react";
 
@@ -23,6 +23,23 @@ export const HAIL_CLASS_COLOR: Record<RadarHailClass, string> = {
   hail: "#ea580c",
   large: "#b91c1c",
 };
+
+/** Colour of the track lines and their arrowheads. */
+const TRACK_COLOR = "#7f1d1d";
+/** Arrowheads are drawn up to this many tracks; a radar day has hundreds. */
+const MAX_TRACK_ARROWS = 24;
+
+/** Arrowhead at the end of a track, pointing where the storm moves. */
+function trackArrow(headingDeg: number): L.DivIcon {
+  return L.divIcon({
+    className: "",
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+    html:
+      '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">' +
+      `<path transform="rotate(${Math.round(headingDeg)} 8 8)" d="M8 1.5 13.5 13.5 8 11 2.5 13.5Z" fill="${TRACK_COLOR}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+  });
+}
 
 /** A site counts as "just hit" for this long (radar time) and pulses. */
 const JUST_HIT_MS = 15 * 60 * 1000;
@@ -189,12 +206,12 @@ export function HailEventReplayLayer(): null {
         [n, e],
       ],
       {
-        // Room for the event card at the top and the layer panel at the
-        // bottom right; at most a third of a narrow map each, or Leaflet
-        // would zoom out to Europe.
-        paddingTopLeft: [48, Math.min(200, map.getSize().y * 0.3)],
+        // Room for the event card on the left and the layer panel on the
+        // right, so neither covers the storm; at most 30 % of a narrow
+        // map each, or Leaflet would zoom out to Europe.
+        paddingTopLeft: [Math.min(380, map.getSize().x * 0.3), 24],
         paddingBottomRight: [
-          Math.min(280, map.getSize().x * 0.3),
+          Math.min(300, map.getSize().x * 0.3),
           Math.min(96, map.getSize().y * 0.15),
         ],
         maxZoom: 11,
@@ -296,15 +313,33 @@ export function HailEventReplayLayer(): null {
       line.push([c.p[1], c.p[0]]);
       byTrack.set(c.track, line);
     }
+    const arrows = byTrack.size <= MAX_TRACK_ARROWS;
     for (const line of byTrack.values()) {
       if (line.length < 2) continue;
+      // A light casing under the dashes: the line reads on the aerial
+      // image and on the street map alike.
       L.polyline(line, {
         renderer,
         interactive: false,
-        color: "#7f1d1d",
-        weight: 1.5,
+        color: "#fff",
+        weight: 4,
         opacity: 0.55,
-        dashArray: "4 4",
+      }).addTo(g.tracks);
+      L.polyline(line, {
+        renderer,
+        interactive: false,
+        color: TRACK_COLOR,
+        weight: 2,
+        opacity: 0.9,
+        dashArray: "5 5",
+      }).addTo(g.tracks);
+      if (!arrows) continue;
+      const last = line[line.length - 1];
+      const before = line[line.length - 2];
+      L.marker(last, {
+        icon: trackArrow(headingOf([before[1], before[0]], [last[1], last[0]])),
+        interactive: false,
+        keyboard: false,
       }).addTo(g.tracks);
     }
   }, [cells, renderer]);

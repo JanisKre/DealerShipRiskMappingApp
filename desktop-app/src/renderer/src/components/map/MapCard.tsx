@@ -41,7 +41,10 @@ export const MapCard = forwardRef<
     onOpenChange?: (open: boolean) => void;
     className?: string;
     detailsClassName?: string;
-    /** Accessible name of the toggle when the title alone is not enough. */
+    /**
+     * Read before the heading when the title alone does not say what the
+     * toggle opens ("Details"). The visible heading stays part of the name.
+     */
     toggleLabel?: string;
     "data-testid"?: string;
   }>
@@ -71,6 +74,9 @@ export const MapCard = forwardRef<
 
   const heading = (
     <>
+      {foldable && toggleLabel && (
+        <span className="sr-only">{`${toggleLabel}: `}</span>
+      )}
       {foldable && (
         <ChevronRight
           aria-hidden
@@ -120,7 +126,6 @@ export const MapCard = forwardRef<
           {foldable ? (
             <CollapsibleTrigger
               ref={triggerRef}
-              aria-label={toggleLabel}
               className="-mx-1 flex min-w-0 flex-1 items-start gap-1.5 rounded-md px-1 py-0.5 text-left text-card-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {heading}

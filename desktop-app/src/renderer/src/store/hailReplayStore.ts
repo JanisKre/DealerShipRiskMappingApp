@@ -1,11 +1,19 @@
 import { create } from "zustand";
 import {
   NO_SHIFT,
+  summarizeEvent,
   type EventShift,
   type HailEventDetail,
   type HailEventList,
 } from "@shared/hail-events";
-import type { SimHeading, SimStrength } from "@shared/hail-sim";
+import {
+  SIM_DEFAULT_DURATION_MIN,
+  SIM_DEFAULT_HEADING_DEG,
+  SIM_DEFAULT_SPEED_KMH,
+  simulateRecipe,
+  type SimRecipe,
+  type SimSettings,
+} from "@shared/hail-sim";
 import type { HailstormScenario } from "@shared/types";
 import { RADAR_HAIL_RADIUS_KM } from "@shared/radar-hail";
 import { useAppStore } from "./appStore";
@@ -72,14 +80,15 @@ interface HailReplayState {
   /** A location counts as reached within this distance of a cell. */
   radiusKm: number;
   mapMode: HailMapMode;
-  sim: {
-    strength: SimStrength;
-    heading: SimHeading;
-    storms: number;
-    seed: number;
-  };
-  /** A drawn line: storm track or corridor; a track uses `sim.strength`. */
-  draw: { kind: DrawKind; speedKmh: number };
+  /** Settings of the next storm, and of the generated storm on the map. */
+  sim: SimSettings & { seed: number };
+  /**
+   * How the storm on the map was generated, while it can still be made
+   * again with other settings; null for an opened, saved or real event.
+   */
+  recipe: SimRecipe | null;
+  /** A drawn line: storm track or corridor; a track uses the `sim` settings. */
+  draw: { kind: DrawKind };
   /** Settings of the next corridor (the drawn one carries its own). */
   corridor: CorridorSettings;
   /** Points of the track being drawn ([lon, lat]). */
@@ -93,8 +102,15 @@ interface HailReplayState {
   setList: (list: HailEventList | null) => void;
   setListLoading: (loading: boolean) => void;
   setListError: (error: string | null) => void;
-  /** Loads an event; `autoplay` starts it at once. */
-  setDetail: (detail: HailEventDetail | null, autoplay?: boolean) => void;
+  /**
+   * Loads an event; `autoplay` starts it at once. `recipe` keeps a
+   * generated storm adjustable (see `tune`).
+   */
+  setDetail: (
+    detail: HailEventDetail | null,
+    autoplay?: boolean,
+    recipe?: SimRecipe | null,
+  ) => void;
   setDetailLoading: (loading: boolean) => void;
   setTime: (time: number) => void;
   setPlaying: (playing: boolean) => void;
@@ -103,6 +119,13 @@ interface HailReplayState {
   setRadiusKm: (km: number) => void;
   setMapMode: (mode: HailMapMode) => void;
   setSim: (patch: Partial<HailReplayState["sim"]>) => void;
+  /**
+   * Changes a setting and, when the storm on the map was generated here,
+   * makes that storm again with it: same seed and place, so the figures
+   * answer "what if it were stronger, faster, turned". The replay keeps
+   * its place in the storm's life and its shift.
+   */
+  tune: (patch: Partial<SimSettings>) => void;
   setDraw: (patch: Partial<HailReplayState["draw"]>) => void;
   setCorridor: (patch: Partial<CorridorSettings>) => void;
   setDrawPoints: (points: [number, number][]) => void;
@@ -125,8 +148,16 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   shift: NO_SHIFT,
   radiusKm: RADAR_HAIL_RADIUS_KM,
   mapMode: null,
-  sim: { strength: "severe", heading: "sw-ne", storms: 5, seed: 1 },
-  draw: { kind: "track", speedKmh: 50 },
+  sim: {
+    strength: "severe",
+    headingDeg: SIM_DEFAULT_HEADING_DEG,
+    speedKmh: SIM_DEFAULT_SPEED_KMH,
+    durationMin: SIM_DEFAULT_DURATION_MIN,
+    storms: 5,
+    seed: 1,
+  },
+  recipe: null,
+  draw: { kind: "track" },
   corridor: {
     widthKm: 20,
     intensityLevel: "HIGH",
@@ -144,9 +175,10 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   setListLoading: (listLoading) => set({ listLoading }),
   setListError: (listError) => set({ listError }),
   // A new event starts at its beginning, unshifted.
-  setDetail: (detail, autoplay = false) =>
+  setDetail: (detail, autoplay = false, recipe = null) =>
     set({
       detail,
+      recipe: detail ? recipe : null,
       time: detail?.summary.timed
         ? detail.summary.start
         : (detail?.summary.end ?? 0),
@@ -161,6 +193,34 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   setRadiusKm: (radiusKm) => set({ radiusKm }),
   setMapMode: (mapMode) => set({ mapMode, drawPoints: [] }),
   setSim: (patch) => set((s) => ({ sim: { ...s.sim, ...patch } })),
+  tune: (patch) =>
+    set((s) => {
+      const sim = { ...s.sim, ...patch };
+      if (!s.recipe || !s.detail) return { sim };
+      const cells = simulateRecipe(s.recipe, sim);
+      if (cells.length === 0) return { sim };
+      const { summary } = s.detail;
+      const next = summarizeEvent(
+        summary.id,
+        summary.source,
+        summary.name,
+        true,
+        cells,
+      );
+      // The same moment of the storm's life, not the same clock time: a
+      // faster or longer storm has another length.
+      const span = summary.end - summary.start;
+      const lived = span > 0 ? (s.time - summary.start) / span : 0;
+      return {
+        sim,
+        detail: { ...s.detail, summary: next, cells },
+        time:
+          s.time >= summary.end
+            ? // Past the end stays as far past it (the storm has faded).
+              next.end + (s.time - summary.end)
+            : next.start + Math.max(0, lived) * (next.end - next.start),
+      };
+    }),
   setDraw: (patch) => set((s) => ({ draw: { ...s.draw, ...patch } })),
   setCorridor: (patch) =>
     set((s) => ({ corridor: { ...s.corridor, ...patch } })),
@@ -174,9 +234,13 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
  * corridor and a corridor the place of the storm. Both at once stacked two
  * result cards over the map, each with figures of its own.
  */
-export function showStorm(detail: HailEventDetail, autoplay = false): void {
+export function showStorm(
+  detail: HailEventDetail,
+  autoplay = false,
+  recipe: SimRecipe | null = null,
+): void {
   useAppStore.getState().setScenario(null);
-  useHailReplayStore.getState().setDetail(detail, autoplay);
+  useHailReplayStore.getState().setDetail(detail, autoplay, recipe);
 }
 
 export function showCorridor(corridor: HailstormScenario): void {

@@ -315,7 +315,7 @@ describe.skipIf(!Sqlite)("radar archive and replay (SQLite)", () => {
       seed: 9,
       storms: 2,
       strength: "severe",
-      heading: "sw-ne",
+      headingDeg: 55,
       t0: DAY_A,
     });
     const first = events.saveScenario("Test", "simulation", cells);

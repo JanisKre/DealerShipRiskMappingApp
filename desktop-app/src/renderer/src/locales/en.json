@@ -3202,8 +3202,6 @@
     "importFailed": "Import failed",
     "resetShift": "Reset",
     "stressLoss": "Loss",
-    "moreHits_one": "and {{count}} more location",
-    "moreHits_other": "and {{count}} more locations",
     "play": "Play",
     "pause": "Pause",
     "restart": "Play from the start",
@@ -3217,14 +3215,14 @@
     "hitsList": "Locations reached",
     "title": "Hail scenarios",
     "tabs": {
-      "create": "New hailstorm",
-      "open": "Real & saved hailstorms"
+      "create": "New",
+      "open": "Open"
     },
     "path": "Path",
     "paths": {
-      "auto": "Automatic",
-      "start": "From a start point",
-      "line": "Along a line"
+      "auto": "Portfolio",
+      "start": "Start point",
+      "line": "Line"
     },
     "moreSettings": "More settings",
     "staticCorridor": "Static corridor",
@@ -3234,20 +3232,12 @@
       "severe": "Severe",
       "extreme": "Extreme"
     },
-    "heading": "Direction",
-    "headings": {
-      "sw-ne": "SW → NE",
-      "w-e": "W → E",
-      "s-n": "S → N",
-      "nw-se": "NW → SE"
-    },
     "storms_one": "{{count}} storm",
     "storms_other": "{{count}} storms",
     "simPortfolio": "On my portfolio",
     "simGermany": "Random over Germany",
     "pickStart": "Start point by click",
     "noPortfolio": "Storms on the portfolio need locations with coordinates.",
-    "speedKmh": "Storm speed",
     "drawTrack": "Draw a storm track",
     "drawHint": "Click the track's points on the map, double-click to finish. The storm then moves along the line in 5-minute steps.",
     "historicIntro": "Real storm days since 2001 from the DWD radar climatology (RADKLIM). The most intense precipitation cores serve as a hail indicator. One day is 10–35 MB from DWD.",
@@ -3317,8 +3307,6 @@
     "listLoading": "Loading saved events…",
     "libraryList": "Saved events",
     "deleteEventNamed": "Delete “{{name}}”",
-    "speedShort": "Speed",
-    "returnPeriodShort": "Return period",
     "importInvalidJson": "The file is not valid JSON.",
     "importNotGeojson": "Expected a GeoJSON FeatureCollection or Feature.",
     "importNoPolygons": "The file has no polygon footprints in WGS84 (lon/lat).",
@@ -3326,7 +3314,38 @@
     "intro": "Send a hailstorm across the map and see which locations it hits and what that costs.",
     "peakClass": "Peak: {{hail}}",
     "deleteConfirmTitle": "Delete “{{name}}”?",
-    "deleteConfirmBody": "The saved hailstorm is removed from the list. This cannot be undone."
+    "deleteConfirmBody": "The saved hailstorm is removed from the list. This cannot be undone.",
+    "pathHints": {
+      "auto": "Hailstorms move across randomly picked locations.",
+      "start": "A hailstorm moves on from a point you click on the map."
+    },
+    "headingTo": "Direction: toward {{dir}} ({{deg}}°)",
+    "compass": {
+      "n": "N",
+      "ne": "NE",
+      "e": "E",
+      "se": "SE",
+      "s": "S",
+      "sw": "SW",
+      "w": "W",
+      "nw": "NW"
+    },
+    "speedValue": "Storm speed: {{kmh}} km/h",
+    "durationValue": "Duration: {{min}} min · about {{km}} km of track",
+    "strengthHint": "{{hail}} · cell up to {{km}} km wide · damage rate {{rate}}",
+    "damageRate": "Damage rate {{rate}}",
+    "simAgain": "Roll again",
+    "simWorst": "Least favorable track",
+    "simWorstHint": "Searches straight tracks through the locations for the one with the largest loss, at the chosen strength, speed and duration.",
+    "worstName": "Least favorable track #{{seed}}",
+    "worstNote": "Least favorable of {{tracks}} straight tracks through the locations: a search, not a proven maximum.",
+    "liveNote": "The settings change “{{name}}” at once.",
+    "nextHit": "Jump to the next location reached",
+    "hitOrder": "Order of the locations",
+    "hitOrders": {
+      "time": "By time",
+      "loss": "By loss"
+    }
   },
   "aiInsight": {
     "copy": "Copy",

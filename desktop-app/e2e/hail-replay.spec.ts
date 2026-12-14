@@ -6,6 +6,7 @@ import {
   NO_MOUSE_DRAG,
   type LaunchedApp,
 } from "./app";
+import { seriousViolations } from "./axe";
 
 /**
  * Hail scenarios end to end: a made-up portfolio near Dresden
@@ -114,10 +115,12 @@ const result = (): ReturnType<Page["getByTestId"]> =>
 const reached = (): ReturnType<Page["getByRole"]> =>
   page.getByRole("list", { name: "Erreichte Standorte" });
 
-/** Chooses where the next storm's path comes from. */
-async function choosePath(name: string): Promise<void> {
-  await page.locator("#storm-path").click();
-  await page.getByRole("option", { name }).click();
+const section = (): ReturnType<Page["getByTestId"]> =>
+  page.getByTestId("hail-section");
+
+/** Chooses one of a setting's options (path, strength) in the section. */
+async function choose(name: string): Promise<void> {
+  await section().getByRole("radio", { name, exact: true }).click();
 }
 
 async function openDetails(): Promise<void> {
@@ -141,6 +144,26 @@ test("storms generated on the portfolio play and reach its locations", async () 
   await expect(reached().getByRole("button")).toHaveCount(3);
   await shot("hail-sim-details");
 
+  // The settings are not a form: they change the storms on the map. The
+  // same storm day, now without large hail; the next click rolls another.
+  await expect(page.getByTestId("hail-section-note")).toHaveText(
+    /^Die Einstellungen ändern „Unwetter auf Portfolio #\d+“ sofort\.$/,
+  );
+  const name = await result().getByText(/^Unwetter auf Portfolio #\d+$/);
+  const before = await name.textContent();
+  await choose("Mäßig");
+  await expect(
+    result().getByText(/^Simuliert · 5 Züge · Hagel$/),
+  ).toBeVisible();
+  await expect(name).toHaveText(before!);
+  await expect(reached().getByRole("button")).toHaveCount(3);
+  await expect(
+    section().getByRole("button", { name: "Neu würfeln" }),
+  ).toBeVisible();
+  await choose("Schwer");
+  await expect(result().getByText(/^Simuliert ·.*Großhagel$/)).toBeVisible();
+  await shot("hail-sim-tuned");
+
   // Saved as a scenario, it appears among the real and saved storms.
   await result()
     .getByRole("button", { name: "Als Szenario speichern" })
@@ -148,19 +171,55 @@ test("storms generated on the portfolio play and reach its locations", async () 
   await expect(
     page.getByText(/„Unwetter auf Portfolio #\d+“ gespeichert$/),
   ).toBeVisible();
-  await page
-    .getByRole("tab", { name: "Echte & gespeicherte Hagelunwetter" })
-    .click();
+  await page.getByRole("tab", { name: "Öffnen" }).click();
   await expect(
-    page
-      .getByTestId("hail-section")
-      .getByRole("button", { name: /^Unwetter auf Portfolio #\d+/ }),
+    section().getByRole("button", { name: /^Unwetter auf Portfolio #\d+/ }),
   ).toBeVisible();
 });
 
+test("the least favourable track runs through two locations and follows the direction", async () => {
+  await page.getByRole("tab", { name: "Neu" }).click();
+  await section().getByRole("button", { name: "Ungünstigste Zugbahn" }).click();
+  await expect(result().getByText(/^Ungünstigste Zugbahn #\d+$/)).toBeVisible();
+  await openDetails();
+  // West and east lie on one line; no straight track reaches all three.
+  await expect(reached().getByRole("button")).toHaveCount(2);
+  await expect(
+    reached().getByRole("button", { name: /Autohaus West/ }),
+  ).toBeVisible();
+  await expect(
+    reached().getByRole("button", { name: /Autohaus Ost/ }),
+  ).toBeVisible();
+  await expect(result().getByText(/geraden Zugbahnen/)).toBeVisible();
+  // The direction found is the panel's direction now.
+  await expect(section().getByText("Zugrichtung: nach O (90°)")).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await shot("hail-worst-track");
+
+  // Turned by 50° (PageUp moves a Radix slider ten steps) the track
+  // leaves the line of the two.
+  await page.locator("#sim-heading").focus();
+  await page.keyboard.press("PageUp");
+  await expect(
+    section().getByText("Zugrichtung: nach SO (140°)"),
+  ).toBeVisible();
+  await expect(reached().getByRole("button")).toHaveCount(1);
+
+  // The general accessibility run never opens these parts: the card with
+  // its details and player, and the section with all of its sliders.
+  await section()
+    .getByRole("button", { name: "Weitere Einstellungen" })
+    .click();
+  await expect(page.locator("#sim-storms")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(500);
+  expect(await seriousViolations(page, "hail scenario open")).toEqual([]);
+  await page.emulateMedia({ reducedMotion: null });
+});
+
 test("a drawn track becomes a storm that moves along it", async () => {
-  await page.getByRole("tab", { name: "Neues Hagelunwetter" }).click();
-  await choosePath("Entlang einer Linie");
+  await page.getByRole("tab", { name: "Neu" }).click();
+  await choose("Linie");
   await page.getByRole("button", { name: "Zugbahn einzeichnen" }).click();
   await expect(page.getByTestId("hail-hint")).toBeVisible();
   const map = page.locator(".leaflet-container");
@@ -179,14 +238,10 @@ test("a drawn track becomes a storm that moves along it", async () => {
 });
 
 test("an imported storm reaches the locations on its path and can be dragged off them", async () => {
-  await page
-    .getByRole("tab", { name: "Echte & gespeicherte Hagelunwetter" })
-    .click();
+  await page.getByRole("tab", { name: "Öffnen" }).click();
   // A known storm day is offered until it has been loaded from DWD.
   await expect(
-    page
-      .getByTestId("hail-section")
-      .getByRole("button", { name: /Andreas.*Laden/ }),
+    section().getByRole("button", { name: /Andreas.*Laden/ }),
   ).toBeVisible();
   await page.locator('input[type="file"][accept*="geojson"]').setInputFiles({
     name: "Teststurm.geojson",
@@ -234,8 +289,8 @@ test("an imported storm reaches the locations on its path and can be dragged off
 });
 
 test("a drawn corridor shows its impact, follows its settings and can be removed", async () => {
-  await page.getByRole("tab", { name: "Neues Hagelunwetter" }).click();
-  await choosePath("Entlang einer Linie");
+  await page.getByRole("tab", { name: "Neu" }).click();
+  await choose("Linie");
   await page.getByRole("checkbox", { name: /^Statischer Korridor/ }).click();
   await page.getByRole("button", { name: "Korridor einzeichnen" }).click();
   // Drawing a corridor works like drawing a storm track.
@@ -258,8 +313,7 @@ test("a drawn corridor shows its impact, follows its settings and can be removed
   // A Radix slider: PageUp moves ten steps (20 → 60 km).
   await page.locator("#corridor-width").focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
-  await page.locator("#corridor-intensity").click();
-  await page.getByRole("option", { name: "Extrem" }).click();
+  await choose("Extrem");
   await expect(card).toContainText("Korridor · Extrem · 60 km · 100 Jahre");
   await expect(
     page.getByRole("button", { name: "Korridor neu zeichnen" }),

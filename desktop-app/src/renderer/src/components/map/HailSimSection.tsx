@@ -4,18 +4,23 @@ import { useShallow } from "zustand/react/shallow";
 import {
   Building2,
   Crosshair,
+  Dices,
   FileUp,
   Loader2,
   PenLine,
   RefreshCw,
   Shuffle,
+  Target,
   Trash2,
 } from "lucide-react";
-import type { HailEventSummary } from "@shared/hail-events";
 import {
-  SIM_HEADINGS,
+  classDamageFromParameters,
+  type HailEventSummary,
+} from "@shared/hail-events";
+import {
+  compassOf,
   SIM_STRENGTHS,
-  type SimHeading,
+  trackLengthKm,
   type SimStrength,
 } from "@shared/hail-sim";
 import type { HailstormScenario } from "@shared/types";
@@ -39,19 +44,21 @@ import { Label } from "@renderer/components/ui/label";
 import { Slider } from "@renderer/components/ui/slider";
 import { Toggle } from "@renderer/components/ui/toggle";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@renderer/components/ui/select";
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@renderer/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@renderer/components/ui/tooltip";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@renderer/components/ui/tabs";
-import { isoDate, num } from "@renderer/lib/format";
+import { isoDate, num, pct } from "@renderer/lib/format";
 import { usePortfolioTargets } from "@renderer/lib/useHailEventImpact";
 import { useHailSimActions } from "@renderer/lib/useHailSimActions";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
@@ -68,7 +75,6 @@ import { ScenarioFromSentence } from "./ScenarioFromSentence";
 import { replayClockLabel, replayDateLabel } from "@renderer/lib/hailTime";
 import {
   PANEL_ACTION_CLASS,
-  PANEL_CONTROL_CLASS,
   PANEL_HINT_CLASS,
   PANEL_LABEL_CLASS,
 } from "./panelStyles";
@@ -83,7 +89,6 @@ const KNOWN_DAYS = [
 const MODES: HailPanelTab[] = ["create", "open"];
 const PATHS: StormPath[] = ["auto", "start", "line"];
 const RETURN_PERIODS = [10, 50, 100] as const;
-const TRACK_SPEEDS = [30, 50, 70];
 
 /** Id under which the main process stores a loaded historic day. */
 function storedDayId(day: string): string {
@@ -98,13 +103,10 @@ function yesterday(): string {
 function Field({
   id,
   label,
-  title,
   children,
 }: Readonly<{
   id: string;
   label: string;
-  /** Full name when the label is shortened to fit a column. */
-  title?: string;
   children: React.ReactNode;
 }>): React.JSX.Element {
   return (
@@ -112,7 +114,6 @@ function Field({
       <Label
         id={`${id}-label`}
         htmlFor={id}
-        title={title}
         className={`${PANEL_LABEL_CLASS} block truncate`}
       >
         {label}
@@ -122,8 +123,11 @@ function Field({
   );
 }
 
-/** A select of fixed options in the panel's control style. */
-function OptionSelect<T extends string>({
+/**
+ * One of a few short options side by side, across the panel. The group is
+ * named by its field label.
+ */
+function OptionToggle<T extends string>({
   id,
   value,
   options,
@@ -137,18 +141,23 @@ function OptionSelect<T extends string>({
   onChange: (v: T) => void;
 }>): React.JSX.Element {
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as T)}>
-      <SelectTrigger id={id} className={PANEL_CONTROL_CLASS}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o} value={o}>
-            {label(o)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ToggleGroup
+      id={id}
+      type="single"
+      variant="outline"
+      size="sm"
+      className="w-full bg-background"
+      aria-labelledby={`${id}-label`}
+      value={value}
+      // Radix sends "" when the active option is clicked again: keep it.
+      onValueChange={(next) => next && onChange(next as T)}
+    >
+      {options.map((o) => (
+        <ToggleGroupItem key={o} value={o}>
+          {label(o)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -162,31 +171,106 @@ function MoreSettings({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // The row is the last of the section: opened by hand, its settings lie
+  // below the visible part of the panel, so bring them into view.
+  const openedByClick = useRef(false);
+  useEffect(() => {
+    if (!open || !openedByClick.current) return;
+    openedByClick.current = false;
+    rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open]);
   return (
-    <Disclosure
-      title={t("hailReplay.moreSettings")}
-      open={open || forceOpen}
-      onOpenChange={setOpen}
-      contentClassName="space-y-2.5"
-    >
-      {children}
-    </Disclosure>
+    <div ref={rootRef}>
+      <Disclosure
+        title={t("hailReplay.moreSettings")}
+        open={open || forceOpen}
+        onOpenChange={(next) => {
+          openedByClick.current = next;
+          setOpen(next);
+        }}
+        contentClassName="space-y-2.5"
+      >
+        {children}
+      </Disclosure>
+    </div>
   );
 }
 
-/** Direction of motion of a generated storm. */
+/**
+ * Direction a generated storm moves in, free to the degree. With a
+ * generated storm on the map, turning it turns that storm.
+ */
 function HeadingField(): React.JSX.Element {
   const { t } = useTranslation();
-  const heading = useHailReplayStore((st) => st.sim.heading);
-  const setSim = useHailReplayStore((st) => st.setSim);
+  const headingDeg = useHailReplayStore((st) => st.sim.headingDeg);
+  const tune = useHailReplayStore((st) => st.tune);
   return (
-    <Field id="sim-heading" label={t("hailReplay.heading")}>
-      <OptionSelect
+    <Field
+      id="sim-heading"
+      label={t("hailReplay.headingTo", {
+        dir: t(`hailReplay.compass.${compassOf(headingDeg)}`),
+        deg: num(headingDeg),
+      })}
+    >
+      <Slider
         id="sim-heading"
-        value={heading}
-        options={Object.keys(SIM_HEADINGS) as SimHeading[]}
-        label={(v) => t(`hailReplay.headings.${v}`)}
-        onChange={(next) => setSim({ heading: next })}
+        aria-labelledby="sim-heading-label"
+        min={0}
+        max={355}
+        step={5}
+        value={headingDeg}
+        onValueChange={(next) => tune({ headingDeg: next })}
+      />
+    </Field>
+  );
+}
+
+/** How fast a storm moves over the ground. */
+function SpeedField(): React.JSX.Element {
+  const { t } = useTranslation();
+  const speedKmh = useHailReplayStore((st) => st.sim.speedKmh);
+  const tune = useHailReplayStore((st) => st.tune);
+  return (
+    <Field
+      id="sim-speed"
+      label={t("hailReplay.speedValue", { kmh: num(speedKmh) })}
+    >
+      <Slider
+        id="sim-speed"
+        aria-labelledby="sim-speed-label"
+        min={20}
+        max={90}
+        step={5}
+        value={speedKmh}
+        onValueChange={(next) => tune({ speedKmh: next })}
+      />
+    </Field>
+  );
+}
+
+/** How long a storm lives; with its speed, how far it gets. */
+function DurationField(): React.JSX.Element {
+  const { t } = useTranslation();
+  const durationMin = useHailReplayStore((st) => st.sim.durationMin);
+  const speedKmh = useHailReplayStore((st) => st.sim.speedKmh);
+  const tune = useHailReplayStore((st) => st.tune);
+  return (
+    <Field
+      id="sim-duration"
+      label={t("hailReplay.durationValue", {
+        min: num(durationMin),
+        km: num(trackLengthKm(speedKmh, durationMin)),
+      })}
+    >
+      <Slider
+        id="sim-duration"
+        aria-labelledby="sim-duration-label"
+        min={30}
+        max={240}
+        step={10}
+        value={durationMin}
+        onValueChange={(next) => tune({ durationMin: next })}
       />
     </Field>
   );
@@ -196,7 +280,11 @@ function HeadingField(): React.JSX.Element {
 function AutoPath(): React.JSX.Element {
   const { t } = useTranslation();
   const storms = useHailReplayStore((st) => st.sim.storms);
-  const setSim = useHailReplayStore((st) => st.setSim);
+  const tune = useHailReplayStore((st) => st.tune);
+  // A storm day on the portfolio is on the map: the next click rolls again.
+  const rolled = useHailReplayStore(
+    (st) => st.recipe?.kind === "outbreak" && st.recipe.pool != null,
+  );
   const actions = useHailSimActions();
   const targets = usePortfolioTargets();
   return (
@@ -207,25 +295,45 @@ function AutoPath(): React.JSX.Element {
         disabled={targets.length === 0}
         onClick={() => actions.simulateOutbreak("portfolio")}
       >
-        <Building2 />
-        {t("hailReplay.simPortfolio")}
+        {rolled ? <Dices /> : <Building2 />}
+        {rolled ? t("hailReplay.simAgain") : t("hailReplay.simPortfolio")}
       </Button>
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <Button
+            size="sm"
+            variant="outline"
+            className={PANEL_ACTION_CLASS}
+            disabled={targets.length === 0}
+            onClick={() => actions.simulateWorstTrack()}
+          >
+            <Target />
+            {t("hailReplay.simWorst")}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="left" className="max-w-56">
+          {t("hailReplay.simWorstHint")}
+        </TooltipContent>
+      </Tooltip>
       {targets.length === 0 && (
         <p className={PANEL_HINT_CLASS}>{t("hailReplay.noPortfolio")}</p>
       )}
       {/* Without a portfolio the storms over Germany are the way to a result. */}
       <MoreSettings forceOpen={targets.length === 0}>
+        <SpeedField />
+        <DurationField />
         <Field
           id="sim-storms"
           label={t("hailReplay.storms", { count: storms })}
         >
           <Slider
             id="sim-storms"
+            aria-labelledby="sim-storms-label"
             min={1}
             max={12}
             step={1}
             value={storms}
-            onValueChange={(next) => setSim({ storms: next })}
+            onValueChange={(next) => tune({ storms: next })}
           />
         </Field>
         <Button
@@ -249,17 +357,23 @@ function StartPath(): React.JSX.Element {
   const setMapMode = useHailReplayStore((st) => st.setMapMode);
   const picking = mapMode === "pickStart";
   return (
-    // A mode that stays on until the point is picked: the app's Toggle.
-    <Toggle
-      size="sm"
-      variant="outline"
-      className={PANEL_ACTION_CLASS}
-      pressed={picking}
-      onPressedChange={(on) => setMapMode(on ? "pickStart" : null)}
-    >
-      <Crosshair />
-      {picking ? t("hailReplay.drawCancel") : t("hailReplay.pickStart")}
-    </Toggle>
+    <>
+      {/* A mode that stays on until the point is picked: the app's Toggle. */}
+      <Toggle
+        size="sm"
+        variant="outline"
+        className={PANEL_ACTION_CLASS}
+        pressed={picking}
+        onPressedChange={(on) => setMapMode(on ? "pickStart" : null)}
+      >
+        <Crosshair />
+        {picking ? t("hailReplay.drawCancel") : t("hailReplay.pickStart")}
+      </Toggle>
+      <MoreSettings>
+        <SpeedField />
+        <DurationField />
+      </MoreSettings>
+    </>
   );
 }
 
@@ -291,20 +405,29 @@ function useCorridorSettings(): [
 }
 
 /**
- * Strength of the next storm. A static corridor is screened at one of the
- * risk levels instead of the storm strengths, so it has its own choices.
+ * Strength of the storm, with what it stands for underneath: the hail
+ * class, the width of the cell and the damage rate from the parameters. A
+ * static corridor is screened at one of the risk levels instead of the
+ * storm strengths, so it has its own choices.
  */
 function StrengthField({
   corridor,
 }: Readonly<{ corridor: boolean }>): React.JSX.Element {
   const { t } = useTranslation();
   const strength = useHailReplayStore((st) => st.sim.strength);
-  const setSim = useHailReplayStore((st) => st.setSim);
+  const tune = useHailReplayStore((st) => st.tune);
+  const parameters = useAppStore((st) => st.parameters);
   const [c, patch] = useCorridorSettings();
-  if (corridor)
+  if (corridor) {
+    const rate = {
+      LOW: parameters.scenarioDamageLow,
+      MEDIUM: parameters.scenarioDamageMedium,
+      HIGH: parameters.scenarioDamageHigh,
+      EXTREME: parameters.scenarioDamageExtreme,
+    }[c.intensityLevel];
     return (
       <Field id="corridor-intensity" label={t("hailReplay.strength")}>
-        <OptionSelect
+        <OptionToggle
           id="corridor-intensity"
           value={c.intensityLevel}
           options={INTENSITY_LEVELS}
@@ -313,39 +436,29 @@ function StrengthField({
             patch({ intensityLevel })
           }
         />
+        <p className={PANEL_HINT_CLASS}>
+          {t("hailReplay.damageRate", { rate: pct(rate) })}
+        </p>
       </Field>
     );
+  }
+  const preset = SIM_STRENGTHS[strength];
   return (
     <Field id="storm-strength" label={t("hailReplay.strength")}>
-      <OptionSelect
+      <OptionToggle
         id="storm-strength"
         value={strength}
         options={Object.keys(SIM_STRENGTHS) as SimStrength[]}
         label={(v) => t(`hailReplay.strengths.${v}`)}
-        onChange={(next) => setSim({ strength: next })}
+        onChange={(next) => tune({ strength: next })}
       />
-    </Field>
-  );
-}
-
-/** How fast a storm moves along a drawn line. */
-function SpeedField(): React.JSX.Element {
-  const { t } = useTranslation();
-  const speedKmh = useHailReplayStore((st) => st.draw.speedKmh);
-  const setDraw = useHailReplayStore((st) => st.setDraw);
-  return (
-    <Field
-      id="draw-speed"
-      label={t("hailReplay.speedShort")}
-      title={t("hailReplay.speedKmh")}
-    >
-      <OptionSelect
-        id="draw-speed"
-        value={String(speedKmh)}
-        options={TRACK_SPEEDS.map(String)}
-        label={(v) => `${v} km/h`}
-        onChange={(v) => setDraw({ speedKmh: Number(v) })}
-      />
+      <p className={PANEL_HINT_CLASS}>
+        {t("hailReplay.strengthHint", {
+          hail: t(`radarHail.class.${preset.maxClass}`),
+          km: num(preset.widthKm),
+          rate: pct(classDamageFromParameters(parameters)[preset.maxClass]),
+        })}
+      </p>
     </Field>
   );
 }
@@ -355,12 +468,8 @@ function ReturnPeriodField(): React.JSX.Element {
   const { t } = useTranslation();
   const [c, patch] = useCorridorSettings();
   return (
-    <Field
-      id="corridor-return-period"
-      label={t("hailReplay.returnPeriodShort")}
-      title={t("ui.returnPeriod")}
-    >
-      <OptionSelect
+    <Field id="corridor-return-period" label={t("ui.returnPeriod")}>
+      <OptionToggle
         id="corridor-return-period"
         value={String(c.returnPeriodYears)}
         options={RETURN_PERIODS.map(String)}
@@ -373,12 +482,40 @@ function ReturnPeriodField(): React.JSX.Element {
   );
 }
 
-/** A line drawn on the map: a moving storm, or a static corridor. */
+/** What a drawn line becomes: a moving storm, or a static corridor. */
+function LinePathKind(): React.JSX.Element {
+  const { t } = useTranslation();
+  const corridor = useHailReplayStore((st) => st.draw.kind === "corridor");
+  const setDraw = useHailReplayStore((st) => st.setDraw);
+  const setMapMode = useHailReplayStore((st) => st.setMapMode);
+  return (
+    // Long labels wrap in a narrow panel instead of being clipped.
+    <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
+      <Checkbox
+        checked={corridor}
+        onCheckedChange={(checked) => {
+          setDraw({ kind: checked === true ? "corridor" : "track" });
+          setMapMode(null);
+        }}
+        className="mt-px shrink-0"
+      />
+      <span className="min-w-0">
+        {t("hailReplay.staticCorridor")}
+        <span className="block text-xs leading-snug text-muted-foreground">
+          {corridor
+            ? t("hailReplay.corridorIntro")
+            : t("hailReplay.trackIntro")}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** A line drawn on the map: its own setting and the drawing itself. */
 function LinePath(): React.JSX.Element {
   const { t } = useTranslation();
   const drawing = useHailReplayStore((st) => st.mapMode === "draw");
   const corridor = useHailReplayStore((st) => st.draw.kind === "corridor");
-  const setDraw = useHailReplayStore((st) => st.setDraw);
   const setMapMode = useHailReplayStore((st) => st.setMapMode);
   const hasCorridor = useAppStore((st) => st.scenario != null);
   const llmReady = useLlmReady();
@@ -390,33 +527,14 @@ function LinePath(): React.JSX.Element {
     : t("hailReplay.drawTrack");
   return (
     <>
-      {/* Long labels wrap in a narrow panel instead of being clipped. */}
-      <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
-        <Checkbox
-          checked={corridor}
-          onCheckedChange={(checked) => {
-            setDraw({ kind: checked === true ? "corridor" : "track" });
-            setMapMode(null);
-          }}
-          className="mt-px shrink-0"
-        />
-        <span className="min-w-0">
-          {t("hailReplay.staticCorridor")}
-          <span className="block text-xs leading-snug text-muted-foreground">
-            {corridor
-              ? t("hailReplay.corridorIntro")
-              : t("hailReplay.trackIntro")}
-          </span>
-        </span>
-      </label>
-
-      {corridor && (
+      {corridor ? (
         <Field
           id="corridor-width"
           label={t("hailReplay.corridorWidth", { km: num(c.widthKm) })}
         >
           <Slider
             id="corridor-width"
+            aria-labelledby="corridor-width-label"
             min={1}
             max={100}
             step={1}
@@ -424,6 +542,8 @@ function LinePath(): React.JSX.Element {
             onValueChange={(widthKm) => patch({ widthKm })}
           />
         </Field>
+      ) : (
+        <SpeedField />
       )}
 
       <Toggle
@@ -439,6 +559,7 @@ function LinePath(): React.JSX.Element {
 
       {corridor && (
         <MoreSettings>
+          <ReturnPeriodField />
           <Field
             id="corridor-exposure"
             label={t("hailReplay.corridorExposure", {
@@ -447,6 +568,7 @@ function LinePath(): React.JSX.Element {
           >
             <Slider
               id="corridor-exposure"
+              aria-labelledby="corridor-exposure-label"
               min={0.1}
               max={5}
               step={0.1}
@@ -465,9 +587,10 @@ function LinePath(): React.JSX.Element {
 }
 
 /**
- * A new storm: where its path comes from, its strength next to the path's
- * own setting, and the one action of that path. Everything else is behind
- * "more settings".
+ * A new storm: where its path comes from, its strength, the path's own
+ * setting and the path's actions; everything else is behind "more
+ * settings". The settings are not a form to send off: with a generated
+ * storm or a corridor on the map they change it at once.
  */
 function CreateMode(): React.JSX.Element {
   const { t } = useTranslation();
@@ -478,20 +601,22 @@ function CreateMode(): React.JSX.Element {
   return (
     <>
       <Field id="storm-path" label={t("hailReplay.path")}>
-        <OptionSelect
+        <OptionToggle
           id="storm-path"
           value={path}
           options={PATHS}
           label={(v) => t(`hailReplay.paths.${v}`)}
           onChange={setPath}
         />
+        {path !== "line" && (
+          <p className={PANEL_HINT_CLASS}>
+            {t(`hailReplay.pathHints.${path}`)}
+          </p>
+        )}
       </Field>
-      <div className="grid grid-cols-2 gap-1.5">
-        <StrengthField corridor={corridor} />
-        {path !== "line" && <HeadingField />}
-        {path === "line" && !corridor && <SpeedField />}
-        {corridor && <ReturnPeriodField />}
-      </div>
+      {path === "line" && <LinePathKind />}
+      <StrengthField corridor={corridor} />
+      {path !== "line" && <HeadingField />}
       {path === "auto" && <AutoPath />}
       {path === "start" && <StartPath />}
       {path === "line" && <LinePath />}
@@ -786,10 +911,27 @@ export function HailSimSection(): React.JSX.Element {
   const { t } = useTranslation();
   const tab = useHailReplayStore((st) => st.tab);
   const setTab = useHailReplayStore((st) => st.setTab);
+  // What the settings on show act on: the drawn corridor while the
+  // corridor's settings are shown, else the generated storm on the map.
+  const corridorSettings = useHailReplayStore(
+    (st) => st.path === "line" && st.draw.kind === "corridor",
+  );
+  const tuned = useHailReplayStore((st) =>
+    st.recipe ? (st.detail?.summary.name ?? null) : null,
+  );
+  const corridorName = useAppStore((st) => st.scenario?.name ?? null);
+  const acted = corridorSettings ? corridorName : tuned;
+  const live = tab === "create" ? acted : null;
   return (
     <div className="w-full space-y-2.5" data-testid="hail-section">
-      <p className="text-xs leading-snug text-muted-foreground">
-        {t("hailReplay.intro")}
+      {/* One line: what the section is for, or what its settings act on. */}
+      <p
+        className="text-xs leading-snug text-muted-foreground"
+        data-testid="hail-section-note"
+      >
+        {live
+          ? t("hailReplay.liveNote", { name: live })
+          : t("hailReplay.intro")}
       </p>
       <Tabs value={tab} onValueChange={(v) => setTab(v as HailPanelTab)}>
         <TabsList
@@ -797,12 +939,7 @@ export function HailSimSection(): React.JSX.Element {
           aria-label={t("hailReplay.title")}
         >
           {MODES.map((mode) => (
-            <TabsTrigger
-              key={mode}
-              value={mode}
-              // Two lines rather than a cut label in the narrow panel.
-              className="whitespace-normal leading-snug"
-            >
+            <TabsTrigger key={mode} value={mode}>
               {t(`hailReplay.tabs.${mode}`)}
             </TabsTrigger>
           ))}

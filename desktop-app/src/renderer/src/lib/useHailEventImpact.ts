@@ -25,7 +25,7 @@ export function useShiftedEventCells(): HailEventCell[] {
 }
 
 /** Locations of the portfolio with coordinates, as the impact needs them. */
-function useSites(): Array<{
+export function usePortfolioSites(): Array<{
   id: string;
   name: string;
   lat: number;
@@ -57,7 +57,7 @@ export function useHailEventImpact(): HailEventImpact | null {
   const detail = useHailReplayStore((s) => s.detail);
   const radiusKm = useHailReplayStore((s) => s.radiusKm);
   const cells = useShiftedEventCells();
-  const sites = useSites();
+  const sites = usePortfolioSites();
   const parameters = useAppStore((s) => s.parameters);
   return useMemo(() => {
     if (!detail) return null;
@@ -77,7 +77,7 @@ export function useHailEventImpact(): HailEventImpact | null {
 export function useNearestMiss(): { name: string; km: number } | null {
   const impact = useHailEventImpact();
   const cells = useShiftedEventCells();
-  const sites = useSites();
+  const sites = usePortfolioSites();
   return useMemo(() => {
     if (!impact || impact.hits.length > 0 || cells.length === 0) return null;
     let best: { name: string; km: number } | null = null;
@@ -95,7 +95,7 @@ export function useNearestMiss(): { name: string; km: number } | null {
 
 /** Coordinates of the portfolio's locations, for storms aimed at it. */
 export function usePortfolioTargets(): Array<[number, number]> {
-  const sites = useSites();
+  const sites = usePortfolioSites();
   return useMemo(
     () =>
       [...sites]

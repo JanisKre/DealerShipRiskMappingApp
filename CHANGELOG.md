@@ -9,6 +9,33 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Hail scenarios that can be worked with.** The section stays in the
+  layer panel; what it does changed
+  ([methodology](./docs/risk-model.md#generated-and-drawn-storms)):
+  - The settings change the generated storm on the map at once instead of
+    only the next one: the same storm (same seed and place) stronger,
+    turned, faster or longer, with the figures following. "Roll again"
+    draws another storm day.
+  - Direction, speed and duration are free (sliders) instead of four
+    directions and three speeds; the strength says what it stands for (hail
+    class, cell width, damage rate from the parameters).
+  - New: "Least favorable track" searches straight tracks through the
+    locations and pairs of them for the one with the largest stress-test
+    loss. A search over candidates, not a proven maximum and not a PML; the
+    card says how many tracks were compared.
+  - Event card: the timeline spans the card and marks when locations are
+    hit, a button jumps to the next hit, and all reached locations are
+    listed, by time or by loss (before: the first twelve).
+  - On the map the track has a light casing and an arrowhead, and a new
+    storm is framed clear of the cards. Path, strength and return period
+    are toggle groups; the two modes are called "New" and "Open".
+  - At the default settings generated storm days equal those before
+    (`hail-sim 1.1`); a storm from a start point now uses the set speed and
+    duration (50 km/h, 120 min) instead of 45 km/h for 90 min.
+  - Accessibility: sliders are named by their visible label for screen
+    readers (a `<label for>` does not name a slider thumb), the card's
+    "Details" toggle reads its visible heading, and the hail e2e test runs
+    axe with the section and the card opened.
 - **Settings open on what matters.** Each tab starts with one card open
   (General, AI assistant, Hail data source); a card whose state needs the
   user opens too (no detection model, a waiting update, a gateway that is

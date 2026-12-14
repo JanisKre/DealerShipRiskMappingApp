@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   Save,
+  SkipForward,
   X,
 } from "lucide-react";
 import { Button } from "@renderer/components/ui/button";
@@ -23,6 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@renderer/components/ui/select";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@renderer/components/ui/toggle-group";
 import { eur, eurCompact, num, uiLocale } from "@renderer/lib/format";
 import {
   useHailEventImpact,
@@ -37,6 +42,7 @@ import {
 } from "@renderer/store/hailReplayStore";
 import { computeScenarioImpact } from "@shared/risk-math";
 import { estimatedExposure } from "@shared/estimates";
+import { radarHailRank, type RadarHailClass } from "@shared/radar-hail";
 import type { AnalyzedDealership } from "@shared/types";
 import { EventNotice } from "./EventNotice";
 import { HAIL_CLASS_COLOR } from "./HailEventReplayLayer";
@@ -44,8 +50,14 @@ import { INTENSITY_COLOR } from "./HailstormScenarioLayer";
 import { replayClockLabel, replayDateLabel } from "@renderer/lib/hailTime";
 import { MapCard } from "./MapCard";
 
-/** Reached locations listed; the rest are counted. */
-const LISTED_HITS = 12;
+/**
+ * The reached locations of a card: all of them, in a list that scrolls on
+ * its own so the settings below it stay in reach.
+ */
+const HIT_LIST_CLASS = "max-h-44 space-y-0.5 overflow-y-auto";
+
+/** Order of a storm's reached locations. */
+type HitOrder = "time" | "loss";
 
 /** The coloured dot of a storm's or corridor's strength, as the card icon. */
 function StrengthDot({
@@ -200,7 +212,7 @@ function CorridorCard(): React.JSX.Element | null {
         width: num(scenario.widthKm),
         years: scenario.returnPeriodYears ?? 100,
       })}
-      toggleLabel={`${t("hailReplay.details")}: ${scenario.name}`}
+      toggleLabel={t("hailReplay.details")}
       actions={
         <HintButton
           variant="ghost"
@@ -219,9 +231,9 @@ function CorridorCard(): React.JSX.Element | null {
           {affected.length > 0 && (
             <ul
               aria-label={t("hailReplay.corridorHitsList")}
-              className="space-y-0.5"
+              className={HIT_LIST_CLASS}
             >
-              {affected.slice(0, LISTED_HITS).map((id) => (
+              {affected.map((id) => (
                 <HitRow
                   key={id}
                   color={INTENSITY_COLOR[scenario.intensityLevel]}
@@ -229,13 +241,6 @@ function CorridorCard(): React.JSX.Element | null {
                   onSelect={() => select(id)}
                 />
               ))}
-              {affected.length > LISTED_HITS && (
-                <li className="px-1.5 text-xs text-muted-foreground">
-                  {t("hailReplay.moreHits", {
-                    count: affected.length - LISTED_HITS,
-                  })}
-                </li>
-              )}
             </ul>
           )}
           <p className="text-xs leading-snug text-muted-foreground">
@@ -369,6 +374,38 @@ function EventCard(): React.JSX.Element | null {
     };
   }, [impact, s.time, detail]);
 
+  const [order, setOrder] = useState<HitOrder>("time");
+  // An untimed footprint has no order in time: the largest loss first.
+  const byLoss = order === "loss" || detail?.summary.timed === false;
+  const listed = useMemo(() => {
+    const hits = impact?.hits ?? [];
+    return byLoss
+      ? [...hits].sort((a, b) => b.lossEur - a.lossEur || a.firstAt - b.firstAt)
+      : hits;
+  }, [impact, byLoss]);
+
+  // Where on the timeline the locations are hit: one mark per half percent
+  // of its length, in the colour of the worst hail there.
+  const hitMarks = useMemo(() => {
+    const span = stop - start;
+    if (!impact || span <= 0) return [];
+    const marks = new Map<number, RadarHailClass>();
+    for (const hit of impact.hits) {
+      const at = Math.round(((hit.firstAt - start) / span) * 200) / 2;
+      const seen = marks.get(at);
+      if (!seen || radarHailRank(hit.hailClass) > radarHailRank(seen))
+        marks.set(at, hit.hailClass);
+    }
+    return [...marks].map(([at, hailClass]) => ({ at, hailClass }));
+  }, [impact, start, stop]);
+
+  /** The replay jumps to the next location hit, from the last to the first. */
+  function jumpToNextHit(): void {
+    const hits = impact?.hits ?? [];
+    const next = hits.find((h) => h.firstAt > s.time) ?? hits[0];
+    if (next) s.setTime(next.firstAt);
+  }
+
   // Waiting for a map click: say what to do.
   if (s.mapMode) {
     const drawing = s.mapMode === "draw";
@@ -439,6 +476,7 @@ function EventCard(): React.JSX.Element | null {
     dealerships,
   );
   const canSave = summary.source === "simulation" || summary.source === "drawn";
+  const searched = s.recipe?.kind === "through" ? s.recipe.searched : undefined;
   const shifted = s.shift.eastKm !== 0 || s.shift.northKm !== 0;
   const atEnd = s.time >= stop;
   const title =
@@ -452,7 +490,7 @@ function EventCard(): React.JSX.Element | null {
       icon={<StrengthDot color={HAIL_CLASS_COLOR[summary.maxClass]} />}
       title={title}
       subtitle={`${t(`hailReplay.sources.${summary.source}`)} · ${t("hailReplay.tracks", { count: summary.tracks })} · ${t(`radarHail.class.${summary.maxClass}`)}`}
-      toggleLabel={`${t("hailReplay.details")}: ${title ?? ""}`}
+      toggleLabel={t("hailReplay.details")}
       actions={
         <>
           {canSave && (
@@ -480,9 +518,31 @@ function EventCard(): React.JSX.Element | null {
       detailsClassName="space-y-2.5"
       details={
         <>
-          {impact.hits.length > 0 && (
-            <ul aria-label={t("hailReplay.hitsList")} className="space-y-0.5">
-              {impact.hits.slice(0, LISTED_HITS).map((hit) => (
+          {/* In the order they are hit, or the largest loss first. */}
+          {summary.timed && impact.hits.length > 1 && (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              aria-label={t("hailReplay.hitOrder")}
+              value={order}
+              onValueChange={(next) => next && setOrder(next as HitOrder)}
+            >
+              <ToggleGroupItem value="time">
+                {t("hailReplay.hitOrders.time")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="loss">
+                {t("hailReplay.hitOrders.loss")}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
+          {listed.length > 0 && (
+            <ul
+              aria-label={t("hailReplay.hitsList")}
+              className={HIT_LIST_CLASS}
+            >
+              {listed.map((hit) => (
                 <HitRow
                   key={hit.id}
                   color={HAIL_CLASS_COLOR[hit.hailClass]}
@@ -492,13 +552,6 @@ function EventCard(): React.JSX.Element | null {
                   onSelect={() => select(hit.id)}
                 />
               ))}
-              {impact.hits.length > LISTED_HITS && (
-                <li className="px-1.5 text-xs text-muted-foreground">
-                  {t("hailReplay.moreHits", {
-                    count: impact.hits.length - LISTED_HITS,
-                  })}
-                </li>
-              )}
             </ul>
           )}
 
@@ -535,11 +588,16 @@ function EventCard(): React.JSX.Element | null {
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="hail-radius" className="text-xs">
+            <Label
+              id="hail-radius-label"
+              htmlFor="hail-radius"
+              className="text-xs"
+            >
               {t("hailReplay.radius", { km: num(s.radiusKm, 1) })}
             </Label>
             <Slider
               id="hail-radius"
+              aria-labelledby="hail-radius-label"
               min={0}
               max={10}
               step={0.5}
@@ -549,63 +607,96 @@ function EventCard(): React.JSX.Element | null {
           </div>
 
           <p className="text-xs leading-snug text-muted-foreground">
+            {searched != null &&
+              `${t("hailReplay.worstNote", { tracks: num(searched) })} `}
             {t(`hailReplay.notes.${summary.source}`)} {t("hailReplay.lossNote")}
           </p>
         </>
       }
     >
       {summary.timed && (
-        <div className="mb-2.5 flex items-center gap-2">
-          <HintButton
-            size="icon-sm"
-            className="rounded-full"
-            aria-label={
-              s.playing
-                ? t("hailReplay.pause")
-                : atEnd
-                  ? t("hailReplay.restart")
-                  : t("hailReplay.play")
-            }
-            onClick={() => {
-              if (atEnd) s.setTime(start);
-              s.setPlaying(!s.playing);
-            }}
-          >
-            {s.playing ? <Pause /> : atEnd ? <RotateCcw /> : <Play />}
-          </HintButton>
-          <span className="w-11 shrink-0 text-xs font-medium tabular-nums">
-            {replayClockLabel(Math.min(s.time, end))}
-          </span>
-          <Slider
-            aria-label={t("hailReplay.timeline")}
-            className="min-w-0 flex-1"
-            min={start}
-            max={stop}
-            step={60_000}
-            value={Math.min(stop, Math.max(start, s.time))}
-            onValueChange={(v) => {
-              s.setPlaying(false);
-              s.setTime(v);
-            }}
-          />
-          <Select
-            value={s.speed}
-            onValueChange={(v) => s.setSpeed(v as ReplaySpeed)}
-          >
-            <SelectTrigger
-              className="h-8 w-24 shrink-0 bg-background px-2 text-xs"
-              aria-label={t("hailReplay.speed")}
+        <div className="mb-2.5 space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <HintButton
+              size="icon-sm"
+              className="rounded-full"
+              aria-label={
+                s.playing
+                  ? t("hailReplay.pause")
+                  : atEnd
+                    ? t("hailReplay.restart")
+                    : t("hailReplay.play")
+              }
+              onClick={() => {
+                if (atEnd) s.setTime(start);
+                s.setPlaying(!s.playing);
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {REPLAY_SPEEDS.map((x) => (
-                <SelectItem key={x.id} value={x.id}>
-                  {t(`hailReplay.speeds.${x.id}`)}
-                </SelectItem>
+              {s.playing ? <Pause /> : atEnd ? <RotateCcw /> : <Play />}
+            </HintButton>
+            <HintButton
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("hailReplay.nextHit")}
+              disabled={impact.hits.length === 0}
+              onClick={jumpToNextHit}
+            >
+              <SkipForward />
+            </HintButton>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium tabular-nums">
+              {replayClockLabel(Math.min(s.time, end))}
+              <span className="font-normal text-muted-foreground">
+                {` / ${replayClockLabel(end)}`}
+              </span>
+            </span>
+            <Select
+              value={s.speed}
+              onValueChange={(v) => s.setSpeed(v as ReplaySpeed)}
+            >
+              <SelectTrigger
+                className="h-8 w-24 shrink-0 bg-background px-2 text-xs"
+                aria-label={t("hailReplay.speed")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {REPLAY_SPEEDS.map((x) => (
+                  <SelectItem key={x.id} value={x.id}>
+                    {t(`hailReplay.speeds.${x.id}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {/* The timeline across the card, the hits marked under it. The
+              padding keeps the thumb clear of the buttons above. */}
+          <div className="pt-1">
+            <Slider
+              aria-label={t("hailReplay.timeline")}
+              min={start}
+              max={stop}
+              step={60_000}
+              value={Math.min(stop, Math.max(start, s.time))}
+              onValueChange={(v) => {
+                s.setPlaying(false);
+                s.setTime(v);
+              }}
+            />
+            {/* Inset by half a thumb, so a mark lies under the thumb's
+                centre when the clock is at its hit. */}
+            <div aria-hidden className="relative mx-2 mt-1 h-1.5">
+              {hitMarks.map((mark) => (
+                <span
+                  key={mark.at}
+                  className="absolute top-0 h-1.5 w-0.5 -translate-x-1/2 rounded-full"
+                  style={{
+                    left: `${mark.at}%`,
+                    background: HAIL_CLASS_COLOR[mark.hailClass],
+                  }}
+                />
               ))}
-            </SelectContent>
-          </Select>
+            </div>
+          </div>
         </div>
       )}
 

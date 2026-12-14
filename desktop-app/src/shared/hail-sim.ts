@@ -1,7 +1,13 @@
 import { KM_PER_DEGREE } from "./geo";
 import { radarHailRank, type RadarHailClass } from "./radar-hail";
 import type { RiskEvidence } from "./types";
-import type { Bbox, HailEventCell } from "./hail-events";
+import {
+  computeHailEventImpact,
+  type Bbox,
+  type ClassDamage,
+  type HailEventCell,
+  type ImpactSite,
+} from "./hail-events";
 
 /**
  * Synthetic hail storms for the map simulation: deterministic for a seed,
@@ -31,14 +37,32 @@ export const SIM_STRENGTHS = {
 >;
 export type SimStrength = keyof typeof SIM_STRENGTHS;
 
-/** Directions of motion (degrees, 0 = north, 90 = east). */
-export const SIM_HEADINGS = {
-  "sw-ne": 55,
-  "w-e": 85,
-  "s-n": 20,
-  "nw-se": 125,
-} as const;
-export type SimHeading = keyof typeof SIM_HEADINGS;
+/**
+ * Defaults of a generated storm: towards the north-east (the usual motion
+ * of hailstorms in central Europe), 50 km/h, two hours.
+ */
+export const SIM_DEFAULT_HEADING_DEG = 55;
+export const SIM_DEFAULT_SPEED_KMH = 50;
+export const SIM_DEFAULT_DURATION_MIN = 120;
+
+/** The eight compass points a direction of motion is named by. */
+export const COMPASS_POINTS = [
+  "n",
+  "ne",
+  "e",
+  "se",
+  "s",
+  "sw",
+  "w",
+  "nw",
+] as const;
+export type CompassPoint = (typeof COMPASS_POINTS)[number];
+
+/** Compass point a heading (degrees, 0 = north, 90 = east) points to. */
+export function compassOf(headingDeg: number): CompassPoint {
+  const turned = ((headingDeg % 360) + 360) % 360;
+  return COMPASS_POINTS[Math.round(turned / 45) % 8];
+}
 
 /** Mulberry32: small, fast, deterministic PRNG in [0, 1). */
 export function rng(seed: number): () => number {
@@ -256,7 +280,12 @@ export interface OutbreakParams {
   seed: number;
   storms: number;
   strength: SimStrength;
-  heading: SimHeading;
+  /** Common direction of motion; each storm deviates by up to 10°. */
+  headingDeg?: number;
+  /** Typical speed; each storm moves at 70–130 % of it. */
+  speedKmh?: number;
+  /** Typical lifetime; each storm lives 50–150 % of it. */
+  durationMin?: number;
   t0: number;
   /** Start points to aim at instead of random ones (e.g. dealerships). */
   targets?: ReadonlyArray<[number, number]>;
@@ -272,12 +301,16 @@ export interface OutbreakParams {
 export function generateOutbreak(o: OutbreakParams): HailEventCell[] {
   const random = rng(o.seed);
   const area = o.area ?? GERMANY_BBOX;
-  const base = SIM_HEADINGS[o.heading];
+  const base = o.headingDeg ?? SIM_DEFAULT_HEADING_DEG;
+  const typicalSpeed = o.speedKmh ?? SIM_DEFAULT_SPEED_KMH;
+  const typicalDuration = o.durationMin ?? SIM_DEFAULT_DURATION_MIN;
   const cells: HailEventCell[] = [];
   for (let s = 0; s < o.storms; s++) {
     const heading = base + (random() - 0.5) * 20;
-    const speedKmh = 35 + random() * 30;
-    const durationMin = 60 + Math.round(random() * 24) * 5;
+    // With the defaults: 35–65 km/h and 60–180 min, as in hail-sim 1.0.
+    const speedKmh = typicalSpeed * (0.7 + 0.6 * random());
+    const durationMin =
+      Math.round((typicalDuration * (0.5 + random())) / 5) * 5;
     const target = o.targets?.length ? o.targets[s % o.targets.length] : null;
     let start: [number, number];
     if (target) {
@@ -332,9 +365,223 @@ export function generateOutbreak(o: OutbreakParams): HailEventCell[] {
   return cells.sort((a, b) => a.t - b.t || a.track - b.track);
 }
 
+// --- Recipes ---------------------------------------------------------------
+
+/** Settings every generated storm shares. */
+export interface SimSettings {
+  strength: SimStrength;
+  headingDeg: number;
+  speedKmh: number;
+  durationMin: number;
+  /** Storms of a storm day. */
+  storms: number;
+}
+
+/**
+ * How a storm on the map was made: enough to make it again with other
+ * settings. The seed and the place stay, so "the same storm, but stronger"
+ * or "turned 30° further east" compares like with like.
+ *
+ * - `outbreak`: a storm day; with `pool` (the portfolio's locations, by
+ *   exposure) each storm is aimed at a location picked from it.
+ * - `point`: one storm from a start point.
+ * - `through`: one storm on a straight track centred on a point.
+ * - `track`: one storm along a drawn line.
+ */
+export type SimRecipe = { seed: number; t0: number } & (
+  | { kind: "outbreak"; pool?: ReadonlyArray<[number, number]> }
+  | { kind: "point"; start: [number, number] }
+  | { kind: "through"; center: [number, number]; searched?: number }
+  | { kind: "track"; path: ReadonlyArray<[number, number]> }
+);
+export type SimRecipeKind = SimRecipe["kind"];
+
+/** Locations a storm day is aimed at: a random pick, the same for a seed. */
+export function pickTargets(
+  pool: ReadonlyArray<[number, number]>,
+  count: number,
+  seed: number,
+): Array<[number, number]> {
+  const random = rng(seed * 7919);
+  const left = [...pool];
+  const picked: Array<[number, number]> = [];
+  while (picked.length < count && left.length > 0) {
+    picked.push(left.splice(Math.floor(random() * left.length), 1)[0]);
+  }
+  return picked;
+}
+
+/** Ground length of a straight track at a speed and lifetime. */
+export function trackLengthKm(speedKmh: number, durationMin: number): number {
+  return (speedKmh * durationMin) / 60;
+}
+
+/** The two ends of a straight track of `lengthKm` centred on a point. */
+export function straightTrack(
+  center: [number, number],
+  headingDeg: number,
+  lengthKm: number,
+): [[number, number], [number, number]] {
+  return [
+    move(center[0], center[1], headingDeg + 180, lengthKm / 2),
+    move(center[0], center[1], headingDeg, lengthKm / 2),
+  ];
+}
+
+/** The cells of a recipe at the given settings; deterministic. */
+export function simulateRecipe(
+  recipe: SimRecipe,
+  settings: SimSettings,
+): HailEventCell[] {
+  const { seed, t0 } = recipe;
+  switch (recipe.kind) {
+    case "outbreak":
+      return generateOutbreak({
+        seed,
+        storms: settings.storms,
+        strength: settings.strength,
+        headingDeg: settings.headingDeg,
+        speedKmh: settings.speedKmh,
+        durationMin: settings.durationMin,
+        t0,
+        targets: recipe.pool?.length
+          ? pickTargets(recipe.pool, settings.storms, seed)
+          : undefined,
+      });
+    case "point":
+      return generateStorm(
+        {
+          start: recipe.start,
+          headingDeg: settings.headingDeg,
+          speedKmh: settings.speedKmh,
+          durationMin: settings.durationMin,
+          strength: settings.strength,
+          t0,
+          track: 0,
+        },
+        rng(seed),
+      );
+    case "through":
+      return stormAlongPath(
+        straightTrack(
+          recipe.center,
+          settings.headingDeg,
+          trackLengthKm(settings.speedKmh, settings.durationMin),
+        ),
+        settings.speedKmh,
+        settings.strength,
+        t0,
+        seed,
+      );
+    case "track":
+      return stormAlongPath(
+        [...recipe.path],
+        settings.speedKmh,
+        settings.strength,
+        t0,
+        seed,
+      );
+  }
+}
+
+// --- Least favourable track -------------------------------------------------
+
+/** Locations a search starts from, the largest exposures first. */
+export const WORST_TRACK_ANCHORS = 60;
+/** Directions tried through each location (a reversed track is the same). */
+const WORST_TRACK_HEADINGS = Array.from({ length: 12 }, (_, i) => i * 15);
+
+export interface WorstTrack {
+  center: [number, number];
+  headingDeg: number;
+  lossEur: number;
+  hits: number;
+  /** Tracks compared. */
+  searched: number;
+}
+
+/**
+ * The straight storm track with the largest stress-test loss for a
+ * portfolio, among a fixed set of candidates: through each of the
+ * `WORST_TRACK_ANCHORS` locations with the largest exposure in twelve
+ * directions (15° apart), and through every pair of them that one track
+ * can cover (centred between the two). Every candidate is the storm the
+ * `through` recipe makes at these settings, so the loss found is the loss
+ * shown. Deterministic; ties go to more locations reached, then to the
+ * earlier candidate.
+ *
+ * A search over candidates, not an optimum: a track that fits none of the
+ * candidates (curved, or between locations beyond the anchors) is not
+ * found. Null without a location.
+ */
+export function findWorstTrack(
+  sites: readonly ImpactSite[],
+  damage: ClassDamage,
+  settings: SimSettings,
+  options: { seed: number; t0: number; radiusKm?: number },
+): WorstTrack | null {
+  const located = sites.filter(
+    (s) => Number.isFinite(s.lat) && Number.isFinite(s.lon),
+  );
+  if (located.length === 0) return null;
+  const anchors = [...located]
+    .sort((a, b) => b.exposureEur - a.exposureEur || a.id.localeCompare(b.id))
+    .slice(0, WORST_TRACK_ANCHORS)
+    .map((s) => [s.lon, s.lat] as [number, number]);
+  const lengthKm = trackLengthKm(settings.speedKmh, settings.durationMin);
+
+  const candidates: Array<{ center: [number, number]; headingDeg: number }> =
+    [];
+  for (const center of anchors)
+    for (const headingDeg of WORST_TRACK_HEADINGS)
+      candidates.push({ center, headingDeg });
+  for (let i = 0; i < anchors.length; i++)
+    for (let j = i + 1; j < anchors.length; j++) {
+      const km = groundKm(anchors[i], anchors[j]);
+      if (km < 0.5 || km > lengthKm) continue;
+      candidates.push({
+        center: [
+          (anchors[i][0] + anchors[j][0]) / 2,
+          (anchors[i][1] + anchors[j][1]) / 2,
+        ],
+        // Whole degrees, so the track shown is the track compared.
+        headingDeg: Math.round(headingOf(anchors[i], anchors[j])) % 360,
+      });
+    }
+
+  let best: WorstTrack | null = null;
+  for (const c of candidates) {
+    const cells = simulateRecipe(
+      { kind: "through", center: c.center, ...options },
+      { ...settings, headingDeg: c.headingDeg },
+    );
+    const impact = computeHailEventImpact(
+      cells,
+      located,
+      damage,
+      options.radiusKm,
+    );
+    if (
+      !best ||
+      impact.totalLossEur > best.lossEur ||
+      (impact.totalLossEur === best.lossEur && impact.hits.length > best.hits)
+    )
+      best = {
+        center: c.center,
+        headingDeg: c.headingDeg,
+        lossEur: impact.totalLossEur,
+        hits: impact.hits.length,
+        searched: candidates.length,
+      };
+  }
+  return best;
+}
+
 /** Evidence of a storm generated or drawn in the app. */
 export function simulationEvidence(
   source: "simulation" | "drawn",
+  /** Tracks compared, when the storm is the result of a search. */
+  searched?: number,
 ): RiskEvidence {
   return {
     source:
@@ -342,7 +589,7 @@ export function simulationEvidence(
         ? "Storm drawn on the map"
         : "Hail storm generator (synthetic)",
     retrievedAt: new Date().toISOString(),
-    dataVersion: "hail-sim 1.0",
+    dataVersion: "hail-sim 1.1",
     method:
       "Cells in 5-minute steps along a heading or a drawn path; ellipse 1.7× longer than wide, growing, peaking and decaying; class from the life stage, capped by the chosen strength",
     confidence: 0.2,
@@ -350,6 +597,11 @@ export function simulationEvidence(
     limitations: [
       "Synthetic: sizes, speeds and classes are typical values, not observations or a hail climatology",
       "Stress test only: not used in the hail EAL and not a catastrophe-model PML",
+      ...(searched
+        ? [
+            `Least favourable of ${searched} straight tracks through the locations and pairs of them: a search over candidates, not a proven maximum`,
+          ]
+        : []),
     ],
   };
 }
