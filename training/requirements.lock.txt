@@ -1,14 +1,16 @@
 # Exact versions of the training environment the passports record (pip freeze of
 # training/.venv on 2026-12-08, macOS arm64, Python 3.12.16). requirements.txt keeps the
 # ranges; install this file to reproduce a run: pip install -r requirements.lock.txt
+# Security pins raised on 2026-12-14 (certifi 2026.10.18, filelock 4.3.0, setuptools
+# 84.1.0); passports written before that date record the earlier versions.
 anyio==4.15.1
-certifi==2026.7.22
+certifi==2026.10.18
 charset-normalizer==3.5.2
 clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
-filelock==4.0.12
+filelock==4.3.0
 flatbuffers==25.12.19
 fonttools==4.66.1
 fsspec==2026.9.0
@@ -41,7 +43,7 @@ python-dateutil==2.9.0.post0
 PyYAML==6.0.3
 regex==2026.11.19
 requests==2.34.2
-setuptools==84.0.0
+setuptools==84.1.0
 six==1.17.0
 sympy==1.14.0
 torch==2.14.1
