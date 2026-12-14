@@ -1339,6 +1339,8 @@
       "kpiVehiclesEstimated": "nur geschätzt",
       "kpiVehiclesDetected": "aus dem Luftbild",
       "boundaryStatusConfirmed": "Bestätigt",
+      "boundaryOutdated": "Mit Version {{version}} der Grenzerkennung berechnet, aktuell ist {{current}}.",
+      "boundaryRecompute": "Neu berechnen",
       "attentionBoundaryTitle": "Grenze prüfen",
       "attentionBoundaryDetail": "Die Grenze bestimmt, welche Fahrzeuge zählen. Bestätige sie oder wähle eine andere.",
       "attentionBoundaryAction": "Zur Grenze",
@@ -1434,7 +1436,8 @@
         "legacyEngine": "mit einer älteren Version erkannt – neu analysieren",
         "anchorOffLot": "der Punkt liegt neben dem Gelände mit den Fahrzeugen – Grundstück prüfen",
         "staleImagery": "Luftbild ist mehrere Jahre alt – das Gelände kann sich verändert haben",
-        "pointOffSite": "der Punkt liegt im Wald oder auf freiem Feld, ohne Gebäude oder Fahrzeuge – Position korrigieren"
+        "pointOffSite": "der Punkt liegt im Wald oder auf freiem Feld, ohne Gebäude oder Fahrzeuge – Position korrigieren",
+        "siteBeyondImage": "der Standort reicht über das Luftbild hinaus – angrenzende Flurstücke prüfen"
       },
       "boundaryReviewBecause": "Grund: {{reasons}}",
       "kpiNoRank": "kein Rang ohne Fahrzeugzahl",

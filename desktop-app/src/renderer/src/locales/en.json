@@ -1339,6 +1339,8 @@
       "kpiVehiclesEstimated": "estimated only",
       "kpiVehiclesDetected": "from the aerial image",
       "boundaryStatusConfirmed": "Confirmed",
+      "boundaryOutdated": "Computed with version {{version}} of the boundary detection; the current one is {{current}}.",
+      "boundaryRecompute": "Recompute",
       "attentionBoundaryTitle": "Check boundary",
       "attentionBoundaryDetail": "The boundary decides which vehicles count. Confirm it or pick another one.",
       "attentionBoundaryAction": "Go to boundary",
@@ -1434,7 +1436,8 @@
         "legacyEngine": "detected by an older version – re-analyze",
         "anchorOffLot": "the point lies beside the dealership lot – check the plot",
         "staleImagery": "the aerial image is several years old – the site may have changed",
-        "pointOffSite": "the point lies in woodland or open land with no building or vehicles – correct the position"
+        "pointOffSite": "the point lies in woodland or open land with no building or vehicles – correct the position",
+        "siteBeyondImage": "the site reaches beyond the aerial image – check the neighbouring parcels"
       },
       "boundaryReviewBecause": "Reason: {{reasons}}",
       "kpiNoRank": "no rank without a vehicle count",

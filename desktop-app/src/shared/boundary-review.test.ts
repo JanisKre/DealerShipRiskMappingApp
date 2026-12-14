@@ -209,3 +209,40 @@ describe("boundaryReviewReasons (cascade v3)", () => {
     expect(boundaryNeedsReview(result, DEFAULT_RISK_PARAMETERS)).toBe(true);
   });
 });
+
+describe("siteBeyondImage", () => {
+  it("asks for review when the cascade's site reaches beyond the image", () => {
+    const result = clean({
+      source: "alkis",
+      quality: cleanQuality({
+        usedEngine: "cascade",
+        possiblyIncomplete: true,
+      }),
+    });
+    expect(boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS)).toContain(
+      "siteBeyondImage",
+    );
+  });
+
+  it("does not for a site within the image", () => {
+    const result = clean({
+      source: "alkis",
+      quality: cleanQuality({ usedEngine: "cascade" }),
+    });
+    expect(
+      boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS),
+    ).not.toContain("siteBeyondImage");
+  });
+
+  it("does not for a confirmed boundary", () => {
+    const result = clean({
+      source: "alkis",
+      confirmedAt: "2026-12-14T10:00:00.000Z",
+      quality: cleanQuality({
+        usedEngine: "cascade",
+        possiblyIncomplete: true,
+      }),
+    });
+    expect(boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS)).toEqual([]);
+  });
+});

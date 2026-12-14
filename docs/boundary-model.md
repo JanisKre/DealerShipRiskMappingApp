@@ -256,7 +256,8 @@ Each stage has **one acceptance rule**, and the first stage that accepts wins.
 | 4     | Parcel at the point                                                                                                   | no vehicle lot seen, 300–30,000 m²                                              | 0.4                                                             |
 | 5     | Synthetic circle of `syntheticBoundaryRadiusM`                                                                        | always                                                                          | 0.1                                                             |
 
-**Vehicle lot.** Vehicles within 80 m of the point are clustered by single
+**Vehicle lot.** Vehicles within 120 m of the point (80 m until cascade
+v17) are clustered by single
 linkage with gaps of at most 12 m: a parking row links across an aisle, a lot
 across a road does not. A cluster belongs to the site when it has at least
 3 vehicles and comes within 25 m of the point or stands on the parcel at the
@@ -319,7 +320,7 @@ result**. A fair check needs new sites.
 - Vehicles under trees or in shadow, and stock in a hall, are not seen. An
   empty lot (a Sunday image, a new site) falls back to the parcel.
 - A neighbour's customer car park joins when it shares an edge and holds ten
-  or more cars; the 80 m reach limits but does not prevent this in retail
+  or more cars; the 120 m reach limits but does not prevent this in retail
   parks.
 - Parcels follow legal lines. Part of a joined parcel can belong to another
   use.
@@ -1574,6 +1575,162 @@ than before, and on the typical small dealer it is no better than v15.
 - Without a vegetation raster (no image) every border counts as unseen, and
   without land use (Berlin, Bremen, Saarland) every parcel carries
   `useUnknown`: both make the model more reluctant, not more generous.
+
+## Cascade v17 (December 2026)
+
+`CASCADE_VERSION` 17, kept in `shared/boundary-version.ts` so the detail
+view can tell an outdated result. A review of the whole site definition on
+the frozen sets of 19 November (68 reference lots, 91 labelled directory
+sites; the same inputs, 125 m image first and 190 m when the engine asks)
+reproduced v16 exactly: 47 and 83 fine, 29 of 159 wrong, 13 of those not
+flagged for review. The rendered error cases fall into four kinds:
+
+- **The point on the wrong plot.** The geocoder puts the point on the plot
+  opposite, under another house number, where a few cars stand at the kerb;
+  the dealer's yard with the dealership's address lies across the road.
+  v9 leaves the point where vehicles stand on its parcel, because a yard is
+  often registered under the neighbouring number.
+- **A neighbouring business on a parcel with the same address** (a block
+  of several plots registered as one house number, a logistics hall beside
+  a car compound): the model joins it at p ≥ 0.8.
+- **A second building of the dealer under another number** with nothing on
+  the image to tell it from the neighbour: left out at p 0.3–0.4.
+- **A site that reaches beyond the image:** the result is plausible but cut
+  at the edge of the 190 m image.
+
+### What changed
+
+- **A second start at the address** (`addressSiteElsewhere` in
+  `cascade.ts`, limits `ADDRESS_SITE_LIMITS`). When the parcel at the point
+  carries another house number, the parcel with the dealership's address
+  lies at most 40 m away, the point's site neither contains it nor touches
+  it (more than `adjacentParcelM` apart, i.e. across a road), and the site
+  grown from it holds at least twice the lot vehicles, that site is the
+  result. The point's site is kept as the alternative "Parcels at the
+  point", and the result carries `anchorOffLot`, so a reviewer decides.
+  An address next door that touches the point's site, or one farther off,
+  is as often a yard under the neighbouring number or a second business of
+  the owner: on the five frozen sites where a looser rule (150 m, any lot)
+  applied, it fixed one and broke four.
+- **Review when the site reaches beyond the image**
+  (`siteBeyondImage` in `shared/boundary-review.ts`): a cascade result
+  whose `quality.possiblyIncomplete` is set still after the wider image.
+- **Further addresses from the editor reach the engine.** An address added
+  with the editor's Address tool is stored on the location
+  (`siteAddresses`), passed to every later run, and the frontier parcels
+  that carry it join the site (`joinConfirmedAddresses` in
+  `cascade-site.ts`), except roads and up to the area limit. They also
+  count as the site's own address in the model's `address` evidence.
+- **The vehicle hull reaches 120 m** (`maxReachM`, was 80 m). Measured on
+  140 sites with the hull alone: fine on 55 at 80 m, 64 at 120 m, 61 at
+  190 m.
+- **The wider image is centred on the site** found on the first image (the
+  middle of the box around the result, its doubtful neighbours and the
+  point) instead of on the point; the radius stays 190 m. When the centre
+  lies more than 50 m from the point, the parcels around it are read too
+  and merged with the first lookup (`mergeParcels`). A frame grown to the
+  site plus a 60 m margin was measured as well: it covered 1 % more of one
+  reference lot, and none of the others, at up to 1.6 times the tiles on 10
+  of the 23 reference sites that take the wider image, so it was dropped.
+  The frozen sets were captured around the point, so the centring itself
+  cannot be replayed; the tests check the frame, a live run the rest.
+- **Results of an older version say so** in the detail view, with a button
+  that recomputes the location. A drawn or confirmed boundary is never
+  called outdated.
+
+### Measured
+
+|                                       | Cascade v16 | Cascade v17 |
+| ------------------------------------- | ----------- | ----------- |
+| Reference lots fine (of 68)           | 47          | 47          |
+| Labelled directory sites fine (of 91) | 83          | 84          |
+| … cut off / too much / both           | 5 / 2 / 1   | 4 / 2 / 1   |
+| Wrong in all (of 159)                 | 29          | 28          |
+| … of which not flagged for review     | 13          | 12          |
+| Correct results flagged for review    | 43          | 47          |
+| Results flagged for review            | 59          | 63          |
+| Result or an offered alternative fine | 49 + 87     | 49 + 88     |
+
+The one site the second start fixes is the Rheinland-Pfalz case above;
+it is correct and flagged. `siteBeyondImage` flags one more wrong result
+and three correct ones. These
+are in-sample figures: every rule was set on the sets it is measured on.
+
+### A blind check on new sites
+
+To have figures no rule was set on, 50 further dealers were drawn at random
+from the dealer directory (car dealers only, none within 300 m of the 100
+sites of November, none within 300 m of each other) and captured on
+14 December 2026 as the app analyses them (190 m image, detection,
+parcels, footprints, vegetation). The parcels of each site were labelled
+from the image with numbered parcels and vehicles only, without any
+engine outline, so the labels lean towards no version. Five showed no
+dealership (a house, an office campus, a road junction) and are left out.
+The inputs and labels name real businesses and stay outside the
+repository (`~/.dealership-risk/benchmarks/blind-2026-12-14/`).
+
+|                                       | Cascade v16 | Cascade v17 |
+| ------------------------------------- | ----------- | ----------- |
+| Sites fine (of 45)                    | 36          | 36          |
+| … cut off / too much / both           | 6 / 3 / 0   | 6 / 3 / 0   |
+| … of which not flagged for review     | 1           | 1           |
+| Correct results flagged for review    | 9           | 9           |
+| Result or an offered alternative fine | 39          | 39          |
+
+v17 changes no result there: no point lies on a plot opposite the
+dealer's address in the way the second start needs, and the two sites
+that reach beyond the image were flagged already. So the in-sample gain
+above is the most v17 can claim, and the blind figure is the better
+estimate of the engine as a whole: about 4 in 5 sites fine, and of the
+wrong ones all but one flagged. Of the nine wrong, two found no lot at
+the point and returned its parcel (stage 4), two miss the labelled site
+entirely (once the point lies on another business's plot, once a vehicle
+hull is drawn beside the site), two stage-1 sites are cut by
+about half, and three take too much (two of them flagged with a fine
+alternative on offer).
+
+### Tried and dropped
+
+Measured the same way and not kept, so they are not tried again:
+
+- **Three more model features** — the share of the parcel registered as
+  traffic area, "own building and at least 15 m of street front" (a
+  business of its own), and "the site's first building on a parcel larger
+  than the site". Refitted with cross-validation, the fit gave the street
+  front +0.16 and traffic area −0.19 (the opposite of the intent), and the
+  cross-validated engine did not improve (labelled sites: miss 0.026 →
+  0.028).
+- **An enclosed parcel that is mostly vegetation without vehicles stays
+  out** (a strip of trees between yards): no effect on either set.
+- **"Rows continue past the outline"** as a review trigger (vehicles in
+  12 m chains that start inside the result and leave it): with at least 10
+  such vehicles and a 25 % share it catches 5 of 16 cut-off sites but flags
+  16 correct ones that were not flagged before. The `vehiclesOutside` rule
+  (10 vehicles and 25 % of the lot outside) stays.
+- **Confidence from the decisions** instead of the fixed stage value: the
+  expected misassigned area (Σ (1 − p) · area of joined parcels plus
+  Σ p · area of bordering parcels left out, over the site's area) separates
+  wrong from right stage-1 results with an AUC of 0.67. As a review trigger
+  at 0.2 it would catch 3 more wrong results and flag 18 more correct ones.
+  The stage confidences stay; a doubtful join or a capped growth still
+  lowers stage 1 to 0.6.
+- **The stock image series as evidence** (used area per neighbouring
+  parcel over the archive flights) could not be tested: one site of the
+  local portfolios has a scanned series. It needs scans of the error cases
+  first.
+
+### Limitations of v17
+
+- The second start rests on one fixed site and four it must leave alone;
+  its limits are deliberately narrow, and a point on the wrong plot whose
+  dealer is next door (not across the road) is still not corrected.
+- Further addresses act only on a later automatic run: a manual outline is
+  kept on re-analysis, so they matter once the outline is reset.
+- The parcels around a shifted image centre are read with the same 250 m
+  radius; the corners of the 190 m image beyond that stay unknown.
+- Measured on 45 blind sites v17 is as good as v16, no better; the gains
+  are in-sample.
+- Everything else in "Limitations of v16" still holds.
 
 ## Earlier engines (removed)
 

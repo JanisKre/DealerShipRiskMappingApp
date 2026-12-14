@@ -5,6 +5,7 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { boundaryNeedsReview } from "@shared/boundary-review";
+import type { ParcelFeature } from "./alkis.service";
 import type { LonLat } from "./boundary-geometry";
 import { osmEvidenceBy } from "./boundary/osm-evidence.service";
 import { officialBuildingsBy } from "./detection/roof-mask.service";
@@ -25,6 +26,32 @@ export { fetchOverpass } from "./boundary/overpass-client";
  * visible on the map, but no area anyone would take for a lot.
  */
 export const OFF_SITE_MARKER_RADIUS_M = 25;
+
+/**
+ * A wider image centred this far from the point or farther reads the
+ * parcels around its centre as well (`BoundaryRunOptions.parcelCentre`).
+ */
+const PARCEL_SECOND_CENTRE_M = 50;
+
+function metresBetween(a: LonLat, b: LonLat): number {
+  const cosLat = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180);
+  return Math.hypot((a[0] - b[0]) * 111_320 * cosLat, (a[1] - b[1]) * 111_320);
+}
+
+/** A parcel's identity across two lookups of the same service. */
+function parcelKey(parcel: ParcelFeature): string {
+  const [lon, lat] = parcel.ring[0];
+  return `${lon.toFixed(7)},${lat.toFixed(7)},${parcel.ring.length},${Math.round(parcel.areaSqm)}`;
+}
+
+/** The parcels of both lookups, each once, the first lookup's first. */
+export function mergeParcels(
+  first: ParcelFeature[],
+  second: ParcelFeature[],
+): ParcelFeature[] {
+  const seen = new Set(first.map(parcelKey));
+  return [...first, ...second.filter((parcel) => !seen.has(parcelKey(parcel)))];
+}
 
 export interface BoundaryRunOptions {
   /**
@@ -52,6 +79,17 @@ export interface BoundaryRunOptions {
    * the wider image.
    */
   imageBounds?: [number, number, number, number] | null;
+  /**
+   * Further addresses of the same site, confirmed by a user in the boundary
+   * editor: parcels carrying one of them and bordering the site join it.
+   */
+  siteAddresses?: string[];
+  /**
+   * Centre of a wider image that is not centred on the point (cascade v17):
+   * the parcels around it are read as well, so the site can grow to the
+   * edge of that image.
+   */
+  parcelCentre?: LonLat;
 }
 
 /**
@@ -85,6 +123,20 @@ export async function detectBoundary(
     officialBuildingsBy(lat, lon, options.buildingsDeadline ?? Infinity),
   ]);
   let parcels = parcelLookup?.parcels ?? [];
+  // A wider image centred on the site, away from the point: the parcels
+  // around its centre too, from the same cadastre (cascade v17).
+  if (
+    cadastre &&
+    options.parcelCentre &&
+    parcels.length > 0 &&
+    metresBetween(anchor, options.parcelCentre) > PARCEL_SECOND_CENTRE_M
+  ) {
+    const [centreLon, centreLat] = options.parcelCentre;
+    const more = await cadastre
+      .parcelsNear(centreLat, centreLon)
+      .catch(() => null);
+    parcels = mergeParcels(parcels, more?.parcels ?? []);
+  }
   for (const provider of gapFillers) {
     if (parcels.length > 0) break;
     // In Germany: Bayern publishes no parcel vectors; its open parcel map
@@ -123,6 +175,9 @@ export async function detectBoundary(
     anchor,
     name,
     address,
+    ...(options.siteAddresses?.length
+      ? { siteAddresses: options.siteAddresses }
+      : {}),
     vehicles,
     osm: osmLookup.evidence,
     parcels,

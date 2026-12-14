@@ -25,6 +25,7 @@ vi.mock("./detection/roof-mask.service", () => ({
 
 import {
   detectBoundary,
+  mergeParcels,
   OFF_SITE_MARKER_RADIUS_M,
   SYNTHETIC_BOUNDARY_RADIUS_M,
   syntheticFallbackBoundary,
@@ -108,6 +109,29 @@ describe("detectBoundary", () => {
     expect(result.candidates?.[0].provider).toBe("alkis-vehicle-parcels");
   });
 
+  it("reads the parcels around a wider image's centre as well", async () => {
+    const near = parcels(rect(-12, -12, 12, 12));
+    const far = parcels(rect(-12, -12, 12, 12), rect(100, -12, 140, 12));
+    mocks.fetchParcelsNear
+      .mockResolvedValueOnce(near)
+      .mockResolvedValueOnce(far);
+    const centre = at(120, 0);
+    await detectBoundary(LAT, LON, undefined, undefined, undefined, null, {
+      parcelCentre: centre,
+    });
+    expect(mocks.fetchParcelsNear).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchParcelsNear.mock.calls[1][0]).toBeCloseTo(centre[1], 6);
+    expect(mocks.fetchParcelsNear.mock.calls[1][1]).toBeCloseTo(centre[0], 6);
+  });
+
+  it("reads no second set for a centre near the point", async () => {
+    mocks.fetchParcelsNear.mockResolvedValue(parcels(rect(-12, -12, 12, 12)));
+    await detectBoundary(LAT, LON, undefined, undefined, undefined, null, {
+      parcelCentre: at(20, 0),
+    });
+    expect(mocks.fetchParcelsNear).toHaveBeenCalledTimes(1);
+  });
+
   it("passes the OSM deadline through and never needs OSM", async () => {
     await detectBoundary(LAT, LON, undefined, undefined, undefined, null, {
       osmDeadline: 123,
@@ -174,5 +198,17 @@ describe("synthetic fallback boundary", () => {
     expect(boundary.areaSqm).toBeGreaterThan(70_000);
     expect(boundary.areaSqm).toBeLessThan(75_000);
     expect(SYNTHETIC_BOUNDARY_RADIUS_M).toBe(160);
+  });
+});
+
+describe("mergeParcels", () => {
+  it("keeps every parcel once, the first lookup's first", () => {
+    const a = parcels(rect(-12, -12, 12, 12), rect(12, -12, 40, 12)).parcels;
+    const b = parcels(rect(12, -12, 40, 12), rect(40, -12, 80, 12)).parcels;
+    const merged = mergeParcels(a, b);
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toBe(a[0]);
+    expect(merged[1]).toBe(a[1]);
+    expect(merged[2]).toBe(b[1]);
   });
 });

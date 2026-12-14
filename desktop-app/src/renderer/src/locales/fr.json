@@ -1339,6 +1339,8 @@
       "kpiVehiclesEstimated": "seulement estimé",
       "kpiVehiclesDetected": "issu de l’image aérienne",
       "boundaryStatusConfirmed": "Confirmée",
+      "boundaryOutdated": "Calculée avec la version {{version}} de la détection des limites ; la version actuelle est {{current}}.",
+      "boundaryRecompute": "Recalculer",
       "attentionBoundaryTitle": "Vérifier la limite",
       "attentionBoundaryDetail": "La limite détermine quels véhicules comptent. Confirmez-la ou choisissez-en une autre.",
       "attentionBoundaryAction": "Vers la limite",
@@ -1434,7 +1436,8 @@
         "legacyEngine": "détectée par une version antérieure – relancez l’analyse",
         "anchorOffLot": "le point se trouve à côté du parc de véhicules – vérifiez la parcelle",
         "staleImagery": "l’image aérienne date de plusieurs années – le site a pu changer",
-        "pointOffSite": "le point se trouve en forêt ou en terrain ouvert, sans bâtiment ni véhicule – corrigez la position"
+        "pointOffSite": "le point se trouve en forêt ou en terrain ouvert, sans bâtiment ni véhicule – corrigez la position",
+        "siteBeyondImage": "le site dépasse l’image aérienne – vérifiez les parcelles voisines"
       },
       "boundaryReviewBecause": "Motif : {{reasons}}",
       "kpiNoRank": "pas de rang sans nombre de véhicules",

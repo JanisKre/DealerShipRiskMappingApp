@@ -96,8 +96,9 @@ export type BoundaryGrowthStop = z.infer<typeof BoundaryGrowthStopSchema>;
  *   the point may not be where the dealership is.
  * - winterImagery: the image was taken in winter; long shadows hide vehicles.
  * - anchorOffLot: the parcel at the point holds little of the vehicle lot —
- *   the point may be on a neighbouring plot. Not set since cascade v16;
- *   kept so that stored results keep parsing.
+ *   the point may be on a neighbouring plot. Since cascade v17: the site
+ *   was started at the dealership's address across the road instead of at
+ *   the point (cascade v15 and earlier set it as above; v16 not at all).
  * - staleImagery: the image is older than the review limit; the site may
  *   have changed since.
  * - pointOffSite: the point lies in woodland or open land with no building

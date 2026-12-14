@@ -239,6 +239,7 @@ export interface AppState {
         | "contractId"
         | "productLimitEur"
         | "deductibleEur"
+        | "siteAddresses"
       >
     >,
   ) => void;

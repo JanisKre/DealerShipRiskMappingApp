@@ -137,10 +137,11 @@ describe("vehicle lot", () => {
     );
   });
 
-  it("never reaches beyond 80 m", () => {
+  it("never reaches beyond 120 m (cascade v17; 80 m before)", () => {
     // A continuous row from the pin out to 200 m.
     const row = Array.from({ length: 41 }, (_, i) => at(i * 5, 0));
-    expect(vehicleLot(row, ANCHOR)).toHaveLength(17); // 0…80 m
+    // 0…115 m: the car at 120 m lies a hair beyond the limit on the sphere.
+    expect(vehicleLot(row, ANCHOR)).toHaveLength(24);
   });
 });
 

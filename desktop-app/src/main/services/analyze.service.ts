@@ -24,6 +24,7 @@ import {
   roofFootprintsAt,
 } from "./detection/roof-mask.service";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
+import { outerRings } from "@shared/boundary-geometry-utils";
 import { boundaryNeedsReview } from "@shared/boundary-review";
 import { imageryAgeYears } from "@shared/imagery-metadata";
 import {
@@ -277,6 +278,7 @@ async function analyzeSite(
   // first so a car park on a roof deck cannot pull the lot onto a building.
   const runContext = async (
     radiusM: number,
+    centre: LonLat = [siteLon, siteLat],
   ): Promise<{
     image: Awaited<ReturnType<typeof aerialImageForContext>>;
     detection: DetectionResult;
@@ -284,7 +286,7 @@ async function analyzeSite(
   }> => {
     const image = await timer.time(
       "imagery",
-      aerialImageForContext(siteLat, siteLon, undefined, radiusM),
+      aerialImageForContext(centre[1], centre[0], undefined, radiusM),
     );
     signal?.throwIfAborted();
     const detected = await timer.time(
@@ -321,6 +323,14 @@ async function analyzeSite(
           vegetation: vegetationMask(image),
           // Beyond the image "no vehicles" means "not seen".
           imageBounds: image.bbox,
+          // A wider image centred on the site: parcels around its centre too.
+          ...(centre[0] !== siteLon || centre[1] !== siteLat
+            ? { parcelCentre: centre }
+            : {}),
+          // Further addresses of the site a user added in the editor.
+          ...(input.siteAddresses?.length
+            ? { siteAddresses: input.siteAddresses }
+            : {}),
         },
       ),
     );
@@ -338,7 +348,10 @@ async function analyzeSite(
     ) {
       return normal;
     }
-    const wide = await runContext(WIDE_CONTEXT_CAPTURE_RADIUS_M).catch(
+    // Centred on the site found so far, not on the point: a site whose
+    // point lies at one end continues away from it.
+    const frame = wideCaptureFrame(normal.boundary, [siteLon, siteLat]);
+    const wide = await runContext(frame.radiusM, frame.centre).catch(
       () => null,
     );
     return wide ?? normal;
@@ -463,6 +476,42 @@ function withImageryFlags(
     ...next,
     reviewRequired:
       boundary.reviewRequired === true || boundaryNeedsReview(next, parameters),
+  };
+}
+
+/**
+ * Centre of the wider capture (cascade v17): the middle of the box around
+ * the site so far, its doubtful neighbours and the point. Until v16 it was
+ * the point, so a site whose point lay at one end was cut at the far edge.
+ * The radius stays `WIDE_CONTEXT_CAPTURE_RADIUS_M`: on the reference lots a
+ * frame grown to the site plus a margin covered 1 % more of one lot and
+ * cost up to 1.6× the tiles on 10 of 23 wide runs (docs/boundary-model.md,
+ * "Cascade v17").
+ */
+export function wideCaptureFrame(
+  boundary: Pick<BoundaryResult, "polygon" | "candidates">,
+  point: LonLat,
+): { centre: LonLat; radiusM: number } {
+  const geometries = [
+    boundary.polygon,
+    ...(boundary.candidates ?? [])
+      .filter((candidate) => candidate.provider === "alkis-site-extended")
+      .map((candidate) => candidate.polygon),
+  ];
+  let [west, south, east, north] = [point[0], point[1], point[0], point[1]];
+  for (const geometry of geometries) {
+    for (const ring of outerRings(geometry)) {
+      for (const [lon, lat] of ring) {
+        west = Math.min(west, lon);
+        east = Math.max(east, lon);
+        south = Math.min(south, lat);
+        north = Math.max(north, lat);
+      }
+    }
+  }
+  return {
+    centre: [(west + east) / 2, (south + north) / 2],
+    radiusM: WIDE_CONTEXT_CAPTURE_RADIUS_M,
   };
 }
 

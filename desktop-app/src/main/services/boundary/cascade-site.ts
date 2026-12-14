@@ -4,7 +4,7 @@ import type { BoundaryGeometry, BoundaryResult } from "@shared/types";
 import { geometryAreaSqm } from "@shared/boundary-geometry-utils";
 import { distanceToRingM, type LonLat } from "../boundary-geometry";
 import type { ParcelFeature } from "../alkis.service";
-import { addressKeys, sharesAddress } from "./parcel-address";
+import { addressBaseKeys, addressKeys, sharesAddress } from "./parcel-address";
 import {
   CASCADE_LIMITS,
   CASCADE_CONFIDENCE,
@@ -327,6 +327,41 @@ function encloseParcels(
   return added;
 }
 
+/**
+ * Parcels that carry a further address of the site a user confirmed in the
+ * boundary editor (`CascadeInput.siteAddresses`) join once they border the
+ * site, whatever the model gives them: the user has said they are the
+ * dealer's. Roads never join, nor beyond `maxAreaSqm`.
+ */
+function joinConfirmedAddresses(
+  graph: SiteGraph,
+  members: Set<number>,
+  keys: ReadonlySet<string>,
+  excluded: (index: number) => boolean,
+  maxAreaSqm: number,
+): number[] {
+  if (keys.size === 0) return [];
+  const added: number[] = [];
+  let areaSqm = [...members].reduce(
+    (sum, index) => sum + graph.parcels[index].areaSqm,
+    0,
+  );
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const index of frontier(graph, members)) {
+      if (excluded(index)) continue;
+      if (!graph.addressKeys[index].some((key) => keys.has(key))) continue;
+      const parcel = graph.parcels[index];
+      if (areaSqm + parcel.areaSqm > maxAreaSqm) continue;
+      members.add(index);
+      added.push(index);
+      areaSqm += parcel.areaSqm;
+      changed = true;
+    }
+  }
+  return added;
+}
+
 function describe(decision: SiteDecision, joined: boolean): string {
   const reasons = mainReasons(decision.evidence);
   return `${Math.round(decision.evidence.areaSqm)} m² ${joined ? "joined" : "left out"} at ${Math.round(decision.probability * 100)}%${reasons.length > 0 ? ` (${reasons.join(", ")})` : ""}`;
@@ -391,24 +426,44 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
       );
     }
   }
-  const site = siteIdentity(graph, seed, input.address);
+  const site = siteIdentity(
+    graph,
+    seed,
+    input.address,
+    input.siteAddresses ?? [],
+  );
   const road = input.parcels.map(
     (parcel) =>
       isRoadParcel(parcel, input.parcels) ||
       parcel.areaSqm > CASCADE_LIMITS.maxParcelSqm,
   );
   const excluded = (index: number): boolean => road[index];
+  const confirmedKeys = new Set(
+    (input.siteAddresses ?? []).flatMap((text) => addressBaseKeys(text)),
+  );
   const grow = (
     joinAt: number,
-  ): { growth: SiteGrowth; members: Set<number>; enclosed: number[] } => {
+  ): {
+    growth: SiteGrowth;
+    members: Set<number>;
+    enclosed: number[];
+    confirmed: number[];
+  } => {
     const growth = growSite(graph, seed, site, {
       excluded,
       maxAreaSqm,
       joinAt,
     });
     const members = new Set(growth.members);
+    const confirmed = joinConfirmedAddresses(
+      graph,
+      members,
+      confirmedKeys,
+      excluded,
+      maxAreaSqm,
+    );
     const enclosed = encloseParcels(graph, members, site, excluded, maxAreaSqm);
-    return { growth, members, enclosed };
+    return { growth, members, enclosed, confirmed };
   };
   const geometryOf = (
     members: Set<number>,
@@ -529,6 +584,11 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
   const parts = [
     `${start}${joinedCount > 0 ? ` + ${joinedCount} adjacent parcel(s)${chosen.enclosed.length > 0 ? ` (${chosen.enclosed.length} enclosed)` : ""}` : ""}, ${Math.round(shape.areaSqm)} m²` +
       (input.vehicles != null ? ` with ${vehicles} vehicles` : ""),
+    ...(chosen.confirmed.length > 0
+      ? [
+          `${chosen.confirmed.length} parcel(s) of a further address confirmed in the editor joined`,
+        ]
+      : []),
     ...(shape.completed > 0
       ? [`${shape.completed} building(s) across the parcel line kept whole`]
       : []),

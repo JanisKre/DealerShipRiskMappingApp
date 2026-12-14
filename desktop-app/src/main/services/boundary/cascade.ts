@@ -1,4 +1,5 @@
 import type {
+  BoundaryGeometry,
   BoundaryResult,
   BoundaryReviewFlag,
   RiskParameters,
@@ -22,16 +23,27 @@ import {
 import {
   contains,
   geometryContains,
+  interiorPoint,
   metres,
   discRing,
 } from "./cascade-geometry";
+import { addressKeys, sharesAddress } from "./parcel-address";
 import {
   vehicleLot,
   anchorBuildingOf,
   anchorParcelOf,
 } from "./cascade-anchors";
-import { isStreetParcel, greenShare, lotParcelRing } from "./cascade-parcels";
-import { addressAnchor, siteStage } from "./cascade-site";
+import {
+  isRoadParcel,
+  isStreetParcel,
+  greenShare,
+  lotParcelRing,
+} from "./cascade-parcels";
+import {
+  addressAnchor,
+  siteStage,
+  type SiteStageOutcome,
+} from "./cascade-site";
 import { vehicleHullStage, osmDealerStage } from "./cascade-hull";
 
 /**
@@ -195,6 +207,98 @@ function nearestLot(
   return null;
 }
 
+// --- A second start at the address (v17) ----------------------------------
+
+/**
+ * Limits of the second start at the address. Set on the five frozen sites
+ * where the rule could apply (docs/boundary-model.md, "Cascade v17"); a
+ * small sample, so the rule is narrow and its result always goes to review.
+ */
+export const ADDRESS_SITE_LIMITS = {
+  /** The address parcel lies at most this far from the point (across a road). */
+  reachM: 40,
+  /** Its lot holds at least this many times the vehicles of the point's site. */
+  lotRatio: 2,
+} as const;
+
+/** Shortest distance between the outlines of two geometries, in metres. */
+function geometryGapM(a: BoundaryGeometry, b: BoundaryGeometry): number {
+  const ringsA = outerRings(a) as LonLat[][];
+  const ringsB = outerRings(b) as LonLat[][];
+  if (ringsA.some((ring) => ring.some((p) => geometryContains(b, p)))) return 0;
+  let best = Infinity;
+  for (const ring of ringsA) {
+    for (const p of ring) {
+      for (const other of ringsB)
+        best = Math.min(best, distanceToRingM(p, other));
+    }
+  }
+  for (const ring of ringsB) {
+    for (const p of ring) {
+      for (const other of ringsA)
+        best = Math.min(best, distanceToRingM(p, other));
+    }
+  }
+  return best;
+}
+
+/**
+ * The site grown from the parcel with the dealership's address, when the
+ * parcel at the point carries another house number and the site at the
+ * point does not reach the address: the point is then often on the
+ * neighbour's plot across the road. Only a site with a vehicle lot of its
+ * own counts; without one the point's site stays, since a yard is often
+ * registered under the neighbouring number (v9). Null otherwise.
+ */
+function addressSiteElsewhere(
+  input: CascadeInput,
+  atPointSite: SiteStageOutcome,
+): { site: SiteStageOutcome; anchor: LonLat; distanceM: number } | null {
+  const keys = new Set(addressKeys(input.address));
+  if (keys.size === 0) return null;
+  const atPoint = anchorParcelOf(input);
+  if (!atPoint || sharesAddress(keys, atPoint.address)) return null;
+  if (addressKeys(atPoint.address).length === 0) return null;
+  const nearest = input.parcels
+    .filter(
+      (parcel) =>
+        parcel !== atPoint &&
+        parcel.areaSqm <= CASCADE_LIMITS.maxParcelSqm &&
+        !isRoadParcel(parcel, input.parcels) &&
+        sharesAddress(keys, parcel.address),
+    )
+    .map((parcel) => ({
+      parcel,
+      distanceM: distanceToRingM(input.anchor, parcel.ring),
+    }))
+    .filter((c) => c.distanceM <= ADDRESS_SITE_LIMITS.reachM)
+    .sort((a, b) => a.distanceM - b.distanceM)[0];
+  if (!nearest) return null;
+  const anchor = interiorPoint(nearest.parcel.ring);
+  if (
+    atPointSite.result &&
+    geometryContains(atPointSite.result.polygon, anchor)
+  ) {
+    return null;
+  }
+  const site = siteStage({ ...input, anchor });
+  if (!site.result || !site.hasLot) return null;
+  // Only a plot across the road whose lot is clearly the larger: a yard
+  // next door under the neighbouring number touches the point's site, and
+  // an address farther off is as often a second business of the owner.
+  if (atPointSite.result) {
+    const gapM = geometryGapM(site.result.polygon, atPointSite.result.polygon);
+    if (gapM < CASCADE_LIMITS.adjacentParcelM) return null;
+    if (
+      (site.lotVehicles ?? 0) <
+      ADDRESS_SITE_LIMITS.lotRatio * (atPointSite.lotVehicles ?? 0)
+    ) {
+      return null;
+    }
+  }
+  return { site, anchor, distanceM: nearest.distanceM };
+}
+
 // --- Orchestration ------------------------------------------------------
 
 /**
@@ -206,7 +310,7 @@ function nearestLot(
 export function runCascade(given: CascadeInput): CascadeOutcome {
   const trace: string[] = [];
   const moved = addressAnchor(given);
-  const input = moved ? { ...given, anchor: moved.anchor } : given;
+  let input = moved ? { ...given, anchor: moved.anchor } : given;
   if (moved) {
     trace.push(
       `the dealership's address is on a parcel ${Math.round(moved.distanceM)} m from the point; the boundary starts there`,
@@ -215,7 +319,20 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
   const alternatives: BoundaryResult[] = [];
   // The site parcels are formed once: with a vehicle lot on them they are
   // stage 1, without one the last answer before the circle.
-  const site = siteStage(input);
+  let site = siteStage(input);
+  // A second start at the address when the point is on another numbered
+  // plot and its site does not reach the address (v17).
+  const elsewhere = moved ? null : addressSiteElsewhere(given, site);
+  if (elsewhere) {
+    if (site.result) {
+      alternatives.push({ ...site.result, label: "Parcels at the point" });
+    }
+    trace.push(
+      `the parcel at the point carries another house number; the dealership's address is on a parcel ${Math.round(elsewhere.distanceM)} m away with a vehicle lot of its own, and the boundary starts there`,
+    );
+    input = { ...given, anchor: elsewhere.anchor };
+    site = elsewhere.site;
+  }
   const noLot: StageOutcome = {
     result: null,
     reason: site.result
@@ -268,6 +385,10 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
   const imageTooSmall =
     site.imageTooSmall && chosen != null && chosen.result === site.result;
   const flags: BoundaryReviewFlag[] = [...stageFlags];
+  if (elsewhere && chosen?.result === site.result) {
+    // Which of the two plots is the dealer's is the reviewer's call.
+    flags.push("anchorOffLot");
+  }
   const anchorParcel = anchorParcelOf(input);
   if (input.parcelsTruncated && !anchorParcel) {
     // The service capped its answer and the parcel at the point is missing;
@@ -319,7 +440,7 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
     flags,
     ...(pointOffSite ? { pointOffSite } : {}),
     ...(imageTooSmall && !pointOffSite ? { imageTooSmall } : {}),
-    ...(moved ? { anchor: moved.anchor } : {}),
+    ...(moved || elsewhere ? { anchor: (moved ?? elsewhere)!.anchor } : {}),
   };
 }
 

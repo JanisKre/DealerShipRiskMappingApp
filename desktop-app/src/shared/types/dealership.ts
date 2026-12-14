@@ -188,5 +188,11 @@ export const DealershipInputSchema = z.object({
   websiteSource: WebsiteSourceSchema.optional(),
   /** Hail assessment of the NatCat source chosen in the settings, if any. */
   natCat: NatCatAssessmentSchema.optional(),
+  /**
+   * Further addresses of the same site, added by a user in the boundary
+   * editor ("Kirchstraße 4"). Every later analysis treats parcels carrying
+   * one of them as the dealer's own (docs/boundary-editing.md).
+   */
+  siteAddresses: z.array(z.string().min(1).max(300)).max(20).optional(),
 });
 export type DealershipInput = z.infer<typeof DealershipInputSchema>;

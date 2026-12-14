@@ -60,8 +60,15 @@ import type { OsmEvidence } from "./osm-overpass";
  * and the lot across the street are gone; "53", "53 b" and "53 c" are one
  * house number; a small parcel at the point is returned instead of the
  * circle (docs/boundary-model.md, "Site model").
+ * 17: when the parcel at the point carries another house number and the
+ * dealership's address lies across the road with a clearly larger lot, the
+ * site starts there (and goes to review); parcels of further addresses a
+ * user added in the editor join; the vehicle hull reaches 120 m instead of
+ * 80 m; the wider image is centred on the site found so far; a site that
+ * reaches beyond the image goes to review (docs/boundary-model.md,
+ * "Cascade v17").
  */
-export const CASCADE_VERSION = 16;
+export { CASCADE_VERSION } from "@shared/boundary-version";
 
 export type CascadeStage = 1 | 2 | 3 | 4 | 5;
 
@@ -84,10 +91,13 @@ export const CASCADE_LIMITS = {
   /** … or this close to the edge of the building the point lies in. */
   anchorBuildingReachM: 25,
   /**
-   * Vehicles further from the point are ignored, so lots cannot chain on
-   * through a business park. 150 m doubled the area bias on the benchmark.
+   * Vehicles further from the point are ignored by the vehicle outline
+   * (stage 2), so lots cannot chain on through a business park. Was 80 m;
+   * measured on the 159 frozen sites of November 2026 (v17), the outline was
+   * right on 55 of 140 sites at 80 m, 64 at 120 m and 61 at 190 m, where it
+   * takes in more of the neighbours. Stage 1 has no reach limit.
    */
-  maxReachM: 80,
+  maxReachM: 120,
   /** Fewer vehicles than this are a few parked cars, not a lot. */
   minLotVehicles: 3,
   /**
@@ -213,6 +223,12 @@ export interface CascadeInput {
   anchor: LonLat;
   name?: string;
   address?: string;
+  /**
+   * Further addresses of the same site, confirmed by a user in the boundary
+   * editor (`DealershipInput.siteAddresses`). A parcel carrying one of them
+   * that borders the site joins it, whatever the model says (v17).
+   */
+  siteAddresses?: string[];
   /**
    * Georeferenced vehicle centres from the context image, roofs masked.
    * Null when no detector or no image was available.

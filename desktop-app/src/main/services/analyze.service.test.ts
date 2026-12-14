@@ -67,6 +67,7 @@ import {
   extractPostalCode,
   lotReachesImageEdge,
   OSM_WAIT_MS,
+  wideCaptureFrame,
 } from "./analyze.service";
 
 const LAT = 51.05;
@@ -364,6 +365,66 @@ describe("cascade v3 analysis steps", () => {
     await analyzeDealership(record);
     const radii = mocks.aerialImageForContext.mock.calls.map((call) => call[3]);
     expect(radii).toEqual([125, 190]);
+    // The wider image is centred on the site, which here is centred on the
+    // point; the boundary step reads no second set of parcels for it.
+    const [, wideLat, wideLon] = [
+      0,
+      ...mocks.aerialImageForContext.mock.calls[1],
+    ];
+    expect(wideLat).toBeCloseTo(LAT, 4);
+    expect(wideLon).toBeCloseTo(LON, 4);
+  });
+});
+
+describe("wideCaptureFrame", () => {
+  const box = (
+    west: number,
+    south: number,
+    east: number,
+    north: number,
+  ): BoundaryResult["polygon"] => ({
+    type: "Polygon",
+    coordinates: [
+      [
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south],
+      ],
+    ],
+  });
+
+  it("centres the wider image on the site and the point, at 190 m", () => {
+    // The site runs 0.002° east of the point; the point is its west end.
+    const frame = wideCaptureFrame(
+      { polygon: box(LON, LAT - 0.0005, LON + 0.002, LAT + 0.0005) },
+      [LON, LAT],
+    );
+    expect(frame.radiusM).toBe(190);
+    expect(frame.centre[0]).toBeCloseTo(LON + 0.001, 6);
+    expect(frame.centre[1]).toBeCloseTo(LAT, 6);
+  });
+
+  it("includes the doubtful neighbours offered as an alternative", () => {
+    const frame = wideCaptureFrame(
+      {
+        polygon: box(LON - 0.0005, LAT - 0.0005, LON + 0.0005, LAT + 0.0005),
+        candidates: [
+          {
+            provider: "alkis-site-extended",
+            polygon: box(LON - 0.0005, LAT - 0.0005, LON + 0.0005, LAT + 0.003),
+          },
+          {
+            provider: "alkis-site-core",
+            polygon: box(LON - 0.004, LAT - 0.0005, LON + 0.0005, LAT + 0.0005),
+          },
+        ] as BoundaryResult["candidates"],
+      },
+      [LON, LAT],
+    );
+    expect(frame.centre[0]).toBeCloseTo(LON, 6);
+    expect(frame.centre[1]).toBeCloseTo(LAT + 0.00125, 6);
   });
 });
 

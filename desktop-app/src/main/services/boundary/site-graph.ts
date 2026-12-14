@@ -438,16 +438,19 @@ export interface SiteIdentity {
 }
 
 /**
- * The identity of the site on parcel `seed`: the dealership's own address
- * and the address of the parcel.
+ * The identity of the site on parcel `seed`: the dealership's own address,
+ * the further addresses a user confirmed, and the address of the parcel.
  */
 export function siteIdentity(
   graph: SiteGraph,
   seed: number,
   address?: string,
+  /** Further addresses of the site a user confirmed (`siteAddresses`). */
+  siteAddresses: readonly string[] = [],
 ): SiteIdentity {
   const keys = new Set([
     ...addressBaseKeys(address),
+    ...siteAddresses.flatMap((text) => addressBaseKeys(text)),
     ...graph.addressKeys[seed],
   ]);
   const streets = new Set([

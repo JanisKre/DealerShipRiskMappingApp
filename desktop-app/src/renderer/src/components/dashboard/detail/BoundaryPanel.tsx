@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
-import { Check, Pencil, RotateCcw, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  Pencil,
+  RefreshCw,
+  RotateCcw,
+  TriangleAlert,
+} from "lucide-react";
 import area from "@turf/area";
 import type {
   AnalyzedDealership,
@@ -9,6 +15,7 @@ import type {
   BoundaryResult,
 } from "@shared/types";
 import { asPolygon, outerRings } from "@shared/boundary-geometry-utils";
+import { boundaryOutdated, CASCADE_VERSION } from "@shared/boundary-version";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -99,6 +106,8 @@ export function BoundaryPanel({
   const saveBoundaryEdit = useAppStore((s) => s.saveBoundaryEdit);
   const undoBoundaryEdit = useAppStore((s) => s.undoBoundaryEdit);
   const revertBoundaryToDefault = useAppStore((s) => s.revertBoundaryToDefault);
+  const reanalyze = useAppStore((s) => s.reanalyzeDealership);
+  const analyzing = useAppStore((s) => s.analyzingIds.includes(d.id));
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<BoundaryCandidate | null>(null);
   // Suggestion under the pointer: drawn dashed on the preview image.
@@ -231,6 +240,25 @@ export function BoundaryPanel({
           />
         </span>
       </p>
+      {boundaryOutdated(boundary) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>
+            {t("dashboard.detailDialog.boundaryOutdated", {
+              version: boundary.quality?.resultVersion,
+              current: CASCADE_VERSION,
+            })}
+          </span>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy || analyzing}
+            onClick={() => void run(() => reanalyze(d.id))}
+          >
+            <RefreshCw className={analyzing ? "animate-spin" : undefined} />
+            {t("dashboard.detailDialog.boundaryRecompute")}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={onEditOnMap}>
           <Pencil className="size-3.5" />

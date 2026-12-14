@@ -4,14 +4,17 @@
  *
  * Every dealership whose boundary the user corrected by hand gives us a matched
  * pair: the polygon the engine produced (`boundaryBeforeManualEdit`) and the
- * polygon a human decided was right (`boundary`). That is the only real ground
- * truth this project has.
+ * polygon a human decided was right (`boundary`). Every engine boundary the
+ * user confirmed (`confirmedAt`) is a sample too, with the engine's outline
+ * as the reference (`kind: "confirmed"`). That is the only real ground truth
+ * this project has.
  *
  * CAVEAT, and it matters: this sample is biased. Users correct the boundaries
  * they *noticed* were wrong, so it over-represents visible failures and says
- * nothing about boundaries that were quietly wrong. Report metrics from it
- * separately from the public fixture set; never use it alone to claim an
- * improvement.
+ * nothing about boundaries that were quietly wrong. Confirmations offset
+ * that a little, but users confirm what looked right at a glance. Report
+ * metrics from it separately from the public fixture set; never use it alone
+ * to claim an improvement.
  *
  * Output carries a hashed id and coordinates only — no dealership name, no
  * address, no portfolio metadata. The script refuses to write anywhere inside
@@ -47,17 +50,18 @@ function fail(message) {
 }
 
 function defaultDbPath() {
-  // Mirrors app.getPath("userData") for the packaged app on each platform.
-  const name = "dealership-risk-desktop";
-  if (process.platform === "darwin") {
-    return resolve(homedir(), "Library/Application Support", name, "dealership-risk.db");
-  }
-  if (process.platform === "win32") {
-    const appData = process.env.APPDATA ?? resolve(homedir(), "AppData/Roaming");
-    return resolve(appData, name, "dealership-risk.db");
-  }
-  const configHome = process.env.XDG_CONFIG_HOME ?? resolve(homedir(), ".config");
-  return resolve(configHome, name, "dealership-risk.db");
+  // Mirrors app.getPath("userData") on each platform: the product name for
+  // the packaged app, the package name for older development profiles.
+  const base =
+    process.platform === "darwin"
+      ? resolve(homedir(), "Library/Application Support")
+      : process.platform === "win32"
+        ? (process.env.APPDATA ?? resolve(homedir(), "AppData/Roaming"))
+        : (process.env.XDG_CONFIG_HOME ?? resolve(homedir(), ".config"));
+  const candidates = ["Dealership Risk Mapping", "dealership-risk-desktop"].map(
+    (name) => resolve(base, name, "dealership-risk.db"),
+  );
+  return candidates.find((path) => existsSync(path)) ?? candidates[0];
 }
 
 function repoRoot() {
@@ -92,14 +96,18 @@ function hashId(lat, lon) {
     .slice(0, 12);
 }
 
+/** A Polygon, or a MultiPolygon (site outlines since cascade v16). */
 function isPolygon(value) {
-  return (
-    value &&
-    value.type === "Polygon" &&
-    Array.isArray(value.coordinates) &&
-    Array.isArray(value.coordinates[0]) &&
-    value.coordinates[0].length >= 4
-  );
+  if (!value || !Array.isArray(value.coordinates)) return false;
+  const ringOk = (ring) => Array.isArray(ring) && ring.length >= 4;
+  if (value.type === "Polygon") return ringOk(value.coordinates[0]);
+  if (value.type === "MultiPolygon") {
+    return (
+      value.coordinates.length > 0 &&
+      value.coordinates.every((polygon) => ringOk(polygon?.[0]))
+    );
+  }
+  return false;
 }
 
 function main() {
@@ -115,7 +123,10 @@ function main() {
   // would leak customer geometry into the repo fails immediately and loudly.
   const outPath = resolve(
     args.out ??
-      resolve(homedir(), ".dealership-risk/benchmarks/boundary-groundtruth.local.json"),
+      resolve(
+        homedir(),
+        ".dealership-risk/benchmarks/boundary-groundtruth.local.json",
+      ),
   );
   assertOutsideRepo(outPath);
 
@@ -134,7 +145,29 @@ function main() {
   }
 
   const db = new Database(dbPath, { readonly: true, fileMustExist: true });
-  const rows = db.prepare("SELECT id, data FROM sessions").all();
+  // Since schema 6 each location is a row of `session_sites`; a portfolio
+  // whose locations lack unique ids, and every portfolio of an older
+  // database, keeps the list inline in `sessions.data`.
+  const hasSiteTable = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'session_sites'",
+    )
+    .get();
+  const siteRows = hasSiteTable
+    ? Object.entries(
+        Object.groupBy(
+          db.prepare("SELECT session_id, data FROM session_sites").all(),
+          (row) => row.session_id,
+        ),
+      ).map(([id, sites]) => ({
+        id,
+        data: `[${sites.map((site) => site.data).join(",")}]`,
+      }))
+    : [];
+  const rows = [
+    ...siteRows,
+    ...db.prepare("SELECT id, data FROM sessions").all(),
+  ];
 
   const samples = [];
   let sessionsScanned = 0;
@@ -153,23 +186,36 @@ function main() {
 
     for (const dealership of dealerships) {
       dealershipsScanned += 1;
-      const corrected = dealership?.boundary;
-      const original = dealership?.boundaryBeforeManualEdit;
-      if (corrected?.source !== "manual") continue;
-      if (!isPolygon(corrected?.polygon) || !isPolygon(original?.polygon)) continue;
-      if (typeof dealership.lat !== "number" || typeof dealership.lon !== "number") {
+      const current = dealership?.boundary;
+      if (
+        typeof dealership.lat !== "number" ||
+        typeof dealership.lon !== "number"
+      ) {
         continue;
       }
+      // A correction: the engine's outline before the edit and the user's.
+      // A confirmation: the engine's outline, judged right as it was.
+      const corrected = current?.source === "manual";
+      const original = corrected
+        ? dealership?.boundaryBeforeManualEdit
+        : current;
+      if (!corrected && !current?.confirmedAt) continue;
+      if (!isPolygon(current?.polygon) || !isPolygon(original?.polygon))
+        continue;
 
       samples.push({
         id: hashId(dealership.lat, dealership.lon),
+        kind: corrected ? "corrected" : "confirmed",
         lat: Number(dealership.lat.toFixed(6)),
         lon: Number(dealership.lon.toFixed(6)),
-        reference: corrected.polygon,
+        reference: current.polygon,
         predicted: original.polygon,
         predictedSource: original.source,
         predictedConfidence: original.confidence,
         predictedRole: original.role,
+        ...(original.quality?.resultVersion != null
+          ? { predictedVersion: original.quality.resultVersion }
+          : {}),
       });
     }
   }
@@ -185,7 +231,8 @@ function main() {
       {
         dataset: "boundary-groundtruth-local",
         generatedAt: new Date().toISOString(),
-        source: "manual boundary corrections in a local portfolio database",
+        source:
+          "manual boundary corrections and confirmations in a local portfolio database",
         bias: "Users correct boundaries they noticed were wrong; this over-represents visible failures.",
         samples: deduped,
       },
@@ -197,10 +244,13 @@ function main() {
   console.log(
     `scanned ${dealershipsScanned} locations across ${sessionsScanned} portfolios`,
   );
-  console.log(`wrote ${deduped.length} ground-truth samples to ${outPath}`);
+  const corrections = deduped.filter((s) => s.kind === "corrected").length;
+  console.log(
+    `wrote ${deduped.length} ground-truth samples (${corrections} corrected, ${deduped.length - corrections} confirmed) to ${outPath}`,
+  );
   if (deduped.length === 0) {
     console.log(
-      "No manual boundary corrections found. Edit a boundary on the map and save it first.",
+      "No corrected or confirmed boundaries found. Edit or confirm a boundary on the map first.",
     );
   }
 }

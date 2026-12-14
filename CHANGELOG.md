@@ -9,6 +9,24 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Boundary cascade v17.** A review of how sites are outlined, measured
+  on the frozen sets of November (68 reference lots, 91 labelled
+  directory sites), led to five narrow changes
+  ([methodology](./docs/boundary-model.md#cascade-v17-december-2026)):
+  when the point lies on a plot with another house number and the
+  dealership's address lies across the road with a clearly larger lot,
+  the site starts there and goes to review; a site that reaches beyond
+  the aerial image goes to review ("siteBeyondImage"); a further address
+  added in the editor is kept on the location and its parcels join later
+  automatic runs; the vehicle hull reaches 120 m instead of 80 m; the
+  wider image is centred on the site found so far. Of 159 sites 28 instead
+  of 29 come out wrong, 12 instead of 13 of them unflagged; 4 more correct
+  sites are flagged. On 50 new, blindly labelled directory sites v17
+  scores as v16 (36 of 45 fine, one wrong result unflagged), so the gain
+  is in-sample. The detail view says when a boundary was computed by
+  an older version and offers to recompute it. The ground-truth export
+  (`scripts/export-boundary-groundtruth.mjs`) now reads the per-location
+  table of schema 6, multi-part outlines and confirmed boundaries.
 - **Proxy sign-in prompt.** A proxy that asks for a user name and password
   (Basic, Digest) now gets a prompt in the app window instead of a silent
   refusal; the password is never saved or logged, "Für diese Sitzung

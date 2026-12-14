@@ -162,6 +162,7 @@ function AddressForm({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const updateBoundary = useAppStore((s) => s.updateBoundaryAndRescore);
+  const updateMeta = useAppStore((s) => s.updateDealershipMeta);
   const preview = useParcelPickerStore((s) => s.preview);
   const setPreview = useParcelPickerStore((s) => s.setPreview);
   const addKnown = useParcelPickerStore((s) => s.addKnown);
@@ -207,6 +208,12 @@ function AddressForm({
   function add(): void {
     if (!result || fresh.length === 0) return;
     const geometry = addParcels(boundary.polygon, fresh);
+    // Kept on the site, so a later analysis takes these parcels as well.
+    if (result.query && !(site.siteAddresses ?? []).includes(result.query)) {
+      updateMeta(site.id, {
+        siteAddresses: [...(site.siteAddresses ?? []), result.query].slice(-20),
+      });
+    }
     void updateBoundary(
       site.id,
       manualBoundary(boundary, geometry, {

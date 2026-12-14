@@ -130,8 +130,13 @@ it that way.
   parcel twice; zoom with the buttons or the wheel.
 - Adding a road parcel by tap is allowed, with a warning: a site can span a
   private access road, but the cascade never takes one on its own.
-- A further address is stored in the boundary's evidence only. It is not
-  passed to a later automatic run; the manual outline itself is kept.
+- A further address is stored in the boundary's evidence and, since
+  cascade v17, on the location (`siteAddresses`, at most 20). A later
+  automatic run joins the parcels of that address that border the site,
+  except roads and up to the site's area limit. As long as the manual
+  outline stands, a re-analysis keeps it anyway; the addresses matter once
+  the outline is reset to the automatic one and the location is analysed
+  again. Removing parcels by hand removes no stored address.
 
 Tests: `shared/parcel-picker.test.ts` (geometry, narrow parcels, second
 tap, stored boundary), `main/services/parcel-picker.service.test.ts`

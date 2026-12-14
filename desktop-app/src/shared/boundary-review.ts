@@ -15,6 +15,11 @@ export const BOUNDARY_REVIEW_REASONS = [
   "anchorOffLot",
   "staleImagery",
   "pointOffSite",
+  /**
+   * The site reaches beyond the widest image the vehicles were counted on:
+   * parcels past its edge could not be judged (cascade v17).
+   */
+  "siteBeyondImage",
   /** A result of the removed fusion/legacy engines failed one of their checks. */
   "legacyEngine",
 ] as const;
@@ -48,6 +53,9 @@ export function boundaryReviewReasons(
   }
   if (quality?.pointRelation === "outside") reasons.push("pointOutside");
   if (tooManyOutside(boundary)) reasons.push("vehiclesOutside");
+  if (quality?.usedEngine === "cascade" && quality.possiblyIncomplete) {
+    reasons.push("siteBeyondImage");
+  }
   for (const flag of quality?.reviewFlags ?? []) {
     if (!reasons.includes(flag)) reasons.push(flag);
   }
