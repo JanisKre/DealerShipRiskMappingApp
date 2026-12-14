@@ -1,4 +1,5 @@
-import { A, H2 } from "@/components/docs-blocks";
+import { A, Code, H2 } from "@/components/docs-blocks";
+import type { DocSlug } from "@/lib/docs-pages";
 import type { Lang, Localized } from "@/lib/i18n";
 import { sitePath } from "@/lib/site";
 
@@ -8,13 +9,17 @@ import { sitePath } from "@/lib/site";
  * underwriters, not developers.
  */
 
-type Section = {
+export type Section = {
   id: string;
   title: Localized;
   /** Paragraphs; the first is the short answer. */
   body: Localized<string[]>;
+  /** Optional bullet list after the paragraphs. */
+  list?: Localized<string[]>;
+  /** Optional paragraphs after the list. */
+  after?: Localized<string[]>;
   /** Optional link to a page with more detail. */
-  more?: { page: "imagery" | "detection-model" | "privacy" | "hail-model"; label: Localized };
+  more?: { page: DocSlug; label: Localized };
 };
 
 const SETTINGS_INTRO: Localized = {
@@ -24,9 +29,9 @@ const SETTINGS_INTRO: Localized = {
 };
 
 const SETTINGS_TABS: Localized = {
-  en: "There are three tabs. General: appearance, language, how vehicles look on the map, updates and support. AI (optional): everything that needs an AI. Data sources: where hail, imagery and location data come from.",
-  de: "Es gibt drei Tabs. Allgemein: Darstellung, Sprache, Aussehen der Fahrzeuge auf der Karte, Updates und Support. KI (optional): alles, was eine KI braucht. Datenquellen: woher Hagel-, Luftbild- und Standortdaten kommen.",
-  fr: "Il y a trois onglets. Général : apparence, langue, affichage des véhicules sur la carte, mises à jour et support. IA (facultatif) : tout ce qui nécessite une IA. Sources de données : origine des données de grêle, d’imagerie et de localisation.",
+  en: "There are three tabs, and each opens on its main card; the other cards are folded and show a one-line summary. General: appearance, language, your short name, how vehicles look on the map, and “App & support” with updates, diagnostics and deleting all data. AI (optional): everything that needs an AI. Data sources: where hail, imagery and location data come from, the weather service and the backup. A setting your IT has fixed is shown as “Set by your IT”.",
+  de: "Es gibt drei Tabs, und jeder öffnet mit seiner Hauptkarte; die übrigen Karten sind eingeklappt und zeigen eine Zeile Zusammenfassung. Allgemein: Erscheinungsbild, Sprache, dein Kürzel, Aussehen der Fahrzeuge auf der Karte und „App & Support“ mit Updates, Diagnose und dem Löschen aller Daten. KI (optional): alles, was eine KI braucht. Datenquellen: woher Hagel-, Luftbild- und Standortdaten kommen, der Wetterdienst und die Datensicherung. Eine Einstellung, die eure IT festgelegt hat, trägt den Hinweis „Von deiner IT festgelegt“.",
+  fr: "Il y a trois onglets, et chacun s’ouvre sur sa carte principale ; les autres cartes sont repliées et affichent un résumé d’une ligne. Général : apparence, langue, vos initiales, affichage des véhicules sur la carte et « Application et support » avec les mises à jour, le diagnostic et la suppression de toutes les données. IA (facultatif) : tout ce qui nécessite une IA. Sources de données : origine des données de grêle, d’imagerie et de localisation, le service météo et la sauvegarde. Un réglage fixé par votre service informatique porte la mention « Défini par votre service informatique ».",
 };
 
 const SETTINGS: Section[] = [
@@ -59,14 +64,17 @@ const SETTINGS: Section[] = [
       en: [
         "Optional. Every location has fixed questions: hail nets, canopies, a parking deck, the share of vehicles in the open, whether the boundary fits, construction, whether it is a dealership at all. You can answer them by hand; an image model can pre-answer them on the aerial image.",
         "A decision model answers with a probability for “yes” (for example 85 %) instead of a sentence. The app shows these probabilities only after it compared them with your own answers on at least 20 locations and found thresholds at which “yes” and “no” are right in at least 90 % of cases. An answer given by hand always wins. With Ollama or a server on this computer, the image never leaves the computer.",
+        "The same card holds the limits for “Screening up to review”: AI requests per run, aerial images per run (50 each by default) and how many failures in a row stop the run (3).",
       ],
       de: [
         "Optional. Zu jedem Standort gibt es feste Fragen: Hagelnetze, Überdachungen, Parkdeck, Anteil der Fahrzeuge im Freien, ob die Grenze passt, Baustelle, ob es überhaupt ein Autohaus ist. Du kannst sie von Hand beantworten; ein Bildmodell kann sie am Luftbild vorab beantworten.",
         "Ein Decision-Modell antwortet mit einer Wahrscheinlichkeit für „ja“ (etwa 85 %) statt mit einem Satz. Diese Wahrscheinlichkeiten zeigt die App erst, wenn sie sie an mindestens 20 Standorten mit euren eigenen Antworten verglichen und Schwellen gefunden hat, bei denen „ja“ und „nein“ in mindestens 90 % der Fälle stimmen. Eine Antwort von Hand geht immer vor. Mit Ollama oder einem Server auf diesem Computer verlässt das Bild den Computer nicht.",
+        "Dieselbe Karte enthält die Grenzen für „Screening bis zur Prüfung“: KI-Anfragen je Lauf, Luftbilder je Lauf (ab Werk je 50) und nach wie vielen Fehlern in Folge der Lauf abbricht (3).",
       ],
       fr: [
         "Facultatif. Chaque site a des questions fixes : filets anti-grêle, auvents, parking à étages, part des véhicules en plein air, limite correcte, travaux, s’agit-il bien d’un concessionnaire. Vous pouvez y répondre à la main ; un modèle d’image peut y répondre à l’avance à partir de l’image aérienne.",
         "Un modèle de décision répond par une probabilité pour « oui » (par exemple 85 %) plutôt que par une phrase. L’application n’affiche ces probabilités qu’après les avoir comparées à vos propres réponses sur au moins 20 sites et trouvé des seuils où « oui » et « non » sont justes dans au moins 90 % des cas. Une réponse donnée à la main l’emporte toujours. Avec Ollama ou un serveur sur cet ordinateur, l’image ne quitte pas l’ordinateur.",
+        "La même carte contient les limites du « Screening jusqu'à la vérification » : requêtes IA par exécution, images aériennes par exécution (50 chacune par défaut) et le nombre d’échecs consécutifs qui arrête l’exécution (3).",
       ],
     },
   },
@@ -74,9 +82,9 @@ const SETTINGS: Section[] = [
     id: "ai-record-book",
     title: { en: "AI record book", de: "KI-Protokollbuch", fr: "Journal IA" },
     body: {
-      en: ["Records every request the app sends to an AI provider: when, for which feature, to which model, with the text sent and the answer. It stays on this computer and keeps the last 500 requests; images are counted, not stored. Useful to show auditors or your data protection team what left the app."],
-      de: ["Hält jede Anfrage fest, die die App an einen KI-Anbieter sendet: wann, für welche Funktion, an welches Modell, mit dem gesendeten Text und der Antwort. Es bleibt auf diesem Computer und behält die letzten 500 Anfragen; Bilder werden gezählt, nicht gespeichert. Nützlich, um Prüfern oder dem Datenschutz zu zeigen, was die App verlassen hat."],
-      fr: ["Enregistre chaque requête que l’application envoie à un fournisseur d’IA : quand, pour quelle fonction, à quel modèle, avec le texte envoyé et la réponse. Il reste sur cet ordinateur et garde les 500 dernières requêtes ; les images sont comptées, pas enregistrées. Utile pour montrer aux auditeurs ou à la protection des données ce qui a quitté l’application."],
+      en: ["Records every request the app sends to an AI provider and every call another AI tool makes through the access described below: when, for which feature, to which model and server, how long it took and how many tokens it used, with the text sent and the answer. Images are counted, not stored. It stays on this computer. By default it keeps the newest 5,000 entries (1,000 to 100,000 can be chosen, with an optional maximum age); it can be exported as JSON or CSV, cleared or switched off. Useful to show auditors or your data protection team what left the app."],
+      de: ["Hält jede Anfrage fest, die die App an einen KI-Anbieter sendet, und jeden Aufruf, den ein anderes KI-Werkzeug über den unten beschriebenen Zugriff macht: wann, für welche Funktion, an welches Modell und welchen Server, wie lange es dauerte und wie viele Tokens es verbrauchte, dazu den gesendeten Text und die Antwort. Bilder werden gezählt, nicht gespeichert. Es bleibt auf diesem Computer. Ab Werk behält es die neuesten 5.000 Einträge (wählbar sind 1.000 bis 100.000, dazu ein optionales Höchstalter); es lässt sich als JSON oder CSV exportieren, leeren oder abschalten. Nützlich, um Prüfern oder dem Datenschutz zu zeigen, was die App verlassen hat."],
+      fr: ["Enregistre chaque requête que l’application envoie à un fournisseur d’IA et chaque appel qu’un autre outil d’IA effectue par l’accès décrit plus bas : quand, pour quelle fonction, à quel modèle et à quel serveur, la durée et le nombre de jetons consommés, avec le texte envoyé et la réponse. Les images sont comptées, pas enregistrées. Il reste sur cet ordinateur. Par défaut, il garde les 5 000 entrées les plus récentes (de 1 000 à 100 000 au choix, avec un âge maximal facultatif) ; il peut être exporté en JSON ou CSV, vidé ou désactivé. Utile pour montrer aux auditeurs ou à la protection des données ce qui a quitté l’application."],
     },
   },
   {
@@ -102,15 +110,15 @@ const SETTINGS: Section[] = [
     title: { en: "Access for other AI tools", de: "Zugriff für andere KI-Werkzeuge", fr: "Accès pour d’autres outils IA" },
     body: {
       en: [
-        "For IT; also on the AI tab, and off by default. The opposite direction to MCP servers: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop or Claude Code, can read the portfolio and, with a second switch, operate the app (open a portfolio, show a location, start an analysis). Every action appears in the app.",
+        "For IT; also on the AI tab, and off by default. The opposite direction to MCP servers: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop or Claude Code, can read the portfolio and, with a second switch, operate the app (open a portfolio, show a location, start an analysis). Every action appears in the app, and every call is written to the AI record book.",
         "Only programs on this computer that hold the token (a kind of password for programs) get in. They receive names, postcode and town, hail zone, vehicle counts, EAL, exposure and sources; never notes, street addresses, coordinates or lot boundaries. The connected program may send this data to its own AI model.",
       ],
       de: [
-        "Für die IT; ebenfalls im Reiter KI und ab Werk ausgeschaltet. Die Gegenrichtung zu MCP-Servern: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder Claude Code, können das Portfolio lesen und mit einem zweiten Schalter die App bedienen (Portfolio öffnen, Standort zeigen, Analyse starten). Jede Aktion erscheint in der App.",
+        "Für die IT; ebenfalls im Reiter KI und ab Werk ausgeschaltet. Die Gegenrichtung zu MCP-Servern: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder Claude Code, können das Portfolio lesen und mit einem zweiten Schalter die App bedienen (Portfolio öffnen, Standort zeigen, Analyse starten). Jede Aktion erscheint in der App, und jeder Aufruf steht im KI-Protokollbuch.",
         "Zugriff haben nur Programme auf diesem Computer, die das Token kennen (eine Art Passwort für Programme). Sie erhalten Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellen; nie Notizen, Straßenadressen, Koordinaten oder Grundstücksgrenzen. Das verbundene Programm kann diese Daten an sein eigenes KI-Modell senden.",
       ],
       fr: [
-        "Pour le service informatique ; également dans l’onglet IA et désactivé par défaut. Le sens inverse des serveurs MCP : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou Claude Code, peuvent lire le portefeuille et, avec un second interrupteur, piloter l’application (ouvrir un portefeuille, afficher un site, lancer une analyse). Chaque action apparaît dans l’application.",
+        "Pour le service informatique ; également dans l’onglet IA et désactivé par défaut. Le sens inverse des serveurs MCP : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou Claude Code, peuvent lire le portefeuille et, avec un second interrupteur, piloter l’application (ouvrir un portefeuille, afficher un site, lancer une analyse). Chaque action apparaît dans l’application, et chaque appel est inscrit au journal de l’IA.",
         "Seuls les programmes de cet ordinateur qui connaissent le jeton (une sorte de mot de passe pour programmes) y accèdent. Ils reçoivent noms, code postal et ville, zone de grêle, nombre de véhicules, EAL, exposition et sources ; jamais les notes, adresses, coordonnées ni limites de terrain. Le programme connecté peut envoyer ces données à son propre modèle d’IA.",
       ],
     },
@@ -120,15 +128,15 @@ const SETTINGS: Section[] = [
     title: { en: "Hail data source", de: "Hagel-Datenquelle", fr: "Source des données grêle" },
     body: {
       en: [
-        "The hail score says how exposed a location is to hail. Together with the vehicle count the app derives the expected annual loss (EAL) from it. The default is the screening: your own hail zone by postcode, otherwise an estimate from weather data (Open-Meteo).",
+        "The hail score says how exposed a location is to hail. Together with the vehicle count the app derives the expected annual loss (EAL) from it. The default is the screening: the hail zone of the postcode from the app’s own zoning model (as of 2024, not a GDV or tariff zone), otherwise an estimate from weather data (Open-Meteo).",
         "If you have a contract with a provider such as Swiss Re CatNet or Munich Re Location Risk Intelligence, your IT can connect it; only the hail value is used. If the provider fails or has no value, the screening steps in. The screening is an approximation, not a catastrophe model, and the free Open-Meteo interface is licensed for non-commercial use only.",
       ],
       de: [
-        "Der Hagel-Score sagt, wie stark ein Standort von Hagel bedroht ist. Zusammen mit der Fahrzeugzahl rechnet die App daraus den erwarteten Jahresschaden (EAL). Standard ist das Screening: eure eigene Hagelzone nach Postleitzahl, sonst eine Schätzung aus Wetterdaten (Open-Meteo).",
+        "Der Hagel-Score sagt, wie stark ein Standort von Hagel bedroht ist. Zusammen mit der Fahrzeugzahl rechnet die App daraus den erwarteten Jahresschaden (EAL). Standard ist das Screening: die Hagelzone der Postleitzahl aus dem eigenen Zonierungsmodell der App (Stand 2024, keine GDV- oder Tarifzone), sonst eine Schätzung aus Wetterdaten (Open-Meteo).",
         "Habt ihr einen Vertrag mit einem Anbieter wie Swiss Re CatNet oder Munich Re Location Risk Intelligence, kann die IT ihn anbinden; verwendet wird nur der Hagelwert. Fällt der Anbieter aus oder hat keinen Wert, springt das Screening ein. Das Screening ist eine Näherung, kein Katastrophenmodell, und die kostenlose Open-Meteo-Schnittstelle ist nur für nicht-kommerzielle Nutzung freigegeben.",
       ],
       fr: [
-        "Le score grêle indique à quel point un site est exposé à la grêle. Avec le nombre de véhicules, l’application en déduit la perte annuelle attendue (EAL). Par défaut, le screening s’applique : votre zone de grêle selon le code postal, sinon une estimation à partir de données météo (Open-Meteo).",
+        "Le score grêle indique à quel point un site est exposé à la grêle. Avec le nombre de véhicules, l’application en déduit la perte annuelle attendue (EAL). Par défaut, le screening s’applique : la zone de grêle du code postal issue du modèle de zonage propre à l’application (état 2024, ni zone GDV ni zone tarifaire), sinon une estimation à partir de données météo (Open-Meteo).",
         "Si vous avez un contrat avec un fournisseur comme Swiss Re CatNet ou Munich Re Location Risk Intelligence, le service informatique peut le connecter ; seule la valeur grêle est utilisée. Si le fournisseur est indisponible ou n’a pas de valeur, le screening prend le relais. Le screening est une approximation, pas un modèle catastrophe, et l’interface gratuite d’Open-Meteo n’est autorisée que pour un usage non commercial.",
       ],
     },
@@ -148,9 +156,9 @@ const SETTINGS: Section[] = [
     id: "detection-model",
     title: { en: "Vehicle detection", de: "Fahrzeugerkennung", fr: "Détection des véhicules" },
     body: {
-      en: ["Install the detection model once when the app asks. It counts vehicles on the aerial image on this computer. Without it, the vehicle count is estimated from the lot area and marked as an estimate."],
-      de: ["Das Erkennungsmodell einmal installieren, wenn die App danach fragt. Es zählt die Fahrzeuge im Luftbild auf diesem Computer. Ohne es wird die Fahrzeugzahl aus der Grundstücksfläche geschätzt und als Schätzung markiert."],
-      fr: ["Installez le modèle de détection une fois, quand l’application le propose. Il compte les véhicules sur l’image aérienne, sur cet ordinateur. Sans lui, le nombre de véhicules est estimé à partir de la surface du terrain et signalé comme estimation."],
+      en: ["Install the detection model once when the app asks. It counts vehicles on the aerial image on this computer. Without it, the app only estimates the exposure from the lot area and shows no hail EAL."],
+      de: ["Das Erkennungsmodell einmal installieren, wenn die App danach fragt. Es zählt die Fahrzeuge im Luftbild auf diesem Computer. Ohne es schätzt die App nur die Exposure aus der Grundstücksfläche und zeigt keine Hagel-EAL."],
+      fr: ["Installez le modèle de détection une fois, quand l’application le propose. Il compte les véhicules sur l’image aérienne, sur cet ordinateur. Sans lui, l’application estime seulement l’exposition à partir de la surface du terrain et n’affiche pas d’EAL grêle."],
     },
     more: { page: "detection-model", label: { en: "Vehicle detection", de: "Fahrzeugerkennung", fr: "Détection des véhicules" } },
   },
@@ -172,11 +180,59 @@ const SETTINGS: Section[] = [
       fr: ["Les bâtiments, surfaces et concessionnaires proviennent d’OpenStreetMap, la carte libre du monde, via des serveurs publics (Overpass). Laissez le champ vide. Le service informatique peut indiquer son propre serveur Overpass si les serveurs publics sont souvent saturés."],
     },
   },
+  {
+    id: "weather-service",
+    title: { en: "Weather service (Open-Meteo)", de: "Wetterdienst (Open-Meteo)", fr: "Service météo (Open-Meteo)" },
+    body: {
+      en: [
+        "For a site without a postcode hail zone and without a provider value, the app estimates the hail tendency from Open-Meteo weather data and sends the site’s coordinates for that. No other site is sent.",
+        "Switched off, no request is made. Such a site then shows “No zone, no weather service” and a neutral placeholder: treat its zone and EAL as missing, not as low. The free Open-Meteo interface is for non-commercial use only; with a customer API key the app uses Open-Meteo’s commercial interface, with the same method and the same values.",
+      ],
+      de: [
+        "Für einen Standort ohne PLZ-Hagelzone und ohne Anbieterwert schätzt die App die Hagelneigung aus Wetterdaten von Open-Meteo und sendet dafür die Koordinaten des Standorts. Andere Standorte werden nicht gesendet.",
+        "Ausgeschaltet gibt es keine Anfrage. Ein solcher Standort zeigt dann „Keine Zone, kein Wetterdienst“ und einen neutralen Platzhalter: Behandle Zone und EAL als fehlend, nicht als niedrig. Die kostenlose Open-Meteo-Schnittstelle ist nur für nicht-kommerzielle Nutzung freigegeben; mit einem API-Key für die Kunden-API nutzt die App die kommerzielle Schnittstelle von Open-Meteo, mit derselben Methode und denselben Werten.",
+      ],
+      fr: [
+        "Pour un site sans zone de grêle par code postal et sans valeur de fournisseur, l’application estime la tendance à la grêle à partir des données météo d’Open-Meteo et envoie pour cela les coordonnées du site. Aucun autre site n’est envoyé.",
+        "Désactivé, aucune requête n’est faite. Un tel site affiche alors « Pas de zone, pas de service météo » et une valeur neutre : considérez sa zone et son EAL comme manquantes, pas comme faibles. L’interface gratuite d’Open-Meteo est réservée à un usage non commercial ; avec une clé de l’API client, l’application utilise l’interface commerciale d’Open-Meteo, avec la même méthode et les mêmes valeurs.",
+      ],
+    },
+    more: { page: "hail-model", label: { en: "Hail risk scoring", de: "Hagelrisiko-Bewertung", fr: "Évaluation du risque de grêle" } },
+  },
+  {
+    id: "backup",
+    title: { en: "Backup", de: "Datensicherung", fr: "Sauvegarde" },
+    body: {
+      en: [
+        "“Create backup” writes your portfolios, settings, chats and the AI record book into one file you choose. The image cache is not included, and stored access keys stay readable only for you on this computer. “Restore backup” replaces the current data, keeps the previous database as a copy and restarts the app.",
+        "“Clear geocoding cache” removes the stored address lookups, which are otherwise kept for 30 days.",
+      ],
+      de: [
+        "„Backup erstellen“ schreibt deine Portfolios, Einstellungen, Chats und das KI-Protokollbuch in eine Datei deiner Wahl. Der Bild-Cache ist nicht enthalten, und gespeicherte Zugangsschlüssel bleiben nur für dich auf diesem Computer lesbar. „Backup wiederherstellen“ ersetzt die aktuellen Daten, behält die bisherige Datenbank als Kopie und startet die App neu.",
+        "„Geocoding-Cache leeren“ entfernt die gespeicherten Adressabfragen, die sonst 30 Tage aufbewahrt werden.",
+      ],
+      fr: [
+        "« Créer une sauvegarde » écrit vos portefeuilles, réglages, chats et le journal de l’IA dans un fichier de votre choix. Le cache d’images n’est pas inclus, et les clés d’accès enregistrées ne restent lisibles que pour vous sur cet ordinateur. « Restaurer une sauvegarde » remplace les données actuelles, conserve la base précédente en copie et redémarre l’application.",
+        "« Vider le cache de géocodage » supprime les recherches d’adresses enregistrées, conservées sinon pendant 30 jours.",
+      ],
+    },
+    more: { page: "privacy", label: { en: "Privacy & data", de: "Datenschutz & Daten", fr: "Confidentialité & données" } },
+  },
+  {
+    id: "app-support",
+    title: { en: "App & support", de: "App & Support", fr: "Application et support" },
+    body: {
+      en: ["On the General tab. The update check asks the project’s releases at start-up and once a day; on Windows an update is downloaded and installed at the next restart, on macOS the app links to the release page. “Export diagnostics” writes a support file with versions, settings without keys, record counts and the recent log; it holds no portfolio, but the log can name sites you analysed. “Delete all data” removes the database, backups, cache and logs and restarts the app; only the detection model is kept."],
+      de: ["Im Tab Allgemein. Die Update-Prüfung fragt beim Start und einmal täglich die Releases des Projekts ab; unter Windows wird ein Update geladen und beim nächsten Neustart installiert, unter macOS verlinkt die App die Release-Seite. „Diagnose exportieren“ schreibt eine Support-Datei mit Versionen, Einstellungen ohne Schlüssel, Datensatzzahlen und dem jüngsten Protokoll; sie enthält kein Portfolio, das Protokoll kann aber analysierte Standorte nennen. „Alle Daten löschen“ entfernt Datenbank, Backups, Cache und Protokolle und startet die App neu; nur das Erkennungsmodell bleibt."],
+      fr: ["Dans l’onglet Général. La vérification des mises à jour interroge les versions du projet au démarrage puis une fois par jour ; sous Windows, la mise à jour est téléchargée et installée au prochain redémarrage, sous macOS l’application renvoie vers la page des versions. « Exporter le diagnostic » écrit un fichier de support avec versions, réglages sans clés, nombres d’enregistrements et journal récent ; il ne contient aucun portefeuille, mais le journal peut nommer des sites analysés. « Supprimer toutes les données » efface la base, les sauvegardes, le cache et les journaux, puis redémarre l’application ; seul le modèle de détection est conservé."],
+    },
+    more: { page: "it-admin", label: { en: "IT rollout and policy", de: "IT-Verteilung und Richtlinie", fr: "Déploiement et politique informatique" } },
+  },
 ];
 
 type Term = { id: string; term: Localized; text: Localized };
 
-/** Alphabetical by the English term; ids are stable anchors. */
+/** Sorted per language when rendered; ids are stable anchors. */
 const GLOSSARY: Term[] = [
   { id: "api-key", term: { en: "API key (access key)", de: "API-Key (Zugangsschlüssel)", fr: "Clé API (clé d’accès)" }, text: {
     en: "A password that lets a program use your account with a service, such as an AI provider. Whoever has the key can use the account at your cost, so it is stored encrypted and never shown again.",
@@ -203,9 +259,9 @@ const GLOSSARY: Term[] = [
     de: "Eine weltweite Bildkarte der Firma Esri. In Deutschland zeigt sie an manchen Standorten amtliche Luftbilder, an anderen Satellitenbilder (30–50 cm pro Pixel).",
     fr: "Une carte d’images mondiale de la société Esri. En Allemagne, elle montre des images aériennes officielles à certains endroits et des images satellite (30–50 cm par pixel) à d’autres." } },
   { id: "hail-zone", term: { en: "Hail zone", de: "Hagelzone", fr: "Zone de grêle" }, text: {
-    en: "A class from 1 (low) to 6 (high) for how often and how hard hail falls in an area. The app reads it from your own postcode table or estimates it from weather data (marked “≈”).",
-    de: "Eine Klasse von 1 (gering) bis 6 (hoch) dafür, wie oft und wie stark es in einem Gebiet hagelt. Die App liest sie aus eurer eigenen PLZ-Tabelle oder schätzt sie aus Wetterdaten (markiert mit „≈“).",
-    fr: "Une classe de 1 (faible) à 6 (élevée) indiquant la fréquence et l’intensité de la grêle dans une zone. L’application la lit dans votre propre table par code postal ou l’estime à partir de données météo (marquée « ≈ »)." } },
+    en: "A class from 1 (very low) to 6 (very high) for the regional hail hazard. The app reads it from its own postcode zoning model (as of 2024); it is not a GDV or tariff zone. Without a postcode zone it is estimated from weather data and marked “≈”.",
+    de: "Eine Klasse von 1 (sehr gering) bis 6 (sehr hoch) für die regionale Hagelgefährdung. Die App liest sie aus ihrem eigenen PLZ-Zonierungsmodell (Stand 2024); sie ist keine GDV- oder Tarifzone. Ohne PLZ-Zone wird sie aus Wetterdaten geschätzt und mit „≈“ markiert.",
+    fr: "Une classe de 1 (très faible) à 6 (très élevée) pour l’aléa grêle régional. L’application la lit dans son propre modèle de zonage par code postal (état 2024) ; ce n’est ni une zone GDV ni une zone tarifaire. Sans zone par code postal, elle est estimée à partir de données météo et marquée « ≈ »." } },
   { id: "llm", term: { en: "LLM (language model)", de: "LLM (Sprachmodell)", fr: "LLM (modèle de langage)" }, text: {
     en: "Large language model: an AI that understands and writes text, such as the model behind ChatGPT or Claude. Optional in this app.",
     de: "Large Language Model: eine KI, die Text versteht und schreibt, etwa das Modell hinter ChatGPT oder Claude. In dieser App optional.",
@@ -244,9 +300,55 @@ const GLOSSARY: Term[] = [
     fr: "Deux façons courantes dont un serveur fournit des images de carte en petits carrés (tuiles). Le service informatique en a besoin pour connecter son propre service d’imagerie ; pas les souscripteurs." } },
 ];
 
+/** Renders `code` spans inside a plain string. */
+function rich(text: string): React.ReactNode {
+  const parts = text.split("`");
+  if (parts.length === 1) return text;
+  return parts.map((part, i) => (i % 2 === 1 ? <Code key={i}>{part}</Code> : part));
+}
+
+const GLOSSARY_WORKFLOW: Term[] = [
+  { id: "accumulation", term: { en: "Accumulation", de: "Kumulation", fr: "Cumul" }, text: {
+    en: "Sites that lie close together and can be hit by the same storm. Two sites belong together when they are at most 10 km apart (adjustable); neighbours chain, so an accumulation can be larger than that.",
+    de: "Standorte, die nah beieinander liegen und vom selben Unwetter getroffen werden können. Zwei Standorte gehören zusammen, wenn sie höchstens 10 km auseinander liegen (einstellbar); Nachbarn verketten sich, eine Kumulation kann also größer sein.",
+    fr: "Des sites proches les uns des autres, susceptibles d’être touchés par le même orage. Deux sites vont ensemble s’ils sont distants d’au plus 10 km (réglable) ; les voisins s’enchaînent, un cumul peut donc être plus étendu." } },
+  { id: "calibration-status", term: { en: "Calibration status", de: "Kalibrierungsstatus", fr: "Statut de calibrage" }, text: {
+    en: "Says where the hail frequency and loss values of the EAL come from: “Placeholder” (the app’s defaults), “Own values” (changed, not checked against loss data) or “Calibrated” (set against loss experience, with source and date).",
+    de: "Sagt, woher die Werte für Hagelfrequenz und Schadenhöhe der EAL stammen: „Platzhalter“ (die Vorgaben der App), „Eigene Werte“ (geändert, nicht an Schadendaten geprüft) oder „Kalibriert“ (an Schadenerfahrung ausgerichtet, mit Quelle und Datum).",
+    fr: "Indique d’où viennent les valeurs de fréquence et de dommage de l’EAL : « Provisoire » (les valeurs par défaut), « Valeurs propres » (modifiées, non vérifiées sur des données de sinistres) ou « Calibré » (ajustées sur la sinistralité, avec source et date)." } },
+  { id: "exposure", term: { en: "Exposure", de: "Exposure (Fahrzeugbestand)", fr: "Exposition" }, text: {
+    en: "The value of the vehicles on a lot: counted vehicles × value per vehicle. While no count exists, the sum insured stands in.",
+    de: "Der Wert der Fahrzeuge auf einem Gelände: gezählte Fahrzeuge × Wert je Fahrzeug. Solange es keine Zählung gibt, steht die Versicherungssumme dafür.",
+    fr: "La valeur des véhicules sur un terrain : véhicules comptés × valeur par véhicule. Tant qu’il n’y a pas de comptage, la somme assurée en tient lieu." } },
+  { id: "image-series", term: { en: "Image series", de: "Bildreihe", fr: "Série d’images" }, text: {
+    en: "All archived aerial images of a site, with the vehicles counted on each. It shows how the stock varied; the risk figures keep the site’s own count.",
+    de: "Alle archivierten Luftbilder eines Standorts mit den jeweils gezählten Fahrzeugen. Sie zeigt, wie der Bestand schwankte; die Risikozahlen behalten die eigene Zählung des Standorts.",
+    fr: "Toutes les images aériennes archivées d’un site, avec les véhicules comptés sur chacune. Elle montre les variations du stock ; les chiffres de risque gardent le comptage propre au site." } },
+  { id: "loss-scenario", term: { en: "Loss scenario", de: "Schadenszenario", fr: "Scénario de sinistre" }, text: {
+    en: "The exposure of an accumulation × a fixed damage rate (15 % by default). A what-if figure, not a PML from a catastrophe model.",
+    de: "Die Exposure einer Kumulation × ein fester Schadensatz (ab Werk 15 %). Eine Was-wäre-wenn-Zahl, kein PML aus einem Katastrophenmodell.",
+    fr: "L’exposition d’un cumul × un taux de dommage fixe (15 % par défaut). Un chiffre hypothétique, pas un PML issu d’un modèle catastrophe." } },
+  { id: "maximum-indemnity", term: { en: "Maximum indemnity and deductible", de: "Höchstentschädigung und Selbstbehalt", fr: "Indemnité maximale et franchise" }, text: {
+    en: "Contract terms per site and loss event. The net figures subtract the deductible and stop at the maximum indemnity; the gross figures ignore both.",
+    de: "Vertragsbedingungen je Standort und Schadenereignis. Die Nettozahlen ziehen den Selbstbehalt ab und enden bei der Höchstentschädigung; die Bruttozahlen lassen beides außer Acht.",
+    fr: "Conditions du contrat par site et par sinistre. Les chiffres nets déduisent la franchise et s’arrêtent à l’indemnité maximale ; les chiffres bruts ignorent les deux." } },
+  { id: "parcel", term: { en: "Parcel (ALKIS)", de: "Flurstück (ALKIS)", fr: "Parcelle (ALKIS)" }, text: {
+    en: "A plot of land as recorded in the official German cadastre (ALKIS). The app builds lot boundaries from whole parcels of the states’ open cadastre services.",
+    de: "Ein Grundstück, wie es das amtliche Liegenschaftskataster (ALKIS) führt. Die App setzt Grundstücksgrenzen aus ganzen Flurstücken der offenen Katasterdienste der Länder zusammen.",
+    fr: "Un terrain tel qu’il figure au cadastre officiel allemand (ALKIS). L’application construit les limites de terrain à partir de parcelles entières des services cadastraux ouverts des Länder." } },
+  { id: "review-status", term: { en: "Review status", de: "Prüfstatus", fr: "Statut d'examen" }, text: {
+    en: "Your own decision per site for the file: Open, Write, With conditions or Decline. The app never sets or recommends it.",
+    de: "Deine eigene Entscheidung je Standort für die Akte: Offen, Zeichnen, Mit Auflagen oder Ablehnen. Die App setzt und empfiehlt ihn nie.",
+    fr: "Votre propre décision par site pour le dossier : Ouvert, Souscrire, Avec conditions ou Refuser. L’application ne le fixe ni ne le recommande jamais." } },
+  { id: "sum-insured", term: { en: "Sum insured", de: "Versicherungssumme", fr: "Somme assurée" }, text: {
+    en: "The value of the stock as declared in the contract. The app compares it with the counted exposure and uses it as exposure while no count exists.",
+    de: "Der im Vertrag deklarierte Wert des Bestands. Die App vergleicht ihn mit der gezählten Exposure und nutzt ihn als Exposure, solange es keine Zählung gibt.",
+    fr: "La valeur du stock déclarée au contrat. L’application la compare à l’exposition comptée et l’utilise comme exposition tant qu’il n’y a pas de comptage." } },
+];
+
 const MORE: Localized = { en: "More:", de: "Mehr:", fr: "Plus :" };
 
-function Sections({ sections, lang }: { sections: Section[]; lang: Lang }): React.JSX.Element {
+export function Sections({ sections, lang }: { sections: Section[]; lang: Lang }): React.JSX.Element {
   return (
     <>
       {sections.map((s) => (
@@ -254,7 +356,19 @@ function Sections({ sections, lang }: { sections: Section[]; lang: Lang }): Reac
           <H2 id={s.id}>{s.title[lang]}</H2>
           {s.body[lang].map((text, i) => (
             <p key={i} className={i > 0 ? "text-muted-foreground mt-4" : "mt-4"}>
-              {text}
+              {rich(text)}
+            </p>
+          ))}
+          {s.list && (
+            <ul className="text-muted-foreground mt-4 list-disc space-y-1 pl-5">
+              {s.list[lang].map((item, i) => (
+                <li key={i}>{rich(item)}</li>
+              ))}
+            </ul>
+          )}
+          {s.after?.[lang].map((text, i) => (
+            <p key={i} className="text-muted-foreground mt-4">
+              {rich(text)}
             </p>
           ))}
           {s.more && (
@@ -285,7 +399,7 @@ const GLOSSARY_INTRO: Localized = {
 };
 
 function glossaryPage(lang: Lang): React.ReactNode {
-  const terms = [...GLOSSARY].sort((a, b) => a.term[lang].localeCompare(b.term[lang], lang));
+  const terms = [...GLOSSARY, ...GLOSSARY_WORKFLOW].sort((a, b) => a.term[lang].localeCompare(b.term[lang], lang));
   return (
     <>
       <p>{GLOSSARY_INTRO[lang]}</p>
@@ -319,16 +433,19 @@ const DETECTION: Section[] = [
     title: { en: "How it counts", de: "So zählt es", fr: "Comment il compte" },
     body: {
       en: [
-        "The app fetches the aerial image of the lot, brings it to 10 cm per pixel, cuts it into overlapping windows and lets the detection model mark every vehicle. Vehicles counted twice at window edges are merged, vehicles outside the lot boundary dropped, and “vehicles” on mapped building roofs (often solar panels) removed.",
+        "The app fetches the aerial image of the lot, brings it to 10 cm per pixel, cuts it into overlapping windows and lets the detection model mark every vehicle. Vehicles counted twice at window edges are merged, “vehicles” on building roofs (often solar panels) removed and vehicles outside the lot boundary dropped. The roofs come from OpenStreetMap, the nationwide official building map and the state’s cadastre; car parks and parking decks are never masked.",
         "The model is dealer_vehicles 2026-11-19-round-02 (YOLO11s-OBB, about 39 MB, AGPL-3.0), trained on German state orthophotos of dealership lots. It runs on your computer; no image is sent anywhere for counting.",
+        "The app loads a model only if the file matches its checksum. A model other than the app’s release model, for example one from the training studio, marks every count as “Own model, not verified”.",
       ],
       de: [
-        "Die App holt das Luftbild des Grundstücks, bringt es auf 10 cm pro Pixel, teilt es in überlappende Ausschnitte und lässt das Erkennungsmodell jedes Fahrzeug markieren. Doppelt gezählte Fahrzeuge an Ausschnitträndern werden zusammengeführt, Fahrzeuge außerhalb der Grundstücksgrenze entfernt, ebenso „Fahrzeuge“ auf kartierten Gebäudedächern (oft Solarmodule).",
+        "Die App holt das Luftbild des Grundstücks, bringt es auf 10 cm pro Pixel, teilt es in überlappende Ausschnitte und lässt das Erkennungsmodell jedes Fahrzeug markieren. Doppelt gezählte Fahrzeuge an Ausschnitträndern werden zusammengeführt, „Fahrzeuge“ auf Gebäudedächern (oft Solarmodule) entfernt und Fahrzeuge außerhalb der Grundstücksgrenze verworfen. Die Dächer stammen aus OpenStreetMap, der bundesweiten amtlichen Gebäudekarte und dem Kataster des Landes; Parkhäuser und Parkdecks werden nie maskiert.",
         "Das Modell ist dealer_vehicles 2026-11-19-round-02 (YOLO11s-OBB, etwa 39 MB, AGPL-3.0), trainiert auf amtlichen Orthophotos von Autohaus-Grundstücken. Es läuft auf deinem Computer; für die Zählung wird kein Bild versendet.",
+        "Die App lädt ein Modell nur, wenn die Datei zu ihrer Prüfsumme passt. Ein anderes Modell als das Release-Modell der App, etwa eines aus dem Trainingsstudio, kennzeichnet jede Zählung mit „Eigenes Modell, nicht geprüft“.",
       ],
       fr: [
-        "L’application récupère l’image aérienne du terrain, la ramène à 10 cm par pixel, la découpe en fenêtres qui se chevauchent et laisse le modèle de détection marquer chaque véhicule. Les véhicules comptés deux fois aux bords des fenêtres sont fusionnés, ceux hors de la limite du terrain retirés, de même que les « véhicules » sur des toits cartographiés (souvent des panneaux solaires).",
+        "L’application récupère l’image aérienne du terrain, la ramène à 10 cm par pixel, la découpe en fenêtres qui se chevauchent et laisse le modèle de détection marquer chaque véhicule. Les véhicules comptés deux fois aux bords des fenêtres sont fusionnés, les « véhicules » sur des toits (souvent des panneaux solaires) retirés et ceux hors de la limite du terrain écartés. Les toits proviennent d’OpenStreetMap, de la carte officielle des bâtiments à l’échelle fédérale et du cadastre du Land ; les parkings couverts et à étages ne sont jamais masqués.",
         "Le modèle est dealer_vehicles 2026-11-19-round-02 (YOLO11s-OBB, environ 39 Mo, AGPL-3.0), entraîné sur des orthophotos officielles de terrains de concessionnaires. Il fonctionne sur votre ordinateur ; aucune image n’est envoyée pour le comptage.",
+        "L’application ne charge un modèle que si le fichier correspond à sa somme de contrôle. Un modèle autre que celui livré avec l’application, par exemple issu du studio d’entraînement, marque chaque comptage « Modèle personnel, non vérifié ».",
       ],
     },
   },
@@ -337,15 +454,15 @@ const DETECTION: Section[] = [
     title: { en: "How accurate it is", de: "Wie genau es ist", fr: "Quelle précision" },
     body: {
       en: [
-        "On 20 labelled dealership lots (about 150 vehicles each, 10–20 cm imagery) the count was off by 5.7 vehicles on average and 2 % too low overall; all 20 lots were within 10 % of the hand count. The model had seen 9 of these lots in training; a model that had seen none was off by 6.5 vehicles.",
+        "On 20 hand-labelled dealership lots (2,813 vehicles, 10 cm imagery) the app’s count was off by 7.7 vehicles per lot on average and 3.4 % too high overall; 18 of the 20 lots were within 10 % of the hand count. The model had seen 9 of these lots in training, so on new lots the error is likely somewhat larger. A stricter test on 60 lots that no model has seen is defined; its result is not published yet.",
         "Accuracy depends on the image: on coarser images the model misses vehicles. See the imagery page for how much.",
       ],
       de: [
-        "Auf 20 gelabelten Autohaus-Grundstücken (je rund 150 Fahrzeuge, Bilder mit 10–20 cm) lag die Zählung im Mittel 5,7 Fahrzeuge daneben und insgesamt 2 % zu niedrig; alle 20 Grundstücke lagen innerhalb von 10 % der Handzählung. 9 dieser Grundstücke kannte das Modell aus dem Training; ein Modell, das keines kannte, lag 6,5 Fahrzeuge daneben.",
+        "Auf 20 von Hand gelabelten Autohaus-Grundstücken (2.813 Fahrzeuge, Bilder mit 10 cm) lag die Zählung der App im Mittel 7,7 Fahrzeuge je Grundstück daneben und insgesamt 3,4 % zu hoch; 18 der 20 Grundstücke lagen innerhalb von 10 % der Handzählung. 9 dieser Grundstücke kannte das Modell aus dem Training, auf neuen Grundstücken ist der Fehler also vermutlich etwas größer. Ein strengerer Test auf 60 Grundstücken, die kein Modell gesehen hat, ist festgelegt; sein Ergebnis ist noch nicht veröffentlicht.",
         "Die Genauigkeit hängt vom Bild ab: Auf gröberen Bildern übersieht das Modell Fahrzeuge. Wie viele, steht auf der Seite zu Luftbildern.",
       ],
       fr: [
-        "Sur 20 terrains de concessionnaires annotés (environ 150 véhicules chacun, images à 10–20 cm), le comptage s’écartait en moyenne de 5,7 véhicules et était globalement 2 % trop bas ; les 20 terrains étaient à moins de 10 % du comptage manuel. Le modèle avait vu 9 de ces terrains à l’entraînement ; un modèle qui n’en avait vu aucun s’écartait de 6,5 véhicules.",
+        "Sur 20 terrains de concessionnaires annotés à la main (2 813 véhicules, images à 10 cm), le comptage de l’application s’écartait en moyenne de 7,7 véhicules par terrain et était globalement 3,4 % trop haut ; 18 des 20 terrains étaient à moins de 10 % du comptage manuel. Le modèle avait vu 9 de ces terrains à l’entraînement ; sur de nouveaux terrains, l’erreur est donc sans doute un peu plus grande. Un test plus strict sur 60 terrains qu’aucun modèle n’a vus est défini ; son résultat n’est pas encore publié.",
         "La précision dépend de l’image : sur des images plus grossières, le modèle manque des véhicules. Combien, voir la page sur l’imagerie.",
       ],
     },
@@ -364,9 +481,9 @@ const DETECTION: Section[] = [
     id: "without-the-model",
     title: { en: "Without the model", de: "Ohne das Modell", fr: "Sans le modèle" },
     body: {
-      en: ["Installers contain the model. If it is missing, the app offers to install it. Without it the app still runs, but vehicle counts come from the lot area and are marked as estimates. For a build from source, `npm run fetch:model` in desktop-app/ downloads the pinned model and checks its hash."],
-      de: ["Die Installer enthalten das Modell. Fehlt es, bietet die App die Installation an. Ohne Modell läuft die App trotzdem, die Fahrzeugzahlen stammen dann aus der Grundstücksfläche und sind als Schätzung markiert. Bei einem Build aus dem Quellcode lädt `npm run fetch:model` in desktop-app/ das festgelegte Modell und prüft seinen Hash."],
-      fr: ["Les installateurs contiennent le modèle. S’il manque, l’application propose de l’installer. Sans lui, l’application fonctionne quand même, mais le nombre de véhicules provient de la surface du terrain et est signalé comme estimation. Pour une compilation depuis les sources, `npm run fetch:model` dans desktop-app/ télécharge le modèle prévu et vérifie son empreinte."],
+      en: ["Installers contain the model. If it is missing, the app offers to install it. Without it the app still runs: it estimates the exposure from the lot area and marks it as an estimate, but shows “no vehicle count” instead of a hail EAL until the model or a hand count supplies one. For a build from source, `npm run fetch:model` in desktop-app/ downloads the pinned model and checks its hash."],
+      de: ["Die Installer enthalten das Modell. Fehlt es, bietet die App die Installation an. Ohne Modell läuft die App trotzdem: Sie schätzt die Exposure aus der Grundstücksfläche und markiert sie als Schätzung, zeigt aber „keine Fahrzeugzahl“ statt einer Hagel-EAL, bis das Modell oder eine Handzählung eine Zahl liefert. Bei einem Build aus dem Quellcode lädt `npm run fetch:model` in desktop-app/ das festgelegte Modell und prüft seinen Hash."],
+      fr: ["Les installateurs contiennent le modèle. S’il manque, l’application propose de l’installer. Sans lui, l’application fonctionne quand même : elle estime l’exposition à partir de la surface du terrain et la signale comme estimation, mais affiche « aucun nombre de véhicules » au lieu d’une EAL grêle tant que le modèle ou un comptage manuel ne fournit pas de chiffre. Pour une compilation depuis les sources, `npm run fetch:model` dans desktop-app/ télécharge le modèle prévu et vérifie son empreinte."],
     },
   },
 ];
@@ -505,6 +622,7 @@ const IMAGERY_AFTER: Section[] = [
       de: ["20 Grundstücke sind wenige, und 9 davon kannte das Modell aus dem Training. Die Esri-Stichprobe fragte einen Punkt je Standort ab. Esri und die Landesdienste tauschen ihre Bilder mit der Zeit aus; die App liest immer das aktuelle Aufnahmedatum."],
       fr: ["20 terrains, c’est peu, et le modèle en avait vu 9 à l’entraînement. L’échantillon Esri portait sur un point par site. Esri et les services régionaux remplacent leurs images au fil du temps ; l’application lit toujours la date de prise de vue actuelle."],
     },
+    more: { page: "stock-over-time", label: { en: "Older images: stock over time", de: "Ältere Bilder: Bestand über die Zeit", fr: "Images plus anciennes : stock dans le temps" } },
   },
 ];
 

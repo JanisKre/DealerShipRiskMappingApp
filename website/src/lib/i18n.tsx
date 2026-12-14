@@ -19,7 +19,8 @@ function isLang(value: unknown): value is Lang {
 
 /**
  * `?lang=` first (the desktop app links its docs in its own language), then
- * the stored choice, then the browser languages, then English.
+ * the stored choice, then English. The browser's languages are not consulted:
+ * the site opens in English until the visitor picks another language.
  */
 function initialLang(): Lang {
   const linked = new URLSearchParams(window.location.search).get("lang");
@@ -28,11 +29,7 @@ function initialLang(): Lang {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (isLang(stored)) return stored;
   } catch {
-    // Storage can be blocked; fall back to the browser languages.
-  }
-  for (const tag of navigator.languages ?? [navigator.language]) {
-    const code = tag.slice(0, 2).toLowerCase();
-    if (isLang(code)) return code;
+    // Storage can be blocked; fall back to English.
   }
   return "en";
 }

@@ -23,9 +23,18 @@ export const DOC_GROUPS = [
         slug: "quick-start",
         title: { en: "Quick start", de: "Schnellstart", fr: "Démarrage rapide" },
         blurb: {
-          en: "From installation to the first exported portfolio in six steps.",
-          de: "In sechs Schritten von der Installation zum ersten exportierten Portfolio.",
-          fr: "De l’installation au premier portefeuille exporté en six étapes.",
+          en: "From installation to the first shared report in six steps.",
+          de: "In sechs Schritten von der Installation zum ersten weitergegebenen Bericht.",
+          fr: "De l’installation au premier rapport partagé en six étapes.",
+        },
+      },
+      {
+        slug: "import-format",
+        title: { en: "Import format", de: "Importformat", fr: "Format d’import" },
+        blurb: {
+          en: "Supported files, recognised columns, the preview and sample datasets to try the app.",
+          de: "Unterstützte Dateien, erkannte Spalten, die Vorschau und Beispieldatensätze zum Ausprobieren.",
+          fr: "Fichiers pris en charge, colonnes reconnues, l’aperçu et des jeux de données d’exemple pour essayer.",
         },
       },
       {
@@ -46,13 +55,41 @@ export const DOC_GROUPS = [
           fr: "LLM, MCP, orthophoto, EAL et d’autres termes sans jargon.",
         },
       },
+    ],
+  },
+  {
+    id: "portfolio",
+    label: {
+      en: "Working with a portfolio",
+      de: "Mit dem Portfolio arbeiten",
+      fr: "Travailler avec un portefeuille",
+    },
+    pages: [
       {
-        slug: "import-format",
-        title: { en: "Import format", de: "Importformat", fr: "Format d’import" },
+        slug: "boundaries",
+        title: { en: "Lot boundaries", de: "Grundstücksgrenzen", fr: "Limites de terrain" },
         blurb: {
-          en: "Supported files, recognised columns and sample datasets to try the app.",
-          de: "Unterstützte Dateien, erkannte Spalten und Beispieldatensätze zum Ausprobieren.",
-          fr: "Fichiers pris en charge, colonnes reconnues et jeux de données d’exemple pour essayer.",
+          en: "How the app finds a lot, what the confidence means and how to confirm or correct it.",
+          de: "Wie die App ein Gelände findet, was die Sicherheit bedeutet und wie du bestätigst oder korrigierst.",
+          fr: "Comment l’application trouve un terrain, ce que signifie la confiance et comment confirmer ou corriger.",
+        },
+      },
+      {
+        slug: "review",
+        title: { en: "Review and status", de: "Prüfen und Status", fr: "Vérification et statut" },
+        blurb: {
+          en: "The review queue, review status, contract data, history and work on many sites.",
+          de: "Prüfliste, Prüfstatus, Vertragsdaten, Verlauf und die Arbeit an vielen Standorten.",
+          fr: "File de vérification, statut d’examen, données de contrat, historique et travail sur de nombreux sites.",
+        },
+      },
+      {
+        slug: "reports",
+        title: { en: "Reports and exports", de: "Berichte und Exporte", fr: "Rapports et exports" },
+        blurb: {
+          en: "PDF, Excel, CSV and site reports, the renewal update and the comparison of two states.",
+          de: "PDF, Excel, CSV und Standortberichte, die Aktualisierung zur Erneuerung und der Vergleich zweier Stände.",
+          fr: "PDF, Excel, CSV et rapports de site, la mise à jour au renouvellement et la comparaison de deux états.",
         },
       },
     ],
@@ -78,9 +115,22 @@ export const DOC_GROUPS = [
           fr: "Détection des véhicules",
         },
         blurb: {
-          en: "The vehicle detection model and what happens without it.",
-          de: "Das Modell zur Fahrzeugerkennung und was ohne es passiert.",
-          fr: "Le modèle de détection des véhicules et ce qui se passe sans lui.",
+          en: "How the app counts vehicles, how accurate the count is and what happens without the model.",
+          de: "Wie die App Fahrzeuge zählt, wie genau die Zählung ist und was ohne das Modell passiert.",
+          fr: "Comment l’application compte les véhicules, la précision du comptage et ce qui se passe sans le modèle.",
+        },
+      },
+      {
+        slug: "stock-over-time",
+        title: {
+          en: "Stock over time",
+          de: "Bestand über die Zeit",
+          fr: "Stock dans le temps",
+        },
+        blurb: {
+          en: "The image series: vehicle counts on every archived image of a site and how to read them.",
+          de: "Die Bildreihe: Fahrzeugzählungen auf jedem archivierten Bild eines Standorts und wie man sie liest.",
+          fr: "La série d’images : comptages sur chaque image archivée d’un site et comment les lire.",
         },
       },
       {
@@ -91,18 +141,31 @@ export const DOC_GROUPS = [
           fr: "Évaluation du risque de grêle",
         },
         blurb: {
-          en: "Hail score sources, the EAL formula and its limitations.",
-          de: "Quellen des Hagel-Scores, die EAL-Formel und ihre Grenzen.",
-          fr: "Sources du score grêle, la formule de l’EAL et ses limites.",
+          en: "Hail zones, the EAL formula with its defaults, calibration status, gross and net.",
+          de: "Hagelzonen, die EAL-Formel mit ihren Vorgaben, Kalibrierungsstatus, brutto und netto.",
+          fr: "Zones de grêle, formule de l’EAL et valeurs par défaut, statut de calibrage, brut et net.",
+        },
+      },
+      {
+        slug: "hail-scenarios",
+        title: {
+          en: "Accumulations and hail scenarios",
+          de: "Kumulationen und Hagelszenarien",
+          fr: "Cumuls et scénarios de grêle",
+        },
+        blurb: {
+          en: "Accumulations, loss scenario and capacity, and storms played over the portfolio.",
+          de: "Kumulationen, Schadenszenario und Kapazität sowie Unwetter, die über das Portfolio ziehen.",
+          fr: "Cumuls, scénario de sinistre et capacité, et orages joués sur le portefeuille.",
         },
       },
       {
         slug: "ai-memo",
-        title: { en: "AI memo & chat", de: "KI-Memo & Chat", fr: "Note IA & chat" },
+        title: { en: "AI features", de: "KI-Funktionen", fr: "Fonctions IA" },
         blurb: {
-          en: "Providers for memos, chat and dashboards, and how API keys are stored.",
-          de: "Anbieter für Memos, Chat und Dashboards und wie API-Keys gespeichert werden.",
-          fr: "Fournisseurs pour les notes, le chat et les tableaux de bord, et stockage des clés API.",
+          en: "What the optional AI features do, what each one sends and how you keep control.",
+          de: "Was die optionalen KI-Funktionen tun, was jede sendet und wie du die Kontrolle behältst.",
+          fr: "Ce que font les fonctions IA facultatives, ce que chacune envoie et comment garder le contrôle.",
         },
       },
       {
@@ -122,8 +185,25 @@ export const DOC_GROUPS = [
   },
   {
     id: "development",
-    label: { en: "Development", de: "Entwicklung", fr: "Développement" },
+    label: {
+      en: "IT and development",
+      de: "IT und Entwicklung",
+      fr: "Informatique et développement",
+    },
     pages: [
+      {
+        slug: "it-admin",
+        title: {
+          en: "IT rollout and policy",
+          de: "IT-Verteilung und Richtlinie",
+          fr: "Déploiement et politique informatique",
+        },
+        blurb: {
+          en: "Installers for central rollout, the policy file, proxy and where the data lies.",
+          de: "Installer für die zentrale Verteilung, die Richtliniendatei, Proxy und wo die Daten liegen.",
+          fr: "Installateurs pour un déploiement centralisé, fichier de politique, proxy et emplacement des données.",
+        },
+      },
       {
         slug: "build",
         title: {

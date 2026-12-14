@@ -14,7 +14,8 @@
 // The site must have an automatically detected boundary and imagery under an
 // open licence: the captions in src/components/hero.tsx name the source.
 // After a change of site, update those captions, the alt texts in
-// src/components/features.tsx and the sizes in src/components/screenshot.tsx.
+// src/components/features.tsx, and the sizes, the clickable areas and their
+// texts in src/components/screenshot.tsx.
 const path = require("node:path");
 const { createRequire } = require("node:module");
 

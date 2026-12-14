@@ -4,27 +4,14 @@ import { type Localized, useLang } from "@/lib/i18n";
 
 /**
  * The three steps the app does for every location, each with a crop of the
- * real screen. `imgClassName` keeps the crop legible on phones: crops with
- * interface text keep their left part at a readable size, the close-up is cut
- * to a taller frame.
+ * real screen whose marked areas can be clicked (components/screenshot.tsx).
+ * The hero's step list links to the `step-…` ids.
  */
 const STEPS = [
-  {
-    key: "boundary",
-    shot: "boundary",
-    imgClassName: "max-sm:w-[30rem] max-sm:max-w-none",
-  },
-  {
-    key: "vehicles",
-    shot: "vehicles",
-    imgClassName: "max-sm:aspect-[3/2] max-sm:object-cover",
-  },
-  {
-    key: "hail",
-    shot: "risk",
-    imgClassName: "max-sm:w-[36rem] max-sm:max-w-none",
-  },
-] as const satisfies readonly { key: string; shot: Shot; imgClassName: string }[];
+  { key: "boundary", shot: "boundary" },
+  { key: "vehicles", shot: "vehicles" },
+  { key: "hail", shot: "risk" },
+] as const satisfies readonly { key: string; shot: Shot }[];
 
 const MORE = ["dashboard", "memo", "local"] as const;
 
@@ -46,7 +33,7 @@ const T: Localized<{
       },
       vehicles: {
         title: "Count the vehicles",
-        text: "A YOLOv26 model counts the vehicles on aerial imagery. Each count names the image source, its date and its resolution, and you can correct it by hand.",
+        text: "A detection model trained on dealership lots counts the vehicles on the aerial image, on your computer. Each count names the image source, its date and its resolution, and you can correct it by hand.",
         alt: "Close-up of the aerial image: a dot on every vehicle inside the lot boundary, none on the cars parked next door.",
       },
       hail: {
@@ -80,7 +67,7 @@ const T: Localized<{
       },
       vehicles: {
         title: "Fahrzeuge zählen",
-        text: "Ein YOLOv26-Modell zählt die Fahrzeuge auf dem Luftbild. Jede Zählung nennt Bildquelle, Aufnahmedatum und Auflösung, und du kannst sie von Hand korrigieren.",
+        text: "Ein auf Autohaus-Grundstücken trainiertes Erkennungsmodell zählt die Fahrzeuge auf dem Luftbild, auf deinem Computer. Jede Zählung nennt Bildquelle, Aufnahmedatum und Auflösung, und du kannst sie von Hand korrigieren.",
         alt: "Ausschnitt des Luftbilds: ein Punkt auf jedem Fahrzeug innerhalb der Grundstücksgrenze, keiner auf den Autos des Nachbarparkplatzes.",
       },
       hail: {
@@ -114,7 +101,7 @@ const T: Localized<{
       },
       vehicles: {
         title: "Compter les véhicules",
-        text: "Un modèle YOLOv26 compte les véhicules sur l’image aérienne. Chaque comptage indique la source de l’image, sa date et sa résolution, et vous pouvez le corriger à la main.",
+        text: "Un modèle de détection entraîné sur des terrains de concessionnaires compte les véhicules sur l’image aérienne, sur votre ordinateur. Chaque comptage indique la source de l’image, sa date et sa résolution, et vous pouvez le corriger à la main.",
         alt: "Gros plan de l’image aérienne : un point sur chaque véhicule à l’intérieur de la limite du site, aucun sur les voitures du parking voisin.",
       },
       hail: {
@@ -148,7 +135,8 @@ export function Features(): React.JSX.Element {
         {STEPS.map((step, i) => (
           <li
             key={step.key}
-            className="grid gap-6 py-10 first:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12"
+            id={`step-${step.key}`}
+            className="grid scroll-mt-14 gap-6 py-10 first:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12"
           >
             <div className="flex flex-col gap-3">
               <h3 className="text-xl font-semibold tracking-tight">
@@ -159,11 +147,7 @@ export function Features(): React.JSX.Element {
                 {t.steps[step.key].text}
               </p>
             </div>
-            <Screenshot
-              shot={step.shot}
-              alt={t.steps[step.key].alt}
-              imgClassName={step.imgClassName}
-            />
+            <Screenshot shot={step.shot} alt={t.steps[step.key].alt} />
           </li>
         ))}
       </ol>

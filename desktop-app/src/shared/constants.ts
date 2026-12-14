@@ -13,7 +13,7 @@ export const DOCS_URL =
 /**
  * A documentation page in the app's language. `page` is a docs slug with
  * an optional anchor (`settings#ai-assistant`); the website reads `?lang=`
- * before its stored or browser language.
+ * before its stored language and is English otherwise.
  */
 export function docsUrl(page: string, lang: string): string {
   const [slug, anchor] = page.split("#");

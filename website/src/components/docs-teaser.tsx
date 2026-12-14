@@ -14,8 +14,8 @@ import { sitePath } from "@/lib/site";
 const HIGHLIGHTS: DocSlug[] = [
   "installation",
   "quick-start",
+  "boundaries",
   "hail-model",
-  "build",
 ];
 
 const T: Localized<{ title: string; open: string }> = {

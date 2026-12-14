@@ -9,6 +9,28 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Website opens in English, and the user guide covers the current app.**
+  The website no longer follows the browser language: it is English unless
+  a language was chosen on the site or the link carries `?lang=` (links
+  from the app keep the app's language). The user guide grew from 12 to 18
+  pages, in English, German and French: lot boundaries, review and status,
+  reports and exports, stock over time, accumulations and hail scenarios,
+  and IT rollout and policy are new. Quick start, import format, hail risk
+  scoring, AI features (was "AI memo & chat"), privacy, settings, glossary
+  and vehicle detection were rewritten against the code: recognised import
+  columns and the preview, calibration status and net figures, what each
+  AI feature sends, the request rule for known servers, and the accuracy of
+  the count as measured through the app's own pipeline. The homepage no
+  longer names a model family the app does not ship.
+- **Homepage: the six-step window is back and the screenshots can be
+  clicked.** The window with the six steps of a portfolio run stands next
+  to the headline again; each step now leads to its part of the page or of
+  the user guide. Every app screenshot has numbered areas: a click lights
+  the area, dims the rest and says below the picture what it shows (location
+  list, lot and vehicles, hail zone, layers; suggested outline, the car park
+  next door, source and confidence; the three figures, the formula, net and
+  scenario). The same choices are buttons below the picture, so they work
+  with the keyboard, and on phones the picture moves to the chosen area.
 - **Homepage shows the app instead of describing it.** The hero has a
   screenshot of the app on the public sample portfolio (a lot outlined from
   cadastral parcels, the vehicles counted on it) in place of the drawn
