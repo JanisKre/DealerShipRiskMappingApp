@@ -122,7 +122,7 @@ checked in December 2026):
   figures stay as they were.
 - **On the map**: the stepper and the version list (group "State archive")
   draw a flight from its year layer (`candidateStateService`). A flight
-  can be counted from the stepper; "Count vehicles on this image" and the
+  can be counted from the stepper; "Recount vehicles" and the
   live threshold preview are not offered on it, because both would count
   the automatic image.
 
@@ -288,7 +288,7 @@ basis from stored positions alone would lose the class split.
 
 ### Used area
 
-The layer panel's "Used area" toggle (`UsedAreaLayer.tsx`, IPC
+The layer panel's "Used area (image series)" toggle (`UsedAreaLayer.tsx`, IPC
 `stockSeries:usedArea`) draws 5 m cells over the lot, shaded by the share
 of images in which a vehicle stood in the cell at the stock view
 threshold. Each image counts a cell once. Only comparable survey
@@ -340,7 +340,7 @@ affected; the series is never scanned for the boundary alone.
 
 No number existed for how well the detector counts on Esri's archive or
 on satellite scenes; the benchmark covers state orthophotos only. The
-ranking tile's "Detector against hand counts" (`SeriesValidation.tsx`,
+ranking tile's "Vehicle detection against hand counts" (`SeriesValidation.tsx`,
 `shared/stock-validation.ts`) measures it from the user's hand counts:
 every image of a scanned site that carries a hand count (and is neither
 excluded nor stale) is a sample, with the detector's own count at the

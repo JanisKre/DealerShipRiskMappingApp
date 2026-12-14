@@ -15,7 +15,7 @@ For feature scope, see the [README](./README.md#what-it-does).
 | State              | Zustand 5                                                 |
 | DB (local)         | better-sqlite3, two files in `userData`: data and cache   |
 | Maps               | Leaflet + own React bindings + Geoman (polygon editing)   |
-| ML inference       | onnxruntime-node (YOLOv26) in a `utilityProcess`           |
+| ML inference       | onnxruntime-node (YOLO-OBB) in a `utilityProcess`          |
 | LLM                | provider-agnostic (Ollama/LM Studio/llama.cpp, OpenAI, Claude, custom endpoint) |
 | i18n               | i18next + react-i18next (de/en/fr)                        |
 | IPC validation     | Zod at the IPC boundary                                   |
@@ -50,7 +50,7 @@ typed and Zod-validated over IPC.
 │  ├─ ipc/        (index.ts: handlers, sender checks)        │
 │  ├─ services/   business logic:                           │
 │  │   ├─ boundary.service   (source cascade: parcels+cars)  │
-│  │   ├─ detection.service  (YOLOv26 ONNX inference)         │
+│  │   ├─ detection.service  (YOLO-OBB ONNX inference)        │
 │  │   ├─ risk.service       (hail score + hail EAL)         │
 │  │   ├─ weather.service    (Open-Meteo CAPE + cache)       │
 │  │   ├─ hail-history/      (DWD hail days, context only)   │
@@ -124,9 +124,10 @@ up to the order, and the renderer saves the whole portfolio instead. A
 location whose JSON did not change is not rewritten. Migrations run in a
 transaction each, after a backup of the file; the last three backups are
 kept.
-3. **Swappable detector interface** — a `VehicleDetector` abstraction so the
-   YOLOv26 ONNX model can later be swapped for YOLO-OBB + SAHI tiling without
-   changing the calling code.
+3. **Swappable detector interface** — a `VehicleDetector` abstraction. The
+   first model (YOLOv26 trained on VisDrone) was replaced by an oriented-box
+   model (YOLO11s-OBB) with sliding-window tiling without changing the
+   calling code.
 4. **File export instead of share tokens** — export/import the portfolio as
    a `.drm` file (JSON) via the native file dialog. No token, no expiry, no
    server; the user shares the file themselves.
@@ -186,7 +187,7 @@ dealership-risk-desktop/
 - The renderer reaches Node **only** through channels exposed by the preload
 - IPC payloads are validated at the boundary with Zod
 - API keys via `safeStorage` (OS-keychain-encrypted), never in plain text
-- ONNX inference runs in a `utilityProcess` — keeps the heavy YOLOv26 workload
+- ONNX inference runs in a `utilityProcess` — keeps the heavy detection workload
   off the app/IPC event loop (equivalent to DRM's worker_threads)
 - Outgoing HTTP goes through `fetchWithResilience` (`http.service.ts`), whose
   transport is Electron's `net.fetch` in the main and utility processes:

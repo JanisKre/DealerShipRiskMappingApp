@@ -1,7 +1,7 @@
 # Site questions
 
-A fixed checklist per location, in the detail dialog (tab "Gelände",
-"Standort-Fragen"). It works without AI: the underwriter answers, or enters
+A fixed checklist per location, in the detail dialog (tab "Site & vehicles",
+"Site questions"). It works without AI: the underwriter answers, or enters
 what the dealer stated. An image model may answer the same questions on the
 aerial image; a decision model also returns a probability per answer.
 
@@ -43,7 +43,7 @@ questions: **seen** if any is yes, **not seen** if all three are no,
 
 ## Engines
 
-Settings → AI → "Standort-Fragen am Luftbild". "Automatic" follows the AI provider: with
+Settings → AI → "Site questions on the aerial image". "Automatic" follows the AI provider: with
 OpenAI it uses the OpenAI Decisions API, with Claude or a custom URL the AI
 model, with a local runtime a local decision model in Ollama if one is
 chosen, else the local AI model.

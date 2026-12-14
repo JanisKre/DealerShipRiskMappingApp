@@ -48,13 +48,15 @@ The pipeline works in these steps:
    - IoU ≥ 0.5 (oriented boxes) or ≥ 0.6 (axis-aligned boxes).
    - Intersection-over-smaller ≥ 0.7 or ≥ 0.8 respectively. This catches
      vehicles cut off at window seams.
-7. Clip the box centres to the site boundary.
-8. Drop detections on building roofs (`detection/roof-mask.ts`): a box centre
-   at least 2 m inside a mapped OSM building footprint is removed. Solar
+7. Drop detections on building roofs (`detection/roof-mask.ts`): a box centre
+   at least 2 m inside a building footprint is removed. The footprints are
+   the union of OSM buildings and the official ones (nationwide building
+   tiles and the state's building service, official-buildings.md). Solar
    panel rows and roof fixtures otherwise read as vehicles. Multi-storey and
-   rooftop car parks are exempt. Without footprints (Overpass unreachable,
+   rooftop car parks are exempt. Without footprints (services unreachable,
    building unmapped) nothing is removed. The number removed is recorded in
    the detection's `limitations`.
+8. Keep the detections whose box centre lies inside the site boundary.
 
 The map shows the selected site's vehicles over the image they were counted
 on (state orthophoto or archived Esri version), not over the newest basemap.

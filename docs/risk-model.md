@@ -272,7 +272,7 @@ The hail score (0–100) comes from, in this order:
 
 Data sources: hail zones by postcode from the project's own zoning model
 (comprehensive-cover classes 1–6, as of 2024, 8,183 postcodes; not an
-official or insurer table), Open-Meteo forecast API
+official or insurer table), Open-Meteo historical forecast API
 (CAPE), optionally a contracted hail provider. Limitations: the CAPE proxy
 reflects three recent summer seasons, not a hail climatology; hail zones describe
 regional hazard, not the individual site.
@@ -570,10 +570,13 @@ names (English and German).
   raised "limit reached" on every site without a count. UW-20 had also
   mapped "Insured Value" and "TIV" to the limit; they are sums insured and
   now map to the declared value.
-- **Business type**: existing business (`insured: true`) counts towards
-  accumulation with neighbouring insured locations and is drawn as a filled
-  map pin; new business — including rows whose type is unknown — is drawn as
-  an outlined pin and is assessed as a prospect. Unrecognised values in the
+- **Business type**: existing business (`insured: true`) is drawn as a
+  filled map pin; new business — including rows whose type is unknown — is
+  drawn as an outlined pin and is assessed as a prospect. The business type
+  does not decide what accumulates: accumulations and capacities count
+  every located site (see "Counted against a capacity" above). Only a
+  site's "insured neighbours" line and map layer count existing business
+  alone (`nearbyInsured`). Unrecognised values in the
   business-type column are reported in the import report and left
   unclassified rather than guessed.
 
@@ -584,6 +587,7 @@ through the year.
 
 - **Renewal import ("Bestand aktualisieren").** Rows of a new file are
   matched to the portfolio in a fixed order, shown per row in the preview:
+  the same contract number / site ID (the import field `contractId`), then
   the same id, then the same normalised address (`addressKey`, a tie broken
   by `businessNameKey`), then the same normalised name. A step with several
   candidates matches nothing and the row stays unticked: branches of a
@@ -698,7 +702,8 @@ day). Data basis: Deutscher Wetterdienst (open data; attribution shown in
 the app and the report).
 
 Method: the three nearest stations within 30 km with at least ten years of
-records; a year counts when it has at least 180 valid daily values; the
+records; a year counts when it has at least 180 valid daily values, of
+which at least 120 in April–September; the
 result is the mean number of hail days per observed year, the observed
 period, hail days per year and every hail date. The detail dialog shows one
 line: of the stations found, the one whose record ends latest (the nearest

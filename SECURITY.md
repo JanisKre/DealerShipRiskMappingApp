@@ -164,10 +164,13 @@ Hardening of the packaged app and its supply chain:
   writable by group or others; on Windows the folder's ACL must keep
   standard users out
 - Proxies: integrated authentication (NTLM, Kerberos, Negotiate) is left to
-  Chromium. A Basic or Digest proxy challenge gets a prompt in the focused
-  app window only (pushed over its own channel, answered once over a
-  Zod-validated IPC call from the app's main frame, refused on cancel,
-  after two minutes, or without a focused window). The password is never
+  Chromium. A Basic or Digest proxy challenge gets a prompt in the app
+  window (pushed over its own channel, answered once over a Zod-validated
+  IPC call from the app's main frame, refused on cancel or after two
+  minutes). A window in the background still asks: it is not focused by
+  force, it flashes in the taskbar or bounces in the Dock, so a running
+  analysis can sign in. Without any app window the challenge is refused.
+  The password is never
   stored on disk or logged; "remember for this session" keeps it in the
   main process's memory until quit. The policy's `proxy.prompt: false`
   refuses such challenges without a prompt

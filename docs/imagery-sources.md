@@ -40,7 +40,7 @@ Bayern's WMTS answers HTTP 400 at z20; captures and the map use z19 there
    Esri otherwise serves "Map data not yet available" placeholders), Esri at
    z19, and the state orthophoto.
 2. Only dated sources with a resolution of 0.5 m or finer compete.
-3. Among sources at most 183 days older than the newest one, the sharpest
+3. Among sources less than 183 days older than the newest one, the sharpest
    wins. Equal resolution goes to the newer source.
 4. If no source is dated, Esri is used and the selection reason is
    `no-dated-source`.
@@ -379,11 +379,11 @@ it with a detector run per threshold.
   the detector, counts a missing image in a few seconds, and blinks
   between two images (stock-over-time.md, "On the map").
 - **Threshold preview on the map**: under the image version in the layer
-  panel, "Check the threshold on this image" counts the image the map shows
+  panel, "Check threshold" counts the image the map shows
   (a pinned archived version, the counted image or the automatic choice) at
   every threshold in one detector run (`sweepVehiclesOnImage` in
   `analyze.service.ts`, IPC `detect:vehiclesSweep`). Capture, roof mask and
-  boundary are those of "Count vehicles on this image", so at the standard
+  boundary are those of "Recount vehicles", so at the standard
   threshold the preview counts what that recount would store
   (`threshold-preview.test.ts`). Every box comes with the set of thresholds
   it is counted at; the slider then shows and hides the selected site's
@@ -425,7 +425,7 @@ estimate, not a stock audit.
 
 When the map shows another image of the selected site than the one its
 vehicles were counted on (a pinned Wayback version, or a newer automatic
-choice), the layer panel offers "Count vehicles on this image" under the
+choice), the layer panel offers "Recount vehicles" under the
 image version. The count replaces the stored one and the risk is
 recalculated; a manual count and the counts across image dates are kept.
 The site's imagery note then names the image with the reason "manually

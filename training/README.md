@@ -1,10 +1,12 @@
 # Vehicle detector training
 
 This folder trains the app's vehicle detector on **nadir orthophotos**. The
-model the app downloads by default was trained on VisDrone, which is
-low-altitude and often oblique drone video. It under-counts tightly parked
-rows on dealership lots. The pipeline below fine-tunes a DOTA-pretrained
-**oriented-box** YOLO model on dealership tiles at 0.10 m/px. It runs
+model the app ships with (`dealer_vehicles.onnx`, YOLO11s-OBB) was trained
+with this pipeline on dealership orthophotos. The detector it replaced was
+trained on VisDrone, which is low-altitude and often oblique drone video,
+and under-counted tightly parked rows on dealership lots. The pipeline
+below fine-tunes a DOTA-pretrained **oriented-box** YOLO model on
+dealership tiles at 0.10 m/px. It runs
 locally on a MacBook Air M4 with 16 GB.
 
 Nothing produced here is committed: `data/`, `runs/`, `export/`, and all
@@ -205,7 +207,8 @@ From the second round on, steps 3–4 become `autolabel.py` + `review.py`
 [Confirm instead of draw](#confirm-instead-of-draw-round-2-onwards).
 
 The app picks up `dealer_vehicles.onnx` with its manifest `dealer_vehicles.json`
-after a restart. It prefers this model over the downloaded VisDrone model.
+after a restart. A model installed this way takes precedence over the one
+the app ships with.
 
 `--default-conf` stores the base confidence the app uses for this model while
 its detection-confidence parameter is still the default. Pick it from the
@@ -613,9 +616,10 @@ approval. A local upload (`hub_publish.py upload --repo-id … --tag
 - **Ultralytics** code and weights are AGPL-3.0. This applies to the
   existing model too, and it is why the app itself is licensed under
   AGPL-3.0.
-- **VisDrone** (default downloaded model), **DOTA** (pretrained weights) and
-  **DLR 3K Munich** are released for research. Check their terms before
-  commercial use or before bundling a model trained on them with a release.
+- **VisDrone** (the earlier default model, no longer loaded), **DOTA**
+  (pretrained weights) and **DLR 3K Munich** are released for research.
+  Check their terms before commercial use or before bundling a model
+  trained on them with a release.
 - **State orthophotos** in `fetch_tiles.py` are open data (dl-de/by-2-0,
   dl-de/zero-2-0, CC BY 4.0). Keep the attribution.
 - **Esri World Imagery** tiles are deliberately not used for training data.

@@ -225,8 +225,8 @@ loader), not Node's.
   `proxy.authServerAllowlist`; `proxy.authNegotiateDelegateAllowlist`
   allows Kerberos delegation where needed.
 - **Basic or Digest proxy authentication** gets a prompt in the app
-  window ("Anmeldung am Proxy": proxy host and port, the proxy's realm,
-  user name, password, "Abbrechen"). How each part of the app reaches it
+  window ("Proxy sign-in": proxy host and port, the proxy's realm,
+  user name, password, "Cancel"). How each part of the app reaches it
   differs, because Chromium handles the challenge differently per
   process:
   - _App requests_ (geocoding, imagery, cadastre, weather, updates): the
@@ -250,11 +250,11 @@ loader), not Node's.
     flashes in the taskbar or bounces in the Dock until the user turns to
     it. Without any app window the challenge is refused.
   - Each challenge is answered once: with the user's entry, refused on
-    "Abbrechen", and refused after two minutes without an answer.
+    "Cancel", and refused after two minutes without an answer.
     Requests to the same proxy that arrive while the prompt is open wait
     for the same answer, and their own time-outs pause meanwhile. A
     prompt whose requests were all cancelled closes by itself.
-  - After "Abbrechen" or the two-minute time-out, the same proxy is
+  - After "Cancel" or the two-minute time-out, the same proxy is
     refused without a new prompt for 30 seconds, so the requests of a
     batch do not reopen it one after the other. Such requests end with
     "Anmeldung am Proxy fehlt oder wurde abgebrochen".
@@ -262,7 +262,7 @@ loader), not Node's.
     challenge after an answer), not from timing.
   - The password is never written to disk, the settings or the log. It
     goes to Chromium, which keeps accepted credentials in memory for the
-    rest of the session. "Für diese Sitzung merken" also keeps the entry
+    rest of the session. "Remember for this session" also keeps the entry
     in the app's memory until the app quits, so a later challenge of the
     same proxy is answered without asking; if the proxy turns it down, it
     is forgotten and the user is asked again (the prompt then says the
@@ -325,16 +325,16 @@ nothing: a version it does not know is deleted and rebuilt.
 
 ## Backup and restore
 
-**Settings → Data → Datensicherung**:
+**Settings → Data sources → Backup**:
 
-- **Backup erstellen** writes a consistent copy of `dealership-risk.db`
+- **Create backup** writes a consistent copy of `dealership-risk.db`
   (SQLite online backup, while the app runs) to a file the user picks.
   It holds portfolios, chats, dashboards, settings, the AI record book and
   the API keys, which stay encrypted with the OS keychain of this user on
   this machine and cannot be decrypted elsewhere. The cache is not
   included. Treat backup files like the database: they contain portfolio
   data.
-- **Backup wiederherstellen** checks the chosen file (an SQLite database
+- **Restore backup** checks the chosen file (an SQLite database
   with this app's tables, a schema version not newer than the running
   version supports, SQLite `quick_check`), asks once more in a native
   dialog, then restarts. At the next start the current database is

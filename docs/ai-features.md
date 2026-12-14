@@ -221,8 +221,8 @@ Calls of the agent gateway's tools are filed too, as `kind = 'tool'`
 (feature `gateway:<route>:<tool>`, the caller in `resolved_model`, the
 argument summary, the result size, never the result).
 
-Retention is set in **Settings → AI → AI record book**: 1 000 to 100 000
-entries (default 5 000) and optionally a maximum age in days; older and
+Retention is set in **Settings → AI → AI record book**: 1 000, 5 000
+(default), 20 000 or 100 000 entries and optionally a maximum age in days; older and
 surplus entries are deleted on each new entry. The same card lists the
 entries, exports all of them as JSON or as CSV (semicolon-separated, UTF-8
 with BOM, every field above as a column; cells that a spreadsheet would read

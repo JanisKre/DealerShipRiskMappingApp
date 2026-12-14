@@ -43,7 +43,7 @@ once, and the vehicles are recounted when the edit is saved.
 
 ## Saving
 
-An edited outline is saved with "Save & update car detection" in one
+An edited outline is saved with "Save & recount vehicles" in one
 prompt below the editing notice. The prompt is for the selected location
 when it has an unsaved edit, otherwise for the latest one
 (`boundaryEditFocus`). Further unsaved edits are counted in it, and "Show

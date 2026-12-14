@@ -8,7 +8,7 @@ for any feature of the app.
 | Protocol                                | Role of the app                                                               | Where                                                            | Needs an AI provider |
 | --------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------- |
 | MCP (Model Context Protocol), server    | Other assistants read the portfolio through seven read-only tools             | Agent gateway, `/mcp`                                            | No                   |
-| MCP, remote control                     | With its own switch: six more tools that operate the app window               | Agent gateway, `/mcp`                                            | No                   |
+| MCP, remote control                     | With its own switch: seven more tools that operate the app window             | Agent gateway, `/mcp`                                            | No                   |
 | MCP Apps (`io.modelcontextprotocol/ui`) | The `portfolio_summary` tool brings its own view, rendered in the host's chat | Agent gateway, resource `ui://dealership-risk/portfolio-summary` | No                   |
 | MCP, client                             | The chat may call read-only tools of servers the user connected               | Settings → AI → MCP card                                         | Yes (the chat)       |
 | A2A (Agent2Agent 1.0)                   | Other agents discover the app through an agent card and send it messages      | Agent gateway, `/.well-known/agent-card.json`, `/a2a`            | No                   |

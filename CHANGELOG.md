@@ -31,6 +31,34 @@ the project follows [Semantic Versioning](https://semver.org/).
   next door, source and confidence; the three figures, the formula, net and
   scenario). The same choices are buttons below the picture, so they work
   with the keyboard, and on phones the picture moves to the chosen area.
+- **Repository documents corrected against the code.** No behaviour
+  changed.
+  - `PRIVACY.md` and the data protection template no longer name NASA HLS,
+    which the app never requested. They now name Esri's archive of earlier
+    image versions with its hosts, the states' archives of earlier flights
+    (Nordrhein-Westfalen, Bayern), the height-model services
+    (Nordrhein-Westfalen, Hessen, Berlin, Brandenburg), the one-time
+    download of the postcode outlines for the hail zone layer, and a
+    licensed hail provider's address when one is set up.
+  - `SECURITY.md`: the proxy sign-in prompt also appears when the app
+    window is in the background; a challenge is refused only without any
+    app window.
+  - `docs/risk-model.md`: the renewal import matches the contract number /
+    site ID first; the business type does not decide what accumulates; a
+    station year needs 120 valid days in April–September besides 180 in
+    the year; the CAPE source is the historical forecast API.
+  - `docs/detection-benchmark.md`: roofs are masked before the boundary
+    filter, with official and OSM footprints.
+  - `desktop-app/README.md`: `npm ci`, the installer targets (pkg and msi
+    included), the current boundary cascade (v17), YOLO11s-OBB with hard
+    NMS, and portfolio questions in place of the removed natural-language
+    query. `ARCHITECTURE.md` and `training/README.md` no longer present the
+    VisDrone-trained YOLOv26 as the current model.
+  - Interface labels are quoted as the English interface shows them
+    ("Save & recount vehicles", "Recount vehicles", "Check threshold",
+    "Backup", "Proxy sign-in", "Site questions on the aerial image"), the
+    gateway's seven control tools are counted as seven, and the AI record
+    book's four entry limits are listed.
 - **Homepage shows the app instead of describing it.** The hero has a
   screenshot of the app on the public sample portfolio (a lot outlined from
   cadastral parcels, the vehicles counted on it) in place of the drawn
