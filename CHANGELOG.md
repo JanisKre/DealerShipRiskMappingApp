@@ -620,6 +620,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Berlin's 2025 aerial image loads again.** The state's service renamed
+  the layer of the spring 2025 orthophoto (`dop20_2025` → `dop_2025`) in
+  December 2026 and answered the old name with an error document, so the
+  map stayed empty and the count failed with "unsupported image format".
 - **Risk review fixes (December 2026).** A chosen licensed hail source that
   fails (error, timeout, no key, no hail value) is now recorded on the risk
   as a fallback with the limitation "Selected hail source … failed

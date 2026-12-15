@@ -184,7 +184,9 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
         {
           year: 2025,
           url: "https://gdi.berlin.de/services/wms/dop_2025_fruehjahr",
-          layer: "dop20_2025",
+          // Renamed by the service in December 2026: GetMap on the former
+          // "dop20_2025" answers with an XML exception instead of an image.
+          layer: "dop_2025",
           label: "DOP20 Berlin Frühjahr 2025",
         },
       ],
