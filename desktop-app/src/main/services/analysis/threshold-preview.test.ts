@@ -47,7 +47,9 @@ vi.mock("../imagery/vehicle-timeline.service", async (importOriginal) => {
     >();
   return { ...actual, waybackContextCapture: mocks.waybackContextCapture };
 });
-vi.mock("./natcat.service", () => ({ resolveNatCat: async () => undefined }));
+vi.mock("./natcat.service", () => ({
+  resolveNatCatSource: async () => ({}),
+}));
 vi.mock("../hail/hail-zone-overlay/overlay.service", () => ({
   cachedHailZoneAt: async () => null,
 }));

@@ -11,7 +11,7 @@ vi.mock("electron", () => ({
 }));
 
 import { createHash } from "crypto";
-import { mkdtempSync, utimesSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
@@ -33,7 +33,9 @@ import {
 import {
   inferencePoolSize,
   OnnxYoloDetector,
+  activeModelId,
   attachImageryProvenance,
+  captureZoomLimitations,
   coverageLimitations,
   detectVehiclesInContext,
   effectiveDetectionConfidence,
@@ -42,9 +44,11 @@ import {
   loadModelManifest,
   modelMatchesManifest,
   MODEL_FILENAME,
+  resetDetector,
   StubVehicleDetector,
   TRAINED_MODEL_FILENAME,
 } from "./detection.service";
+import { app } from "electron";
 
 describe("loadModelManifest", () => {
   const dir = mkdtempSync(join(tmpdir(), "vehicle-model-"));
@@ -554,6 +558,159 @@ describe("OnnxYoloDetector.detectSweep", () => {
       detectionConfidence: 0.905,
     });
     expect(sweep.detections.at(-1)!.vehicleCount).toBe(fresh.vehicleCount);
+  });
+});
+
+describe("OnnxYoloDetector without imagery", () => {
+  /** A worker that loads and sees no vehicle in any window. */
+  function forkEmptyWorker(): ReturnType<typeof vi.fn> {
+    const fork = vi.mocked(utilityProcess.fork);
+    fork.mockReset();
+    fork.mockImplementation(() => {
+      const listeners: Array<(message: unknown) => void> = [];
+      const answer = (message: unknown): void =>
+        queueMicrotask(() => listeners.forEach((l) => l(message)));
+      return {
+        on(event: string, listener: (message: unknown) => void) {
+          if (event === "message") listeners.push(listener);
+        },
+        postMessage(message: { type: string; id: string }) {
+          if (message.type === "init") return answer({ type: "ready" });
+          answer({
+            type: "result",
+            id: message.id,
+            inferenceMs: 1,
+            detections: [],
+          });
+        },
+      } as never;
+    });
+    return fork as never;
+  }
+
+  // 3 × 3 grey fallback tiles at z15: what an imagery outage leaves after
+  // the capture stepped down from z20.
+  const [width, height] = [768, 768];
+  const grey = {
+    rgba: new Uint8Array(width * height * 4).fill(128),
+    width,
+    height,
+    bbox: [7, 51, 7.01, 51.01] as [number, number, number, number],
+    originLon: 7,
+    originLat: 51.01,
+    lonSpan: 0.01,
+    latSpan: 0.01,
+    zoom: 15,
+    requestedZoom: 20,
+    tileCount: 9,
+    validTileCount: 0,
+  };
+
+  it("takes the no-image path when not one tile loaded", async () => {
+    // Counting on grey reported a normal "0 vehicles" (boxes: [], read by
+    // the boundary as "no vehicles seen") instead of "not seen".
+    const fork = forkEmptyWorker();
+    const detector = new OnnxYoloDetector(
+      "/models/test.onnx",
+      LEGACY_VISDRONE_MANIFEST,
+    );
+
+    const result = await detector.detect(grey);
+    expect(result.vehicleCount).toBe(0);
+    expect(result.boxes).toBeUndefined();
+    expect(result.evidence?.fallbackUsed).toBe(true);
+    expect(result.evidence?.limitations).toContain(
+      "9 of 9 image tiles missing (filled grey); vehicles there are not counted",
+    );
+
+    const sweep = await detector.detectSweep(grey);
+    for (const detection of sweep.detections) {
+      expect(detection.boxes).toBeUndefined();
+      expect(detection.evidence?.fallbackUsed).toBe(true);
+    }
+    expect(fork).not.toHaveBeenCalled();
+  });
+
+  it("says when the count was made below the chosen zoom", async () => {
+    forkEmptyWorker();
+    const detector = new OnnxYoloDetector(
+      "/models/test.onnx",
+      LEGACY_VISDRONE_MANIFEST,
+    );
+
+    const steppedDown: typeof grey = { ...grey, zoom: 19, validTileCount: 5 };
+    const result = await detector.detect(steppedDown);
+    expect(result.boxes).toEqual([]);
+    expect(result.evidence?.fallbackUsed).toBe(false);
+    expect(result.evidence?.limitations).toContain(
+      "Image captured at z19 instead of the chosen z20 (fewer than half its " +
+        "tiles loaded); vehicles are harder to recognise and the count may be too low",
+    );
+  });
+});
+
+describe("captureZoomLimitations", () => {
+  it("is empty for a capture at the zoom asked for", () => {
+    expect(captureZoomLimitations({ zoom: 20 })).toEqual([]);
+    expect(captureZoomLimitations({})).toEqual([]);
+  });
+});
+
+describe("activeModelId", () => {
+  /** A trained model in `<userData>/models`, where the wizard puts it. */
+  function installModel(dir: string, bytes: string, sha256?: string): string {
+    mkdirSync(join(dir, "models"), { recursive: true });
+    const modelPath = join(dir, "models", TRAINED_MODEL_FILENAME);
+    writeFileSync(modelPath, bytes);
+    const real = createHash("sha256").update(bytes).digest("hex");
+    writeFileSync(
+      modelPath.replace(".onnx", ".json"),
+      JSON.stringify({
+        ...LEGACY_VISDRONE_MANIFEST,
+        name: "dealer_vehicles",
+        sha256: sha256 ?? real,
+      }),
+    );
+    return real;
+  }
+
+  it("names the model of the detector in use, not the file on disk now", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vehicle-model-active-"));
+    vi.mocked(app.getPath).mockReturnValue(dir);
+    try {
+      resetDetector();
+      const first = installModel(dir, "first model bytes");
+      expect(activeModelId()).toBe(`dealer_vehicles@${first.slice(0, 12)}`);
+
+      // A new model installed while running counts only after a reset.
+      const second = installModel(dir, "second model bytes, longer");
+      utimesSync(
+        join(dir, "models", TRAINED_MODEL_FILENAME),
+        new Date(),
+        new Date(Date.now() + 5_000),
+      );
+      expect(activeModelId()).toBe(`dealer_vehicles@${first.slice(0, 12)}`);
+      resetDetector();
+      expect(activeModelId()).toBe(`dealer_vehicles@${second.slice(0, 12)}`);
+    } finally {
+      resetDetector();
+      vi.mocked(app.getPath).mockReturnValue("/tmp/dealership-risk-test");
+    }
+  });
+
+  it("is null when the only model fails its checksum (the stub counts)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vehicle-model-active-"));
+    vi.mocked(app.getPath).mockReturnValue(dir);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      resetDetector();
+      installModel(dir, "tampered bytes", "0".repeat(64));
+      expect(activeModelId()).toBeNull();
+    } finally {
+      error.mockRestore();
+      resetDetector();
+      vi.mocked(app.getPath).mockReturnValue("/tmp/dealership-risk-test");
+    }
   });
 });
 

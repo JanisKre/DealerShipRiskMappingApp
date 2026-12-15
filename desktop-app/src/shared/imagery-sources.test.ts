@@ -255,6 +255,23 @@ describe("describeImagerySelection", () => {
       "Vehicles counted on DOP10 Nordrhein-Westfalen (2025-04-07, 0.1 m, z20; selection: sharper-within-tolerance)",
     );
   });
+
+  it("names the zoom the capture stepped down to", () => {
+    const dop = candidate("dop:NW", "2025-04-07", 0.1);
+    expect(
+      describeImagerySelection({
+        mode: "auto",
+        chosen: { ...dop, label: "DOP10 Nordrhein-Westfalen", zoom: 19 },
+        reason: "newest",
+        candidates: [dop],
+        requestedZoom: 20,
+        toleranceDays: 183,
+        resolvedAt: "2026-10-04T00:00:00.000Z",
+      }),
+    ).toBe(
+      "Vehicles counted on DOP10 Nordrhein-Westfalen (2025-04-07, 0.1 m, z19, stepped down from z20; selection: newest)",
+    );
+  });
 });
 
 describe("describeImagerySelection with the own source", () => {

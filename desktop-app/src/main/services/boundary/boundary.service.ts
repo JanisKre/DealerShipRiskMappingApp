@@ -5,7 +5,7 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { boundaryNeedsReview } from "@shared/boundary-review";
-import type { ParcelFeature } from "../geodata/alkis.service";
+import type { ParcelFeature, ParcelLookup } from "../geodata/alkis.service";
 import type { LonLat } from "./boundary-geometry";
 import { osmEvidenceBy } from "./osm-evidence.service";
 import { officialBuildingsBy } from "../imagery/detection/roof-mask.service";
@@ -128,10 +128,34 @@ export async function detectBoundary(
     officialBuildingsBy(lat, lon, options.buildingsDeadline ?? Infinity),
   ]);
   let parcels = parcelLookup?.parcels ?? [];
+  // The lookup the parcels come from, when it is a gap filler's.
+  let gapLookup: ParcelLookup | null = null;
+  // A gap is no parcel at the point, not only no parcel at all: near a
+  // state border a neighbouring state's service answers with its own
+  // parcels across the line (Hessen's at Alzenau, in Bayern), and the
+  // point's own source must still be asked. An answer that holds the point
+  // wins; else the first one with parcels stays.
+  let holdsPoint = parcelLookup?.containsAnchor ?? false;
+  for (const provider of gapFillers) {
+    if (holdsPoint) break;
+    // In Germany: Bayern publishes no parcel vectors; its open parcel map
+    // is read back into parcels instead (bavaria-parcels.service.ts).
+    const filled = await beforeDeadline(
+      provider.parcelsNear(lat, lon),
+      options.buildingsDeadline ?? Infinity,
+    );
+    if (!filled || filled.parcels.length === 0) continue;
+    if (filled.containsAnchor || parcels.length === 0) {
+      parcels = filled.parcels;
+      gapLookup = filled;
+      holdsPoint = filled.containsAnchor;
+    }
+  }
   // A wider image centred on the site, away from the point: the parcels
   // around its centre too, from the same cadastre (cascade v17).
   if (
     cadastre &&
+    !gapLookup &&
     options.parcelCentre &&
     parcels.length > 0 &&
     metresBetween(anchor, options.parcelCentre) > PARCEL_SECOND_CENTRE_M
@@ -142,18 +166,9 @@ export async function detectBoundary(
       .catch(() => null);
     parcels = mergeParcels(parcels, more?.parcels ?? []);
   }
-  for (const provider of gapFillers) {
-    if (parcels.length > 0) break;
-    // In Germany: Bayern publishes no parcel vectors; its open parcel map
-    // is read back into parcels instead (bavaria-parcels.service.ts).
-    parcels =
-      (
-        await beforeDeadline(
-          provider.parcelsNear(lat, lon),
-          options.buildingsDeadline ?? Infinity,
-        )
-      )?.parcels ?? [];
-  }
+  // What the trace and the flags report on: the lookup whose parcels are
+  // used, not a neighbour's answer that was set aside.
+  const usedLookup = gapLookup ?? parcelLookup;
   // Without parcels there are no street parcels to cut the outline back at;
   // a land-use map can supply the traffic areas instead (in Germany:
   // Bayern's).
@@ -189,7 +204,7 @@ export async function detectBoundary(
     vehicles,
     osm: osmLookup.evidence,
     parcels,
-    parcelsTruncated: parcelLookup?.truncated ?? false,
+    parcelsTruncated: usedLookup?.truncated ?? false,
     buildings,
     ...(isStreetAt ? { isStreetAt } : {}),
     ...(isVegetationAt ? { vegetationAt: isVegetationAt } : {}),
@@ -218,19 +233,25 @@ export async function detectBoundary(
     };
   }
   if (!vehicles) trace.push("no vehicle detection — re-analyse with a model");
-  if (parcelLookup?.status === "transientFailure" || parcelLookup === null) {
+  // A failed cadastre of record matters unless a gap filler supplied the
+  // parcel at the point.
+  const cadastreFailed =
+    parcelLookup?.status === "transientFailure" || parcelLookup === null;
+  if (cadastreFailed && !(gapLookup && holdsPoint)) {
     trace.push("cadastre service unreachable — re-analyse when online");
   } else if (
-    parcelLookup.truncated &&
-    (parcelLookup.completeRadiusM ?? 0) < (cadastre?.searchRadiusM ?? Infinity)
+    usedLookup &&
+    !gapLookup &&
+    usedLookup.truncated &&
+    (usedLookup.completeRadiusM ?? 0) < (cadastre?.searchRadiusM ?? Infinity)
   ) {
     trace.push(
-      parcelLookup.completeRadiusM
-        ? `cadastre complete within ${parcelLookup.completeRadiusM} m of the point only`
+      usedLookup.completeRadiusM
+        ? `cadastre complete within ${usedLookup.completeRadiusM} m of the point only`
         : "cadastre answer capped near the point",
     );
   }
-  if (parcelLookup?.landUseSections === "failed") {
+  if (usedLookup?.landUseSections === "failed") {
     trace.push(
       "land-use sections unavailable — parcels kept whole, open land not cut off",
     );

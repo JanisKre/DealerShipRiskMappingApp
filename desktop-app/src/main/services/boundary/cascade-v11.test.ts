@@ -107,6 +107,22 @@ describe("pointSiteCheck", () => {
     expect(pointSiteCheck(input({}))).toBeNull();
   });
 
+  it("says nothing without a vehicle detection, open land or not", () => {
+    // `vehicles: null` is "not looked", not "no vehicles near the point".
+    const field = parcel(rect(-200, -200, 200, 200), { open: 0.95 });
+    expect(
+      pointSiteCheck(
+        input({ vehicles: null, parcels: [field], vegetationAt: allGreen }),
+      ),
+    ).toBeNull();
+    // A building near the point decides it without vehicles.
+    expect(
+      pointSiteCheck(
+        input({ vehicles: null, buildings: [rect(30, -10, 60, 10)] }),
+      )?.offSite,
+    ).toBe(false);
+  });
+
   it("does not call a paved yard off the site", () => {
     expect(pointSiteCheck(input({ vegetationAt: noGreen }))?.offSite).toBe(
       false,
@@ -149,6 +165,31 @@ describe("runCascade with a point off the site", () => {
       POINT_SITE_LIMITS.movedConfidence,
     );
     expect(outcome.trace.join(" ")).toMatch(/nearest vehicle lot \d+ m away/);
+  });
+
+  it("keeps the stage 4 parcel when no vehicle detection ran", () => {
+    const wood = parcel(rect(-60, -60, 60, 60), { open: 1 });
+    const outcome = runCascade(input({ vehicles: null, parcels: [wood] }));
+    expect(outcome.stage).toBe(4);
+    expect(outcome.pointOffSite).toBeUndefined();
+    expect(outcome.flags).not.toContain("pointOffSite");
+  });
+
+  it("reports the vehicles of the nearest lot, not of the dropped parcel", () => {
+    // A woodland parcel at the point with one car on it, and a yard of 64
+    // cars 120 m east of the point, outside the parcel.
+    const wood = parcel(rect(-60, -60, 60, 60), { open: 1 });
+    const lot = cars(110, -20, 150, 20);
+    const outcome = runCascade(
+      input({
+        parcels: [wood],
+        vehicles: [at(0, 0), ...lot],
+        vegetationAt: ([lon]) => lon < at(100, 0)[0],
+      }),
+    );
+    expect(outcome.pointOffSite).toBe(true);
+    expect(outcome.result).not.toBeNull();
+    expect(outcome.lotVehicles).toBe(lot.length);
   });
 
   it("ignores a lot beyond reach", () => {

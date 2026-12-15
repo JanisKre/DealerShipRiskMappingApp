@@ -8,6 +8,7 @@ import {
   snapshotOf,
   isSavedState,
   applyLoadedSession,
+  abandonDeletedPortfolio,
   resetToBlankPortfolio,
   rescoreSites,
   sameScoringInputs,
@@ -143,6 +144,9 @@ export function sessionActions(
     },
 
     deleteSavedSession: async (id) => {
+      // A batch finishing a site between the delete and opening the next
+      // portfolio would save the deleted one back.
+      if (get().sessionId === id) abandonDeletedPortfolio(id);
       await window.api.deleteSession(id);
       if (get().sessionId !== id) return null;
       // Carry on with the most recent remaining portfolio rather than an empty

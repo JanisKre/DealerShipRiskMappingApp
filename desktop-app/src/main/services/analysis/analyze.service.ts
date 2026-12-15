@@ -65,7 +65,8 @@ import type {
   VehicleSweep,
 } from "@shared/types";
 import type { LonLat } from "../boundary/boundary-geometry";
-import { resolveNatCat } from "./natcat.service";
+import { resolveNatCatSource } from "./natcat.service";
+import { withNatCatFailure } from "./risk/evidence";
 import { cachedHailZoneAt } from "../hail/hail-zone-overlay/overlay.service";
 import { isPoBox } from "@shared/address-parts";
 import { withAbortSignal } from "./job-signal";
@@ -388,12 +389,13 @@ async function analyzeSite(
   })();
   // Resolved on every analysis, so a changed hail source (or a reset to
   // screening) takes effect and stale API values are never re-used. A failed
-  // source falls back to screening.
-  const [site, website, natCat] = await Promise.all([
+  // source falls back to screening, and the risk records that it did.
+  const [site, website, natCatSource] = await Promise.all([
     siteTask,
     detectWebsite(siteLat, siteLon, input, osmDeadline),
-    timer.time("natcat", resolveNatCat(siteLat, siteLon)),
+    timer.time("natcat", resolveNatCatSource(siteLat, siteLon)),
   ]);
+  const natCat = natCatSource.natCat;
   const context = site;
   const contextImage = site.image;
   const boundary = withImageryFlags(
@@ -421,18 +423,21 @@ async function analyzeSite(
 
   // Boundary → count → risk (shared/recompute-site.ts); the site's own
   // vehicle value replaces the portfolio's there.
-  const risk = await scoreSite(
-    {
-      ...input,
-      lat: siteLat,
-      lon: siteLon,
-      detection,
-      boundary,
-      natCat,
-      hailZone: hailZone ?? undefined,
-    },
-    parameters,
-    mainScoreDeps,
+  const risk = withNatCatFailure(
+    await scoreSite(
+      {
+        ...input,
+        lat: siteLat,
+        lon: siteLon,
+        detection,
+        boundary,
+        natCat,
+        hailZone: hailZone ?? undefined,
+      },
+      parameters,
+      mainScoreDeps,
+    ),
+    natCatSource.failure,
   );
   timer.log(input.name);
 

@@ -137,6 +137,39 @@ describe("fetchParcelsNear with several candidate states", () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  it("answers from the cache while the state's circuit breaker is open", async () => {
+    serve({
+      niedersachsen: () => Promise.resolve(ok(collection())),
+      nrw: () => Promise.resolve(ok(collection(parcel(POINT.lat, POINT.lon)))),
+    });
+    await fetchParcelsNear(POINT.lat, POINT.lon, 100);
+    // Both services go down; three other sites trip their circuits.
+    mocks.fetch.mockResolvedValue({
+      ok: false,
+      status: 503,
+      text: () => Promise.resolve(""),
+    } as Response);
+    for (let i = 1; i <= 3; i += 1) {
+      const failed = await fetchParcelsNear(
+        POINT.lat + i * 0.01,
+        POINT.lon,
+        100,
+      );
+      expect(failed.status).toBe("transientFailure");
+    }
+    mocks.fetch.mockClear();
+    const uncached = await fetchParcelsNear(POINT.lat + 0.05, POINT.lon, 100);
+    expect(uncached.status).toBe("transientFailure");
+    // The circuits are open: nobody is asked.
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    // The point's parcels are still in the cache.
+    const lookup = await fetchParcelsNear(POINT.lat, POINT.lon, 100);
+    expect(lookup.state).toBe("NRW");
+    expect(lookup.containsAnchor).toBe(true);
+    expect(lookup.parcels).toHaveLength(1);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
   it("reports an empty answer only when every candidate state says so", async () => {
     serve({
       niedersachsen: () => Promise.resolve(ok(collection())),

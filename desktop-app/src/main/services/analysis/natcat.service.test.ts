@@ -10,7 +10,11 @@ vi.mock("../core/settings.service", () => ({
   getNatCatApiKey: (provider: string) => `key-${provider}`,
 }));
 
-import { resolveNatCat, testNatCatConnector } from "./natcat.service";
+import {
+  resolveNatCat,
+  resolveNatCatSource,
+  testNatCatConnector,
+} from "./natcat.service";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -91,9 +95,30 @@ describe("NatCat source resolution", () => {
         },
       },
     };
-    fetchMock.mockResolvedValue(json({ error: "down" }, 503));
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json({ error: "down" }, 503)),
+    );
 
     await expect(resolveNatCat(50, 8)).resolves.toBeUndefined();
+    const source = await resolveNatCatSource(50, 8);
+    expect(source.natCat).toBeUndefined();
+    expect(source.failure?.provider).toBe("swissre-catnet");
+    expect(source.failure?.reason).toContain("503");
+  });
+
+  it("reports a chosen source without an endpoint as not connected", async () => {
+    mocks.settings = {
+      language: "en",
+      natCat: { provider: "screening", primary: "swissre-catnet" },
+    };
+    await expect(resolveNatCatSource(50, 8)).resolves.toEqual({
+      failure: { provider: "swissre-catnet", reason: "not connected" },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports no failure in the default screening mode", async () => {
+    await expect(resolveNatCatSource(50, 8)).resolves.toEqual({});
   });
 
   it("reports which perils a connector answered", async () => {

@@ -32,6 +32,7 @@ import {
   type ReanalysisKeep,
 } from "@shared/reanalysis";
 import { rendererRecompute } from "./app/recompute";
+import { parametersSettled } from "./app/runtime";
 import {
   aiCommentaryStatus,
   reportCommentary,
@@ -344,6 +345,35 @@ describe("analysis batch controls", () => {
     expect(useAppStore.getState().analysisErrors).toEqual({});
     expect(useAppStore.getState().analyzing).toBe(false);
     expect(useAppStore.getState().analysisCancelRequested).toBe(false);
+  });
+
+  it("ends a stopped batch for its caller when a new one starts while it stops", async () => {
+    let releaseFirst!: () => void;
+    const firstBlocked = new Promise<void>((r) => (releaseFirst = r));
+    api.analyzeDealership.mockImplementation(async (input: DealershipInput) => {
+      if (input.id === "one") await firstBlocked;
+      return { ...input, risk: { overallScore: 20 } } as AnalyzedDealership;
+    });
+    api.saveSession.mockResolvedValue(undefined);
+    let firstEnded = false;
+    const first = useAppStore
+      .getState()
+      .analyzeAll([firstInput])
+      .then(() => (firstEnded = true));
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().analyzingIds).toEqual(["one"]),
+    );
+    useAppStore.getState().cancelAnalysis();
+    // An address added while the stopped site is still in flight.
+    const second = useAppStore.getState().addAndAnalyze([secondInput]);
+    await vi.waitFor(() =>
+      expect(api.analyzeDealership).toHaveBeenCalledTimes(2),
+    );
+    releaseFirst();
+    await second;
+    await vi.waitFor(() => expect(firstEnded).toBe(true));
+    await first;
+    expect(useAppStore.getState().analyzing).toBe(false);
   });
 
   it("analyses up to three locations at once and finishes them all", async () => {
@@ -714,6 +744,44 @@ describe("boundary edits across a restart", () => {
     ).toHaveLength(20);
   });
 
+  it("keeps the score of the latest edit when an older score answers last", async () => {
+    let releaseFirst!: (value: unknown) => void;
+    api.scoreRisk
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (releaseFirst = resolve)),
+      )
+      .mockResolvedValueOnce({ overallScore: 22 });
+    const first = useAppStore
+      .getState()
+      .updateBoundaryAndRescore("one", { ...square(0.002), source: "manual" });
+    await useAppStore
+      .getState()
+      .updateBoundaryAndRescore("one", { ...square(0.003), source: "manual" });
+    releaseFirst({ overallScore: 11 });
+    await first;
+
+    const site = useAppStore.getState().dealerships[0];
+    expect(site.boundary?.areaSqm).toBe(0.003 * 1e6);
+    expect(site.risk?.overallScore).toBe(22);
+  });
+
+  it("still keeps an undo on disk when its rescore fails", async () => {
+    await useAppStore
+      .getState()
+      .updateBoundaryAndRescore("one", { ...square(0.002), source: "manual" });
+    api.saveSession.mockClear();
+    api.scoreRisk.mockRejectedValueOnce(new Error("offline"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await useAppStore.getState().undoBoundaryEdit("one");
+
+    expect(useAppStore.getState().dealerships[0].boundary).toEqual(
+      square(0.001),
+    );
+    expect(api.saveSession).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+
   it("ignores stored edits of locations that are gone", () => {
     useAppStore.getState().setDealerships([located], {
       gone: { history: [square(0.001)], unsaved: true },
@@ -893,6 +961,63 @@ describe("portfolio switching", () => {
     expect(state.sessionId).toBe("target");
     expect(state.sessionName).toBe("Other portfolio");
     expect(state.dealerships).toEqual([other]);
+  });
+
+  it("keeps the stored errors of queued rows when switching to a portfolio", async () => {
+    const queued: DealershipInput = { id: "x", name: "Nowhere", address: "?" };
+    api.loadSession.mockResolvedValue({
+      id: "target",
+      name: "Other portfolio",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      dealerships: [],
+      parameters: DEFAULT_RISK_PARAMETERS,
+      pendingAnalysis: [queued],
+      pendingErrors: { x: "Address not found" },
+    });
+    useAppStore.setState({
+      sessionId: "abc",
+      sessionName: "Current",
+      dealerships: seeded,
+    });
+
+    await useAppStore.getState().switchSession("target");
+
+    const state = useAppStore.getState();
+    expect(state.analysisErrors).toEqual({ x: "Address not found" });
+    expect(state.failedInputs).toEqual({ x: queued });
+    expect(state.currentSession().pendingErrors).toEqual({
+      x: "Address not found",
+    });
+  });
+
+  it("does not save a deleted portfolio back when its batch finishes a site", async () => {
+    let releaseSite!: () => void;
+    const siteBlocked = new Promise<void>((r) => (releaseSite = r));
+    api.analyzeDealership.mockImplementation(async (input: DealershipInput) => {
+      await siteBlocked;
+      return { ...input, risk: { overallScore: 5 } } as AnalyzedDealership;
+    });
+    api.saveSession.mockResolvedValue(undefined);
+    api.listSessions.mockResolvedValue([]);
+    useAppStore.setState({ sessionId: "doomed", sessionName: "Doomed" });
+    const batch = useAppStore.getState().analyzeAll([firstInput]);
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().analyzingIds).toEqual(["one"]),
+    );
+    api.saveSession.mockClear();
+    api.deleteSession.mockImplementation(async () => {
+      // The site finishes while the delete is under way.
+      releaseSite();
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    await useAppStore.getState().deleteSavedSession("doomed");
+    await batch;
+    await new Promise((r) => setTimeout(r, 10));
+
+    const savedIds = api.saveSession.mock.calls.map(([saved]) => saved.id);
+    expect(savedIds).not.toContain("doomed");
   });
 
   it("does nothing when switching to the already-active portfolio", async () => {
@@ -1683,6 +1808,67 @@ describe("rescoring keeps the postcode hail zone", () => {
   });
 });
 
+describe("parameter changes in quick succession", () => {
+  it("keeps the risks of the newest values when an older rescore answers last", async () => {
+    const scored = (score: number): AnalyzedDealership["risk"] =>
+      ({
+        overallScore: score,
+        perils: [],
+        eal: score,
+        computedAt: "2026-12-15T00:00:00.000Z",
+      }) as unknown as AnalyzedDealership["risk"];
+    const dealership: AnalyzedDealership = {
+      ...firstInput,
+      lat: 51,
+      lon: 7,
+      risk: scored(1),
+    };
+    useAppStore.setState({ dealerships: [dealership], sessionId: null });
+    api.saveSession.mockResolvedValue({ ok: true });
+    let releaseFirst!: (value: unknown) => void;
+    api.scoreRisk
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (releaseFirst = resolve)),
+      )
+      .mockResolvedValueOnce(scored(2));
+
+    const first = useAppStore
+      .getState()
+      .updateParameters({ vehicleValueCarEur: 31_000 });
+    await useAppStore
+      .getState()
+      .updateParameters({ vehicleValueCarEur: 32_000 });
+    releaseFirst(scored(3));
+    await first;
+
+    const state = useAppStore.getState();
+    expect(state.parameters.vehicleValueCarEur).toBe(32_000);
+    expect(state.dealerships[0].risk?.overallScore).toBe(2);
+    expect(state.parametersUpdating).toBe(false);
+  });
+});
+
+describe("closing the window during a parameter rescore", () => {
+  it("waits for the rescore before the close save", async () => {
+    useAppStore.setState({ parametersUpdating: true });
+    let settled = false;
+    const wait = parametersSettled(useAppStore, 1_000).then(
+      () => (settled = true),
+    );
+    await new Promise((r) => setTimeout(r, 5));
+    expect(settled).toBe(false);
+    useAppStore.setState({ parametersUpdating: false });
+    await wait;
+    expect(settled).toBe(true);
+  });
+
+  it("gives up waiting after the time limit", async () => {
+    useAppStore.setState({ parametersUpdating: true });
+    await parametersSettled(useAppStore, 5);
+    useAppStore.setState({ parametersUpdating: false });
+  });
+});
+
 describe("imagery prefetch", () => {
   it("loads the next location's tiles while the current one is analysed", async () => {
     const inputs: DealershipInput[] = [1, 2, 3, 4, 5].map((n) => ({
@@ -1703,6 +1889,44 @@ describe("imagery prefetch", () => {
     // Three run at once; the fourth and fifth are fetched ahead.
     expect(prefetched).toEqual(expect.arrayContaining([50.4, 50.5]));
     expect(prefetched).not.toContain(50.1);
+  });
+});
+
+describe("adding to a portfolio whose sites count as duplicates", () => {
+  it("adds a new location although two analysed lots of one dealer lie close together", async () => {
+    const lot = (
+      id: string,
+      address: string,
+      lat: number,
+    ): AnalyzedDealership =>
+      ({
+        id,
+        name: "Autohaus Müller",
+        address,
+        lat,
+        lon: 8,
+        risk: { overallScore: 1 },
+      }) as unknown as AnalyzedDealership;
+    useAppStore.setState({
+      dealerships: [
+        lot("e1", "Hauptstraße 1", 50),
+        lot("e2", "Hauptstraße 9", 50.0009),
+      ],
+    });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({ ...input, lat: 51, lon: 7 }),
+    );
+
+    const skipped = await useAppStore
+      .getState()
+      .addAndAnalyze([{ id: "n1", name: "Autohaus Weber", lat: 51, lon: 7 }]);
+
+    expect(skipped).toBe(0);
+    expect(useAppStore.getState().dealerships.map((d) => d.id)).toEqual([
+      "e1",
+      "e2",
+      "n1",
+    ]);
   });
 });
 

@@ -31,6 +31,29 @@ export function dedupeDealerships(rows: DealershipInput[]): DedupeResult {
   return { unique, duplicates };
 }
 
+/**
+ * Deduplicates `rows` against sites already in a portfolio and against each
+ * other. The existing sites are not compared with one another: two of them
+ * can count as duplicates once analysed (same name, coordinates < 150 m
+ * apart), and that must neither drop a new row nor be reported as skipped.
+ * `unique` holds the accepted new rows only.
+ */
+export function dedupeNewRows(
+  existing: readonly DealershipInput[],
+  rows: readonly DealershipInput[],
+): DedupeResult {
+  const unique: DealershipInput[] = [];
+  const duplicates: DedupeResult["duplicates"] = [];
+  for (const row of rows) {
+    const match =
+      existing.find((u) => isDuplicate(u, row)) ??
+      unique.find((u) => isDuplicate(u, row));
+    if (match) duplicates.push({ row, duplicateOf: match.id });
+    else unique.push(row);
+  }
+  return { unique, duplicates };
+}
+
 function isDuplicate(a: DealershipInput, b: DealershipInput): boolean {
   // "Autohaus Müller GmbH" and "Autohaus Mueller" are one business.
   if (businessNameKey(a.name) !== businessNameKey(b.name)) return false;

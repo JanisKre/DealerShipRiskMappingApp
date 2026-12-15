@@ -427,13 +427,16 @@ async function fetchReportData(
 
 /** File names for a batch: each site once, "Name (2).pdf" for a repeat. */
 export function batchFileNames(names: string[]): string[] {
-  const used = new Map<string, number>();
+  // Every name handed out, so "Name (2)" of a repeat and a site that is
+  // itself called "Name (2)" never write the same file.
+  const taken = new Set<string>();
   return names.map((name) => {
     const base = safeFileName(name);
-    const key = base.toLowerCase();
-    const n = (used.get(key) ?? 0) + 1;
-    used.set(key, n);
-    return `${n === 1 ? base : `${base} (${n})`}.pdf`;
+    let candidate = base;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++)
+      candidate = `${base} (${n})`;
+    taken.add(candidate.toLowerCase());
+    return `${candidate}.pdf`;
   });
 }
 

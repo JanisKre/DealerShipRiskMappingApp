@@ -13,6 +13,7 @@ import {
 import {
   pruneExpired,
   tileCacheGet,
+  tileCacheDelete,
   tileCacheSet,
   trimCacheToSize,
 } from "../core/cache.service";
@@ -166,46 +167,61 @@ async function loadTileRgb(
   // without it, switching sources would keep serving tiles cached from the
   // previous one.
   const cacheKey = `tile:v${TILE_CACHE_VERSION}:${source.cacheId}:${time ?? "live"}:${z}/${y}/${x}`;
-  let bytes: Buffer | null = tileCacheGet(cacheKey);
+  // Gray blank tile as fallback (prevents holes in the mosaic)
+  const blank = (): { data: Buffer; ok: boolean } => ({
+    data: Buffer.alloc(TILE_SIZE * TILE_SIZE * 3, 128),
+    ok: false,
+  });
 
-  if (!bytes) {
-    try {
-      const url = source.url(z, y, x, time);
-      let fetched: Buffer | null = null;
-      if (source.parts) {
-        fetched = await composeTileParts(source.parts(z, y, x));
-      } else if (source.userConfigured) {
-        const res = await fetchCustomTile(url);
-        if (res.ok) fetched = res.bytes;
-      } else {
-        const res = await fetchWithResilience(url, {});
-        if (res.ok) fetched = await readBodyLimited(res, TILE_MAX_BYTES);
-      }
-      if (fetched) {
-        bytes = fetched;
-        tileCacheSet(
-          cacheKey,
-          bytes,
-          source.cacheId === "esri" ? LIVE_ESRI_TILE_TTL : TILE_TTL,
-        );
-      }
-    } catch {
-      bytes = null;
+  const cachedBytes = tileCacheGet(cacheKey);
+  if (cachedBytes) {
+    const data = await decodeTile(cachedBytes);
+    if (data) return { data, ok: true };
+    // Not an image (stored before answers were decoded first): drop it.
+    tileCacheDelete(cacheKey);
+    return blank();
+  }
+
+  try {
+    const url = source.url(z, y, x, time);
+    let fetched: Buffer | null = null;
+    if (source.parts) {
+      fetched = await composeTileParts(source.parts(z, y, x));
+    } else if (source.userConfigured) {
+      const res = await fetchCustomTile(url);
+      if (res.ok) fetched = res.bytes;
+    } else {
+      const res = await fetchWithResilience(url, {});
+      if (res.ok) fetched = await readBodyLimited(res, TILE_MAX_BYTES);
     }
+    if (!fetched) return blank();
+    // Decoded before it is cached: a status-200 answer that is no image (a
+    // WMS ServiceException, an HTML error page, an empty body) is a missing
+    // tile, not imagery to keep for 30 days.
+    const data = await decodeTile(fetched);
+    if (!data) return blank();
+    tileCacheSet(
+      cacheKey,
+      fetched,
+      source.cacheId === "esri" ? LIVE_ESRI_TILE_TTL : TILE_TTL,
+    );
+    return { data, ok: true };
+  } catch {
+    return blank();
   }
+}
 
-  if (!bytes) {
-    // Gray blank tile as fallback (prevents holes in the mosaic)
-    const blank = Buffer.alloc(TILE_SIZE * TILE_SIZE * 3, 128);
-    return { data: blank, ok: false };
+/** Tile bytes as raw RGB at tile size; null when they are not an image. */
+async function decodeTile(bytes: Buffer): Promise<Buffer | null> {
+  try {
+    return await sharp(bytes)
+      .resize(TILE_SIZE, TILE_SIZE, { fit: "fill" })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  } catch {
+    return null;
   }
-
-  const data = await sharp(bytes)
-    .resize(TILE_SIZE, TILE_SIZE, { fit: "fill" })
-    .removeAlpha()
-    .raw()
-    .toBuffer();
-  return { data, ok: true };
 }
 
 export interface AerialCapture extends AerialImage {
@@ -218,6 +234,11 @@ export interface AerialCapture extends AerialImage {
   /** Total latitude span of the mosaic (degrees) */
   latSpan: number;
   zoom: number;
+  /**
+   * Set when fewer than half the tiles loaded at the zoom asked for and the
+   * capture stepped down to `zoom`: the zoom first asked for.
+   */
+  requestedZoom?: number;
   /** Number of tiles with valid imagery versus requested tiles. */
   validTileCount: number;
   tileCount: number;
@@ -283,7 +304,19 @@ async function captureWithSelectedSource(
     : ESRI_TILE_SOURCE;
   const captureZoom = imagery ? Math.min(zoom, imagery.chosen.zoom) : zoom;
   const capture = await captureMosaic(bbox, captureZoom, source, time);
-  return imagery ? { ...capture, imagery } : capture;
+  if (!imagery) return capture;
+  // Too few tiles at the chosen zoom: the capture stepped down, and the
+  // provenance names the zoom the image really has.
+  return capture.requestedZoom != null
+    ? {
+        ...capture,
+        imagery: {
+          ...imagery,
+          chosen: { ...imagery.chosen, zoom: capture.zoom },
+          requestedZoom: capture.requestedZoom,
+        },
+      }
+    : { ...capture, imagery };
 }
 
 /**
@@ -421,7 +454,8 @@ async function captureMosaic(
   const ratio =
     capture.tileCount === 0 ? 1 : capture.validTileCount / capture.tileCount;
   if (ratio < MIN_VALID_TILE_RATIO && zoom > MIN_FALLBACK_ZOOM) {
-    return captureMosaic(bbox, zoom - 1, source, time);
+    const lower = await captureMosaic(bbox, zoom - 1, source, time);
+    return { ...lower, requestedZoom: zoom };
   }
   return capture;
 }

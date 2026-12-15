@@ -2731,6 +2731,7 @@
       "latRange": "La latitude doit être comprise entre −90 et 90",
       "lonRange": "La longitude doit être comprise entre −180 et 180",
       "duplicateRow": "Ligne en double (même nom et adresse) – ignorée",
+      "shiftedRow": "Plus de cellules que de colonnes (virgule décimale sans guillemets ?) – coordonnées ignorées, l’adresse est recherchée",
       "invalidNumber": "Nombre invalide « {{value}} » ignoré",
       "invalidAmount": "Montant invalide « {{value}} » ignoré",
       "unknownBusiness": "Type d’affaire « {{value}} » non reconnu – non classé"

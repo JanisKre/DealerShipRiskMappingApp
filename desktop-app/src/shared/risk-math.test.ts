@@ -103,6 +103,16 @@ describe("accumulationVerdict", () => {
     expect(v.reinsure).toBe(false);
     expect(v.pricingHint).toBe("low");
   });
+
+  it("gives no verdict when the threshold is 0 (not set)", () => {
+    const subject = make("s", { exposureEur: 1_000_000 });
+    const v = accumulationVerdict(subject, [], ACCUMULATION_RADIUS_KM, 0);
+    expect(v.reinsure).toBe(false);
+    expect(v.pricingHint).toBeNull();
+    const empty = accumulationVerdict(make("e"), [], ACCUMULATION_RADIUS_KM, 0);
+    expect(empty.reinsure).toBe(false);
+    expect(empty.pricingHint).toBeNull();
+  });
 });
 
 describe("productLimitBreach", () => {
@@ -208,6 +218,24 @@ describe("groupSummary", () => {
     });
     expect(groupSummary(subject, [subject, ok])?.productLimitBreaches).toBe(1);
   });
+
+  it("averages the hail score over analysed members only", () => {
+    const subject = make("s", { group: "G", hail: 60 });
+    const pending = { ...make("p", { group: "G" }), risk: undefined };
+    const summary = groupSummary(subject, [subject, pending]);
+    expect(summary?.memberCount).toBe(2);
+    expect(summary?.meanHailScore).toBe(60);
+  });
+
+  it("gives no reinsurance verdict when the threshold is 0 (not set)", () => {
+    const subject = make("s", { group: "G", exposureEur: 5_000_000 });
+    const summary = groupSummary(subject, [subject], {
+      ...DEFAULT_RISK_PARAMETERS,
+      accumulationReinsureThresholdEur: 0,
+    });
+    expect(summary?.reinsure).toBe(false);
+    expect(summary?.pricingHint).toBeNull();
+  });
 });
 
 describe("computeAccumulationClusters", () => {
@@ -263,6 +291,16 @@ describe("computeAccumulationClusters", () => {
         .sort();
       expect(actualGroups).toEqual(expectedGroups);
     }
+  });
+
+  it("averages the hail score over analysed members only", () => {
+    const ds = [
+      make("a", { lat: 51.0, lon: 10.0, hail: 50 }),
+      { ...make("b", { lat: 51.01, lon: 10.0 }), risk: undefined },
+    ];
+    const [cluster] = computeAccumulationClusters(ds, ACCUMULATION_RADIUS_KM);
+    expect(cluster.count).toBe(2);
+    expect(cluster.meanHailScore).toBe(50);
   });
 
   it("produces a stable clusterId for the same members", () => {

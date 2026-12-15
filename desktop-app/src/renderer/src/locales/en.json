@@ -2731,6 +2731,7 @@
       "latRange": "Latitude must be between −90 and 90",
       "lonRange": "Longitude must be between −180 and 180",
       "duplicateRow": "Duplicate row (same name and address) – skipped",
+      "shiftedRow": "More cells than columns (unquoted decimal comma?) – coordinates ignored, the address is searched",
       "invalidNumber": "Invalid number “{{value}}” ignored",
       "invalidAmount": "Invalid amount “{{value}}” ignored",
       "unknownBusiness": "Business type “{{value}}” not recognized – left unclassified"

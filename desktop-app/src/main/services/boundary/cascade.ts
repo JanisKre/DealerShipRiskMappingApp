@@ -114,7 +114,8 @@ export const POINT_SITE_LIMITS = {
  * building within `buildingM`, hardly any vehicles around, and the ground is
  * woodland or open land — by the aerial image (vegetation share of the disc
  * around the point) or by the cadastre (open-land share of its parcel).
- * Null when neither source says anything about the ground.
+ * Null when neither source says anything about the ground, and when no
+ * vehicle detection ran (`vehicles` null) and no building decides it.
  */
 export function pointSiteCheck(
   input: CascadeInput,
@@ -128,7 +129,10 @@ export function pointSiteCheck(
   if (building) {
     return { offSite: false, reason: "a building is near the point" };
   }
-  const nearVehicles = (input.vehicles ?? []).filter(
+  // Without a vehicle detection nobody knows whether cars stand near the
+  // point: "no vehicles" cannot be told from "not looked".
+  if (input.vehicles == null) return null;
+  const nearVehicles = input.vehicles.filter(
     (v) => metres(anchor, v) <= POINT_SITE_LIMITS.discM,
   ).length;
   if (nearVehicles >= POINT_SITE_LIMITS.maxVehicles) {
@@ -161,9 +165,12 @@ export function pointSiteCheck(
  * The nearest vehicle lot within `nearestLotM` of an off-site point, outlined
  * as stage 1 or 2 would from one of its vehicles. Null when there is none.
  */
-function nearestLot(
-  input: CascadeInput,
-): { result: BoundaryResult; stage: CascadeStage; distanceM: number } | null {
+function nearestLot(input: CascadeInput): {
+  result: BoundaryResult;
+  stage: CascadeStage;
+  distanceM: number;
+  lotVehicles?: number;
+} | null {
   if (!input.vehicles || input.vehicles.length === 0) return null;
   const tried: LonLat[] = [];
   const nearby = input.vehicles
@@ -199,6 +206,9 @@ function nearestLot(
           },
           stage,
           distanceM: d,
+          ...(outcome.lotVehicles != null
+            ? { lotVehicles: outcome.lotVehicles }
+            : {}),
         };
       }
     }
@@ -421,6 +431,8 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
       const near = nearestLot(input);
       if (near) {
         chosen = { result: near.result, stage: near.stage };
+        // The size of the lot now outlined, not of the dropped parcel's.
+        lotVehicles = near.lotVehicles;
         trace.push(
           `point check: nearest vehicle lot ${Math.round(near.distanceM)} m away used instead; check that it is the dealership`,
         );

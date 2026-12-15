@@ -340,10 +340,10 @@ export async function fetchParcelsNear(
     };
   }
 
-  const states = candidateStates.filter(
-    (state) => ALKIS_ENDPOINTS[state] && !breaker.isOpen(state),
-  );
+  const states = candidateStates.filter((state) => ALKIS_ENDPOINTS[state]);
   // What the cache holds first: no request when it has the point's parcel.
+  // Read for every state, an open circuit breaker included: it stops
+  // requests, not answers the cache already holds.
   const cachedAnswers = states.map((state) =>
     cachedStateParcels(state, lat, lon, radiusM),
   );
@@ -351,11 +351,12 @@ export async function fetchParcelsNear(
   if (cachedHit) return cachedHit;
 
   const answer = await firstAccepted(
-    states.map((state, index) => {
+    states.flatMap((state, index) => {
       const hit = cachedAnswers[index];
-      return hit
-        ? Promise.resolve<ParcelLookup | "error">(hit)
-        : fetchStateParcels(state, lat, lon, radiusM);
+      if (hit) return [Promise.resolve<ParcelLookup | "error">(hit)];
+      return breaker.isOpen(state)
+        ? []
+        : [fetchStateParcels(state, lat, lon, radiusM)];
     }),
     (lookup): lookup is ParcelLookup =>
       lookup !== "error" && lookup.containsAnchor,
@@ -375,9 +376,7 @@ export async function fetchParcelsNear(
   // state's empty answer says nothing about the point while the service of
   // its own state failed or is skipped by the open circuit breaker.
   const everyStateAnswered =
-    answered.length > 0 &&
-    answered.length ===
-      candidateStates.filter((state) => ALKIS_ENDPOINTS[state]).length;
+    answered.length > 0 && answered.length === states.length;
   return {
     parcels: [],
     state: null,

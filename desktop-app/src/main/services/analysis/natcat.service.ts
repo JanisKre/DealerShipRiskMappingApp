@@ -1,7 +1,9 @@
 import {
   composeNatCat,
   effectiveNatCatRouting,
+  natCatFailure,
   sourcesToQuery,
+  type NatCatFailure,
 } from "@shared/natcat-routing";
 import type { NatCatConnectorTest } from "@shared/ipc-schema";
 import {
@@ -21,6 +23,18 @@ export async function resolveNatCat(
   lat: number,
   lon: number,
 ): Promise<NatCatAssessment | undefined> {
+  return (await resolveNatCatSource(lat, lon)).natCat;
+}
+
+/**
+ * `resolveNatCat` plus, when the chosen provider delivered no hail value,
+ * which provider failed and why: the risk then records the fallback to
+ * screening instead of looking like a deliberate screening score.
+ */
+export async function resolveNatCatSource(
+  lat: number,
+  lon: number,
+): Promise<{ natCat?: NatCatAssessment; failure?: NatCatFailure }> {
   const routing = effectiveNatCatRouting(getSettings().natCat);
   const providers = sourcesToQuery(routing);
   const settled = await Promise.allSettled(
@@ -41,7 +55,12 @@ export async function resolveNatCat(
       results[provider] = error;
     }
   });
-  return composeNatCat({ routing, results });
+  const natCat = composeNatCat({ routing, results });
+  const failure = natCatFailure({ routing, results });
+  return {
+    ...(natCat ? { natCat } : {}),
+    ...(failure ? { failure } : {}),
+  };
 }
 
 async function lookup(

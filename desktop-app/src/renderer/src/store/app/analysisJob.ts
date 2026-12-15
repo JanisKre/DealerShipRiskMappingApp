@@ -82,12 +82,30 @@ function bind(set: StoreSet, get: () => AppState): Bound {
   return bound;
 }
 
+/** Portfolios deleted in this window: late results must not recreate them. */
+const deletedSessions = new Set<string>();
+
+/**
+ * The open portfolio is about to be deleted: its job stops, and results
+ * that still arrive for it are dropped (a checkpoint save would write the
+ * deleted portfolio back).
+ */
+export function forgetDeletedPortfolio(sessionId: string): void {
+  deletedSessions.add(sessionId);
+  if (current?.sessionId === sessionId) leaveAnalysisJob();
+}
+
 function handleEvent(event: AnalysisJobEvent): void {
   if (!bound) return;
   latest.set(event.job.jobId, event.job);
+  if (deletedSessions.has(event.job.sessionId)) return;
   if (event.job.sessionId !== bound.get().sessionId) return;
   if (event.outcome) applyOutcome(event.job.jobId, event.outcome);
   if (current?.jobId === event.job.jobId) applySummary(event.job);
+  // A job replaced while it was stopping (a new batch started meanwhile)
+  // still ends for the callers that wait for it.
+  else if (!isJobActive(event.job) && waiters.has(event.job.jobId))
+    void finish(event.job.jobId);
 }
 
 function markUnsaved(jobId: string, id: string): void {

@@ -33,6 +33,12 @@ describe("scoreRisk weather resilience", () => {
     );
     expect(weatherEvidence?.fallbackUsed).toBe(true);
     expect(weatherEvidence?.confidence).toBeLessThan(0.55);
+    // No data came back: the evidence must not describe a CAPE answer.
+    expect(weatherEvidence?.method).toBe(
+      "neutral placeholder after a failed weather lookup",
+    );
+    expect(weatherEvidence?.spatialResolution).toBe("none");
+    expect(weatherEvidence?.dataVersion).toBeUndefined();
   });
 
   it("does not flag a fallback when the weather lookup succeeds", async () => {
@@ -93,5 +99,50 @@ describe("scoreRisk perils", () => {
 
     expect(result.perils.map((p) => p.peril)).toEqual(["hail"]);
     expect(result.overallScore).toBe(20);
+  });
+});
+
+describe("scoreRisk utilisation", () => {
+  const boundary = {
+    source: "synthetic",
+    areaSqm: 3_000,
+    confidence: 0.3,
+  } as Parameters<typeof scoreRisk>[4];
+  // The fallback detector: lot area ÷ 25 m², 120 "vehicles" on 3 000 m²,
+  // which the capacity (also 25 m² per vehicle) only restates.
+  const areaEstimate = {
+    model: "stub-area-heuristic",
+    vehicleCount: 120,
+    confidence: 0.2,
+  } as Parameters<typeof scoreRisk>[3];
+
+  it("leaves utilisation unknown for an area-estimated count", async () => {
+    const result = await scoreRisk(52.5, 13.4, 0, areaEstimate, boundary, 3);
+    expect(result.utilisation).toBeUndefined();
+    expect(result.capacityEstimate).toBe(120);
+  });
+
+  it("uses a reviewed count on an area-estimated detection", async () => {
+    const result = await scoreRisk(
+      52.5,
+      13.4,
+      0,
+      { ...areaEstimate!, manualVehicleCount: 60 },
+      boundary,
+      3,
+    );
+    expect(result.utilisation).toBe(0.5);
+  });
+
+  it("computes utilisation from a model count", async () => {
+    const result = await scoreRisk(
+      52.5,
+      13.4,
+      0,
+      { ...areaEstimate!, model: "yolo", vehicleCount: 96 },
+      boundary,
+      3,
+    );
+    expect(result.utilisation).toBe(0.8);
   });
 });

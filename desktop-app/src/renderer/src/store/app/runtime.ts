@@ -6,7 +6,7 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { riskInputsOf } from "@shared/recompute-site";
-import { leaveAnalysisJob } from "./analysisJob";
+import { forgetDeletedPortfolio, leaveAnalysisJob } from "./analysisJob";
 import { type AppState } from "./types";
 import { EMPTY_FILTERS, DEFAULT_PORTFOLIO_NAME } from "./helpers";
 
@@ -29,6 +29,15 @@ function abandonRunningAnalysis(): void {
   generationCounter += 1;
   // The job in main stops; the portfolio keeps its queue for "resume".
   leaveAnalysisJob();
+}
+
+/**
+ * The open portfolio is being deleted: work still running for it (a batch,
+ * a parameter rescore) must not save it back once the database row is gone.
+ */
+export function abandonDeletedPortfolio(sessionId: string): void {
+  generationCounter += 1;
+  forgetDeletedPortfolio(sessionId);
 }
 
 /**
@@ -107,16 +116,46 @@ export function applyLoadedSession(
     scenario: null,
     filters: EMPTY_FILTERS,
     pendingAnalysis: session.pendingAnalysis ?? [],
-    ...restoredPendingErrors(session),
   });
   get().setDealerships(session.dealerships, session.boundaryEdits);
   get().setParameters(session.parameters, {
     revision: session.parametersRevision,
     log: session.parameterLog,
   });
+  // After `setDealerships`, which clears the errors of the portfolio left.
+  set(restoredPendingErrors(session));
   get().markSaved();
   // A batch of this portfolio may still run in main (it was not left).
   void get().attachAnalysisJob();
+}
+
+/**
+ * Resolves once no parameter rescore runs (it saves the new parameters with
+ * their risks itself), or after `maxMs`. Closing the window waits for it:
+ * saving new parameters with the risks of the old ones would leave every
+ * stored EAL stale without a sign of it.
+ */
+export function parametersSettled(
+  store: {
+    getState: () => Pick<AppState, "parametersUpdating">;
+    subscribe: (
+      listener: (state: Pick<AppState, "parametersUpdating">) => void,
+    ) => () => void;
+  },
+  maxMs: number,
+): Promise<void> {
+  if (!store.getState().parametersUpdating) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(done, maxMs);
+    const unsubscribe = store.subscribe((state) => {
+      if (!state.parametersUpdating) done();
+    });
+  });
 }
 
 /** Shared by `newPortfolio` and `deleteSavedSession` (when deleting the active one). */

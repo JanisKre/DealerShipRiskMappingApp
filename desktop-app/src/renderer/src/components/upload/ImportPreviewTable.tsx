@@ -82,6 +82,9 @@ export function ImportPreviewTable({
   const [draft, setDraft] = useState({ name: "", address: "" });
   const [checking, setChecking] = useState(false);
   const [limit, setLimit] = useState(PREVIEW_PAGE);
+  // The rows as rendered last, read after the lookups' awaits.
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
   const cancelRef = useRef(false);
   useEffect(
     () => () => {
@@ -112,6 +115,12 @@ export function ImportPreviewTable({
     for (const row of toCheck) {
       if (cancelRef.current) break;
       const id = row.row.id;
+      // The row may be edited while its lookup runs: an answer for the
+      // text it had before must not be shown (or offered as a repair).
+      const unchanged = (): boolean => {
+        const now = rowsRef.current.find((r) => r.row.id === id)?.row;
+        return now?.address === row.row.address && now?.name === row.row.name;
+      };
       setChecks((c) => ({ ...c, [id]: { state: "checking" } }));
       try {
         // Same pick as the analysis: name, postcode and house number count.
@@ -119,6 +128,7 @@ export function ImportPreviewTable({
           row.row.address ?? "",
           row.row.name,
         );
+        if (!unchanged()) continue;
         setChecks((c) => ({
           ...c,
           [id]: hit
@@ -132,10 +142,11 @@ export function ImportPreviewTable({
             geocodeLabel(row.row.name),
             () => cancelRef.current,
           );
-          if (repair) setRepairs((r) => ({ ...r, [id]: repair }));
+          if (repair && unchanged())
+            setRepairs((r) => ({ ...r, [id]: repair }));
         }
       } catch {
-        setChecks((c) => ({ ...c, [id]: { state: "error" } }));
+        if (unchanged()) setChecks((c) => ({ ...c, [id]: { state: "error" } }));
       }
     }
     setChecking(false);

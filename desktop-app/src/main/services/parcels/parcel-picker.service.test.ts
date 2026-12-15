@@ -267,6 +267,33 @@ describe("parcelsAround", () => {
     expect(result.parcels).toHaveLength(1);
   });
 
+  it("prefers the parcel map's parcel at the point to a neighbour's parcels across the border", async () => {
+    // A neighbouring state's service answers with its own parcels near the
+    // Bavarian border; none of them holds the point.
+    const neighbour = {
+      ...lookup([plot(3, 3, { state: "Hessen" })]),
+      containsAnchor: false,
+    };
+    const result = await parcelsAround(50.0002, 8.0002, {
+      fetchParcels: vi.fn(async () => neighbour),
+      fetchBavaria: vi.fn(async () => [plot(0, 0, { state: "Bayern" })]),
+    });
+    expect(result.origin).toBe("parcelMap");
+    expect(result.parcels).toHaveLength(1);
+  });
+
+  it("keeps the cadastre parcels when the parcel map has none at the point", async () => {
+    const neighbour = {
+      ...lookup([plot(3, 3, { state: "Hessen" })]),
+      containsAnchor: false,
+    };
+    const result = await parcelsAround(50.0002, 8.0002, {
+      fetchParcels: vi.fn(async () => neighbour),
+      fetchBavaria: vi.fn(async () => [plot(5, 5, { state: "Bayern" })]),
+    });
+    expect(result.origin).toBe("cadastre");
+  });
+
   it("tells an empty answer from an unreachable service", async () => {
     const none = vi.fn(async () => null);
     expect(

@@ -1,5 +1,5 @@
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
-import { dedupeDealerships } from "@shared/dedupe";
+import { dedupeNewRows } from "@shared/dedupe";
 import {
   type AppState,
   type PortfolioImportOptions,
@@ -215,15 +215,11 @@ export function analysisActions(
     },
 
     addAndAnalyze: async (inputs) => {
-      // Deduplicate new locations against the existing set: existing entries
-      // are already unique and come first, so the newly accepted ones are
-      // exactly the tail of `unique` after the existing entries.
-      const existing = get().dealerships;
-      const { unique, duplicates } = dedupeDealerships([
-        ...existing,
-        ...inputs,
-      ]);
-      const fresh = unique.slice(existing.length);
+      // Deduplicate new locations against the existing set (and each other).
+      const { unique: fresh, duplicates } = dedupeNewRows(
+        get().dealerships,
+        inputs,
+      );
       if (fresh.length === 0) return duplicates.length;
 
       // Make pending pins with coordinates visible immediately — in one update,
@@ -293,8 +289,8 @@ export function analysisActions(
       // The number of skipped duplicates is known now; the caller reports
       // it right after the import instead of when the analysis has ended
       // (minutes to hours later).
-      const skipped = dedupeDealerships([...get().dealerships, ...classified])
-        .duplicates.length;
+      const skipped = dedupeNewRows(get().dealerships, classified).duplicates
+        .length;
       void get()
         .addAndAnalyze(classified)
         .catch((err: unknown) => {
@@ -357,8 +353,8 @@ async function renewPortfolio(
     set((s) => ({
       dealerships: s.dealerships.map((d) => updated.get(d.id) ?? d),
     }));
-  const skipped = dedupeDealerships([...get().dealerships, ...plan.fresh])
-    .duplicates.length;
+  const skipped = dedupeNewRows(get().dealerships, plan.fresh).duplicates
+    .length;
   if (plan.fresh.length > 0)
     void get()
       .addAndAnalyze(plan.fresh)

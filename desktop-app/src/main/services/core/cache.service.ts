@@ -48,6 +48,10 @@ export function tileCacheSet(key: string, data: Buffer, ttlMs: number): void {
     .run(key, data, Date.now() + ttlMs);
 }
 
+export function tileCacheDelete(key: string): void {
+  getCacheDb().prepare("DELETE FROM tile_cache WHERE key = ?").run(key);
+}
+
 /** The two cache tables; never user input (it is part of the SQL). */
 export type CacheTable = "api_cache" | "tile_cache";
 

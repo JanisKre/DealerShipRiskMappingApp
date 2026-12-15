@@ -66,8 +66,9 @@ export interface CountryProfile {
    * cadastre of record: it is asked in parallel with OSM and the building
    * footprints, waited for (its own timeouts bound it), and its status is
    * what the boundary trace reports. Every later one only fills a gap: it
-   * is asked when no earlier provider returned a parcel, and only until
-   * the analysis' building deadline.
+   * is asked when no earlier provider returned a parcel at the point (a
+   * neighbouring state's cadastre may answer across the border), and only
+   * until the analysis' building deadline.
    */
   readonly parcelProviders: readonly ParcelProvider[];
   /**

@@ -232,6 +232,45 @@ describe("analysis job queue", () => {
     });
   });
 
+  it("keeps the outcomes of a job replaced while stopping, and takes their acknowledgement", async () => {
+    // Sites that finish although the stop was pressed (the abort came too
+    // late for them).
+    const release = new Map<string, () => void>();
+    const analyze = vi.fn(
+      (input: DealershipInput) =>
+        new Promise<AnalyzedDealership>((resolve) =>
+          release.set(input.id, () =>
+            resolve({ ...input, risk: undefined } as AnalyzedDealership),
+          ),
+        ),
+    );
+    const queue = new AnalysisJobQueue({ analyze });
+    const first = queue.start({
+      sessionId: "p",
+      inputs: [site("x"), site("y")],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    await tick();
+    queue.cancel(first.jobId);
+    release.get("x")!();
+    await tick();
+    const second = queue.start({
+      sessionId: "p",
+      inputs: [site("z")],
+      parameters: DEFAULT_RISK_PARAMETERS,
+    });
+    // y finishes after the new job started; the stopped job is dropped.
+    release.get("y")!();
+    await tick();
+    expect(queue.state("p").job?.jobId).toBe(second.jobId);
+    expect(queue.state("p").outcomes.map((o) => o.id)).toEqual(["x", "y"]);
+    // The window acknowledges under the id of the job it followed.
+    queue.acknowledge(first.jobId, ["x", "y"]);
+    expect(queue.state("p").outcomes).toEqual([]);
+    release.get("z")!();
+    await queue.idle();
+  });
+
   it("cancels the job of another portfolio when a window attaches", async () => {
     const { analyze } = controllableAnalysis();
     const queue = new AnalysisJobQueue({ analyze });

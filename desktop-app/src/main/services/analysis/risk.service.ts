@@ -3,6 +3,7 @@ import type {
   HailZone,
   NatCatAssessment,
   RiskAssessment,
+  RiskEvidence,
 } from "@shared/types";
 import {
   fetchWeather,
@@ -17,7 +18,11 @@ import {
 } from "./risk/evidence";
 import { computeEalBreakdown, RISK_MODEL_VERSION } from "./risk/financial-loss";
 import { primaryHailScore, scorePerils } from "./risk/hazard-models";
-import { effectiveVehicleCount, hailCalibration } from "@shared/risk-math";
+import {
+  effectiveVehicleCount,
+  hailCalibration,
+  isAreaEstimatedDetection,
+} from "@shared/risk-math";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { RiskParameters } from "@shared/types";
 import type { RiskBoundary } from "@shared/recompute-site";
@@ -64,6 +69,14 @@ export async function scoreRisk(
   const exposureEur = estimatedExposureEur(detection, assetValue, parameters);
   const exposureAreaSqm = boundary?.areaSqm ?? 0;
   const capacityEstimate = capacityForArea(exposureAreaSqm, parameters);
+  // The fallback detector's count is the lot area ÷ m² per vehicle, so
+  // its "utilisation" only restates the ratio of the two m² figures (1.2
+  // with 30 m² per parking space) and would raise an overcapacity alert on
+  // every such site. Without a
+  // counted or reviewed number utilisation is unknown, as N is for the EAL.
+  const utilisationKnown =
+    detection?.manualVehicleCount != null ||
+    !isAreaEstimatedDetection(detection);
   const carCount = effectiveVehicleCount(detection);
   const utilisation = capacityEstimate > 0 ? carCount / capacityEstimate : 0;
   const ealBreakdown = computeEalBreakdown(
@@ -79,14 +92,7 @@ export async function scoreRisk(
     (!weatherNeeded
       ? undefined
       : weatherFallbackUsed
-        ? {
-            ...openMeteoProvider.evidence(),
-            confidence: 0.15,
-            fallbackUsed: true,
-            limitations: [
-              "Live weather lookup failed; using conservative neutral defaults",
-            ],
-          }
+        ? weatherFailureEvidence()
         : openMeteoProvider.evidence());
   const evidence = riskEvidence(
     boundary,
@@ -105,7 +111,7 @@ export async function scoreRisk(
     eal: ealBreakdown.total,
     ealBreakdown,
     exposureEur: round(exposureEur),
-    utilisation: round(utilisation),
+    ...(utilisationKnown ? { utilisation: round(utilisation) } : {}),
     capacityEstimate: Math.round(capacityEstimate),
     confidence,
     modelVersion: RISK_MODEL_VERSION,
@@ -122,6 +128,28 @@ export async function scoreRisk(
     computedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Evidence of a failed weather lookup. The source stays Open-Meteo (it was
+ * asked), but no data came back: the method, resolution and data version
+ * of a real CAPE answer would misdescribe the neutral placeholder score.
+ */
+function weatherFailureEvidence(): RiskEvidence {
+  const { dataVersion: _dataVersion, ...rest } = openMeteoProvider.evidence();
+  return {
+    ...rest,
+    spatialResolution: "none",
+    method: WEATHER_FAILURE_METHOD,
+    confidence: 0.15,
+    fallbackUsed: true,
+    limitations: [
+      "Live weather lookup failed; using conservative neutral defaults",
+    ],
+  };
+}
+
+export const WEATHER_FAILURE_METHOD =
+  "neutral placeholder after a failed weather lookup";
 
 function round(n: number): number {
   return Math.round(n * 100) / 100;

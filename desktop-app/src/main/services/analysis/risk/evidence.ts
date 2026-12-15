@@ -2,8 +2,10 @@ import type {
   DetectionResult,
   HailEalDetail,
   NatCatAssessment,
+  RiskAssessment,
   RiskEvidence,
 } from "@shared/types";
+import type { NatCatFailure } from "@shared/natcat-routing";
 import { RISK_MODEL_VERSION } from "./financial-loss";
 import {
   hailCalibration,
@@ -187,6 +189,42 @@ export function overallConfidence(
     weakest,
     calibration.capsConfidence ? PLACEHOLDER_CONFIDENCE_CAP : 1,
   );
+}
+
+/** The limitation that says a chosen hail source failed. */
+export function natCatFailureLimitation(failure: NatCatFailure): string {
+  return `Selected hail source ${failure.provider} failed (${failure.reason}); the screening model scored hail instead`;
+}
+
+/**
+ * Records on a screening risk that the chosen hail source failed: an
+ * evidence entry with `fallbackUsed` and a limitation, so the score does not
+ * read as a deliberate screening result. The entry delivered no value, so
+ * its confidence is 0 and the overall confidence stays that of the
+ * screening chain that did score the site.
+ */
+export function withNatCatFailure(
+  risk: RiskAssessment,
+  failure: NatCatFailure | undefined,
+): RiskAssessment {
+  if (!failure) return risk;
+  const limitation = natCatFailureLimitation(failure);
+  return {
+    ...risk,
+    evidence: [
+      {
+        source: failure.provider,
+        retrievedAt: new Date().toISOString(),
+        spatialResolution: "none",
+        method: "selected hail source failed; screening model used instead",
+        confidence: 0,
+        fallbackUsed: true,
+        limitations: [limitation],
+      },
+      ...(risk.evidence ?? []),
+    ],
+    limitations: [...(risk.limitations ?? []), limitation],
+  };
 }
 
 export const STOCK_SNAPSHOT_PREFIX = "Stock snapshot not typical: ";

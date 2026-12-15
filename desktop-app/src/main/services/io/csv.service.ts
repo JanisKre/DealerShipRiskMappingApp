@@ -39,7 +39,12 @@ export function parseCsvWithReport(
 
   const delimiter = chooseDelimiter(lines);
   const matrix = splitRecords(lines.join("\n"), delimiter);
-  return rowsFromMatrix(matrix, delimiter === "\t" ? "tsv" : "csv", overrides);
+  return rowsFromMatrix(
+    matrix,
+    delimiter === "\t" ? "tsv" : "csv",
+    overrides,
+    delimiter === ",",
+  );
 }
 
 /** XLSX import: first worksheet, same column heuristic as CSV. */
@@ -438,6 +443,7 @@ function rowsFromMatrix(
   matrix: string[][],
   format: ImportReport["format"],
   overrides: ColumnOverrides = {},
+  commaSeparated = false,
 ): ImportResult {
   if (matrix.length === 0) return emptyResult(format);
   // Title or note lines above the column names are skipped.
@@ -492,23 +498,6 @@ function rowsFromMatrix(
   const latIdx = idx("lat");
   const lonIdx = idx("lon");
   const contractIdIdx = idx("contractId");
-  // Without a name column, use the first column that is not a row id —
-  // otherwise every location would be called "1", "2", "3", ….
-  const fallbackNameIdx = header.findIndex(
-    (h, i) =>
-      !ID_HEADERS.has(h) &&
-      ![
-        latIdx,
-        lonIdx,
-        addrIdx,
-        streetIdx,
-        houseNumberIdx,
-        postalCodeIdx,
-        cityIdx,
-        contractIdIdx,
-      ].includes(i),
-  );
-  const nameCol = nameIdx >= 0 ? nameIdx : fallbackNameIdx;
   const padPostcodes = postcodesLostLeadingZero(
     postalCodeIdx >= 0
       ? matrix.slice(headerRow + 1).map((row) => row[postalCodeIdx] ?? "")
@@ -524,9 +513,11 @@ function rowsFromMatrix(
     const full = raw(addrIdx);
     if (full) {
       // "Adresse" next to "PLZ" and "Ort": the address cell often holds the
-      // street only. Postcode and city are added unless it names them.
+      // street only. Postcode and city are added unless it names them as
+      // whole words: "Lindenstraße 5" does not name the town "Linden".
+      const fullWords = addressWords(full);
       const contains = (part: string): boolean =>
-        normalise(full).includes(normalise(part));
+        containsWordSequence(fullWords, addressWords(part));
       const missing = place(
         [cell(postalCodeIdx), cell(cityIdx)].filter(
           (part) => part && !contains(part),
@@ -559,6 +550,13 @@ function rowsFromMatrix(
   const limitIdx = idx("productLimitEur");
   const deductibleIdx = idx("deductibleEur");
   const websiteIdx = idx("website");
+  // Without a name column, use the first column that is not a row id and
+  // feeds no other field (a value column must not name the location) —
+  // otherwise every location would be called "1", "2", "3", ….
+  const fallbackNameIdx = header.findIndex(
+    (h, i) => !ID_HEADERS.has(h) && !claimed.has(i),
+  );
+  const nameCol = nameIdx >= 0 ? nameIdx : fallbackNameIdx;
   const fieldByColumn = new Map<number, ImportField>();
   for (const [field, index] of [
     ["name", nameIdx],
@@ -601,8 +599,9 @@ function rowsFromMatrix(
     // Blank lines (spacers, trailing rows) are neither data nor errors.
     if (cols.every((cell) => !cell?.trim())) continue;
     dataRows++;
-    const name = (nameCol >= 0 ? cols[nameCol] : cols[0])?.trim();
     const address = composeAddress(cols);
+    // No column left to name the location: its address names it.
+    const name = (nameCol >= 0 ? cols[nameCol] : (address ?? cols[0]))?.trim();
     const rowNumber = i + 1;
     if (!name) {
       issues.push({
@@ -651,8 +650,30 @@ function rowsFromMatrix(
         message: "Longitude must be between -180 and 180",
       });
     }
-    const validLat = lat != null && lat >= -90 && lat <= 90 ? lat : undefined;
-    const validLon = lon != null && lon >= -180 && lon <= 180 ? lon : undefined;
+    // A comma-separated row with more filled cells than the header and
+    // whole-number coordinates is shifted by unquoted decimal commas
+    // ("52,12,13,4" read as lat 52, lon 12). Such coordinates can still lie
+    // in Germany, so they are not trusted; the address is searched instead.
+    const wholeNumber = (i: number): boolean =>
+      i < 0 || /^\s*-?\d+\s*$/.test(cols[i] ?? "");
+    const shifted =
+      commaSeparated &&
+      (latIdx >= 0 || lonIdx >= 0) &&
+      wholeNumber(latIdx) &&
+      wholeNumber(lonIdx) &&
+      cols.slice(header.length).some((cell) => cell?.trim());
+    if (shifted) {
+      issues.push({
+        row: rowNumber,
+        field: "lat",
+        severity: "warning",
+        message: "Row has more cells than the header; coordinates ignored",
+      });
+    }
+    const validLat =
+      !shifted && lat != null && lat >= -90 && lat <= 90 ? lat : undefined;
+    const validLon =
+      !shifted && lon != null && lon >= -180 && lon <= 180 ? lon : undefined;
 
     // Same name and same address is one location listed twice. Without an
     // address the coordinates tell the branches of a chain apart.
@@ -950,6 +971,22 @@ function parseAmount(raw: string): number | undefined {
   }
   if (!/^-?\d+(\.\d+)?$/.test(v)) return undefined;
   return Number(v);
+}
+
+/** The words of an address, lower case, without punctuation. */
+function addressWords(value: string): string[] {
+  return value
+    .toLocaleLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Whether `part` occurs in `words` as consecutive whole words. */
+function containsWordSequence(words: string[], part: string[]): boolean {
+  if (part.length === 0) return true;
+  for (let i = 0; i + part.length <= words.length; i++)
+    if (part.every((word, j) => words[i + j] === word)) return true;
+  return false;
 }
 
 function normalise(value: string): string {

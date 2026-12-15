@@ -94,7 +94,8 @@ export async function importPortfolioFile(
   const raw = await readFile(filePaths[0], "utf-8");
   let session: Session;
   try {
-    session = SessionSchema.parse(JSON.parse(raw));
+    // Editors on Windows may save the file with a byte order mark.
+    session = SessionSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, "")));
   } catch (error) {
     // The details (a JSON position, a schema path) go to the log; the
     // window shows a readable sentence for this code.

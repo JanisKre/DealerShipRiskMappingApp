@@ -504,6 +504,14 @@ describe("location report", () => {
     expect(batchFileNames(["A/B", "Autohaus", "autohaus", "Autohaus"])).toEqual(
       ["A B.pdf", "Autohaus.pdf", "autohaus (2).pdf", "Autohaus (3).pdf"],
     );
+    // A site that is itself called "Name (2)" gets a file of its own.
+    expect(
+      batchFileNames(["Autohaus Nord", "Autohaus Nord", "Autohaus Nord (2)"]),
+    ).toEqual([
+      "Autohaus Nord.pdf",
+      "Autohaus Nord (2).pdf",
+      "Autohaus Nord (2) (2).pdf",
+    ]);
   });
 
   it("writes one report per site into the chosen folder", async () => {

@@ -420,6 +420,56 @@ describe("findings of the November test run", () => {
     ).toBe("postalCode");
   });
 
+  it("adds a town whose name is only part of the street name", () => {
+    const result = parseCsvWithReport(
+      [
+        "Name;Adresse;PLZ;Ort",
+        "Autohaus A;Lindenstraße 5;;Linden",
+        "Autohaus B;Hofer Straße 10;95030;Hof",
+        "Autohaus C;Berliner Allee 3, 10115 Berlin;10115;Berlin",
+        "Autohaus D;Mainzer Weg 1, Frankfurt am Main;60311;Frankfurt am Main",
+      ].join("\n"),
+    );
+    expect(result.rows.map((row) => row.address)).toEqual([
+      "Lindenstraße 5, Linden",
+      "Hofer Straße 10, 95030 Hof",
+      "Berliner Allee 3, 10115 Berlin",
+      "Mainzer Weg 1, Frankfurt am Main, 60311",
+    ]);
+  });
+
+  it("never names a location after its value column", () => {
+    const result = parseCsvWithReport(
+      ["Nr;Adresse;Wert", "1;Hauptstr. 1, 10115 Berlin;250000"].join("\n"),
+    );
+    expect(result.rows[0]).toMatchObject({
+      name: "Hauptstr. 1, 10115 Berlin",
+      assetValue: 250000,
+    });
+    expect(result.report.columnMapping.name).toBeNull();
+  });
+
+  it("does not trust coordinates split by unquoted decimal commas", () => {
+    const result = parseCsvWithReport(
+      [
+        "Name,Adresse,Lat,Lon",
+        '"Autohaus A","Weg 1, 10115 Berlin",52,12,13,4',
+        '"Autohaus B","Weg 2, 10115 Berlin",52.5,13.4',
+      ].join("\n"),
+    );
+    expect(result.rows.map((row) => [row.lat, row.lon])).toEqual([
+      [undefined, undefined],
+      [52.5, 13.4],
+    ]);
+    expect(result.report.issues).toContainEqual(
+      expect.objectContaining({
+        row: 2,
+        severity: "warning",
+        message: "Row has more cells than the header; coordinates ignored",
+      }),
+    );
+  });
+
   it("reads a file with classic Mac line endings", () => {
     const result = parseCsvWithReport(
       "Name;Adresse\rAutohaus A;Weg 1, 01067 Dresden\rAutohaus B;Weg 2, 01067 Dresden\r",

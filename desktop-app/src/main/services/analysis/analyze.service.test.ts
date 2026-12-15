@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   aerialImageForContext: vi.fn(),
   osmEvidenceBy: vi.fn(),
   websiteFromEvidence: vi.fn(),
+  resolveNatCatSource: vi.fn(),
   order: [] as string[],
 }));
 
@@ -58,7 +59,9 @@ vi.mock("../boundary/osm-evidence.service", () => ({
 vi.mock("../search/osmDetails.service", () => ({
   websiteFromEvidence: mocks.websiteFromEvidence,
 }));
-vi.mock("./natcat.service", () => ({ resolveNatCat: async () => undefined }));
+vi.mock("./natcat.service", () => ({
+  resolveNatCatSource: mocks.resolveNatCatSource,
+}));
 vi.mock("../hail/hail-zone-overlay/overlay.service", () => ({
   cachedHailZoneAt: async () => null,
 }));
@@ -117,6 +120,7 @@ beforeEach(() => {
   mocks.osmEvidenceBy.mockResolvedValue({ evidence: null, status: "pending" });
   mocks.websiteFromEvidence.mockReturnValue(undefined);
   mocks.officialHouseCoordinate.mockResolvedValue(null);
+  mocks.resolveNatCatSource.mockResolvedValue({});
 });
 
 const record = {
@@ -145,6 +149,21 @@ describe("analyzeDealership", () => {
     ]);
     // The boundary still clips the count afterwards.
     expect(result.detection?.boxes).toHaveLength(1);
+  });
+
+  it("records a failed hail source on the screening risk", async () => {
+    mocks.resolveNatCatSource.mockResolvedValue({
+      failure: { provider: "swissre-catnet", reason: "request timed out" },
+    });
+    const result = await analyzeDealership(record);
+    expect(result.natCat).toBeUndefined();
+    expect(result.risk?.evidence?.[0]).toMatchObject({
+      source: "swissre-catnet",
+      fallbackUsed: true,
+    });
+    expect(result.risk?.limitations).toContain(
+      "Selected hail source swissre-catnet failed (request timed out); the screening model scored hail instead",
+    );
   });
 
   it("passes no vehicle evidence when the detector produced no boxes", async () => {

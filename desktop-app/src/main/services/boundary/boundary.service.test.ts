@@ -6,11 +6,18 @@ import { ringAreaSqm, unprojectPoint } from "./boundary-geometry";
 const mocks = vi.hoisted(() => ({
   fetchParcelsNear: vi.fn(),
   osmEvidenceBy: vi.fn(),
+  bavariaParcelsNear: vi.fn(),
 }));
 
 vi.mock("../geodata/alkis.service", () => ({
   fetchParcelsNear: mocks.fetchParcelsNear,
   PARCEL_SEARCH_RADIUS_M: 250,
+}));
+vi.mock("../geodata/bavaria-parcels.service", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../geodata/bavaria-parcels.service")
+  >()),
+  bavariaParcelsNear: mocks.bavariaParcelsNear,
 }));
 vi.mock("./osm-evidence.service", () => ({
   osmEvidenceBy: mocks.osmEvidenceBy,
@@ -87,6 +94,7 @@ function parcels(...rings: LonLat[][]): ParcelLookup {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.fetchParcelsNear.mockResolvedValue(parcels());
+  mocks.bavariaParcelsNear.mockResolvedValue(null);
   mocks.osmEvidenceBy.mockResolvedValue({ evidence: null, status: "pending" });
 });
 
@@ -183,6 +191,63 @@ describe("detectBoundary", () => {
     expect(result.quality?.reasons).toContain(
       `stage 5: ${OFF_SITE_MARKER_RADIUS_M} m marker at the point (off the site)`,
     );
+  });
+});
+
+describe("detectBoundary near a state border", () => {
+  // The cadastre of record answers with a neighbouring state's parcels
+  // across the border, none of which holds the point; the parcel map of the
+  // point's own state (in Germany: Bayern's) has the parcel at the point.
+  const neighbour = (): ParcelLookup => ({
+    ...parcels(rect(40, -30, 100, 30), rect(-30, 40, 30, 100)),
+    state: "Hessen",
+    containsAnchor: false,
+    truncated: true,
+  });
+  const ownParcel = parcels(rect(-30, -30, 30, 30)).parcels;
+
+  it("asks the gap filler and takes its parcel at the point", async () => {
+    mocks.fetchParcelsNear.mockResolvedValue(neighbour());
+    mocks.bavariaParcelsNear.mockResolvedValue(ownParcel);
+    const result = await detectBoundary(LAT, LON);
+    expect(mocks.bavariaParcelsNear).toHaveBeenCalled();
+    expect(result.source).not.toBe("synthetic");
+    expect(result.quality?.cascadeStage).toBe(4);
+    expect(result.quality?.pointRelation).toBe("inside");
+    // The neighbour's capped answer was set aside: nothing is missing.
+    expect(result.quality?.reviewFlags ?? []).not.toContain(
+      "cadastreIncomplete",
+    );
+  });
+
+  it("keeps the cadastre's parcels when the gap filler has none at the point", async () => {
+    mocks.fetchParcelsNear.mockResolvedValue(neighbour());
+    mocks.bavariaParcelsNear.mockResolvedValue(
+      parcels(rect(200, 200, 260, 260)).parcels,
+    );
+    const result = await detectBoundary(LAT, LON);
+    expect(result.quality?.reviewFlags).toContain("cadastreIncomplete");
+  });
+
+  it("does not report the cadastre unreachable when the gap filler holds the point", async () => {
+    mocks.fetchParcelsNear.mockResolvedValue({
+      ...parcels(),
+      reachable: false,
+      containsAnchor: false,
+      status: "transientFailure",
+    });
+    mocks.bavariaParcelsNear.mockResolvedValue(ownParcel);
+    const result = await detectBoundary(LAT, LON);
+    expect(result.quality?.cascadeStage).toBe(4);
+    expect(result.quality?.reasons).not.toContain(
+      "cadastre service unreachable — re-analyse when online",
+    );
+  });
+
+  it("does not ask the gap filler when the cadastre holds the point", async () => {
+    mocks.fetchParcelsNear.mockResolvedValue(parcels(rect(-30, -30, 30, 30)));
+    await detectBoundary(LAT, LON);
+    expect(mocks.bavariaParcelsNear).not.toHaveBeenCalled();
   });
 });
 

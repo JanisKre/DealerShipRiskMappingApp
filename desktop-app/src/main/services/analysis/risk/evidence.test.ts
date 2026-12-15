@@ -17,6 +17,7 @@ import {
   overallConfidence,
   riskEvidence,
   riskLimitations,
+  withNatCatFailure,
 } from "./evidence";
 
 const PARCEL: BoundaryResult = {
@@ -253,5 +254,42 @@ describe("calibration status of λ, p and S", () => {
   it("names the postcode zones an own zoning model", () => {
     expect(HAIL_ZONE_TABLE_VERSION).toContain("own postcode zoning model");
     expect(HAIL_ZONE_TABLE_VERSION).toContain("not a GDV or tariff zone");
+  });
+});
+
+describe("withNatCatFailure", () => {
+  const risk = {
+    overallScore: 40,
+    perils: {},
+    eal: 100,
+    confidence: 0.5,
+    evidence: [],
+    limitations: ["Risk model is a screening model"],
+    computedAt: "2026-12-15T00:00:00.000Z",
+  } as unknown as Parameters<typeof withNatCatFailure>[0];
+
+  it("leaves a risk without a failure unchanged", () => {
+    expect(withNatCatFailure(risk, undefined)).toBe(risk);
+  });
+
+  it("records the failed source as a fallback with a limitation", () => {
+    const result = withNatCatFailure(risk, {
+      provider: "munichre-lri",
+      reason: "Munich Re request failed (503)",
+    });
+    const limitation =
+      "Selected hail source munichre-lri failed (Munich Re request failed (503)); the screening model scored hail instead";
+    expect(result.evidence?.[0]).toMatchObject({
+      source: "munichre-lri",
+      confidence: 0,
+      fallbackUsed: true,
+      limitations: [limitation],
+    });
+    expect(result.limitations).toEqual([
+      "Risk model is a screening model",
+      limitation,
+    ]);
+    // The screening chain scored the site; its confidence stays.
+    expect(result.confidence).toBe(0.5);
   });
 });

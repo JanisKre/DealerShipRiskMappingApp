@@ -82,6 +82,44 @@ export function composeNatCat({
   };
 }
 
+/** A chosen hail source that delivered no hail value for a location. */
+export interface NatCatFailure {
+  provider: NatCatApiProvider;
+  /** Short English reason, e.g. "request failed (503)". */
+  reason: string;
+}
+
+/** Longest reason kept, so an odd error message cannot flood the report. */
+const MAX_FAILURE_REASON = 200;
+
+/**
+ * Why the chosen API provider delivered no hail value, or undefined when
+ * screening is the chosen source or the provider answered with hail. The
+ * score then comes from screening and the risk has to say so (see
+ * `withNatCatFailure` in main/services/analysis/risk/evidence.ts).
+ */
+export function natCatFailure({
+  routing,
+  results,
+}: {
+  routing: NatCatRouting;
+  results: Partial<Record<NatCatApiProvider, NatCatAssessment | Error>>;
+}): NatCatFailure | undefined {
+  const provider = routing.primary;
+  if (provider === "screening") return undefined;
+  const result = results[provider];
+  const reason = !result
+    ? "not connected"
+    : result instanceof Error
+      ? result.message.trim() || "lookup failed"
+      : result.hazards.some((h) => h.peril === "hail")
+        ? undefined
+        : "answer without a hail value";
+  return reason
+    ? { provider, reason: reason.slice(0, MAX_FAILURE_REASON) }
+    : undefined;
+}
+
 function providerOf(assessment: NatCatAssessment): NatCatApiProvider {
   // API results are single-provider assessments; "composite" only occurs in
   // sessions saved by older builds.

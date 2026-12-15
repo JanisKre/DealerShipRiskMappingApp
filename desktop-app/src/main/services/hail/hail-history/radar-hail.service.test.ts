@@ -121,4 +121,13 @@ describe("hail days at a location", () => {
       steps: 2,
     });
   });
+
+  it("counts two cells in the same radar scan as one step", () => {
+    const [day] = hailDaysAt(50.02, 8.015, [
+      cell("2026-07-04T15:05:00.000Z", "hail"),
+      cell("2026-07-04T15:05:00.000Z", "large"),
+      cell("2026-07-04T15:10:00.000Z", "hail"),
+    ]);
+    expect(day).toMatchObject({ hailClass: "large", steps: 2 });
+  });
 });

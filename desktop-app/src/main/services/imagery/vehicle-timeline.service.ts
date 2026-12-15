@@ -176,11 +176,14 @@ export async function waybackContextCapture(
     wayback: { release: version.release, publishedAt: version.publishedAt },
   };
   const image = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+  // A capture that stepped down a zoom level names the zoom it used.
+  const stepped = image.requestedZoom != null;
   return {
     ...image,
     imagery: {
       mode: "auto",
-      chosen: candidate,
+      chosen: stepped ? { ...candidate, zoom: image.zoom } : candidate,
+      ...(stepped ? { requestedZoom: image.requestedZoom } : {}),
       reason: "pinned-version",
       candidates: [candidate],
       toleranceDays: IMAGERY_TOLERANCE_DAYS,

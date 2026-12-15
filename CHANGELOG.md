@@ -9,6 +9,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Lot boundaries at the Bavarian border and without a vehicle count.**
+  A site in Bayern near the border gets its parcel from Bayern's parcel
+  map when the neighbouring state's cadastre has none at the point; a
+  cached cadastre answer is used while that service is paused after
+  failures; without a vehicle detection a point is no longer judged off
+  the site (its parcel is kept instead of a 25 m marker); and a nearest
+  lot used instead reports its own vehicle count.
 - **Sachsen's orthophotos load in a fraction of a second.** The map and
   the vehicle count fetch Sachsen's aerial images from the state's
   pre-rendered tile service (WMTS) instead of its WMS, which took 6 to
@@ -613,6 +620,36 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Risk review fixes (December 2026).** A chosen licensed hail source that
+  fails (error, timeout, no key, no hail value) is now recorded on the risk
+  as a fallback with the limitation "Selected hail source … failed
+  (reason); the screening model scored hail instead", instead of a silent
+  screening score. Sites counted by the fallback detector no longer show a
+  utilisation (and an "Overcapacity" alert) derived from the lot area. Group
+  and accumulation mean hail scores leave unanalysed sites out. A
+  reinsurance threshold of 0 counts as not set. The evidence of a failed
+  weather lookup no longer describes a CAPE answer. Radar hail days count
+  each 5-minute scan once. Details in `docs/risk-model.md`, "Corrections
+  (December 2026 review)".
+
+- **Core review fixes (December 2026).** Import: adding locations no
+  longer drops a new row once two analysed lots of one dealer lie close
+  together; a town that is part of the street name ("Lindenstraße" /
+  "Linden") is kept in the composed address; a value column never names a
+  location; coordinates split by unquoted decimal commas are ignored with a
+  note; an address check no longer lands on a row edited meanwhile.
+  Analysis: a status-200 tile that is no image is neither cached nor fails
+  the capture; a total imagery outage takes the no-image path (fallback,
+  no "0 vehicles"); a capture that stepped down a zoom level says so in its
+  provenance and limitations; image series name the model that actually
+  counted; a batch stopped and replaced by a new one ends for its caller,
+  and its late results are neither lost nor replayed after acknowledgement.
+  Edits: a quick second boundary edit, undo or parameter change is no
+  longer overwritten by the older answer. Storage: switching portfolios
+  keeps the errors of queued rows; a deleted portfolio is not saved back by
+  its running batch; closing during a parameter rescore waits for it;
+  batch PDF names never collide; a portfolio file with a byte order mark
+  opens.
 - Proxy sign-in: the start-up sign-in for map tiles no longer takes a cached redirect for a sign-in, and both search boxes say that the proxy sign-in is missing instead of "Photon unavailable".
 - **UI review fixes (wave 4).** The screening run no longer offers the AI
   step when no AI provider is usable (the checkbox stays, disabled, with a

@@ -42,6 +42,15 @@ function hailScoreOf(d: AnalyzedDealership): number {
   return d.risk?.perils.find((p) => p.peril === "hail")?.score ?? 0;
 }
 
+/**
+ * Mean hail score of the analysed locations only: a site without a risk
+ * assessment has no score, not a score of 0. 0 when none is analysed.
+ */
+function meanHailScoreOf(members: readonly AnalyzedDealership[]): number {
+  const scores = members.filter((m) => m.risk).map(hailScoreOf);
+  return scores.length ? scores.reduce((s, x) => s + x, 0) / scores.length : 0;
+}
+
 /** Stable, short hash (djb2) of a string — for deterministic IDs. */
 function shortHash(s: string): string {
   let h = 5381;
@@ -275,8 +284,11 @@ export interface AccumulationVerdict {
   accumulatedExposureEur: number;
   /** Reinsurance recommended (accumulation above threshold)? */
   reinsure: boolean;
-  /** Pricing signal from the accumulation density: more accumulation -> higher price. */
-  pricingHint: "low" | "normal" | "high";
+  /**
+   * Pricing signal from the accumulation density: more accumulation ->
+   * higher price. Null when no reinsurance threshold is set.
+   */
+  pricingHint: PricingHint | null;
 }
 
 /**
@@ -296,25 +308,33 @@ export function accumulationVerdict(
     exposureOf(subject) +
     neighbors.reduce((sum, n) => sum + exposureOf(n.dealership), 0);
 
-  const pricingHint = pricingHintFor(
-    accumulatedExposureEur / reinsureThresholdEur,
-  );
-
   return {
     radiusKm,
     neighborCount: neighbors.length,
     accumulatedExposureEur: Math.round(accumulatedExposureEur),
-    reinsure: accumulatedExposureEur >= reinsureThresholdEur,
-    pricingHint,
+    ...reinsuranceVerdict(accumulatedExposureEur, reinsureThresholdEur),
   };
 }
 
+export type PricingHint = "low" | "normal" | "high";
+
 /**
- * Pricing signal from accumulated exposure / reinsurance threshold. "high"
- * starts at 1, the same point where `reinsure` turns true.
+ * Reinsurance flag and pricing signal from accumulated exposure / threshold.
+ * "high" starts at 1, the same point where `reinsure` turns true. A
+ * threshold of 0 or less counts as not set (as a capacity does in
+ * capacity.ts): no recommendation and no pricing signal, instead of a
+ * division by zero that read as "reinsure" with a "low" price.
  */
-function pricingHintFor(ratio: number): "low" | "normal" | "high" {
-  return ratio >= 1 ? "high" : ratio >= 0.5 ? "normal" : "low";
+export function reinsuranceVerdict(
+  exposureEur: number,
+  thresholdEur: number,
+): { reinsure: boolean; pricingHint: PricingHint | null } {
+  if (!(thresholdEur > 0)) return { reinsure: false, pricingHint: null };
+  const ratio = exposureEur / thresholdEur;
+  return {
+    reinsure: ratio >= 1,
+    pricingHint: ratio >= 1 ? "high" : ratio >= 0.5 ? "normal" : "low",
+  };
 }
 
 export interface ProductLimitBreach {
@@ -392,8 +412,8 @@ export interface GroupSummary {
   productLimitBreaches: number;
   /** Reinsurance recommended for the group (total exposure above threshold)? */
   reinsure: boolean;
-  /** Pricing signal from the group's total exposure. */
-  pricingHint: "low" | "normal" | "high";
+  /** Pricing signal from the group's total exposure; null without threshold. */
+  pricingHint: PricingHint | null;
 }
 
 /**
@@ -431,12 +451,11 @@ export function groupSummary(
       members.reduce((s, m) => s + (m.risk?.eal ?? 0), 0),
     ),
     maxHailScore: Math.max(0, ...hailScores),
-    meanHailScore: Math.round(hailScores.reduce((s, x) => s + x, 0) / count),
+    meanHailScore: Math.round(meanHailScoreOf(members)),
     productLimitBreaches: members.filter(
       (m) => productLimitBreach(m, parameters).severity === "breach",
     ).length,
-    reinsure: totalExposureEur >= reinsureThresholdEur,
-    pricingHint: pricingHintFor(totalExposureEur / reinsureThresholdEur),
+    ...reinsuranceVerdict(totalExposureEur, reinsureThresholdEur),
   };
 }
 
@@ -520,9 +539,8 @@ export function computeAccumulationClusters(
     );
     const totalExposureEur = members.reduce((s, m) => s + exposureOf(m), 0);
     const totalEalEur = members.reduce((s, m) => s + (m.risk?.eal ?? 0), 0);
-    const hailScores = members.map(hailScoreOf);
-    const maxHailScore = Math.max(0, ...hailScores);
-    const meanHailScore = hailScores.reduce((s, x) => s + x, 0) / (count || 1);
+    const maxHailScore = Math.max(0, ...members.map(hailScoreOf));
+    const meanHailScore = meanHailScoreOf(members);
     const natCatKpiEur = Math.round(
       totalExposureEur * parameters.scenarioDamageMedium,
     );

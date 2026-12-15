@@ -2731,6 +2731,7 @@
       "latRange": "Breite muss zwischen −90 und 90 liegen",
       "lonRange": "Länge muss zwischen −180 und 180 liegen",
       "duplicateRow": "Doppelte Zeile (gleicher Name und gleiche Adresse) – übersprungen",
+      "shiftedRow": "Mehr Zellen als Spalten (Dezimalkomma ohne Anführungszeichen?) – Koordinaten ignoriert, Adresse wird gesucht",
       "invalidNumber": "Ungültige Zahl „{{value}}“ ignoriert",
       "invalidAmount": "Ungültiger Betrag „{{value}}“ ignoriert",
       "unknownBusiness": "Geschäftsart „{{value}}“ nicht erkannt – ohne Zuordnung"

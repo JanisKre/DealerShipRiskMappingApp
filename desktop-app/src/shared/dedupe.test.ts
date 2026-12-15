@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DealershipInput } from "./types";
-import { dedupeDealerships } from "./dedupe";
+import { dedupeDealerships, dedupeNewRows } from "./dedupe";
 
 /** Minimal location dataset for dedupe tests. */
 function make(
@@ -99,5 +99,52 @@ describe("dedupeDealerships", () => {
 
   it("returns an empty list for empty input", () => {
     expect(dedupeDealerships([])).toEqual({ unique: [], duplicates: [] });
+  });
+});
+
+describe("dedupeNewRows", () => {
+  // Two lots of one dealer: different addresses, so not duplicates at
+  // import; once analysed, they lie < 150 m apart.
+  const newCars: DealershipInput = {
+    id: "e1",
+    name: "Autohaus Müller GmbH",
+    address: "Hauptstraße 1",
+    lat: 50,
+    lon: 8,
+  };
+  const usedCars: DealershipInput = {
+    id: "e2",
+    name: "Autohaus Müller",
+    address: "Hauptstraße 9",
+    lat: 50.0009,
+    lon: 8,
+  };
+
+  it("keeps every new row when two existing sites count as duplicates", () => {
+    const rows: DealershipInput[] = [
+      { id: "n1", name: "Autohaus Weber", address: "Ring 2, Köln" },
+      { id: "n2", name: "Autohaus Klein", address: "Weg 3, Bonn" },
+    ];
+    const { unique, duplicates } = dedupeNewRows([newCars, usedCars], rows);
+    expect(unique.map((r) => r.id)).toEqual(["n1", "n2"]);
+    expect(duplicates).toEqual([]);
+  });
+
+  it("flags new rows that match an existing site or an earlier new row", () => {
+    const again: DealershipInput = { ...newCars, id: "n1" };
+    const twice: DealershipInput = {
+      id: "n2",
+      name: "Autohaus Weber",
+      address: "Ring 2, Köln",
+    };
+    const { unique, duplicates } = dedupeNewRows(
+      [newCars, usedCars],
+      [again, twice, { ...twice, id: "n3" }],
+    );
+    expect(unique.map((r) => r.id)).toEqual(["n2"]);
+    expect(duplicates).toEqual([
+      { row: again, duplicateOf: "e1" },
+      { row: { ...twice, id: "n3" }, duplicateOf: "n2" },
+    ]);
   });
 });

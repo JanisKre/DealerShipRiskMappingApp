@@ -5,6 +5,7 @@ import {
   estimateHailZoneFromScore,
   groupSummary,
   productLimitBreach,
+  reinsuranceVerdict,
 } from "@shared/risk-math";
 import {
   marginalAccumulation,
@@ -142,8 +143,11 @@ function accumulationMessage(
       }),
     };
   }
-  const reinsure =
-    cluster.totalExposureEur >= parameters.accumulationReinsureThresholdEur;
+  // A threshold of 0 counts as not set, as in the portfolio alerts.
+  const { reinsure } = reinsuranceVerdict(
+    cluster.totalExposureEur,
+    parameters.accumulationReinsureThresholdEur,
+  );
   return {
     severity: reinsure ? "danger" : "warning",
     title: reinsure

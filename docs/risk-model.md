@@ -253,6 +253,29 @@ Limitations are unchanged: these remain screening estimates. Results stored
 by `screening-0.5.0` are offered for recalculation on the dashboard; only
 locations scored with the fallback detector change their EAL.
 
+## Corrections (December 2026 review)
+
+Fixtures in `risk.service.test.ts`, `shared/risk-math.test.ts` and
+`radar-hail.service.test.ts`. No score or EAL changes.
+
+- **No utilisation from the fallback detector.** Its count is lot area /
+  25 m², so vehicles / capacity only restated the two m² parameters (1.2
+  with 30 m² per space) and raised "Overcapacity" on such sites. Without a
+  model or manual count `utilisation` is now left out, as N is for the EAL.
+- **Mean hail score of analysed sites.** Group and accumulation means
+  averaged sites without a risk assessment as score 0; they now average the
+  analysed members only (0 when none is analysed).
+- **Reinsurance threshold 0 means "not set".** `accumulationVerdict` and
+  `groupSummary` divided by it (always "reinsure" with pricing hint "low");
+  a threshold ≤ 0 now gives no recommendation and `pricingHint: null`, as
+  a capacity ≤ 0 does in `shared/capacity.ts`.
+- **Failed weather lookup.** The evidence of the neutral placeholder no
+  longer carries the CAPE method, data version and model grid of a real
+  answer: method "neutral placeholder after a failed weather lookup",
+  spatial resolution "none", no data version.
+- **Radar steps per day** count distinct 5-minute scans with a cell over the
+  site; two cells in one scan were counted as two steps.
+
 ## Hail only (screening-0.5.0)
 
 The application assesses hail and nothing else. Since `screening-0.5.0` the
@@ -677,11 +700,18 @@ hold one hail source (`primary`, default: screening). When it is a connected
 API provider, that provider is queried and its `hail` value overrides the
 screening score; any other hazard in the response is dropped. When the
 provider fails, is not connected, or returns no hail value, the screening
-score applies. Every analysis resolves the source from the current settings,
-so API values are never re-used after the source changed. "Reset to default"
-sets the hail source back to screening and keeps the connectors. A failed
-source never aborts an analysis. Deterministic fixtures:
-`natcat-routing.test.ts`, `natcat.service.test.ts`.
+score applies, and the analysis records the fallback (`natCatFailure`,
+`withNatCatFailure`): an evidence entry for the chosen provider with
+`fallbackUsed: true` and confidence 0, and the limitation "Selected hail
+source … failed (reason); the screening model scored hail instead". The
+overall confidence stays that of the screening chain that scored the site.
+A later rescore from stored inputs (parameter change) does not repeat the
+lookup and does not carry the note. Every analysis resolves the source from
+the current settings, so API values are never re-used after the source
+changed. "Reset to default" sets the hail source back to screening and keeps
+the connectors. A failed source never aborts an analysis. Deterministic
+fixtures: `natcat-routing.test.ts`, `natcat.service.test.ts`,
+`risk/evidence.test.ts`.
 
 Limitations: a provider's hail score is used as delivered; the app does not
 reconcile different vendors' scales, return periods, or vulnerability

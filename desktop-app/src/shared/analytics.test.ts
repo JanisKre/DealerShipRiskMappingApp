@@ -188,6 +188,13 @@ describe("generateAlerts", () => {
       accumulationReinsureThresholdEur: 2_000_000,
     });
     expect(below.some((a) => a.kind === "accumulation")).toBe(false);
+
+    // A threshold of 0 is "not set", not "every accumulation is too large".
+    const unset = generateAlerts(ds, {
+      ...parameters,
+      accumulationReinsureThresholdEur: 0,
+    });
+    expect(unset.some((a) => a.kind === "accumulation")).toBe(false);
   });
 
   it("ignores sites without a vehicle count for the EAL share rule", () => {

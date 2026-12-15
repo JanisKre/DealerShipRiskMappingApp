@@ -195,6 +195,26 @@ describe("waybackContextCapture", () => {
     });
   });
 
+  it("names the zoom the capture stepped down to", async () => {
+    mocks.waybackTimeline.mockImplementation(async (_lat, _lon, z: number) =>
+      dresden(z),
+    );
+    mocks.aerialImageForContextFrom.mockResolvedValueOnce({
+      zoom: 18,
+      requestedZoom: 19,
+    });
+    const image = await waybackContextCapture(
+      { release: 3692, publishedAt: "2026-11-18", zoom: 16 },
+      51,
+      13.7,
+      190,
+    );
+    expect(image.imagery).toMatchObject({
+      chosen: { capturedAt: "2026-03-18", zoom: 18 },
+      requestedZoom: 19,
+    });
+  });
+
   it("stays at the detection zoom where the version shows the same image there", async () => {
     mocks.waybackTimeline.mockImplementation(async (_lat, _lon, z: number) =>
       dresden(z),

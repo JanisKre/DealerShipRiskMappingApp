@@ -6,6 +6,7 @@ import {
   computeClusterRisk,
   dealershipHailZone,
   effectiveVehicleCount,
+  reinsuranceVerdict,
 } from "./risk-math";
 import {
   ESTIMATED_EXPOSURE_REVIEW_SHARE,
@@ -181,7 +182,10 @@ export function generateAlerts(
   )) {
     if (
       cluster.count < 2 ||
-      cluster.totalExposureEur < parameters.accumulationReinsureThresholdEur
+      !reinsuranceVerdict(
+        cluster.totalExposureEur,
+        parameters.accumulationReinsureThresholdEur,
+      ).reinsure
     )
       continue;
     // Anchor the alert on the member with the largest exposure.

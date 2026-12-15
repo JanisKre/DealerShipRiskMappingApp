@@ -386,6 +386,16 @@ export class OnnxYoloDetector implements VehicleDetector {
   private readonly releaseModel: boolean;
   private seq = 0;
 
+  /**
+   * The model's name and checksum: what its counts are labelled with. Taken
+   * from the manifest this detector was created with, not from the files on
+   * disk now (a model installed while running counts only after a reset).
+   */
+  get modelId(): string {
+    const { name, sha256 } = this.manifest;
+    return sha256 ? `${name}@${sha256.slice(0, 12)}` : name;
+  }
+
   constructor(modelPath: string, manifest: VehicleModelManifest) {
     this.modelPath = modelPath;
     this.manifest = manifest;
@@ -590,8 +600,13 @@ export class OnnxYoloDetector implements VehicleDetector {
     return result;
   }
 
-  /** The result for an image without pixels. */
-  private noImage(): DetectionResult {
+  /**
+   * The result for an image without pixels, also for a mosaic of nothing
+   * but grey fallback tiles (`hasNoImagery`).
+   */
+  private noImage(
+    tiles: Partial<Pick<AerialCapture, "validTileCount" | "tileCount">> = {},
+  ): DetectionResult {
     return {
       vehicleCount: 0,
       confidence: 0,
@@ -603,7 +618,10 @@ export class OnnxYoloDetector implements VehicleDetector {
         method: "no image available",
         confidence: 0,
         fallbackUsed: true,
-        limitations: ["No aerial image was available for inference"],
+        limitations: [
+          "No aerial image was available for inference",
+          ...coverageLimitations(tiles, { failedWindows: 0, windows: 0 }),
+        ],
       },
     };
   }
@@ -714,9 +732,7 @@ export class OnnxYoloDetector implements VehicleDetector {
     boundary?: BoundaryResult,
     parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
   ): Promise<DetectionResult> {
-    if (!image.rgba || image.width === 0 || image.height === 0) {
-      return this.noImage();
-    }
+    if (hasNoImagery(image)) return this.noImage(image as AerialCapture);
     const confidence = effectiveDetectionConfidence(
       parameters.detectionConfidence,
       this.manifest,
@@ -754,11 +770,11 @@ export class OnnxYoloDetector implements VehicleDetector {
       this.manifest,
     );
     const thresholds = sweepThresholds(confidence.threshold);
-    if (!image.rgba || image.width === 0 || image.height === 0) {
+    if (hasNoImagery(image)) {
       return {
         thresholds,
         standard: confidence.threshold,
-        detections: thresholds.map(() => this.noImage()),
+        detections: thresholds.map(() => this.noImage(image as AerialCapture)),
       };
     }
     const run = await this.runWindows(image, confidence.threshold, thresholds);
@@ -919,6 +935,7 @@ export class OnnxYoloDetector implements VehicleDetector {
           ...coarseImageryLimitations(sourceResolutionM),
           ...unstatedResolutionLimitations(image.imagery?.chosen),
           ...coverageLimitations(image, windows),
+          ...captureZoomLimitations(image),
           "Accuracy depends on imagery resolution and capture date",
           "Screening estimate of vehicles visible on the capture date, not a current stock count",
           ...(this.releaseModel ? [] : [CUSTOM_MODEL_LIMITATION]),
@@ -952,12 +969,45 @@ function withBoxes(
 }
 
 /**
+ * Whether an image has no pixels to count on: none at all, or a mosaic in
+ * which not one tile loaded (every tile the grey fallback, as in an imagery
+ * outage). Counting on grey would report "no vehicles" where the truth is
+ * "not seen".
+ */
+export function hasNoImagery(image: AerialImage): boolean {
+  return (
+    !image.rgba ||
+    image.width === 0 ||
+    image.height === 0 ||
+    (image as Partial<AerialCapture>).validTileCount === 0
+  );
+}
+
+/**
+ * A count on an image captured below the zoom asked for: fewer than half
+ * the tiles loaded there, so the capture stepped down (`requestedZoom`).
+ */
+export function captureZoomLimitations(
+  image: Partial<Pick<AerialCapture, "zoom" | "requestedZoom">>,
+): string[] {
+  const { zoom, requestedZoom } = image;
+  if (zoom == null || requestedZoom == null || zoom >= requestedZoom) {
+    return [];
+  }
+  return [
+    `Image captured at z${zoom} instead of the chosen z${requestedZoom} ` +
+      "(fewer than half its tiles loaded); vehicles are harder to recognise " +
+      "and the count may be too low",
+  ];
+}
+
+/**
  * Parts of the image the count could not see: tiles the imagery service did
  * not deliver (filled grey) and inference windows that failed. Both lower
  * the count without a visible trace otherwise.
  */
 export function coverageLimitations(
-  image: Pick<AerialCapture, "validTileCount" | "tileCount">,
+  image: Partial<Pick<AerialCapture, "validTileCount" | "tileCount">>,
   windows: { failedWindows: number; windows: number },
 ): string[] {
   const out: string[] = [];
@@ -1049,19 +1099,20 @@ export function resetDetector(): void {
   detector = null;
 }
 
-/** Whether a real ONNX model is currently available (for the installation wizard). */
 /**
  * The detector counts are made with: the model's name and checksum. A
  * count made with another model is not comparable (the image series
- * offers to recount it). Null without a model.
+ * offers to recount it). Null without a model. Read from the detector in
+ * use, not from the model files: a model installed while running, or a
+ * trained one that failed its checksum (the bundled one counts instead),
+ * would otherwise label counts with a model that did not make them.
  */
 export function activeModelId(): string | null {
-  const model = resolveModel();
-  if (!model) return null;
-  const { name, sha256 } = model.manifest;
-  return sha256 ? `${name}@${sha256.slice(0, 12)}` : name;
+  const active = getDetector();
+  return active instanceof OnnxYoloDetector ? active.modelId : null;
 }
 
+/** Whether a real ONNX model is currently available (for the installation wizard). */
 export function isModelAvailable(): boolean {
   return resolveModel() !== null;
 }

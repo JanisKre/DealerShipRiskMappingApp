@@ -90,6 +90,12 @@ export class AnalysisJobQueue {
   private readonly jobs = new Map<string, Job>();
   /** The newest job of each session. */
   private readonly latest = new Map<string, string>();
+  /**
+   * The session of every job started, kept after the job is dropped: a
+   * window may acknowledge outcomes under the id of a job that a newer
+   * one replaced (and took the outcomes over from).
+   */
+  private readonly sessionOfJob = new Map<string, string>();
   private listener: Listener = () => undefined;
 
   constructor(
@@ -150,6 +156,7 @@ export class AnalysisJobQueue {
       this.jobs.delete(running.summary.jobId);
     }
     this.jobs.set(job.summary.jobId, job);
+    this.sessionOfJob.set(job.summary.jobId, request.sessionId);
     this.latest.set(request.sessionId, job.summary.jobId);
     this.emit(job);
     if (queue.length === 0) this.finish(job);
@@ -176,7 +183,7 @@ export class AnalysisJobQueue {
 
   /** The window stored these outcomes; they are not replayed again. */
   acknowledge(jobId: string, ids: readonly string[]): void {
-    const sessionId = this.jobs.get(jobId)?.summary.sessionId;
+    const sessionId = this.sessionOfJob.get(jobId);
     if (sessionId == null) return;
     for (const job of [...this.jobs.values()]) {
       if (job.summary.sessionId !== sessionId) continue;
@@ -346,7 +353,14 @@ export class AnalysisJobQueue {
    */
   private forgetIfSettled(job: Job): void {
     if (isJobActive(job.summary)) return;
-    if (this.latest.get(job.summary.sessionId) !== job.summary.jobId) {
+    const newest = this.latest.get(job.summary.sessionId);
+    if (newest !== job.summary.jobId) {
+      // Outcomes it produced after the newer job started (sites that were
+      // still stopping) stay available to a window that attaches later.
+      const heir = newest != null ? this.jobs.get(newest) : undefined;
+      if (heir)
+        for (const [id, outcome] of job.outcomes)
+          if (!heir.outcomes.has(id)) heir.outcomes.set(id, outcome);
       this.jobs.delete(job.summary.jobId);
     }
   }

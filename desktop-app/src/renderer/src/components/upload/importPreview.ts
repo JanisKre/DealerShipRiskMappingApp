@@ -1,5 +1,5 @@
 import type { DealershipInput, ImportIssue } from "@shared/types";
-import { dedupeDealerships } from "@shared/dedupe";
+import { dedupeNewRows } from "@shared/dedupe";
 import {
   contractChanges,
   matchRenewalRows,
@@ -104,7 +104,7 @@ export function buildPreviewRows(
     rows.map((row, index) => [row.id, rowNumbers?.[index]]),
   );
   const duplicateOf = new Map(
-    dedupeDealerships([...existing, ...rows]).duplicates.map((dup) => [
+    dedupeNewRows(existing, rows).duplicates.map((dup) => [
       dup.row.id,
       dup.duplicateOf,
     ]),

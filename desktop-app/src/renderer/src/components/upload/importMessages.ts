@@ -12,6 +12,10 @@ const PATTERNS: Array<[RegExp, string]> = [
     "portfolioImport.issue.lonRange",
   ],
   [/^Duplicate dealership row skipped$/, "portfolioImport.issue.duplicateRow"],
+  [
+    /^Row has more cells than the header; coordinates ignored$/,
+    "portfolioImport.issue.shiftedRow",
+  ],
   [/^Invalid number '(.*)' ignored$/, "portfolioImport.issue.invalidNumber"],
   [/^Invalid amount '(.*)' ignored$/, "portfolioImport.issue.invalidAmount"],
   [

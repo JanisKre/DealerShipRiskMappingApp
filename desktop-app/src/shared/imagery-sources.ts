@@ -740,6 +740,12 @@ export const ImagerySelectionSchema = z.object({
   fallbackFrom: z
     .object({ label: z.string(), gap: OwnSourceGapSchema })
     .optional(),
+  /**
+   * Set when fewer than half the tiles loaded at the chosen zoom and the
+   * capture stepped down: the zoom first asked for. `chosen.zoom` is then
+   * the zoom the image was captured at.
+   */
+  requestedZoom: z.number().int().optional(),
   toleranceDays: z.number(),
   resolvedAt: z.string(),
 });
@@ -805,7 +811,12 @@ export function describeImagerySelection(selection: ImagerySelection): string {
   const c = selection.chosen;
   const date = c.capturedAt ?? "unknown capture date";
   const res = c.resolutionM != null ? `, ${c.resolutionM} m` : "";
-  const line = `Vehicles counted on ${c.label} (${date}${res}, z${c.zoom}; selection: ${selection.reason})`;
+  const asked = selection.requestedZoom;
+  const zoom =
+    asked != null && asked > c.zoom
+      ? `z${c.zoom}, stepped down from z${asked}`
+      : `z${c.zoom}`;
+  const line = `Vehicles counted on ${c.label} (${date}${res}, ${zoom}; selection: ${selection.reason})`;
   const from = selection.fallbackFrom;
   return from
     ? `${line}; own source "${from.label}" has ${ownSourceGapNote(from.gap)}`

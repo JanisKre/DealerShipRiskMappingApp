@@ -14,6 +14,13 @@ import {
 } from "./runtime";
 import { analysisJobParametersChanged } from "./analysisJob";
 
+/**
+ * Counts parameter changes. A rescore that answers after a newer change
+ * started is dropped: its risks were computed with the older values, and
+ * the newer change rescores (and saves) everything itself.
+ */
+let parameterChangeCounter = 0;
+
 /** Risk parameters: set, change (with rescoring) and reset. */
 export function parameterActions(
   set: StoreSet,
@@ -55,6 +62,8 @@ export function parameterActions(
       // Sites a running batch has not started yet use the new values.
       analysisJobParametersChanged(parameters);
       const generation = portfolioGeneration();
+      const change = ++parameterChangeCounter;
+      const superseded = (): boolean => change !== parameterChangeCounter;
       try {
         // Only analysed locations are rescored: a location without a
         // result has neither boundary nor count, and a risk made from
@@ -65,7 +74,7 @@ export function parameterActions(
         // One call for the whole portfolio, without boxes or outlines.
         const { risks } = await rescoreSites(current, parameters);
         // Another portfolio was opened meanwhile: it has its own parameters.
-        if (generation !== portfolioGeneration()) return;
+        if (generation !== portfolioGeneration() || superseded()) return;
         const scored = new Map(current.map((d) => [d.id, d]));
         set((s) => ({
           dealerships: s.dealerships.map((d) => {
@@ -90,14 +99,14 @@ export function parameterActions(
       } catch (err) {
         console.error("Parameter recalculation failed:", err);
       } finally {
-        if (generation === portfolioGeneration()) {
+        if (generation === portfolioGeneration() && !superseded()) {
           await get()
             .saveSession()
             .catch((err: unknown) => {
               console.error("Saving parameters failed:", err);
             });
         }
-        set({ parametersUpdating: false });
+        if (!superseded()) set({ parametersUpdating: false });
       }
     },
 

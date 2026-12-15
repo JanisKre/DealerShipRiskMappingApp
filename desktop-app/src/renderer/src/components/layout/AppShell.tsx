@@ -1,5 +1,8 @@
 import { crossedIntoNarrow } from "@renderer/lib/narrowWindow";
-import { restoredPendingErrors } from "@renderer/store/app/runtime";
+import {
+  parametersSettled,
+  restoredPendingErrors,
+} from "@renderer/store/app/runtime";
 import {
   lastOpenSessionId,
   pickActiveSession,
@@ -103,11 +106,14 @@ function AutosaveController(): null {
   useEffect(
     () =>
       window.api.onFlushRequest(() => {
-        const { dealerships: rows, sessionId: id } = useAppStore.getState();
-        const save =
-          rows.length === 0 && id == null
-            ? Promise.resolve()
+        // A parameter rescore in flight is awaited, within the time main
+        // gives the window (FLUSH_TIMEOUT_MS, 3 s) to answer.
+        const save = parametersSettled(useAppStore, 2_000).then(() => {
+          const { dealerships: rows, sessionId: id } = useAppStore.getState();
+          return rows.length === 0 && id == null
+            ? undefined
             : useAppStore.getState().saveSessionIfChanged();
+        });
         void save
           .catch((err: unknown) => console.error("Save on close failed:", err))
           .finally(() => void window.api.flushDone().catch(() => undefined));

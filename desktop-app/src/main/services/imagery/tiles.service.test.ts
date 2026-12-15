@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
     sharpChain,
     cacheGet: vi.fn(),
     cacheSet: vi.fn(),
+    cacheDelete: vi.fn(),
     getSettings: vi.fn(),
     fetchWithResilience: vi.fn(),
     selectImageryForDetection: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock("sharp", () => ({ default: mocks.sharp }));
 vi.mock("../core/cache.service", () => ({
   tileCacheGet: mocks.cacheGet,
   tileCacheSet: mocks.cacheSet,
+  tileCacheDelete: mocks.cacheDelete,
   cacheKeyFragment: (v: string) => v.length.toString(16),
   cached: (_k: string, _t: number, fetcher: () => Promise<unknown>) =>
     fetcher(),
@@ -168,6 +170,46 @@ describe("aerial tile mosaics", () => {
 
     expect(capture.zoom).toBe(19);
     expect(capture.validTileCount).toBe(capture.tileCount);
+    // The provenance names the zoom the image really has, and that it is
+    // below the one chosen.
+    expect(capture.requestedZoom).toBe(20);
+    expect(capture.imagery?.chosen.zoom).toBe(19);
+    expect(capture.imagery?.requestedZoom).toBe(20);
+  });
+
+  it("does not cache or count a status-200 answer that is not an image", async () => {
+    // A WMS ServiceException, an HTML error page or an empty body with
+    // status 200 used to be cached for up to 30 days, and its failed decode
+    // failed the whole capture (and the site analysis with it).
+    mocks.fetchWithResilience.mockImplementation(
+      async () => new Response("<ServiceExceptionReport/>"),
+    );
+    mocks.sharpChain.toBuffer.mockRejectedValue(
+      new Error("Input buffer contains unsupported image format"),
+    );
+
+    const capture = await aerialImageForBbox([7, 51, 7.0001, 51.0001], 18);
+
+    expect(capture.validTileCount).toBe(0);
+    expect(capture.rgba![0]).toBe(128);
+    expect(mocks.cacheSet).not.toHaveBeenCalled();
+  });
+
+  it("drops a cached tile that does not decode and fills it grey", async () => {
+    mocks.cacheGet.mockReturnValue(Buffer.from("<html>error</html>"));
+    mocks.sharpChain.toBuffer.mockRejectedValue(
+      new Error("Input buffer contains unsupported image format"),
+    );
+
+    const capture = await aerialImageForBbox([7, 51, 7.0001, 51.0001], 18);
+
+    expect(capture.validTileCount).toBe(0);
+    expect(capture.rgba![0]).toBe(128);
+    // Each bad entry is dropped instead of being served again.
+    expect(mocks.cacheSet).not.toHaveBeenCalled();
+    expect(mocks.cacheDelete).toHaveBeenCalled();
+    for (const [key] of mocks.cacheDelete.mock.calls)
+      expect(String(key)).toMatch(/^tile:v2:esri:/);
   });
 
   it("asks Esri for a 404 instead of its 'Map data not yet available' placeholder", async () => {
@@ -272,6 +314,8 @@ describe("aerial tile mosaics", () => {
 
     expect(capture.zoom).toBe(20);
     expect(capture.validTileCount).toBe(capture.tileCount);
+    expect(capture.requestedZoom).toBeUndefined();
+    expect(capture.imagery?.requestedZoom).toBeUndefined();
   });
 });
 

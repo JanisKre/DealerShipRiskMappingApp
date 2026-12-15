@@ -4,6 +4,7 @@ import {
   composeNatCat,
   effectiveNatCatRouting,
   isDefaultRouting,
+  natCatFailure,
   sourcesToQuery,
   type NatCatRouting,
 } from "./natcat-routing";
@@ -167,5 +168,55 @@ describe("composeNatCat", () => {
         },
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("natCatFailure", () => {
+  it("reports nothing for screening or a provider that answered with hail", () => {
+    expect(
+      natCatFailure({ routing: routing({}), results: {} }),
+    ).toBeUndefined();
+    expect(
+      natCatFailure({
+        routing: routing({ primary: "swissre-catnet" }),
+        results: { "swissre-catnet": catnet },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("names the provider and the reason when the chosen source fails", () => {
+    const primary = routing({ primary: "swissre-catnet" });
+    expect(
+      natCatFailure({
+        routing: primary,
+        results: { "swissre-catnet": new Error("CatNet request timed out") },
+      }),
+    ).toEqual({
+      provider: "swissre-catnet",
+      reason: "CatNet request timed out",
+    });
+    expect(
+      natCatFailure({
+        routing: primary,
+        results: {
+          "swissre-catnet": assessment("swissre-catnet", [["flood", 30]]),
+        },
+      }),
+    ).toEqual({
+      provider: "swissre-catnet",
+      reason: "answer without a hail value",
+    });
+    expect(natCatFailure({ routing: primary, results: {} })).toEqual({
+      provider: "swissre-catnet",
+      reason: "not connected",
+    });
+  });
+
+  it("shortens a long reason", () => {
+    const failure = natCatFailure({
+      routing: routing({ primary: "swissre-catnet" }),
+      results: { "swissre-catnet": new Error("x".repeat(1_000)) },
+    });
+    expect(failure?.reason).toHaveLength(200);
   });
 });

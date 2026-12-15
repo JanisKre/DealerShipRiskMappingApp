@@ -4,9 +4,32 @@ import { attachVehicleTimeline } from "@shared/vehicle-timeline";
 import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
 import { scoreStoredSite } from "./recompute";
 import { withManualCount } from "@shared/recompute-site";
+import type { AnalyzedDealership } from "@shared/types";
 import { type AppState, type StoreSet } from "./types";
 import { DETECTION_BOUNDARY_ATTEMPTS, saveBoundaryDraft } from "./runtime";
 import { withoutKey, withChange } from "./helpers";
+
+/**
+ * Scores `site` on `boundary` and stores the risk, unless the boundary was
+ * changed again while the score ran: a quick second edit (or an undo right
+ * after an edit) is scored by its own call, and the older answer arriving
+ * last must not overwrite it. A failing score keeps the previous risk.
+ */
+async function rescoreForBoundary(
+  get: () => AppState,
+  site: AnalyzedDealership,
+  boundary: NonNullable<AnalyzedDealership["boundary"]>,
+  what: string,
+): Promise<void> {
+  try {
+    const risk = await scoreStoredSite(site, get().parameters, { boundary });
+    const latest = get().dealerships.find((x) => x.id === site.id);
+    if (latest && latest.boundary === boundary)
+      get().upsertDealership({ ...latest, risk });
+  } catch (err) {
+    console.error(`Rescoring after ${what} failed (${site.id}):`, err);
+  }
+}
 
 /** Lot boundaries: edit, confirm, undo, revert, and the recount that follows. */
 export function boundaryActions(
@@ -78,13 +101,7 @@ export function boundaryActions(
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
       // 2) Recompute risk with the new area (capacity/utilisation/EAL).
-      try {
-        const risk = await scoreStoredSite(d, get().parameters, { boundary });
-        const latest = get().dealerships.find((x) => x.id === id);
-        if (latest) get().upsertDealership({ ...latest, risk });
-      } catch (err) {
-        console.error(`Rescoring after boundary edit failed (${id}):`, err);
-      }
+      await rescoreForBoundary(get, d, boundary, "boundary edit");
       await saveBoundaryDraft(get);
     },
 
@@ -248,16 +265,7 @@ export function boundaryActions(
         ),
       );
       // Evidence limitations depend on the review flag, so rescore.
-      try {
-        const risk = await scoreStoredSite(d, get().parameters, { boundary });
-        const latest = get().dealerships.find((x) => x.id === id);
-        if (latest) get().upsertDealership({ ...latest, risk });
-      } catch (err) {
-        console.error(
-          `Rescoring after boundary confirmation failed (${id}):`,
-          err,
-        );
-      }
+      await rescoreForBoundary(get, d, boundary, "boundary confirmation");
       await get()
         .saveSession()
         .catch((err: unknown) => {
@@ -334,11 +342,7 @@ export function boundaryActions(
           : [...s.pendingBoundaryDetectionIds, id],
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
-      const risk = await scoreStoredSite(current, get().parameters, {
-        boundary: previous,
-      });
-      const latest = get().dealerships.find((d) => d.id === id);
-      if (latest) get().upsertDealership({ ...latest, risk });
+      await rescoreForBoundary(get, current, previous, "undo");
       await saveBoundaryDraft(get);
     },
 
@@ -366,11 +370,7 @@ export function boundaryActions(
           : [...s.pendingBoundaryDetectionIds, id],
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
-      const risk = await scoreStoredSite(current, get().parameters, {
-        boundary: baseBoundary,
-      });
-      const latest = get().dealerships.find((d) => d.id === id);
-      if (latest) get().upsertDealership({ ...latest, risk });
+      await rescoreForBoundary(get, current, baseBoundary, "revert");
       await saveBoundaryDraft(get);
     },
   };

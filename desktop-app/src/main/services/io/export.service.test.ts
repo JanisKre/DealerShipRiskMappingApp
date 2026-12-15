@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,6 +133,13 @@ describe("dashboard exports", () => {
   it("writes a portfolio file that imports back unchanged", async () => {
     const path = target("portfolio.drm");
     expect(await exportPortfolioFile(session)).toBe(path);
+    expect(await importPortfolioFile()).toEqual(session);
+  });
+
+  it("imports a portfolio file saved with a byte order mark", async () => {
+    const path = target("portfolio.drm");
+    await exportPortfolioFile(session);
+    writeFileSync(path, `\uFEFF${readFileSync(path, "utf-8")}`);
     expect(await importPortfolioFile()).toEqual(session);
   });
 

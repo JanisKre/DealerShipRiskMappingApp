@@ -203,11 +203,17 @@ export function hailDaysAt(
   radiusKm = RADAR_HAIL_RADIUS_KM,
 ): RadarHailDay[] {
   const byDate = new Map<string, RadarHailDay>();
+  // `steps` counts radar time steps, not cells: two cells over the site in
+  // the same 5-minute scan are one step.
+  const stepsByDate = new Map<string, Set<string>>();
   for (const cell of cells) {
     if (!nearBbox(lat, lon, cell.b, radiusKm)) continue;
     const distance = distanceToCellKm(lat, lon, cell);
     if (distance > radiusKm) continue;
     const date = cell.t.slice(0, 10);
+    const steps = stepsByDate.get(date) ?? new Set<string>();
+    steps.add(cell.t);
+    stepsByDate.set(date, steps);
     const day = byDate.get(date);
     if (!day) {
       byDate.set(date, {
@@ -227,7 +233,7 @@ export function hailDaysAt(
     if (cell.t > day.lastAt) day.lastAt = cell.t;
     day.distanceKm = Math.min(day.distanceKm, round2(distance));
     day.maxDbz = Math.max(day.maxDbz, cell.d);
-    day.steps++;
+    day.steps = steps.size;
   }
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
 }

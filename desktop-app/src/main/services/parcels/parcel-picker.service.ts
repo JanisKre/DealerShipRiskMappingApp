@@ -47,7 +47,13 @@ interface Lookup {
 type FetchParcels = typeof fetchParcelsNear;
 type FetchBavaria = typeof bavariaParcelsNear;
 
-/** ALKIS vectors, or in Bayern the parcels read back from the parcel map. */
+/**
+ * ALKIS vectors, or in Bayern the parcels read back from the parcel map.
+ * As in the boundary cascade, the parcel map is asked too when the ALKIS
+ * answer has no parcel at the point: near the Bavarian border a
+ * neighbouring state's service answers with its own parcels across the
+ * line. The answer that holds the point wins.
+ */
 async function lookupParcels(
   lat: number,
   lon: number,
@@ -55,17 +61,20 @@ async function lookupParcels(
   deps: { fetchParcels: FetchParcels; fetchBavaria: FetchBavaria },
 ): Promise<Lookup> {
   const lookup = await deps.fetchParcels(lat, lon, radiusM).catch(() => null);
-  if (lookup && lookup.parcels.length > 0) {
-    return {
-      parcels: lookup.parcels,
-      status: lookup.status,
-      origin: "cadastre",
-    };
-  }
+  const cadastre: Lookup | null =
+    lookup && lookup.parcels.length > 0
+      ? { parcels: lookup.parcels, status: lookup.status, origin: "cadastre" }
+      : null;
+  if (cadastre && lookup?.containsAnchor) return cadastre;
   const bavaria = await deps.fetchBavaria(lat, lon).catch(() => null);
-  if (bavaria && bavaria.length > 0) {
+  if (
+    bavaria &&
+    bavaria.length > 0 &&
+    (!cadastre || parcelAtPoint(bavaria, [lon, lat]))
+  ) {
     return { parcels: bavaria, status: "success", origin: "parcelMap" };
   }
+  if (cadastre) return cadastre;
   return {
     parcels: [],
     status:
