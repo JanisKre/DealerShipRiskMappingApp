@@ -21,3 +21,7 @@ resources/models/*.download
 *.local.json
 test-results
 playwright-report
+
+# Raw web-demo recording (scripts/record-demo.mjs); pack-demo.mjs writes
+# the shipped files to src/demo/public/.
+src/demo/data/

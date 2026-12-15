@@ -5,11 +5,25 @@ on:
     branches: [main]
     paths:
       - "website/**"
+      # The web demo is the app's own interface (desktop-app/src/demo).
+      - "desktop-app/src/renderer/**"
+      - "desktop-app/src/shared/**"
+      - "desktop-app/src/demo/**"
+      - "desktop-app/vite.demo.config.ts"
+      - "desktop-app/package-lock.json"
+      - "datasets/data/**"
       - ".github/workflows/pages.yml"
   pull_request:
     branches: [main]
     paths:
       - "website/**"
+      # The web demo is the app's own interface (desktop-app/src/demo).
+      - "desktop-app/src/renderer/**"
+      - "desktop-app/src/shared/**"
+      - "desktop-app/src/demo/**"
+      - "desktop-app/vite.demo.config.ts"
+      - "desktop-app/package-lock.json"
+      - "datasets/data/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -28,7 +42,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,9 +51,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: website/package-lock.json
-      # No dependency needs an install script for the site build.
+          cache-dependency-path: |
+            website/package-lock.json
+            desktop-app/package-lock.json
+      # No dependency needs an install script for the site build, and the
+      # demo builds only the renderer: no Electron binary, no native module.
       - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: desktop-app
+      # Writes website/public/demo/, which the site build copies.
+      - run: npm run build:demo
+        working-directory: desktop-app
       - run: npm run build
       - run: npm audit --audit-level=high
       - if: github.event_name != 'pull_request'

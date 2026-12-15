@@ -3,3 +3,6 @@ dist
 *.tsbuildinfo
 *.log
 .DS_Store
+
+# The web demo, built from desktop-app (npm run build:demo there).
+public/demo/

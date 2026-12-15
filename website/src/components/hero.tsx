@@ -9,7 +9,7 @@ import {
   LayoutDashboard,
   MapPinned,
 } from "lucide-react";
-import { Screenshot } from "@/components/screenshot";
+import { LiveDemo } from "@/components/live-demo";
 import { Button } from "@/components/ui/button";
 import { type Localized, useLang } from "@/lib/i18n";
 import { DOWNLOADS, detectPlatform, sitePath } from "@/lib/site";
@@ -63,7 +63,7 @@ const T: Localized<{
     shotAlt:
       "App window: a list of dealerships with hail zone and expected annual loss, next to an aerial image with a lot outlined and a dot on every counted vehicle.",
     caption:
-      "The app with the public sample portfolio: one lot outlined from cadastral parcels, 65 vehicles counted on it. The hail figures are screening estimates with placeholder values, not a pricing or underwriting decision. Aerial image: © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
+      "The hail figures are screening estimates with placeholder values, not a pricing or underwriting decision. Aerial images and parcels: German state surveying offices under open licences (named on the map); basemap © GeoBasis-DE / BKG, CC BY 4.0; sample dealerships © OpenStreetMap contributors, ODbL.",
   },
   de: {
     title: "Hagelrisiko für jedes Autohaus-Gelände, auf deinem eigenen Rechner.",
@@ -86,7 +86,7 @@ const T: Localized<{
     shotAlt:
       "App-Fenster: eine Liste von Autohäusern mit Hagelzone und erwartetem Jahresschaden, daneben ein Luftbild mit umrissenem Gelände und einem Punkt auf jedem gezählten Fahrzeug.",
     caption:
-      "Die App mit dem öffentlichen Beispiel-Portfolio: ein Gelände, aus Flurstücken umrissen, mit 65 gezählten Fahrzeugen. Die Hagelwerte sind Screening-Schätzungen mit Platzhalterwerten, keine Tarif- oder Zeichnungsentscheidung. Luftbild: © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
+      "Die Hagelwerte sind Screening-Schätzungen mit Platzhalterwerten, keine Tarif- oder Zeichnungsentscheidung. Luftbilder und Flurstücke: Vermessungsverwaltungen der Länder unter offenen Lizenzen (in der Karte genannt); Grundkarte © GeoBasis-DE / BKG, CC BY 4.0; Beispiel-Autohäuser © OpenStreetMap-Mitwirkende, ODbL.",
   },
   fr: {
     title: "Le risque de grêle de chaque concession, sur votre propre machine.",
@@ -109,7 +109,7 @@ const T: Localized<{
     shotAlt:
       "Fenêtre de l’application : une liste de concessions avec zone de grêle et perte annuelle attendue, à côté d’une image aérienne avec le site délimité et un point sur chaque véhicule compté.",
     caption:
-      "L’application avec le portefeuille d’exemple public : un site délimité à partir des parcelles cadastrales, 65 véhicules comptés. Les valeurs de grêle sont des estimations de screening avec des valeurs provisoires, pas une décision de tarification ou de souscription. Image aérienne : © GeoBasis-DE / NRW (2026), dl-de/zero-2-0.",
+      "Les valeurs de grêle sont des estimations de screening avec des valeurs provisoires, pas une décision de tarification ou de souscription. Images aériennes et parcelles : administrations cadastrales des Länder sous licences ouvertes (indiquées sur la carte) ; fond de carte © GeoBasis-DE / BKG, CC BY 4.0 ; concessions d’exemple © contributeurs OpenStreetMap, ODbL.",
   },
 };
 
@@ -165,7 +165,7 @@ export function Hero(): React.JSX.Element {
         </div>
 
         <figure id="app" className="flex scroll-mt-20 flex-col gap-3">
-          <Screenshot shot="map" alt={t.shotAlt} priority className="shadow-sm" />
+          <LiveDemo scene="map" alt={t.shotAlt} note />
           <figcaption className="text-muted-foreground max-w-3xl text-sm text-pretty">
             {t.caption}
           </figcaption>

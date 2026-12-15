@@ -42,15 +42,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   AI feature sends, the request rule for known servers, and the accuracy of
   the count as measured through the app's own pipeline. The homepage no
   longer names a model family the app does not ship.
-- **Homepage: the six-step window is back and the screenshots can be
-  clicked.** The window with the six steps of a portfolio run stands next
-  to the headline again; each step now leads to its part of the page or of
-  the user guide. Every app screenshot has numbered areas: a click lights
-  the area, dims the rest and says below the picture what it shows (location
-  list, lot and vehicles, hail zone, layers; suggested outline, the car park
-  next door, source and confidence; the three figures, the formula, net and
-  scenario). The same choices are buttons below the picture, so they work
-  with the keyboard, and on phones the picture moves to the chosen area.
+- **Homepage: the six-step window is back.** The window with the six steps
+  of a portfolio run stands next to the headline again; each step now leads
+  to its part of the page or of the user guide. The numbered areas on the
+  screenshots gave way to the click demos.
 - **Repository documents corrected against the code.** No behaviour
   changed.
   - `PRIVACY.md` and the data protection template no longer name NASA HLS,
@@ -371,6 +366,18 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Click demos of the app on the website.** The homepage and its three
+  steps each show one part of the real interface, on three sample sites,
+  where the screenshots were, and can be used right there: the locations
+  list and map with each site's card, the lot outline (confirm it), the
+  counted vehicles (correct the count) and the hail calculation with its
+  formula and weakest assumptions. On phones the map opens on its own page.
+  The demos are the app's own components (`desktop-app/src/demo`), built
+  for the browser without the app's shell and answered from a recording of
+  the app on the public sample portfolio. The site stays static: answers
+  and map tiles (about 7 MB) ship with it, and the demo's Content Security
+  Policy allows no other host. The Pages workflow builds the demo before the
+  site; `src/demo/README.md` explains how to record it again.
 - **Portfolio questions over all sites.** A chat question that counts, sums
   or ranks locations is turned into a checked filter; the app computes it
   over every site, shows the filter as chips with the figures and names

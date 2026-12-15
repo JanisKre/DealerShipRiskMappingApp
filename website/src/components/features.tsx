@@ -1,17 +1,17 @@
-import { Screenshot, type Shot } from "@/components/screenshot";
+import { LiveDemo, type Scene } from "@/components/live-demo";
 import { Section } from "@/components/section";
 import { type Localized, useLang } from "@/lib/i18n";
 
 /**
- * The three steps the app does for every location, each with a crop of the
- * real screen whose marked areas can be clicked (components/screenshot.tsx).
- * The hero's step list links to the `step-…` ids.
+ * The three steps the app does for every location, each with a click demo
+ * of just that part of the app (components/live-demo.tsx). The hero's step
+ * list links to the `step-…` ids.
  */
 const STEPS = [
-  { key: "boundary", shot: "boundary" },
-  { key: "vehicles", shot: "vehicles" },
-  { key: "hail", shot: "risk" },
-] as const satisfies readonly { key: string; shot: Shot }[];
+  { key: "boundary", scene: "boundary" },
+  { key: "vehicles", scene: "vehicles" },
+  { key: "hail", scene: "hail" },
+] as const satisfies readonly { key: string; scene: Scene }[];
 
 const MORE = ["dashboard", "memo", "local"] as const;
 
@@ -147,7 +147,7 @@ export function Features(): React.JSX.Element {
                 {t.steps[step.key].text}
               </p>
             </div>
-            <Screenshot shot={step.shot} alt={t.steps[step.key].alt} />
+            <LiveDemo scene={step.scene} alt={t.steps[step.key].alt} />
           </li>
         ))}
       </ol>

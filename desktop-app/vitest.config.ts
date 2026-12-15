@@ -29,6 +29,9 @@ export default defineConfig({
         "src/renderer/src/components/ui/**",
         "src/renderer/src/main.tsx",
         "src/studio/main.tsx",
+        // Web demo start-up and recording: run in a browser with the app.
+        "src/demo/{main,record}.ts",
+        "src/demo/scenes.tsx",
       ],
       // A ratchet against regression, set just below what was measured over
       // all source files (see the CHANGELOG entry that set them): raise them
