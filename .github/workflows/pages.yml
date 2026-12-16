@@ -60,8 +60,8 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: desktop-app
       # Registry signatures of both trees (see ci.yml).
-      - run: npm audit signatures
-      - run: npm audit signatures
+      - run: npx --yes npm@11.21.3 audit signatures
+      - run: npx --yes npm@11.21.3 audit signatures
         working-directory: desktop-app
       # Writes website/public/demo/, which the site build copies.
       - run: npm run build:demo
