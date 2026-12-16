@@ -48,6 +48,10 @@ jobs:
       # its bundled N-API prebuild, sharp and Electron fetch nothing at
       # install, and onnxruntime-node's script only fetches GPU providers.
       - run: npm ci --ignore-scripts
+      # Every installed package must carry a valid npm registry signature,
+      # and packages published with provenance must match their
+      # attestation: a tampered tarball or mirror fails here.
+      - run: npm audit signatures
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test:coverage
@@ -110,6 +114,8 @@ jobs:
       # Install scripts off (see verify); electron-rebuild builds the native
       # modules for Electron.
       - run: npm ci --ignore-scripts
+      # Registry signatures of what goes into the installer (see verify).
+      - run: npm audit signatures
       - run: npm run rebuild
       - run: npm run build
       # Bundle the pinned fine-tuned vehicle model (src/shared/model-release.json)

@@ -13,8 +13,8 @@ that folder; it only reads it:
 there, whose report is not publishable, whose lineage contains a research-only or
 unknown source, whose manifest lacks what the app needs, or whose model card lacks its
 YAML header. `upload` runs `verify` first, needs `huggingface_hub>=1.19.0`
-(requirements-publish.txt) and a token in HF_TOKEN — locally a fine-grained write token
-for that one repo, in CI the short-lived token the "Publish model to Hugging Face"
+(requirements-publish.txt, hash-pinned) and a token in HF_TOKEN — locally a
+fine-grained write token for that one repo, in CI the short-lived token the "Publish model to Hugging Face"
 workflow gets through Trusted Publishing (OIDC). The repo must already exist: the
 OIDC token is scoped to it and cannot create one. A tag that exists on the Hub is never
 moved; the upload stops instead.

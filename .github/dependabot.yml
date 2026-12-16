@@ -3,11 +3,16 @@
 #   least a week old (majors: a month), so short-lived or yanked releases
 #   never show up.
 # - Each ecosystem bundles everything into at most two PRs: one for
-#   minor/patch updates and one for major updates. npm covers the desktop
+#   minor/patch updates and one for major updates (npm adds a third for
+#   Electron, see below). npm covers the desktop
 #   app and the website together. The PR description lists every new version.
 # - Security updates (enabled in the repository settings) arrive as one
 #   grouped PR per ecosystem, only when an advisory affects a dependency.
 #   Alerts also stay visible under Security → Dependabot.
+# - Electron is the exception to the cooldown: its patch releases carry
+#   Chromium and V8 security backports that npm advisories never list, so
+#   they come in their own PR at the next run, without the week's wait.
+#   The Electron freshness workflow checks weekly between those runs.
 # - @types/node follows the Node runtime (Electron's Node for the desktop
 #   app, the CI Node for the website), so its majors are bumped by hand.
 # Every PR runs CI (typecheck, lint, tests, build) and dependency review.
@@ -20,7 +25,8 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 30
-    open-pull-requests-limit: 3
+      exclude: [electron]
+    open-pull-requests-limit: 4
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
@@ -33,6 +39,12 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
+      # Before npm-minor-and-patch: a dependency joins the first group it
+      # matches. Electron majors go to npm-major; they skip the cooldown
+      # too, since cooldown exclusions cannot be limited to patches.
+      electron:
+        patterns: [electron]
+        update-types: [minor, patch]
       npm-minor-and-patch:
         update-types: [minor, patch]
       npm-major:

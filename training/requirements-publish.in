@@ -1,0 +1,13 @@
+# Only for publishing a model to the Hugging Face Hub (hub_publish.py, model-publish.yml).
+# Ranges live here; requirements-publish.txt pins every package with its hashes and is
+# what gets installed. After a change here, recompile it (Python 3.12, releases at
+# least a week old, as Dependabot's cooldown):
+#   uvx --python 3.12 --from pip-tools pip-compile --generate-hashes --allow-unsafe \
+#     --strip-extras --no-emit-index-url \
+#     --pip-args "--uploaded-prior-to <date a week ago>T00:00:00Z" \
+#     --output-file requirements-publish.txt requirements-publish.in
+# 1.19.0 is the first release that handles trusted-publisher (OIDC) tokens in the hf CLI.
+huggingface_hub>=1.19.0,<3
+# For the ONNX smoke run (hub_publish.py smoke); same versions as requirements.lock.txt.
+numpy==2.5.3
+onnxruntime==1.31.0

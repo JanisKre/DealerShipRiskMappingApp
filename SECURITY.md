@@ -141,6 +141,14 @@ Hardening of the packaged app and its supply chain:
   push to `main` and weekly; GitHub Actions are pinned to commit SHAs, and
   the repository only allows GitHub-owned actions and the Scorecard action,
   with SHA pinning enforced
+- Dependencies: CI, release and site builds install with `npm ci
+  --ignore-scripts` from lockfiles and run `npm audit signatures` (registry
+  signatures and provenance attestations) and `npm audit`; Dependabot
+  offers version updates once they are a week old, except Electron, whose
+  Chromium and V8 security backports come without that wait, and a weekly
+  workflow fails when a newer Electron of the same major is out. The model
+  publishing job installs its Python tools only from a hash-pinned lock
+  (`training/requirements-publish.txt`, `--require-hashes`)
 - Repository controls, checked against the GitHub rulesets API on
   2026-12-14 (the reviewed copies are in
   [`.github/rulesets/`](.github/rulesets/README.md)): the repository is

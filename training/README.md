@@ -590,7 +590,9 @@ Publishers, and set the repository variable `HF_MODEL_REPO` to
 `model-publish`, which accepts only `main` and waits for the maintainer's
 approval. A local upload (`hub_publish.py upload --repo-id … --tag
 …`) takes a fine-grained write token from `HF_TOKEN` instead; it needs
-`pip install -r requirements-publish.txt`.
+`pip install --require-hashes -r requirements-publish.txt`. That file pins
+every package with its hashes; the ranges live in `requirements-publish.in`,
+which also gives the command to recompile it.
 
 ## Training on the MacBook Air M4 (16 GB)
 

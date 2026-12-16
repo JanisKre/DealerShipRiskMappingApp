@@ -1,0 +1,46 @@
+name: Electron freshness
+
+# Electron patch releases carry Chromium and V8 security backports that npm
+# advisories never list, so neither `npm audit` nor Dependabot security
+# updates see them, and Dependabot's version updates run only monthly. This
+# check runs weekly and fails when a newer release of the same Electron major
+# is out than the lockfile holds; GitHub then mails the failed run. Bump
+# Electron (and rebuild the native modules) to make it pass again.
+#
+# Reads the lockfile and the public npm registry only: no install, no token.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: desktop-app/package-lock.json
+          sparse-checkout-cone-mode: false
+      - name: Compare the locked Electron with the newest of its major
+        run: |
+          locked=$(node -p "require('./desktop-app/package-lock.json').packages['node_modules/electron'].version")
+          major=${locked%%.*}
+          newest=$(npm view "electron@${major}" version --json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const v = [].concat(JSON.parse(s));
+              const n = (x) => x.split(".").map(Number);
+              v.sort((a, b) => { const [p, q] = [n(a), n(b)]; return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; });
+              console.log(v.at(-1));
+            });')
+          echo "Locked: electron $locked. Newest in $major.x: $newest."
+          if [ "$locked" != "$newest" ]; then
+            echo "::error::Electron $newest is out (locked: $locked). Read https://releases.electronjs.org/release/v$newest and bump desktop-app."
+            exit 1
+          fi

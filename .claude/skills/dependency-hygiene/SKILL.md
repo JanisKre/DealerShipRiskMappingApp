@@ -13,7 +13,17 @@ description: Review npm and GitHub Actions dependency changes and Dependabot upd
   Dependabot alerts; fix them when a compatible version exists, otherwise
   dismiss them as tolerable risk with the reason and when to revisit.
 - Review transitive dependencies and lockfile integrity, not only direct
-  versions.
+  versions. CI, release and site builds run `npm audit signatures`; a
+  package without a valid registry signature fails the build.
+- New versions wait seven days (Dependabot's cooldown; pick the same when
+  updating by hand). Electron is exempt: its patch releases carry Chromium
+  and V8 security backports that no npm advisory lists, and
+  `.github/workflows/electron-freshness.yml` fails weekly while a newer
+  release of the same major is out.
+- Python tools that run in a job holding a token are installed from a
+  hash-pinned lock with `--require-hashes`
+  (`training/requirements-publish.in` → `requirements-publish.txt`, compiled
+  with pip-compile as that file describes).
 - Keep dependency-review checks on incoming PRs.
 - GitHub Actions must be pinned to full commit SHAs and granted the minimum
   permissions they need. The repository enforces SHA pinning and allows only

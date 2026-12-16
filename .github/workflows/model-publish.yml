@@ -63,10 +63,20 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release" \
             --pattern hub-bundle.tar.gz --pattern dealer_vehicles.onnx --pattern dealer_vehicles.json
 
+      # The Python the lock was compiled for: the runner image's own Python
+      # changes with the image.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Every package, transitive ones included, is pinned with its hashes
+      # (training/requirements-publish.txt, compiled from the .in file), so a
+      # release swapped or added on PyPI cannot run in this job, which holds
+      # the OIDC token for the Hub.
       - name: Install publishing tools
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r training/requirements-publish.txt
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r training/requirements-publish.txt
 
       - name: Unpack and verify
         run: |
