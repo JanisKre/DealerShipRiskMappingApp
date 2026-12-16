@@ -172,6 +172,18 @@ class Gold(unittest.TestCase):
         self.assertAlmostEqual(r["missRate"], 0.5)
         self.assertAlmostEqual(r["countBias"], -0.5)
 
+    def test_merge_accepts_shared_boxes_and_asks_about_the_rest(self):
+        shared, only_a, only_b = geometry.rect(0, 0, 10, 20), geometry.rect(30, 0, 40, 20), geometry.rect(60, 0, 70, 20)
+        tiles, n = gold.merge_passes({"HE-osm1__0_0": [shared, only_a]}, {"HE-osm1__0_0": [shared, only_b]}, "a", gold.ASSISTED)
+        boxes = tiles["HE-osm1__0_0"]
+        self.assertEqual(n, 2)
+        self.assertEqual([(b["bucket"], b["proposedBy"]) for b in boxes], [("sure", "both"), ("check", "a"), ("check", gold.ASSISTED)])
+
+    def test_assisted_and_adjudicated_are_reserved_annotator_names(self):
+        for name in (gold.ADJUDICATED, gold.ASSISTED):
+            with self.assertRaises(SystemExit):
+                gold.cmd_prepare(mock.Mock(annotator=name))
+
 
 class Lineage(unittest.TestCase):
     def test_research_only_sources(self):

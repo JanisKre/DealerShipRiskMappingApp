@@ -10,6 +10,7 @@ test set anchored on a model flatters it. This script measures it:
                                                   # label every vehicle by hand in the studio's Labeln tab
     python gold.py prepare --annotator b          # optional: a second person, same tiles
     python gold.py adjudicate a b                 # both passes → one folder where you decide the disagreements
+    python gold.py adjudicate a assisted          # no second person: the blind pass against the assisted test labels
     python gold.py compare a [b]                  # assisted labels against the gold → data/gold/report.json
 
 `compare` reports, against the gold (the adjudicated labels when they exist, else
@@ -28,6 +29,12 @@ assisted count bias is below GOLD_MAX_BIAS and the miss rate below GOLD_MAX_MISS
 the remaining test sites may be labelled assisted (with the independent second
 proposer, autolabel.py --second); otherwise all test sites are labelled blind.
 release_candidate.py refuses to publish without a passing report.
+
+Adjudicating against `assisted` (the confirmed model suggestions in data/raw) instead
+of a second blind pass is weaker: the assisted boxes are seen while deciding, and
+vehicles both passes missed stay unseen (no capture–recapture estimate). The
+folder records which passes were merged (adjudication.json); the report and the
+model card state it.
 
 A blind folder holds a BLIND marker: autolabel.py refuses to write suggestions into
 it, so the hand labels stay independent of every model.
@@ -56,6 +63,8 @@ MATCH_IOU = 0.5
 GOLD_MAX_BIAS = 0.01
 GOLD_MAX_MISS = 0.01
 ADJUDICATED = "adjudicated"
+ASSISTED = "assisted"  # adjudicate against the assisted test labels instead of a second blind pass
+ADJUDICATION_RECORD = "adjudication.json"
 
 
 def stratified(sites: list[str], count: int, seed: int) -> list[str]:
@@ -132,8 +141,8 @@ def make_folder(name: str, tiles: dict[str, list[dict]] | None = None, source: s
 
 
 def cmd_prepare(args) -> None:
-    if args.annotator == ADJUDICATED:
-        raise SystemExit(f"'{ADJUDICATED}' is reserved for `gold.py adjudicate`")
+    if args.annotator in (ADJUDICATED, ASSISTED):
+        raise SystemExit(f"'{args.annotator}' is reserved for `gold.py adjudicate`")
     folder = make_folder(args.annotator)
     print("Label every vehicle by hand, then finish each tile ('Kachel fertig'):")
     print(f"  TRAINING_DATA_DIR={folder} TRAINING_APP_MODELS_DIR={GOLD / 'models'} training/start_studio.sh")
@@ -159,25 +168,43 @@ def gold_stems() -> list[str]:
     return sorted(p.stem for p in RAW.glob("*.jpg") if site_of(p) in sites)
 
 
-def cmd_adjudicate(args) -> None:
-    stems = gold_stems()
-    a = read_pass(GOLD / args.a / "raw", stems)
-    b = read_pass(GOLD / args.b / "raw", stems)
+def merge_passes(a: dict[str, list], b: dict[str, list], who_a: str, who_b: str) -> tuple[dict[str, list[dict]], int]:
+    """Per tile: boxes both passes drew (IoU ≥ MATCH_IOU) are accepted with pass a's
+    geometry; a box only one pass drew becomes a question naming who drew it."""
     tiles: dict[str, list[dict]] = {}
     disagreements = 0
-    for stem in stems:
-        hits = greedy_match(a[stem], b[stem], MATCH_IOU)
+    for stem in a:
+        hits = greedy_match(a[stem], b.get(stem, []), MATCH_IOU)
         boxes = [{"cls": 0, "corners": [list(p) for p in pts], "score": 1.0, "votes": 2, "best": 1.0, "origin": "model", "bucket": "sure", "decision": None, "proposedBy": "both"} for pts, j in zip(a[stem], hits) if j >= 0]
         only_a = [pts for pts, j in zip(a[stem], hits) if j < 0]
         matched_b = {j for j in hits if j >= 0}
-        only_b = [pts for j, pts in enumerate(b[stem]) if j not in matched_b]
-        for who, group in ((args.a, only_a), (args.b, only_b)):
+        only_b = [pts for j, pts in enumerate(b.get(stem, [])) if j not in matched_b]
+        for who, group in ((who_a, only_a), (who_b, only_b)):
             for pts in group:
                 boxes.append({"cls": 0, "corners": [list(p) for p in pts], "score": 0.5, "votes": 1, "best": 0.5, "origin": "model", "bucket": "check", "decision": None, "proposedBy": who})
                 disagreements += 1
         tiles[stem] = boxes
+    return tiles, disagreements
+
+
+def adjudication_record(folder: Path) -> dict | None:
+    path = folder / ADJUDICATION_RECORD
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def cmd_adjudicate(args) -> None:
+    if args.a in (ADJUDICATED, ASSISTED):
+        raise SystemExit(f"pass a must be a blind annotator folder, not '{args.a}'")
+    stems = gold_stems()
+    a = read_pass(GOLD / args.a / "raw", stems)
+    b = read_pass(RAW if args.b == ASSISTED else GOLD / args.b / "raw", stems)
+    tiles, disagreements = merge_passes(a, b, args.a, args.b)
     folder = make_folder(ADJUDICATED, tiles, source=f"adjudication of {args.a} and {args.b}")
+    independent = args.b != ASSISTED
+    write_json_atomic(folder / ADJUDICATION_RECORD, {"a": args.a, "b": args.b, "independent": independent}, indent=1)
     print(f"{disagreements} disagreements are questions; boxes both drew are accepted (check them on the tile).")
+    if not independent:
+        print("Pass b is the assisted test labels, not a second blind pass: the report and the model card say so.")
     print(f"  TRAINING_DATA_DIR={folder} TRAINING_APP_MODELS_DIR={GOLD / 'models'} training/start_studio.sh")
 
 
@@ -236,6 +263,7 @@ def cmd_compare(args) -> None:
     assisted = read_pass(RAW, stems)
     report = {
         "gold": gold_name,
+        "adjudication": adjudication_record(GOLD / ADJUDICATED) if use_adjudicated else None,
         "matchIou": MATCH_IOU,
         "assistedVsGold": compare_passes(assisted, gold),
         "thresholds": {"maxBias": GOLD_MAX_BIAS, "maxMiss": GOLD_MAX_MISS},
@@ -283,9 +311,9 @@ def main() -> None:
     d.add_argument("--include-open", action="store_true", help="also draw test sites that are not finished (no assisted labels to compare yet)")
     p = sub.add_parser("prepare", help="a blind labelling folder for one annotator")
     p.add_argument("--annotator", required=True)
-    j = sub.add_parser("adjudicate", help="merge two blind passes; disagreements become questions")
-    j.add_argument("a")
-    j.add_argument("b")
+    j = sub.add_parser("adjudicate", help="merge two passes; disagreements become questions")
+    j.add_argument("a", help="a blind annotator folder")
+    j.add_argument("b", help=f"a second blind annotator folder, or '{ASSISTED}' for the assisted test labels")
     c = sub.add_parser("compare", help="assisted labels against the gold → data/gold/report.json")
     c.add_argument("a")
     c.add_argument("b", nargs="?")

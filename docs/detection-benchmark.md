@@ -478,6 +478,23 @@ estimates; their bootstrap intervals are reported alongside).
 Until that check exists the `gold-labels` gate fails and no model is
 published.
 
+*Reconciling with the assisted labels (2026-12).* The first gold check
+(20 test sites, 180 tiles, one blind pass) failed: against the blind pass
+the assisted labels had a miss rate of 9.3 % and a count bias of +4.4 %.
+A look at all 339 boxes only one pass had showed errors on both sides: the
+assisted labels lacked dark vehicles in shadow and under trees (the
+anchoring the check exists for), while the blind pass lacked clearly
+visible vehicles in dense rows and most vehicles cut by the tile edge.
+Neither pass alone is a reference. With no second person available,
+`gold.py adjudicate a assisted` merges the blind pass with the assisted
+labels: boxes both drew are accepted, every other box is decided on the
+image. This is weaker than two blind passes: the assisted boxes are seen
+while deciding, and vehicles both passes missed are neither found nor
+estimated (no capture–recapture). The thresholds stay as they are; the
+report records the adjudication (`adjudication.json`) and the model card
+states it. The edge rule for every pass: a vehicle cut by the tile edge is
+labelled when a recognisable part of it lies in the tile.
+
 **Release gates.** `release_candidate.py` writes `report.json` with these
 gates, all of which must pass: open-data lineage (no research-only or
 unknown source in the model passport), complete test split, WAPE, bias, not

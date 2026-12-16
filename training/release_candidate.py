@@ -274,8 +274,18 @@ def render_card(r: dict, repo_id: str) -> str:
         ]
     if r.get("gold"):
         g = r["gold"]["assistedVsGold"]
+        adj = r["gold"].get("adjudication")
+        if adj and not adj.get("independent", True):
+            how = (
+                "labelled blind by one person and then reconciled with the assisted labels box by box "
+                "(not an independent second pass: vehicles both missed are not counted)"
+            )
+        elif adj:
+            how = f"labelled blind by two people ({adj['a']}, {adj['b']}) and adjudicated"
+        else:
+            how = f"labelled blind ({r['gold']['gold']})"
         lines += [
-            f"Label quality: on {g['sites']} test sites labelled blind ({r['gold']['gold']}), the assisted test labels missed {pct(g['missRate'])}",
+            f"Label quality: on {g['sites']} test sites {how}, the assisted test labels missed {pct(g['missRate'])}",
             f"of the vehicles and had a count bias of {g['countBias'] * 100:+.1f} % (95 % {g['countBiasInterval'][0] * 100:+.1f} % to {g['countBiasInterval'][1] * 100:+.1f} %).",
             "Counts measured against these labels inherit that error.",
             "",

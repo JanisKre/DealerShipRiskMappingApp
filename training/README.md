@@ -532,7 +532,12 @@ finished test sites, `gold.py prepare --annotator a` builds a copy folder
 with empty label files and no model proposals (`autolabel.py` refuses to
 run there). Label it with X-AnyLabeling, ideally twice by different people,
 then `gold.py adjudicate a b` and `gold.py compare a [b]`, which writes
-`data/gold/report.json` for the release gate.
+`data/gold/report.json` for the release gate. Without a second person,
+`gold.py adjudicate a assisted` reconciles the blind pass with the assisted
+test labels instead; that is weaker (see `docs/detection-benchmark.md`,
+"Independent labels") and the report and model card say so. Vehicles cut
+by the tile edge are labelled when a recognisable part of them lies in the
+tile, in every pass.
 
 **Second proposer.** `autolabel.py --second <weights>` runs a second,
 independently trained model (for example `yolo26x-obb.pt` from Ultralytics)
