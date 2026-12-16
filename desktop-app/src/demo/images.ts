@@ -17,17 +17,21 @@ const MISSING = `${BASE}missing.png`;
 const BASEMAP_DE =
   "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png";
 
+/** The host is the domain itself or one of its subdomains. */
+function onDomain(host: string, ...domains: string[]): boolean {
+  return domains.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
+
 /** z/x/y of an Esri or OpenStreetMap tile URL. */
 function standardTile(url: URL): { z: string; x: string; y: string } | null {
   const host = url.hostname;
-  if (host.endsWith("arcgisonline.com") || host.endsWith("arcgis.com")) {
+  if (onDomain(host, "arcgisonline.com", "arcgis.com")) {
     const m = /\/tile\/(?:\d+\/)?(\d+)\/(\d+)\/(\d+)/.exec(url.pathname);
     return m ? { z: m[1], y: m[2], x: m[3] } : null;
   }
-  if (
-    host.endsWith("tile.openstreetmap.org") ||
-    host.endsWith("opentopomap.org")
-  ) {
+  if (onDomain(host, "tile.openstreetmap.org", "opentopomap.org")) {
     const m = /^\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(url.pathname);
     return m ? { z: m[1], x: m[2], y: m[3] } : null;
   }
@@ -39,15 +43,16 @@ export function demoTileUrl(
   tiles: Readonly<Record<string, string>>,
 ): string {
   if (!/^https?:\/\//i.test(original)) return original;
-  if (original.startsWith(location.origin)) return original;
-  const own = tileKey(original);
-  if (tiles[own]) return `${BASE}${own}.${tiles[own]}`;
   let parsed: URL;
   try {
     parsed = new URL(original);
   } catch {
     return MISSING;
   }
+  // Compare whole origins: a prefix would let example.github.io.evil.test in.
+  if (parsed.origin === location.origin) return original;
+  const own = tileKey(original);
+  if (tiles[own]) return `${BASE}${own}.${tiles[own]}`;
   const tile = standardTile(parsed);
   if (tile) {
     const key = tileKey(

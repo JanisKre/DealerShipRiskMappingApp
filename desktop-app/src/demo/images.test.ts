@@ -48,6 +48,21 @@ describe("demoTileUrl", () => {
     ).toBe("/tiles/missing.png");
   });
 
+  it("matches hosts by domain, not by a suffix or prefix of the URL", () => {
+    expect(demoTileUrl("https://notopentopomap.org/8/133/85.png", tiles)).toBe(
+      "/tiles/missing.png",
+    );
+    expect(
+      demoTileUrl(
+        "https://evilarcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/8/85/133",
+        tiles,
+      ),
+    ).toBe("/tiles/missing.png");
+    expect(
+      demoTileUrl("https://example.github.io.evil.test/icon.png", tiles),
+    ).toBe("/tiles/missing.png");
+  });
+
   it("leaves local and inline images alone", () => {
     expect(demoTileUrl("data:image/png;base64,AAAA", tiles)).toBe(
       "data:image/png;base64,AAAA",

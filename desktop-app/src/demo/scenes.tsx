@@ -168,7 +168,9 @@ function SiteScene({
  */
 function MapSceneStyle(): React.JSX.Element {
   const { t } = useTranslation();
-  const quote = (s: string): string => s.replace(/"/g, '\\"');
+  // A value inside a double-quoted CSS string: backslashes first, then quotes.
+  const quote = (s: string): string =>
+    s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const more = quote(t("ui.moreActions"));
   // "Details for {{name}}" without the name: the start of each row's label.
   const details = quote(

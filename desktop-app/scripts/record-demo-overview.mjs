@@ -15,6 +15,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RAW = join(root, "src/demo/data");
 const TEMPLATE =
   "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png";
+const PNG_SIGNATURE = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+const MAX_TILE_BYTES = 1024 * 1024;
 const GERMANY = { west: 5.8, east: 15.1, south: 47.2, north: 55.1 };
 
 const tileX = (lon, z) => Math.floor(((lon + 180) / 360) * 2 ** z);
@@ -76,10 +80,15 @@ for (const tile of wanted) {
     !response.headers.get("content-type")?.startsWith("image/")
   )
     continue;
-  writeFileSync(
-    join(RAW, "tiles", `${key}.png`),
-    Buffer.from(await response.arrayBuffer()),
-  );
+  const body = Buffer.from(await response.arrayBuffer());
+  // Only a PNG of tile size goes into the demo: an error page or anything
+  // else the service sends back is skipped, not published.
+  if (
+    body.length > MAX_TILE_BYTES ||
+    !body.subarray(0, 8).equals(PNG_SIGNATURE)
+  )
+    continue;
+  writeFileSync(join(RAW, "tiles", `${key}.png`), body);
   index[key] = "png";
   fetched++;
 }
