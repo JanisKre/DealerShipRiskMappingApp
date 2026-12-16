@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Check, Info } from "lucide-react";
 import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import type { AnalyzedDealership } from "@shared/types";
@@ -10,10 +11,8 @@ import { Button } from "@renderer/components/ui/button";
 import { eur } from "@renderer/lib/format";
 import { hailZoneColor, hailZoneTextColor } from "@renderer/lib/riskColor";
 
-type Translate = (key: string, opts?: Record<string, unknown>) => string;
-
 /** Vehicle count as shown on the map; "—" until detection has run. */
-export function vehicleLabel(d: AnalyzedDealership, t: Translate): string {
+export function vehicleLabel(d: AnalyzedDealership, t: TFunction): string {
   if (!d.detection) return "—";
   const count = effectiveVehicleCount(d.detection);
   return d.detection.model === "stub-area-heuristic" &&
@@ -27,7 +26,7 @@ export function vehicleLabel(d: AnalyzedDealership, t: Translate): string {
  * only for a location that is, otherwise "not analyzed yet" (a stopped or
  * failed row is not in progress).
  */
-export function noZoneText(analysing: boolean, t: Translate): string {
+export function noZoneText(analysing: boolean, t: TFunction): string {
   return analysing ? t("ui.analyzing") : t("map.locationsPanel.notAnalyzed");
 }
 

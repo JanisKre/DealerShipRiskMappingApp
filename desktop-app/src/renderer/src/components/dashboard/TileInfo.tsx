@@ -68,7 +68,7 @@ export function TileInfo({
                   {t(`dashboard.info.${section}`)}
                 </div>
                 <p className="text-muted-foreground">
-                  {t(`dashboard.info.${topic}.${section}`, values)}
+                  {t(`dashboard.info.${topic}.${section}`, values ?? {})}
                 </p>
               </div>
             ))

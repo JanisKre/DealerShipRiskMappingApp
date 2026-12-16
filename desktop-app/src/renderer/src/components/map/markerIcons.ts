@@ -54,19 +54,17 @@ export function clusterSize(count: number): number {
 
 /**
  * A group of locations: a round card badge with the count; the ring shows
- * the highest hail zone inside (grey while none is known).
+ * the highest hail zone inside (grey while none is known). The badge is
+ * hidden from screen readers: the cluster button around it carries the
+ * name (`clusterLabel` in ClusteredMarkers).
  */
-export function clusterIcon(
-  count: number,
-  maxZone: number | null,
-  label: string,
-): L.DivIcon {
+export function clusterIcon(count: number, maxZone: number | null): L.DivIcon {
   const size = clusterSize(count);
   const color = maxZone != null ? hailZoneColor(maxZone) : PENDING_COLOR;
   return L.divIcon({
     className: "",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
-    html: `<div class="cluster-icon" style="width:${size}px;height:${size}px;--cluster-color:${color}" role="img" aria-label="${label}"><span>${count}</span></div>`,
+    html: `<div class="cluster-icon" style="width:${size}px;height:${size}px;--cluster-color:${color}" aria-hidden="true"><span>${count}</span></div>`,
   });
 }

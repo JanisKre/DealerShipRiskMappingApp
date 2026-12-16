@@ -328,6 +328,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 - Dependencies (Dependabot, December): Electron 45.4.1, lucide-react 1.79.0
   (app and website), recharts 3.11.1, fast-check 4.11.0, and
   codeql-action/upload-sarif 4.39.4.
+- Dependencies: i18next 27, react-i18next 18 and leaflet.markercluster 2
+  as major updates. The map's cluster buttons keep their name in the
+  interface language ("12 Standorte, höchste Hagelzone 4") through the
+  plugin's new `clusterLabel` option instead of its English "12 markers";
+  cluster animations no longer depend on the plugin's stylesheet.
 
 ### Security
 

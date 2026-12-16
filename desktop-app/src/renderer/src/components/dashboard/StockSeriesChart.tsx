@@ -100,7 +100,7 @@ export function StockSeriesChart({
   const selectedYear = selectedKey
     ? rows.find((row) => row.keys.includes(selectedKey))?.year
     : undefined;
-  const label = (key: string, options?: Record<string, unknown>): string =>
+  const label = (key: string, options: Record<string, unknown> = {}): string =>
     t(`dashboard.detailDialog.stockSeries.${key}`, options);
 
   return (

@@ -2,8 +2,9 @@ import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import L from "leaflet";
-import "leaflet.markercluster";
+import { MarkerClusterGroup } from "leaflet.markercluster";
 import type { AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone } from "@shared/risk-math";
 import { escapeHtml } from "@renderer/lib/escapeHtml";
@@ -66,7 +67,7 @@ interface MarkerEntry {
 /** Hover tooltip: hail zone and vehicle count. */
 function tooltipHtml(
   d: AnalyzedDealership,
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: TFunction,
   analysing = false,
 ): string {
   const zone = zoneOf(d);
@@ -92,7 +93,7 @@ function tooltipHtml(
 }
 
 /**
- * Imperative marker-cluster component. Uses `L.MarkerClusterGroup` directly
+ * Imperative marker-cluster component. Uses `MarkerClusterGroup` directly
  * because the declarative bindings in ./leaflet-react cover plain layers only.
  * Keeps the cluster in step with `dealerships`/`selectedId` by replacing
  * only the markers that changed.
@@ -121,7 +122,7 @@ export function ClusteredMarkers({
   const pannedRef = useRef<L.Popup | null>(null);
   const panObstaclesRef = useRef(panObstacles);
   panObstaclesRef.current = panObstacles;
-  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const clusterRef = useRef<MarkerClusterGroup | null>(null);
   /** The selected marker, kept out of the cluster so it is never hidden. */
   const selectedRef = useRef<L.LayerGroup | null>(null);
   /** Markers on the map by location id, with the state they were built from. */
@@ -151,28 +152,36 @@ export function ClusteredMarkers({
   };
 
   useEffect(() => {
+    // The highest hail zone among a cluster's locations, null while none
+    // is known.
+    const maxZoneOf = (markers: L.Marker[]): number | null => {
+      const zones = markers
+        .map((m) => (m as ZonedMarker)._hailZone)
+        .filter((z): z is number => z != null);
+      return zones.length > 0 ? Math.max(...zones) : null;
+    };
     // Create the cluster group once and add it to the map.
-    const group = L.markerClusterGroup({
+    const group = new MarkerClusterGroup({
       chunkedLoading: true,
       maxClusterRadius: 60,
       showCoverageOnHover: false,
-      iconCreateFunction(cluster) {
+      // A round badge with the number only: wide "30 Standorte" pills
+      // overlapped each other once a portfolio had hundreds of locations.
+      // Its ring shows the worst hail zone inside, so a group of zone-6
+      // sites does not look like a group of zone-1 ones.
+      iconCreateFunction: (cluster) =>
+        clusterIcon(
+          cluster.getChildCount(),
+          maxZoneOf(cluster.getAllChildMarkers()),
+        ),
+      // The name screen readers announce for the cluster button (the
+      // plugin's default is an English "12 markers").
+      clusterLabel(cluster) {
         const count = cluster.getChildCount();
-        // A round badge with the number only: wide "30 Standorte" pills
-        // overlapped each other once a portfolio had hundreds of locations.
-        // Its ring shows the worst hail zone inside, so a group of zone-6
-        // sites does not look like a group of zone-1 ones.
-        const zones = cluster
-          .getAllChildMarkers()
-          .map((m) => (m as ZonedMarker)._hailZone)
-          .filter((z): z is number => z != null);
-        const maxZone = zones.length > 0 ? Math.max(...zones) : null;
-        const label = escapeHtml(
-          maxZone != null
-            ? `${count} ${t("dashboard.locations")}, ${t("map.page.clusterMaxZone", { zone: maxZone })}`
-            : `${count} ${t("dashboard.locations")}`,
-        );
-        return clusterIcon(count, maxZone, label);
+        const maxZone = maxZoneOf(cluster.getAllChildMarkers());
+        return maxZone != null
+          ? `${count} ${t("dashboard.locations")}, ${t("map.page.clusterMaxZone", { zone: maxZone })}`
+          : `${count} ${t("dashboard.locations")}`;
       },
     });
     map.addLayer(group);

@@ -16,7 +16,10 @@
     "paths": {
       "@renderer/*": ["./src/renderer/src/*"],
       "@studio/*": ["./src/studio/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "leaflet.markercluster": [
+        "./src/renderer/src/types/leaflet.markercluster.d.ts"
+      ]
     }
   }
 }
