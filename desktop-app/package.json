@@ -149,7 +149,17 @@
       "minimatch": "11.0.10"
     },
     "app-builder-lib": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.10",
+      "semver": "7.8.6",
+      "@electron/get": {
+        "semver": "6.3.2",
+        "global-agent": {
+          "semver": "7.8.6"
+        }
+      },
+      "tiny-async-pool": {
+        "semver": "5.7.3"
+      }
     },
     "@electron/universal": {
       "minimatch": "11.0.10",
@@ -168,6 +178,9 @@
     },
     "exceljs": {
       "unzipper": "0.12.5"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
     }
   }
 }
