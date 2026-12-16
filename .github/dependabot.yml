@@ -62,6 +62,12 @@ updates:
     # raising lower bounds every month is noise for a local training setup.
     versioning-strategy: increase-if-necessary
     open-pull-requests-limit: 2
+    # Dependabot updates each pin of requirements.lock.txt on its own, without
+    # resolving: sympy 1.14.0 (via torch) requires mpmath<1.4, so mpmath 1.4
+    # would make the lock uninstallable. Drop this once a sympy release allows it.
+    ignore:
+      - dependency-name: "mpmath"
+        versions: [">=1.4"]
     groups:
       pip-security:
         applies-to: security-updates
