@@ -537,7 +537,12 @@ then `gold.py adjudicate a b` and `gold.py compare a [b]`, which writes
 test labels instead; that is weaker (see `docs/detection-benchmark.md`,
 "Independent labels") and the report and model card say so. Vehicles cut
 by the tile edge are labelled when a recognisable part of them lies in the
-tile, in every pass.
+tile, in every pass. When the check fails, `gold.py adopt` replaces the
+assisted labels of the gold sites with the adjudicated ones, and
+`gold.py batch <name> --count 20` followed by `prepare --batch`,
+`adjudicate --batch` and `adopt --batch` relabels the remaining test sites;
+`data/test_labels.json` records each replaced site, and the gold gate
+passes once it covers every test site.
 
 **Second proposer.** `autolabel.py --second <weights>` runs a second,
 independently trained model (for example `yolo26x-obb.pt` from Ultralytics)

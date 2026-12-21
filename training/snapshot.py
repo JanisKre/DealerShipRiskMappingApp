@@ -39,6 +39,7 @@ TRACKED = [
     "reviews/*.jsonl",
     "val_sites.txt",
     "test_sites.txt",
+    "test_labels.json",
     "sites.csv",
     "app_sites.csv",
     "tiles.sha256",

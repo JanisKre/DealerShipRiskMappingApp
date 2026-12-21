@@ -495,6 +495,24 @@ report records the adjudication (`adjudication.json`) and the model card
 states it. The edge rule for every pass: a vehicle cut by the tile edge is
 labelled when a recognisable part of it lies in the tile.
 
+*Result and relabelling (2026-12).* Against the reconciled labels (3116
+vehicles on the 20 sites) the assisted labels had a miss rate of 7.9 %
+and a count bias of −2.25 % (95 % −3.8 % to −1.2 %), so the check failed
+again. At any overlap, about 100 vehicles (3.2 %, mostly dark vehicles in
+shadow or under trees) were missing from the assisted labels and 30 of
+their boxes were not vehicles; the rest of the miss rate is box geometry,
+mostly at tile edges. The protocol therefore relabels every test site:
+`gold.py adopt` replaces the assisted labels of the gold sample with the
+reconciled ones, and the remaining test sites go through the same blind
+pass and reconciliation in batches (`gold.py batch`). Each replaced site
+is recorded with its method in `data/test_labels.json`, after a label
+snapshot. The `gold-labels` gate passes when the gold check passes or when
+every test site is recorded there; the measurement of the assisted labels
+stays in the report and the model card, together with the remaining
+limitation that vehicles every pass missed are still missing. The model
+under test never trained on test sites, so replacing their labels needs no
+new training.
+
 **Release gates.** `release_candidate.py` writes `report.json` with these
 gates, all of which must pass: open-data lineage (no research-only or
 unknown source in the model passport), complete test split, WAPE, bias, not

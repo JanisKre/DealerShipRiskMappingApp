@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +29,7 @@ import gold  # noqa: E402
 import hub_publish  # noqa: E402
 import licences  # noqa: E402
 import passport  # noqa: E402
+import release_candidate  # noqa: E402
 import snapshot  # noqa: E402
 import stats  # noqa: E402
 import test_ledger  # noqa: E402
@@ -178,6 +180,62 @@ class Gold(unittest.TestCase):
         boxes = tiles["HE-osm1__0_0"]
         self.assertEqual(n, 2)
         self.assertEqual([(b["bucket"], b["proposedBy"]) for b in boxes], [("sure", "both"), ("check", "a"), ("check", gold.ASSISTED)])
+
+    def test_batches_draw_only_uncovered_test_sites(self):
+        sites = {f"ZY-osm{i}" for i in range(5)}
+        with mock.patch.object(gold, "test_sites", return_value=sites), mock.patch.object(gold, "reviewed_sites", return_value=sites):
+            try:
+                gold.cmd_batch(SimpleNamespace(name="unit-b1", count=2, seed=7))
+                gold.cmd_batch(SimpleNamespace(name="unit-b2", count=None, seed=7))
+                first = set(gold.gold_sites(gold.base_dir("unit-b1")))
+                rest = set(gold.gold_sites(gold.base_dir("unit-b2")))
+                self.assertEqual(len(first), 2)
+                self.assertEqual(first | rest, sites - set(gold.GOLD_SITES.read_text().split() if gold.GOLD_SITES.exists() else []))
+                self.assertFalse(first & rest)
+                with self.assertRaises(SystemExit):  # nothing left to draw
+                    gold.cmd_batch(SimpleNamespace(name="unit-b3", count=None, seed=7))
+            finally:
+                shutil.rmtree(gold.BATCHES, ignore_errors=True)
+
+    def test_batch_names_are_checked(self):
+        with self.assertRaises(SystemExit):
+            gold.base_dir("../outside")
+
+    def test_adopt_replaces_test_labels_and_records_provenance(self):
+        site, stem = "ZX-osm42", "ZX-osm42__0_0"
+        base = gold.base_dir("unit-adopt")
+        folder = base / gold.ADJUDICATED / "raw"
+        folder.mkdir(parents=True)
+        common.RAW.mkdir(parents=True, exist_ok=True)
+        (base / "sites.txt").write_text(f"{site}\n")
+        reconciled = {"checked": True, "shapes": [{"shape_type": "rotation", "label": "car", "points": [[0, 0], [10, 0], [10, 20], [0, 20]]}], "imagePath": f"{stem}.jpg"}
+        (folder / f"{stem}.json").write_text(json.dumps(reconciled))
+        (base / gold.ADJUDICATED / gold.ADJUDICATION_RECORD).write_text(json.dumps({"a": "a", "b": gold.ASSISTED, "independent": False}))
+        (common.RAW / f"{stem}.jpg").write_bytes(b"")
+        (common.RAW / f"{stem}.json").write_text(json.dumps({"checked": True, "shapes": [], "imagePath": f"{stem}.jpg"}))
+        try:
+            with mock.patch.object(gold, "test_sites", return_value={site}):
+                self.assertEqual(gold.adopt_labels(base, "unit-adopt", None), [site])
+                self.assertEqual(json.loads((common.RAW / f"{stem}.json").read_text()), reconciled)
+                record = gold.provenance()[site]
+                self.assertEqual(record["method"], "one blind pass, reconciled with the assisted labels")
+                self.assertEqual(gold.relabelled_test_sites(), {site})
+                with self.assertRaises(SystemExit):  # adopted once
+                    gold.adopt_labels(base, "unit-adopt", None)
+        finally:
+            shutil.rmtree(gold.BATCHES, ignore_errors=True)
+            gold.PROVENANCE.unlink(missing_ok=True)
+            for suffix in (".jpg", ".json"):
+                (common.RAW / f"{stem}{suffix}").unlink(missing_ok=True)
+
+    def test_gold_gate_passes_on_a_passing_check_or_a_fully_relabelled_test_split(self):
+        failed = {"passed": False, "decision": "label-test-blind", "assistedVsGold": {"missRate": 0.08, "countBias": -0.02}}
+        tests = {"HE-osm1", "HE-osm2"}
+        self.assertTrue(release_candidate.gold_gate({**failed, "passed": True}, tests, set())["passed"])
+        self.assertFalse(release_candidate.gold_gate(failed, tests, {"HE-osm1"})["passed"])
+        self.assertIn("1 of 2 test sites relabelled", release_candidate.gold_gate(failed, tests, {"HE-osm1"})["detail"])
+        self.assertTrue(release_candidate.gold_gate(failed, tests, tests)["passed"])
+        self.assertFalse(release_candidate.gold_gate(None, set(), set())["passed"])
 
     def test_assisted_and_adjudicated_are_reserved_annotator_names(self):
         for name in (gold.ADJUDICATED, gold.ASSISTED):

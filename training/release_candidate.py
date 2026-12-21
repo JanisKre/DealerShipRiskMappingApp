@@ -43,6 +43,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import gold as gold_labels
 import passport
 import stats
 import test_ledger
@@ -137,6 +138,22 @@ def fetch_years() -> dict[str, set[str]]:
     return years
 
 
+def gold_gate(gold: dict | None, tests: set[str], relabelled: set[str]) -> dict:
+    """Passes when the blind gold check passed, or when every test site carries labels
+    from a blind pass and an adjudication (gold.py adopt) because the check failed."""
+    before = (
+        f"assisted labels: miss {gold['assistedVsGold']['missRate']:.2%}, bias {gold['assistedVsGold']['countBias']:+.2%} ({gold['decision']})"
+        if gold
+        else "no blind gold check (gold.py)"
+    )
+    if gold and gold.get("passed"):
+        return {"gate": "gold-labels", "passed": True, "detail": before}
+    if tests and tests <= relabelled:
+        return {"gate": "gold-labels", "passed": True, "detail": f"all {len(tests)} test sites relabelled blind and adjudicated (gold.py adopt); before: {before}"}
+    covered = len(tests & relabelled)
+    return {"gate": "gold-labels", "passed": False, "detail": before + (f"; {covered} of {len(tests)} test sites relabelled" if covered else "")}
+
+
 def gates(p: dict, test_sum: dict, partial: bool, paired: dict | None, margin: float, states: set[str]) -> list[dict]:
     lineage = p["lineageSources"]
     bad = research_only(lineage) + [s for s in lineage if s == "unknown-ancestry"]
@@ -156,15 +173,21 @@ def gates(p: dict, test_sum: dict, partial: bool, paired: dict | None, margin: f
             "passed": paired is None or paired["interval"][1] <= margin,
             "detail": "no baseline given" if paired is None else f"paired |error| difference {paired['meanAbsErrorDifference']:+.2f} vehicles per site, 95 % up to {paired['interval'][1]:+.2f} (margin {margin:+.2f})",
         },
-        {
-            "gate": "gold-labels",
-            "passed": bool(gold and gold.get("passed")),
-            "detail": "no blind gold check (gold.py)" if gold is None else f"assisted labels: miss {gold['assistedVsGold']['missRate']:.2%}, bias {gold['assistedVsGold']['countBias']:+.2%} ({gold['decision']})",
-        },
+        gold_gate(gold, test_sites(), gold_labels.relabelled_test_sites()),
         {"gate": "no-app-sites", "passed": not app_sites, "detail": f"{len(app_sites)} app-harvested sites in training" if app_sites else "none"},
         {"gate": "licences-verified", "passed": not unverified, "detail": f"unverified imagery licences: {', '.join(unverified)}" if unverified else "all verified"},
     ]
     return out
+
+
+def test_label_summary() -> dict:
+    """How the test labels were made: counts per provenance method (gold.py adopt)."""
+    prov = gold_labels.provenance()
+    tests = test_sites()
+    methods: dict[str, int] = defaultdict(int)
+    for site in tests:
+        methods[prov[site]["method"] if site in prov else "assisted (model proposals confirmed by a person)"] += 1
+    return {"sites": len(tests), "methods": dict(sorted(methods.items()))}
 
 
 def pct(v: float) -> str:
@@ -284,12 +307,21 @@ def render_card(r: dict, repo_id: str) -> str:
             how = f"labelled blind by two people ({adj['a']}, {adj['b']}) and adjudicated"
         else:
             how = f"labelled blind ({r['gold']['gold']})"
+        assisted_left = (r.get("testLabels") or {}).get("methods", {}).get("assisted (model proposals confirmed by a person)")
+        relabelled = (r.get("testLabels") or {}).get("methods", {})
         lines += [
             f"Label quality: on {g['sites']} test sites {how}, the assisted test labels missed {pct(g['missRate'])}",
             f"of the vehicles and had a count bias of {g['countBias'] * 100:+.1f} % (95 % {g['countBiasInterval'][0] * 100:+.1f} % to {g['countBiasInterval'][1] * 100:+.1f} %).",
-            "Counts measured against these labels inherit that error.",
-            "",
         ]
+        if r.get("testLabels") and assisted_left != r["testLabels"]["sites"]:
+            parts = "; ".join(f"{n} sites: {m}" for m, n in relabelled.items())
+            lines += [
+                "The test labels were therefore replaced before scoring the model: " + parts + ".",
+                "Vehicles every pass missed are still missing from them.",
+            ]
+        else:
+            lines.append("Counts measured against these labels inherit that error.")
+        lines.append("")
     lines += ["### By stratum", "", "| Stratum | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
     for name, groups in r["strata"].items():
         for key, row in groups.items():
@@ -461,6 +493,7 @@ def main() -> None:
         "paired": paired,
         "baselineName": baseline_name,
         "gold": json.loads(gold_file.read_text()) if gold_file.exists() else None,
+        "testLabels": test_label_summary(),
         "gates": gate_rows,
         "publishable": all(g["passed"] for g in gate_rows),
         "passport": p,

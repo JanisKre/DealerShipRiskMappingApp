@@ -12,6 +12,20 @@ test set anchored on a model flatters it. This script measures it:
     python gold.py adjudicate a b                 # both passes → one folder where you decide the disagreements
     python gold.py adjudicate a assisted          # no second person: the blind pass against the assisted test labels
     python gold.py compare a [b]                  # assisted labels against the gold → data/gold/report.json
+    python gold.py adopt                          # the adjudicated labels replace the assisted test labels
+
+When the check fails, the protocol relabels every test site blind. The rest of the
+test sites go through the same steps in batches (data/gold/batches/<name>/):
+
+    python gold.py batch b1 --count 20            # 20 test sites not covered yet
+    python gold.py prepare --annotator a --batch b1
+    python gold.py adjudicate a assisted --batch b1
+    python gold.py adopt --batch b1
+
+`adopt` takes a label snapshot, copies the adjudicated labels over the test tiles in
+data/raw and records each site's label provenance in data/test_labels.json. Once
+every test site is listed there, release_candidate.py's gold gate passes on that
+record instead of the gold report (docs/detection-benchmark.md).
 
 `compare` reports, against the gold (the adjudicated labels when they exist, else
 annotator a):
@@ -44,8 +58,10 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import json
 import random
+import re
 import shutil
 from collections import defaultdict
 from pathlib import Path
@@ -65,6 +81,27 @@ GOLD_MAX_MISS = 0.01
 ADJUDICATED = "adjudicated"
 ASSISTED = "assisted"  # adjudicate against the assisted test labels instead of a second blind pass
 ADJUDICATION_RECORD = "adjudication.json"
+BATCHES = GOLD / "batches"
+PROVENANCE = DATA / "test_labels.json"
+EDGE_RULE = "A vehicle cut by the tile edge is labelled when a recognisable part of it lies in the tile."
+
+
+def base_dir(batch: str | None) -> Path:
+    """The gold sample (no batch) or one relabelling batch of further test sites."""
+    if batch is None:
+        return GOLD
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", batch):
+        raise SystemExit(f"batch names are lower-case letters, digits and '-': {batch!r}")
+    return BATCHES / batch
+
+
+def provenance() -> dict[str, dict]:
+    """Test sites whose labels were replaced by `adopt`, with how they were made."""
+    return json.loads(PROVENANCE.read_text()) if PROVENANCE.exists() else {}
+
+
+def relabelled_test_sites() -> set[str]:
+    return set(provenance()) & test_sites()
 
 
 def stratified(sites: list[str], count: int, seed: int) -> list[str]:
@@ -97,10 +134,30 @@ def cmd_draw(args) -> None:
     print(f"{len(picked)} gold sites → {GOLD_SITES}")
 
 
-def gold_sites() -> list[str]:
-    if not GOLD_SITES.exists():
-        raise SystemExit("no gold sample yet — run `gold.py draw` first")
-    return GOLD_SITES.read_text().split()
+def gold_sites(base: Path = GOLD) -> list[str]:
+    sites = base / "sites.txt"
+    if not sites.exists():
+        raise SystemExit("no gold sample yet — run `gold.py draw` first" if base == GOLD else f"no {sites} — run `gold.py batch` first")
+    return sites.read_text().split()
+
+
+def covered_sites() -> set[str]:
+    """Test sites already in the gold sample, in a batch, or relabelled."""
+    lists = [GOLD_SITES, *sorted(BATCHES.glob("*/sites.txt"))]
+    return {s for path in lists if path.exists() for s in path.read_text().split()} | set(provenance())
+
+
+def cmd_batch(args) -> None:
+    base = base_dir(args.name)
+    if base.exists():
+        raise SystemExit(f"{base} exists — a batch is drawn once")
+    pool = sorted((test_sites() & reviewed_sites()) - covered_sites())
+    if not pool:
+        raise SystemExit("every finished test site is already in the gold sample, a batch or relabelled")
+    picked = stratified(pool, args.count, args.seed) if args.count and args.count < len(pool) else pool
+    base.mkdir(parents=True)
+    (base / "sites.txt").write_text("".join(f"{s}\n" for s in picked))
+    print(f"{len(picked)} of {len(pool)} uncovered test sites → {base / 'sites.txt'}")
 
 
 def empty_tile(image_name: str, boxes: list[dict] | None = None, source: str = "blind") -> dict:
@@ -116,15 +173,15 @@ def empty_tile(image_name: str, boxes: list[dict] | None = None, source: str = "
     }
 
 
-def make_folder(name: str, tiles: dict[str, list[dict]] | None = None, source: str = "blind") -> Path:
+def make_folder(name: str, tiles: dict[str, list[dict]] | None = None, source: str = "blind", base: Path = GOLD) -> Path:
     """A studio data folder with the gold tiles; `tiles` pre-fills questions (adjudication)."""
-    folder = GOLD / name
+    folder = base / name
     if folder.exists():
         raise SystemExit(f"{folder} exists — finish it, or delete it to start over")
     raw, queue = folder / "raw", folder / "autolabel"
     raw.mkdir(parents=True)
     queue.mkdir()
-    sites = set(gold_sites())
+    sites = set(gold_sites(base))
     images = [p for p in sorted(RAW.glob("*.jpg")) if site_of(p) in sites]
     for img in images:
         shutil.copy2(img, raw / img.name)
@@ -143,9 +200,10 @@ def make_folder(name: str, tiles: dict[str, list[dict]] | None = None, source: s
 def cmd_prepare(args) -> None:
     if args.annotator in (ADJUDICATED, ASSISTED):
         raise SystemExit(f"'{args.annotator}' is reserved for `gold.py adjudicate`")
-    folder = make_folder(args.annotator)
+    folder = make_folder(args.annotator, base=base_dir(args.batch))
     print("Label every vehicle by hand, then finish each tile ('Kachel fertig'):")
     print(f"  TRAINING_DATA_DIR={folder} TRAINING_APP_MODELS_DIR={GOLD / 'models'} training/start_studio.sh")
+    print(EDGE_RULE)
     print("Do not look at the assisted labels of these sites meanwhile.")
 
 
@@ -163,8 +221,8 @@ def read_pass(folder: Path, stems: list[str], require_done: bool = True) -> dict
     return out
 
 
-def gold_stems() -> list[str]:
-    sites = set(gold_sites())
+def gold_stems(base: Path = GOLD) -> list[str]:
+    sites = set(gold_sites(base))
     return sorted(p.stem for p in RAW.glob("*.jpg") if site_of(p) in sites)
 
 
@@ -195,11 +253,12 @@ def adjudication_record(folder: Path) -> dict | None:
 def cmd_adjudicate(args) -> None:
     if args.a in (ADJUDICATED, ASSISTED):
         raise SystemExit(f"pass a must be a blind annotator folder, not '{args.a}'")
-    stems = gold_stems()
-    a = read_pass(GOLD / args.a / "raw", stems)
-    b = read_pass(RAW if args.b == ASSISTED else GOLD / args.b / "raw", stems)
+    base = base_dir(args.batch)
+    stems = gold_stems(base)
+    a = read_pass(base / args.a / "raw", stems)
+    b = read_pass(RAW if args.b == ASSISTED else base / args.b / "raw", stems)
     tiles, disagreements = merge_passes(a, b, args.a, args.b)
-    folder = make_folder(ADJUDICATED, tiles, source=f"adjudication of {args.a} and {args.b}")
+    folder = make_folder(ADJUDICATED, tiles, source=f"adjudication of {args.a} and {args.b}", base=base)
     independent = args.b != ASSISTED
     write_json_atomic(folder / ADJUDICATION_RECORD, {"a": args.a, "b": args.b, "independent": independent}, indent=1)
     print(f"{disagreements} disagreements are questions; boxes both drew are accepted (check them on the tile).")
@@ -256,6 +315,9 @@ def compare_passes(test: dict[str, list], gold: dict[str, list]) -> dict:
 
 def cmd_compare(args) -> None:
     stems = gold_stems()
+    replaced = sorted(set(gold_sites()) & set(provenance()))
+    if replaced:
+        raise SystemExit(f"the assisted labels of {len(replaced)} gold sites were replaced by `adopt` — {REPORT} keeps the measurement made before")
     adjudicated = GOLD / ADJUDICATED / "raw"
     use_adjudicated = adjudicated.exists() and not args.no_adjudicated
     gold_name = ADJUDICATED if use_adjudicated else args.a
@@ -301,6 +363,45 @@ def cmd_compare(args) -> None:
     print(f"→ {REPORT}")
 
 
+def adopt_labels(base: Path, batch: str | None, snapshot_id: str | None) -> list[str]:
+    """Copies the finished adjudicated labels of a sample or batch over the test tiles in
+    data/raw and records each site's provenance. Returns the adopted sites."""
+    folder = base / ADJUDICATED
+    record = adjudication_record(folder)
+    if record is None:
+        raise SystemExit(f"no adjudicated folder in {base} — run `gold.py adjudicate` first")
+    sites = gold_sites(base)
+    not_test = sorted(set(sites) - test_sites())
+    if not_test:
+        raise SystemExit(f"{len(not_test)} sites are not test sites (e.g. {not_test[0]}) — only test labels are replaced")
+    known = provenance()
+    again = sorted(set(sites) & set(known))
+    if again:
+        raise SystemExit(f"{len(again)} sites were adopted before (e.g. {again[0]})")
+    stems = gold_stems(base)
+    read_pass(folder / "raw", stems)  # refuses unfinished tiles
+    for stem in stems:
+        shutil.copy2(folder / "raw" / f"{stem}.json", RAW / f"{stem}.json")
+    method = "two blind passes, adjudicated" if record.get("independent") else "one blind pass, reconciled with the assisted labels"
+    stamp = dt.date.today().isoformat()
+    for site in sites:
+        known[site] = {"method": method, "batch": batch or "gold-sample", "adjudication": record, "adopted": stamp, "snapshotBefore": snapshot_id}
+    write_json_atomic(PROVENANCE, dict(sorted(known.items())), indent=1)
+    return sites
+
+
+def cmd_adopt(args) -> None:
+    import snapshot
+
+    base = base_dir(args.batch)
+    before = snapshot.take_or_warn(f"gold.py adopt {args.batch or 'gold-sample'}: before replacing test labels")
+    sites = adopt_labels(base, args.batch, before)
+    snapshot.take_or_warn(f"gold.py adopt {args.batch or 'gold-sample'}: {len(sites)} test sites relabelled")
+    total, done = test_sites(), relabelled_test_sites()
+    print(f"{len(sites)} test sites now carry the adjudicated labels; {len(done)} of {len(total)} test sites relabelled → {PROVENANCE}")
+    print("Rebuild the dataset (make_dataset.py) before scoring on test.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -309,17 +410,25 @@ def main() -> None:
     d.add_argument("--seed", type=int, default=7)
     d.add_argument("--redraw", action="store_true")
     d.add_argument("--include-open", action="store_true", help="also draw test sites that are not finished (no assisted labels to compare yet)")
+    b = sub.add_parser("batch", help="a relabelling batch of test sites not covered yet")
+    b.add_argument("name")
+    b.add_argument("--count", type=int, help="default: every uncovered test site")
+    b.add_argument("--seed", type=int, default=7)
     p = sub.add_parser("prepare", help="a blind labelling folder for one annotator")
     p.add_argument("--annotator", required=True)
+    p.add_argument("--batch", help="a batch from `gold.py batch` instead of the gold sample")
     j = sub.add_parser("adjudicate", help="merge two passes; disagreements become questions")
     j.add_argument("a", help="a blind annotator folder")
     j.add_argument("b", help=f"a second blind annotator folder, or '{ASSISTED}' for the assisted test labels")
+    j.add_argument("--batch")
+    o = sub.add_parser("adopt", help="the adjudicated labels replace the assisted test labels")
+    o.add_argument("--batch")
     c = sub.add_parser("compare", help="assisted labels against the gold → data/gold/report.json")
     c.add_argument("a")
     c.add_argument("b", nargs="?")
     c.add_argument("--no-adjudicated", action="store_true", help="use annotator a as gold even if an adjudicated pass exists")
     args = ap.parse_args()
-    {"draw": cmd_draw, "prepare": cmd_prepare, "adjudicate": cmd_adjudicate, "compare": cmd_compare}[args.cmd](args)
+    {"draw": cmd_draw, "batch": cmd_batch, "prepare": cmd_prepare, "adjudicate": cmd_adjudicate, "compare": cmd_compare, "adopt": cmd_adopt}[args.cmd](args)
 
 
 if __name__ == "__main__":
