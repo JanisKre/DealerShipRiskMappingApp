@@ -89,7 +89,9 @@ def take(message: str) -> str:
     write_tile_hashes()
     existing = [p for p in TRACKED if any(DATA.glob(p))]
     if existing:
-        git("add", "--all", "--force", "--", *existing)
+        # :(glob) makes git read ** like pathlib does (zero or more folders): without it
+        # `gold/**/*.txt` misses gold/sites.txt and the whole add fails.
+        git("add", "--all", "--force", "--", *(f":(glob){p}" for p in existing))
     staged = git("diff", "--cached", "--name-only", check=False)
     has_head = git("rev-parse", "--verify", "--quiet", "HEAD", check=False) != ""
     if staged or not has_head:

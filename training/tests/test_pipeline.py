@@ -158,6 +158,17 @@ class Snapshot(unittest.TestCase):
         (common.RAW / "HE-osm1__0_0.json").write_text(json.dumps({"shapes": [1]}))
         self.assertNotEqual(snapshot.take("unit 2"), first)
 
+    @unittest.skipUnless(shutil.which("git"), "git missing")
+    def test_take_records_files_directly_under_a_double_star_folder(self):
+        gold_sites = common.DATA / "gold" / "sites.txt"
+        gold_sites.parent.mkdir(parents=True, exist_ok=True)
+        gold_sites.write_text("HE-osm1\n")
+        try:
+            sid = snapshot.take("unit gold")
+            self.assertIn("gold/sites.txt", snapshot.git("show", "--name-only", "--format=", sid).split())
+        finally:
+            gold_sites.unlink()
+
 
 class Gold(unittest.TestCase):
     def test_perfect_assisted_labels_have_no_miss_and_no_bias(self):
