@@ -23,6 +23,12 @@ for `review.py --audit`.
 Decisions you make in review.py are stored in the same file. Re-running keeps
 those decisions for boxes that are still found, unless --reset.
 
+With `--missing-only SCORE` the audit asks only about boxes no label covers, down to
+that merged score, and queues only tiles with a question. It is meant for one public
+model whose scores are low on this imagery:
+
+    python autolabel.py --audit --missing-only 0.02 --weights yolo26x-obb.pt --dota --sites ...
+
 Independent second proposer (`--second`): eight passes of one model agree with
 each other on what that model can see — a vehicle it cannot see gets 0 of 8 votes
 and never becomes a question. A second model of another lineage (default the
@@ -292,6 +298,12 @@ def audit_boxes(image: Path, boxes: list[dict], buckets: Buckets, second: list[d
     return questions
 
 
+def missing_boxes(image: Path, boxes: list[dict], min_score: float) -> list[dict]:
+    """Audit questions about possibly missing vehicles only: boxes no label covers."""
+    hits = match([b["corners"] for b in boxes], [c for _, c in corrected_labels(image)], AUDIT_MATCH_IOU)
+    return [{**b, "proposedBy": "own"} for b, j in zip(boxes, hits) if j < 0 and b["score"] >= min_score]
+
+
 # --- per-tile files -----------------------------------------------------------
 
 
@@ -367,6 +379,7 @@ def main() -> None:
     ap.add_argument("--sites", nargs="*", help="only these site ids")
     ap.add_argument("--eval", action="store_true", help="label the validation sites into data/autolabel-eval/")
     ap.add_argument("--audit", action="store_true", help="look for vehicles missing in finished sites → data/autolabel-audit/")
+    ap.add_argument("--missing-only", type=float, metavar="SCORE", help="with --audit: ask only about boxes no label covers, from this merged score on")
     ap.add_argument("--reset", action="store_true", help="forget earlier decisions for the labelled tiles")
     ap.add_argument("--dota", action="store_true", help="weights are DOTA start weights (yolo11s-obb.pt): keep vehicles only, default --imgsz 448")
     ap.add_argument("--imgsz", type=int, help=f"default {TILE_PX}, 448 with --dota (cars at the scale DOTA learned)")
@@ -377,6 +390,8 @@ def main() -> None:
     ap.add_argument("--second-conf", type=float, default=SECOND_QUESTION_CONF, help="score from which a box only the second model finds becomes a question")
     args = ap.parse_args()
 
+    if args.missing_only is not None and (not args.audit or args.second):
+        ap.error("--missing-only needs --audit and does not combine with --second")
     if blind_folder():
         raise SystemExit(f"{DATA} is a blind labelling folder (gold.py): no model suggestions may be written into it")
 
@@ -417,7 +432,11 @@ def main() -> None:
     for n, image in enumerate(todo, 1):
         boxes = predict_tile(model, image, args.device, imgsz, args.dota)
         second_boxes = predict_second(second, image, args.device, args.second_imgsz, args.second_dota) if second else []
-        if args.audit:
+        if args.missing_only is not None:
+            boxes = missing_boxes(image, boxes, args.missing_only)
+            if not boxes:
+                continue
+        elif args.audit:
             boxes = audit_boxes(image, boxes, BUCKETS, second_boxes, args.second_conf)
         else:
             boxes = with_second(boxes, second_boxes, args.second_conf)

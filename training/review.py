@@ -148,7 +148,7 @@ def write_xanylabeling(stem: str, tile: dict, audit: bool) -> None:
 
 
 def sync_label_sidecar(stem: str, data: dict) -> None:
-    """After an audit merge the tile's labels are the X-AnyLabeling shapes, not what the
+    """After an audit merge (or `gold.py adopt`) the tile's labels are the X-AnyLabeling shapes, not what the
     Labeln tab's sidecar (data/autolabel/<stem>.json) remembers. Without this, editing the
     tile there again would rewrite the labels from the stale sidecar and silently undo the
     audit. The sidecar's boxes become the merged labels, as decided boxes."""
@@ -178,7 +178,8 @@ def sync_label_sidecar(stem: str, data: dict) -> None:
     for i, b in enumerate(boxes):
         b["id"] = i
     tile["boxes"] = boxes
-    tile["auditMerged"] = data["auditMerged"]
+    if "auditMerged" in data:
+        tile["auditMerged"] = data["auditMerged"]
     write_json_atomic(path, tile)
 
 

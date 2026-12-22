@@ -224,10 +224,14 @@ class Gold(unittest.TestCase):
         (base / gold.ADJUDICATED / gold.ADJUDICATION_RECORD).write_text(json.dumps({"a": "a", "b": gold.ASSISTED, "independent": False}))
         (common.RAW / f"{stem}.jpg").write_bytes(b"")
         (common.RAW / f"{stem}.json").write_text(json.dumps({"checked": True, "shapes": [], "imagePath": f"{stem}.jpg"}))
+        sidecar = common.DATA / "autolabel" / f"{stem}.json"
+        sidecar.parent.mkdir(parents=True, exist_ok=True)
+        sidecar.write_text(json.dumps({**gold.empty_tile(f"{stem}.jpg"), "done": True}))
         try:
             with mock.patch.object(gold, "test_sites", return_value={site}):
                 self.assertEqual(gold.adopt_labels(base, "unit-adopt", None), [site])
                 self.assertEqual(json.loads((common.RAW / f"{stem}.json").read_text()), reconciled)
+                self.assertEqual([b["corners"] for b in json.loads(sidecar.read_text())["boxes"]], [reconciled["shapes"][0]["points"]])
                 record = gold.provenance()[site]
                 self.assertEqual(record["method"], "one blind pass, reconciled with the assisted labels")
                 self.assertEqual(gold.relabelled_test_sites(), {site})
@@ -236,6 +240,7 @@ class Gold(unittest.TestCase):
         finally:
             shutil.rmtree(gold.BATCHES, ignore_errors=True)
             gold.PROVENANCE.unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
             for suffix in (".jpg", ".json"):
                 (common.RAW / f"{stem}{suffix}").unlink(missing_ok=True)
 
@@ -362,6 +367,16 @@ class Buckets(unittest.TestCase):
         self.assertEqual(autolabel.bucket_for(b, buckets, audit=False, strict=True), "check")
         self.assertEqual(autolabel.bucket_for({**b, "support": 0.8}, buckets, audit=False, strict=True), "sure")
         self.assertEqual(autolabel.bucket_for({**b, "proposedBy": "second"}, buckets, audit=False, strict=False), "check")
+
+    @unittest.skipUnless(HAS_TORCH, "torch missing")
+    def test_missing_only_asks_about_uncovered_boxes_above_the_score(self):
+        import autolabel  # noqa: PLC0415
+
+        box = lambda x, score: {"cls": 0, "corners": [list(p) for p in geometry.rect(x, 0, x + 20, 45)], "score": score}  # noqa: E731
+        labels = [(0, geometry.rect(0, 0, 20, 45))]
+        with mock.patch.object(autolabel, "corrected_labels", return_value=labels):
+            asked = autolabel.missing_boxes(Path("x.jpg"), [box(1, 0.9), box(100, 0.03), box(200, 0.01)], 0.02)
+        self.assertEqual([b["score"] for b in asked], [0.03])
 
 
 if __name__ == "__main__":

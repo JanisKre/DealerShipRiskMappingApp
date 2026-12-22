@@ -542,7 +542,9 @@ assisted labels of the gold sites with the adjudicated ones, and
 `gold.py batch <name> --count 20` followed by `prepare --batch`,
 `adjudicate --batch` and `adopt --batch` relabels the remaining test sites;
 `data/test_labels.json` records each replaced site, and the gold gate
-passes once it covers every test site.
+passes once it covers every test site. `autolabel.py --audit --missing-only`
+is a cheaper check for missing vehicles that finds about a quarter of them
+and does not count as relabelling.
 
 **Second proposer.** `autolabel.py --second <weights>` runs a second,
 independently trained model (for example `yolo26x-obb.pt` from Ultralytics)

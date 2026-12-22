@@ -69,6 +69,7 @@ from pathlib import Path
 import stats
 from common import BLIND_MARKER, DATA, RAW, TILE_PX, corrected_labels, native_gsd, reviewed_sites, site_of, test_sites, tile_checked, write_json_atomic
 from geometry import greedy_match
+from review import sync_label_sidecar
 from tiles import FORMAT_VERSION
 
 GOLD = DATA / "gold"
@@ -382,6 +383,8 @@ def adopt_labels(base: Path, batch: str | None, snapshot_id: str | None) -> list
     read_pass(folder / "raw", stems)  # refuses unfinished tiles
     for stem in stems:
         shutil.copy2(folder / "raw" / f"{stem}.json", RAW / f"{stem}.json")
+        # Without this, editing the tile in the Labeln tab would bring the old labels back.
+        sync_label_sidecar(stem, json.loads((RAW / f"{stem}.json").read_text()))
     method = "two blind passes, adjudicated" if record.get("independent") else "one blind pass, reconciled with the assisted labels"
     stamp = dt.date.today().isoformat()
     for site in sites:

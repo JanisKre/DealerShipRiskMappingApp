@@ -513,6 +513,18 @@ limitation that vehicles every pass missed are still missing. The model
 under test never trained on test sites, so replacing their labels needs no
 new training.
 
+*Targeted check of the remaining 40 test sites (2026-12-22).* The owner
+chose a cheaper step for these sites instead of the blind pass: the public
+DOTA model YOLO26x, which never saw our labels, proposes vehicles that no
+label covers (`autolabel.py --audit --missing-only 0.02`, eight passes at
+448 px), and a person decides each one. Measured on the 20 gold sites, this
+finds 28 of the 100 vehicles missing from the assisted labels, with 121
+questions; adding a 640 px run and single passes raises that to 33 with 440
+questions. The step therefore removes about a quarter of the gaps and does
+not bring the assisted labels under the 1 % limits. It does not count as
+relabelling: these sites are not recorded in `data/test_labels.json`, and
+the `gold-labels` gate is unchanged.
+
 **Release gates.** `release_candidate.py` writes `report.json` with these
 gates, all of which must pass: open-data lineage (no research-only or
 unknown source in the model passport), complete test split, WAPE, bias, not
