@@ -96,6 +96,11 @@ export interface AppState {
    * address not found) from the queue and the error list.
    */
   discardUnlocatedInput: (id: string) => void;
+  /**
+   * Gives such a row its place and analyses it like a new site, with
+   * everything else its file said. Nothing happens when the row is gone.
+   */
+  locateInput: (id: string, place: SitePlace) => Promise<void>;
   /** IDs whose background analysis is currently running (pin feedback). */
   analyzingIds: string[];
   /** Locations whose manually edited boundary has not been re-detected yet. */

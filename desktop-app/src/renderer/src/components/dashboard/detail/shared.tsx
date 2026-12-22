@@ -1,8 +1,14 @@
-import type { AnalyzedDealership } from "@shared/types";
+import type { DealershipInput } from "@shared/types";
 
 /** Address without a leading copy of the name ("Autohaus X, 01219 …"). */
-export function addressLine(d: AnalyzedDealership): string {
-  const address = d.address ?? `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`;
+export function addressLine(
+  d: Pick<DealershipInput, "name" | "address" | "lat" | "lon">,
+): string {
+  const address =
+    d.address ??
+    (d.lat != null && d.lon != null
+      ? `${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`
+      : "");
   const prefix = `${d.name}, `;
   return address.startsWith(prefix) ? address.slice(prefix.length) : address;
 }

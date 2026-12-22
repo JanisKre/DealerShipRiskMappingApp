@@ -1653,8 +1653,13 @@
           "analyzing": "Possible once the running analysis has finished.",
           "pending": "Possible once the location has been analyzed.",
           "scanning": "Possible once the image series has been counted.",
-          "unchanged": "Nothing changed yet."
-        }
+          "unchanged": "Nothing changed yet.",
+          "noPoint": "Pick a result or type coordinates."
+        },
+        "rowTitle": "Correct address",
+        "rowDescription": "{{name}} is then analyzed. Everything else from the file stays.",
+        "rowApply": "Analyze",
+        "noPosition": "no position yet"
       }
     },
     "hailEal": "Hail EAL",
@@ -2248,7 +2253,8 @@
       "andMore_other": "and {{count}} more",
       "inRadiusDistanceChip": "{{distance}} km · in radius",
       "added": "“{{name}}” added and analyzed",
-      "searchingPlaces": "Searching…"
+      "searchingPlaces": "Searching…",
+      "unlocatedLocate": "Correct address"
     },
     "hailZones": {
       "loading": "Loading postcode outlines…",

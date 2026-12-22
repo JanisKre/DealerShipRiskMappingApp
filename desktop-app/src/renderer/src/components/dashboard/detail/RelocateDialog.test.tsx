@@ -105,4 +105,36 @@ describe("RelocateDialog", () => {
     expect(apply().disabled).toBe(true);
     expect(screen.getByText(/laufende Analyse/)).toBeTruthy();
   });
+
+  it("gives an unlocated row a place, starting from the file's address", async () => {
+    const locateInput = vi.fn(async () => undefined);
+    const row = { id: "u", name: "Autohaus Ohneort", address: "Weg 99, Ort" };
+    useAppStore.setState({
+      locateInput,
+      // Another batch runs; this row already failed in it.
+      analyzing: true,
+      analysisErrors: { u: "Address could not be resolved: Weg 99" },
+    });
+    renderWithProviders(
+      <MemoryRouter>
+        <RelocateDialog d={row} open onOpenChange={onOpenChange} />
+      </MemoryRouter>,
+    );
+    const search = screen.getByRole<HTMLInputElement>("combobox");
+    expect(search.value).toBe("Weg 99, Ort");
+    const analyze = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Analysieren",
+    });
+    expect(analyze.disabled).toBe(true);
+    expect(screen.getByText(/Wähle einen Treffer/)).toBeTruthy();
+    await typePoint("47.0, 11.0");
+    expect(screen.queryByText(/Anderes Gelände/)).toBeNull();
+    fireEvent.click(analyze);
+    expect(locateInput).toHaveBeenCalledWith("u", {
+      address: "Weg 99, Ort",
+      lat: 47,
+      lon: 11,
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
 });

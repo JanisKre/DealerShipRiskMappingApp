@@ -140,3 +140,18 @@ export function placeChange(
     movedM: Math.round(haversineM(from.lat, from.lon, to.lat, to.lon)),
   };
 }
+
+/** The history entry of an imported row that got its place by hand. */
+export function inputPlaceChange(
+  row: { address?: string },
+  to: SitePlace,
+): Omit<DealershipChange, "at"> {
+  return {
+    kind: "locationChanged",
+    ...(row.address ? { before: row.address.slice(0, HISTORY_TEXT_MAX) } : {}),
+    after: (to.address && to.address !== row.address
+      ? to.address
+      : pointText(to)
+    ).slice(0, HISTORY_TEXT_MAX),
+  };
+}

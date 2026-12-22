@@ -12,15 +12,15 @@ const SECTIONS: Section[] = [
     body: {
       en: [
         "The address search does not know the address as it is written. The row is kept but has no place on the map and enters no sum.",
-        "Before the import, choose the pencil in the preview row and correct the address, or accept a “Suggested correction”. After the import you find the row above the location list under “n rows not on the map yet”. It cannot be edited there, see [add or delete a site](map#add-and-delete).",
+        "Before the import, choose the pencil in the preview row and correct the address, or accept a “Suggested correction”. After the import you find the row above the location list under “n rows not on the map yet”. The pencil corrects it there too, see [add or delete a site](map#add-and-delete).",
       ],
       de: [
         "Die Adresssuche kennt die Adresse in dieser Schreibweise nicht. Die Zeile bleibt erhalten, hat aber keinen Platz auf der Karte und geht in keine Summe ein.",
-        "Vor dem Import klickst du in der Vorschau auf den Stift der Zeile und korrigierst die Adresse, oder du nimmst einen „Korrekturvorschlag“ an. Nach dem Import steht die Zeile über der Standortliste unter „n Zeilen noch nicht auf der Karte“. Ändern lässt sie sich dort nicht, siehe [Standort hinzufügen oder löschen](map#add-and-delete).",
+        "Vor dem Import klickst du in der Vorschau auf den Stift der Zeile und korrigierst die Adresse, oder du nimmst einen „Korrekturvorschlag“ an. Nach dem Import steht die Zeile über der Standortliste unter „n Zeilen noch nicht auf der Karte“. Dort korrigierst du sie ebenfalls mit dem Stift, siehe [Standort hinzufügen oder löschen](map#add-and-delete).",
       ],
       fr: [
         "La recherche d’adresses ne connaît pas l’adresse telle qu’elle est écrite. La ligne est conservée, mais elle n’a pas de place sur la carte et n’entre dans aucune somme.",
-        "Avant l’import, cliquez sur le crayon de la ligne dans l’aperçu et corrigez l’adresse, ou acceptez une « Correction proposée ». Après l’import, la ligne figure au-dessus de la liste des sites : « n lignes pas encore sur la carte ». Elle ne s’y modifie pas, voir [ajouter ou supprimer un site](map#add-and-delete).",
+        "Avant l’import, cliquez sur le crayon de la ligne dans l’aperçu et corrigez l’adresse, ou acceptez une « Correction proposée ». Après l’import, la ligne figure au-dessus de la liste des sites : « n lignes pas encore sur la carte ». Le crayon permet de la corriger là aussi, voir [ajouter ou supprimer un site](map#add-and-delete).",
       ],
     },
     list: {

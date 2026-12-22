@@ -302,6 +302,7 @@ const SHOTS = {
           app.part("map.locationsPanel.unlocatedFailed", row),
           "text-below+64,-10",
         ],
+        [app.button("map.locationsPanel.unlocatedLocate"), "below"],
         [app.button("map.locationsPanel.unlocatedDiscard"), "below"],
       ];
     },

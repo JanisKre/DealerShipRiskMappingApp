@@ -50,6 +50,7 @@ export function PlaceSearch({
   onEscape,
   directoryHints = false,
   disabled = false,
+  initialValue = "",
 }: Readonly<{
   /** Accessible name of the field. */
   label: string;
@@ -61,9 +62,11 @@ export function PlaceSearch({
   /** Offer the dealer directory (download, update) under the field. */
   directoryHints?: boolean;
   disabled?: boolean;
+  /** Searched for at once, for example the address to correct. */
+  initialValue?: string;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   /** Query the current suggestions (or the "no matches" note) belong to. */
   const [answeredFor, setAnsweredFor] = useState<string | null>(null);

@@ -252,6 +252,70 @@ describe("import row accounting (UW-07) and per-result persistence (UW-04)", () 
   });
 });
 
+describe("giving an unlocated row its place", () => {
+  const row = {
+    id: "nf",
+    name: "Autohaus Ohneort",
+    address: "Unbekannter Weg 99, 99999 Musterstadt",
+    assetValue: 750_000,
+    contractId: "V-7",
+  };
+  const place = { address: "Marienplatz 1, 80331 München", lat: 48, lon: 11 };
+
+  beforeEach(async () => {
+    api.saveSession.mockResolvedValue(undefined);
+    useAppStore.setState({ dealerships: [] });
+    api.analyzeDealership.mockRejectedValueOnce(
+      new Error("Address could not be resolved: Unbekannter Weg 99"),
+    );
+    await useAppStore.getState().analyzeAll([row]);
+    expect(unlocatedInputs(useAppStore.getState())).toHaveLength(1);
+  });
+
+  it("analyses it there with everything the file said", async () => {
+    api.analyzeDealership.mockImplementationOnce(async (input) => ({
+      ...input,
+      risk: { overallScore: 10 },
+    }));
+    await useAppStore.getState().locateInput("nf", place);
+    const state = useAppStore.getState();
+    expect(unlocatedInputs(state)).toEqual([]);
+    expect(state.pendingAnalysis).toEqual([]);
+    expect(state.failedInputs).toEqual({});
+    expect(state.analysisErrors).toEqual({});
+    expect(state.dealerships).toHaveLength(1);
+    expect(state.dealerships[0]).toMatchObject({
+      ...place,
+      id: "nf",
+      assetValue: 750_000,
+      contractId: "V-7",
+      risk: { overallScore: 10 },
+    });
+    expect(state.dealerships[0].history).toMatchObject([
+      { kind: "locationChanged", before: row.address, after: place.address },
+      { kind: "analyzed" },
+    ]);
+  });
+
+  it("keeps the row and its place when the analysis fails", async () => {
+    api.analyzeDealership.mockRejectedValueOnce(new Error("offline"));
+    await useAppStore.getState().locateInput("nf", place);
+    const state = useAppStore.getState();
+    expect(state.analysisErrors.nf).toContain("offline");
+    expect(state.pendingAnalysis).toMatchObject([
+      { id: "nf", lat: 48, contractId: "V-7" },
+    ]);
+  });
+
+  it("does nothing for a row discarded meanwhile", async () => {
+    useAppStore.getState().discardUnlocatedInput("nf");
+    api.analyzeDealership.mockClear();
+    await useAppStore.getState().locateInput("nf", place);
+    expect(api.analyzeDealership).not.toHaveBeenCalled();
+    expect(useAppStore.getState().dealerships).toEqual([]);
+  });
+});
+
 describe("createCoalescedSaver", () => {
   it("never overlaps saves and runs one follow-up for late requests", async () => {
     let active = 0;

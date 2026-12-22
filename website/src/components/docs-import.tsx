@@ -281,16 +281,19 @@ const DIALOG: Section[] = [
         en: [
           "How many rows are not on the map yet.",
           "The reason. “Try again” in the red notice repeats the search.",
+          "“Correct address” gives the row its place.",
           "“Discard row” removes it.",
         ],
         de: [
           "Wie viele Zeilen noch nicht auf der Karte sind.",
           "Der Grund. „Erneut versuchen“ im roten Hinweis wiederholt die Suche.",
+          "„Adresse korrigieren“ gibt der Zeile ihren Ort.",
           "„Zeile verwerfen“ entfernt sie.",
         ],
         fr: [
           "Combien de lignes ne sont pas encore sur la carte.",
           "La raison. « Réessayer » dans l’avis rouge relance la recherche.",
+          "« Corriger l’adresse » donne son emplacement à la ligne.",
           "« Supprimer la ligne » la retire.",
         ],
       },

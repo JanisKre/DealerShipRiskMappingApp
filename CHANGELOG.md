@@ -9,6 +9,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Correct imported rows whose address was not found.** The pencil next to
+  such a row in the location list opens the place search with the address of
+  the file. The row is then analyzed with its contract data; before, it could
+  only be discarded and typed in again.
 - **Correct the address or position of a site.** "Correct address or
   position…" under "More actions" in the site detail takes an address, a
   business or coordinates and analyzes the site there. On the same lot your

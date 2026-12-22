@@ -188,7 +188,12 @@ same search, or typed coordinates, and analyzes the site at the new place
 
 The history records it as `locationChanged` with both places and the
 distance. A re-analysis still running for the old place is discarded.
-Rows that were never located cannot be corrected this way.
+
+An imported row whose address was not found has the same dialog, behind the
+pencil in the location list. It starts the search with the address of the
+file. The row is then analyzed as a new site at the chosen place with all
+its other columns (`locateInput`), and the history names both addresses. If
+that analysis fails, the row keeps its new place and can be retried.
 
 ## Limitations
 

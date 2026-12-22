@@ -11,6 +11,7 @@ import {
   DEFAULT_PORTFOLIO_NAME,
   withoutKey,
   errorMessage,
+  withChange,
   withChanges,
 } from "./helpers";
 import {
@@ -34,8 +35,47 @@ import {
   planRenewal,
   renewalHistory,
 } from "@shared/renewal";
-import { relocationRequestOf, staysOnLot } from "@shared/relocation";
+import {
+  inputPlaceChange,
+  relocationRequestOf,
+  staysOnLot,
+} from "@shared/relocation";
 import { mergeAnswers } from "@shared/site-questions";
+
+/** Puts new inputs on the map and analyses them. */
+async function analyzeNew(
+  fresh: DealershipInput[],
+  set: StoreSet,
+  get: () => AppState,
+): Promise<void> {
+  // Make pending pins with coordinates visible immediately — in one update,
+  // not one store write (and map rebuild) per imported row.
+  const pendingPins = fresh.filter(
+    (input) => input.lat != null && input.lon != null,
+  ) as AnalyzedDealership[];
+  if (pendingPins.length > 0) {
+    set((s) => ({ dealerships: [...s.dealerships, ...pendingPins] }));
+  }
+
+  const freshIds = fresh.map((f) => f.id);
+  set((s) => ({
+    lastAddedIds: freshIds,
+    // Single address → select directly so the map flies to it.
+    selectedId: freshIds.length === 1 ? freshIds[0] : s.selectedId,
+    analyzing: true,
+    progress: { done: 0, total: fresh.length, startedAt: Date.now() },
+    analysisCancelRequested: false,
+    analysisErrors: fresh.reduce<Record<string, string>>(
+      (errors, input) => {
+        delete errors[input.id];
+        return errors;
+      },
+      { ...get().analysisErrors },
+    ),
+  }));
+
+  await runAnalysisQueue(fresh, set, get);
+}
 
 /** Analysis runs: batches, re-analysis, resume, retry and import. */
 export function analysisActions(
@@ -52,6 +92,7 @@ export function analysisActions(
   | "attachAnalysisJob"
   | "resumeAnalysis"
   | "discardUnlocatedInput"
+  | "locateInput"
   | "discardPendingAnalysis"
   | "retryFailedAnalyses"
   | "addAndAnalyze"
@@ -206,6 +247,25 @@ export function analysisActions(
       await runAnalysisQueue(inputs, set, get);
     },
 
+    locateInput: async (id, place) => {
+      const s = get();
+      const row =
+        s.pendingAnalysis.find((p) => p.id === id) ?? s.failedInputs[id];
+      if (!row || s.dealerships.some((d) => d.id === id)) return;
+      const { address: _notFound, ...rest } = row;
+      const located = {
+        ...rest,
+        ...(place.address ? { address: place.address } : {}),
+        lat: place.lat,
+        lon: place.lon,
+      };
+      await analyzeNew(
+        [withChange(located, inputPlaceChange(row, place))],
+        set,
+        get,
+      );
+    },
+
     discardUnlocatedInput: (id) => {
       set((s) => ({
         pendingAnalysis: s.pendingAnalysis.filter((p) => p.id !== id),
@@ -264,33 +324,7 @@ export function analysisActions(
       );
       if (fresh.length === 0) return duplicates.length;
 
-      // Make pending pins with coordinates visible immediately — in one update,
-      // not one store write (and map rebuild) per imported row.
-      const pendingPins = fresh.filter(
-        (input) => input.lat != null && input.lon != null,
-      ) as AnalyzedDealership[];
-      if (pendingPins.length > 0) {
-        set((s) => ({ dealerships: [...s.dealerships, ...pendingPins] }));
-      }
-
-      const freshIds = fresh.map((f) => f.id);
-      set((s) => ({
-        lastAddedIds: freshIds,
-        // Single address → select directly so the map flies to it.
-        selectedId: freshIds.length === 1 ? freshIds[0] : s.selectedId,
-        analyzing: true,
-        progress: { done: 0, total: fresh.length, startedAt: Date.now() },
-        analysisCancelRequested: false,
-        analysisErrors: fresh.reduce<Record<string, string>>(
-          (errors, input) => {
-            delete errors[input.id];
-            return errors;
-          },
-          { ...get().analysisErrors },
-        ),
-      }));
-
-      await runAnalysisQueue(fresh, set, get);
+      await analyzeNew(fresh, set, get);
       return duplicates.length;
     },
 

@@ -14,6 +14,7 @@ import {
   MapPinned,
   MoreHorizontal,
   Paperclip,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -90,6 +91,8 @@ import { LocationRow, type Row, neighborSummaryText } from "./LocationRow";
 import { AddLocationField } from "./AddLocationField";
 import { DeleteSelectedDialog } from "./DeleteSelectedDialog";
 import { BulkReviewDialog } from "./BulkReviewDialog";
+import { RelocateDialog } from "@renderer/components/dashboard/detail/RelocateDialog";
+import type { DealershipInput } from "@shared/types";
 
 const ADD_ADDRESS_BUTTON_ID = "locations-add-address";
 
@@ -166,6 +169,8 @@ export function LocationsPanel({
   const uploadRef = useRef<HTMLInputElement>(null);
   const removeDealerships = useAppStore((s) => s.removeDealerships);
   const discardUnlocated = useAppStore((s) => s.discardUnlocatedInput);
+  /** The unlocated row whose address is being corrected. */
+  const [locating, setLocating] = useState<DealershipInput | null>(null);
   const pendingAnalysis = useAppStore((s) => s.pendingAnalysis);
   const failedInputs = useAppStore((s) => s.failedInputs);
   const analysisErrors = useAppStore((s) => s.analysisErrors);
@@ -932,6 +937,17 @@ export function LocationsPanel({
                                 t("map.locationsPanel.notAnalyzed")}
                       </div>
                     </div>
+                    {(error || !batchRunning) && (
+                      <HintButton
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={t("map.locationsPanel.unlocatedLocate")}
+                        onClick={() => setLocating(input)}
+                      >
+                        <Pencil />
+                      </HintButton>
+                    )}
                     {error && (
                       <HintButton
                         type="button"
@@ -1060,6 +1076,13 @@ export function LocationsPanel({
             setSelectedReviewStatus(status, reason);
           }}
         />
+        {locating && (
+          <RelocateDialog
+            d={locating}
+            open
+            onOpenChange={() => setLocating(null)}
+          />
+        )}
         <DeleteSelectedDialog
           open={confirmingDelete}
           count={selectedIds.size}

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw } from "lucide-react";
 import { haversineM } from "@shared/geo";
 import { changesPlace, staysOnLot, type SitePlace } from "@shared/relocation";
-import type { AnalyzedDealership } from "@shared/types";
+import type { AnalyzedDealership, DealershipInput } from "@shared/types";
 import {
   Alert,
   AlertDescription,
@@ -43,13 +43,18 @@ const ADDRESS_HOLDS_M = 1_000;
  * the click what the new analysis keeps and what it starts again
  * (shared/relocation.ts). A failure leaves the site and the entries as
  * they were.
+ *
+ * Also gives an imported row whose address was not found its place: the
+ * search starts with the address of the file, and the row is analysed with
+ * everything else the file said about it.
  */
 export function RelocateDialog({
   d,
   open,
   onOpenChange,
 }: Readonly<{
-  d: AnalyzedDealership;
+  /** A stored site, or an imported row without coordinates. */
+  d: AnalyzedDealership | DealershipInput;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }>): React.JSX.Element {
@@ -68,27 +73,39 @@ export function RelocateDialog({
   );
 }
 
+function isLocated(
+  d: AnalyzedDealership | DealershipInput,
+): d is AnalyzedDealership {
+  return d.lat != null && d.lon != null;
+}
+
 function RelocateForm({
   d,
   onClose,
 }: Readonly<{
-  d: AnalyzedDealership;
+  d: AnalyzedDealership | DealershipInput;
   onClose: () => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "dashboard.detailDialog.relocate";
+  const site = isLocated(d) ? d : null;
   const relocate = useAppStore((s) => s.relocateDealership);
+  const locateInput = useAppStore((s) => s.locateInput);
   const dealerships = useAppStore((s) => s.dealerships);
   const blocked = useAppStore((s) =>
-    s.analyzing || s.analyzingIds.includes(d.id)
+    // A row that failed is out of the batch; one still queued is in it.
+    (s.analyzing && (site != null || s.analysisErrors[d.id] == null)) ||
+    s.analyzingIds.includes(d.id)
       ? "analyzing"
-      : s.pendingAnalysis.some((p) => p.id === d.id)
+      : site != null && s.pendingAnalysis.some((p) => p.id === d.id)
         ? "pending"
         : null,
   );
   const scanning = useStockScanStore((s) => isScanning(s.progress[d.id]));
   // The site as it was when the dialog opened: what the entries are about.
-  const [point, setPoint] = useState({ lat: d.lat, lon: d.lon });
+  const [point, setPoint] = useState(
+    site ? { lat: site.lat, lon: site.lon } : null,
+  );
   const stored = d.address ? addressLine(d) : "";
   const [address, setAddress] = useState(stored);
   const [busy, setBusy] = useState(false);
@@ -102,7 +119,7 @@ function RelocateForm({
   }, []);
 
   const text = address.trim();
-  const place: SitePlace = {
+  const place: SitePlace | null = point && {
     ...point,
     // Untouched, the address keeps its stored form ("Name, street …").
     ...(text === stored
@@ -113,11 +130,12 @@ function RelocateForm({
         ? { address: text }
         : {}),
   };
-  const movedM = haversineM(d.lat, d.lon, point.lat, point.lon);
-  const changed = changesPlace(d, place);
-  const sameLot = staysOnLot(d, place);
+  const movedM =
+    site && point ? haversineM(site.lat, site.lon, point.lat, point.lon) : 0;
+  const changed = place != null && (!site || changesPlace(site, place));
+  const sameLot = site != null && place != null && staysOnLot(site, place);
   const neighbor =
-    movedM > 0
+    point && (!site || movedM > 0)
       ? dealerships
           .filter((x) => x.id !== d.id && x.lat != null && x.lon != null)
           .map((x) => ({
@@ -134,10 +152,21 @@ function RelocateForm({
       : scanning
         ? t(`${k}.blocked.scanning`)
         : !changed
-          ? t(`${k}.blocked.unchanged`)
+          ? t(site ? `${k}.blocked.unchanged` : `${k}.blocked.noPoint`)
           : null;
 
   async function run(): Promise<void> {
+    if (!place) return;
+    if (!site) {
+      // From here on a new site like any other: on the map at once, with
+      // the progress and the errors of the analysis shown there.
+      void locateInput(d.id, place).catch((cause: unknown) => {
+        console.error(`Locating ${d.name} failed:`, cause);
+        notify.error(t(`${k}.failed`, { name: d.name }), { cause });
+      });
+      onClose();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -159,9 +188,11 @@ function RelocateForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t(`${k}.title`)}</DialogTitle>
+        <DialogTitle>{t(site ? `${k}.title` : `${k}.rowTitle`)}</DialogTitle>
         <DialogDescription>
-          {t(`${k}.description`, { name: d.name })}
+          {t(site ? `${k}.description` : `${k}.rowDescription`, {
+            name: d.name,
+          })}
         </DialogDescription>
       </DialogHeader>
       <div className="min-w-0 space-y-4">
@@ -170,21 +201,29 @@ function RelocateForm({
           <PlaceSearch
             label={t(`${k}.search`)}
             placeholder={t(`${k}.placeholder`)}
+            initialValue={site ? "" : stored}
             disabled={busy}
             onPick={(s, typedPoint) => {
               setError(null);
               setPoint({ lat: s.lat, lon: s.lon });
               if (!typedPoint) setAddress(s.label);
-              else if (haversineM(d.lat, d.lon, s.lat, s.lon) > ADDRESS_HOLDS_M)
+              else if (
+                site &&
+                haversineM(site.lat, site.lon, s.lat, s.lon) > ADDRESS_HOLDS_M
+              )
                 setAddress("");
             }}
           />
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            {coordinateLabel(point)}
-            {" · "}
-            {movedM > 0
-              ? t(`${k}.moved`, { distance: distanceText(movedM) })
-              : t(`${k}.notMoved`)}
+            {[
+              point && coordinateLabel(point),
+              site &&
+                (movedM > 0
+                  ? t(`${k}.moved`, { distance: distanceText(movedM) })
+                  : t(`${k}.notMoved`)),
+            ]
+              .filter(Boolean)
+              .join(" · ") || t(`${k}.noPosition`)}
           </p>
         </div>
         <div className="space-y-1.5">
@@ -217,7 +256,7 @@ function RelocateForm({
             </AlertDescription>
           </Alert>
         )}
-        {changed && (
+        {site && changed && (
           <Alert variant={sameLot ? undefined : "warning"}>
             <AlertTitle>
               {t(sameLot ? `${k}.sameLotTitle` : `${k}.otherLotTitle`)}
@@ -246,7 +285,7 @@ function RelocateForm({
         </Button>
         <Button disabled={busy || reason != null} onClick={() => void run()}>
           {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-          {t(`${k}.apply`)}
+          {t(site ? `${k}.apply` : `${k}.rowApply`)}
         </Button>
       </DialogFooter>
     </>

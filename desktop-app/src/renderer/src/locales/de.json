@@ -1653,8 +1653,13 @@
           "analyzing": "Erst möglich, wenn die laufende Analyse fertig ist.",
           "pending": "Erst möglich, wenn der Standort analysiert ist.",
           "scanning": "Erst möglich, wenn die Bildreihe fertig gezählt ist.",
-          "unchanged": "Noch nichts geändert."
-        }
+          "unchanged": "Noch nichts geändert.",
+          "noPoint": "Wähle einen Treffer oder gib Koordinaten ein."
+        },
+        "rowTitle": "Adresse korrigieren",
+        "rowDescription": "{{name}} wird danach analysiert. Alle übrigen Angaben aus der Datei bleiben.",
+        "rowApply": "Analysieren",
+        "noPosition": "noch keine Position"
       }
     },
     "hailEal": "Hagel-EAL",
@@ -2248,7 +2253,8 @@
       "andMore_other": "und {{count}} weitere",
       "inRadiusDistanceChip": "{{distance}} km · im Radius",
       "added": "„{{name}}“ hinzugefügt und analysiert",
-      "searchingPlaces": "Wird gesucht…"
+      "searchingPlaces": "Wird gesucht…",
+      "unlocatedLocate": "Adresse korrigieren"
     },
     "hailZones": {
       "loading": "Postleitzahl-Flächen werden geladen…",
