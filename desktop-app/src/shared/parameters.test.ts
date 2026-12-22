@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RISK_PARAMETERS,
   PARAMETERS_REVISION,
+  RETIRED_HAIL_DEFAULTS,
   normalizeRiskParameters,
   sessionParameters,
 } from "./parameters";
@@ -112,5 +113,42 @@ describe("risk parameter normalization", () => {
       sessionParameters({ parameters, parametersRevision: PARAMETERS_REVISION })
         .syntheticBoundaryRadiusM,
     ).toBe(100);
+  });
+
+  it("moves an untouched set of old hail defaults to the loss table", () => {
+    const parameters = { ...DEFAULT_RISK_PARAMETERS, ...RETIRED_HAIL_DEFAULTS };
+    for (const parametersRevision of [undefined, 1])
+      expect(sessionParameters({ parameters, parametersRevision })).toEqual(
+        DEFAULT_RISK_PARAMETERS,
+      );
+  });
+
+  it("keeps an edited or calibrated hail set complete, never mixed", () => {
+    const edited = {
+      ...DEFAULT_RISK_PARAMETERS,
+      ...RETIRED_HAIL_DEFAULTS,
+      hailFrequencyZone3: 0.05,
+    };
+    expect(
+      sessionParameters({ parameters: edited, parametersRevision: 1 }),
+    ).toEqual(edited);
+    const calibrated = {
+      ...DEFAULT_RISK_PARAMETERS,
+      ...RETIRED_HAIL_DEFAULTS,
+      hailCalibrationStatus: "calibrated" as const,
+      hailCalibrationSource: "Loss data",
+      hailCalibrationDate: "2026-12-01",
+    };
+    expect(
+      sessionParameters({ parameters: calibrated, parametersRevision: 1 }),
+    ).toEqual(calibrated);
+  });
+
+  it("does not undo old values typed under the current revision", () => {
+    const parameters = { ...DEFAULT_RISK_PARAMETERS, ...RETIRED_HAIL_DEFAULTS };
+    expect(
+      sessionParameters({ parameters, parametersRevision: PARAMETERS_REVISION })
+        .hailSeveritySmallEur,
+    ).toBe(800);
   });
 });

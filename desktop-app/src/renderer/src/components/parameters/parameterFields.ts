@@ -80,7 +80,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {
@@ -88,7 +88,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {
@@ -96,7 +96,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {
@@ -104,7 +104,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {
@@ -112,7 +112,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {
@@ -120,7 +120,7 @@ export const GROUPS: ParameterGroup[] = [
         unit: "eventsPerYear",
         min: 0,
         max: 10,
-        step: 0.01,
+        step: 0.0001,
         recommended: true,
       },
       {

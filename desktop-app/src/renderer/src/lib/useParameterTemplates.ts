@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { RiskParameters, Settings } from "@shared/types";
-import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  DEFAULT_RISK_PARAMETERS,
+  migrateHailDefaults,
+  normalizeRiskParameters,
+} from "@shared/parameters";
 
 export type ParameterTemplate = NonNullable<
   Settings["parameterTemplates"]
@@ -43,7 +47,7 @@ export function useParameterTemplates(): {
     parametersOf: (id) =>
       id === DEFAULT_TEMPLATE_ID
         ? DEFAULT_RISK_PARAMETERS
-        : (templates.find((tpl) => tpl.name === id)?.parameters ?? null),
+        : currentTemplate(templates.find((tpl) => tpl.name === id)?.parameters),
     save: (name, parameters) =>
       store([
         ...templates.filter((tpl) => tpl.name !== name.trim()),
@@ -55,6 +59,19 @@ export function useParameterTemplates(): {
       ]),
     remove: (name) => store(templates.filter((tpl) => tpl.name !== name)),
   };
+}
+
+/**
+ * A template saved with the untouched hail defaults of an older version
+ * applies the current ones; edited hail values are kept as saved.
+ */
+function currentTemplate(
+  parameters: RiskParameters | undefined,
+): RiskParameters | null {
+  if (!parameters) return null;
+  return normalizeRiskParameters(migrateHailDefaults(parameters), {
+    keepRetiredDefaults: true,
+  });
 }
 
 /** Parameters that differ from `base`, for "n values changed" notes. */

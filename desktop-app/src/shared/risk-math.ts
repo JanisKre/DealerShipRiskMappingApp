@@ -667,7 +667,7 @@ export function dealershipHailZone(
 
 // --- Hail EAL -----------------------------------------------------------------
 
-/** λ_z: damaging hail events per year for a site in the given zone. */
+/** λ_z: damaging hail hits per vehicle and year, the value of the zone. */
 export function hailFrequencyForZone(
   zone: HailZone,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
@@ -1114,8 +1114,8 @@ export function computeHailEal(
     vehicles: number;
     zone: HailZone;
     /**
-     * λ from a licensed provider (annual exceedance probability or
-     * 1 / return period). Replaces the zone's placeholder λ when given.
+     * λ from the postcode loss table or a licensed provider (annual
+     * exceedance probability or 1 / return period). Replaces the zone's λ.
      */
     frequency?: number;
   },

@@ -119,7 +119,7 @@ export function HailEalNotice({
   return (
     <div className="space-y-2 rounded-lg border border-warning/40 p-4 text-sm">
       <p className="font-mono text-xs">
-        EAL = N × λ<sub>z</sub> × (p<sub>S</sub>·S<sub>S</sub> + p<sub>M</sub>·S
+        EAL = N × λ × (p<sub>S</sub>·S<sub>S</sub> + p<sub>M</sub>·S
         <sub>M</sub> + p<sub>L</sub>·S<sub>L</sub>)
       </p>
       <p className="text-muted-foreground">{t("parameters.hailEal.formula")}</p>

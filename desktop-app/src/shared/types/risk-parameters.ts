@@ -12,9 +12,9 @@ export const RiskParametersSchema = z.object({
   vehicleValueDefaultEur: z.number().nonnegative(),
   capacitySqmPerVehicle: z.number().positive(),
   // --- Hail EAL: EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L) ----------
-  // Defaults are uncalibrated screening placeholders (see docs/risk-model.md).
+  // Defaults come from a supplied postcode loss table (docs/risk-model.md).
   // They carry Zod defaults so sessions saved before screening-0.4.0 load.
-  /** λ_z: damaging hail events per year at a site in hail zone z. */
+  /** λ_z: hail damages per vehicle and year in hail zone z. */
   hailFrequencyZone1: z
     .number()
     .nonnegative()
@@ -39,7 +39,7 @@ export const RiskParametersSchema = z.object({
     .number()
     .nonnegative()
     .default(HAIL_FREQUENCY_BY_ZONE[6]),
-  /** p_k: share of events in each severity class (weights, normalized by their sum). */
+  /** p_k: share of damages in each severity class (weights, normalized by their sum). */
   hailShareSmall: z
     .number()
     .min(0)
@@ -55,7 +55,7 @@ export const RiskParametersSchema = z.object({
     .min(0)
     .max(1)
     .default(HAIL_SEVERITY_CLASSES.large.share),
-  /** S_k: loss per exposed vehicle in an event of each severity class (EUR). */
+  /** S_k: loss per vehicle for a damage of each severity class (EUR). */
   hailSeveritySmallEur: z
     .number()
     .nonnegative()

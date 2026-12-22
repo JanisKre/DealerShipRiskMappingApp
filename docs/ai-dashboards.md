@@ -83,7 +83,7 @@ surfaces, so a later switch keeps them valid.
   structure. No location values, notes, streets or postcodes.
 - **Selection on every card.** Each card names the filter it shows and the
   number of locations it covers; the page states that values are screening
-  estimates computed by the app (hail EAL with placeholder values).
+  estimates computed by the app (hail EAL with uncalibrated values).
 - **Without an AI provider** a request creates a deterministic starter
   template, which can be adapted once a provider is set up.
 

@@ -30,7 +30,7 @@ export const DEFAULT_RISK_PARAMETERS: RiskParameters = {
   hailSeveritySmallEur: HAIL_SEVERITY_CLASSES.small.lossEur,
   hailSeverityMediumEur: HAIL_SEVERITY_CLASSES.medium.lossEur,
   hailSeverityLargeEur: HAIL_SEVERITY_CLASSES.large.lossEur,
-  // The real values are still pending: the defaults are placeholders.
+  // Supplied values without a documented source: not confirmed as calibrated.
   hailCalibrationStatus: "placeholder",
   hailCalibrationSource: "",
   hailCalibrationDate: "",
@@ -91,17 +91,62 @@ const RETIRED_DEFAULTS: Partial<RiskParameters> = {
  * one that carries the current revision keeps every value as stored (a
  * circle radius of 100 m typed today is a choice, not the old default).
  */
-export const PARAMETERS_REVISION = 1;
+export const PARAMETERS_REVISION = 2;
+
+/**
+ * λ, p and S as shipped until screening-0.5.3 (parameters revision 1). λ was
+ * a rate per site and S a guess, so the twelve values only mean something
+ * together: they are replaced as a set, or kept as a set.
+ */
+export const RETIRED_HAIL_DEFAULTS = {
+  hailFrequencyZone1: 0.01,
+  hailFrequencyZone2: 0.02,
+  hailFrequencyZone3: 0.04,
+  hailFrequencyZone4: 0.07,
+  hailFrequencyZone5: 0.1,
+  hailFrequencyZone6: 0.15,
+  hailShareSmall: 0.6,
+  hailShareMedium: 0.3,
+  hailShareLarge: 0.1,
+  hailSeveritySmallEur: 800,
+  hailSeverityMediumEur: 3_000,
+  hailSeverityLargeEur: 7_000,
+} as const satisfies Partial<RiskParameters>;
+
+/**
+ * Moves an untouched set of retired hail defaults to the current ones. A set
+ * the user edited or marked as own or calibrated stays complete as it was
+ * (missing values are filled from the same old set, never mixed).
+ */
+export function migrateHailDefaults(
+  value: Partial<RiskParameters>,
+): Partial<RiskParameters> {
+  const keys = Object.keys(RETIRED_HAIL_DEFAULTS) as Array<
+    keyof typeof RETIRED_HAIL_DEFAULTS
+  >;
+  const stored = keys.filter((key) => value[key] !== undefined);
+  if (stored.length === 0) return value;
+  const untouched =
+    (value.hailCalibrationStatus ?? "placeholder") === "placeholder" &&
+    stored.every((key) => value[key] === RETIRED_HAIL_DEFAULTS[key]);
+  if (!untouched) return { ...RETIRED_HAIL_DEFAULTS, ...value };
+  const migrated = { ...value };
+  for (const key of keys) delete migrated[key];
+  return migrated;
+}
 
 /** Parameters of a stored session, migrated when it predates the retune. */
 export function sessionParameters(session: {
   parameters?: Partial<RiskParameters> | null;
   parametersRevision?: number;
 }): RiskParameters {
-  return normalizeRiskParameters(session.parameters, {
-    keepRetiredDefaults:
-      (session.parametersRevision ?? 0) >= PARAMETERS_REVISION,
-  });
+  const revision = session.parametersRevision ?? 0;
+  return normalizeRiskParameters(
+    revision < 2 && session.parameters
+      ? migrateHailDefaults(session.parameters)
+      : session.parameters,
+    { keepRetiredDefaults: revision >= 1 },
+  );
 }
 
 /**

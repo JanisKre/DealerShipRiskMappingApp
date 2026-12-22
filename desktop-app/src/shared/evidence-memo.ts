@@ -51,7 +51,7 @@ const FACT_LABEL: Record<MemoFactKey, string> = {
   imageDate: "Capture date of the aerial image the vehicles were counted on",
   hailZone: "Hail zone (higher means more hail; the scale ends at six)",
   hailZoneSource: "Source of the hail zone",
-  eventsPerYear: "Damaging hail events per year in this zone",
+  eventsPerYear: "Hail damages per vehicle and year at this location",
   lossPerVehicleEur: "Expected loss per vehicle and event (EUR)",
   hailEalEur: "Hail expected annual loss (EUR, screening estimate)",
   exposureEur: "Estimated value of the vehicles on the lot (EUR)",

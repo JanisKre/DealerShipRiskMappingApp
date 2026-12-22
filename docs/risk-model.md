@@ -74,7 +74,7 @@ the figures net of the site's deductible D and maximum indemnity L
 
 ```text
 net loss of one event = min(max(gross − D, 0), L)
-net EAL ≈ λ_z × Σ_k w_k × min(max(N·S_k − D, 0), L)      w_k = p_k / Σ p
+net EAL ≈ λ × Σ_k w_k × min(max(N·S_k − D, 0), L)      w_k = p_k / Σ p
 net scenario = min(max(exposure × scenarioDamageMedium − D, 0), L)
 ```
 
@@ -93,15 +93,20 @@ a mean loss per class. It has no distribution of event losses, so:
   losses near D are common and overstated where losses near L are);
 - D and L are taken per event and per site. A deductible per vehicle, an
   annual aggregate limit or a portfolio-wide limit are not modelled; with
-  λ ≤ 0.15 events per year, more than one event in a year is rare, so the
+  λ below 0.02 a year, more than one event in a year is rare, so the
   per-event limit is close to an annual one;
-- N is the counted stock on the analysed image (see "Stock range").
+- N is the counted stock on the analysed image (see "Stock range");
+- since screening-0.6.0, λ is a rate per vehicle. The net view assumes that
+  an event damages all N vehicles, at the frequency λ. Events that damage
+  only part of the lot are more frequent and smaller for the same gross EAL:
+  the deductible then takes off more (the net EAL shown is too high) and the
+  maximum indemnity less (too low).
 
 The net figures are screening figures in support of underwriting, not a
 pricing, reinsurance or claims calculation. Fixtures:
 `shared/risk-math.net.test.ts` (a site with N = 100, λ = 0.1, D = 50,000 €,
 L = 500,000 €: gross EAL 20,800 €, net 14,300 €; scenario 375,000 € gross,
-325,000 € net) and `main/services/io/export-content.test.ts`.
+325,000 € net; p and S of the older defaults, as round numbers) and `main/services/io/export-content.test.ts`.
 
 ### Declared value and vehicle value
 
@@ -131,10 +136,11 @@ L = 500,000 €: gross EAL 20,800 €, net 14,300 €; scenario 375,000 € gros
 Each parameter set carries `hailCalibrationStatus` (placeholder, own
 values, calibrated), `hailCalibrationSource` and `hailCalibrationDate`,
 edited under Parameters → Hail EAL and saved with templates. The default
-stays "placeholder": the calibrated values are still pending.
+stays "placeholder" (shown as "Default values"): the values come from a
+loss table without a documented data source.
 `hailCalibration` in `shared/risk-math.ts` gives the status in force: a
 stored "placeholder" with edited λ, p or S counts as "own values", because
-the figures are then no longer the shipped placeholders.
+the figures are then no longer the shipped defaults.
 
 - **"Calibrated" is a record, not a switch.** It can only be chosen once
   the source and the date of the calibration are entered
@@ -146,7 +152,7 @@ the figures are then no longer the shipped placeholders.
   template, a reset, an undo) is taken as it is. A status stored as
   "calibrated" without a source in an older portfolio or template is not
   rewritten; it is shown as "source not stated".
-- **Limitation text** of every result: the placeholder sentence, "own
+- **Limitation text** of every result: the sentence on the default values, "own
   values, not calibrated against loss data (source, date)" or "parameters
   calibrated: source, date" (`hailCalibrationLimitation` in
   `risk/evidence.ts`).
@@ -242,13 +248,13 @@ not hold. Deterministic fixtures: `weather.service.test.ts`,
   outlines (simplified to about 100 m; sites on a border can get the
   neighbouring zone).
 - **Provider frequency.** A provider's annual exceedance probability, else
-  1 / return period, replaces the zone's placeholder λ. A score or class
+  1 / return period, replaces λ of the postcode or zone. A score or class
   alone still maps to a zone.
 - **Severity cap.** Each S_k is capped at the vehicle value; an edited
   severity can no longer exceed what a vehicle is worth.
 - **Confidence.** The overall confidence is the mean of all evidence, but
   never above the weakest entry of the hail chain (provider, postcode zone
-  or weather proxy) and never above 0.6 while λ, p and S are placeholders.
+  or weather proxy) and never above 0.6 while λ, p and S are uncalibrated.
   A confirmed boundary no longer lifts the confidence of an estimated zone.
 - **Station history.** A DWD station year counts as observed only with at
   least 180 valid days, of which at least 120 fall in April–September; a
@@ -371,16 +377,16 @@ The portfolio is underwritten for hail only, so the expected annual loss
 (EAL) is a hail loss per location:
 
 ```text
-EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L)
+EAL = N × λ × (p_S·S_S + p_M·S_M + p_L·S_L)
 ```
 
 | Symbol        | Meaning                                           | Source                                                                                                                                                                                            |
 | ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | N             | Vehicles counted on the lot                       | Manually reviewed count, else the detector count. Only vehicles on the lot are counted: no count is estimated from the asset value and no vehicles inside buildings are assumed                   |
 | z             | Hail zone 1–6                                     | Licensed provider hail score if chosen, else the postcode table (`shared/hail-zones.ts`), else estimated from the weather-based hail score as `1 + round(score / 20)` (flagged, lower confidence) |
-| λ_z           | Damaging hail events per year at a site in zone z | Parameter per zone                                                                                                                                                                                |
-| p_S, p_M, p_L | Share of small, medium, large events              | Parameters; normalized by their sum, so they act as weights                                                                                                                                       |
-| S_S, S_M, S_L | Loss per vehicle in an event of that class (EUR)  | Parameters                                                                                                                                                                                        |
+| λ             | Hail damages per vehicle and year                 | Licensed provider, else a changed zone parameter, else the postcode loss table, else the zone default (see "Default values")                                                                      |
+| p_S, p_M, p_L | Share of small, medium, large damages             | Parameters; normalized by their sum, so they act as weights                                                                                                                                       |
+| S_S, S_M, S_L | Loss per vehicle for a damage of that class (EUR) | Parameters                                                                                                                                                                                        |
 
 The implementation is `computeHailEal` in `shared/risk-math.ts`; the result
 stores every input (`ealBreakdown.hailDetail`), so the detail dialog shows the
@@ -431,35 +437,83 @@ formula are unchanged (`shared/estimates.ts`).
   whether it is estimated, EAL status (an empty EAL cell plus "keine
   Fahrzeugzahl" instead of 0 €), boundary source and confidence, result
   confidence and model version. PDF, Excel and HTML add a methodology
-  block: the screening qualification, the λ/p/S values in use marked as
-  placeholders, the EAL coverage, the estimated share of the exposure, the
+  block: the screening qualification, the λ/p/S values in use with their
+  calibration status, the EAL coverage, the estimated share of the exposure, the
   accumulation chaining, the evidence sources and the model versions
   (`main/services/io/export-content.ts`). German and French CSVs use `;`,
   decimal commas and a UTF-8 BOM; the English CSV keeps its
   machine-readable header and `,`.
 
-### Default values (placeholders)
+### Default values: the postcode loss table (screening-0.6.0, December 2026)
 
-The defaults are **uncalibrated screening placeholders** agreed as starting
-values until the underwriting team supplies calibrated figures. They are not
-derived from loss data. Every result scored with them carries the
-limitation "Hail EAL frequency and severity parameters are uncalibrated
-placeholders"; own or calibrated values carry their own line (see
-"Calibration status").
+```text
+EAL = N × λ × Σ_k p_k·S_k
+```
 
-| Zone              | 1    | 2    | 3    | 4    | 5    | 6    |
-| ----------------- | ---- | ---- | ---- | ---- | ---- | ---- |
-| λ_z (events/year) | 0.01 | 0.02 | 0.04 | 0.07 | 0.10 | 0.15 |
+λ is the number of hail damages **per vehicle and year**, S_k the loss of one
+damaged vehicle. Until screening-0.5.3, λ was read as hail events per year at
+a site and λ, p and S were guessed placeholders.
 
-| Class  | p    | S (EUR per vehicle) |
-| ------ | ---- | ------------------- |
-| small  | 0.60 | 800                 |
-| medium | 0.30 | 3,000               |
-| large  | 0.10 | 7,000               |
+**Source.** `shared/hail-loss-table.ts` holds λ for 8,321 German postcodes
+from a supplied loss table at 2025 prices, rounded to five significant
+digits. The table also gives one severity split for the whole country. What
+the table does not say, and this document therefore does not claim: the data
+it was built from, the observation period, the vehicles it covers, and
+whether the losses are before or after a deductible.
 
-With these values Σ p·S = 2,080 EUR, so a zone-6 site loses about 312 EUR per
-open-air vehicle and year. The values are editable under Parameters → Hail
-EAL; a change rescores every location.
+| Class  | p       | S (EUR per damaged vehicle) |
+| ------ | ------- | --------------------------- |
+| small  | 0.5     | 2,119                       |
+| medium | 0.39975 | 5,621                       |
+| large  | 0.10025 | 13,991                      |
+
+Σ p·S = 4,709 EUR. λ runs from 0.00012 to 0.0194 with a median of 0.0019.
+
+**Which λ applies** (`resolveHailFrequency` in `risk/financial-loss.ts`;
+stored as `hailDetail.frequencySource`):
+
+1. the licensed provider's frequency (`provider`);
+2. a zone value changed under Parameters → Hail EAL (`zone`); it applies to
+   every site of that zone;
+3. the postcode's value in the table (`postcode`);
+4. the default of the hail zone (`zone`), the mean of the table over the
+   zone's postcodes:
+
+| Zone                             | 1      | 2      | 3      | 4      | 5      | 6      |
+| -------------------------------- | ------ | ------ | ------ | ------ | ------ | ------ |
+| λ_z (damages per vehicle & year) | 0.0014 | 0.0021 | 0.0046 | 0.0057 | 0.0077 | 0.0116 |
+
+The postcode is the one of the site's address, or of the cached postcode
+outline the site lies in. It is stored with the analysis
+(`hailPostalCode`); a rescore of an older result reads it from the address.
+
+**Effect.** On the 500-site sample portfolio with 100 vehicles per site, the
+gross hail EAL falls from 2.84 to 0.72 million EUR, about a quarter. The hail
+zones, the hail score, exposure, accumulations and loss scenarios are
+unchanged. Example: 100 vehicles in 72764 Reutlingen, 100 × 0.012744 ×
+4,709.09 = 6,001 EUR a year.
+
+**Migration.** Parameter sets saved with all twelve old defaults move to the
+new ones when they are loaded (`PARAMETERS_REVISION` 2). A set in which λ, p
+or S was edited, or marked as own or calibrated, stays complete as it was;
+its zone values then take precedence over the table. Stored results keep
+their old EAL until they are recalculated, which the dashboard offers.
+
+**Limitations.**
+
+- The status stays uncalibrated: the confidence cap applies and every result
+  carries the limitation that the table's data source is not documented.
+- The rate is an average over the vehicles of a postcode. A dealer's stock
+  stands in the open, close together, day and night; its rate can be higher.
+  The table contains no correction for that and the app adds none.
+- One severity split applies to the whole country.
+- A rate per vehicle does not say how many vehicles one event damages. The
+  gross EAL does not depend on it; the net view does (see "Net view").
+- The hail score still comes from the hail zone. Score and λ can disagree for
+  a postcode (rank correlation of zone and λ: 0.69).
+
+Fixtures: `hail-loss-table.test.ts`, `parameters.test.ts`,
+`risk-math.test.ts`, `financial-loss.test.ts`.
 
 ### Stock range (November 2026)
 
@@ -467,7 +521,7 @@ The count N is a snapshot of one aerial image; a dealer's stock turns over
 within weeks. Where the stock was counted on archived images
 (`DetectionResult.timeline`, docs/imagery-sources.md), the hail EAL detail
 also carries `stockRange`: the EAL at the lowest, the median and the
-highest archived count, with the same λ_z and Σ p·S.
+highest archived count, with the same λ and Σ p·S.
 
 - The archived counts are machine counts. When N was reviewed by hand, they
   are scaled by N ÷ the machine count on the analysed image, so the range
@@ -509,7 +563,7 @@ cover the stock between the dates.
 
 - A screening estimate, not an engineering, tariff, underwriting, or insurance
   decision.
-- λ, p, and S are placeholders until calibrated against loss experience;
+- λ, p, and S are defaults without a documented data source;
   the calibration status of the parameter set says which applies.
 - The net view applies deductible and maximum indemnity per event to three
   severity classes; it approximates, but does not replace, a loss
@@ -536,7 +590,8 @@ table and the statement that it is an own model. This document therefore
 makes no claim about the hazard data, period or classification rules
 behind the zones. Who maintains the table should add that note here.
 
-**How it is used.** The zone sets λ_z of the hail EAL and the hail score
+**How it is used.** The zone sets λ where the postcode loss table has no
+value (see "Default values") and the hail score
 `(zone − 1) / 5 × 100`, unless a licensed provider's score is chosen or the
 postcode is missing (then the zone is estimated from weather data and
 flagged). The risk tier shown next to the zone ("Mittel", "Hoch") is
@@ -551,7 +606,7 @@ its state (2024) and say that it is not a GDV or tariff zone, instead of
 
 **Limits.** A postcode zone describes regional hazard, not the individual
 site; postcodes changed after 2024 can be missing; the zones carry no
-return period or frequency of their own, so λ_z per zone is a separate
+return period or frequency of their own, so λ is a separate
 assumption (see "Default values" and "Calibration status").
 
 ### Hail zone map overlay

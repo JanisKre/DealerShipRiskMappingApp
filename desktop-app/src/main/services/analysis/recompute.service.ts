@@ -21,6 +21,7 @@ export const mainScoreDeps: Pick<RecomputeDeps, "score"> = {
       inputs.hailZone,
       parameters,
       inputs.natCat,
+      inputs.hailPostalCode,
     ),
 };
 

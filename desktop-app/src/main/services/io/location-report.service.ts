@@ -97,9 +97,8 @@ const LABELS = {
     deductible: "Selbstbehalt",
     derivation: "Herleitung der Hagel-EAL",
     formula: (v: string, f: string, s: string, e: string) =>
-      `${v} Fahrzeuge × ${f} Schadenereignisse/Jahr × ${s} Schaden je Fahrzeug = ${e} pro Jahr`,
-    placeholder:
-      "Die Frequenz- und Schadenparameter sind unkalibrierte Platzhalterwerte.",
+      `${v} Fahrzeuge × ${f} Hagelschäden je Fahrzeug und Jahr × ${s} Schaden je Fahrzeug = ${e} pro Jahr`,
+    placeholder: "Die Frequenz- und Schadenparameter sind nicht kalibriert.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
       `Bestand auf ${n} archivierten Luftbildern: ${lo}–${hi} Fahrzeuge, Hagel-EAL ${el} bis ${eh} pro Jahr`,
     hailHistory: "Hagelhistorie (DWD-Stationen)",
@@ -204,9 +203,8 @@ const LABELS = {
     deductible: "Deductible",
     derivation: "How the hail EAL is derived",
     formula: (v: string, f: string, s: string, e: string) =>
-      `${v} vehicles × ${f} damaging events/year × ${s} loss per vehicle = ${e} per year`,
-    placeholder:
-      "Frequency and loss parameters are uncalibrated placeholder values.",
+      `${v} vehicles × ${f} hail damages per vehicle and year × ${s} loss per vehicle = ${e} per year`,
+    placeholder: "Frequency and loss parameters are not calibrated.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
       `Stock on ${n} archived images: ${lo}–${hi} vehicles, hail EAL ${el} to ${eh} per year`,
     hailHistory: "Hail history (DWD stations)",
@@ -304,9 +302,9 @@ const LABELS = {
     deductible: "Franchise",
     derivation: "Calcul de l'EAL grêle",
     formula: (v: string, f: string, s: string, e: string) =>
-      `${v} véhicules × ${f} événements/an × ${s} de dommage par véhicule = ${e} par an`,
+      `${v} véhicules × ${f} dommages de grêle par véhicule et par an × ${s} de dommage par véhicule = ${e} par an`,
     placeholder:
-      "Les paramètres de fréquence et de dommage sont des valeurs provisoires non calibrées.",
+      "Les paramètres de fréquence et de dommage ne sont pas calibrés.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
       `Stock sur ${n} images archivées : ${lo}–${hi} véhicules, EAL grêle de ${el} à ${eh} par an`,
     hailHistory: "Historique de grêle (stations DWD)",
@@ -1076,7 +1074,7 @@ function drawLocationReport(
     paragraph(
       L.formula(
         num(detail.vehicles),
-        num(detail.frequency, 3),
+        num(detail.frequency, 5),
         eur(detail.meanSeverityEur),
         eur(d.risk?.ealBreakdown?.hail),
       ),

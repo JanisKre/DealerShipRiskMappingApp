@@ -64,6 +64,19 @@ describe("recompute site", () => {
     );
   });
 
+  it("passes the postcode: the stored one, else the German address's", () => {
+    const address = "Hauptstraße 12345, 72764 Reutlingen";
+    expect(riskInputsOf({ ...site, address }).hailPostalCode).toBe("72764");
+    expect(
+      riskInputsOf({ ...site, address, hailPostalCode: "10115" })
+        .hailPostalCode,
+    ).toBe("10115");
+    // Without a hail zone nothing shows that the number is a German postcode.
+    expect(
+      riskInputsOf({ ...site, address, hailZone: undefined }),
+    ).not.toHaveProperty("hailPostalCode");
+  });
+
   it("scores with the site's own vehicle value", async () => {
     const score = vi.fn(async () => risk);
     await scoreSite(site, DEFAULT_RISK_PARAMETERS, { score });

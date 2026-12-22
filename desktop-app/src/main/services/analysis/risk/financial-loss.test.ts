@@ -6,7 +6,11 @@ import type {
 } from "@shared/types";
 import { PERILS } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
-import { computeEalBreakdown, resolveHailZone } from "./financial-loss";
+import {
+  computeEalBreakdown,
+  resolveHailFrequency,
+  resolveHailZone,
+} from "./financial-loss";
 
 function perils(hail: number): PerilScore[] {
   return PERILS.map((peril) => ({
@@ -48,9 +52,9 @@ describe("resolveHailZone", () => {
 describe("computeEalBreakdown", () => {
   it("is hail-only and keeps the formula inputs", () => {
     const eb = computeEalBreakdown(DETECTION, perils(0), 6);
-    // 100 counted vehicles × λ6 0.15 × Σ p·S 2,080 = 31,200
-    expect(eb.hail).toBe(31_200);
-    expect(eb.total).toBe(31_200);
+    // 100 counted vehicles × λ6 0.0116 × Σ p·S 4,709.09 = 5,462.55
+    expect(eb.hail).toBe(5_462.55);
+    expect(eb.total).toBe(5_462.55);
     expect(Object.keys(eb).sort()).toEqual(["hail", "hailDetail", "total"]);
     expect(eb.hailDetail).toEqual({
       vehicles: 100,
@@ -58,8 +62,9 @@ describe("computeEalBreakdown", () => {
       vehicleSource: "detected",
       zone: 6,
       zoneSource: "postcode",
-      frequency: 0.15,
-      meanSeverityEur: 2_080,
+      frequency: 0.0116,
+      frequencySource: "zone",
+      meanSeverityEur: 4_709.09,
     });
   });
 
@@ -70,9 +75,9 @@ describe("computeEalBreakdown", () => {
       ],
     } as unknown as NatCatAssessment;
     const eb = computeEalBreakdown(DETECTION, perils(40), 6, undefined, natCat);
-    // 100 vehicles × λ 0.02 × 2,080 = 4,160, not the zone placeholder λ.
+    // 100 vehicles × λ 0.02 × 4,709.09 = 9,418.19, not the zone λ.
     expect(eb.hailDetail?.frequency).toBe(0.02);
-    expect(eb.hail).toBe(4_160);
+    expect(eb.hail).toBe(9_418.19);
     expect(eb.hailDetail?.zoneSource).toBe("provider");
   });
 
@@ -100,6 +105,55 @@ describe("computeEalBreakdown", () => {
   });
 });
 
+describe("resolveHailFrequency", () => {
+  const provider = {
+    hazards: [{ peril: "hail", score: 40, annualExceedanceProbability: 0.02 }],
+  } as unknown as NatCatAssessment;
+  const own = { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone6: 0.02 };
+
+  it("takes the postcode's value from the loss table", () => {
+    const eb = computeEalBreakdown(
+      DETECTION,
+      perils(0),
+      6,
+      undefined,
+      undefined,
+      "72764",
+    );
+    // Reutlingen: 100 vehicles × 0.012744 × 4,709.09 = 6,001.27.
+    expect(eb.hailDetail).toMatchObject({
+      frequency: 0.012744,
+      frequencySource: "postcode",
+    });
+    expect(eb.hail).toBeCloseTo(6_001.27, 2);
+  });
+
+  it("falls back to the zone for a postcode missing in the table", () => {
+    const eb = computeEalBreakdown(
+      DETECTION,
+      perils(0),
+      1,
+      undefined,
+      undefined,
+      "60312",
+    );
+    expect(eb.hailDetail).toMatchObject({
+      frequency: 0.0014,
+      frequencySource: "zone",
+    });
+  });
+
+  it("prefers a provider, then a changed zone value, over the table", () => {
+    expect(resolveHailFrequency(6, own, "72764", provider)).toEqual({
+      frequency: 0.02,
+      source: "provider",
+    });
+    expect(resolveHailFrequency(6, own, "72764").source).toBe("zone");
+    // The change is for zone 6 only; other zones keep the table.
+    expect(resolveHailFrequency(5, own, "72764").source).toBe("postcode");
+  });
+});
+
 describe("stock range (hail EAL over archived images)", () => {
   const timeline = (...counts: number[]): VehicleTimeline => ({
     counts: counts.map((vehicleCount, i) => ({
@@ -120,7 +174,7 @@ describe("stock range (hail EAL over archived images)", () => {
       perils(0),
       6,
     );
-    expect(eb.hail).toBe(31_200);
+    expect(eb.hail).toBe(5_462.55);
     expect(eb.hailDetail?.stockRange).toEqual({
       images: 3,
       from: "2020-06-01",
@@ -128,9 +182,9 @@ describe("stock range (hail EAL over archived images)", () => {
       vehiclesLow: 60,
       vehiclesMedian: 100,
       vehiclesHigh: 140,
-      ealLow: 18_720,
-      ealMedian: 31_200,
-      ealHigh: 43_680,
+      ealLow: 3_277.53,
+      ealMedian: 5_462.55,
+      ealHigh: 7_647.57,
       scaledToManual: false,
       snapshot: "typical",
     });

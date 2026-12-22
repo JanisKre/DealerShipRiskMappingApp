@@ -121,8 +121,12 @@ export const ZONE_SOURCE_NO_SERVICE = "No postcode zone, no weather service";
 export const ZONE_SOURCE_UNREACHABLE = "Weather service unreachable";
 export const HAIL_ZONE_NO_SERVICE = `${HAIL_ZONE_PLACEHOLDER_PREFIX}: no postcode hail zone and the weather service is switched off`;
 export const HAIL_ZONE_UNREACHABLE = `${HAIL_ZONE_PLACEHOLDER_PREFIX}: no postcode hail zone and the weather service could not be reached`;
+/** Printed while λ, p and S are the shipped defaults (hail-loss-table.ts). */
 export const HAIL_EAL_PLACEHOLDERS =
-  "Hail EAL frequency and severity parameters are uncalibrated placeholders";
+  "Hail EAL frequency and severity are default values from a postcode loss table (price level 2025) whose data source is not documented; not confirmed as calibrated";
+/** λ of the postcode: what the number is, next to a site's own exposure. */
+export const HAIL_FREQUENCY_FROM_TABLE =
+  "Hail frequency is the postcode's average damage rate per vehicle, not a rate for vehicles on a dealer's lot";
 export const HAIL_EAL_OWN_VALUES =
   "Hail EAL frequency and severity parameters are own values, not calibrated against loss data";
 /**
@@ -256,6 +260,8 @@ export function riskLimitations(
           ? HAIL_ZONE_UNREACHABLE
           : HAIL_ZONE_ESTIMATED,
     );
+  if (hailDetail?.frequencySource === "postcode")
+    limitations.push(HAIL_FREQUENCY_FROM_TABLE);
   if (hailDetail?.vehicleSource === "assetValue")
     limitations.push(HAIL_VEHICLES_FROM_ASSET_VALUE);
   const stock = hailDetail?.stockRange;

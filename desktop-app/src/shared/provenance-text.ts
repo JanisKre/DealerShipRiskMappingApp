@@ -787,6 +787,20 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    "Hail EAL frequency and severity are default values from a postcode loss table (price level 2025) whose data source is not documented; not confirmed as calibrated",
+    {
+      de: "Häufigkeit und Schadenhöhe der Hagel-EAL sind Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025), deren Datenquelle nicht dokumentiert ist; nicht als kalibriert bestätigt",
+      fr: "La fréquence et le dommage de l’EAL grêle sont des valeurs par défaut issues d’un tableau de sinistres par code postal (niveau de prix 2025) dont la source de données n’est pas documentée ; non confirmées comme calibrées",
+    },
+  ],
+  [
+    "Hail frequency is the postcode's average damage rate per vehicle, not a rate for vehicles on a dealer's lot",
+    {
+      de: "Die Hagelhäufigkeit ist die mittlere Schadenrate je Fahrzeug in der Postleitzahl, keine Rate für Fahrzeuge auf einem Händlergelände",
+      fr: "La fréquence de grêle est le taux moyen de dommage par véhicule du code postal, pas un taux pour les véhicules d’un parc de concessionnaire",
+    },
+  ],
+  [
     /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data( \(.+\))?$/,
     {
       de: `${HAIL_PARAMETERS_OWN.de}{1}`,

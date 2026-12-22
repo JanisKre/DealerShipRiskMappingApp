@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership, RiskParameters } from "./types";
-import { DEFAULT_RISK_PARAMETERS } from "./parameters";
+import { DEFAULT_RISK_PARAMETERS, RETIRED_HAIL_DEFAULTS } from "./parameters";
 import {
   canMarkCalibrated,
   computeAccumulationClusters,
@@ -21,7 +21,13 @@ import {
  * "Calibration status").
  */
 
-/** 100 counted vehicles in a zone with λ = 0.1, default p and S. */
+/** Round p and S (0.6/0.3/0.1; 800/3,000/7,000 €), so the sums stay checkable by hand. */
+const ROUND: RiskParameters = {
+  ...DEFAULT_RISK_PARAMETERS,
+  ...RETIRED_HAIL_DEFAULTS,
+};
+
+/** 100 counted vehicles in a zone with λ = 0.1. */
 function site(over: Partial<AnalyzedDealership> = {}): AnalyzedDealership {
   return {
     id: "s1",
@@ -74,6 +80,7 @@ describe("siteNetHail", () => {
   it("applies deductible and limit per event and severity class", () => {
     const net = siteNetHail(
       site({ deductibleEur: 50_000, productLimitEur: 500_000 }),
+      ROUND,
     );
     // Gross: 0.1 × 100 × (0.6·800 + 0.3·3,000 + 0.1·7,000) = 20,800.
     expect(net.ealGrossEur).toBeCloseTo(20_800, 6);
@@ -155,7 +162,7 @@ describe("siteRiskParameters", () => {
   });
 
   it("caps S at a low site vehicle value", () => {
-    const net = siteNetHail(site({ vehicleValueEur: 5_000 }));
+    const net = siteNetHail(site({ vehicleValueEur: 5_000 }), ROUND);
     // S_L = 7,000 is capped at 5,000: 0.1 × 100 × (480 + 900 + 500).
     expect(net.ealGrossEur).toBeCloseTo(18_800, 6);
   });

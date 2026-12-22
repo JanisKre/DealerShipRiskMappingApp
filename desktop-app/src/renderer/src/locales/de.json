@@ -289,7 +289,7 @@
       },
       "risk": {
         "title": "Hagel-EAL",
-        "description": "Frequenz je Hagelzone (λ), Ereignisklassen (p) und Schaden je Fahrzeug (S) für die erwartete Jahresschadenlast."
+        "description": "Frequenz je Hagelzone (λ), Schadenklassen (p) und Schaden je Fahrzeug (S) für die erwartete Jahresschadenlast."
       },
       "portfolio": {
         "title": "Portfolio, PML & Szenarien",
@@ -311,7 +311,7 @@
       "factor": "Faktor",
       "kilometers": "km",
       "meters": "m",
-      "eventsPerYear": "Ereignisse/Jahr",
+      "eventsPerYear": "Schäden je Fahrzeug und Jahr",
       "eurPerVehicle": "€/Fahrzeug",
       "hailZone": "Zone",
       "percent": "%"
@@ -437,31 +437,31 @@
       },
       "hailFrequencyZone1": {
         "label": "λ Hagelzone 1",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 1."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 1. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailFrequencyZone2": {
         "label": "λ Hagelzone 2",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 2."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 2. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailFrequencyZone3": {
         "label": "λ Hagelzone 3",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 3."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 3. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailFrequencyZone4": {
         "label": "λ Hagelzone 4",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 4."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 4. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailFrequencyZone5": {
         "label": "λ Hagelzone 5",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 5."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 5. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailFrequencyZone6": {
         "label": "λ Hagelzone 6",
-        "description": "Schadenrelevante Hagelereignisse pro Jahr an einem Standort in Zone 6."
+        "description": "Hagelschäden je Fahrzeug und Jahr in Zone 6. Der Standardwert gilt nur, wenn die PLZ-Schadentabelle keinen Wert für den Standort hat."
       },
       "hailShareSmall": {
         "label": "p Ereignis klein",
-        "description": "Anteil der Hagelereignisse der Klasse „klein“ (p). Die drei Anteile werden auf ihre Summe normiert."
+        "description": "Anteil der Hagelschäden der Klasse „klein“ (p). Die drei Anteile werden auf ihre Summe normiert."
       },
       "hailSeveritySmallEur": {
         "label": "S Schaden klein",
@@ -469,7 +469,7 @@
       },
       "hailShareMedium": {
         "label": "p Ereignis mittel",
-        "description": "Anteil der Hagelereignisse der Klasse „mittel“ (p). Die drei Anteile werden auf ihre Summe normiert."
+        "description": "Anteil der Hagelschäden der Klasse „mittel“ (p). Die drei Anteile werden auf ihre Summe normiert."
       },
       "hailSeverityMediumEur": {
         "label": "S Schaden mittel",
@@ -477,7 +477,7 @@
       },
       "hailShareLarge": {
         "label": "p Ereignis groß",
-        "description": "Anteil der Hagelereignisse der Klasse „groß“ (p). Die drei Anteile werden auf ihre Summe normiert."
+        "description": "Anteil der Hagelschäden der Klasse „groß“ (p). Die drei Anteile werden auf ihre Summe normiert."
       },
       "hailSeverityLargeEur": {
         "label": "S Schaden groß",
@@ -490,14 +490,14 @@
       }
     },
     "hailEal": {
-      "formula": "N = auf dem Gelände gezählte Fahrzeuge (keine Schätzung für Fahrzeuge im Gebäude), λ = Ereignisse pro Jahr in der Hagelzone, p·S = erwarteter Schaden je Fahrzeug und Ereignis.",
-      "placeholders": "Platzhalterwerte – die Kalibrierung durch das Underwriting steht aus. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
+      "formula": "N = auf dem Gelände gezählte Fahrzeuge (keine Schätzung für Fahrzeuge im Gebäude), λ = Hagelschäden je Fahrzeug und Jahr: der Wert der Postleitzahl, sonst der Wert der Hagelzone, p·S = erwarteter Schaden je beschädigtem Fahrzeug.",
+      "placeholders": "Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025). Ihre Datenquelle ist nicht dokumentiert, die Werte sind nicht als kalibriert bestätigt. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
       "ownValues": "Eigene Werte – nicht an Schadendaten kalibriert. Die EAL ist eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
       "calibrated": "Kalibrierte Werte ({{source}}). Die EAL bleibt eine Screening-Schätzung, keine Tarif- oder Zeichnungsentscheidung.",
       "calibration": {
         "title": "Kalibrierungsstatus von λ, p und S",
         "hint": "Bestimmt den Hinweis oben, die Obergrenze der Sicherheit des Risikomodells ({{cap}}, bis „Kalibriert“ gewählt ist) und die Angabe in Berichten und Exporten. Eine Änderung berechnet alle Standorte neu.",
-        "placeholder": "Platzhalter",
+        "placeholder": "Standardwerte",
         "own": "Eigene Werte",
         "calibrated": "Kalibriert",
         "source": "Quelle",
@@ -509,7 +509,7 @@
         "needsEvidence": "„Kalibriert“ lässt sich erst wählen, wenn Quelle und Stand der Kalibrierung eingetragen sind.",
         "editResets": "Wird danach λ, p oder S geändert oder Quelle bzw. Stand gelöscht, gelten die Werte wieder als eigene Werte."
       },
-      "meanSeverity": "Erwarteter Schaden je exponiertem Fahrzeug und Ereignis (Σ p·S): {{value}}",
+      "meanSeverity": "Erwarteter Schaden je beschädigtem Fahrzeug (Σ p·S): {{value}}",
       "frequency": "Häufigkeit λ",
       "probability": "Wahrscheinlichkeit p",
       "severity": "Schadenhöhe S",
@@ -517,13 +517,13 @@
       "medium": "Mittel",
       "large": "Groß",
       "shareSum": "Die Anteile p summieren sich auf {{sum}} statt 1 – sie werden für die Berechnung auf 1 normiert.",
-      "frequencyHint": "Wie oft pro Jahr ein Hagelereignis einen Standort der jeweiligen Zone trifft.",
-      "probabilityHint": "Anteil der Ereignisse je Größenklasse; die drei Anteile werden auf 1 normiert.",
-      "severityHint": "Schaden je Fahrzeug, wenn ein Ereignis dieser Klasse eintritt.",
+      "frequencyHint": "Wie oft pro Jahr ein Fahrzeug in der Zone einen Hagelschaden hat. Ein geänderter Wert gilt für alle Standorte der Zone; beim Standardwert rechnet die App mit dem Wert der Postleitzahl, wenn die Tabelle einen hat.",
+      "probabilityHint": "Anteil der Schäden je Größenklasse; die drei Anteile werden auf 1 normiert.",
+      "severityHint": "Schaden je Fahrzeug, wenn ein Schaden dieser Klasse eintritt.",
       "frequencyOrder_one": "λ in Zone {{zones}} ist kleiner als in der Zone darunter – bitte prüfen.",
       "frequencyOrder_other": "λ in den Zonen {{zones}} ist kleiner als in der jeweils niedrigeren Zone – bitte prüfen.",
-      "frequencyHigh_one": "λ in Zone {{zones}} liegt über 1 Ereignis pro Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
-      "frequencyHigh_other": "λ in den Zonen {{zones}} liegt über 1 Ereignis pro Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
+      "frequencyHigh_one": "λ in Zone {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
+      "frequencyHigh_other": "λ in den Zonen {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
       "severityCapped": "Schadenhöhen über dem Wert je Fahrzeug werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert."
     },
     "resetUndo": "Rückgängig",
@@ -556,7 +556,7 @@
     },
     "templates": {
       "apply": "Vorlage anwenden…",
-      "defaults": "Standardwerte (Platzhalter)",
+      "defaults": "Standardwerte",
       "applied": "Vorlage „{{name}}“ angewendet",
       "save": "Als Vorlage speichern",
       "saveTitle": "Parameter als Vorlage speichern",
@@ -1617,7 +1617,7 @@
       "ealStockRange_other": "Mit dem Bestand auf archivierten Bildern ({{count}} Standorte mit Bildreihe): {{low}}–{{high}}. Der Wert oben rechnet mit der aktuellen Zählung.",
       "ealCoverage": "aus {{withBasis}} von {{analyzed}} Standorten mit Fahrzeugzahl",
       "ealCalibration": {
-        "placeholder": "Platzhalter-Parameter",
+        "placeholder": "nicht kalibrierte Standardwerte",
         "own": "eigene, nicht kalibrierte Parameter"
       }
     },
@@ -1750,7 +1750,7 @@
       "vehicles": "Fahrzeuge auf dem Gelände (N)",
       "frequency": "Frequenz (λ)",
       "severity": "Schaden je Fahrzeug (Σ p·S)",
-      "formula": "{{vehicles}} Fahrzeuge × {{frequency}} Ereignisse/Jahr × {{severity}} = {{eal}}.",
+      "formula": "{{vehicles}} Fahrzeuge × {{frequency}} Schäden je Fahrzeug und Jahr × {{severity}} = {{eal}}.",
       "vehicleSource": {
         "manual": "Fahrzeugzahl manuell geprüft.",
         "detected": "Fahrzeugzahl aus der Luftbild-Erkennung.",
@@ -1765,7 +1765,7 @@
         "placeholder": "Keine Hagelzone verfügbar: Platzhalter-Zone aus einem neutralen Ersatzwert, keine Schätzung (keine PLZ-Zone, keine Wetterdaten)."
       },
       "legacy": "Mit einem älteren Modell berechnet ({{eal}}). Im Dashboard „Neu berechnen“ wählen, um die Hagel-EAL zu erhalten.",
-      "severityNote": "λ = Hagelereignisse pro Jahr in der Zone, der Schaden je Fahrzeug ist der erwartete Schaden pro Ereignis.",
+      "severityNote": "λ = Hagelschäden je Fahrzeug und Jahr; dazu kommt der erwartete Betrag je beschädigtem Fahrzeug.",
       "stockSnapshot": {
         "high": "Das ausgewertete Bild zeigt mehr Fahrzeuge als üblich; die EAL oben liegt eher zu hoch.",
         "low": "Das ausgewertete Bild zeigt weniger Fahrzeuge als üblich; die EAL oben liegt eher zu niedrig."
@@ -1774,9 +1774,9 @@
       "stockRangeMissing": "Spanne über die Zeit: unter „Bildreihe“ den Bestand auf archivierten Bildern zählen.",
       "stockRange_one": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbild standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
       "stockRange_other": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbildern standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
-      "screeningShort": "Screening-Schätzung mit Platzhalterwerten – keine Tarif- oder Zeichnungsentscheidung.",
+      "screeningShort": "Screening-Schätzung mit nicht kalibrierten Standardwerten – keine Tarif- oder Zeichnungsentscheidung.",
       "inputsToggle": "Woher die Werte kommen",
-      "placeholdersShort": "Häufigkeit und Schaden je Fahrzeug sind Platzhalterwerte; die Kalibrierung durch das Underwriting steht aus.",
+      "placeholdersShort": "Häufigkeit und Schaden je Fahrzeug sind Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025), deren Datenquelle nicht dokumentiert ist; sie sind nicht als kalibriert bestätigt.",
       "screeningShortOwn": "Screening-Schätzung mit eigenen, nicht kalibrierten Werten – keine Tarif- oder Zeichnungsentscheidung.",
       "screeningShortCalibrated": "Screening-Schätzung mit kalibrierten Werten – keine Tarif- oder Zeichnungsentscheidung.",
       "calibrationOwn": "Häufigkeit und Schaden je Fahrzeug sind eigene Werte, nicht an Schadendaten kalibriert.",
@@ -1785,11 +1785,16 @@
         "eal": "Netto nach Selbstbehalt und Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
         "noTerms": "Kein Selbstbehalt und keine Höchstentschädigung erfasst: netto gleich brutto.",
         "scenario": "Schadenszenario {{pct}}: brutto {{gross}}, netto {{net}}.",
-        "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr."
+        "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Hagelereignis alle Fahrzeuge auf dem Gelände trifft: Trifft es nur einen Teil, ist der Abzug durch den Selbstbehalt in Wirklichkeit größer."
       },
       "declaredExposure": "Das Exposure ist die Versicherungssumme; dieser Wert ist in keiner EAL enthalten.",
       "noCountedVehicles": "Noch keine Hagel-EAL: Die EAL rechnet nur mit gezählten Fahrzeugen. Die ≈{{estimate}} Fahrzeuge aus der Flächenschätzung fließen nicht ein.",
-      "noVehicles": "Noch keine Hagel-EAL: Auf dem Gelände wurden keine Fahrzeuge gezählt."
+      "noVehicles": "Noch keine Hagel-EAL: Auf dem Gelände wurden keine Fahrzeuge gezählt.",
+      "frequencySource": {
+        "postcode": "λ ist der Wert der Postleitzahl aus der PLZ-Schadentabelle.",
+        "zone": "λ ist der Wert der Hagelzone aus den Parametern.",
+        "provider": "λ stammt vom gewählten Hagel-Anbieter."
+      }
     },
     "info": {
       "label": "Was bedeutet das?",
@@ -1804,10 +1809,10 @@
       },
       "hailEal": {
         "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",
-        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell eingetragen) – ohne Fahrzeugzahl keine Hagel-EAL; eine flächenbasierte Schätzung geht nicht in N ein. λ = Hagelereignisse pro Jahr je Hagelzone, p = Anteil kleiner/mittlerer/großer Ereignisse, S = Schaden je Fahrzeug. Werte unter „Parameter → Hagel-EAL“.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell eingetragen) – ohne Fahrzeugzahl keine Hagel-EAL; eine flächenbasierte Schätzung geht nicht in N ein. λ = Hagelschäden je Fahrzeug und Jahr (Wert der Postleitzahl, sonst der Hagelzone), p = Anteil kleiner/mittlerer/großer Schäden, S = Schaden je Fahrzeug. Werte unter „Parameter → Hagel-EAL“.",
         "limits": "{{calibration}} Die Summe umfasst nur Standorte mit Fahrzeugzahl (siehe „aus X von Y Standorten“). Screening-Schätzung, keine Tarif-, Zeichnungs- oder Versicherungsentscheidung.",
         "calibration": {
-          "placeholder": "λ, p und S sind unkalibrierte Platzhalter.",
+          "placeholder": "λ, p und S sind Standardwerte aus einer PLZ-Schadentabelle ohne dokumentierte Datenquelle, nicht als kalibriert bestätigt.",
           "own": "λ, p und S sind eigene Werte, nicht an Schadendaten kalibriert.",
           "calibrated": "λ, p und S sind als kalibriert markiert; Quelle und Stand stehen unter „Parameter → Hagel-EAL“."
         }
@@ -2830,7 +2835,7 @@
     "regenerate": "Antwort neu erzeugen",
     "stop": "Antwort stoppen",
     "needsAi": "Für Fragen ist ein KI-Anbieter nötig. Befehle wie „öffne …“ funktionieren auch ohne.",
-    "provenance": "Die KI antwortet auf Basis der Screening-Daten dieses Portfolios (Modell {{model}}; die Hagel-EAL nutzt noch Platzhalterwerte) und dieser Konversation. Die Antworten sind eine Einschätzung, keine Zeichnungsentscheidung.",
+    "provenance": "Die KI antwortet auf Basis der Screening-Daten dieses Portfolios (Modell {{model}}; die Hagel-EAL nutzt nicht kalibrierte Werte) und dieser Konversation. Die Antworten sind eine Einschätzung, keine Zeichnungsentscheidung.",
     "context_one": "Bezieht sich auf: {{portfolio}} · {{count}} Standort",
     "context_other": "Bezieht sich auf: {{portfolio}} · {{count}} Standorte",
     "contextSelected": "ausgewählt: {{name}}",
@@ -3135,7 +3140,7 @@
     "movePartLater": "Element nach hinten verschieben",
     "renameFigure": "Der Name darf keine Beträge oder Prozentwerte enthalten",
     "builtFrom": "Erstellt aus: „{{prompt}}“",
-    "provenance": "Die KI hat nur Aufbau und Auswahl festgelegt; alle Werte berechnet die App aus dem Portfolio (Screening-Schätzung, Hagel-EAL mit Platzhalterwerten). Der Portfolio-Filter oben gilt auch hier.",
+    "provenance": "Die KI hat nur Aufbau und Auswahl festgelegt; alle Werte berechnet die App aus dem Portfolio (Screening-Schätzung, Hagel-EAL mit nicht kalibrierten Werten). Der Portfolio-Filter oben gilt auch hier.",
     "template": {
       "title": "Portfolio-Überblick",
       "byZone": "Standorte je Hagelzone",
@@ -3163,7 +3168,7 @@
     "emptyShort": "Keine Standorte in dieser Auswahl",
     "builtFromChanged": "Erstellt aus „{{first}}“ · zuletzt: „{{last}}“",
     "builtFromTemplate": "Standardvorlage der App (ohne KI erstellt)",
-    "provenanceTemplate": "Aufbau und Werte stammen von der App; alle Werte sind aus dem Portfolio berechnet (Screening-Schätzung, Hagel-EAL mit Platzhalterwerten). Der Portfolio-Filter oben gilt auch hier."
+    "provenanceTemplate": "Aufbau und Werte stammen von der App; alle Werte sind aus dem Portfolio berechnet (Screening-Schätzung, Hagel-EAL mit nicht kalibrierten Werten). Der Portfolio-Filter oben gilt auch hier."
   },
   "radarHail": {
     "title": "Radar-Hagelzellen (DWD)",
@@ -3456,7 +3461,7 @@
       "lowDetectionConfidence": "Die Erkennung ist sich bei der Fahrzeugzahl nur zu {{confidence}} % sicher.",
       "zoneEstimated": "Hagelzone {{zone}} ist aus Wetterdaten geschätzt, nicht aus der Postleitzahlentabelle oder von einem Anbieter.",
       "fallbackData": "Für diese Quellen wurden Ersatzdaten verwendet: {{sources}}.",
-      "placeholderParameters": "Hagelhäufigkeit und Schaden je Fahrzeug sind unkalibrierte Platzhalterwerte.",
+      "placeholderParameters": "Hagelhäufigkeit und Schaden je Fahrzeug sind Standardwerte aus einer PLZ-Schadentabelle ohne dokumentierte Datenquelle.",
       "noProtectionConsidered": "Jedes gezählte Fahrzeug gilt als im Freien stehend; Hagelnetze, Überdachungen und Hallen sind nicht berücksichtigt."
     },
     "count_one": "{{count}} Punkt",
@@ -3612,7 +3617,7 @@
       "imageDate": "Bilddatum",
       "hailZone": "Hagelzone",
       "hailZoneSource": "Quelle der Hagelzone",
-      "eventsPerYear": "Hagelereignisse pro Jahr",
+      "eventsPerYear": "Hagelschäden je Fahrzeug und Jahr",
       "lossPerVehicleEur": "Schaden je Fahrzeug und Ereignis (€)",
       "hailEalEur": "Hagel-EAL (€)",
       "exposureEur": "Exposure (€)",

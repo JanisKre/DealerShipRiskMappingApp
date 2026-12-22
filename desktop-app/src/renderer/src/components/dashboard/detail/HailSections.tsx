@@ -62,7 +62,7 @@ export function HailOverview({
             <p className="rounded-md bg-muted/40 px-3 py-2 font-medium tabular-nums">
               {t("dashboard.hailEalDetail.formula", {
                 vehicles: num(detail.vehicles),
-                frequency: num(detail.frequency, 3),
+                frequency: num(detail.frequency, 5),
                 severity: eur(detail.meanSeverityEur),
                 eal: eur(eb.hail),
               })}
@@ -84,7 +84,7 @@ export function HailOverview({
               figure applies the site's deductible and maximum indemnity
               per event (docs/risk-model.md, "Net view"). */}
           <NetFigures net={net} />
-          {/* λ, p and S are placeholders until calibrated (UX-06): the
+          {/* λ, p and S are uncalibrated defaults (UX-06): the
               qualification stays in view, the long form is below. */}
           <p className="text-xs text-muted-foreground">
             {t(SCREENING_KEYS[calibration.status])}
@@ -206,7 +206,11 @@ function HailEalInputs({
             ),
           })}.`}
       </li>
-      <li>{t("dashboard.hailEalDetail.severityNote")}</li>
+      <li>
+        {t("dashboard.hailEalDetail.severityNote")}
+        {detail.frequencySource &&
+          ` ${t(`dashboard.hailEalDetail.frequencySource.${detail.frequencySource}`)}`}
+      </li>
       <li>{calibrationText(t, calibration)}</li>
       <li>{t("dashboard.hailEalDetail.net.method")}</li>
       {!detail.stockRange && (

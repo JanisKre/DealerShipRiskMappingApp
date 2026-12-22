@@ -170,7 +170,7 @@ describe("portfolio PDF", () => {
     expect(pdf).toMatch(/Netto-EAL\\\)/);
     expect(pdf).toContain("Versicherungssumme und gez");
     expect(pdf).toContain("Erstellt von: JK");
-    expect(pdf).toContain("noch nicht kalibriert");
+    expect(pdf).toContain("nicht kalibriert");
   });
 
   it("leaves declined sites out of the total sum insured", () => {

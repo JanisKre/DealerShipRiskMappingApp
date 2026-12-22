@@ -63,7 +63,7 @@ const HAIL_PARAMETER_KEYS = [
   "hailSeverityLargeEur",
 ] as const satisfies ReadonlyArray<keyof RiskParameters>;
 
-/** True while frequency and severity are still the shipped placeholders. */
+/** True while frequency and severity are still the shipped defaults. */
 export function usesPlaceholderHailParameters(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): boolean {
@@ -218,7 +218,7 @@ const FACT_TEXT: Record<ChallengeKind, string> = {
     "Hail zone {zone} is estimated from weather data, not taken from the postcode table or a provider.",
   fallbackData: "Fallback data was used for: {sources}.",
   placeholderParameters:
-    "Hail frequency and loss per vehicle are uncalibrated placeholder values.",
+    "Hail frequency and loss per vehicle are default values from a postcode loss table without a documented data source.",
   noProtectionConsidered:
     "Every counted vehicle is treated as parked in the open; hail nets, canopies or halls are not considered.",
 };

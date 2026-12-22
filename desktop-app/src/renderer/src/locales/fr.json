@@ -289,7 +289,7 @@
       },
       "risk": {
         "title": "EAL grêle",
-        "description": "Fréquence par zone de grêle (λ), classes d’événements (p) et dommage par véhicule (S) pour la perte annuelle attendue."
+        "description": "Fréquence par zone de grêle (λ), classes de dommage (p) et dommage par véhicule (S) pour la perte annuelle attendue."
       },
       "portfolio": {
         "title": "Portefeuille, PML et scénarios",
@@ -311,7 +311,7 @@
       "factor": "facteur",
       "kilometers": "km",
       "meters": "m",
-      "eventsPerYear": "événements/an",
+      "eventsPerYear": "dommages par véhicule et par an",
       "eurPerVehicle": "€/véhicule",
       "hailZone": "zone",
       "percent": "%"
@@ -437,31 +437,31 @@
       },
       "hailFrequencyZone1": {
         "label": "λ zone de grêle 1",
-        "description": "Événements de grêle dommageables par an pour un site en zone 1."
+        "description": "Dommages de grêle par véhicule et par an en zone 1. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailFrequencyZone2": {
         "label": "λ zone de grêle 2",
-        "description": "Événements de grêle dommageables par an pour un site en zone 2."
+        "description": "Dommages de grêle par véhicule et par an en zone 2. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailFrequencyZone3": {
         "label": "λ zone de grêle 3",
-        "description": "Événements de grêle dommageables par an pour un site en zone 3."
+        "description": "Dommages de grêle par véhicule et par an en zone 3. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailFrequencyZone4": {
         "label": "λ zone de grêle 4",
-        "description": "Événements de grêle dommageables par an pour un site en zone 4."
+        "description": "Dommages de grêle par véhicule et par an en zone 4. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailFrequencyZone5": {
         "label": "λ zone de grêle 5",
-        "description": "Événements de grêle dommageables par an pour un site en zone 5."
+        "description": "Dommages de grêle par véhicule et par an en zone 5. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailFrequencyZone6": {
         "label": "λ zone de grêle 6",
-        "description": "Événements de grêle dommageables par an pour un site en zone 6."
+        "description": "Dommages de grêle par véhicule et par an en zone 6. La valeur par défaut ne vaut que si le tableau par code postal n’a pas de valeur pour le site."
       },
       "hailShareSmall": {
         "label": "p événement petit",
-        "description": "Part des événements de grêle de la classe « petit » (p). Les trois parts sont normalisées par leur somme."
+        "description": "Part des dommages de grêle de la classe « petit » (p). Les trois parts sont normalisées par leur somme."
       },
       "hailSeveritySmallEur": {
         "label": "S dommage petit",
@@ -469,7 +469,7 @@
       },
       "hailShareMedium": {
         "label": "p événement moyen",
-        "description": "Part des événements de grêle de la classe « moyen » (p). Les trois parts sont normalisées par leur somme."
+        "description": "Part des dommages de grêle de la classe « moyen » (p). Les trois parts sont normalisées par leur somme."
       },
       "hailSeverityMediumEur": {
         "label": "S dommage moyen",
@@ -477,7 +477,7 @@
       },
       "hailShareLarge": {
         "label": "p événement grand",
-        "description": "Part des événements de grêle de la classe « grand » (p). Les trois parts sont normalisées par leur somme."
+        "description": "Part des dommages de grêle de la classe « grand » (p). Les trois parts sont normalisées par leur somme."
       },
       "hailSeverityLargeEur": {
         "label": "S dommage grand",
@@ -490,14 +490,14 @@
       }
     },
     "hailEal": {
-      "formula": "N = véhicules comptés sur le terrain (sans estimation pour les véhicules à l’intérieur des bâtiments), λ = événements par an dans la zone de grêle, p·S = dommage attendu par véhicule et par événement.",
-      "placeholders": "Valeurs provisoires – le calibrage par la souscription est en attente. L’EAL est une estimation de screening, pas une décision tarifaire ou de souscription.",
+      "formula": "N = véhicules comptés sur le terrain (sans estimation pour les véhicules à l’intérieur des bâtiments), λ = dommages de grêle par véhicule et par an : la valeur du code postal, sinon celle de la zone de grêle, p·S = dommage attendu par véhicule endommagé.",
+      "placeholders": "Valeurs par défaut issues d’un tableau de sinistres par code postal (niveau de prix 2025). Sa source de données n’est pas documentée et les valeurs ne sont pas confirmées comme calibrées. L’EAL est une estimation de screening, pas une décision tarifaire ou de souscription.",
       "ownValues": "Valeurs propres – non calibrées sur des données de sinistres. L’EAL est une estimation de screening, pas une décision tarifaire ou de souscription.",
       "calibrated": "Valeurs calibrées ({{source}}). L’EAL reste une estimation de screening, pas une décision tarifaire ou de souscription.",
       "calibration": {
         "title": "Statut de calibrage de λ, p et S",
         "hint": "Détermine l’avis ci-dessus, la limite supérieure de la confiance du modèle de risque ({{cap}}, tant que « Calibré » n’est pas choisi) et la mention dans les rapports et exports. Un changement recalcule tous les sites.",
-        "placeholder": "Provisoire",
+        "placeholder": "Valeurs par défaut",
         "own": "Valeurs propres",
         "calibrated": "Calibré",
         "source": "Source",
@@ -509,7 +509,7 @@
         "needsEvidence": "« Calibré » ne peut être choisi qu’une fois la source et la date du calibrage saisies.",
         "editResets": "Si λ, p ou S changent ensuite, ou si la source ou la date est supprimée, les valeurs comptent de nouveau comme valeurs propres."
       },
-      "meanSeverity": "Dommage attendu par véhicule exposé et par événement (Σ p·S) : {{value}}",
+      "meanSeverity": "Dommage attendu par véhicule endommagé (Σ p·S) : {{value}}",
       "frequency": "Fréquence λ",
       "probability": "Probabilité p",
       "severity": "Dommage S",
@@ -517,13 +517,13 @@
       "medium": "Moyen",
       "large": "Grand",
       "shareSum": "Les parts p totalisent {{sum}} au lieu de 1 – elles sont normalisées à 1 pour le calcul.",
-      "frequencyHint": "Nombre de fois par an qu’un événement de grêle touche un site de la zone.",
-      "probabilityHint": "Part des événements par classe de taille ; les trois parts sont normalisées à 1.",
-      "severityHint": "Dommage par véhicule lorsqu’un événement de cette classe survient.",
+      "frequencyHint": "Nombre de fois par an qu’un véhicule de la zone subit un dommage de grêle. Une valeur modifiée vaut pour tous les sites de la zone ; avec la valeur par défaut, l’application utilise celle du code postal si le tableau en contient une.",
+      "probabilityHint": "Part des dommages par classe de taille ; les trois parts sont normalisées à 1.",
+      "severityHint": "Dommage par véhicule lorsqu’un dommage de cette classe survient.",
       "frequencyOrder_one": "λ en zone {{zones}} est inférieur à celui de la zone précédente – à vérifier.",
       "frequencyOrder_other": "λ dans les zones {{zones}} est inférieur à celui de la zone précédente – à vérifier.",
-      "frequencyHigh_one": "λ en zone {{zones}} dépasse 1 événement par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
-      "frequencyHigh_other": "λ en zones {{zones}} dépasse 1 événement par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
+      "frequencyHigh_one": "λ en zone {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
+      "frequencyHigh_other": "λ en zones {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
       "severityCapped": "Les sévérités supérieures à la valeur par véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée."
     },
     "resetUndo": "Annuler",
@@ -556,7 +556,7 @@
     },
     "templates": {
       "apply": "Appliquer un modèle…",
-      "defaults": "Valeurs par défaut (provisoires)",
+      "defaults": "Valeurs par défaut",
       "applied": "Modèle « {{name}} » appliqué",
       "save": "Enregistrer comme modèle",
       "saveTitle": "Enregistrer les paramètres comme modèle",
@@ -1617,7 +1617,7 @@
       "ealStockRange_other": "Avec le stock sur les images archivées ({{count}} sites avec série d’images) : {{low}}–{{high}}. Le chiffre ci-dessus utilise le comptage actuel.",
       "ealCoverage": "sur {{withBasis}} des {{analyzed}} sites avec nombre de véhicules",
       "ealCalibration": {
-        "placeholder": "paramètres provisoires",
+        "placeholder": "valeurs par défaut non calibrées",
         "own": "paramètres propres non calibrés"
       }
     },
@@ -1750,7 +1750,7 @@
       "vehicles": "Véhicules sur le terrain (N)",
       "frequency": "Fréquence (λ)",
       "severity": "Dommage par véhicule (Σ p·S)",
-      "formula": "{{vehicles}} véhicules × {{frequency}} événements/an × {{severity}} = {{eal}}.",
+      "formula": "{{vehicles}} véhicules × {{frequency}} dommages par véhicule et par an × {{severity}} = {{eal}}.",
       "vehicleSource": {
         "manual": "Nombre de véhicules vérifié manuellement.",
         "detected": "Nombre de véhicules issu de la détection sur l’image aérienne.",
@@ -1765,7 +1765,7 @@
         "placeholder": "Aucune zone de grêle disponible : zone provisoire issue d’une valeur neutre de repli, pas une estimation (pas de zone par code postal, pas de données météo)."
       },
       "legacy": "Calculé avec un ancien modèle ({{eal}}). Choisissez « Recalculer » dans le tableau de bord pour obtenir l’EAL grêle.",
-      "severityNote": "λ = événements de grêle par an dans la zone ; le dommage par véhicule est la perte attendue par événement.",
+      "severityNote": "λ = dommages de grêle par véhicule et par an, multipliés par la perte attendue par véhicule endommagé.",
       "stockSnapshot": {
         "high": "L’image analysée montre plus de véhicules que d’habitude ; l’EAL ci-dessus est probablement trop élevée.",
         "low": "L’image analysée montre moins de véhicules que d’habitude ; l’EAL ci-dessus est probablement trop basse."
@@ -1774,9 +1774,9 @@
       "stockRangeMissing": "Fourchette dans le temps : compter le stock sur les images archivées sous « Série d’images ».",
       "stockRange_one": "Le calcul utilise le comptage actuel. Sur {{count}} image archivée, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
       "stockRange_other": "Le calcul utilise le comptage actuel. Sur {{count}} images archivées, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
-      "screeningShort": "Estimation de screening avec des valeurs provisoires – pas une décision de tarification ou de souscription.",
+      "screeningShort": "Estimation de screening avec des valeurs par défaut non calibrées – pas une décision de tarification ou de souscription.",
       "inputsToggle": "D’où viennent les valeurs",
-      "placeholdersShort": "La fréquence et le sinistre par véhicule sont des valeurs provisoires ; le calibrage par la souscription est en attente.",
+      "placeholdersShort": "La fréquence et le sinistre par véhicule sont des valeurs par défaut issues d’un tableau de sinistres par code postal (niveau de prix 2025) dont la source de données n’est pas documentée ; elles ne sont pas confirmées comme calibrées.",
       "screeningShortOwn": "Estimation de screening avec des valeurs propres non calibrées – pas une décision de tarification ou de souscription.",
       "screeningShortCalibrated": "Estimation de screening avec des valeurs calibrées – pas une décision de tarification ou de souscription.",
       "calibrationOwn": "La fréquence et le sinistre par véhicule sont des valeurs propres, non calibrées sur des données de sinistres.",
@@ -1785,11 +1785,16 @@
         "eal": "Net de franchise et d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
         "noTerms": "Ni franchise ni indemnité maximale saisie : le net est égal au brut.",
         "scenario": "Scénario de sinistre {{pct}} : brut {{gross}}, net {{net}}.",
-        "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an."
+        "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode de grêle touche tous les véhicules du site : s’il n’en touche qu’une partie, la franchise déduit davantage en réalité."
       },
       "declaredExposure": "L’exposition est la somme assurée ; aucune EAL ne couvre cette valeur.",
       "noCountedVehicles": "Pas encore d’EAL grêle : l’EAL n’utilise que des véhicules comptés. Les ≈{{estimate}} véhicules estimés d’après la surface n’y entrent pas.",
-      "noVehicles": "Pas encore d’EAL grêle : aucun véhicule n’a été compté sur le site."
+      "noVehicles": "Pas encore d’EAL grêle : aucun véhicule n’a été compté sur le site.",
+      "frequencySource": {
+        "postcode": "λ est la valeur du code postal dans le tableau de sinistres par code postal.",
+        "zone": "λ est la valeur de la zone de grêle dans les paramètres.",
+        "provider": "λ provient du fournisseur de grêle choisi."
+      }
     },
     "info": {
       "label": "Qu’est-ce que cela signifie ?",
@@ -1804,10 +1809,10 @@
       },
       "hailEal": {
         "what": "Sinistre grêle annuel attendu (Expected Annual Loss, EAL) pour les sites affichés ; « EAL grêle » en abrégé.",
-        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = véhicules comptés sur le site (modèle de détection ou saisie manuelle) – sans nombre de véhicules, pas d’EAL grêle ; une estimation basée sur la surface n’entre pas dans N. λ = événements de grêle par an et par zone, p = part des événements petits/moyens/grands, S = dommage par véhicule. Valeurs sous « Paramètres → EAL grêle ».",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = véhicules comptés sur le site (modèle de détection ou saisie manuelle) – sans nombre de véhicules, pas d’EAL grêle ; une estimation basée sur la surface n’entre pas dans N. λ = dommages de grêle par véhicule et par an (valeur du code postal, sinon de la zone de grêle), p = part des dommages petits/moyens/grands, S = dommage par véhicule. Valeurs sous « Paramètres → EAL grêle ».",
         "limits": "{{calibration}} La somme ne couvre que les sites avec nombre de véhicules (voir « sur X des Y sites »). Estimation de criblage, pas une décision tarifaire, de souscription ou d’assurance.",
         "calibration": {
-          "placeholder": "λ, p et S sont des valeurs provisoires non calibrées.",
+          "placeholder": "λ, p et S sont des valeurs par défaut issues d’un tableau de sinistres par code postal sans source de données documentée, non confirmées comme calibrées.",
           "own": "λ, p et S sont des valeurs propres, non calibrées sur des données de sinistres.",
           "calibrated": "λ, p et S sont marqués comme calibrés ; source et date sous « Paramètres → EAL grêle »."
         }
@@ -2830,7 +2835,7 @@
     "regenerate": "Régénérer la réponse",
     "stop": "Arrêter la réponse",
     "needsAi": "Les questions nécessitent un fournisseur d’IA. Les commandes comme « ouvrir … » fonctionnent sans.",
-    "provenance": "L’IA répond à partir des données de screening de ce portefeuille (modèle {{model}} ; l’EAL grêle utilise encore des valeurs provisoires) et de cette conversation. Les réponses sont une appréciation, pas une décision de souscription.",
+    "provenance": "L’IA répond à partir des données de screening de ce portefeuille (modèle {{model}} ; l’EAL grêle utilise des valeurs non calibrées) et de cette conversation. Les réponses sont une appréciation, pas une décision de souscription.",
     "context_one": "Concerne : {{portfolio}} · {{count}} site",
     "context_other": "Concerne : {{portfolio}} · {{count}} sites",
     "contextSelected": "sélection : {{name}}",
@@ -3135,7 +3140,7 @@
     "movePartLater": "Déplacer l’élément vers l’arrière",
     "renameFigure": "Le nom ne doit pas contenir de montants ni de pourcentages",
     "builtFrom": "Créé à partir de : « {{prompt}} »",
-    "provenance": "L'IA a seulement choisi la mise en page et la sélection ; l'application calcule toutes les valeurs à partir du portefeuille (estimation de screening, EAL grêle avec valeurs provisoires). Le filtre du portefeuille ci-dessus s'applique aussi.",
+    "provenance": "L'IA a seulement choisi la mise en page et la sélection ; l'application calcule toutes les valeurs à partir du portefeuille (estimation de screening, EAL grêle avec valeurs non calibrées). Le filtre du portefeuille ci-dessus s'applique aussi.",
     "template": {
       "title": "Vue d'ensemble du portefeuille",
       "byZone": "Sites par zone de grêle",
@@ -3163,7 +3168,7 @@
     "emptyShort": "Aucun site dans cette sélection",
     "builtFromChanged": "Créé à partir de « {{first}} » · dernier : « {{last}} »",
     "builtFromTemplate": "Modèle standard de l’application (créé sans IA)",
-    "provenanceTemplate": "La mise en page et les valeurs proviennent de l’application ; chaque valeur est calculée à partir du portefeuille (estimation de présélection, EAL grêle avec valeurs provisoires). Le filtre de portefeuille ci-dessus s’applique ici aussi."
+    "provenanceTemplate": "La mise en page et les valeurs proviennent de l’application ; chaque valeur est calculée à partir du portefeuille (estimation de présélection, EAL grêle avec valeurs non calibrées). Le filtre de portefeuille ci-dessus s’applique ici aussi."
   },
   "radarHail": {
     "title": "Cellules de grêle radar (DWD)",
@@ -3456,7 +3461,7 @@
       "lowDetectionConfidence": "La détection n'est sûre du nombre de véhicules qu'à {{confidence}} %.",
       "zoneEstimated": "La zone de grêle {{zone}} est estimée d'après des données météo, pas issue de la table des codes postaux ni d'un fournisseur.",
       "fallbackData": "Des données de repli ont été utilisées pour : {{sources}}.",
-      "placeholderParameters": "La fréquence de grêle et le sinistre par véhicule sont des valeurs provisoires non calibrées.",
+      "placeholderParameters": "La fréquence de grêle et le sinistre par véhicule sont des valeurs par défaut issues d’un tableau de sinistres par code postal sans source de données documentée.",
       "noProtectionConsidered": "Chaque véhicule compté est considéré comme stationné à l'air libre ; filets paragrêle, auvents et halls ne sont pas pris en compte."
     },
     "count_one": "{{count}} point",
@@ -3612,7 +3617,7 @@
       "imageDate": "Date de l'image",
       "hailZone": "Zone de grêle",
       "hailZoneSource": "Source de la zone de grêle",
-      "eventsPerYear": "Épisodes de grêle par an",
+      "eventsPerYear": "Dommages de grêle par véhicule et par an",
       "lossPerVehicleEur": "Sinistre par véhicule et épisode (€)",
       "hailEalEur": "EAL grêle (€)",
       "exposureEur": "Exposition (€)",

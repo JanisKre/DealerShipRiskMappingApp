@@ -93,6 +93,7 @@ import {
   VehicleSweepSchema,
   VehicleTimelineSchema,
   HailHistorySchema,
+  HailPostalCodeSchema,
   HailZoneSchema,
   ImportResultSchema,
   LlmProviderSchema,
@@ -273,8 +274,10 @@ export const ipcRequest = {
     boundary: RiskBoundarySchema.optional(),
     parameters: RiskParametersSchema.optional(),
     natCat: NatCatAssessmentSchema.optional(),
-    /** Postcode hail zone from the analysis; drives λ_z in the hail EAL. */
+    /** Postcode hail zone from the analysis; hail score and fallback λ. */
     hailZone: HailZoneSchema.optional(),
+    /** Postcode of the site; its λ in the hail loss table. */
+    hailPostalCode: HailPostalCodeSchema.optional(),
   }),
   /** One rescore of many sites (a parameter change): counts, no geometry. */
   "risk:scoreSites": z.object({

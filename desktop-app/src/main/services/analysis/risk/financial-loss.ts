@@ -9,11 +9,13 @@ import type {
 import {
   computeHailEal,
   estimateHailZoneFromScore,
+  hailFrequencyForZone,
   hailVehicleBasis,
 } from "@shared/risk-math";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { stockRangeVehicles } from "@shared/vehicle-timeline";
 import type { RiskParameters } from "@shared/types";
+import { lookupHailDamageFrequency } from "@shared/hail-loss-table";
 
 export { RISK_MODEL_VERSION } from "@shared/constants";
 
@@ -52,13 +54,40 @@ export function providerHailFrequency(
   return null;
 }
 
-/** Hail EAL (`EAL = N × λ_z × Σ p_k·S_k`). */
+/**
+ * λ of a site and where it comes from: a licensed provider, then a zone value
+ * the user changed on the parameters page (it applies to the whole zone),
+ * then the postcode loss table, then the zone's default.
+ */
+export function resolveHailFrequency(
+  zone: HailZone,
+  parameters: RiskParameters,
+  postalCode?: string,
+  natCat?: NatCatAssessment,
+): {
+  frequency: number | undefined;
+  source: NonNullable<HailEalDetail["frequencySource"]>;
+} {
+  const provider = providerHailFrequency(natCat);
+  if (provider != null) return { frequency: provider, source: "provider" };
+  const ownZoneValue =
+    hailFrequencyForZone(zone, parameters) !==
+    hailFrequencyForZone(zone, DEFAULT_RISK_PARAMETERS);
+  const table =
+    !ownZoneValue && postalCode ? lookupHailDamageFrequency(postalCode) : null;
+  return table != null
+    ? { frequency: table, source: "postcode" }
+    : { frequency: undefined, source: "zone" };
+}
+
+/** Hail EAL (`EAL = N × λ × Σ p_k·S_k`). */
 export function computeEalBreakdown(
   detection: DetectionResult | undefined,
   perils: PerilScore[],
   hailZone?: HailZone,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
   natCat?: NatCatAssessment,
+  postalCode?: string,
 ): EalBreakdown {
   const { vehicles, source: vehicleSource } = hailVehicleBasis(detection);
   const { zone, source: zoneSource } = resolveHailZone(
@@ -66,20 +95,17 @@ export function computeEalBreakdown(
     hailZone,
     natCat,
   );
-  const providerFrequency = providerHailFrequency(natCat) ?? undefined;
-  const result = computeHailEal(
-    { vehicles, zone, frequency: providerFrequency },
+  const { frequency, source: frequencySource } = resolveHailFrequency(
+    zone,
     parameters,
+    postalCode,
+    natCat,
   );
+  const result = computeHailEal({ vehicles, zone, frequency }, parameters);
   const hail = round(result.eal);
   const range = stockRangeVehicles(detection, vehicles, vehicleSource);
   const ealFor = (n: number): number =>
-    round(
-      computeHailEal(
-        { vehicles: n, zone, frequency: providerFrequency },
-        parameters,
-      ).eal,
-    );
+    round(computeHailEal({ vehicles: n, zone, frequency }, parameters).eal);
   return {
     hail,
     total: hail,
@@ -90,6 +116,7 @@ export function computeEalBreakdown(
       zone,
       zoneSource,
       frequency: result.frequency,
+      frequencySource,
       meanSeverityEur: round(result.meanSeverityEur),
       ...(range
         ? {

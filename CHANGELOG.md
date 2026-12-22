@@ -9,6 +9,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Hail EAL from a postcode loss table (`screening-0.6.0`).** The frequency
+  is now the number of hail damages per vehicle and year of the site's
+  postcode (8,321 postcodes, 2025 prices), with loss amounts from the same
+  table; the guessed values are gone. Hail EALs fall to about a quarter on
+  average. Values you changed yourself stay and take precedence. Results
+  change once you recalculate. The table's data source is not documented, so
+  the values still count as not calibrated (`docs/risk-model.md`).
 - **"Fahrzeugwert" is the value per vehicle.** Such a column was read as the
   sum insured. An annual maximum indemnity is no longer read as the limit per
   event but stays unassigned, with a hint.

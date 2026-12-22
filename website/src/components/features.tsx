@@ -39,7 +39,7 @@ const T: Localized<{
       hail: {
         title: "See the calculation",
         text: "The hazard comes from the hail zone, a licensed provider or a CAPE proxy. The expected annual loss is shown with its formula, its sources and its weakest assumptions for every location. It is a screening estimate, not a pricing decision.",
-        alt: "Three figures for one location: expected hail loss per year, vehicles and exposure. Below them the formula: 65 vehicles × 0.01 events per year × €2,080 = €1,352.",
+        alt: "Three figures for one location: expected hail loss per year, vehicles and exposure. Below them the formula: 65 vehicles × 0.00441 damages per vehicle and year × €4,709 = €1,349.",
       },
     },
     more: {
@@ -73,7 +73,7 @@ const T: Localized<{
       hail: {
         title: "Rechnung nachvollziehen",
         text: "Die Gefährdung kommt aus der Hagelzone, von einem lizenzierten Anbieter oder aus einem CAPE-Proxy. Der erwartete Jahresschaden steht für jeden Standort mit Formel, Quellen und den schwächsten Annahmen da. Er ist eine Screening-Schätzung, keine Tarifentscheidung.",
-        alt: "Drei Kennzahlen für einen Standort: erwarteter Hagelschaden pro Jahr, Fahrzeuge und Exposure. Darunter die Formel: 65 Fahrzeuge × 0,01 Ereignisse pro Jahr × 2.080 € = 1.352 €.",
+        alt: "Drei Kennzahlen für einen Standort: erwarteter Hagelschaden pro Jahr, Fahrzeuge und Exposure. Darunter die Formel: 65 Fahrzeuge × 0,00441 Schäden je Fahrzeug und Jahr × 4.709 € = 1.349 €.",
       },
     },
     more: {
@@ -107,7 +107,7 @@ const T: Localized<{
       hail: {
         title: "Suivre le calcul",
         text: "L’aléa vient de la zone de grêle, d’un fournisseur sous licence ou d’un proxy CAPE. La perte annuelle attendue est affichée pour chaque site avec sa formule, ses sources et ses hypothèses les plus fragiles. C’est une estimation de screening, pas une décision de tarification.",
-        alt: "Trois valeurs pour un site : perte de grêle attendue par an, véhicules et exposition. En dessous, la formule : 65 véhicules × 0,01 événement par an × 2 080 € = 1 352 €.",
+        alt: "Trois valeurs pour un site : perte de grêle attendue par an, véhicules et exposition. En dessous, la formule : 65 véhicules × 0,00441 dommage par véhicule et par an × 4 709 € = 1 349 €.",
       },
     },
     more: {

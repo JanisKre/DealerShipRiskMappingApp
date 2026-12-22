@@ -55,7 +55,7 @@ images, parcels and building outlines come from the German states' open
 services (dl-de/zero-2-0, dl-de/by-2-0 or CC BY 4.0; each tile layer keeps
 its attribution on the map), the overview map from basemap.de
 (© GeoBasis-DE / BKG, CC BY 4.0), the postcode outlines from OpenStreetMap
-(ODbL 1.0). Hail figures are screening estimates with placeholder values,
+(ODbL 1.0). Hail figures are screening estimates with uncalibrated values,
 as in the app.
 
 ## Recording again

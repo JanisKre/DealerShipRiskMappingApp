@@ -172,7 +172,7 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     netEalHint: "nach Selbstbehalt und Höchstentschädigung je Ereignis",
     calibration: "Kalibrierung der Hagelparameter",
     calibrationStatus: {
-      placeholder: "Platzhalterwerte, noch nicht kalibriert",
+      placeholder: "Standardwerte (PLZ-Schadentabelle), nicht kalibriert",
       own: "eigene Werte, nicht an Schadendaten kalibriert",
       calibrated: "kalibriert",
     },
@@ -295,7 +295,7 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     netEalHint: "after deductible and maximum indemnity per event",
     calibration: "Calibration of the hail parameters",
     calibrationStatus: {
-      placeholder: "placeholder values, not calibrated yet",
+      placeholder: "default values (postcode loss table), not calibrated",
       own: "own values, not calibrated against loss data",
       calibrated: "calibrated",
     },
@@ -420,7 +420,8 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     netEalHint: "après franchise et indemnité maximale par événement",
     calibration: "Calibrage des paramètres de grêle",
     calibrationStatus: {
-      placeholder: "valeurs provisoires, pas encore calibrées",
+      placeholder:
+        "valeurs par défaut (tableau par code postal), non calibrées",
       own: "valeurs propres, non calibrées sur des données de sinistres",
       calibrated: "calibrés",
     },

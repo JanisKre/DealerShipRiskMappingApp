@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership, Session } from "@shared/types";
-import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  DEFAULT_RISK_PARAMETERS,
+  RETIRED_HAIL_DEFAULTS,
+} from "@shared/parameters";
 import {
   calibrationText,
   exportLabels,
@@ -78,10 +81,10 @@ describe("export labels for sum insured, maximum indemnity and deductible", () =
 describe("siteNetCells", () => {
   it("gives the net EAL and the scenario gross and net", () => {
     expect(
-      siteNetCells(
-        site({ deductibleEur: 50_000, productLimitEur: 500_000 }),
-        DEFAULT_RISK_PARAMETERS,
-      ),
+      siteNetCells(site({ deductibleEur: 50_000, productLimitEur: 500_000 }), {
+        ...DEFAULT_RISK_PARAMETERS,
+        ...RETIRED_HAIL_DEFAULTS,
+      }),
     ).toEqual({ ealNet: 14_300, scenarioGross: 375_000, scenarioNet: 325_000 });
   });
 
@@ -95,7 +98,7 @@ describe("siteNetCells", () => {
 describe("calibration status in exports", () => {
   it("prints the status of the parameter set", () => {
     expect(calibrationText(DEFAULT_RISK_PARAMETERS, "de")).toContain(
-      "Platzhalterwerte",
+      "PLZ-Schadentabelle",
     );
     expect(
       calibrationText(
@@ -128,7 +131,7 @@ describe("calibration status in exports", () => {
       methodFacts(session, DEFAULT_RISK_PARAMETERS, "de"),
     );
     const text = lines.join("\n");
-    expect(text).toContain("Platzhalterwerte");
+    expect(text).toContain("PLZ-Schadentabelle");
     expect(text).toContain("Netto-Sicht");
     expect(text).toContain("Näherung");
     expect(text).toMatch(/Exposure × 15\s?%/);
@@ -140,7 +143,7 @@ describe("calibration status in exports", () => {
       site({ risk: { ...site().risk!, limitations: [line] } });
     expect(
       siteCalibrationText(withLine(HAIL_EAL_PLACEHOLDERS), "de"),
-    ).toContain("Platzhalterwerte");
+    ).toContain("PLZ-Schadentabelle");
     expect(
       siteCalibrationText(withLine(`${HAIL_EAL_OWN_VALUES} (UW, 2026)`), "en"),
     ).toBe(
@@ -152,6 +155,15 @@ describe("calibration status in exports", () => {
         "fr",
       ),
     ).toBe("λ, p et S sont calibrés (Loss data).");
+    // A result scored before screening-0.6.0 is not passed off as current.
+    expect(
+      siteCalibrationText(
+        withLine(
+          "Hail EAL frequency and severity parameters are uncalibrated placeholders",
+        ),
+        "de",
+      ),
+    ).toContain("Platzhalterwerte eines älteren Modellstands");
     expect(siteCalibrationText(site(), "de")).toBeNull();
   });
 });

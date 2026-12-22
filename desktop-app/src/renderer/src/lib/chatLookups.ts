@@ -81,12 +81,12 @@ export function formatEvidence(d: AnalyzedDealership): string {
   }
   lines.push(
     hasEalBasis(d)
-      ? `  Hail EAL ${round(d.risk.eal)} EUR (screening estimate; frequency and severity are uncalibrated placeholder values).`
+      ? `  Hail EAL ${round(d.risk.eal)} EUR (screening estimate; frequency and severity are uncalibrated values).`
       : "  Hail EAL not available: no vehicle count (no detection model ran and no manual count); do not report it as 0 EUR.",
   );
   if (detail) {
     lines.push(
-      `  Inputs: ${round(detail.vehicles)} vehicles (${detail.vehicleSource}), ${round(detail.exposedVehicles)} parked in the open, hail zone ${detail.zone} (${hailZoneSourceKey(detail.zoneSource, d.risk.limitations)}), ${detail.frequency} damaging hail events per year, ${round(detail.meanSeverityEur)} EUR expected loss per exposed vehicle and event.`,
+      `  Inputs: ${round(detail.vehicles)} vehicles (${detail.vehicleSource}), ${round(detail.exposedVehicles)} parked in the open, hail zone ${detail.zone} (${hailZoneSourceKey(detail.zoneSource, d.risk.limitations)}), ${detail.frequency} hail damages per vehicle and year, ${round(detail.meanSeverityEur)} EUR expected loss per damaged vehicle.`,
     );
     if (detail.stockRange)
       lines.push(

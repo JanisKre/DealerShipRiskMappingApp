@@ -23,6 +23,7 @@ export const rendererRecompute: RecomputeDeps = {
       parameters,
       inputs.natCat,
       inputs.hailZone,
+      inputs.hailPostalCode,
     ),
   recount: (site, boundary, parameters) =>
     window.api.detectVehicles(site.lat, site.lon, boundary, parameters),

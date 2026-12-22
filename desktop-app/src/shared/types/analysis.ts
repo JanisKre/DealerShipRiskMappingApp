@@ -9,7 +9,11 @@ import {
 } from "./boundary";
 import { DealershipInputSchema } from "./dealership";
 import { DetectionResultSchema } from "./detection";
-import { HailZoneSchema, RiskAssessmentSchema } from "./risk";
+import {
+  HailPostalCodeSchema,
+  HailZoneSchema,
+  RiskAssessmentSchema,
+} from "./risk";
 
 // --- Complete analyzed dataset ---------------------------------------------
 
@@ -41,6 +45,8 @@ export const AnalyzedDealershipSchema = DealershipInputSchema.extend({
    * (`HAIL_ZONE_MODEL` in hail-zones.ts) — not a GDV or tariff zone.
    */
   hailZone: HailZoneSchema.optional(),
+  /** Postcode the site was analysed with; key of the hail loss table. */
+  hailPostalCode: HailPostalCodeSchema.optional(),
   /** Risk tier derived from the hail zone (Very Low ... Very High). */
   hailRiskTier: z.enum(HAIL_RISK_TIERS).optional(),
   /**

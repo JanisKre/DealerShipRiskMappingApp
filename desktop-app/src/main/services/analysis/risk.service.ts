@@ -44,6 +44,8 @@ export async function scoreRisk(
   hailZone?: HailZone,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
   natCat?: NatCatAssessment,
+  /** Postcode of the site, for the hail loss table. */
+  postalCode?: string,
 ): Promise<RiskAssessment> {
   // The weather proxy only decides the hail score when neither a licensed
   // provider nor the postcode table delivers one. Otherwise no coordinates
@@ -86,6 +88,7 @@ export async function scoreRisk(
     hailZone,
     parameters,
     natCat,
+    postalCode,
   );
 
   const hazardEvidence =

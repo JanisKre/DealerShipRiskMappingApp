@@ -43,7 +43,7 @@ describe("ParameterLogSection", () => {
     );
     const text = document.body.textContent ?? "";
     expect(text).not.toContain("hailCalibration");
-    expect(text).toContain("Kalibrierungsstatus: Platzhalter → Eigene Werte");
+    expect(text).toContain("Kalibrierungsstatus: Standardwerte → Eigene Werte");
     expect(text).toContain("Quelle der Kalibrierung: – → Testquelle");
     expect(text).toContain("Stand der Kalibrierung: – → 01.12.2026");
     expect(text).toContain("0,02 → 0,03");

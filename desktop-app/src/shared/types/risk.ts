@@ -29,6 +29,9 @@ const PerilScoresSchema = z.preprocess(
   z.array(PerilScoreSchema),
 );
 
+/** German postcode (five digits), the key of the hail tables. */
+export const HailPostalCodeSchema = z.string().regex(/^\d{5}$/);
+
 export const HailZoneSchema = z.union([
   z.literal(1),
   z.literal(2),
@@ -106,8 +109,14 @@ export const HailEalDetailSchema = z.object({
   zone: HailZoneSchema,
   /** postcode table, licensed provider score, or estimated from weather data. */
   zoneSource: z.enum(["postcode", "provider", "estimated"]),
-  /** λ_z: damaging hail events per year at the site. */
+  /** λ: damaging hail hits per vehicle and year at the site. */
   frequency: z.number().nonnegative(),
+  /**
+   * Where λ comes from: the postcode loss table, the zone's value on the
+   * parameters page, or a licensed provider. Absent on results stored before
+   * screening-0.6.0, whose λ was the zone's or a provider's.
+   */
+  frequencySource: z.enum(["postcode", "zone", "provider"]).optional(),
   /** Σ p_k·S_k: expected loss per exposed vehicle and event (EUR). */
   meanSeverityEur: z.number().nonnegative(),
   /** EAL over the stock on archived images; absent without a timeline. */

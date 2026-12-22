@@ -289,7 +289,7 @@
       },
       "risk": {
         "title": "Hail EAL",
-        "description": "Frequency per hail zone (λ), event classes (p), and loss per vehicle (S) for the expected annual loss."
+        "description": "Frequency per hail zone (λ), damage classes (p), and loss per vehicle (S) for the expected annual loss."
       },
       "portfolio": {
         "title": "Portfolio, PML & scenarios",
@@ -311,7 +311,7 @@
       "factor": "factor",
       "kilometers": "km",
       "meters": "m",
-      "eventsPerYear": "events/year",
+      "eventsPerYear": "damages per vehicle and year",
       "eurPerVehicle": "€/vehicle",
       "hailZone": "zone",
       "percent": "%"
@@ -437,31 +437,31 @@
       },
       "hailFrequencyZone1": {
         "label": "λ hail zone 1",
-        "description": "Damaging hail events per year at a site in zone 1."
+        "description": "Hail damages per vehicle and year in zone 1. The default applies only where the postcode loss table has no value for the location."
       },
       "hailFrequencyZone2": {
         "label": "λ hail zone 2",
-        "description": "Damaging hail events per year at a site in zone 2."
+        "description": "Hail damages per vehicle and year in zone 2. The default applies only where the postcode loss table has no value for the location."
       },
       "hailFrequencyZone3": {
         "label": "λ hail zone 3",
-        "description": "Damaging hail events per year at a site in zone 3."
+        "description": "Hail damages per vehicle and year in zone 3. The default applies only where the postcode loss table has no value for the location."
       },
       "hailFrequencyZone4": {
         "label": "λ hail zone 4",
-        "description": "Damaging hail events per year at a site in zone 4."
+        "description": "Hail damages per vehicle and year in zone 4. The default applies only where the postcode loss table has no value for the location."
       },
       "hailFrequencyZone5": {
         "label": "λ hail zone 5",
-        "description": "Damaging hail events per year at a site in zone 5."
+        "description": "Hail damages per vehicle and year in zone 5. The default applies only where the postcode loss table has no value for the location."
       },
       "hailFrequencyZone6": {
         "label": "λ hail zone 6",
-        "description": "Damaging hail events per year at a site in zone 6."
+        "description": "Hail damages per vehicle and year in zone 6. The default applies only where the postcode loss table has no value for the location."
       },
       "hailShareSmall": {
         "label": "p small event",
-        "description": "Share of hail events in the “small” class (p). The three shares are normalized by their sum."
+        "description": "Share of hail damages in the “small” class (p). The three shares are normalized by their sum."
       },
       "hailSeveritySmallEur": {
         "label": "S small loss",
@@ -469,7 +469,7 @@
       },
       "hailShareMedium": {
         "label": "p medium event",
-        "description": "Share of hail events in the “medium” class (p). The three shares are normalized by their sum."
+        "description": "Share of hail damages in the “medium” class (p). The three shares are normalized by their sum."
       },
       "hailSeverityMediumEur": {
         "label": "S medium loss",
@@ -477,7 +477,7 @@
       },
       "hailShareLarge": {
         "label": "p large event",
-        "description": "Share of hail events in the “large” class (p). The three shares are normalized by their sum."
+        "description": "Share of hail damages in the “large” class (p). The three shares are normalized by their sum."
       },
       "hailSeverityLargeEur": {
         "label": "S large loss",
@@ -490,14 +490,14 @@
       }
     },
     "hailEal": {
-      "formula": "N = vehicles counted on the lot (no estimate for vehicles inside buildings), λ = events per year in the hail zone, p·S = expected loss per vehicle and event.",
-      "placeholders": "Placeholder values – calibration by underwriting is pending. The EAL is a screening estimate, not a tariff or underwriting decision.",
+      "formula": "N = vehicles counted on the lot (no estimate for vehicles inside buildings), λ = hail damages per vehicle and year: the value of the postcode, otherwise of the hail zone, p·S = expected loss per damaged vehicle.",
+      "placeholders": "Default values from a postcode loss table (price level 2025). Its data source is not documented and the values are not confirmed as calibrated. The EAL is a screening estimate, not a tariff or underwriting decision.",
       "ownValues": "Own values – not calibrated against loss data. The EAL is a screening estimate, not a tariff or underwriting decision.",
       "calibrated": "Calibrated values ({{source}}). The EAL remains a screening estimate, not a tariff or underwriting decision.",
       "calibration": {
         "title": "Calibration status of λ, p and S",
         "hint": "Sets the notice above, the upper bound of the risk model's confidence ({{cap}}, until Calibrated is chosen) and the line in reports and exports. A change recalculates every location.",
-        "placeholder": "Placeholder",
+        "placeholder": "Default values",
         "own": "Own values",
         "calibrated": "Calibrated",
         "source": "Source",
@@ -509,7 +509,7 @@
         "needsEvidence": "Calibrated can be chosen once the source and date of the calibration are entered.",
         "editResets": "If λ, p or S change afterwards, or the source or date is removed, the values count as own values again."
       },
-      "meanSeverity": "Expected loss per exposed vehicle and event (Σ p·S): {{value}}",
+      "meanSeverity": "Expected loss per damaged vehicle (Σ p·S): {{value}}",
       "frequency": "Frequency λ",
       "probability": "Probability p",
       "severity": "Severity S",
@@ -517,13 +517,13 @@
       "medium": "Medium",
       "large": "Large",
       "shareSum": "The shares p add up to {{sum}} instead of 1 – they are normalized to 1 for the calculation.",
-      "frequencyHint": "How often per year a hail event hits a location in that zone.",
-      "probabilityHint": "Share of events per size class; the three shares are normalized to 1.",
-      "severityHint": "Damage per vehicle when an event of that class occurs.",
+      "frequencyHint": "How often per year a vehicle in the zone has hail damage. A changed value applies to every location in the zone; with the default, the app uses the value of the postcode where the table has one.",
+      "probabilityHint": "Share of damages per size class; the three shares are normalized to 1.",
+      "severityHint": "Loss per vehicle when a damage of that class occurs.",
       "frequencyOrder_one": "λ in zone {{zones}} is lower than in the zone below – please check.",
       "frequencyOrder_other": "λ in zones {{zones}} is lower than in the zone below each – please check.",
-      "frequencyHigh_one": "λ in zone {{zones}} is above 1 event per year – implausible for a zone rate, meant for stress tests only.",
-      "frequencyHigh_other": "λ in zones {{zones}} is above 1 event per year – implausible for a zone rate, meant for stress tests only.",
+      "frequencyHigh_one": "λ in zone {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
+      "frequencyHigh_other": "λ in zones {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
       "severityCapped": "Severities above the value per vehicle are capped at {{value}} – Σ p·S above uses the capped value."
     },
     "resetUndo": "Undo",
@@ -556,7 +556,7 @@
     },
     "templates": {
       "apply": "Apply template…",
-      "defaults": "Default values (placeholders)",
+      "defaults": "Default values",
       "applied": "Template “{{name}}” applied",
       "save": "Save as template",
       "saveTitle": "Save parameters as a template",
@@ -1617,7 +1617,7 @@
       "ealStockRange_other": "With the stock on archived images ({{count}} locations with an image series): {{low}}–{{high}}. The figure above uses the current count.",
       "ealCoverage": "from {{withBasis}} of {{analyzed}} sites with a vehicle count",
       "ealCalibration": {
-        "placeholder": "placeholder parameters",
+        "placeholder": "uncalibrated default values",
         "own": "own, uncalibrated parameters"
       }
     },
@@ -1750,7 +1750,7 @@
       "vehicles": "Vehicles on the lot (N)",
       "frequency": "Frequency (λ)",
       "severity": "Loss per vehicle (Σ p·S)",
-      "formula": "{{vehicles}} vehicles × {{frequency}} events/year × {{severity}} = {{eal}}.",
+      "formula": "{{vehicles}} vehicles × {{frequency}} damages per vehicle and year × {{severity}} = {{eal}}.",
       "vehicleSource": {
         "manual": "Vehicle count reviewed manually.",
         "detected": "Vehicle count from aerial detection.",
@@ -1765,7 +1765,7 @@
         "placeholder": "No hail zone available: placeholder zone from a neutral fallback value, not an estimate (no postcode zone, no weather data)."
       },
       "legacy": "Scored with an older model ({{eal}}). Choose “Recalculate” on the dashboard to get the hail EAL.",
-      "severityNote": "λ = hail events per year in the zone; damage per vehicle is the expected loss per event.",
+      "severityNote": "λ = hail damages per vehicle and year, multiplied by the expected loss per damaged vehicle.",
       "stockSnapshot": {
         "high": "The analyzed image shows more vehicles than usual; the EAL above is likely too high.",
         "low": "The analyzed image shows fewer vehicles than usual; the EAL above is likely too low."
@@ -1774,9 +1774,9 @@
       "stockRangeMissing": "Range over time: count the stock on archived images in the image series under \"Imagery history\".",
       "stockRange_one": "The calculation uses the current count. On {{count}} archived image there were {{vehiclesLow}}–{{vehiclesHigh}} vehicles; with that the hail EAL would be {{low}} to {{high}} (median {{median}}).",
       "stockRange_other": "The calculation uses the current count. On {{count}} archived images there were {{vehiclesLow}}–{{vehiclesHigh}} vehicles; with that the hail EAL would be {{low}} to {{high}} (median {{median}}).",
-      "screeningShort": "Screening estimate with placeholder values – not a pricing or underwriting decision.",
+      "screeningShort": "Screening estimate with uncalibrated default values – not a pricing or underwriting decision.",
       "inputsToggle": "Where the values come from",
-      "placeholdersShort": "Frequency and loss per vehicle are placeholder values; calibration by underwriting is pending.",
+      "placeholdersShort": "Frequency and loss per vehicle are default values from a postcode loss table (price level 2025) whose data source is not documented; they are not confirmed as calibrated.",
       "screeningShortOwn": "Screening estimate with own, uncalibrated values – not a pricing or underwriting decision.",
       "screeningShortCalibrated": "Screening estimate with calibrated values – not a pricing or underwriting decision.",
       "calibrationOwn": "Frequency and loss per vehicle are own values, not calibrated against loss data.",
@@ -1785,11 +1785,16 @@
         "eal": "Net of deductible and maximum indemnity: ≈ {{net}} per year (gross {{gross}}).",
         "noTerms": "No deductible and no maximum indemnity set: net equals gross.",
         "scenario": "Loss scenario {{pct}}: gross {{gross}}, net {{net}}.",
-        "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year."
+        "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. A hail event is assumed to hit every vehicle on the lot: if it hits only some of them, the deductible takes off more in reality."
       },
       "declaredExposure": "The exposure is the sum insured; no EAL covers this value.",
       "noCountedVehicles": "No hail EAL yet: the EAL uses counted vehicles only. The ≈{{estimate}} vehicles of the area estimate are not used.",
-      "noVehicles": "No hail EAL yet: no vehicles were counted on the site."
+      "noVehicles": "No hail EAL yet: no vehicles were counted on the site.",
+      "frequencySource": {
+        "postcode": "λ is the value of the postcode in the postcode loss table.",
+        "zone": "λ is the value of the hail zone in the parameters.",
+        "provider": "λ comes from the selected hail provider."
+      }
     },
     "info": {
       "label": "What does this mean?",
@@ -1804,10 +1809,10 @@
       },
       "hailEal": {
         "what": "Expected hail loss per year (expected annual loss, EAL) for the locations shown; “hail EAL” for short.",
-        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = vehicles counted on the lot (detection model or entered manually) – no vehicle count, no hail EAL; an area-based estimate does not enter N. λ = hail events per year per hail zone, p = share of small/medium/large events, S = loss per vehicle. Values under “Parameters → Hail EAL”.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = vehicles counted on the lot (detection model or entered manually) – no vehicle count, no hail EAL; an area-based estimate does not enter N. λ = hail damages per vehicle and year (value of the postcode, otherwise of the hail zone), p = share of small/medium/large damages, S = loss per vehicle. Values under “Parameters → Hail EAL”.",
         "limits": "{{calibration}} The sum covers only sites with a vehicle count (see “from X of Y sites”). Screening estimate, not a tariff, underwriting or insurance decision.",
         "calibration": {
-          "placeholder": "λ, p and S are uncalibrated placeholders.",
+          "placeholder": "λ, p and S are default values from a postcode loss table without a documented data source, not confirmed as calibrated.",
           "own": "λ, p and S are your own values, not calibrated against loss data.",
           "calibrated": "λ, p and S are marked as calibrated; source and date are under “Parameters → Hail EAL”."
         }
@@ -2830,7 +2835,7 @@
     "regenerate": "Regenerate answer",
     "stop": "Stop answer",
     "needsAi": "Questions need an AI provider. Commands like “open …” work without one.",
-    "provenance": "The AI answers from this portfolio's screening data (model {{model}}; the hail EAL still uses placeholder values) and this conversation. The answers are an assessment, not an underwriting decision.",
+    "provenance": "The AI answers from this portfolio's screening data (model {{model}}; the hail EAL uses uncalibrated values) and this conversation. The answers are an assessment, not an underwriting decision.",
     "context_one": "About: {{portfolio}} · {{count}} location",
     "context_other": "About: {{portfolio}} · {{count}} locations",
     "contextSelected": "selected: {{name}}",
@@ -3135,7 +3140,7 @@
     "movePartLater": "Move part later",
     "renameFigure": "The name must not contain amounts or percentages",
     "builtFrom": "Built from: “{{prompt}}”",
-    "provenance": "The AI only chose the layout and selection; the app computes every value from the portfolio (screening estimate, hail EAL with placeholder values). The portfolio filter above applies here too.",
+    "provenance": "The AI only chose the layout and selection; the app computes every value from the portfolio (screening estimate, hail EAL with uncalibrated values). The portfolio filter above applies here too.",
     "template": {
       "title": "Portfolio overview",
       "byZone": "Locations per hail zone",
@@ -3163,7 +3168,7 @@
     "emptyShort": "No locations in this selection",
     "builtFromChanged": "Built from “{{first}}” · latest: “{{last}}”",
     "builtFromTemplate": "The app’s standard template (built without AI)",
-    "provenanceTemplate": "Layout and values come from the app; every value is computed from the portfolio (screening estimate, hail EAL with placeholder values). The portfolio filter above applies here too."
+    "provenanceTemplate": "Layout and values come from the app; every value is computed from the portfolio (screening estimate, hail EAL with uncalibrated values). The portfolio filter above applies here too."
   },
   "radarHail": {
     "title": "Radar hail cells (DWD)",
@@ -3456,7 +3461,7 @@
       "lowDetectionConfidence": "The detector's confidence in the vehicle count is only {{confidence}}%.",
       "zoneEstimated": "Hail zone {{zone}} is estimated from weather data, not taken from the postcode table or a provider.",
       "fallbackData": "Fallback data was used for: {{sources}}.",
-      "placeholderParameters": "Hail frequency and loss per vehicle are uncalibrated placeholder values.",
+      "placeholderParameters": "Hail frequency and loss per vehicle are default values from a postcode loss table without a documented data source.",
       "noProtectionConsidered": "Every counted vehicle is treated as parked in the open; hail nets, canopies and halls are not considered."
     },
     "count_one": "{{count}} point",
@@ -3612,7 +3617,7 @@
       "imageDate": "Image date",
       "hailZone": "Hail zone",
       "hailZoneSource": "Hail zone source",
-      "eventsPerYear": "Hail events per year",
+      "eventsPerYear": "Hail damages per vehicle and year",
       "lossPerVehicleEur": "Loss per vehicle and event (€)",
       "hailEalEur": "Hail EAL (€)",
       "exposureEur": "Exposure (€)",

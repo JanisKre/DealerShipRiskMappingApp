@@ -43,7 +43,7 @@ export const CAPACITY_SQM_PER_VEHICLE = 25;
  * Version of the risk model that produced a RiskAssessment. The dashboard
  * offers a recalculation for results stored with an older version.
  */
-export const RISK_MODEL_VERSION = "screening-0.5.3";
+export const RISK_MODEL_VERSION = "screening-0.6.0";
 
 // --- Dealership notes ------------------------------------------------------
 
@@ -73,25 +73,29 @@ export const PARAMETER_LOG_MAX = 200;
 
 // --- Hail EAL: EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L) -------------
 //
-// Uncalibrated screening placeholders, agreed as starting values until the
-// underwriting team supplies calibrated figures. All are editable on the
-// parameters page; see docs/risk-model.md for the methodology.
+// Defaults of a supplied postcode loss table (hail-loss-table.ts, price level
+// 2025) whose data source is not documented: not confirmed as calibrated. All
+// are editable on the parameters page; see docs/risk-model.md.
 
-/** λ_z: damaging hail events per year at a single site, by hail zone 1–6. */
+/**
+ * λ_z: damaging hail hits per vehicle and year, by hail zone 1–6. The mean of
+ * the loss table over the postcodes of the zone; used where the table has no
+ * value for the site. A value the user changes applies to the whole zone.
+ */
 export const HAIL_FREQUENCY_BY_ZONE: Record<1 | 2 | 3 | 4 | 5 | 6, number> = {
-  1: 0.01,
-  2: 0.02,
-  3: 0.04,
-  4: 0.07,
-  5: 0.1,
-  6: 0.15,
+  1: 0.0014,
+  2: 0.0021,
+  3: 0.0046,
+  4: 0.0057,
+  5: 0.0077,
+  6: 0.0116,
 };
 
-/** p_k (share of events) and S_k (EUR loss per exposed vehicle) per class. */
+/** p_k (share of damages) and S_k (EUR loss per damaged vehicle) per class. */
 export const HAIL_SEVERITY_CLASSES = {
-  small: { share: 0.6, lossEur: 800 },
-  medium: { share: 0.3, lossEur: 3_000 },
-  large: { share: 0.1, lossEur: 7_000 },
+  small: { share: 0.5, lossEur: 2_119 },
+  medium: { share: 0.39975, lossEur: 5_621 },
+  large: { share: 0.10025, lossEur: 13_991 },
 } as const;
 
 // --- PML / cluster / scenario -----------------------------------------------

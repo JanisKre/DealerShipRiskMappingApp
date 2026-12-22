@@ -76,9 +76,9 @@ describe("SummaryCards", () => {
     expect(pageText()).toContain("aus 2 von 2 Standorten mit Fahrzeugzahl");
   });
 
-  it("flags placeholder parameters on the EAL tile", () => {
+  it("flags uncalibrated defaults on the EAL tile", () => {
     renderWithProviders(<SummaryCards dealerships={portfolio} />);
-    expect(pageText()).toContain("Platzhalter-Parameter");
+    expect(pageText()).toContain("nicht kalibrierte Standardwerte");
   });
 
   it("names edited but uncalibrated parameters as such", () => {
@@ -100,7 +100,9 @@ describe("SummaryCards", () => {
     const { unmount } = renderWithProviders(
       <SummaryCards dealerships={portfolio} />,
     );
-    expect(await infoText()).toContain("unkalibrierte Platzhalter");
+    expect(await infoText()).toContain(
+      "Standardwerte aus einer PLZ-Schadentabelle",
+    );
     unmount();
     useAppStore.setState({
       parameters: { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone3: 0.9 },
@@ -108,7 +110,7 @@ describe("SummaryCards", () => {
     renderWithProviders(<SummaryCards dealerships={portfolio} />);
     const own = await infoText();
     expect(own).toContain("eigene Werte, nicht an Schadendaten kalibriert");
-    expect(own).not.toContain("Platzhalter");
+    expect(own).not.toContain("Standardwerte");
   });
 
   it("shows no calibration badge once the parameters are calibrated", () => {
@@ -119,7 +121,7 @@ describe("SummaryCards", () => {
       },
     });
     renderWithProviders(<SummaryCards dealerships={portfolio} />);
-    expect(pageText()).not.toContain("Platzhalter-Parameter");
+    expect(pageText()).not.toContain("nicht kalibrierte Standardwerte");
     expect(pageText()).not.toContain("nicht kalibrierte");
   });
 

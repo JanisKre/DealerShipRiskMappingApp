@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   BoundaryResultSchema,
   DetectionResultSchema,
+  HailPostalCodeSchema,
   HailZoneSchema,
   NatCatAssessmentSchema,
   type BoundaryResult,
@@ -11,6 +12,7 @@ import {
   type RiskAssessment,
   type RiskParameters,
 } from "./types";
+import { germanPostalCode } from "./german-postcode";
 import { siteRiskParameters } from "./risk-math";
 
 /**
@@ -58,6 +60,8 @@ export const SiteRiskInputsSchema = z.object({
   boundary: RiskBoundarySchema.optional(),
   natCat: NatCatAssessmentSchema.optional(),
   hailZone: HailZoneSchema.optional(),
+  /** German postcode of the site; finds its value in the hail loss table. */
+  hailPostalCode: HailPostalCodeSchema.optional(),
 });
 export type SiteRiskInputs = z.infer<typeof SiteRiskInputsSchema>;
 
@@ -79,6 +83,8 @@ export interface RecomputableSite {
   boundary?: AnyBoundary;
   natCat?: NatCatAssessment;
   hailZone?: HailZone;
+  hailPostalCode?: string;
+  address?: string;
 }
 
 /** Inputs that replace the stored ones for this computation. */
@@ -98,6 +104,13 @@ export function riskInputsOf(
   const boundary = "boundary" in change ? change.boundary : site.boundary;
   const natCat = "natCat" in change ? change.natCat : site.natCat;
   const hailZone = "hailZone" in change ? change.hailZone : site.hailZone;
+  // Sites analysed before the postcode was stored: a hail zone shows that the
+  // site is in Germany, so the postcode of its address can be read.
+  const hailPostalCode =
+    site.hailPostalCode ??
+    (hailZone != null && site.address
+      ? (germanPostalCode(site.address) ?? undefined)
+      : undefined);
   return {
     id: site.id,
     lat: site.lat,
@@ -110,6 +123,7 @@ export function riskInputsOf(
     ...(boundary ? { boundary: riskBoundaryOf(boundary) } : {}),
     ...(natCat ? { natCat } : {}),
     ...(hailZone != null ? { hailZone } : {}),
+    ...(hailPostalCode ? { hailPostalCode } : {}),
   };
 }
 

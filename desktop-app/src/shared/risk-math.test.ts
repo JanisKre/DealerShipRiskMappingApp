@@ -20,7 +20,7 @@ import {
   haversineKm,
 } from "./risk-math";
 import type { HailstormScenario } from "./types";
-import { DEFAULT_RISK_PARAMETERS } from "./parameters";
+import { DEFAULT_RISK_PARAMETERS, RETIRED_HAIL_DEFAULTS } from "./parameters";
 import {
   ACCUMULATION_RADIUS_KM,
   ACCUMULATION_REINSURE_THRESHOLD_EUR,
@@ -347,14 +347,16 @@ describe("computeAccumulationClusters", () => {
 });
 
 describe("hail EAL", () => {
-  // Defaults: p = 0.6/0.3/0.1, S = 800/3,000/7,000 EUR → Σ p·S = 2,080 EUR.
-  it("computes the mean severity per vehicle and event", () => {
-    expect(meanHailSeverityEur()).toBeCloseTo(2_080, 6);
+  // Defaults: 0.5·2,119 + 0.39975·5,621 + 0.10025·13,991 = 4,709.09 EUR.
+  const MEAN = 4_709.0925;
+  it("computes the mean loss per damaged vehicle", () => {
+    expect(meanHailSeverityEur()).toBeCloseTo(MEAN, 6);
   });
 
   it("normalizes class shares that do not add up to 1", () => {
     const doubled = {
       ...DEFAULT_RISK_PARAMETERS,
+      ...RETIRED_HAIL_DEFAULTS,
       hailShareSmall: 1.2,
       hailShareMedium: 0.6,
       hailShareLarge: 0.2,
@@ -371,12 +373,12 @@ describe("hail EAL", () => {
   });
 
   it.each([
-    [1, 0.01, 2_080],
-    [2, 0.02, 4_160],
-    [3, 0.04, 8_320],
-    [4, 0.07, 14_560],
-    [5, 0.1, 20_800],
-    [6, 0.15, 31_200],
+    [1, 0.0014, 659.27295],
+    [2, 0.0021, 988.909425],
+    [3, 0.0046, 2_166.18255],
+    [4, 0.0057, 2_684.182725],
+    [5, 0.0077, 3_626.001225],
+    [6, 0.0116, 5_462.5473],
   ] as const)(
     "EAL = N × λ_z × Σ p·S for zone %i (100 open-air vehicles)",
     (zone, frequency, eal) => {
@@ -396,7 +398,7 @@ describe("hail EAL", () => {
       { vehicles: 10, zone: 3 },
       { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone3: 0.5 },
     );
-    expect(result.eal).toBeCloseTo(10 * 0.5 * 2_080, 6);
+    expect(result.eal).toBeCloseTo(10 * 0.5 * MEAN, 6);
   });
 
   it("estimates the hail zone as the inverse of the zone score", () => {

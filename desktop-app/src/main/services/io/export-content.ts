@@ -174,13 +174,13 @@ const LABELS = {
       "Screening-Schätzung zur Unterstützung des Underwritings – keine Zeichnungs-, Tarif-, Engineering-, Rechts- oder Versicherungsentscheidung.",
       m.plain
         ? PLAIN_METHOD.de.eal(m)
-        : `Hagel-EAL = N × λ(Zone) × Σ p·S. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
+        : `Hagel-EAL = N × λ × Σ p·S. λ = Hagelschäden je Fahrzeug und Jahr: Wert der Postleitzahl aus der PLZ-Schadentabelle, sonst der Hagelzone. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
       m.plain
         ? PLAIN_METHOD.de.values(m)
-        : `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je Fahrzeug und Ereignis ${m.meanSeverity} €.`,
+        : `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je beschädigtem Fahrzeug ${m.meanSeverity} €.`,
       m.plain
         ? PLAIN_METHOD.de.net(m)
-        : `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Schadenszenario = Exposure × ${m.scenarioPct}.`,
+        : `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Ereignis alle Fahrzeuge auf dem Gelände trifft. Schadenszenario = Exposure × ${m.scenarioPct}.`,
       `Hagelzonen: ${m.hailZones}.`,
       `Exposure = Fahrzeuge × Wert je Fahrzeug: Portfoliowert ${m.vehicleValue} €${m.ownValueSites > 0 ? ` (Standorte mit eigenem Wert: ${m.ownValueSites})` : ""}. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
       `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
@@ -306,13 +306,13 @@ const LABELS = {
       "Screening estimate in support of underwriting – not an underwriting, tariff, engineering, legal or insurance decision.",
       m.plain
         ? PLAIN_METHOD.en.eal(m)
-        : `Hail EAL = N × λ(zone) × Σ p·S. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
+        : `Hail EAL = N × λ × Σ p·S. λ = hail damages per vehicle and year: value of the postcode in the postcode loss table, otherwise of the hail zone. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
       m.plain
         ? PLAIN_METHOD.en.values(m)
-        : `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per vehicle and event ${m.meanSeverity} EUR.`,
+        : `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per damaged vehicle ${m.meanSeverity} EUR.`,
       m.plain
         ? PLAIN_METHOD.en.net(m)
-        : `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. Loss scenario = exposure × ${m.scenarioPct}.`,
+        : `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. An event is assumed to hit every vehicle on the lot. Loss scenario = exposure × ${m.scenarioPct}.`,
       `Hail zones: ${m.hailZones}.`,
       `Exposure = vehicles × value per vehicle: portfolio value ${m.vehicleValue} EUR${m.ownValueSites > 0 ? ` (sites with their own value: ${m.ownValueSites})` : ""}. ${m.estimatedShare}% of the exposure rests on estimates (vehicle count from the lot area or an estimated circular boundary) and is flagged "estimated".`,
       `Accumulations: sites chained via neighbours ≤ ${m.radiusKm} km (single linkage); an accumulation can be much larger than ${m.radiusKm} km.`,
@@ -439,13 +439,13 @@ const LABELS = {
       "Estimation de criblage à l’appui de la souscription – pas une décision de souscription, tarifaire, technique, juridique ou d’assurance.",
       m.plain
         ? PLAIN_METHOD.fr.eal(m)
-        : `EAL grêle = N × λ(zone) × Σ p·S. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
+        : `EAL grêle = N × λ × Σ p·S. λ = dommages de grêle par véhicule et par an : valeur du code postal dans le tableau de sinistres, sinon de la zone de grêle. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
       m.plain
         ? PLAIN_METHOD.fr.values(m)
-        : `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule et événement ${m.meanSeverity} EUR.`,
+        : `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule endommagé ${m.meanSeverity} EUR.`,
       m.plain
         ? PLAIN_METHOD.fr.net(m)
-        : `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
+        : `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode touche tous les véhicules du site. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
       `Zones de grêle : ${m.hailZones}.`,
       `Exposition = véhicules × valeur par véhicule : valeur du portefeuille ${m.vehicleValue} EUR${m.ownValueSites > 0 ? ` (sites avec une valeur propre : ${m.ownValueSites})` : ""}. ${m.estimatedShare} % de l’exposition reposent sur des estimations (nombre de véhicules d’après la surface ou limite circulaire estimée) et sont marqués « estimé ».`,
       `Cumuls : sites chaînés par voisins ≤ ${m.radiusKm} km (single linkage) ; un cumul peut dépasser largement ${m.radiusKm} km.`,
@@ -563,19 +563,19 @@ const CALIBRATION_TEXT: Record<
 > = {
   de: (status, documented) =>
     status === "placeholder"
-      ? "λ, p und S sind Platzhalterwerte – Kalibrierung durch das Underwriting steht aus."
+      ? "λ, p und S sind Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025), deren Datenquelle nicht dokumentiert ist – nicht als kalibriert bestätigt."
       : status === "own"
         ? `λ, p und S sind eigene Werte, nicht an Schadendaten kalibriert${documented ? ` (${documented})` : ""}.`
         : `λ, p und S sind kalibriert (${documented || "Quelle nicht angegeben"}).`,
   en: (status, documented) =>
     status === "placeholder"
-      ? "λ, p and S are placeholder values – calibration by underwriting is pending."
+      ? "λ, p and S are default values from a postcode loss table (price level 2025) whose data source is not documented – not confirmed as calibrated."
       : status === "own"
         ? `λ, p and S are own values, not calibrated against loss data${documented ? ` (${documented})` : ""}.`
         : `λ, p and S are calibrated (${documented || "source not stated"}).`,
   fr: (status, documented) =>
     status === "placeholder"
-      ? "λ, p et S sont des valeurs provisoires – calibrage par la souscription en attente."
+      ? "λ, p et S sont les valeurs par défaut d’un tableau de sinistres par code postal (niveau de prix 2025) dont la source de données n’est pas documentée – non confirmées comme calibrées."
       : status === "own"
         ? `λ, p et S sont des valeurs propres, non calibrées sur des données de sinistres${documented ? ` (${documented})` : ""}.`
         : `λ, p et S sont calibrés (${documented || "source non indiquée"}).`,
@@ -629,7 +629,7 @@ export function methodFacts(
     withBasis: coverage.withBasis,
     analyzed: coverage.analyzed,
     lambdas: ([1, 2, 3, 4, 5, 6] as const)
-      .map((z) => n(parameters[`hailFrequencyZone${z}`]))
+      .map((z) => n(parameters[`hailFrequencyZone${z}`], 5))
       .join(" / "),
     shares: [
       parameters.hailShareSmall,
@@ -677,6 +677,8 @@ export function siteCalibrationText(
   locale: ExportLocale,
 ): string | null {
   for (const line of d.risk?.limitations ?? []) {
+    if (line.startsWith(LEGACY_PLACEHOLDER_LINE))
+      return LEGACY_PLACEHOLDER_TEXT[locale];
     if (line.startsWith(PLACEHOLDER_LINE))
       return CALIBRATION_TEXT[locale]("placeholder", "");
     const own = OWN_LINE.exec(line);
@@ -700,7 +702,15 @@ export function siteCalibrationText(
 
 // The limitation texts of main/services/analysis/risk/evidence.ts (English, stored).
 const PLACEHOLDER_LINE =
+  "Hail EAL frequency and severity are default values from a postcode loss table";
+/** Results stored before screening-0.6.0, scored with guessed values. */
+const LEGACY_PLACEHOLDER_LINE =
   "Hail EAL frequency and severity parameters are uncalibrated placeholders";
+const LEGACY_PLACEHOLDER_TEXT: Record<ExportLocale, string> = {
+  de: "λ, p und S sind Platzhalterwerte eines älteren Modellstands – bitte neu berechnen.",
+  en: "λ, p and S are placeholder values of an older model version – please recalculate.",
+  fr: "λ, p et S sont des valeurs provisoires d’une ancienne version du modèle – veuillez recalculer.",
+};
 const OWN_LINE =
   /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data(?: \((.+)\))?$/;
 const CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";

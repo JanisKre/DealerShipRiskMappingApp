@@ -327,12 +327,12 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
       .values.filter((v): v is string => typeof v === "string")
       .join("\n");
     expect(text).toContain("Screening-Schätzung");
-    expect(text).toContain("Platzhalterwerte");
+    expect(text).toContain("PLZ-Schadentabelle");
     expect(text).toContain("aus 1 von 2 Standorten mit Fahrzeugzahl");
     expect(text).toContain("PLZ-Hagelzonen");
     expect(text).not.toContain("Postcode hail zones");
     // The workbook has the glyphs: the formula keeps its symbols.
-    expect(text).toContain("N × λ(Zone) × Σ p·S");
+    expect(text).toContain("N × λ × Σ p·S");
     expect(text).toContain("screening-0.5.1");
     const header = wb.worksheets[0].getRow(1).values as unknown[];
     expect(header).toContain("Quelle Fahrzeugzahl");
@@ -345,7 +345,7 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
     const html = readFileSync(path, "utf-8");
     expect(html).toContain('<html lang="de">');
     expect(html).toContain("Methodik, Datenquellen und Einschränkungen");
-    expect(html).toContain("Platzhalterwerte");
+    expect(html).toContain("PLZ-Schadentabelle");
     expect(html).toContain("keine Fahrzeugzahl");
     expect(html).toContain("≈2.896");
     expect(html).not.toContain(">0 €<");
@@ -375,7 +375,7 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
       if (locale === "de") {
         // The column header stays in one piece.
         expect(shown).toContain("Hagelzone");
-        expect(shown.join(" ")).toContain("Hagelereignisse pro Jahr");
+        expect(shown.join(" ")).toContain("Hagelschäden je Fahrzeug und Jahr");
         expect(shown.join(" ")).toContain("Häufigkeiten, Anteile");
       }
     }

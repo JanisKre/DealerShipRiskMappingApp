@@ -297,10 +297,14 @@ async function analyzeSite(
   // Postal code from the address, else from the cached postcode outlines at
   // the coordinates (sites imported with coordinates only).
   const postalCode = extractPostalCode(input.address, siteLat, siteLon);
-  const hailZone =
-    (postalCode ? lookupHailZone(postalCode) : null) ??
-    (await cachedHailZoneAt(siteLat, siteLon).catch(() => null))?.zone ??
-    null;
+  const tableZone = postalCode ? lookupHailZone(postalCode) : null;
+  const cachedArea =
+    tableZone == null
+      ? await cachedHailZoneAt(siteLat, siteLon).catch(() => null)
+      : null;
+  const hailZone = tableZone ?? cachedArea?.zone ?? null;
+  // The key of the hail loss table; the address's own postcode comes first.
+  const hailPostalCode = postalCode ?? cachedArea?.postcode;
 
   const osmDeadline = osmWaitDeadline();
   // Started now so the official footprints are usually in by the time the
@@ -443,6 +447,7 @@ async function analyzeSite(
         boundary,
         natCat,
         hailZone: hailZone ?? undefined,
+        hailPostalCode,
       },
       parameters,
       mainScoreDeps,
@@ -462,6 +467,7 @@ async function analyzeSite(
     risk,
     // Explicit, also when undefined: overrides a stale `natCat` from `input`.
     natCat,
+    hailPostalCode,
     ...(website ? { website, websiteSource: "osm" as const } : {}),
     ...(hailZone != null ? { hailZone, hailRiskTier } : {}),
   };

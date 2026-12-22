@@ -10,7 +10,7 @@ import { repoFile } from "@/lib/site";
  * update both pages when a default or the model version changes.
  */
 
-const EAL_FORMULA = "EAL = N × λ_z × (p_S·S_S + p_M·S_M + p_L·S_L)";
+const EAL_FORMULA = "EAL = N × λ × (p_S·S_S + p_M·S_M + p_L·S_L)";
 
 const INTRO: Localized = {
   en: "The app assesses hail only. For each site it needs two things: how exposed the place is (the hail zone) and how many vehicles stand in the open (the count). From both it derives the expected annual loss.",
@@ -62,21 +62,21 @@ const EAL_TITLE: Localized = {
 const EAL_TEXT: Localized<[string, string, string, string]> = {
   en: [
     "The expected annual loss (EAL) per site is:",
-    "N is the number of vehicles on the lot: your own count where you set one, otherwise the detector’s. λ is the number of damaging hail events per year in the site’s zone z, and p and S are the share and the loss per vehicle of small, medium and large events. A loss per vehicle never exceeds the value per vehicle.",
-    "The site detail prints the calculation, for example “65 vehicles × 0.01 events/year × €2,080 = €1,352”. Without a vehicle count there is no EAL: the app shows “no vehicle count”, not €0. Neither the sum insured nor an estimate from the lot area stands in for the count.",
-    "The defaults: λ is 0.01, 0.02, 0.04, 0.07, 0.10 and 0.15 events per year for the zones 1 to 6. 60 % of the events are small (€800 per vehicle), 30 % medium (€3,000) and 10 % large (€7,000), which gives €2,080 per vehicle and event. The value per vehicle is €25,000. You edit all of them under Parameters → Hail EAL, and a change rescores every site.",
+    "N is the number of vehicles on the lot: your own count where you set one, otherwise the detector’s. λ is the number of hail damages per vehicle and year: the value of the site’s postcode, or of its hail zone where the table has none. p and S are the share and the loss per vehicle of small, medium and large damages. A loss per vehicle never exceeds the value per vehicle.",
+    "The site detail prints the calculation, for example “65 vehicles × 0.00441 damages per vehicle and year × €4,709 = €1,349”. Without a vehicle count there is no EAL: the app shows “no vehicle count”, not €0. Neither the sum insured nor an estimate from the lot area stands in for the count.",
+    "The defaults come from a postcode loss table at 2025 prices with 8,321 postcodes; its data source is not documented. Sites without a postcode value use the mean of their zone: 0.0014, 0.0021, 0.0046, 0.0057, 0.0077 and 0.0116 for the zones 1 to 6. About 50 % of the damages are small (€2,119 per vehicle), 40 % medium (€5,621) and 10 % large (€13,991), which gives €4,709 per damaged vehicle. A λ you change applies to the whole zone, in place of the postcode values. The value per vehicle is €25,000. You edit all of them under Parameters → Hail EAL, and a change rescores every site.",
   ],
   de: [
     "Der erwartete Jahresschaden (EAL) je Standort ist:",
-    "N ist die Zahl der Fahrzeuge auf dem Gelände: deine eigene Zählung, wo du eine gesetzt hast, sonst die der Erkennung. λ ist die Zahl schadensrelevanter Hagelereignisse pro Jahr in der Zone z des Standorts, und p und S sind Anteil und Schaden je Fahrzeug bei kleinen, mittleren und großen Ereignissen. Ein Schaden je Fahrzeug übersteigt nie den Wert je Fahrzeug.",
-    "Das Standortdetail druckt die Rechnung aus, etwa „65 Fahrzeuge × 0,01 Ereignisse/Jahr × 2.080 € = 1.352 €“. Ohne Fahrzeugzahl gibt es keine EAL: Die App zeigt „keine Fahrzeugzahl“, nicht 0 €. Weder die Versicherungssumme noch eine Schätzung aus der Grundstücksfläche ersetzt die Zählung.",
-    "Die Vorgaben: λ beträgt 0,01, 0,02, 0,04, 0,07, 0,10 und 0,15 Ereignisse pro Jahr für die Zonen 1 bis 6. 60 % der Ereignisse sind klein (800 € je Fahrzeug), 30 % mittel (3.000 €) und 10 % groß (7.000 €); das ergibt 2.080 € je Fahrzeug und Ereignis. Der Wert je Fahrzeug beträgt 25.000 €. Alles lässt sich unter Parameter → Hagel-EAL ändern, und eine Änderung bewertet jeden Standort neu.",
+    "N ist die Zahl der Fahrzeuge auf dem Gelände: deine eigene Zählung, wo du eine gesetzt hast, sonst die der Erkennung. λ ist die Zahl der Hagelschäden je Fahrzeug und Jahr: der Wert der Postleitzahl oder, wo die Tabelle keinen hat, der Hagelzone. p und S sind Anteil und Schaden je Fahrzeug bei kleinen, mittleren und großen Schäden. Ein Schaden je Fahrzeug übersteigt nie den Wert je Fahrzeug.",
+    "Das Standortdetail druckt die Rechnung aus, etwa „65 Fahrzeuge × 0,00441 Schäden je Fahrzeug und Jahr × 4.709 € = 1.349 €“. Ohne Fahrzeugzahl gibt es keine EAL: Die App zeigt „keine Fahrzeugzahl“, nicht 0 €. Weder die Versicherungssumme noch eine Schätzung aus der Grundstücksfläche ersetzt die Zählung.",
+    "Die Vorgaben stammen aus einer PLZ-Schadentabelle zu Preisen von 2025 mit 8.321 Postleitzahlen; ihre Datenquelle ist nicht dokumentiert. Standorte ohne PLZ-Wert nutzen den Mittelwert ihrer Zone: 0,0014, 0,0021, 0,0046, 0,0057, 0,0077 und 0,0116 für die Zonen 1 bis 6. Rund 50 % der Schäden sind klein (2.119 € je Fahrzeug), 40 % mittel (5.621 €) und 10 % groß (13.991 €); das ergibt 4.709 € je beschädigtem Fahrzeug. Ein geändertes λ gilt für die ganze Zone, anstelle der PLZ-Werte. Der Wert je Fahrzeug beträgt 25.000 €. Alles lässt sich unter Parameter → Hagel-EAL ändern, und eine Änderung bewertet jeden Standort neu.",
   ],
   fr: [
     "La perte annuelle attendue (EAL) par site est :",
-    "N est le nombre de véhicules sur le terrain : votre propre comptage si vous en avez fixé un, sinon celui du détecteur. λ est le nombre d’épisodes de grêle dommageables par an dans la zone z du site, et p et S sont la part et le dommage par véhicule des épisodes faibles, moyens et forts. Un dommage par véhicule ne dépasse jamais la valeur par véhicule.",
-    "Le détail du site affiche le calcul, par exemple « 65 véhicules × 0,01 événements/an × 2 080 € = 1 352 € ». Sans nombre de véhicules, il n’y a pas d’EAL : l’application affiche « aucun nombre de véhicules », et non 0 €. Ni la somme assurée ni une estimation à partir de la surface du terrain ne remplacent le comptage.",
-    "Les valeurs par défaut : λ vaut 0,01, 0,02, 0,04, 0,07, 0,10 et 0,15 épisode par an pour les zones 1 à 6. 60 % des épisodes sont faibles (800 € par véhicule), 30 % moyens (3 000 €) et 10 % forts (7 000 €), soit 2 080 € par véhicule et par épisode. La valeur par véhicule est de 25 000 €. Tout se modifie sous Paramètres → EAL grêle, et une modification réévalue chaque site.",
+    "N est le nombre de véhicules sur le terrain : votre propre comptage si vous en avez fixé un, sinon celui du détecteur. λ est le nombre de dommages de grêle par véhicule et par an : la valeur du code postal du site ou, si le tableau n’en contient pas, celle de sa zone de grêle. p et S sont la part et le dommage par véhicule des dommages faibles, moyens et forts. Un dommage par véhicule ne dépasse jamais la valeur par véhicule.",
+    "Le détail du site affiche le calcul, par exemple « 65 véhicules × 0,00441 dommages par véhicule et par an × 4 709 € = 1 349 € ». Sans nombre de véhicules, il n’y a pas d’EAL : l’application affiche « aucun nombre de véhicules », et non 0 €. Ni la somme assurée ni une estimation à partir de la surface du terrain ne remplacent le comptage.",
+    "Les valeurs par défaut proviennent d’un tableau de sinistres par code postal aux prix de 2025, avec 8 321 codes postaux ; sa source de données n’est pas documentée. Les sites sans valeur pour leur code postal utilisent la moyenne de leur zone : 0,0014, 0,0021, 0,0046, 0,0057, 0,0077 et 0,0116 pour les zones 1 à 6. Environ 50 % des dommages sont faibles (2 119 € par véhicule), 40 % moyens (5 621 €) et 10 % forts (13 991 €), soit 4 709 € par véhicule endommagé. Un λ modifié vaut pour toute la zone, à la place des valeurs par code postal. La valeur par véhicule est de 25 000 €. Tout se modifie sous Paramètres → EAL grêle, et une modification réévalue chaque site.",
   ],
 };
 
@@ -86,15 +86,15 @@ const DETAILS: Section[] = [
     title: { en: "Calibration status", de: "Kalibrierungsstatus", fr: "Statut de calibrage" },
     body: {
       en: [
-        "The defaults are placeholders that were not calibrated against losses. The parameters page therefore carries a calibration status: “Placeholder”, “Own values” once you changed a value, or “Calibrated”, with source and date, when the values were set against loss experience.",
+        "The defaults are not confirmed as calibrated, because the data source of the loss table is not documented. The parameters page therefore carries a calibration status: “Default values”, “Own values” once you changed a value, or “Calibrated”, with source and date, when the values were set against loss experience.",
         "The status appears in the site detail, on the dashboard, in every export and in the site report. As long as the values are not calibrated, the confidence of the EAL is capped at 60 %. Every change of the parameters is logged with the old and the new value.",
       ],
       de: [
-        "Die Vorgaben sind Platzhalter, die nicht an Schäden kalibriert wurden. Die Parameterseite führt deshalb einen Kalibrierungsstatus: „Platzhalter“, „Eigene Werte“, sobald du einen Wert geändert hast, oder „Kalibriert“ mit Quelle und Datum, wenn die Werte an Schadenerfahrung ausgerichtet wurden.",
+        "Die Vorgaben sind nicht als kalibriert bestätigt, weil die Datenquelle der Schadentabelle nicht dokumentiert ist. Die Parameterseite führt deshalb einen Kalibrierungsstatus: „Standardwerte“, „Eigene Werte“, sobald du einen Wert geändert hast, oder „Kalibriert“ mit Quelle und Datum, wenn die Werte an Schadenerfahrung ausgerichtet wurden.",
         "Der Status erscheint im Standortdetail, im Dashboard, in jedem Export und im Standortbericht. Solange die Werte nicht kalibriert sind, ist die Konfidenz der EAL auf 60 % begrenzt. Jede Parameteränderung wird mit altem und neuem Wert protokolliert.",
       ],
       fr: [
-        "Les valeurs par défaut sont provisoires et n’ont pas été calibrées sur des sinistres. La page des paramètres porte donc un statut de calibrage : « Provisoire », « Valeurs propres » dès que vous avez modifié une valeur, ou « Calibré », avec source et date, lorsque les valeurs ont été ajustées sur la sinistralité.",
+        "Les valeurs par défaut ne sont pas confirmées comme calibrées, car la source de données du tableau n’est pas documentée. La page des paramètres porte donc un statut de calibrage : « Valeurs par défaut », « Valeurs propres » dès que vous avez modifié une valeur, ou « Calibré », avec source et date, lorsque les valeurs ont été ajustées sur la sinistralité.",
         "Le statut apparaît dans le détail du site, dans le tableau de bord, dans chaque export et dans le rapport de site. Tant que les valeurs ne sont pas calibrées, la confiance de l’EAL est plafonnée à 60 %. Chaque modification des paramètres est consignée avec l’ancienne et la nouvelle valeur.",
       ],
     },
@@ -105,18 +105,18 @@ const DETAILS: Section[] = [
     body: {
       en: [
         "The EAL is gross. Where a site has a deductible or a maximum indemnity, the app also shows a net figure: for each loss event, the loss minus the deductible, at most the maximum indemnity, worked out for each of the three event sizes. Without both terms, net equals gross.",
-        "Example: 100 vehicles in zone 5 with a deductible of €50,000 and a maximum indemnity of €500,000 give a gross EAL of €20,800 and a net EAL of about €14,300.",
-        "The net figure is an approximation, because the model knows three event sizes and not a distribution of losses. A deductible per vehicle, an annual aggregate limit or a limit across the portfolio is not modelled. It is not a pricing, reinsurance or claims calculation.",
+        "Example: 100 vehicles at λ = 0.0077 with a deductible of €50,000 and a maximum indemnity of €500,000 give a gross EAL of €3,626 and a net EAL of about €2,548.",
+        "The net figure is an approximation, because the model knows three damage sizes and not a distribution of losses, and assumes that a hail event hits every vehicle on the lot. A deductible per vehicle, an annual aggregate limit or a limit across the portfolio is not modelled. It is not a pricing, reinsurance or claims calculation.",
       ],
       de: [
         "Die EAL ist brutto. Hat ein Standort einen Selbstbehalt oder eine Höchstentschädigung, zeigt die App auch einen Nettowert: je Schadenereignis der Schaden abzüglich Selbstbehalt, höchstens die Höchstentschädigung, gerechnet für jede der drei Ereignisgrößen. Ohne beide Angaben ist netto gleich brutto.",
-        "Beispiel: 100 Fahrzeuge in Zone 5 mit einem Selbstbehalt von 50.000 € und einer Höchstentschädigung von 500.000 € ergeben eine Brutto-EAL von 20.800 € und eine Netto-EAL von rund 14.300 €.",
-        "Der Nettowert ist eine Näherung, weil das Modell drei Ereignisgrößen kennt und keine Schadenverteilung. Ein Selbstbehalt je Fahrzeug, ein Jahreslimit oder ein portfolioweites Limit wird nicht abgebildet. Er ist keine Preis-, Rückversicherungs- oder Schadenberechnung.",
+        "Beispiel: 100 Fahrzeuge bei λ = 0,0077 mit einem Selbstbehalt von 50.000 € und einer Höchstentschädigung von 500.000 € ergeben eine Brutto-EAL von 3.626 € und eine Netto-EAL von rund 2.548 €.",
+        "Der Nettowert ist eine Näherung, weil das Modell drei Schadengrößen kennt und keine Schadenverteilung und annimmt, dass ein Hagelereignis alle Fahrzeuge auf dem Gelände trifft. Ein Selbstbehalt je Fahrzeug, ein Jahreslimit oder ein portfolioweites Limit wird nicht abgebildet. Er ist keine Preis-, Rückversicherungs- oder Schadenberechnung.",
       ],
       fr: [
         "L’EAL est brute. Lorsqu’un site a une franchise ou une indemnité maximale, l’application affiche aussi un chiffre net : pour chaque sinistre, le dommage moins la franchise, au plus l’indemnité maximale, calculé pour chacune des trois tailles d’épisode. Sans ces deux données, le net est égal au brut.",
-        "Exemple : 100 véhicules en zone 5, avec une franchise de 50 000 € et une indemnité maximale de 500 000 €, donnent une EAL brute de 20 800 € et une EAL nette d’environ 14 300 €.",
-        "Le chiffre net est une approximation, car le modèle connaît trois tailles d’épisode et non une distribution des sinistres. Une franchise par véhicule, une limite annuelle ou une limite à l’échelle du portefeuille n’est pas modélisée. Ce n’est pas un calcul de tarification, de réassurance ni de sinistre.",
+        "Exemple : 100 véhicules avec λ = 0,0077, une franchise de 50 000 € et une indemnité maximale de 500 000 € donnent une EAL brute de 3 626 € et une EAL nette d’environ 2 548 €.",
+        "Le chiffre net est une approximation, car le modèle connaît trois tailles de dommage et non une distribution des sinistres, et suppose qu’un épisode de grêle touche tous les véhicules du site. Une franchise par véhicule, une limite annuelle ou une limite à l’échelle du portefeuille n’est pas modélisée. Ce n’est pas un calcul de tarification, de réassurance ni de sinistre.",
       ],
     },
     more: {
@@ -204,7 +204,7 @@ function limitations(lang: Lang): React.ReactNode {
       <>
         Die Ergebnisse sind <strong>Screening-Schätzungen</strong>, keine technische, rechtliche,
         tarifliche oder versicherungstechnische Entscheidung. Frequenz und Schadenhöhe sind
-        Platzhalter, bis sie an Schadenerfahrung kalibriert sind. Die Zonen beschreiben eine
+        Standardwerte ohne dokumentierte Datenquelle, bis sie an Schadenerfahrung kalibriert sind. Die Zonen beschreiben eine
         regionale Gefährdung und haben keine eigene Wiederkehrperiode. Jedes gezählte Fahrzeug gilt
         als im Freien stehend; temporäre Abdeckungen und vor einem Unwetter umgestellte Fahrzeuge
         werden nicht abgebildet. Quellen und Grenzen: {link}.
@@ -215,7 +215,7 @@ function limitations(lang: Lang): React.ReactNode {
       <>
         Les résultats sont des <strong>estimations de screening</strong>, et non une décision
         technique, juridique, tarifaire ou d’assurance. La fréquence et le dommage sont des valeurs
-        provisoires tant qu’ils ne sont pas calibrés sur la sinistralité. Les zones décrivent un
+        par défaut sans source documentée tant qu’ils ne sont pas calibrés sur la sinistralité. Les zones décrivent un
         aléa régional et n’ont pas de période de retour propre. Chaque véhicule compté est
         considéré comme en plein air ; les protections temporaires et les véhicules déplacés avant
         un orage ne sont pas modélisés. Sources et limites : {link}.
@@ -224,7 +224,7 @@ function limitations(lang: Lang): React.ReactNode {
   return (
     <>
       Results are <strong>screening estimates</strong>, not an engineering, legal, tariff or
-      insurance decision. The frequency and loss values are placeholders until they are calibrated
+      insurance decision. The frequency and loss values are defaults without a documented data source until they are calibrated
       against loss experience. The zones describe a regional hazard and carry no return period of
       their own. Every counted vehicle is treated as standing in the open; temporary covers and
       vehicles moved before a storm are not modelled. For sources and limitations see {link}.

@@ -137,6 +137,7 @@ describe("5,000-site portfolio: rescore and export payloads", () => {
         boundary: d.boundary,
         parameters: siteRiskParameters(d, parameters),
         hailZone: d.hailZone,
+        hailPostalCode: riskInputsOf(d).hailPostalCode,
       };
       const wire = serialize(request);
       oldBytes += wire.byteLength;
@@ -151,6 +152,8 @@ describe("5,000-site portfolio: rescore and export payloads", () => {
           parsed.boundary,
           parsed.hailZone,
           parsed.parameters,
+          undefined,
+          parsed.hailPostalCode,
         ),
       });
     }
