@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { eur, num } from "@renderer/lib/format";
 
 /**
  * Parser notes come from the main process in English; the import dialog
@@ -12,6 +13,15 @@ const PATTERNS: Array<[RegExp, string]> = [
     "portfolioImport.issue.lonRange",
   ],
   [/^Duplicate dealership row skipped$/, "portfolioImport.issue.duplicateRow"],
+  [/^Duplicate of row (\d+) skipped$/, "portfolioImport.issue.duplicateOfRow"],
+  [
+    /^Deductible '(.*)' kept as text, not used in the net calculation$/,
+    "portfolioImport.issue.deductibleText",
+  ],
+  [
+    /^Site answers of an image model not imported$/,
+    "portfolioImport.issue.modelAnswers",
+  ],
   [
     /^Row has more cells than the header; coordinates ignored$/,
     "portfolioImport.issue.shiftedRow",
@@ -28,6 +38,22 @@ export function localizeImportIssue(t: TFunction, message: string): string {
   for (const [pattern, key] of PATTERNS) {
     const match = pattern.exec(message);
     if (match) return t(key, { value: match[1] ?? "" });
+  }
+  const answer = /^Unrecognised answer '(.*)' for (\w+) ignored$/.exec(message);
+  if (answer)
+    return t("portfolioImport.issue.unknownAnswer", {
+      value: answer[1],
+      field: t(`portfolioImport.field.${answer[2]}`),
+    });
+  const implausible =
+    /^Implausible value ([\d.e+]+) for (assetValue|vehicleValueEur|declaredVehicles)$/.exec(
+      message,
+    );
+  if (implausible) {
+    const n = Number(implausible[1]);
+    return t(`portfolioImport.issue.implausible.${implausible[2]}`, {
+      value: implausible[2] === "declaredVehicles" ? num(n) : eur(n),
+    });
   }
   return message;
 }

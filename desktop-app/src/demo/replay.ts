@@ -56,6 +56,8 @@ const REFUSED = new Set([
   "showExportedFile",
   "exportReport",
   "exportComparison",
+  "exportHailEvent",
+  "exportAsIfHistory",
   "exportLocationReports",
   "exportLocationReport",
   "exportReadonlyView",

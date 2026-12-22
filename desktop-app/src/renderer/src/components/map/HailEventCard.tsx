@@ -29,7 +29,17 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@renderer/components/ui/toggle-group";
-import { eur, eurCompact, num, uiLocale } from "@renderer/lib/format";
+import {
+  eur,
+  eurCompact,
+  exportLocale,
+  num,
+  uiLocale,
+} from "@renderer/lib/format";
+import { exportedEventOf } from "@renderer/lib/eventExportRequest";
+import { errorReason, notify } from "@renderer/lib/notify";
+import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
+import { ExportFormatMenu } from "@renderer/components/common/ExportFormatMenu";
 import {
   useHailEventImpact,
   useLeftOutHits,
@@ -42,6 +52,7 @@ import {
   useHailReplayStore,
   type ReplaySpeed,
 } from "@renderer/store/hailReplayStore";
+import { HAIL_EVENT_GONE } from "@shared/event-export";
 import { computeScenarioImpact } from "@shared/risk-math";
 import { estimatedExposure } from "@shared/estimates";
 import { radarHailRank, type RadarHailClass } from "@shared/radar-hail";
@@ -318,11 +329,6 @@ function EventCard(): React.JSX.Element | null {
     [dealerships],
   );
 
-  const nameById = useMemo(
-    () => new Map(dealerships.map((d) => [d.id, d.name])),
-    [dealerships],
-  );
-
   /** "14 km south, 5 km east": the shift in words, zero parts left out. */
   function shiftLabel(northKm: number, eastKm: number): string {
     const part = (km: number, plus: string, minus: string): string | null => {
@@ -420,6 +426,32 @@ function EventCard(): React.JSX.Element | null {
     if (next) s.setTime(next.firstAt);
   }
 
+  /** The reached locations as a file; main computes them from the portfolio. */
+  async function exportHits(format: "excel" | "csv"): Promise<void> {
+    if (!detail) return;
+    const event = exportedEventOf(
+      detail,
+      s.recipe?.kind === "through" ? s.recipe.searched : undefined,
+    );
+    if (!event) return;
+    try {
+      const { path } = await window.api.exportHailEvent({
+        sessionId: await savedPortfolioId(),
+        format,
+        locale: exportLocale(),
+        event,
+        shift: s.shift,
+        radiusKm: s.radiusKm,
+        includeNewBusiness: s.includeNewBusiness,
+      });
+      if (path) notify.exported("hailReplay.hitsExported", path);
+    } catch (err) {
+      if (errorReason(err).includes(HAIL_EVENT_GONE))
+        notify.error(t("hailReplay.eventGone"));
+      else notify.error(t("ui.exportFailed"), { cause: err });
+    }
+  }
+
   // Waiting for a map click: say what to do.
   if (s.mapMode) {
     const drawing = s.mapMode === "draw";
@@ -507,6 +539,12 @@ function EventCard(): React.JSX.Element | null {
       toggleLabel={t("hailReplay.details")}
       actions={
         <>
+          <ExportFormatMenu
+            compact
+            label={t("hailReplay.exportHits")}
+            disabled={impact.hits.length === 0}
+            onExport={exportHits}
+          />
           {canSave && (
             <HintButton
               variant="ghost"
@@ -578,21 +616,24 @@ function EventCard(): React.JSX.Element | null {
                   })
                 : t("hailReplay.dragHint")}
             </span>
-            {/* A message to dealerships only makes sense for a real event. */}
-            {(summary.source === "radar" ||
-              summary.source === "radklim" ||
-              summary.source === "import") && (
-              <EventNotice
-                eventName={title ?? ""}
-                // A notice to the dealerships goes to customers only, also
-                // while new business is counted (CL-8).
-                hits={impact.hits.filter(
-                  (h) => byId.get(h.id)?.insured === true,
-                )}
-                radiusKm={impact.radiusKm}
-                names={nameById}
-              />
-            )}
+            {/* A message to dealerships only makes sense for a real event,
+                and a moved one did not happen like this. */}
+            {!shifted &&
+              (summary.source === "radar" ||
+                summary.source === "radklim" ||
+                summary.source === "import") && (
+                <EventNotice
+                  eventName={title ?? ""}
+                  timed={summary.timed}
+                  // A notice to the dealerships goes to customers only, also
+                  // while new business is counted (CL-8).
+                  hits={impact.hits.filter(
+                    (h) => byId.get(h.id)?.insured === true,
+                  )}
+                  radiusKm={impact.radiusKm}
+                  dealerships={byId}
+                />
+              )}
             {shifted && (
               <Button
                 size="xs"

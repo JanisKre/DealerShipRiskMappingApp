@@ -132,6 +132,31 @@ describe("PortfolioMetaSection amounts", () => {
   });
 });
 
+describe("PortfolioMetaSection terms the app does not calculate with", () => {
+  it("edits the deductible text and says it is not in the net view", async () => {
+    mount(site({ deductibleText: "5 %" }));
+    expect(pageText()).toMatch(/geht nicht in die Netto-Rechnung ein/);
+    typeInto("Selbstbehalt laut Angabe", "10 % des Schadens, min. 2.500 €");
+    await waitFor(() => {
+      const [d] = useAppStore.getState().dealerships;
+      expect(d.deductibleText).toBe("10 % des Schadens, min. 2.500 €");
+      expect(d.deductibleEur).toBeUndefined();
+      expect(d.history?.at(-1)).toMatchObject({ field: "deductibleText" });
+    });
+  });
+
+  it("shows the declared vehicles next to the count", async () => {
+    mount({ ...countedSite(undefined), declaredVehicles: 45 });
+    expect(pageText()).toMatch(/Gemeldet: 45 Fahrzeuge, gezählt: 20/);
+    typeInto("Gemeldete Fahrzeuge", "12,5");
+    expect(screen.getByRole("alert").textContent).toMatch(/Keine ganze Zahl/);
+    typeInto("Gemeldete Fahrzeuge", "50");
+    await waitFor(() =>
+      expect(useAppStore.getState().dealerships[0].declaredVehicles).toBe(50),
+    );
+  });
+});
+
 describe("PortfolioMetaSection counted against declared", () => {
   it("hints at possible under-insurance, as a screening note", () => {
     mount(countedSite(500_000));

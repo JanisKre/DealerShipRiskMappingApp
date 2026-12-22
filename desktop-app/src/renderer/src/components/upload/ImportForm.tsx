@@ -32,7 +32,11 @@ import {
   editPreviewRow,
   isSelectable,
   skippedIssues,
+  withAddressHints,
 } from "./importPreview";
+import { matchRenewalRows, missingSites } from "@shared/renewal";
+import { DeleteSelectedDialog } from "@renderer/components/map/DeleteSelectedDialog";
+import { MissingSites } from "./MissingSites";
 import { portfolioName } from "@renderer/lib/portfolioName";
 import type { TextEncodingName } from "./decodeText";
 import { ImportPreviewTable } from "./ImportPreviewTable";
@@ -57,6 +61,12 @@ const MAPPED_FIELDS = [
   "insured",
   "productLimitEur",
   "deductibleEur",
+  "deductibleText",
+  "vehicleValueEur",
+  "declaredVehicles",
+  "hailNet",
+  "canopy",
+  "parkingStructure",
   "website",
   "contractId",
   "salesPartner",
@@ -152,17 +162,19 @@ export function ImportForm({
   >({});
   const preview = useMemo(
     () =>
-      base.map((row) => {
-        const o = overrides[row.row.id];
-        if (!o) return row;
-        const edited =
-          o.name !== undefined || o.address !== undefined
-            ? editPreviewRow(row, { name: o.name, address: o.address })
-            : row;
-        return o.include === undefined
-          ? edited
-          : { ...edited, include: o.include && isSelectable(edited) };
-      }),
+      withAddressHints(
+        base.map((row) => {
+          const o = overrides[row.row.id];
+          if (!o) return row;
+          const edited =
+            o.name !== undefined || o.address !== undefined
+              ? editPreviewRow(row, { name: o.name, address: o.address })
+              : row;
+          return o.include === undefined
+            ? edited
+            : { ...edited, include: o.include && isSelectable(edited) };
+        }),
+      ),
     [base, overrides],
   );
   const selected = preview.filter((row) => row.include);
@@ -178,6 +190,18 @@ export function ImportForm({
     () => skippedIssues(report.issues, result.rowNumbers),
     [report.issues, result.rowNumbers],
   );
+  // Portfolio sites the renewal file does not name (possible departures).
+  // They stay unless the user ticks them and confirms the removal.
+  const missing = useMemo(
+    () =>
+      renewing
+        ? missingSites(rows, matchRenewalRows(rows, existing), existing)
+        : [],
+    [renewing, rows, existing],
+  );
+  const [departed, setDeparted] = useState<ReadonlySet<string>>(new Set());
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const leaving = missing.filter((d) => departed.has(d.id));
   const patchRow = (
     id: string,
     patch: { name?: string; address?: string; include?: boolean },
@@ -227,6 +251,10 @@ export function ImportForm({
    */
   function confirm(): void {
     if (blockedBy) return;
+    if (leaving.length > 0 && !confirmRemoval) {
+      setConfirmRemoval(true);
+      return;
+    }
     // A renewal without new sites needs no choice: the updated sites keep
     // their business type ("file" leaves every row as the file has it).
     const mode = business ?? (needsBusiness ? null : "file");
@@ -258,6 +286,9 @@ export function ImportForm({
                     : [],
                 ),
               ),
+              ...(leaving.length > 0
+                ? { removeIds: leaving.map((d) => d.id) }
+                : {}),
             }
           : {}),
         name,
@@ -284,6 +315,9 @@ export function ImportForm({
           description: [
             skipped > 0
               ? t("start.duplicatesSkipped", { count: skipped })
+              : null,
+            leaving.length > 0
+              ? t("workflow.renewal.removed", { count: leaving.length })
               : null,
             state.analyzing ? t("portfolioImport.analysisRunning") : null,
           ]
@@ -348,6 +382,13 @@ export function ImportForm({
                 {t("portfolioImport.noTermsColumns")}
               </p>
             )}
+          {(report.columns ?? [])
+            .filter((c) => c.notice === "annualLimit")
+            .map((c) => (
+              <p key={c.name} className="text-xs text-warning-foreground">
+                {t("portfolioImport.annualLimitColumn", { column: c.name })}
+              </p>
+            ))}
           <ColumnAssignment
             columns={report.columns ?? []}
             overrides={pending.overrides}
@@ -486,7 +527,23 @@ export function ImportForm({
             })
           }
         />
+
+        {missing.length > 0 && (
+          <MissingSites
+            sites={missing}
+            departed={departed}
+            onChange={setDeparted}
+          />
+        )}
       </div>
+
+      <DeleteSelectedDialog
+        open={confirmRemoval}
+        count={leaving.length}
+        names={leaving.map((d) => d.name)}
+        onOpenChange={setConfirmRemoval}
+        onConfirm={confirm}
+      />
 
       <DialogFooter className="gap-2 sm:items-center">
         {blockedBy && (

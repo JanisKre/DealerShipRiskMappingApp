@@ -1,4 +1,5 @@
 import { clipboard } from "electron";
+import { DomainError } from "@shared/domain-errors";
 import { IPC } from "@shared/ipc-channels";
 import type { Session } from "@shared/types";
 import { loadSession, loadSessionForReport } from "../../db/sessions.repo";
@@ -12,6 +13,10 @@ import {
   importPortfolioFile,
   selectSites,
 } from "../../services/io/export.service";
+import {
+  exportAsIfHistory,
+  exportHailEvent,
+} from "../../services/io/event-export.service";
 import {
   rememberExport,
   showExportInFolder,
@@ -34,7 +39,11 @@ import { handle } from "../handle";
  */
 function storedSession(id: string, whole = false): Session {
   const session = whole ? loadSession(id) : loadSessionForReport(id);
-  if (!session) throw new Error("The portfolio to export is not saved.");
+  if (!session)
+    throw new DomainError(
+      "PORTFOLIO_NOT_SAVED",
+      "The portfolio to export is not saved.",
+    );
   return session;
 }
 
@@ -80,7 +89,11 @@ export function registerFileHandlers(): void {
             format,
             locale,
             getSettings().decisions?.thresholds,
-            { includeNotes, portfolio },
+            {
+              includeNotes,
+              portfolio,
+              author: getSettings().editorShortName,
+            },
           ),
         ),
       };
@@ -95,12 +108,42 @@ export function registerFileHandlers(): void {
       ),
     ),
   }));
+  handle(
+    IPC.exportHailEvent,
+    async ({ sessionId, event, format, locale, ...options }) => ({
+      path: rememberExport(
+        await exportHailEvent(
+          storedSession(sessionId),
+          event,
+          options,
+          format,
+          locale,
+        ),
+      ),
+    }),
+  );
+  handle(
+    IPC.exportAsIfHistory,
+    async ({ sessionId, radiusKm, siteIds, format, locale }) => ({
+      path: rememberExport(
+        await exportAsIfHistory(
+          storedSession(sessionId),
+          radiusKm,
+          siteIds,
+          format,
+          locale,
+        ),
+      ),
+    }),
+  );
   handle(IPC.exportLocationReports, async (request) => {
     const inputs = request.items.map((item) => ({
       ...item,
       locale: request.locale,
       includeNotes: request.includeNotes,
       sessionId: request.sessionId,
+      parameters: request.parameters,
+      thresholds: getSettings().decisions?.thresholds,
     }));
     const seriesFor = (
       input: LocationReportInput,
@@ -124,7 +167,7 @@ export function registerFileHandlers(): void {
   handle(IPC.exportLocationReport, async (input) => ({
     path: rememberExport(
       await exportLocationReport(
-        input,
+        { ...input, thresholds: getSettings().decisions?.thresholds },
         input.sessionId
           ? reportStockSeries(input.sessionId, input.dealership)
           : null,
@@ -138,7 +181,10 @@ export function registerFileHandlers(): void {
     );
     return {
       path: rememberExport(
-        await exportReadonlyView(session, locale, portfolio),
+        await exportReadonlyView(session, locale, portfolio, {
+          author: getSettings().editorShortName,
+          thresholds: getSettings().decisions?.thresholds,
+        }),
       ),
     };
   });

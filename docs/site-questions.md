@@ -33,13 +33,24 @@ image. The wording sent to the models is in `MODEL_INSTRUCTIONS`
 
 Every answer keeps its source, time and, for a model, the engine, model,
 image date and image source. Per question the app keeps one answer of the
-underwriter, one of the dealer and one per engine; a new one replaces the
-old one in its slot. Shown is the underwriter's answer, else the dealer's,
-else the newest model answer. The others are listed underneath.
+underwriter, one of the dealer, one of the last import and one per engine; a
+new one replaces the old one in its slot. Shown is the underwriter's answer,
+else the dealer's, else the import's, else the newest model answer. The others are listed underneath.
 
 "Hail protection" in the filter and the export sums up the three protection
 questions: **seen** if any is yes, **not seen** if all three are no,
 **not answered** if none is answered, else **unclear**.
+
+## Answers from an imported file
+
+The columns `hailNet`, `canopy` and `parkingStructure` of a portfolio file
+("Hagelnetz", "Überdachung", "Parkhaus", or assigned by hand) become answers
+with the source `import`. Read are ja/nein, yes/no, oui/non, x, 1/0 and a few
+plain equivalents; any other text is reported in the preview and gives no
+answer. They are statements of the list's author, so they do not count as
+labels when thresholds are measured. In a CSV exported from the app, a row
+whose answers come (also) from an image model is left out, because the file
+does not say which answer is the model's.
 
 ## Engines
 

@@ -69,6 +69,7 @@ import { useAppStore } from "@renderer/store/appStore";
 import { EstimateMark, NoEalBadge } from "./EstimateMark";
 import {
   countedNoVehicles,
+  hasDeclaredExposure,
   ealSortValue,
   estimateReasons,
   hasEalBasis,
@@ -329,7 +330,12 @@ export function DealershipTable({
             const d = info.row.original;
             if (!d.risk) return "–";
             if (!hasEalBasis(d))
-              return <NoEalBadge zeroCounted={countedNoVehicles(d)} />;
+              return (
+                <NoEalBadge
+                  zeroCounted={countedNoVehicles(d)}
+                  declaredExposure={hasDeclaredExposure(d)}
+                />
+              );
             return <Estimated d={d}>{eur(d.risk.eal)}</Estimated>;
           },
         }),

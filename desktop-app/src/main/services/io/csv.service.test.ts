@@ -1,8 +1,11 @@
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { DealershipInputSchema } from "@shared/types";
 import {
   cellToString,
   HEADER_ALIASES,
   parseCsvWithReport,
+  parseXlsxWithReport,
   postcodesLostLeadingZero,
 } from "./csv.service";
 
@@ -277,17 +280,17 @@ describe("quoted CSV cells", () => {
       { name: "Laenge", hint: "longitude", field: "lon" },
       { name: "PLZ Standort", hint: "postcode", field: null },
       // Recognised since the November UX review (a common header).
-      { name: "Fahrzeugwert", hint: "amount", field: "assetValue" },
+      { name: "Fahrzeugwert", hint: "amount", field: "vehicleValueEur" },
     ]);
   });
 
   it("uses columns assigned by hand instead of the detection", () => {
     const csv = [
-      "Firma,Ort,Wert in Euro,Region",
+      "Firma,Ort,Wert laut Makler,Region",
       "Autohaus Nord,Berlin,1.250.000,Nord",
     ].join("\n");
     const result = parseCsvWithReport(csv, {
-      assetValue: "Wert in Euro",
+      assetValue: "Wert laut Makler",
       city: "Region",
       subPortfolio: "Ort",
     });
@@ -300,7 +303,7 @@ describe("quoted CSV cells", () => {
     expect(result.report.columns?.map((c) => [c.name, c.field])).toEqual([
       ["Firma", "name"],
       ["Ort", "subPortfolio"],
-      ["Wert in Euro", "assetValue"],
+      ["Wert laut Makler", "assetValue"],
       ["Region", "city"],
     ]);
     // A header that is not in the file changes nothing.
@@ -576,5 +579,208 @@ describe("findings of the November test run", () => {
     expect(cellToString(99.999)).toBe("99.9990");
     expect(cellToString(1234.5)).toBe("1234.5");
     expect(cellToString(250000)).toBe("250000");
+  });
+});
+
+describe("broker lists: hail protection, units, terms", () => {
+  const first = (...lines: string[]): ReturnType<typeof parseCsvWithReport> =>
+    parseCsvWithReport(lines.join("\n"));
+  const messages = (r: ReturnType<typeof parseCsvWithReport>): string[] =>
+    r.report.issues.map((i) => i.message);
+
+  it("reads hail net, roofing and parking deck as answers from the import (VB-1)", () => {
+    const result = first(
+      "Betriebsstätte;Name;Anschrift;Hagelnetz;Überdachung;Parkhaus",
+      "1;A;Weg 1, 01219 Dresden;ja;Nein;",
+      "2;B;Weg 2, 01219 Dresden;X;0;oui",
+      "3;C;Weg 3, 01219 Dresden;teilweise;1;non",
+    );
+    const answers = result.rows.map((r) =>
+      r.siteAnswers?.map((a) => `${a.question}=${a.value}/${a.source}`),
+    );
+    expect(answers).toEqual([
+      ["hailNet=yes/import", "canopy=no/import"],
+      ["hailNet=yes/import", "canopy=no/import", "parkingStructure=yes/import"],
+      ["canopy=yes/import", "parkingStructure=no/import"],
+    ]);
+    // Other text is a hint, not a guess.
+    expect(messages(result)).toEqual([
+      "Unrecognised answer 'teilweise' for hailNet ignored",
+    ]);
+  });
+
+  it("lets a protection column be assigned by hand", () => {
+    const result = parseCsvWithReport("Name;Schutz\nA;ja", {
+      hailNet: "Schutz",
+    });
+    expect(result.rows[0].siteAnswers?.[0]).toMatchObject({
+      question: "hailNet",
+      value: "yes",
+    });
+  });
+
+  it.each([
+    "Vers.-Summe EUR",
+    "Vers.Summe",
+    "VS",
+    "TIV",
+    "VS (€)",
+    "Versicherungssumme in EUR",
+  ])("reads %s as the sum insured (VB-6)", (header) => {
+    const result = first(`Name;${header}`, "A;3.600.000");
+    expect(result.rows[0].assetValue).toBe(3_600_000);
+    expect(result.report.issues).toEqual([]);
+  });
+
+  it.each([
+    ["3,6 Mio", 3_600_000],
+    ["3,6 Mio. €", 3_600_000],
+    ["3.6m", 3_600_000],
+    ["3,6 Millionen Euro", 3_600_000],
+    ["500 T€", 500_000],
+    ["1.250 TEUR", 1_250_000],
+    ["500 Tsd.", 500_000],
+    ["500k", 500_000],
+    ["2.500.000 €", 2_500_000],
+  ])("reads the explicit unit of %s", (cell, value) => {
+    const result = first("Name;VS", `A;${cell}`);
+    expect(result.rows[0].assetValue).toBe(value);
+    expect(result.report.issues).toEqual([]);
+  });
+
+  it("reads the unit from the column name, unless the cell has its own", () => {
+    const result = first(
+      "Name;VS (T€);Wert je Fahrzeug in €",
+      "A;3.600;25.000",
+      "B;3,6 Mio;25.000",
+      "C;3.600.000 €;25.000",
+    );
+    expect(result.rows.map((r) => r.assetValue)).toEqual([
+      3_600_000, 3_600_000, 3_600_000,
+    ]);
+    expect(result.rows[0].vehicleValueEur).toBe(25_000);
+  });
+
+  it("warns about implausible values but keeps them", () => {
+    const result = first(
+      "Name;VS;Fahrzeugwert;Anzahl Fahrzeuge",
+      "A;4;3.600.000;45",
+      "B;900.000;35.000;1.200",
+    );
+    expect(result.rows[0]).toMatchObject({
+      assetValue: 4,
+      vehicleValueEur: 3_600_000,
+      declaredVehicles: 45,
+    });
+    expect(result.rows[1].declaredVehicles).toBe(1200);
+    expect(messages(result)).toEqual([
+      "Implausible value 4 for assetValue",
+      "Implausible value 3600000 for vehicleValueEur",
+    ]);
+    expect(DealershipInputSchema.safeParse(result.rows[0]).success).toBe(true);
+  });
+
+  it("drops a value per vehicle the site record cannot hold", () => {
+    const result = first("Name;Fahrzeugwert", "A;0", "B;50.000.000");
+    for (const r of result.rows) {
+      expect(r.vehicleValueEur).toBeUndefined();
+      expect(DealershipInputSchema.safeParse(r).success).toBe(true);
+    }
+    expect(result.report.issues).toHaveLength(2);
+  });
+
+  it("reports a vehicle count that is no whole number", () => {
+    const result = first("Name;Anzahl Fahrzeuge", "A;12,5", "B;ca. 40");
+    expect(result.rows.map((r) => r.declaredVehicles)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(result.report.issues).toHaveLength(2);
+  });
+
+  it("does not take a yearly limit for the limit per event (UW-13)", () => {
+    const result = first("Name;Jahreshöchstentschädigung", "A;5.000.000");
+    expect(result.rows[0].productLimitEur).toBeUndefined();
+    expect(result.report.columns?.[1]).toMatchObject({
+      field: null,
+      notice: "annualLimit",
+    });
+    // The user may still say it applies per event; the hint is then gone.
+    const assigned = parseCsvWithReport(
+      "Name;Jahreshöchstentschädigung\nA;5.000.000",
+      { productLimitEur: "Jahreshöchstentschädigung" },
+    );
+    expect(assigned.rows[0].productLimitEur).toBe(5_000_000);
+    expect(assigned.report.columns?.[1].notice).toBeUndefined();
+  });
+
+  it("keeps a deductible in per cent word for word, without an amount", () => {
+    const result = first(
+      "Name;SB",
+      "A;5 %",
+      'B;"10 % des Schadens, min. 2.500 €"',
+      "C;2.500 €",
+      `D;10 % ${"x".repeat(200)}`,
+    );
+    expect(
+      result.rows.map((r) => [r.deductibleEur, r.deductibleText]).slice(0, 3),
+    ).toEqual([
+      [undefined, "5 %"],
+      [undefined, "10 % des Schadens, min. 2.500 €"],
+      [2500, undefined],
+    ]);
+    expect(result.rows[3].deductibleText).toHaveLength(120);
+    expect(messages(result)[0]).toBe(
+      "Deductible '5 %' kept as text, not used in the net calculation",
+    );
+  });
+
+  it("reads an Excel percentage cell as a percentage, not as 0.05 €", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Liste");
+    ws.addRow(["Name", "SB"]);
+    ws.addRow(["A", 0.05]);
+    ws.getCell("B2").numFmt = "0%";
+    const xlsx = Buffer.from(await wb.xlsx.writeBuffer());
+    const { rows } = await parseXlsxWithReport(xlsx.toString("base64"));
+    expect(rows[0]).toMatchObject({ deductibleText: "5 %" });
+    expect(rows[0].deductibleEur).toBeUndefined();
+  });
+
+  it("names the row a skipped duplicate repeats (QA-8)", () => {
+    const result = first(
+      "Name;Adresse",
+      "A;Weg 1, 01219 Dresden",
+      "B;Weg 2, 01219 Dresden",
+      "A;Weg 1, 01219 Dresden",
+    );
+    expect(result.report.issues).toEqual([
+      expect.objectContaining({
+        row: 4,
+        message: "Duplicate of row 2 skipped",
+      }),
+    ]);
+  });
+
+  it("does not bring an image model's answer back as the broker's", () => {
+    const result = first(
+      "name,siteHailNet,siteAnswerSources",
+      "A,yes,underwriter",
+      "B,yes,dealer model",
+    );
+    expect(result.rows[0].siteAnswers).toHaveLength(1);
+    expect(result.rows[1].siteAnswers).toBeUndefined();
+  });
+
+  it("does not read the portfolio's default as the site's own value", () => {
+    const result = first(
+      "name,vehicleValueEur,vehicleValueSource",
+      "A,25000,portfolio",
+      "B,40000,site",
+    );
+    expect(result.rows.map((r) => r.vehicleValueEur)).toEqual([
+      undefined,
+      40_000,
+    ]);
   });
 });

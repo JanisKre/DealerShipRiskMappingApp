@@ -135,6 +135,11 @@ inline note.
 - Errors from the main process become a translated sentence: pass them as
   `cause` (`errorReason()` strips the IPC prefix and maps internal codes such
   as `LLM_NOT_CONFIGURED`). Never put `String(error)` into UI text.
+- A new error the user reads gets a code in `shared/domain-errors.ts`
+  (`DomainError`) and a text under `common.domainErrors` in every locale.
+- Limitations and provenance are stored in English. `shared/provenance-text.ts`
+  words them for the UI and for every report; a new line needs a rule there
+  (`provenance-guard.test.ts` fails without one).
 - AI features check `useLlmReady` / `isLlmConfigured` first and show the same
   "not set up" notice with "Set up AI" everywhere (see
   [AI features](ai-features.md)).

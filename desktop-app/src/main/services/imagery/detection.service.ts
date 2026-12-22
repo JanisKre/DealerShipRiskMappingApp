@@ -12,6 +12,7 @@ import type {
   DetectionResult,
   VehicleClass,
 } from "@shared/types";
+import { DomainError, type DomainErrorCode } from "@shared/domain-errors";
 import {
   describeImagerySelection,
   unstatedResolutionLimitations,
@@ -323,19 +324,30 @@ export const INFERENCE_TIMEOUT_MS = 120_000;
  */
 export const WORKER_START_TIMEOUT_MS = 120_000;
 
+const WORKER_ERROR_CODES = {
+  exited: "DETECTOR_EXITED",
+  timeout: "DETECTOR_TIMEOUT",
+  "load-failed": "DETECTOR_LOAD_FAILED",
+  disposed: "DETECTOR_STOPPED",
+} as const satisfies Record<string, DomainErrorCode>;
+
 /**
  * Why a count could not be made: the inference process ended, did not
  * answer in time, or could not load the model. The message names the model,
  * so the site's analysis error says which detector failed; the analysis
  * fails visibly instead of reporting a count of zero.
  */
-export class DetectionWorkerError extends Error {
+export class DetectionWorkerError extends DomainError {
   constructor(
-    readonly reason: "exited" | "timeout" | "load-failed" | "disposed",
+    readonly reason: keyof typeof WORKER_ERROR_CODES,
     readonly model: string,
     detail: string,
   ) {
-    super(`Vehicle count failed (model ${model}): ${detail}`);
+    super(
+      WORKER_ERROR_CODES[reason],
+      `Vehicle count failed (model ${model}): ${detail}`,
+      { model },
+    );
     this.name = "DetectionWorkerError";
   }
 }

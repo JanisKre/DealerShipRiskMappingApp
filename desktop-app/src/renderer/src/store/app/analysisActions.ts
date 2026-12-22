@@ -29,9 +29,11 @@ import { keepCorrections, reanalysisRequestOf } from "@shared/reanalysis";
 import {
   applyContractChanges,
   changesExposure,
+  importedAnswerChanges,
   planRenewal,
   renewalHistory,
 } from "@shared/renewal";
+import { mergeAnswers } from "@shared/site-questions";
 
 /** Analysis runs: batches, re-analysis, resume, retry and import. */
 export function analysisActions(
@@ -256,6 +258,7 @@ export function analysisActions(
       rows,
       target,
       renewMatches,
+      removeIds,
       name,
       business,
       report,
@@ -263,6 +266,8 @@ export function analysisActions(
     }) => {
       if (target === "renew") {
         if (report) set({ lastImportReport: report });
+        // The save at the end of the renewal covers the removal too.
+        if (removeIds?.length) get().removeDealerships(removeIds);
         return renewPortfolio(rows, business, set, get, renewMatches);
       }
       const classified = applyBusinessClassification(rows, business);
@@ -338,13 +343,23 @@ async function renewPortfolio(
   const updated = new Map<string, AnalyzedDealership>();
   const rescore: string[] = [];
   for (const update of plan.updates) {
-    if (update.changes.length === 0) continue;
+    const answers = importedAnswerChanges(update.existing, update.row);
+    if (update.changes.length === 0 && answers.length === 0) continue;
+    const renewed = withChanges(
+      applyContractChanges(update.existing, update.changes),
+      renewalHistory(update.changes),
+    );
     updated.set(
       update.existing.id,
-      withChanges(
-        applyContractChanges(update.existing, update.changes),
-        renewalHistory(update.changes),
-      ),
+      answers.length > 0
+        ? {
+            ...renewed,
+            siteAnswers: mergeAnswers(
+              renewed.siteAnswers,
+              answers.map((answer) => answer.after),
+            ),
+          }
+        : renewed,
     );
     if (changesExposure(update.changes) && update.existing.risk)
       rescore.push(update.existing.id);

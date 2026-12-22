@@ -17,7 +17,13 @@
         "name": "Updates “{{name}}” (same name)",
         "contractId": "Updates “{{name}}” (same contract number / site ID)"
       },
-      "noChanges": "No change to the contract data"
+      "noChanges": "No change to the contract data",
+      "missingTitle_one": "{{count}} site in the portfolio, not in the file",
+      "missingTitle_other": "{{count}} sites in the portfolio, not in the file",
+      "missingHint": "Possible departures. They stay in the portfolio with their previous contract data. Tick only what the update should remove.",
+      "missingRemove": "Remove “{{name}}”",
+      "removed_one": "{{count}} site removed.",
+      "removed_other": "{{count}} sites removed."
     },
     "business": {
       "existing": "Existing business",
@@ -43,7 +49,8 @@
       "editorPlaceholder": "e.g. JK",
       "decided": "Decided {{date}} · {{editor}}",
       "noEditor": "no initials",
-      "undecided": "Not decided yet."
+      "undecided": "Not decided yet.",
+      "beforeRenewal": "Decided before the portfolio update of {{date}} – please check whether it still holds."
     },
     "comparison": {
       "export": "Export to Excel",
@@ -209,6 +216,21 @@
     "aiBlockedByPolicy": "Your IT does not allow this AI request on this computer (policy).",
     "proxyAuthMissing": "Proxy sign-in missing or cancelled.",
     "egressBlocked": "Request not sent: the server is neither one of the app’s services nor an address from the settings.",
+    "domainErrors": {
+      "GEOCODE_NOT_FOUND": "Address not found: {{address}}",
+      "ADDRESS_PO_BOX": "The address is a post-office box and names no site: {{address}}",
+      "NO_LOCATION": "“{{name}}” has neither coordinates nor an address.",
+      "DETECTOR_EXITED": "Vehicle count failed: the detector ({{model}}) ended unexpectedly.",
+      "DETECTOR_TIMEOUT": "Vehicle count failed: the detector ({{model}}) did not answer in time.",
+      "DETECTOR_LOAD_FAILED": "Vehicle count failed: the detection model ({{model}}) could not be loaded.",
+      "DETECTOR_STOPPED": "Vehicle count cancelled: the detection model was changed.",
+      "DETECTOR_MISSING": "This needs a vehicle detection model.",
+      "NO_VEHICLE_POSITIONS": "No vehicle positions are stored for this count.",
+      "PORTFOLIO_NOT_SAVED": "The portfolio is not saved yet.",
+      "SERVICE_TIMEOUT": "The service did not answer in time.",
+      "SERVICE_UNREACHABLE": "The service cannot be reached.",
+      "SERVICE_FAILED": "The service answered with an error (HTTP {{status}})."
+    },
     "pickDate": "Pick a date",
     "loading": "Loading…",
     "operationFailed": "The operation could not be completed.",
@@ -1184,54 +1206,7 @@
       },
       "evidenceFallbackSuffix": " · fallback method",
       "riskText": {
-        "screeningModel": "Risk model {{version}} is a screening model",
-        "natCatScoresOnly": "{{provider}} provides hazard classes/scores only; without frequency or loss data the EAL remains a screening model",
-        "hazardProxy": "Hazard values are location-level proxies and should be validated before underwriting decisions",
-        "notEngineeringAssessment": "Not a catastrophe-model or engineering assessment",
-        "weatherWindow": "92-day weather window with screening proxies",
-        "weatherSeasons": "Thunderstorm-potential frequency (CAPE) over fixed summer half-years (April–September) with screening proxies",
-        "hailZoneRegional": "Postcode hail zone describes regional hazard, not the individual site",
-        "openMeteoLicence": "Open-Meteo free API: non-commercial use only; data CC BY 4.0",
-        "noWeatherMethod": "No postcode hail zone, no weather service: neutral placeholder",
-        "noWeatherLimitation": "The hail score is a neutral placeholder, not an estimate: the site has no postcode hail zone and the weather service is switched off.",
-        "syntheticBoundaryMethod": "Estimated boundary (circle around the address point)",
-        "boundaryLookupMethod": "Geospatial boundary lookup",
-        "manualBoundaryReview": "Manual boundary review recommended",
-        "areaEstimateMethod": "Area-based estimate",
-        "aerialDetectionMethod": "Aerial object detection",
-        "vehicleEstimate": "Vehicle count is estimated; install the detection model",
-        "syntheticBoundary": "Estimated boundary (circle) used",
-        "boundaryReviewRequired": "Boundary requires review before underwriting use",
-        "boundaryDisagreement": "Boundary sources do not sufficiently agree",
-        "boundaryDisagreementConfirmed": "Boundary sources do not sufficiently agree – the boundary was then confirmed by hand",
-        "noMlModel": "Vehicle exposure is estimated because no detection model is installed",
-        "boundaryRole": "Boundary represents {{role}}, not a confirmed operational lot",
-        "hailZoneEstimated": "Hail zone estimated from weather data; no postcode hail zone available",
-        "hailEalPlaceholders": "Hail EAL frequency and severity parameters are uncalibrated placeholders",
-        "hailEalOwnValues": "Hail EAL frequency and severity parameters are own values, not calibrated against loss data",
-        "hailEalCalibrated": "Hail EAL frequency and severity parameters are calibrated: {{source}}",
-        "hailZoneModel": "own zoning model, as of {{date}} – not a GDV or tariff zone",
-        "hailVehiclesFromAssetValue": "Hail EAL vehicle count derived from the declared value from the import",
-        "postcodeHailZones": "Postcode hail zones",
-        "postcodeHailZoneMethod": "postcode hail-zone lookup",
-        "estimatedHailZoneMethod": "hail zone estimated from weather-based hail score",
-        "cascadeVehicleParcels": "parcels holding the detected vehicles",
-        "cascadeVehicleHull": "outline of the detected vehicles",
-        "cascadeOsmDealerArea": "dealer area from OpenStreetMap",
-        "cascadeParcel": "parcel at the point",
-        "cascadeSiteParcels": "cadastral parcels of the site (site model)",
-        "cascadeParcelsNoLot": "cadastral parcels at the point, no dealership lot seen",
-        "anchor": "anchor point: {{source}}",
-        "anchorOfficial": "official house coordinate ({{register}})",
-        "boundaryConfirmed": "Boundary visually confirmed on {{date}}, not a cadastral survey",
-        "vehicleDetectorSource": "Vehicle detection (local detection model)",
-        "vehicleDetectorMethod": "Vehicles detected in the aerial image; the vehicle detection resamples the image to {{resolution}} m per pixel for this (the aerial image's own resolution is under “Site & vehicles”)",
-        "customModel": "Own model, not verified",
-        "zoneNoService": "No zone, no weather service",
-        "zoneUnreachable": "Weather service unreachable",
-        "zoneNoServiceLimit": "The hail zone is a neutral placeholder, not an estimate: there is no postcode hail zone and the weather service is switched off.",
-        "zoneUnreachableLimit": "The hail zone is a neutral placeholder, not an estimate: there is no postcode hail zone and the weather service could not be reached.",
-        "zonePlaceholderMethod": "hail zone from a neutral placeholder score: no postcode zone and no weather data"
+        "hailZoneModel": "own zoning model, as of {{date}} – not a GDV or tariff zone"
       },
       "osmLoading": "Loading OSM info…",
       "osmHeading": "From OpenStreetMap",
@@ -1269,6 +1244,11 @@
       "natCatHazard": "{{peril}}: zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}}: {{value}}",
       "deductibleLabel": "Deductible (€)",
+      "deductibleTextLabel": "Deductible as stated",
+      "deductibleTextHint": "The deductible as stated is not part of the net calculation, which only uses the amount in €.",
+      "declaredVehiclesLabel": "Declared vehicles",
+      "declaredVehiclesCompare": "Declared: {{declared}} vehicles, counted: {{counted}}. The declared number does not change the EAL.",
+      "countInvalid": "Not a whole number – the previous value is kept.",
       "declaredValueLabel": "Sum insured (€)",
       "vehicleValueLabel": "Value per vehicle here (€)",
       "vehicleValuePlaceholder": "Parameter: {{value}}",
@@ -1688,6 +1668,8 @@
       "yearWorst": "Largest day: {{day}} ({{loss}})",
       "yearUnchecked": "No day loaded: not checked",
       "coverageNote": "Only loaded days are checked. A year without a loaded day is not checked, which is not the same as loss-free; no annual mean follows from this. Years printed pale: no day loaded.",
+      "export": "Export the days",
+      "exported": "As-if history saved: {{name}}",
       "day": "Hailstorm day",
       "source": "Source",
       "exposureReached": "Exposure reached",
@@ -1805,6 +1787,7 @@
         "scenario": "Loss scenario {{pct}}: gross {{gross}}, net {{net}}.",
         "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year."
       },
+      "declaredExposure": "The exposure is the sum insured; no EAL covers this value.",
       "noCountedVehicles": "No hail EAL yet: the EAL uses counted vehicles only. The ≈{{estimate}} vehicles of the area estimate are not used.",
       "noVehicles": "No hail EAL yet: no vehicles were counted on the site."
     },
@@ -1910,6 +1893,10 @@
       }
     },
     "noEal": {
+      "declared": {
+        "badge": "no EAL – not counted",
+        "tooltip": "The exposure is the declared sum insured because no vehicles are counted. No hail EAL is computed for this value (not €0). Count the vehicles on a recent image or enter the vehicle count under “Site & vehicles”."
+      },
       "badge": "no vehicle count",
       "tooltip": "Without a vehicle count there is no hail EAL (not €0). Set up vehicle detection or enter the vehicle count under “Site & vehicles” for this location.",
       "zero": {
@@ -1919,6 +1906,11 @@
     },
     "estimatedShare": "{{share}}% estimated",
     "completeness": {
+      "unlocated_one": "{{count}} reported row has no location",
+      "unlocated_other": "{{count}} reported rows have no location",
+      "unlocatedWithSum_one": "{{count}} reported row has no location (sum insured {{sum}})",
+      "unlocatedWithSum_other": "{{count}} reported rows have no location (sum insured {{sum}})",
+      "unlocatedHint": "Rows without a location are missing from all figures below; the report names them separately. You find them in the location list on the map.",
       "provisional_one": "Provisional: {{count}} of {{total}} locations has no vehicle count yet",
       "provisional_other": "Provisional: {{count}} of {{total}} locations have no vehicle count yet",
       "provisionalHint": "The hail EAL below sums only locations with counted vehicles and is therefore incomplete. Exposure from area estimates is marked with ≈.",
@@ -1927,6 +1919,10 @@
       "reviewsOpenHint": "Boundaries and vehicle counts of these locations are machine-made and not checked yet."
     },
     "exportPrecheck": {
+      "unlocated_one": "{{count}} row not located",
+      "unlocated_other": "{{count}} rows not located",
+      "unlocatedWithSum_one": "{{count}} row not located (sum insured {{sum}})",
+      "unlocatedWithSum_other": "{{count}} rows not located (sum insured {{sum}})",
       "noCount_one": "{{count}} location without a vehicle count",
       "noCount_other": "{{count}} locations without a vehicle count",
       "boundaries_one": "{{count}} boundary unchecked",
@@ -2594,6 +2590,8 @@
     "portfolioExported": "Portfolio exported: {{name}}",
     "viewExported": "View exported: {{name}}",
     "exportFailed": "Export failed",
+    "exportAsExcel": "Export to Excel",
+    "exportAsCsv": "Export to CSV",
     "exportWhileRecalculating": "The values are still being recalculated after the parameter change. Export again once it is done, so parameters and results match.",
     "pdfReport": "PDF Report",
     "portfolioFile": "Portfolio file (.drm)",
@@ -2693,6 +2691,7 @@
     "parseFailed": "Technical reason: {{error}}",
     "detectedColumns": "Detected columns",
     "noTermsColumns": "No maximum indemnity or deductible column detected – these can be added per location later.",
+    "annualLimitColumn": "Column “{{column}}” not assigned: the app only calculates with a maximum indemnity per event, not per year. If the amount applies per event, assign the column by hand below.",
     "field": {
       "name": "Name",
       "address": "Address",
@@ -2711,7 +2710,12 @@
       "houseNumber": "House number",
       "postalCode": "Postal code",
       "city": "City",
-      "contractId": "Contract number / site ID"
+      "contractId": "Contract number / site ID",
+      "deductibleText": "Deductible as stated",
+      "declaredVehicles": "Declared vehicles",
+      "hailNet": "Hail net (yes/no)",
+      "canopy": "Canopy (yes/no)",
+      "parkingStructure": "Parking deck (yes/no)"
     },
     "targetTitle": "Destination",
     "targetNew": "Create a new portfolio",
@@ -2770,7 +2774,16 @@
       "shiftedRow": "More cells than columns (unquoted decimal comma?) – coordinates ignored, the address is searched",
       "invalidNumber": "Invalid number “{{value}}” ignored",
       "invalidAmount": "Invalid amount “{{value}}” ignored",
-      "unknownBusiness": "Business type “{{value}}” not recognized – left unclassified"
+      "unknownBusiness": "Business type “{{value}}” not recognized – left unclassified",
+      "duplicateOfRow": "Duplicate of row {{value}} (same name and address) – skipped",
+      "deductibleText": "Deductible “{{value}}” kept as text – not part of the net calculation",
+      "modelAnswers": "Answers of an image model on hail protection not taken over",
+      "unknownAnswer": "{{field}}: “{{value}}” not recognized – left without an answer",
+      "implausible": {
+        "assetValue": "Sum insured {{value}} implausible – is a unit missing (thousand, million)?",
+        "vehicleValueEur": "Value per vehicle {{value}} implausible – check column and unit",
+        "declaredVehicles": "{{value}} declared vehicles implausible – check the column"
+      }
     },
     "notExcel": "The file is not a valid Excel workbook (.xlsx)",
     "notText": "The file is not a CSV or text file",
@@ -3017,6 +3030,9 @@
     "nothingFlagged": "No rows with notes.",
     "duplicateExisting": "Already in the portfolio as “{{name}}” – will be skipped",
     "duplicateRow": "Duplicate of row {{row}}",
+    "postcodeMissing": "Postcode missing – the site may be placed in the wrong town, and its hail zone is then only estimated",
+    "postcodeMalformed": "“{{found}}” is not a five-digit postcode – please check",
+    "possibleDuplicateRow": "Possible duplicate of row {{row}} (same address, different name)",
     "include": "Import “{{name}}”",
     "nameLabel": "Name",
     "addressLabel": "Address",
@@ -3242,6 +3258,8 @@
     "refresh": "Refresh event list",
     "listFailed": "The hail events could not be loaded.",
     "eventGone": "This event no longer exists",
+    "exportHits": "Export the locations reached",
+    "hitsExported": "Locations reached saved: {{name}}",
     "eventFailed": "The event could not be loaded",
     "archive": "Radar archive {{from}} to {{to}}, {{steps}} radar steps.",
     "archiveEmpty": "The radar archive is still empty.",
@@ -3655,6 +3673,7 @@
   "eventNotice": {
     "description": "Affected locations for follow-up. Radar shows where hail was likely, not whether damage occurred.",
     "copyList": "Copy the location list",
+    "contract": "contract no. {{id}}",
     "copied": "Location list copied to the clipboard",
     "draft": "Draft a message to the dealerships",
     "listHeading_one": "Hail event {{event}}: {{count}} location within reach of a radar cell",
@@ -3835,7 +3854,7 @@
   "siteQuestions": {
     "title": "Site questions",
     "summary": "{{answered}} of {{total}} answered",
-    "description": "Fixed questions about the lot, answered by hand: by the underwriter or as the dealer states. An image model can answer the same questions on the aerial image. Shown is the underwriter's answer, else the dealer's, else the image model's newest.",
+    "description": "Fixed questions about the lot, answered by hand: by the underwriter or as the dealer states. An image model can answer the same questions on the aerial image. Shown is the underwriter's answer, else the dealer's, else the imported file's, else the image model's newest.",
     "answersBy": "Answers by",
     "by": {
       "underwriter": "Underwriter",
@@ -3875,6 +3894,7 @@
     "source": {
       "underwriter": "Underwriter, {{date}}",
       "dealer": "as the dealer states, {{date}}",
+      "import": "from the import, {{date}}",
       "model": "{{engine}} {{model}}, aerial image {{date}}"
     },
     "engine": {

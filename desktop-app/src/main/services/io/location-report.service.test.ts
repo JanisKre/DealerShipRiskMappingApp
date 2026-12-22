@@ -203,18 +203,27 @@ describe("location report", () => {
   });
 
   it("lists every source once with its limitations", () => {
-    const lines = evidenceLines(site);
-    expect(lines).toContain("Postcode hail zones: zone table");
-    expect(lines).toContain("ALKIS: parcel");
+    const lines = evidenceLines(site, "de");
+    // A method of an old or foreign file is shown as stored.
+    expect(lines).toContain("PLZ-Hagelzonen: zone table");
+    expect(lines).toContain("ALKIS-Kataster: parcel");
     expect(
       lines.filter((l) => l === "Parcel may include neighbouring land"),
     ).toHaveLength(1);
   });
 
+  it("never drops a limitation, however many sources a site has", () => {
+    const limitations = Array.from({ length: 30 }, (_, i) => `Limit ${i}`);
+    const lines = evidenceLines(
+      { ...site, risk: { ...site.risk!, limitations } },
+      "de",
+    );
+    for (const limitation of limitations) expect(lines).toContain(limitation);
+  });
+
   it("keeps how the boundary was chosen", () => {
-    const reason =
-      "stage 1: parcel at the point + 2 adjacent parcel(s) hold 40 of 50 lot vehicles";
-    const lines = evidenceLines({
+    const reason = "stage 1: parcel at the point, 5668 m² with 25 vehicles";
+    const withReason = {
       ...site,
       boundary: {
         ...site.boundary!,
@@ -227,8 +236,14 @@ describe("location report", () => {
           reasons: [reason],
         },
       },
-    });
-    expect(lines).toContain(reason);
+    } satisfies AnalyzedDealership;
+    expect(evidenceLines(withReason, "de")).toContain(
+      "Grenzermittlung: Flurstück am Punkt, 5.668 m², Fahrzeuge darauf: 25",
+    );
+    for (const locale of ["de", "fr"] as const)
+      expect(evidenceLines(withReason, locale).join("\n")).not.toMatch(
+        /stage 1|Postcode/,
+      );
   });
 
   it("builds one document with a contents page for several sites", () => {
@@ -281,7 +296,7 @@ describe("location report", () => {
     const text = pdf.toString("latin1");
     expect(text.startsWith("%PDF-")).toBe(true);
     expect(text).toContain("/Count 1");
-    // A long source list moves to a second page instead of the footer.
+    // A long source list runs onto further pages, uncut, not into the footer.
     const long = Buffer.from(
       buildLocationReportPdf(
         {
@@ -302,7 +317,8 @@ describe("location report", () => {
         new Date("2026-11-13T00:00:00Z"),
       ),
     ).toString("latin1");
-    expect(long).toContain("/Count 2");
+    expect(Number(/\/Count (\d+)/.exec(long)?.[1])).toBeGreaterThan(2);
+    expect(long).toContain("Limitation 39");
     expect(text).not.toContain("PRIVATE NOTE");
   });
 
@@ -496,7 +512,7 @@ describe("location report", () => {
         ),
       ).toString("latin1");
     const plain = build(false);
-    expect(plain).toContain("ablehnen");
+    expect(plain).toContain("Ablehnen");
     expect(plain).not.toContain("Zaun Richtung Bahn");
     expect(plain).not.toContain("Freifl");
     const full = build(true);

@@ -17,7 +17,13 @@
         "name": "Met à jour « {{name}} » (même nom)",
         "contractId": "Met à jour « {{name}} » (même numéro de contrat / ID du site)"
       },
-      "noChanges": "Aucune modification des données de contrat"
+      "noChanges": "Aucune modification des données de contrat",
+      "missingTitle_one": "{{count}} site du portefeuille absent du fichier",
+      "missingTitle_other": "{{count}} sites du portefeuille absents du fichier",
+      "missingHint": "Départs possibles. Ils restent dans le portefeuille avec leurs données de contrat précédentes. Cochez seulement ce que la mise à jour doit supprimer.",
+      "missingRemove": "Supprimer « {{name}} »",
+      "removed_one": "{{count}} site supprimé.",
+      "removed_other": "{{count}} sites supprimés."
     },
     "business": {
       "existing": "Portefeuille existant",
@@ -43,7 +49,8 @@
       "editorPlaceholder": "p. ex. JK",
       "decided": "Décidé {{date}} · {{editor}}",
       "noEditor": "sans initiales",
-      "undecided": "Pas encore décidé."
+      "undecided": "Pas encore décidé.",
+      "beforeRenewal": "Décision antérieure à la mise à jour du portefeuille du {{date}} – vérifiez si elle est toujours valable."
     },
     "comparison": {
       "export": "Exporter vers Excel",
@@ -209,6 +216,21 @@
     "aiBlockedByPolicy": "Votre service informatique n’autorise pas cette requête IA sur cet ordinateur (stratégie).",
     "proxyAuthMissing": "Connexion au proxy manquante ou annulée.",
     "egressBlocked": "Requête non envoyée : le serveur ne fait partie ni des services de l’application ni d’une adresse des paramètres.",
+    "domainErrors": {
+      "GEOCODE_NOT_FOUND": "Adresse introuvable : {{address}}",
+      "ADDRESS_PO_BOX": "L’adresse est une boîte postale et ne désigne aucun site : {{address}}",
+      "NO_LOCATION": "« {{name}} » n’a ni coordonnées ni adresse.",
+      "DETECTOR_EXITED": "Échec du comptage des véhicules : la détection ({{model}}) s’est arrêtée de façon inattendue.",
+      "DETECTOR_TIMEOUT": "Échec du comptage des véhicules : la détection ({{model}}) n’a pas répondu à temps.",
+      "DETECTOR_LOAD_FAILED": "Échec du comptage des véhicules : le modèle de détection ({{model}}) n’a pas pu être chargé.",
+      "DETECTOR_STOPPED": "Comptage des véhicules interrompu : le modèle de détection a été changé.",
+      "DETECTOR_MISSING": "Un modèle de détection des véhicules est nécessaire.",
+      "NO_VEHICLE_POSITIONS": "Aucune position de véhicule n’est enregistrée pour ce comptage.",
+      "PORTFOLIO_NOT_SAVED": "Le portefeuille n’est pas encore enregistré.",
+      "SERVICE_TIMEOUT": "Le service n’a pas répondu à temps.",
+      "SERVICE_UNREACHABLE": "Le service est injoignable.",
+      "SERVICE_FAILED": "Le service a répondu par une erreur (HTTP {{status}})."
+    },
     "pickDate": "Choisir une date",
     "loading": "Chargement…",
     "operationFailed": "L’opération n’a pas pu aboutir.",
@@ -1184,54 +1206,7 @@
       },
       "evidenceFallbackSuffix": " · méthode de repli",
       "riskText": {
-        "screeningModel": "Le modèle de risque {{version}} est un modèle de présélection",
-        "natCatScoresOnly": "{{provider}} ne fournit que des classes/scores d’aléa ; sans données de fréquence ou de sinistres, l’EAL reste un modèle de présélection",
-        "hazardProxy": "Les valeurs d’aléa sont des approximations locales à valider avant toute décision de souscription",
-        "notEngineeringAssessment": "Ni modèle de catastrophe ni évaluation technique",
-        "weatherWindow": "Fenêtre météo de 92 jours avec approximations de présélection",
-        "weatherSeasons": "Fréquence du potentiel orageux (CAPE) sur des semestres d’été fixes (avril–septembre) avec approximations de présélection",
-        "hailZoneRegional": "La zone de grêle par code postal décrit l’aléa régional, pas le site individuel",
-        "openMeteoLicence": "API gratuite Open-Meteo : usage non commercial uniquement ; données CC BY 4.0",
-        "noWeatherMethod": "Pas de zone de grêle par code postal, pas de service météo : valeur neutre",
-        "noWeatherLimitation": "La valeur de grêle est une valeur neutre, pas une estimation : le site n’a pas de zone de grêle par code postal et le service météo est désactivé.",
-        "syntheticBoundaryMethod": "Limite estimée (cercle autour du point d’adresse)",
-        "boundaryLookupMethod": "Recherche géospatiale de limite",
-        "manualBoundaryReview": "Vérification manuelle de la limite recommandée",
-        "areaEstimateMethod": "Estimation basée sur la surface",
-        "aerialDetectionMethod": "Détection d’objets sur image aérienne",
-        "vehicleEstimate": "Le nombre de véhicules est estimé ; installer le modèle de détection",
-        "syntheticBoundary": "Limite estimée (cercle) utilisée",
-        "boundaryReviewRequired": "La limite doit être vérifiée avant son utilisation en souscription",
-        "boundaryDisagreement": "Les sources de limites ne concordent pas suffisamment",
-        "boundaryDisagreementConfirmed": "Les sources de limites ne concordent pas suffisamment – la limite a ensuite été confirmée à la main",
-        "noMlModel": "L’exposition des véhicules est estimée, car aucun modèle de détection n’est installé",
-        "boundaryRole": "La limite décrit {{role}}, et non le site opérationnel confirmé",
-        "hailZoneEstimated": "Zone de grêle estimée à partir des données météo ; aucune zone de grêle par code postal disponible",
-        "hailEalPlaceholders": "Les paramètres de fréquence et de dommage de l’EAL grêle sont des valeurs provisoires non calibrées",
-        "hailEalOwnValues": "Les paramètres de fréquence et de dommage de l’EAL grêle sont des valeurs propres, non calibrées sur des données de sinistres",
-        "hailEalCalibrated": "Les paramètres de fréquence et de dommage de l’EAL grêle sont calibrés : {{source}}",
-        "hailZoneModel": "modèle de zonage propre, état {{date}} – ni zone GDV ni zone tarifaire",
-        "hailVehiclesFromAssetValue": "Nombre de véhicules de l’EAL grêle déduit de la valeur déclarée à l’import",
-        "postcodeHailZones": "Zones de grêle par code postal",
-        "postcodeHailZoneMethod": "recherche de la zone de grêle par code postal",
-        "estimatedHailZoneMethod": "zone de grêle estimée à partir du score grêle météo",
-        "cascadeVehicleParcels": "parcelles contenant les véhicules détectés",
-        "cascadeVehicleHull": "contour des véhicules détectés",
-        "cascadeOsmDealerArea": "zone de concession issue d’OpenStreetMap",
-        "cascadeParcel": "parcelle au point",
-        "cascadeSiteParcels": "parcelles cadastrales du site (modèle de site)",
-        "cascadeParcelsNoLot": "parcelles cadastrales au point, aucun parc de véhicules détecté",
-        "anchor": "point d’ancrage : {{source}}",
-        "anchorOfficial": "coordonnée officielle du bâtiment ({{register}})",
-        "boundaryConfirmed": "Limite confirmée visuellement le {{date}}, pas un levé cadastral",
-        "vehicleDetectorSource": "Détection des véhicules (modèle de détection local)",
-        "vehicleDetectorMethod": "Véhicules détectés sur l’image aérienne ; la détection de véhicules rééchantillonne l’image à {{resolution}} m par pixel (la résolution propre de l’image aérienne figure sous « Site & véhicules »)",
-        "customModel": "Modèle personnel, non vérifié",
-        "zoneNoService": "Pas de zone, pas de service météo",
-        "zoneUnreachable": "Service météo injoignable",
-        "zoneNoServiceLimit": "La zone de grêle est une valeur neutre de remplacement, pas une estimation : il n’y a pas de zone par code postal et le service météo est désactivé.",
-        "zoneUnreachableLimit": "La zone de grêle est une valeur neutre de remplacement, pas une estimation : il n’y a pas de zone par code postal et le service météo était injoignable.",
-        "zonePlaceholderMethod": "zone de grêle issue d’une valeur neutre : pas de zone par code postal ni de données météo"
+        "hailZoneModel": "modèle de zonage propre, état {{date}} – ni zone GDV ni zone tarifaire"
       },
       "osmLoading": "Chargement des infos OSM…",
       "osmHeading": "Depuis OpenStreetMap",
@@ -1269,6 +1244,11 @@
       "natCatHazard": "{{peril}} : zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}} : {{value}}",
       "deductibleLabel": "Franchise (€)",
+      "deductibleTextLabel": "Franchise selon indication",
+      "deductibleTextHint": "La franchise selon indication n’entre pas dans le calcul net, qui n’utilise que le montant en €.",
+      "declaredVehiclesLabel": "Véhicules déclarés",
+      "declaredVehiclesCompare": "Déclarés : {{declared}} véhicules, comptés : {{counted}}. Le nombre déclaré ne modifie pas l’EAL.",
+      "countInvalid": "Pas un nombre entier – la valeur précédente est conservée.",
       "declaredValueLabel": "Somme assurée (€)",
       "vehicleValueLabel": "Valeur par véhicule ici (€)",
       "vehicleValuePlaceholder": "Paramètre : {{value}}",
@@ -1688,6 +1668,8 @@
       "yearWorst": "Jour le plus lourd : {{day}} ({{loss}})",
       "yearUnchecked": "Aucun jour chargé : non vérifié",
       "coverageNote": "Seuls les jours chargés sont vérifiés. Une année sans jour chargé n’est pas vérifiée, ce qui ne veut pas dire sans sinistre ; aucune moyenne annuelle ne peut en être tirée. Années imprimées en clair : aucun jour chargé.",
+      "export": "Exporter les jours",
+      "exported": "Historique as-if enregistré : {{name}}",
       "day": "Jour d’orage",
       "source": "Source",
       "exposureReached": "Exposition touchée",
@@ -1805,6 +1787,7 @@
         "scenario": "Scénario de sinistre {{pct}} : brut {{gross}}, net {{net}}.",
         "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an."
       },
+      "declaredExposure": "L’exposition est la somme assurée ; aucune EAL ne couvre cette valeur.",
       "noCountedVehicles": "Pas encore d’EAL grêle : l’EAL n’utilise que des véhicules comptés. Les ≈{{estimate}} véhicules estimés d’après la surface n’y entrent pas.",
       "noVehicles": "Pas encore d’EAL grêle : aucun véhicule n’a été compté sur le site."
     },
@@ -1910,6 +1893,10 @@
       }
     },
     "noEal": {
+      "declared": {
+        "badge": "pas d’EAL – non compté",
+        "tooltip": "L’exposition est la somme assurée déclarée, faute de véhicules comptés. Aucune EAL grêle n’est calculée pour cette valeur (pas 0 €). Comptez les véhicules sur une image récente ou saisissez le nombre de véhicules sous « Site & véhicules »."
+      },
       "badge": "aucun nombre de véhicules",
       "tooltip": "Sans nombre de véhicules, pas d’EAL grêle (pas 0 €). Configurez la détection des véhicules ou saisissez le nombre de véhicules sous « Site & véhicules ».",
       "zero": {
@@ -1919,6 +1906,11 @@
     },
     "estimatedShare": "dont {{share}} % estimés",
     "completeness": {
+      "unlocated_one": "{{count}} ligne déclarée n’est pas localisée",
+      "unlocated_other": "{{count}} lignes déclarées ne sont pas localisées",
+      "unlocatedWithSum_one": "{{count}} ligne déclarée n’est pas localisée (somme assurée {{sum}})",
+      "unlocatedWithSum_other": "{{count}} lignes déclarées ne sont pas localisées (somme assurée {{sum}})",
+      "unlocatedHint": "Les lignes non localisées manquent dans tous les chiffres ci-dessous ; le rapport les mentionne à part. Elles figurent dans la liste des sites sur la carte.",
       "provisional_one": "Provisoire : {{count}} site sur {{total}} n’a pas encore de nombre de véhicules",
       "provisional_other": "Provisoire : {{count}} sites sur {{total}} n’ont pas encore de nombre de véhicules",
       "provisionalHint": "L’EAL grêle ci-dessous n’additionne que les sites aux véhicules comptés et reste donc incomplète. L’exposition estimée d’après la surface est marquée ≈.",
@@ -1927,6 +1919,10 @@
       "reviewsOpenHint": "Les limites et nombres de véhicules de ces sites sont automatiques et pas encore vérifiés."
     },
     "exportPrecheck": {
+      "unlocated_one": "{{count}} ligne non localisée",
+      "unlocated_other": "{{count}} lignes non localisées",
+      "unlocatedWithSum_one": "{{count}} ligne non localisée (somme assurée {{sum}})",
+      "unlocatedWithSum_other": "{{count}} lignes non localisées (somme assurée {{sum}})",
       "noCount_one": "{{count}} site sans nombre de véhicules",
       "noCount_other": "{{count}} sites sans nombre de véhicules",
       "boundaries_one": "{{count}} limite non vérifiée",
@@ -2594,6 +2590,8 @@
     "portfolioExported": "Portefeuille exporté : {{name}}",
     "viewExported": "Vue exportée : {{name}}",
     "exportFailed": "Échec de l'export",
+    "exportAsExcel": "Exporter vers Excel",
+    "exportAsCsv": "Exporter vers CSV",
     "exportWhileRecalculating": "Les valeurs sont encore en cours de recalcul après la modification des paramètres. Exportez à nouveau une fois terminé, pour que paramètres et résultats concordent.",
     "pdfReport": "Rapport PDF",
     "portfolioFile": "Fichier portefeuille (.drm)",
@@ -2693,6 +2691,7 @@
     "parseFailed": "Raison technique : {{error}}",
     "detectedColumns": "Colonnes détectées",
     "noTermsColumns": "Aucune colonne d’indemnité maximale ou de franchise détectée – ces données peuvent être ajoutées par site ultérieurement.",
+    "annualLimitColumn": "Colonne « {{column}} » non attribuée : l’application ne calcule qu’avec une indemnité maximale par événement, pas par an. Si le montant vaut par événement, attribuez la colonne à la main ci-dessous.",
     "field": {
       "name": "Nom",
       "address": "Adresse",
@@ -2711,7 +2710,12 @@
       "houseNumber": "Numéro",
       "postalCode": "Code postal",
       "city": "Ville",
-      "contractId": "Numéro de contrat / ID du site"
+      "contractId": "Numéro de contrat / ID du site",
+      "deductibleText": "Franchise selon indication",
+      "declaredVehicles": "Véhicules déclarés",
+      "hailNet": "Filet anti-grêle (oui/non)",
+      "canopy": "Auvent (oui/non)",
+      "parkingStructure": "Parking à étages (oui/non)"
     },
     "targetTitle": "Destination",
     "targetNew": "Créer un nouveau portefeuille",
@@ -2770,7 +2774,16 @@
       "shiftedRow": "Plus de cellules que de colonnes (virgule décimale sans guillemets ?) – coordonnées ignorées, l’adresse est recherchée",
       "invalidNumber": "Nombre invalide « {{value}} » ignoré",
       "invalidAmount": "Montant invalide « {{value}} » ignoré",
-      "unknownBusiness": "Type d’affaire « {{value}} » non reconnu – non classé"
+      "unknownBusiness": "Type d’affaire « {{value}} » non reconnu – non classé",
+      "duplicateOfRow": "Doublon de la ligne {{value}} (même nom et adresse) – ignorée",
+      "deductibleText": "Franchise « {{value}} » conservée en texte – hors calcul net",
+      "modelAnswers": "Réponses d’un modèle d’image sur la protection grêle non reprises",
+      "unknownAnswer": "{{field}} : « {{value}} » non reconnu – sans réponse",
+      "implausible": {
+        "assetValue": "Somme assurée {{value}} peu plausible – une unité manque-t-elle (k€, M€) ?",
+        "vehicleValueEur": "Valeur par véhicule {{value}} peu plausible – vérifiez la colonne et l’unité",
+        "declaredVehicles": "{{value}} véhicules déclarés peu plausible – vérifiez la colonne"
+      }
     },
     "notExcel": "Le fichier n’est pas un classeur Excel valide (.xlsx)",
     "notText": "Le fichier n’est pas un fichier CSV ou texte",
@@ -3017,6 +3030,9 @@
     "nothingFlagged": "Aucune ligne avec remarques.",
     "duplicateExisting": "Déjà dans le portefeuille sous « {{name}} » – sera ignoré",
     "duplicateRow": "Doublon de la ligne {{row}}",
+    "postcodeMissing": "Code postal manquant – le site peut être placé dans la mauvaise ville et sa zone de grêle n’est alors qu’estimée",
+    "postcodeMalformed": "« {{found}} » n’est pas un code postal à cinq chiffres – à vérifier",
+    "possibleDuplicateRow": "Doublon possible de la ligne {{row}} (même adresse, autre nom)",
     "include": "Importer « {{name}} »",
     "nameLabel": "Nom",
     "addressLabel": "Adresse",
@@ -3242,6 +3258,8 @@
     "refresh": "Actualiser la liste",
     "listFailed": "Les événements de grêle n’ont pas pu être chargés.",
     "eventGone": "Cet événement n’existe plus",
+    "exportHits": "Exporter les sites touchés",
+    "hitsExported": "Sites touchés enregistrés : {{name}}",
     "eventFailed": "L’événement n’a pas pu être chargé",
     "archive": "Archive radar du {{from}} au {{to}}, {{steps}} pas radar.",
     "archiveEmpty": "L’archive radar est encore vide.",
@@ -3655,6 +3673,7 @@
   "eventNotice": {
     "description": "Sites touchés, pour le suivi. Le radar montre où la grêle était probable, pas si un dommage s'est produit.",
     "copyList": "Copier la liste des sites",
+    "contract": "contrat n° {{id}}",
     "copied": "Liste des sites copiée dans le presse-papiers",
     "draft": "Rédiger un message aux concessionnaires",
     "listHeading_one": "Épisode de grêle {{event}} : {{count}} site à portée d'une cellule radar",
@@ -3835,7 +3854,7 @@
   "siteQuestions": {
     "title": "Questions sur le site",
     "summary": "{{answered}} sur {{total}} renseignées",
-    "description": "Questions fixes sur le terrain, à renseigner à la main : par le souscripteur ou selon le concessionnaire. Un modèle d'image peut répondre aux mêmes questions sur la photo aérienne. La réponse affichée est celle du souscripteur, sinon celle du concessionnaire, sinon la plus récente du modèle d'image.",
+    "description": "Questions fixes sur le terrain, à renseigner à la main : par le souscripteur ou selon le concessionnaire. Un modèle d'image peut répondre aux mêmes questions sur la photo aérienne. La réponse affichée est celle du souscripteur, sinon celle du concessionnaire, sinon celle du fichier importé, sinon la plus récente du modèle d'image.",
     "answersBy": "Réponses de",
     "by": {
       "underwriter": "Souscripteur",
@@ -3875,6 +3894,7 @@
     "source": {
       "underwriter": "Souscripteur, {{date}}",
       "dealer": "selon le concessionnaire, {{date}}",
+      "import": "selon le fichier importé, {{date}}",
       "model": "{{engine}} {{model}}, photo aérienne {{date}}"
     },
     "engine": {

@@ -555,6 +555,24 @@ const api = {
       request satisfies IpcRequest["report:comparison"],
     ),
 
+  /** The locations a hail event reached, as Excel or CSV. */
+  exportHailEvent: (
+    request: IpcRequest["report:hailEvent"],
+  ): Promise<IpcResponse["report:hailEvent"]> =>
+    ipcRenderer.invoke(
+      IPC.exportHailEvent,
+      request satisfies IpcRequest["report:hailEvent"],
+    ),
+
+  /** The as-if history per storm day, as Excel or CSV. */
+  exportAsIfHistory: (
+    request: IpcRequest["report:asIfHistory"],
+  ): Promise<IpcResponse["report:asIfHistory"]> =>
+    ipcRenderer.invoke(
+      IPC.exportAsIfHistory,
+      request satisfies IpcRequest["report:asIfHistory"],
+    ),
+
   /** One site report per selected site, into a folder the user picks. */
   exportLocationReports: (
     request: IpcRequest["report:locations"],

@@ -1,7 +1,10 @@
 import type { DealershipInput, ImportIssue } from "@shared/types";
 import { dedupeNewRows } from "@shared/dedupe";
+import { addressKey } from "@shared/name-normalize";
+import type { SiteAnswer } from "@shared/site-questions";
 import {
   contractChanges,
+  importedAnswerChanges,
   matchRenewalRows,
   type ContractFieldChange,
   type RenewalMatch,
@@ -33,6 +36,18 @@ export interface PreviewRow {
    */
   coordinateWarning?: "outsideGermany" | "swapped";
   /**
+   * The address carries no German postcode (or one of the wrong length):
+   * the geocoder may then place the site in another town, and the hail
+   * zone per postcode is missing. Set by `withAddressHints`.
+   */
+  postcodeWarning?: { kind: "missing" } | { kind: "malformed"; found: string };
+  /**
+   * Source row of an earlier row at the same address under another name.
+   * A hint only (two brands share a lot); the row stays ticked. Set by
+   * `withAddressHints`.
+   */
+  possibleDuplicateOfRow?: number;
+  /**
    * Renewal import only: which portfolio site the row updates (and how it
    * was matched), and the contract fields that change, old → new.
    */
@@ -40,6 +55,8 @@ export interface PreviewRow {
     match: RenewalMatch;
     existingName?: string;
     changes: ContractFieldChange[];
+    /** Hail-protection answers of the file that differ, old → new. */
+    answers?: Array<{ before?: SiteAnswer; after: SiteAnswer }>;
   };
   include: boolean;
 }
@@ -171,6 +188,7 @@ function buildRenewalRows(
     const sourceRow = rowNumbers?.[index];
     const site =
       match.kind === "matched" ? existingById.get(match.existingId) : undefined;
+    const answers = site ? importedAnswerChanges(site, row) : [];
     return {
       row,
       ...(sourceRow != null ? { sourceRow } : {}),
@@ -180,8 +198,69 @@ function buildRenewalRows(
         match,
         ...(site ? { existingName: site.name } : {}),
         changes: site ? contractChanges(site, row) : [],
+        ...(answers.length > 0 ? { answers } : {}),
       },
       include: match.kind === "matched",
+    };
+  });
+}
+
+const POSTCODE_5 = /(?<!\d)\d{5}(?!\d)/;
+/** A number of another length where a postcode stands: before a word. */
+const POSTCODE_OTHER = /(?:^|[\s,-])(\d{4}|\d{6,8})(?=\s+\p{L})/u;
+
+/** Whether an address lacks a five-digit postcode (see PreviewRow). */
+export function postcodeWarning(
+  address: string | undefined,
+): PreviewRow["postcodeWarning"] {
+  const text = address?.trim();
+  if (!text || POSTCODE_5.test(text)) return undefined;
+  const other = POSTCODE_OTHER.exec(text)?.[1];
+  return other ? { kind: "malformed", found: other } : { kind: "missing" };
+}
+
+/**
+ * Hints read from the address text, so an inline correction clears them:
+ * postcode, and an earlier row at the same address. A postcode missing in
+ * one of the two addresses does not tell them apart; an address without
+ * any house number is no address to compare. Matched renewal rows are
+ * placed by their site and get no hints.
+ */
+export function withAddressHints(rows: PreviewRow[]): PreviewRow[] {
+  const earlier = new Map<
+    string,
+    Array<{ postcode?: string; sourceRow: number }>
+  >();
+  return rows.map((row) => {
+    const {
+      postcodeWarning: _postcode,
+      possibleDuplicateOfRow: _duplicate,
+      ...rest
+    } = row;
+    const address = row.row.address ?? "";
+    const postcode = POSTCODE_5.exec(address)?.[0];
+    const key = addressKey(address.replace(POSTCODE_5, " "));
+    let duplicate: number | undefined;
+    if (/\d/.test(key)) {
+      const seen = earlier.get(key) ?? [];
+      duplicate = seen.find(
+        (e) =>
+          e.postcode === postcode || e.postcode == null || postcode == null,
+      )?.sourceRow;
+      if (row.sourceRow != null)
+        earlier.set(key, [...seen, { postcode, sourceRow: row.sourceRow }]);
+    }
+    if (placedByExistingSite(row)) return rest;
+    const warning = postcodeWarning(row.row.address);
+    return {
+      ...rest,
+      ...(warning ? { postcodeWarning: warning } : {}),
+      // A sure duplicate is said once, not twice.
+      ...(duplicate != null &&
+      row.duplicateOfRow == null &&
+      row.duplicateOfExisting == null
+        ? { possibleDuplicateOfRow: duplicate }
+        : {}),
     };
   });
 }
@@ -194,6 +273,8 @@ export function needsAttention(row: PreviewRow): boolean {
   return (
     row.placement === "missing" ||
     row.coordinateWarning != null ||
+    row.postcodeWarning != null ||
+    row.possibleDuplicateOfRow != null ||
     row.issues.length > 0 ||
     row.duplicateOfExisting != null ||
     row.duplicateOfRow != null

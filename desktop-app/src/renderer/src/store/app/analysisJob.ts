@@ -222,7 +222,7 @@ export function storeReanalysis(
     notes: latest.notes,
     notesUpdatedAt: latest.notesUpdatedAt,
     review: latest.review,
-    // The IPC input does not carry the site answers.
+    // Answers given while the run went are in the stored site only.
     siteAnswers: latest.siteAnswers,
     // A link found by this run fills an empty slot only.
     website: latest.website ?? site.website,

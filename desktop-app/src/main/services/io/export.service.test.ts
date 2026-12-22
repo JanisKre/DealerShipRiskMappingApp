@@ -329,7 +329,10 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
     expect(text).toContain("Screening-Schätzung");
     expect(text).toContain("Platzhalterwerte");
     expect(text).toContain("aus 1 von 2 Standorten mit Fahrzeugzahl");
-    expect(text).toContain("Postcode hail zones");
+    expect(text).toContain("PLZ-Hagelzonen");
+    expect(text).not.toContain("Postcode hail zones");
+    // The workbook has the glyphs: the formula keeps its symbols.
+    expect(text).toContain("N × λ(Zone) × Σ p·S");
     expect(text).toContain("screening-0.5.1");
     const header = wb.worksheets[0].getRow(1).values as unknown[];
     expect(header).toContain("Quelle Fahrzeugzahl");
@@ -354,14 +357,27 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
     expect(readFileSync(path).length).toBeGreaterThan(2_000);
   });
 
-  it("writes readable text: symbols outside the PDF font are replaced", async () => {
-    for (const locale of ["de", "fr"] as const) {
+  it("writes readable text: symbols outside the PDF font become words (UW-10)", async () => {
+    const elevated = {
+      de: "Ab Hagelzone 4",
+      en: "In hail zone 4 or higher",
+      fr: "En zone de grêle 4 ou plus",
+    };
+    for (const locale of ["de", "en", "fr"] as const) {
       const path = target(`report-${locale}-text.pdf`);
       expect(await exportReport(mixed, "pdf", locale)).toBe(path);
       const pdf = readFileSync(path).toString("latin1");
       // jsPDF writes text outside WinAnsi as UTF-16 with a byte-order mark.
       expect(pdf).not.toContain("\u00fe\u00ff");
-      expect(pdf).toMatch(locale === "de" ? /In Hagelzone >= 4/ : /grêle >= 4/);
+      expect(pdf).toContain(elevated[locale]);
+      const shown = [...pdf.matchAll(/\((.*)\) Tj/g)].map((m) => m[1]);
+      expect(shown.join(" ")).not.toMatch(/lambda|\bsum [a-z]·|~|>=|<=|->/);
+      if (locale === "de") {
+        // The column header stays in one piece.
+        expect(shown).toContain("Hagelzone");
+        expect(shown.join(" ")).toContain("Hagelereignisse pro Jahr");
+        expect(shown.join(" ")).toContain("Häufigkeiten, Anteile");
+      }
     }
   });
 
@@ -453,7 +469,7 @@ describe("underwriting file: notes, decision, history, scope", () => {
     expect(header).not.toContain("Notizen");
     expect(wb.worksheets.map((ws) => ws.name)).not.toContain("Verlauf");
     const csv = toCsv(decided, "de");
-    expect(csv).toContain("mit Auflagen");
+    expect(csv).toContain("Mit Auflagen");
     expect(csv).not.toContain("Hagelnetz zugesagt");
   });
 
@@ -467,7 +483,7 @@ describe("underwriting file: notes, decision, history, scope", () => {
       expect.arrayContaining(["Prüfstatus", "Begründung", "Kürzel", "Notizen"]),
     );
     expect(sheet.getRow(2).values).toEqual(
-      expect.arrayContaining(["mit Auflagen", "Netz bis Mai", "JK"]),
+      expect.arrayContaining(["Mit Auflagen", "Netz bis Mai", "JK"]),
     );
     const history = wb.getWorksheet("Verlauf");
     expect(history?.rowCount).toBe(3);
@@ -480,11 +496,16 @@ describe("underwriting file: notes, decision, history, scope", () => {
       ]),
     );
     expect(history?.getRow(3).values).toEqual(
-      expect.arrayContaining(["Prüfstatus geändert: mit Auflagen"]),
+      expect.arrayContaining(["Prüfstatus geändert: Mit Auflagen"]),
     );
     expect(toCsv(decided, "en", undefined, { includeNotes: true })).toContain(
       "Hagelnetz zugesagt",
     );
+    // "History" is reserved in Excel: the English report threw on it.
+    const english = buildReportWorkbook(decided, "en", undefined, {
+      includeNotes: true,
+    });
+    expect(english.getWorksheet("Change history")?.rowCount).toBe(3);
   });
 
   it("prints the qualification and page number on every PDF page", () => {

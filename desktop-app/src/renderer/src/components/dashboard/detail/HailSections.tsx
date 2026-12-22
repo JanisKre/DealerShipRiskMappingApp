@@ -12,6 +12,7 @@ import {
   siteNetHail,
   type HailCalibration,
 } from "@shared/risk-math";
+import { hasDeclaredExposure } from "@shared/estimates";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
 import { hailZoneSourceKey } from "@shared/hail-zone-source";
 import { useAppStore } from "@renderer/store/appStore";
@@ -75,6 +76,8 @@ export function HailOverview({
                     estimate: num(d.detection?.vehicleCount ?? 0),
                   })
                 : t("dashboard.hailEalDetail.noVehicles")}
+              {hasDeclaredExposure(d) &&
+                ` ${t("dashboard.hailEalDetail.declaredExposure")}`}
             </p>
           )}
           {/* Gross and net side by side: the EAL above is gross; the net

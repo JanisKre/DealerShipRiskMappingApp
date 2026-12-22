@@ -84,6 +84,7 @@ import {
   matchesLocation,
   type LocationSearchMatch,
 } from "@renderer/lib/locationSearch";
+import { unlocatedReason } from "@renderer/lib/unlocatedReason";
 import { allRowsSelected, frozenOrder } from "./mapSelection";
 import { LocationRow, type Row, neighborSummaryText } from "./LocationRow";
 import { AddLocationField } from "./AddLocationField";
@@ -317,6 +318,7 @@ export function LocationsPanel({
         ),
         locale: exportLocale(),
         includeNotes: await exportIncludesNotes(),
+        parameters: state.parameters,
         ...(sessionId ? { sessionId } : {}),
       });
       if (path && count > 0)
@@ -919,9 +921,7 @@ export function LocationsPanel({
                       >
                         {error
                           ? t("map.locationsPanel.unlocatedFailed", {
-                              reason: /could not be resolved/i.test(error)
-                                ? t("map.locationsPanel.unlocatedNotFound")
-                                : t("map.locationsPanel.unlocatedOther"),
+                              reason: unlocatedReason(error, t),
                             })
                           : analyzingIds.includes(input.id)
                             ? t("map.locationsPanel.unlocatedSearching")

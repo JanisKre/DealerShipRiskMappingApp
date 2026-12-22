@@ -35,6 +35,7 @@ import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import { useReviewRun } from "./useReviewRun";
+import { useUnlocatedRows } from "@renderer/lib/useUnlocatedRows";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
 import { ScreeningRunDialog } from "./ScreeningRunDialog";
 import { useScreeningRunStore } from "@renderer/lib/screeningRun";
@@ -245,6 +246,7 @@ export function DashboardPage(): React.JSX.Element {
   });
 
   const filtered = useFilteredDealerships(dealerships);
+  const unlocated = useUnlocatedRows();
   const analyzedCount = useMemo(
     () => dealerships.filter((d) => d.risk).length,
     [dealerships],
@@ -532,6 +534,7 @@ export function DashboardPage(): React.JSX.Element {
               <DataCompletenessBanner
                 dealerships={filtered}
                 openReviews={reviewRun.openCount}
+                unlocated={unlocated.filtered}
               />
               {/* With no match the empty state below carries the one
                   "Reset filters" button. */}

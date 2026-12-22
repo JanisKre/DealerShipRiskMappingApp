@@ -17,7 +17,13 @@
         "name": "Aktualisiert „{{name}}“ (gleicher Name)",
         "contractId": "Aktualisiert „{{name}}“ (gleiche Vertragsnummer / Standort-ID)"
       },
-      "noChanges": "Keine Änderung der Vertragsdaten"
+      "noChanges": "Keine Änderung der Vertragsdaten",
+      "missingTitle_one": "{{count}} Standort im Bestand, nicht in der Datei",
+      "missingTitle_other": "{{count}} Standorte im Bestand, nicht in der Datei",
+      "missingHint": "Mögliche Abgänge. Sie bleiben mit ihren bisherigen Vertragsdaten im Portfolio. Markiere nur, was beim Aktualisieren entfernt werden soll.",
+      "missingRemove": "„{{name}}“ entfernen",
+      "removed_one": "{{count}} Standort entfernt.",
+      "removed_other": "{{count}} Standorte entfernt."
     },
     "business": {
       "existing": "Bestand",
@@ -43,7 +49,8 @@
       "editorPlaceholder": "z. B. JK",
       "decided": "Entschieden {{date}} · {{editor}}",
       "noEditor": "ohne Kürzel",
-      "undecided": "Noch nicht entschieden."
+      "undecided": "Noch nicht entschieden.",
+      "beforeRenewal": "Entscheidung aus der Zeit vor der Bestandsaktualisierung vom {{date}} – bitte prüfen, ob sie noch gilt."
     },
     "comparison": {
       "export": "Als Excel exportieren",
@@ -209,6 +216,21 @@
     "aiBlockedByPolicy": "Deine IT erlaubt diese KI-Anfrage auf diesem Rechner nicht (Richtlinie).",
     "proxyAuthMissing": "Anmeldung am Proxy fehlt oder wurde abgebrochen.",
     "egressBlocked": "Anfrage nicht gesendet: Der Server gehört weder zu den Diensten der App noch zu einer Adresse aus den Einstellungen.",
+    "domainErrors": {
+      "GEOCODE_NOT_FOUND": "Adresse nicht gefunden: {{address}}",
+      "ADDRESS_PO_BOX": "Die Adresse ist ein Postfach und nennt keinen Standort: {{address}}",
+      "NO_LOCATION": "„{{name}}“ hat weder Koordinaten noch eine Adresse.",
+      "DETECTOR_EXITED": "Fahrzeugzählung fehlgeschlagen: Die Erkennung ({{model}}) wurde unerwartet beendet.",
+      "DETECTOR_TIMEOUT": "Fahrzeugzählung fehlgeschlagen: Die Erkennung ({{model}}) hat nicht rechtzeitig geantwortet.",
+      "DETECTOR_LOAD_FAILED": "Fahrzeugzählung fehlgeschlagen: Das Erkennungsmodell ({{model}}) ließ sich nicht laden.",
+      "DETECTOR_STOPPED": "Fahrzeugzählung abgebrochen: Das Erkennungsmodell wurde gewechselt.",
+      "DETECTOR_MISSING": "Dafür wird ein Modell zur Fahrzeugerkennung benötigt.",
+      "NO_VEHICLE_POSITIONS": "Zu dieser Zählung sind keine Fahrzeugpositionen gespeichert.",
+      "PORTFOLIO_NOT_SAVED": "Das Portfolio ist noch nicht gespeichert.",
+      "SERVICE_TIMEOUT": "Der Dienst hat nicht rechtzeitig geantwortet.",
+      "SERVICE_UNREACHABLE": "Der Dienst ist nicht erreichbar.",
+      "SERVICE_FAILED": "Der Dienst hat mit einem Fehler geantwortet (HTTP {{status}})."
+    },
     "pickDate": "Datum wählen",
     "loading": "Lädt…",
     "operationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",
@@ -1184,54 +1206,7 @@
       },
       "evidenceFallbackSuffix": " · Ersatzverfahren",
       "riskText": {
-        "screeningModel": "Risikomodell {{version}} ist ein Screening-Modell",
-        "natCatScoresOnly": "{{provider}} liefert nur Hazard-Klassen/Scores; die EAL bleibt ohne Frequenz- oder Verlustdaten ein Screening-Modell",
-        "hazardProxy": "Gefahrenwerte sind standortbezogene Näherungen und sollten vor Underwriting-Entscheidungen geprüft werden",
-        "notEngineeringAssessment": "Kein Katastrophenmodell und keine ingenieurtechnische Bewertung",
-        "weatherWindow": "92-Tage-Wetterfenster mit Screening-Näherungen",
-        "weatherSeasons": "Häufigkeit gewittertauglicher Wetterlagen über feste Sommerhalbjahre (April–September) mit Screening-Näherungen",
-        "hailZoneRegional": "Die PLZ-Hagelzone beschreibt die regionale Gefährdung, nicht den einzelnen Standort",
-        "openMeteoLicence": "Kostenlose Open-Meteo-API nur für nicht-kommerzielle Nutzung; Daten CC BY 4.0",
-        "noWeatherMethod": "Keine PLZ-Hagelzone, kein Wetterdienst: neutraler Platzhalter",
-        "noWeatherLimitation": "Der Hagelwert ist ein neutraler Platzhalter, keine Schätzung: Der Standort hat keine PLZ-Hagelzone und der Wetterdienst ist abgeschaltet.",
-        "syntheticBoundaryMethod": "Geschätzte Grenze (Kreis um den Adresspunkt)",
-        "boundaryLookupMethod": "Geodatenbasierte Grenzermittlung",
-        "manualBoundaryReview": "Manuelle Prüfung der Grundstücksgrenze empfohlen",
-        "areaEstimateMethod": "Flächenbasierte Schätzung",
-        "aerialDetectionMethod": "Objekterkennung im Luftbild",
-        "vehicleEstimate": "Fahrzeugzahl ist geschätzt; Erkennungsmodell installieren",
-        "syntheticBoundary": "Geschätzte Grenze (Kreis) verwendet",
-        "boundaryReviewRequired": "Grundstücksgrenze muss vor der Underwriting-Nutzung geprüft werden",
-        "boundaryDisagreement": "Grenzquellen stimmen nicht ausreichend überein",
-        "boundaryDisagreementConfirmed": "Grenzquellen stimmen nicht ausreichend überein – die Grenze wurde danach von Hand bestätigt",
-        "noMlModel": "Fahrzeug-Exposure ist geschätzt, da kein Erkennungsmodell installiert ist",
-        "boundaryRole": "Grenze beschreibt {{role}}, nicht das bestätigte Betriebsgelände",
-        "hailZoneEstimated": "Hagelzone aus Wetterdaten geschätzt; keine PLZ-Hagelzone verfügbar",
-        "hailEalPlaceholders": "Frequenz- und Schadenparameter der Hagel-EAL sind unkalibrierte Platzhalter",
-        "hailEalOwnValues": "Frequenz- und Schadenparameter der Hagel-EAL sind eigene Werte, nicht an Schadendaten kalibriert",
-        "hailEalCalibrated": "Frequenz- und Schadenparameter der Hagel-EAL sind kalibriert: {{source}}",
-        "hailZoneModel": "eigenes Zonierungsmodell, Stand {{date}} – keine GDV- oder Tarifzone",
-        "hailVehiclesFromAssetValue": "Fahrzeugzahl der Hagel-EAL aus dem angegebenen Wert aus dem Import abgeleitet",
-        "postcodeHailZones": "PLZ-Hagelzonen",
-        "postcodeHailZoneMethod": "Hagelzonen-Abfrage per PLZ",
-        "estimatedHailZoneMethod": "Hagelzone aus wetterbasiertem Hagel-Score geschätzt",
-        "cascadeVehicleParcels": "Flurstücke mit den erkannten Fahrzeugen",
-        "cascadeVehicleHull": "Umriss der erkannten Fahrzeuge",
-        "cascadeOsmDealerArea": "Händlerfläche aus OpenStreetMap",
-        "cascadeParcel": "Flurstück am Punkt",
-        "cascadeSiteParcels": "Flurstücke des Betriebsgeländes (Standortmodell)",
-        "cascadeParcelsNoLot": "Flurstücke am Punkt, kein Fahrzeugbestand erkannt",
-        "anchor": "Ankerpunkt: {{source}}",
-        "anchorOfficial": "amtliche Hauskoordinate ({{register}})",
-        "boundaryConfirmed": "Grenze am {{date}} visuell bestätigt, keine Katastervermessung",
-        "vehicleDetectorSource": "Fahrzeugerkennung (lokales Erkennungsmodell)",
-        "vehicleDetectorMethod": "Fahrzeuge im Luftbild erkannt; die Fahrzeugerkennung rechnet das Bild dafür auf {{resolution}} m pro Pixel um (die Auflösung des Luftbilds steht unter „Gelände & Fahrzeuge“)",
-        "customModel": "Eigenes Modell, nicht geprüft",
-        "zoneNoService": "Keine Zone, kein Wetterdienst",
-        "zoneUnreachable": "Wetterdienst nicht erreichbar",
-        "zoneNoServiceLimit": "Die Hagelzone ist ein neutraler Platzhalter, keine Schätzung: Es gibt keine PLZ-Hagelzone und der Wetterdienst ist ausgeschaltet.",
-        "zoneUnreachableLimit": "Die Hagelzone ist ein neutraler Platzhalter, keine Schätzung: Es gibt keine PLZ-Hagelzone und der Wetterdienst war nicht erreichbar.",
-        "zonePlaceholderMethod": "Hagelzone aus neutralem Platzhalterwert: keine PLZ-Zone und keine Wetterdaten"
+        "hailZoneModel": "eigenes Zonierungsmodell, Stand {{date}} – keine GDV- oder Tarifzone"
       },
       "osmLoading": "OSM-Infos werden geladen…",
       "osmHeading": "Aus OpenStreetMap",
@@ -1269,6 +1244,11 @@
       "natCatHazard": "{{peril}}: Zone {{zone}} ({{unit}})",
       "natCatAttribute": "{{name}}: {{value}}",
       "deductibleLabel": "Selbstbehalt (€)",
+      "deductibleTextLabel": "Selbstbehalt laut Angabe",
+      "deductibleTextHint": "Der Selbstbehalt laut Angabe geht nicht in die Netto-Rechnung ein; sie nutzt nur den Betrag in €.",
+      "declaredVehiclesLabel": "Gemeldete Fahrzeuge",
+      "declaredVehiclesCompare": "Gemeldet: {{declared}} Fahrzeuge, gezählt: {{counted}}. Die gemeldete Zahl ändert die EAL nicht.",
+      "countInvalid": "Keine ganze Zahl – der bisherige Wert bleibt.",
       "declaredValueLabel": "Versicherungssumme (€)",
       "vehicleValueLabel": "Wert je Fahrzeug hier (€)",
       "vehicleValuePlaceholder": "Parameter: {{value}}",
@@ -1688,6 +1668,8 @@
       "yearWorst": "Größter Tag: {{day}} ({{loss}})",
       "yearUnchecked": "Kein Tag geladen: nicht geprüft",
       "coverageNote": "Nur geladene Tage sind geprüft. Ein Jahr ohne geladenen Tag ist nicht geprüft, das heißt nicht schadenfrei; ein Jahresmittel lässt sich daraus nicht ableiten. Blass gedruckte Jahre: kein Tag geladen.",
+      "export": "Tage exportieren",
+      "exported": "As-if-Historie gespeichert: {{name}}",
       "day": "Unwettertag",
       "source": "Quelle",
       "exposureReached": "Getroffenes Exposure",
@@ -1805,6 +1787,7 @@
         "scenario": "Schadenszenario {{pct}}: brutto {{gross}}, netto {{net}}.",
         "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr."
       },
+      "declaredExposure": "Das Exposure ist die Versicherungssumme; dieser Wert ist in keiner EAL enthalten.",
       "noCountedVehicles": "Noch keine Hagel-EAL: Die EAL rechnet nur mit gezählten Fahrzeugen. Die ≈{{estimate}} Fahrzeuge aus der Flächenschätzung fließen nicht ein.",
       "noVehicles": "Noch keine Hagel-EAL: Auf dem Gelände wurden keine Fahrzeuge gezählt."
     },
@@ -1910,6 +1893,10 @@
       }
     },
     "noEal": {
+      "declared": {
+        "badge": "keine EAL – nicht gezählt",
+        "tooltip": "Das Exposure ist die angegebene Versicherungssumme, weil keine Fahrzeuge gezählt sind. Für diesen Wert ist keine Hagel-EAL gerechnet (nicht 0 €). Zähle die Fahrzeuge auf einem aktuellen Bild oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
+      },
       "badge": "keine Fahrzeugzahl",
       "tooltip": "Ohne Fahrzeugzahl gibt es keine Hagel-EAL (keine 0 €). Fahrzeugerkennung einrichten oder die Fahrzeugzahl im Standort unter „Gelände & Fahrzeuge“ eintragen.",
       "zero": {
@@ -1919,6 +1906,11 @@
     },
     "estimatedShare": "davon {{share}} % geschätzt",
     "completeness": {
+      "unlocated_one": "{{count}} gemeldete Zeile ist nicht verortet",
+      "unlocated_other": "{{count}} gemeldete Zeilen sind nicht verortet",
+      "unlocatedWithSum_one": "{{count}} gemeldete Zeile ist nicht verortet (Versicherungssumme {{sum}})",
+      "unlocatedWithSum_other": "{{count}} gemeldete Zeilen sind nicht verortet (Versicherungssumme {{sum}})",
+      "unlocatedHint": "Nicht verortete Zeilen fehlen in allen Zahlen unten; der Bericht nennt sie gesondert. Du findest sie auf der Karte in der Standortliste.",
       "provisional_one": "Vorläufig: {{count}} von {{total}} Standorten hat noch keine Fahrzeugzahl",
       "provisional_other": "Vorläufig: {{count}} von {{total}} Standorten haben noch keine Fahrzeugzahl",
       "provisionalHint": "Die Hagel-EAL unten summiert nur Standorte mit gezählten Fahrzeugen und ist deshalb unvollständig. Exposure aus Flächenschätzungen ist mit ≈ markiert.",
@@ -1927,6 +1919,10 @@
       "reviewsOpenHint": "Grenzen und Fahrzeugzahlen dieser Standorte sind maschinell bestimmt und noch nicht geprüft."
     },
     "exportPrecheck": {
+      "unlocated_one": "{{count}} Zeile nicht verortet",
+      "unlocated_other": "{{count}} Zeilen nicht verortet",
+      "unlocatedWithSum_one": "{{count}} Zeile nicht verortet (VS {{sum}})",
+      "unlocatedWithSum_other": "{{count}} Zeilen nicht verortet (VS {{sum}})",
       "noCount_one": "{{count}} Standort ohne Fahrzeugzahl",
       "noCount_other": "{{count}} Standorte ohne Fahrzeugzahl",
       "boundaries_one": "{{count}} Grenze ungeprüft",
@@ -2594,6 +2590,8 @@
     "portfolioExported": "Portfolio exportiert: {{name}}",
     "viewExported": "Ansicht exportiert: {{name}}",
     "exportFailed": "Export fehlgeschlagen",
+    "exportAsExcel": "Als Excel exportieren",
+    "exportAsCsv": "Als CSV exportieren",
     "exportWhileRecalculating": "Die Werte werden nach der Parameteränderung noch neu berechnet. Exportiere danach noch einmal, damit Parameter und Ergebnisse zusammenpassen.",
     "pdfReport": "PDF-Bericht",
     "portfolioFile": "Portfolio-Datei (.drm)",
@@ -2693,6 +2691,7 @@
     "parseFailed": "Technischer Grund: {{error}}",
     "detectedColumns": "Erkannte Spalten",
     "noTermsColumns": "Keine Spalten für Höchstentschädigung oder Selbstbehalt erkannt – diese Angaben lassen sich später je Standort ergänzen.",
+    "annualLimitColumn": "Spalte „{{column}}“ nicht zugeordnet: Die App rechnet nur mit einer Höchstentschädigung je Ereignis, nicht je Jahr. Gilt der Betrag je Ereignis, ordne die Spalte unten von Hand zu.",
     "field": {
       "name": "Name",
       "address": "Adresse",
@@ -2711,7 +2710,12 @@
       "houseNumber": "Hausnummer",
       "postalCode": "PLZ",
       "city": "Ort",
-      "contractId": "Vertragsnummer / Standort-ID"
+      "contractId": "Vertragsnummer / Standort-ID",
+      "deductibleText": "Selbstbehalt laut Angabe",
+      "declaredVehicles": "Gemeldete Fahrzeuge",
+      "hailNet": "Hagelnetz (ja/nein)",
+      "canopy": "Überdachung (ja/nein)",
+      "parkingStructure": "Parkhaus/Parkdeck (ja/nein)"
     },
     "targetTitle": "Ziel",
     "targetNew": "Neues Portfolio anlegen",
@@ -2770,7 +2774,16 @@
       "shiftedRow": "Mehr Zellen als Spalten (Dezimalkomma ohne Anführungszeichen?) – Koordinaten ignoriert, Adresse wird gesucht",
       "invalidNumber": "Ungültige Zahl „{{value}}“ ignoriert",
       "invalidAmount": "Ungültiger Betrag „{{value}}“ ignoriert",
-      "unknownBusiness": "Geschäftsart „{{value}}“ nicht erkannt – ohne Zuordnung"
+      "unknownBusiness": "Geschäftsart „{{value}}“ nicht erkannt – ohne Zuordnung",
+      "duplicateOfRow": "Dublette von Zeile {{value}} (gleicher Name und gleiche Adresse) – übersprungen",
+      "deductibleText": "Selbstbehalt „{{value}}“ als Text übernommen – nicht in der Netto-Rechnung",
+      "modelAnswers": "Antworten eines Bildmodells zum Hagelschutz nicht übernommen",
+      "unknownAnswer": "{{field}}: „{{value}}“ nicht erkannt – ohne Angabe",
+      "implausible": {
+        "assetValue": "Versicherungssumme {{value}} unplausibel – fehlt eine Einheit (T€, Mio.)?",
+        "vehicleValueEur": "Wert je Fahrzeug {{value}} unplausibel – Spalte und Einheit prüfen",
+        "declaredVehicles": "{{value}} gemeldete Fahrzeuge unplausibel – Spalte prüfen"
+      }
     },
     "notExcel": "Die Datei ist keine gültige Excel-Datei (.xlsx)",
     "notText": "Die Datei ist keine CSV- oder Textdatei",
@@ -3017,6 +3030,9 @@
     "nothingFlagged": "Keine Zeilen mit Hinweisen.",
     "duplicateExisting": "Schon im Portfolio als „{{name}}“ – wird übersprungen",
     "duplicateRow": "Dublette von Zeile {{row}}",
+    "postcodeMissing": "PLZ fehlt – der Standort kann im falschen Ort landen, die Hagelzone wird dann nur geschätzt",
+    "postcodeMalformed": "„{{found}}“ ist keine fünfstellige PLZ – bitte prüfen",
+    "possibleDuplicateRow": "Mögliche Dublette von Zeile {{row}} (gleiche Adresse, anderer Name)",
     "include": "„{{name}}“ importieren",
     "nameLabel": "Name",
     "addressLabel": "Adresse",
@@ -3242,6 +3258,8 @@
     "refresh": "Ereignisliste aktualisieren",
     "listFailed": "Die Hagelereignisse konnten nicht geladen werden.",
     "eventGone": "Dieses Ereignis ist nicht mehr vorhanden",
+    "exportHits": "Getroffene Standorte exportieren",
+    "hitsExported": "Getroffene Standorte gespeichert: {{name}}",
     "eventFailed": "Das Ereignis konnte nicht geladen werden",
     "archive": "Radar-Archiv {{from}} bis {{to}}, {{steps}} Radarschritte.",
     "archiveEmpty": "Das Radar-Archiv ist noch leer.",
@@ -3655,6 +3673,7 @@
   "eventNotice": {
     "description": "Betroffene Standorte für die Nachverfolgung. Radar zeigt, wo Hagel wahrscheinlich war, nicht ob ein Schaden entstand.",
     "copyList": "Standortliste kopieren",
+    "contract": "Vertragsnr. {{id}}",
     "copied": "Standortliste in die Zwischenablage kopiert",
     "draft": "Nachricht an die Händler entwerfen",
     "listHeading_one": "Hagelereignis {{event}}: {{count}} Standort in Reichweite einer Radarzelle",
@@ -3835,7 +3854,7 @@
   "siteQuestions": {
     "title": "Standort-Fragen",
     "summary": "{{answered}} von {{total}} beantwortet",
-    "description": "Feste Fragen zum Gelände, von Hand zu beantworten: vom Underwriter oder nach Angabe des Händlers. Ein Bildmodell kann dieselben Fragen am Luftbild beantworten. Angezeigt wird die Antwort des Underwriters, sonst die des Händlers, sonst die neueste des Bildmodells.",
+    "description": "Feste Fragen zum Gelände, von Hand zu beantworten: vom Underwriter oder nach Angabe des Händlers. Ein Bildmodell kann dieselben Fragen am Luftbild beantworten. Angezeigt wird die Antwort des Underwriters, sonst die des Händlers, sonst die der Importdatei, sonst die neueste des Bildmodells.",
     "answersBy": "Angaben von",
     "by": {
       "underwriter": "Underwriter",
@@ -3875,6 +3894,7 @@
     "source": {
       "underwriter": "Underwriter, {{date}}",
       "dealer": "laut Händler, {{date}}",
+      "import": "laut Importdatei, {{date}}",
       "model": "{{engine}} {{model}}, Luftbild {{date}}"
     },
     "engine": {

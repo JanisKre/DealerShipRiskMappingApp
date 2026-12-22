@@ -260,6 +260,8 @@ export interface AppState {
         | "contractId"
         | "productLimitEur"
         | "deductibleEur"
+        | "deductibleText"
+        | "declaredVehicles"
         | "siteAddresses"
       >
     >,
@@ -430,6 +432,11 @@ export interface PortfolioImportOptions {
    * was matched); the import updates exactly these sites.
    */
   renewMatches?: Record<string, { existingId: string; by: RenewalMatchBy }>;
+  /**
+   * Renewal only: sites missing from the file that the user ticked for
+   * removal and confirmed. Never filled automatically.
+   */
+  removeIds?: string[];
   /**
    * Name of the new portfolio. For `target: "current"` it only names an
    * empty current portfolio (the first import of a fresh start).

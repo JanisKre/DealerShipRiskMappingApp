@@ -1707,6 +1707,47 @@ describe("portfolio import", () => {
     expect(added.insured).toBe(true);
   });
 
+  it("renewal: takes the file's answers and removes only the confirmed sites", async () => {
+    useAppStore.setState({
+      sessionId: "cur",
+      dealerships: [
+        { id: "x", name: "Autohaus Alt", lat: 51, lon: 13 },
+        { id: "y", name: "Autohaus Weg", lat: 52, lon: 13 },
+        { id: "z", name: "Autohaus Rest", lat: 53, lon: 13 },
+      ] as AnalyzedDealership[],
+    });
+
+    await useAppStore.getState().importPortfolio({
+      rows: [
+        {
+          id: "r1",
+          name: "Autohaus Alt",
+          deductibleText: "5 %",
+          siteAnswers: [
+            {
+              question: "hailNet",
+              value: "yes",
+              source: "import",
+              at: "2026-12-22T00:00:00Z",
+            },
+          ],
+        },
+      ],
+      target: "renew",
+      name: "ignored",
+      business: "file",
+      renewMatches: { r1: { existingId: "x", by: "name" } },
+      removeIds: ["y"],
+    });
+
+    const sites = useAppStore.getState().dealerships;
+    expect(sites.map((d) => d.id)).toEqual(["x", "z"]);
+    expect(sites[0]).toMatchObject({
+      deductibleText: "5 %",
+      siteAnswers: [{ question: "hailNet", value: "yes", source: "import" }],
+    });
+  });
+
   it("adds to the current portfolio without renaming it", async () => {
     useAppStore.setState({
       sessionId: "cur",

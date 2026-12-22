@@ -76,8 +76,9 @@ function ResolvedRow({
   const own = answers.find((a) => a.question === id && a.source === source);
   const shown = resolved.answer;
   const probability = shown ? shownProbability(shown, thresholds) : null;
-  const models = [shown, ...resolved.others].filter(
-    (a): a is SiteAnswer => a != null && a.source === "model" && a !== shown,
+  // Answers not shown above that this list cannot edit: models, the file.
+  const others = resolved.others.filter(
+    (a) => a.source === "model" || a.source === "import",
   );
   return (
     <li className="space-y-1 border-b pb-2 last:border-b-0 last:pb-0">
@@ -128,10 +129,10 @@ function ResolvedRow({
           <span>{t("siteQuestions.unanswered")}</span>
         )}
       </div>
-      {models.length > 0 && (
+      {others.length > 0 && (
         <ul className="space-y-0.5 text-xs text-muted-foreground">
-          {models.map((a) => (
-            <li key={`${a.engine}-${a.at}`}>
+          {others.map((a) => (
+            <li key={`${a.source}-${a.engine}-${a.at}`}>
               {answerOrigin(t, a)}: {valueLabel(t, a.value)}
             </li>
           ))}

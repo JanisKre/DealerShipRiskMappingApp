@@ -16,9 +16,15 @@ import {
   dealershipHailZone,
   effectiveVehicleCount,
   estimateHailZoneFromScore,
+  siteNetHail,
 } from "@shared/risk-math";
 import { sessionParameters } from "@shared/parameters";
-import { ealCoverage, estimatedExposure, hasEalBasis } from "@shared/estimates";
+import {
+  countedNoVehicles,
+  ealCoverage,
+  estimatedExposure,
+  hasEalBasis,
+} from "@shared/estimates";
 import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import {
   exportLabels,
@@ -30,6 +36,34 @@ import {
   sourceName,
   type ExportLocale,
 } from "./export-content";
+import {
+  businessText,
+  calibrationStatusText,
+  comparisonTable,
+  computedWithCurrent,
+  contractLabels,
+  contractMethodLines,
+  deductibleText,
+  hasStockRange,
+  noEalText,
+  parameterSetLines,
+  protectionText,
+  siteExposureSource,
+  sumInsuredTotal,
+  sumLabel,
+  unlocatedTable,
+  vehicleValue,
+} from "./contract-content";
+import {
+  excelDate,
+  excelDateFormat,
+  formatters,
+  localIsoDate,
+  reportDate,
+  reportDateTime,
+  wholeEur,
+} from "./report-format";
+import { unlocatedRows } from "@shared/unlocated-rows";
 import { safeFileName } from "./location-report.service";
 import {
   historyCells,
@@ -229,11 +263,17 @@ export interface ReportOptions {
    * (a cluster reaches beyond any filter), and the notes say so.
    */
   portfolio?: AnalyzedDealership[];
+  /** The underwriter's short name from the settings, for the report header. */
+  author?: string;
+  /** Measured thresholds of the site-question engines (settings). */
+  thresholds?: ThresholdTable;
 }
 
 /**
  * The sites an export covers: all, or the selection `siteIds` (in the
  * portfolio's order) with the whole portfolio kept for the accumulations.
+ * Rows without a location follow the selection too: the window lists the
+ * ids of those that match its filter.
  */
 export function selectSites(
   session: Session,
@@ -242,9 +282,18 @@ export function selectSites(
   if (!siteIds) return { session };
   const wanted = new Set(siteIds);
   const selected = session.dealerships.filter((d) => wanted.has(d.id));
-  if (selected.length === session.dealerships.length) return { session };
+  const pending = session.pendingAnalysis?.filter((d) => wanted.has(d.id));
+  const scoped: Session = {
+    ...session,
+    dealerships: selected,
+    ...(pending ? { pendingAnalysis: pending } : {}),
+  };
+  if (selected.length === session.dealerships.length)
+    return pending?.length === session.pendingAnalysis?.length
+      ? { session }
+      : { session: scoped };
   return {
-    session: { ...session, dealerships: selected },
+    session: scoped,
     portfolio: session.dealerships,
   };
 }
@@ -301,7 +350,7 @@ export async function exportReport(
   } else if (format === "pdf") {
     await writeFile(
       filePath,
-      Buffer.from(buildReportPdf(session, locale, options)),
+      Buffer.from(buildReportPdf(session, locale, { thresholds, ...options })),
     );
   } else {
     await writeExcel(session, filePath, locale, thresholds, options);
@@ -319,6 +368,8 @@ interface PortfolioTotals {
   /** 0..100, rounded: share of the exposure that is an estimate. */
   exposureEstimatedPct: number;
   totalEal: number;
+  /** Net of each site's deductible and maximum indemnity. */
+  totalEalNet: number;
   /** Analysed sites and those with a vehicle count (EAL basis). */
   coverage: { withBasis: number; analyzed: number };
   /** Locations in hail zone 4 or higher. */
@@ -333,6 +384,12 @@ function portfolioTotals(session: Session): PortfolioTotals {
     (s, d) => s + (hasEalBasis(d) ? (d.risk?.eal ?? 0) : 0),
     0,
   );
+  const parameters = sessionParameters(session);
+  const totalEalNet = ds.reduce(
+    (s, d) =>
+      s + (hasEalBasis(d) ? (siteNetHail(d, parameters).ealNetEur ?? 0) : 0),
+    0,
+  );
   const elevatedZoneCount = ds.filter(
     (d) => (dealershipHailZone(d)?.zone ?? 0) >= ELEVATED_HAIL_ZONE,
   ).length;
@@ -342,6 +399,7 @@ function portfolioTotals(session: Session): PortfolioTotals {
     totalExposure: exposure.totalEur,
     exposureEstimatedPct: Math.round(exposure.share * 100),
     totalEal,
+    totalEalNet,
     coverage: ealCoverage(ds),
     elevatedZoneCount,
   };
@@ -368,29 +426,6 @@ function zoneText(d: AnalyzedDealership): string {
   return zone.source === "estimated" ? `≈${zone.zone}` : String(zone.zone);
 }
 
-function formatters(locale: ExportLocale): {
-  eur: (n: number) => string;
-  num: (n: number, digits?: number) => string;
-  pct: (n: number) => string;
-} {
-  const intl = exportLabels(locale).intl;
-  return {
-    eur: (n) =>
-      new Intl.NumberFormat(intl, {
-        style: "currency",
-        currency: "EUR",
-        maximumFractionDigits: 0,
-      }).format(n),
-    num: (n, digits = 0) =>
-      new Intl.NumberFormat(intl, { maximumFractionDigits: digits }).format(n),
-    pct: (n) =>
-      new Intl.NumberFormat(intl, {
-        style: "percent",
-        maximumFractionDigits: 0,
-      }).format(n),
-  };
-}
-
 /** Summary lines shared by PDF and HTML. */
 function summaryLines(
   session: Session,
@@ -399,6 +434,10 @@ function summaryLines(
   const L = exportLabels(locale);
   const f = formatters(locale);
   const t = portfolioTotals(session);
+  const C = contractLabels(locale);
+  const insured = sumInsuredTotal(session.dealerships);
+  const unlocated = unlocatedTable(session, locale);
+  const noEal = t.coverage.analyzed > 0 && t.coverage.withBasis === 0;
   return [
     {
       label: L.locations,
@@ -414,23 +453,64 @@ function summaryLines(
           : undefined,
     },
     {
+      label: C.sumInsuredTotal,
+      value: insured.withValue > 0 ? f.eur(insured.totalEur) : "–",
+      hint: C.sumInsuredCoverage(insured.withValue, insured.sites),
+    },
+    {
       label: L.totalEal,
-      value:
-        t.coverage.analyzed > 0 && t.coverage.withBasis === 0
-          ? "–"
-          : f.eur(t.totalEal),
+      value: noEal ? "–" : f.eur(t.totalEal),
       hint: L.ealCoverage(t.coverage.withBasis, t.coverage.analyzed),
+    },
+    {
+      label: C.netEal,
+      value: noEal ? "–" : f.eur(t.totalEalNet),
+      hint: C.netEalHint,
     },
     {
       label: L.elevated(ELEVATED_HAIL_ZONE),
       value: f.num(t.elevatedZoneCount),
     },
+    ...(unlocated
+      ? [
+          {
+            label: C.unlocatedSummary,
+            value: f.num(unlocated.rows.length),
+            hint: unlocated.line,
+          },
+        ]
+      : []),
   ];
 }
 
-function methodLines(session: Session, locale: ExportLocale): string[] {
+/** Calibration status and author, printed with the summary. */
+function reportFacts(
+  session: Session,
+  locale: ExportLocale,
+  options: ReportOptions,
+): string[] {
+  const C = contractLabels(locale);
+  const author = options.author?.trim();
+  return [
+    `${C.calibration}: ${calibrationStatusText(sessionParameters(session), locale)}`,
+    ...(author ? [`${C.author}: ${author}`] : []),
+  ];
+}
+
+function methodLines(
+  session: Session,
+  locale: ExportLocale,
+  /** Formulas in words (PDF). */
+  plain = false,
+): string[] {
   const parameters = sessionParameters(session);
-  return exportLabels(locale).method(methodFacts(session, parameters, locale));
+  return [
+    ...exportLabels(locale).method(
+      methodFacts(session, parameters, locale, plain),
+    ),
+    ...contractMethodLines(session, locale),
+    ...parameterSetLines(session, parameters, locale),
+  ];
 }
 
 /** Vehicles as shown in a report cell: "≈2.896" for an area estimate. */
@@ -447,7 +527,7 @@ function ealText(d: AnalyzedDealership, locale: ExportLocale): string {
   const L = exportLabels(locale);
   const p = siteProvenance(d);
   if (p.ealStatus === "pending") return "—";
-  if (p.ealStatus === "noCount") return L.noEal;
+  if (p.ealStatus === "noCount") return noEalText(d, locale, true) || L.noEal;
   return formatters(locale).eur(d.risk?.eal ?? 0);
 }
 
@@ -468,7 +548,91 @@ function ealWithNetText(
 function exposureText(d: AnalyzedDealership, locale: ExportLocale): string {
   if (!d.risk) return "—";
   const value = formatters(locale).eur(d.risk.exposureEur ?? 0);
+  if (siteExposureSource(d) === "declared")
+    return `${value}\n${contractLabels(locale).fromSumInsured}`;
   return siteProvenance(d).exposureEstimated ? `≈${value}` : value;
+}
+
+/** Value per vehicle with its origin below it. */
+function vehicleValueText(
+  d: AnalyzedDealership,
+  locale: ExportLocale,
+  session: Session,
+): string {
+  const value = vehicleValue(d, sessionParameters(session));
+  return `${formatters(locale).eur(value.eur)}\n${contractLabels(locale).valueSourceShort[value.source]}`;
+}
+
+/** The vehicles with source and image date, one per line. */
+function vehicleCellText(d: AnalyzedDealership, locale: ExportLocale): string {
+  const p = siteProvenance(d);
+  const C = contractLabels(locale);
+  return [
+    vehiclesText(d, locale),
+    countedNoVehicles(d)
+      ? C.exposureSource.detected
+      : exportLabels(locale).vehicleSource[p.vehicleSource],
+    // An image without a known capture date is said, not left out.
+    d.detection?.imagery
+      ? p.imageDate
+        ? C.image(reportDate(p.imageDate, locale))
+        : C.imageUndated
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The contract terms of every site and their totals (PDF and HTML). */
+function contractTable(
+  session: Session,
+  locale: ExportLocale,
+  thresholds?: ThresholdTable,
+): { head: string[]; body: string[][]; foot: string[] } {
+  const L = exportLabels(locale);
+  const C = contractLabels(locale);
+  const f = formatters(locale);
+  const counting = withoutDeclined(session.dealerships);
+  const total = (
+    value: (d: AnalyzedDealership) => number | undefined,
+  ): string =>
+    counting.some((d) => value(d) != null)
+      ? f.eur(counting.reduce((sum, d) => sum + (value(d) ?? 0), 0))
+      : "—";
+  return {
+    head: [
+      L.headings.name,
+      C.contractId,
+      C.business,
+      C.sumInsured,
+      C.limit,
+      C.deductible,
+      C.protection,
+      C.declaredVehicles,
+    ],
+    body: session.dealerships.map((d) => [
+      d.name,
+      d.contractId ?? "—",
+      businessText(d, locale),
+      d.assetValue != null ? f.eur(d.assetValue) : "—",
+      d.productLimitEur != null ? f.eur(d.productLimitEur) : "—",
+      deductibleText(d, locale) || "—",
+      protectionText(d, locale, thresholds),
+      d.declaredVehicles != null
+        ? `${f.num(d.declaredVehicles)}\n${C.countedShort(vehiclesText(d, locale))}`
+        : "—",
+    ]),
+    foot: [
+      sumLabel(session.dealerships, locale),
+      "",
+      "",
+      total((d) => d.assetValue),
+      total((d) => d.productLimitEur),
+      "",
+      "",
+      "",
+    ],
+  };
 }
 
 function boundaryText(d: AnalyzedDealership, locale: ExportLocale): string {
@@ -487,7 +651,11 @@ function reviewPointsText(d: AnalyzedDealership, locale: ExportLocale): string {
   return [
     p.ealStatus === "pending" ? W.reviewPoints.notAnalyzed : null,
     p.boundaryReview === "open" ? W.reviewPoints.boundary : null,
-    p.ealStatus === "noCount" ? W.reviewPoints.noCount : null,
+    p.ealStatus === "noCount"
+      ? countedNoVehicles(d)
+        ? contractLabels(locale).zeroCounted
+        : W.reviewPoints.noCount
+      : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -496,6 +664,25 @@ function reviewPointsText(d: AnalyzedDealership, locale: ExportLocale): string {
 /** The underwriter's review status; an unset status reads "open". */
 function reviewStatusText(d: AnalyzedDealership, locale: ExportLocale): string {
   return workflowLabels(locale).reviewStatus[d.review?.status ?? "open"];
+}
+
+/** Right-aligned amounts: heading and total line up with the column. */
+function alignHeadWithColumn(
+  data: {
+    section: string;
+    column: { index: number };
+    cell: { styles: { halign: string; cellPadding: unknown } };
+  },
+  columns: readonly number[],
+): void {
+  if (data.section !== "body" && columns.includes(data.column.index))
+    data.cell.styles.halign = "right";
+  // Room between an amount and the text column right of it.
+  if (
+    columns.includes(data.column.index - 1) &&
+    !columns.includes(data.column.index)
+  )
+    data.cell.styles.cellPadding = { top: 3, right: 3, bottom: 3, left: 10 };
 }
 
 /** Accumulations of two or more sites with their capacity figures. */
@@ -545,9 +732,11 @@ function accumulationRows(
 }
 
 /**
- * Portfolio PDF: summary, one row per site (with address, limit, review
- * points and the underwriter's review status), the accumulations with
- * their capacity, optionally the notes and decisions, and the methodology.
+ * Portfolio PDF: summary with calibration status and author, one row per
+ * site (address, value per vehicle, image date, review points and the
+ * underwriter's review status), the contract data, the rows without a
+ * location, declared against counted values, the accumulations with their
+ * capacity, optionally the notes and decisions, and the methodology.
  * Every page carries the screening qualification and its page number.
  * Pure apart from jsPDF, so it is unit-tested directly.
  */
@@ -561,13 +750,15 @@ export function buildReportPdf(
   const f = formatters(locale);
   const doc = withPdfSafeText(
     new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" }),
+    locale,
   );
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 40;
   const contentWidth = pageWidth - margin * 2;
   const tableMargin = { left: margin, right: margin, top: 40, bottom: 52 };
-  const method = methodLines(session, locale);
+  const method = methodLines(session, locale, true);
+  const C = contractLabels(locale);
   const finalY = (fallback: number): number =>
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
       ?.finalY ?? fallback;
@@ -577,7 +768,11 @@ export function buildReportPdf(
   doc.setFontSize(11);
   doc.setTextColor(90);
   doc.text(`${L.portfolio}: ${session.name || "—"}`, margin, 66);
-  doc.text(`${L.created}: ${new Date().toLocaleString(L.intl)}`, margin, 82);
+  doc.text(
+    `${L.created}: ${reportDateTime(new Date().toISOString(), locale)}`,
+    margin,
+    82,
+  );
   let y = 98;
   const portfolioSites = selectionTotal(session, options);
   if (portfolioSites != null) {
@@ -590,18 +785,46 @@ export function buildReportPdf(
   }
 
   doc.setTextColor(20);
-  doc.setFontSize(12);
-  y += 10;
-  for (const line of summaryLines(session, locale)) {
-    doc.text(
-      `${line.label}: ${line.value}${line.hint ? ` (${line.hint})` : ""}`,
-      margin,
-      y,
-    );
-    y += 18;
+  doc.setFontSize(11);
+  y += 8;
+  for (const line of [
+    ...summaryLines(session, locale).map(
+      (l) => `${l.label}: ${l.value}${l.hint ? ` (${l.hint})` : ""}`,
+    ),
+    ...reportFacts(session, locale, options),
+  ]) {
+    const wrapped = doc.splitTextToSize(line, contentWidth) as string[];
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * 14 + 2;
   }
 
+  const tableStyles = {
+    fontSize: 7.5,
+    cellPadding: 3,
+    overflow: "linebreak",
+  } as const;
+  const headStyles = { fillColor: [30, 41, 59], textColor: 255 } as {
+    fillColor: [number, number, number];
+    textColor: number;
+  };
+  const footStyles = { fillColor: [226, 232, 240], textColor: 20 } as {
+    fillColor: [number, number, number];
+    textColor: number;
+  };
+  /** Heading of a section, on a new page when too little room is left. */
+  const sectionTitle = (title: string): void => {
+    y = finalY(y) + 24;
+    if (y > pageHeight - 130) {
+      doc.addPage();
+      y = 46;
+    }
+    doc.setFontSize(13);
+    doc.setTextColor(20);
+    doc.text(title, margin, y);
+  };
+
   const c = L.headings;
+  const totals = portfolioTotals(session);
   const clusters = clusterAssignment(session, options.portfolio);
   autoTable(doc, {
     head: [
@@ -609,10 +832,11 @@ export function buildReportPdf(
         W.headings.nameAddress,
         c.hailZone,
         c.vehicles,
-        c.boundarySource,
+        C.valuePerVehicle,
         c.exposure,
         c.eal,
-        W.headings.limit,
+        C.boundary,
+        C.confidence,
         c.clusterId,
         W.headings.reviewPoints,
         W.headings.reviewStatus,
@@ -621,26 +845,55 @@ export function buildReportPdf(
     body: session.dealerships.map((d) => [
       d.address ? `${d.name}\n${d.address}` : d.name,
       zoneText(d),
-      `${vehiclesText(d, locale)}\n${L.vehicleSource[siteProvenance(d).vehicleSource]}`,
-      boundaryText(d, locale),
-      exposureText(d, locale),
+      vehicleCellText(d, locale),
+      vehicleValueText(d, locale, session),
+      // The estimate mark on its own line: "≈" becomes a word in the PDF.
+      exposureText(d, locale).replace(/^≈(.*)$/, `$1\n${C.estimated}`),
       ealWithNetText(d, locale, session),
-      d.productLimitEur != null ? f.eur(d.productLimitEur) : "—",
+      boundaryText(d, locale).replace(" · ", "\n"),
+      d.risk?.confidence != null ? f.pct(d.risk.confidence) : "—",
       clusters.get(d.id) ?? "",
       reviewPointsText(d, locale),
       reviewStatusText(d, locale),
     ]),
-    startY: y + 6,
+    foot: [
+      [
+        sumLabel(session.dealerships, locale),
+        "",
+        "",
+        "",
+        totals.exposureEstimatedPct > 0
+          ? `${f.eur(totals.totalExposure)}\n${L.estimatedShare(totals.exposureEstimatedPct)}`
+          : f.eur(totals.totalExposure),
+        totals.coverage.withBasis > 0
+          ? `${f.eur(totals.totalEal)}\n${L.net} ${f.eur(totals.totalEalNet)}`
+          : "—",
+        "",
+        "",
+        "",
+        "",
+        "",
+      ],
+    ],
+    showFoot: "lastPage",
+    rowPageBreak: "avoid",
+    startY: y + 4,
     margin: tableMargin,
-    styles: { fontSize: 7.5, cellPadding: 3, overflow: "linebreak" },
-    headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+    styles: tableStyles,
+    headStyles,
+    footStyles,
     columnStyles: {
-      0: { cellWidth: 150 },
-      1: { cellWidth: 38 },
-      2: { cellWidth: 70 },
-      4: { halign: "right" },
-      5: { halign: "right" },
-      6: { halign: "right" },
+      0: { cellWidth: 124 },
+      1: { cellWidth: 46 },
+      2: { cellWidth: 82 },
+      3: { cellWidth: 64, halign: "right" },
+      4: { cellWidth: 74, halign: "right" },
+      5: { cellWidth: 72, halign: "right" },
+      6: { cellWidth: 78 },
+      7: { cellWidth: 48 },
+      8: { cellWidth: 52 },
+      9: { cellWidth: 64 },
+      10: { cellWidth: 58 },
     },
     didParseCell: (data) => {
       // Color the hail zone column (cell index 1, body only)
@@ -649,13 +902,103 @@ export function buildReportPdf(
         if (zone >= 1) data.cell.styles.fillColor = zoneRgb(zone);
         data.cell.styles.textColor = 20;
       }
+      alignHeadWithColumn(data, [3, 4, 5]);
     },
   });
 
+  // The rows of the submission that are in none of the figures above.
+  const unlocated = unlocatedTable(session, locale);
+  if (unlocated) {
+    sectionTitle(C.unlocatedTitle);
+    autoTable(doc, {
+      head: [[...C.unlocatedHead]],
+      body: unlocated.rows,
+      startY: y + 8,
+      rowPageBreak: "avoid",
+      margin: tableMargin,
+      styles: tableStyles,
+      headStyles,
+      columnStyles: {
+        0: { cellWidth: 200 },
+        3: { halign: "right" },
+        4: { halign: "right" },
+        5: { cellWidth: 120 },
+      },
+      didParseCell: (data) => alignHeadWithColumn(data, [3, 4]),
+    });
+  }
+
+  const contract = contractTable(session, locale, options.thresholds);
+  sectionTitle(C.contractTitle);
+  autoTable(doc, {
+    head: [contract.head],
+    body: contract.body,
+    foot: [contract.foot],
+    showFoot: "lastPage",
+    rowPageBreak: "avoid",
+    startY: y + 8,
+    margin: tableMargin,
+    styles: tableStyles,
+    headStyles,
+    footStyles,
+    columnStyles: {
+      0: { cellWidth: 146 },
+      1: { cellWidth: 92 },
+      2: { cellWidth: 74 },
+      3: { cellWidth: 90, halign: "right" },
+      4: { cellWidth: 90, halign: "right" },
+      5: { cellWidth: 112 },
+      6: { cellWidth: 82 },
+      7: { cellWidth: 76 },
+    },
+    didParseCell: (data) => alignHeadWithColumn(data, [3, 4]),
+  });
+
+  // Declared against counted value: a plausibility view of the sums insured.
+  const comparison = comparisonTable(session.dealerships, locale);
+  sectionTitle(C.comparisonTitle);
+  if (comparison.rows.length > 0) {
+    autoTable(doc, {
+      head: [[...C.comparisonHead]],
+      body: comparison.rows,
+      ...(comparison.foot ? { foot: [comparison.foot] } : {}),
+      showFoot: "lastPage",
+      rowPageBreak: "avoid",
+      startY: y + 8,
+      margin: tableMargin,
+      styles: tableStyles,
+      headStyles,
+      footStyles,
+      columnStyles: {
+        0: { cellWidth: 200 },
+        1: { cellWidth: 95, halign: "right" },
+        2: { cellWidth: 95, halign: "right" },
+        3: { cellWidth: 95, halign: "right" },
+        4: { cellWidth: 70, halign: "right" },
+      },
+      didParseCell: (data) => alignHeadWithColumn(data, [1, 2, 3, 4]),
+    });
+    y = finalY(y) + 12;
+  } else {
+    y += 16;
+  }
+  doc.setFontSize(8);
+  doc.setTextColor(90);
+  const comparisonNote = doc.splitTextToSize(
+    comparison.note,
+    contentWidth,
+  ) as string[];
+  if (y + comparisonNote.length * 10 > pageHeight - 50) {
+    doc.addPage();
+    y = 46;
+  }
+  doc.text(comparisonNote, margin, y);
+  y += comparisonNote.length * 10;
+
   // Accumulations: where one hailstorm hits several sites, and how much
   // limit sits there (capacity).
-  y = finalY(y) + 24;
-  if (y > pageHeight - 120) {
+  y += 18;
+  if (y > pageHeight - 130) {
     doc.addPage();
     y = 46;
   }
@@ -692,6 +1035,7 @@ export function buildReportPdf(
         5: { halign: "right" },
         6: { halign: "right" },
       },
+      didParseCell: (data) => alignHeadWithColumn(data, [1, 2, 3, 5, 6]),
     });
   }
 
@@ -716,7 +1060,7 @@ export function buildReportPdf(
         ],
         body: noted.map((d) => [
           d.name,
-          `${reviewStatusText(d, locale)}${d.review?.at ? `\n${d.review.at.slice(0, 10)}` : ""}`,
+          `${reviewStatusText(d, locale)}${d.review?.at ? `\n${reportDateTime(d.review.at, locale)}` : ""}`,
           d.review?.reason ?? "",
           d.review?.editor ?? "",
           d.notes ?? "",
@@ -749,7 +1093,10 @@ export function buildReportPdf(
     doc.text(P.title, margin, 46);
     autoTable(doc, {
       head: [[...P.headings]],
-      body: parameterRows,
+      body: parameterRows.map(([at, ...rest]) => [
+        reportDateTime(at, locale),
+        ...rest,
+      ]),
       startY: 58,
       margin: tableMargin,
       styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
@@ -826,6 +1173,9 @@ export function buildReportWorkbook(
   wb.creator = "Dealership Risk Mapping";
   wb.created = new Date();
 
+  const C = contractLabels(locale);
+  const parameters = sessionParameters(session);
+  const withRange = hasStockRange(session.dealerships);
   const ws = wb.addWorksheet(L.portfolio, {
     views: [{ state: "frozen", ySplit: 1 }],
   });
@@ -835,18 +1185,27 @@ export function buildReportWorkbook(
     { header: c.address, key: "address", width: 30 },
     { header: c.lat, key: "lat", width: 12 },
     { header: c.lon, key: "lon", width: 12 },
+    { header: c.declaredVehicles, key: "declaredVehicles", width: 14 },
     { header: c.machineVehicles, key: "machineVehicles", width: 16 },
     { header: c.manualVehicles, key: "manualVehicles", width: 16 },
     { header: c.vehicles, key: "vehicles", width: 14 },
     { header: c.vehicleSource, key: "vehicleSource", width: 24 },
     { header: c.hailZone, key: "hailZone", width: 10 },
     { header: c.hailZoneSource, key: "hailZoneSource", width: 14 },
+    { header: c.vehicleValue, key: "vehicleValue", width: 16 },
+    { header: c.vehicleValueSource, key: "vehicleValueSource", width: 18 },
     { header: c.exposure, key: "exposure", width: 16 },
+    { header: c.exposureSource, key: "exposureSource", width: 22 },
     { header: c.exposureEstimated, key: "exposureEstimated", width: 12 },
     { header: c.eal, key: "eal", width: 14 },
     { header: c.ealStatus, key: "ealStatus", width: 18 },
-    { header: c.ealLow, key: "ealLow", width: 18 },
-    { header: c.ealHigh, key: "ealHigh", width: 18 },
+    // Only with a counted image series: an empty pair explains nothing.
+    ...(withRange
+      ? [
+          { header: c.ealLow, key: "ealLow", width: 18 },
+          { header: c.ealHigh, key: "ealHigh", width: 18 },
+        ]
+      : []),
     { header: c.ealNet, key: "ealNet", width: 16 },
     { header: c.scenarioGross, key: "scenarioGross", width: 18 },
     { header: c.scenarioNet, key: "scenarioNet", width: 18 },
@@ -858,6 +1217,8 @@ export function buildReportWorkbook(
     { header: c.analysedAt, key: "analysedAt", width: 12 },
     { header: c.boundaryReview, key: "boundaryReview", width: 14 },
     { header: c.fallbackUsed, key: "fallbackUsed", width: 12 },
+    { header: c.parametersId, key: "parametersId", width: 14 },
+    { header: c.parametersCurrent, key: "parametersCurrent", width: 16 },
     { header: c.insured, key: "insured", width: 12 },
     { header: c.salesPartner, key: "salesPartner", width: 20 },
     { header: c.subPortfolio, key: "subPortfolio", width: 18 },
@@ -866,6 +1227,7 @@ export function buildReportWorkbook(
     { header: c.assetValue, key: "assetValue", width: 18 },
     { header: c.productLimit, key: "productLimit", width: 18 },
     { header: c.deductible, key: "deductible", width: 16 },
+    { header: c.deductibleText, key: "deductibleText", width: 26 },
     { header: c.clusterId, key: "clusterId", width: 16 },
     ...siteAnswerHeadings(locale, false).map((header, i) => ({
       header,
@@ -877,7 +1239,7 @@ export function buildReportWorkbook(
       ? [
           { header: W.headings.reviewReason, key: "reviewReason", width: 40 },
           { header: W.headings.reviewEditor, key: "reviewEditor", width: 10 },
-          { header: W.headings.reviewAt, key: "reviewAt", width: 12 },
+          { header: W.headings.reviewAt, key: "reviewAt", width: 18 },
           { header: W.headings.notes, key: "notes", width: 60 },
         ]
       : []),
@@ -888,42 +1250,52 @@ export function buildReportWorkbook(
   for (const d of session.dealerships) {
     const p = siteProvenance(d);
     const zone = dealershipHailZone(d);
+    const value = vehicleValue(d, parameters);
+    const range = d.risk?.ealBreakdown?.hailDetail?.stockRange;
     const row = ws.addRow({
       name: d.name,
       address: d.address ?? "",
       lat: d.lat,
       lon: d.lon,
+      declaredVehicles: d.declaredVehicles ?? null,
       machineVehicles: d.detection?.vehicleCount ?? null,
       manualVehicles: d.detection?.manualVehicleCount ?? null,
       vehicles: d.detection ? effectiveVehicleCount(d.detection) : null,
       vehicleSource: L.vehicleSource[p.vehicleSource],
       hailZone: zone?.zone ?? null,
       hailZoneSource: sourceName(locale, zone?.source),
-      exposure: d.risk?.exposureEur ?? null,
+      vehicleValue: wholeEur(value.eur),
+      vehicleValueSource: C.valueSource[value.source],
+      exposure: wholeEur(d.risk?.exposureEur),
+      exposureSource: d.risk ? C.exposureSource[siteExposureSource(d)] : "",
       exposureEstimated: d.risk ? (p.exposureEstimated ? L.yes : L.no) : "",
       // No vehicle count, no EAL: an empty cell, not 0 €.
-      eal: p.ealStatus === "ok" ? (d.risk?.eal ?? null) : null,
-      ealStatus: L.ealStatus[p.ealStatus],
-      ealLow: d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealLow ?? null,
-      ealHigh: d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealHigh ?? null,
+      eal: p.ealStatus === "ok" ? wholeEur(d.risk?.eal) : null,
+      ealStatus: noEalText(d, locale) || L.ealStatus[p.ealStatus],
+      ...(withRange
+        ? { ealLow: wholeEur(range?.ealLow), ealHigh: wholeEur(range?.ealHigh) }
+        : {}),
       // Net of deductible and maximum indemnity (ealNet, scenarioNet).
-      ...siteNetCells(d, sessionParameters(session)),
+      ...siteNetCells(d, parameters),
       boundarySource: sourceName(locale, p.boundarySource),
       boundaryConfidence: p.boundaryConfidence ?? null,
       confidence: p.confidence ?? null,
       modelVersion: p.modelVersion ?? "",
-      imageDate: p.imageDate ?? "",
-      analysedAt: p.analysedAt ?? "",
+      imageDate: excelDate(p.imageDate),
+      analysedAt: excelDate(p.analysedAt),
       boundaryReview: L.boundaryReview[p.boundaryReview],
       fallbackUsed: d.risk ? (p.fallbackUsed ? L.yes : L.no) : "",
+      parametersId: d.risk?.parametersId ?? "",
+      parametersCurrent: currentParametersText(d, session, locale),
       insured: d.insured == null ? "" : d.insured ? L.yes : L.no,
       salesPartner: d.salesPartner ?? "",
       subPortfolio: d.subPortfolio ?? "",
       group: d.group ?? "",
       contractId: d.contractId ?? "",
-      assetValue: d.assetValue ?? null,
-      productLimit: d.productLimitEur ?? null,
-      deductible: d.deductibleEur ?? null,
+      assetValue: wholeEur(d.assetValue),
+      productLimit: wholeEur(d.productLimitEur),
+      deductible: wholeEur(d.deductibleEur),
+      deductibleText: d.deductibleText ?? "",
       clusterId: clusters.get(d.id) ?? "",
       ...Object.fromEntries(
         siteAnswerCells(d, locale, false, thresholds).map((v, i) => [
@@ -936,7 +1308,7 @@ export function buildReportWorkbook(
         ? {
             reviewReason: d.review?.reason ?? "",
             reviewEditor: d.review?.editor ?? "",
-            reviewAt: d.review?.at.slice(0, 10) ?? "",
+            reviewAt: excelDate(d.review?.at),
             notes: d.notes ?? "",
           }
         : {}),
@@ -967,10 +1339,10 @@ export function buildReportWorkbook(
   };
 
   const currencyCols = [
+    "vehicleValue",
     "exposure",
     "eal",
-    "ealLow",
-    "ealHigh",
+    ...(withRange ? ["ealLow", "ealHigh"] : []),
     "ealNet",
     "scenarioGross",
     "scenarioNet",
@@ -984,6 +1356,10 @@ export function buildReportWorkbook(
   for (const key of ["boundaryConfidence", "confidence"]) {
     ws.getColumn(key).numFmt = "0%";
   }
+  for (const key of ["imageDate", "analysedAt"])
+    ws.getColumn(key).numFmt = excelDateFormat(locale);
+  if (options.includeNotes)
+    ws.getColumn("reviewAt").numFmt = excelDateFormat(locale, true);
 
   // Methodology, sources and limitations travel with the numbers.
   const notes = wb.addWorksheet(L.methodTitle.slice(0, 31));
@@ -994,6 +1370,8 @@ export function buildReportWorkbook(
       text: `${line.label}: ${line.value}${line.hint ? ` (${line.hint})` : ""}`,
     });
   }
+  for (const text of reportFacts(session, locale, options))
+    notes.addRow({ text });
   notes.addRow({ text: "" });
   for (const line of [
     ...methodLines(session, locale),
@@ -1004,8 +1382,77 @@ export function buildReportWorkbook(
     row.alignment = { wrapText: true, vertical: "top" };
   }
 
+  addUnlocatedSheet(wb, session, locale);
   if (options.includeNotes) addHistorySheet(wb, session, locale);
   return wb;
+}
+
+/** "yes", "no" or "unknown" (older results), "" without a result. */
+function currentParametersText(
+  d: AnalyzedDealership,
+  session: Session,
+  locale: ExportLocale,
+): string {
+  if (!d.risk) return "";
+  const L = exportLabels(locale);
+  const current = computedWithCurrent(d, sessionParameters(session));
+  return current == null
+    ? contractLabels(locale).unknown
+    : current
+      ? L.yes
+      : L.no;
+}
+
+/** The reported rows without a location, which no sum includes (UW-17). */
+function addUnlocatedSheet(
+  wb: ExcelJS.Workbook,
+  session: Session,
+  locale: ExportLocale,
+): void {
+  const rows = unlocatedRows(session);
+  if (rows.length === 0) return;
+  const C = contractLabels(locale);
+  const c = exportLabels(locale).headings;
+  const ws = wb.addWorksheet(C.unlocatedSummary, {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  ws.columns = [
+    { header: c.name, key: "name", width: 30 },
+    { header: c.address, key: "address", width: 36 },
+    { header: C.contractId, key: "contractId", width: 18 },
+    { header: C.business, key: "business", width: 18 },
+    { header: c.assetValue, key: "assetValue", width: 18 },
+    { header: c.productLimit, key: "productLimit", width: 18 },
+    { header: c.deductible, key: "deductible", width: 16 },
+    { header: c.deductibleText, key: "deductibleText", width: 26 },
+    { header: c.vehicleValue, key: "vehicleValue", width: 16 },
+    { header: c.declaredVehicles, key: "declaredVehicles", width: 14 },
+    { header: C.unlocatedHead.at(-1) ?? "", key: "reason", width: 26 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  for (const { input, reason } of rows)
+    ws.addRow({
+      name: input.name,
+      address: input.address ?? "",
+      contractId: input.contractId ?? "",
+      business: businessText(input, locale),
+      assetValue: wholeEur(input.assetValue),
+      productLimit: wholeEur(input.productLimitEur),
+      deductible: wholeEur(input.deductibleEur),
+      deductibleText: input.deductibleText ?? "",
+      vehicleValue: wholeEur(input.vehicleValueEur),
+      declaredVehicles: input.declaredVehicles ?? null,
+      reason: C.unlocatedReason[reason],
+    });
+  for (const key of [
+    "assetValue",
+    "productLimit",
+    "deductible",
+    "vehicleValue",
+  ])
+    ws.getColumn(key).numFmt = "#,##0 €";
+  ws.addRow({});
+  ws.addRow({ name: C.unlocatedNote });
 }
 
 /** Every site's change history, oldest first, one row per entry. */
@@ -1026,9 +1473,11 @@ function addHistorySheet(
   ws.getRow(1).font = { bold: true };
   for (const d of session.dealerships) {
     for (const change of d.history ?? []) {
-      ws.addRow([d.name, ...historyCells(locale, change)]);
+      const [at, ...cells] = historyCells(locale, change);
+      ws.addRow([d.name, excelDate(at), ...cells]);
     }
   }
+  ws.getColumn(2).numFmt = excelDateFormat(locale, true);
   // Portfolio-wide parameter changes: who, when, old → new, calibration.
   const rows = parameterLogRows(locale, session.parameterLog);
   if (rows.length > 0) {
@@ -1042,7 +1491,8 @@ function addHistorySheet(
       width: [22, 10, 32, 16, 16, 18, 40][i],
     }));
     sheet.getRow(1).font = { bold: true };
-    for (const row of rows) sheet.addRow(row);
+    for (const [at, ...cells] of rows) sheet.addRow([excelDate(at), ...cells]);
+    sheet.getColumn(1).numFmt = excelDateFormat(locale, true);
   }
 }
 
@@ -1074,6 +1524,15 @@ export function toCsv(
   const sep = L.csvSeparator;
   const decimal = (v: number | undefined | null): string =>
     v == null ? "" : sep === ";" ? String(v).replace(".", ",") : String(v);
+  const amount = (v: number | undefined | null): string => decimal(wholeEur(v));
+  const C = contractLabels(locale);
+  const parameters = sessionParameters(session);
+  // The English header is stable for scripts; elsewhere the range columns
+  // appear only when an image series fills them.
+  const withRange = locale === "en" || hasStockRange(session.dealerships);
+  // English keeps ISO dates for scripts, as it keeps its keys.
+  const date = (iso: string | undefined): string =>
+    locale === "en" ? (iso ?? "") : reportDate(iso, locale);
   const clusters = clusterAssignment(session, options.portfolio);
   const header = [
     c.name,
@@ -1081,6 +1540,9 @@ export function toCsv(
     c.lat,
     c.lon,
     c.assetValue,
+    c.vehicleValue,
+    c.vehicleValueSource,
+    c.declaredVehicles,
     c.machineVehicles,
     c.manualVehicles,
     c.vehicles,
@@ -1091,8 +1553,7 @@ export function toCsv(
     c.exposureEstimated,
     c.eal,
     c.ealStatus,
-    c.ealLow,
-    c.ealHigh,
+    ...(withRange ? [c.ealLow, c.ealHigh] : []),
     c.ealNet,
     c.scenarioGross,
     c.scenarioNet,
@@ -1104,6 +1565,9 @@ export function toCsv(
     c.analysedAt,
     c.boundaryReview,
     c.fallbackUsed,
+    c.exposureSource,
+    c.parametersId,
+    c.parametersCurrent,
     c.insured,
     c.salesPartner,
     c.subPortfolio,
@@ -1111,6 +1575,7 @@ export function toCsv(
     c.contractId,
     c.productLimit,
     c.deductible,
+    c.deductibleText,
     c.clusterId,
     ...siteAnswerHeadings(locale, true),
     review.reviewStatus,
@@ -1128,14 +1593,20 @@ export function toCsv(
   for (const d of session.dealerships) {
     const p = siteProvenance(d);
     const zone = dealershipHailZone(d);
-    const net = siteNetCells(d, sessionParameters(session));
+    const net = siteNetCells(d, parameters);
+    const value = vehicleValue(d, parameters);
+    const range = d.risk?.ealBreakdown?.hailDetail?.stockRange;
+    const source = siteExposureSource(d);
     lines.push(
       [
         cell(d.name),
         cell(d.address ?? ""),
         decimal(d.lat),
         decimal(d.lon),
-        decimal(d.assetValue),
+        amount(d.assetValue),
+        amount(value.eur),
+        locale === "en" ? value.source : cell(C.valueSource[value.source]),
+        d.declaredVehicles ?? "",
         d.detection?.vehicleCount ?? "",
         d.detection?.manualVehicleCount ?? "",
         d.detection ? effectiveVehicleCount(d.detection) : "",
@@ -1146,13 +1617,14 @@ export function toCsv(
         locale === "en"
           ? (zone?.source ?? "")
           : cell(sourceName(locale, zone?.source)),
-        decimal(d.risk?.exposureEur),
+        amount(d.risk?.exposureEur),
         d.risk ? (p.exposureEstimated ? L.yes : L.no) : "",
         // No vehicle count, no EAL: empty, with the reason in ealStatus.
-        p.ealStatus === "ok" ? decimal(d.risk?.eal) : "",
-        locale === "en" ? p.ealStatus : cell(L.ealStatus[p.ealStatus]),
-        decimal(d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealLow),
-        decimal(d.risk?.ealBreakdown?.hailDetail?.stockRange?.ealHigh),
+        p.ealStatus === "ok" ? amount(d.risk?.eal) : "",
+        locale === "en"
+          ? p.ealStatus
+          : cell(noEalText(d, locale) || L.ealStatus[p.ealStatus]),
+        ...(withRange ? [amount(range?.ealLow), amount(range?.ealHigh)] : []),
         // Net of deductible and maximum indemnity, as in the Excel export.
         decimal(net.ealNet),
         decimal(net.scenarioGross),
@@ -1163,21 +1635,29 @@ export function toCsv(
         decimal(p.boundaryConfidence),
         decimal(p.confidence),
         cell(p.modelVersion ?? ""),
-        p.imageDate ?? "",
-        p.analysedAt ?? "",
+        date(p.imageDate),
+        date(p.analysedAt),
         locale === "en"
           ? p.boundaryReview === "none"
             ? ""
             : p.boundaryReview
           : cell(L.boundaryReview[p.boundaryReview]),
         d.risk ? (p.fallbackUsed ? L.yes : L.no) : "",
+        !d.risk
+          ? ""
+          : locale === "en"
+            ? source
+            : cell(C.exposureSource[source]),
+        d.risk?.parametersId ?? "",
+        currentParametersText(d, session, locale),
         d.insured == null ? "" : d.insured ? L.yes : L.no,
         cell(d.salesPartner ?? ""),
         cell(d.subPortfolio ?? ""),
         cell(d.group ?? ""),
         cell(d.contractId ?? ""),
-        decimal(d.productLimitEur),
-        decimal(d.deductibleEur),
+        amount(d.productLimitEur),
+        amount(d.deductibleEur),
+        cell(d.deductibleText ?? ""),
         clusters.get(d.id) ?? "",
         ...siteAnswerCells(d, locale, true, thresholds).map(cell),
         locale === "en"
@@ -1187,18 +1667,57 @@ export function toCsv(
           ? [
               cell(d.review?.reason ?? ""),
               cell(d.review?.editor ?? ""),
-              d.review?.at.slice(0, 10) ?? "",
+              date(d.review ? localIsoDate(d.review.at) : undefined),
               cell(d.notes ?? ""),
             ]
           : []),
       ].join(sep),
     );
   }
+  // Reported rows without a location: listed below the sites, with no
+  // figures of the app and their state in the EAL status column.
+  for (const { input, reason } of unlocatedRows(session)) {
+    const cells = new Map<string, string>([
+      [c.name, cell(input.name)],
+      [c.address, cell(input.address ?? "")],
+      [c.assetValue, amount(input.assetValue)],
+      [c.vehicleValue, amount(input.vehicleValueEur)],
+      [
+        c.vehicleValueSource,
+        input.vehicleValueEur == null
+          ? ""
+          : locale === "en"
+            ? "site"
+            : cell(C.valueSource.site),
+      ],
+      [c.declaredVehicles, String(input.declaredVehicles ?? "")],
+      [
+        c.ealStatus,
+        locale === "en"
+          ? "notLocated"
+          : cell(`${C.unlocatedStatus}: ${C.unlocatedReason[reason]}`),
+      ],
+      [c.insured, input.insured == null ? "" : input.insured ? L.yes : L.no],
+      [c.salesPartner, cell(input.salesPartner ?? "")],
+      [c.subPortfolio, cell(input.subPortfolio ?? "")],
+      [c.group, cell(input.group ?? "")],
+      [c.contractId, cell(input.contractId ?? "")],
+      [c.productLimit, amount(input.productLimitEur)],
+      [c.deductible, amount(input.deductibleEur)],
+      [c.deductibleText, cell(input.deductibleText ?? "")],
+    ]);
+    const answers = siteAnswerCells(input, locale, true, thresholds);
+    siteAnswerHeadings(locale, true).forEach((key, i) =>
+      cells.set(key, cell(answers[i])),
+    );
+    lines.push(header.map((key) => cells.get(key) ?? "").join(sep));
+  }
   const body = lines.join("\n");
   return sep === ";" ? `\uFEFF${body}` : body;
 }
 
-function csv(s: string, sep = ","): string {
+/** One CSV cell, quoted and safe against formula injection. */
+export function csv(s: string, sep = ","): string {
   // A cell starting like a formula is run by Excel/LibreOffice on opening
   // (CSV injection); the leading apostrophe keeps it text.
   const text = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -1396,6 +1915,7 @@ export async function exportReadonlyView(
   locale: ExportLocale = "en",
   /** The whole portfolio when `session` holds a selection. */
   portfolio?: AnalyzedDealership[],
+  options: Pick<ReportOptions, "author" | "thresholds"> = {},
 ): Promise<string | null> {
   const L = exportLabels(locale);
   const win = BrowserWindow.getAllWindows()[0];
@@ -1420,7 +1940,7 @@ export async function exportReadonlyView(
 
   await writeFile(
     filePath,
-    buildReadonlyHtml(session, snapshotDataUri, locale, portfolio),
+    buildReadonlyHtml(session, snapshotDataUri, locale, portfolio, options),
     "utf-8",
   );
   return filePath;
@@ -1435,10 +1955,12 @@ export function buildReadonlyHtml(
    * computed over it and listed where they include a selected site.
    */
   portfolio?: AnalyzedDealership[],
+  options: Pick<ReportOptions, "author" | "thresholds"> = {},
 ): string {
   const L = exportLabels(locale);
   const c = L.headings;
   const f = formatters(locale);
+  const C = contractLabels(locale);
   const parameters = sessionParameters(session);
   const all = portfolio ?? session.dealerships;
   const clusterMap = clusterAssignment(session, all);
@@ -1482,6 +2004,41 @@ export function buildReadonlyHtml(
     })
     .join("");
 
+  /** A cell of several lines, escaped. */
+  const lines = (text: string): string => esc(text).replace(/\n/g, "<br>");
+  /** A table of prepared text cells; `num` lists the amount columns. */
+  const table = (
+    head: readonly string[],
+    body: string[][],
+    num: readonly number[],
+    foot?: string[] | null,
+  ): string => {
+    const cells = (row: readonly string[], tag: "th" | "td"): string =>
+      `<tr>${row
+        .map(
+          (text, i) =>
+            `<${tag}${num.includes(i) ? ' class="num"' : ""}>${lines(text)}</${tag}>`,
+        )
+        .join("")}</tr>`;
+    return `<table><thead>${cells(head, "th")}</thead><tbody>${body
+      .map((row) => cells(row, "td"))
+      .join(
+        "",
+      )}</tbody>${foot ? `<tfoot>${cells(foot, "td")}</tfoot>` : ""}</table>`;
+  };
+  const unlocated = unlocatedTable(session, locale);
+  const unlocatedSection = unlocated
+    ? `<h2>${esc(C.unlocatedTitle)}</h2>${table(C.unlocatedHead, unlocated.rows, [3, 4])}`
+    : "";
+  const contract = contractTable(session, locale, options.thresholds);
+  const contractSection = `<h2>${esc(C.contractTitle)}</h2>${table(contract.head, contract.body, [3, 4], contract.foot)}`;
+  const comparison = comparisonTable(session.dealerships, locale);
+  const comparisonSection = `<h2>${esc(C.comparisonTitle)}</h2>${
+    comparison.rows.length > 0
+      ? table(C.comparisonHead, comparison.rows, [1, 2, 3, 4], comparison.foot)
+      : ""
+  }<p class="meta">${esc(comparison.note)}</p>`;
+
   const dealerRows = session.dealerships
     .map((d) => {
       const zone = dealershipHailZone(d)?.zone;
@@ -1489,12 +2046,13 @@ export function buildReadonlyHtml(
       return `<tr>
       <td>${esc(d.name)}</td>
       <td>${esc(d.address ?? "")}</td>
-      <td class="num">${esc(vehiclesText(d, locale))}</td>
-      <td>${esc(L.vehicleSource[p.vehicleSource])}</td>
+      <td>${lines(vehicleCellText(d, locale))}</td>
+      <td class="num">${lines(vehicleValueText(d, locale, session))}</td>
       <td>${zone != null ? `<span class="badge" style="background:${zoneHex(zone)}">${esc(zoneText(d))}</span>` : "–"}</td>
-      <td class="num">${esc(exposureText(d, locale))}</td>
-      <td class="num">${esc(ealText(d, locale))}</td>
+      <td class="num">${lines(exposureText(d, locale))}</td>
+      <td class="num">${lines(ealWithNetText(d, locale, session))}</td>
       <td>${esc(boundaryText(d, locale))}</td>
+      <td>${d.risk?.confidence != null ? esc(f.pct(d.risk.confidence)) : "–"}</td>
       <td>${esc(p.modelVersion ?? "–")}</td>
       <td>${d.insured == null ? "–" : d.insured ? L.yes : L.no}</td>
       <td>${esc(d.salesPartner ?? "")}</td>
@@ -1534,7 +2092,7 @@ export function buildReadonlyHtml(
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #f8fafc; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
   header { border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .meta { color: #64748b; font-size: 13px; }
@@ -1547,6 +2105,7 @@ export function buildReadonlyHtml(
   table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; font-size: 13px; }
   th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #f1f5f9; }
   th { background: #1e293b; color: #fff; font-weight: 600; }
+  tfoot td { background: #e2e8f0; font-weight: 600; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
   .badge { display: inline-block; min-width: 28px; text-align: center; color: #0f172a; border-radius: 6px; padding: 1px 6px; font-weight: 600; font-size: 12px; }
@@ -1559,7 +2118,10 @@ export function buildReadonlyHtml(
   <div class="wrap">
     <header>
       <h1>${esc(session.name || L.portfolio)}</h1>
-      <div class="meta">${esc(L.viewTitle)} · ${esc(L.created)} ${esc(new Date().toLocaleString(L.intl))}</div>
+      <div class="meta">${esc(L.viewTitle)} · ${esc(L.created)} ${esc(reportDateTime(new Date().toISOString(), locale))}</div>
+      ${reportFacts(session, locale, options)
+        .map((text) => `<div class="meta">${esc(text)}</div>`)
+        .join("")}
       <div class="meta">${esc(L.method(methodFacts(session, parameters, locale))[0])}</div>
     </header>
 
@@ -1570,9 +2132,15 @@ export function buildReadonlyHtml(
 
     <h2>${esc(L.locations)} (${session.dealerships.length})</h2>
     <table>
-      <thead><tr><th>${esc(c.name)}</th><th>${esc(c.address)}</th><th class="num">${esc(c.vehicles)}</th><th>${esc(c.vehicleSource)}</th><th>${esc(c.hailZone)}</th><th class="num">${esc(c.exposure)}</th><th class="num">${esc(c.eal)}</th><th>${esc(c.boundarySource)}</th><th>${esc(c.modelVersion)}</th><th>${esc(c.insured)}</th><th>${esc(c.salesPartner)}</th><th>${esc(c.clusterId)}</th></tr></thead>
+      <thead><tr><th>${esc(c.name)}</th><th>${esc(c.address)}</th><th>${esc(c.vehicles)}</th><th class="num">${esc(C.valuePerVehicle)}</th><th>${esc(c.hailZone)}</th><th class="num">${esc(c.exposure)}</th><th class="num">${esc(c.eal)}</th><th>${esc(c.boundarySource)}</th><th>${esc(C.confidence)}</th><th>${esc(c.modelVersion)}</th><th>${esc(c.insured)}</th><th>${esc(c.salesPartner)}</th><th>${esc(c.clusterId)}</th></tr></thead>
       <tbody>${dealerRows}</tbody>
     </table>
+
+    ${unlocatedSection}
+
+    ${contractSection}
+
+    ${comparisonSection}
 
     ${methodSection}
 

@@ -9,6 +9,7 @@ import {
   EDITOR_SHORT_NAME_MAX_LENGTH,
   REVIEW_REASON_MAX_LENGTH,
 } from "../constants";
+import { SiteAnswersSchema } from "../site-questions";
 import { isHttpWebsiteUrl, WEBSITE_SOURCES } from "../website";
 import { NatCatAssessmentSchema } from "./evidence";
 
@@ -54,6 +55,8 @@ export const CONTRACT_FIELDS = [
   "vehicleValueEur",
   "productLimitEur",
   "deductibleEur",
+  "deductibleText",
+  "declaredVehicles",
   "insured",
   "group",
   "salesPartner",
@@ -172,6 +175,17 @@ export const DealershipInputSchema = z.object({
    */
   deductibleEur: z.number().nonnegative().optional(),
   /**
+   * A deductible the app cannot calculate with, as stated in the file
+   * ("10 % des Schadens, min. 2.500 €"). Shown and exported, never used in
+   * the net calculation.
+   */
+  deductibleText: z.string().max(120).optional(),
+  /**
+   * Vehicle count reported by the broker. Shown and exported next to the
+   * count from the aerial image, not used in the EAL.
+   */
+  declaredVehicles: z.number().int().nonnegative().optional(),
+  /**
    * Free-text underwriting notes (observations, follow-ups). Never sent to
    * the LLM; exports include them only when the user opts in.
    */
@@ -212,5 +226,13 @@ export const DealershipInputSchema = z.object({
    * one of them as the dealer's own (docs/boundary-editing.md).
    */
   siteAddresses: z.array(z.string().min(1).max(300)).max(20).optional(),
+  /**
+   * Answers to the site questions (shared/site-questions.ts) from the
+   * underwriter, the dealer, the imported file and image models. An input
+   * field, so answers from an imported file survive the wait for the
+   * analysis. Observations: they change neither the count, the boundary
+   * nor the hail EAL.
+   */
+  siteAnswers: SiteAnswersSchema.optional(),
 });
 export type DealershipInput = z.infer<typeof DealershipInputSchema>;

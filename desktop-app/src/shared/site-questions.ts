@@ -10,7 +10,7 @@ import { z } from "zod";
  *
  * Every answer keeps who gave it, when, and on which image. The answer
  * shown is the underwriter's, else the dealer's, else the newest model
- * answer. Nothing here changes the vehicle count, the boundary or the hail
+ * answer, with an imported file's answer before the models'. Nothing here changes the vehicle count, the boundary or the hail
  * EAL: the answers are observations next to the result.
  */
 
@@ -100,7 +100,13 @@ export function modelContext(outlined: boolean): string {
 
 // --- Answers --------------------------------------------------------------
 
-export const ANSWER_SOURCES = ["underwriter", "dealer", "model"] as const;
+/** `import`: a yes/no column of an imported file (a broker's list). */
+export const ANSWER_SOURCES = [
+  "underwriter",
+  "dealer",
+  "import",
+  "model",
+] as const;
 export const AnswerSourceSchema = z.enum(ANSWER_SOURCES);
 export type AnswerSource = z.infer<typeof AnswerSourceSchema>;
 
@@ -149,7 +155,7 @@ export type SiteAnswer = z.infer<typeof SiteAnswerSchema>;
 
 /** Kept per location: one answer per question, source and engine. */
 export const SITE_ANSWERS_MAX =
-  SITE_QUESTION_IDS.length * (2 + DECISION_ENGINES.length);
+  SITE_QUESTION_IDS.length * (3 + DECISION_ENGINES.length);
 
 export const SiteAnswersSchema = z.array(SiteAnswerSchema).max(200);
 
@@ -286,10 +292,11 @@ export interface ResolvedAnswer {
 const RANK: Record<AnswerSource, number> = {
   underwriter: 0,
   dealer: 1,
-  model: 2,
+  import: 2,
+  model: 3,
 };
 
-/** Underwriter before dealer before the newest model answer. */
+/** Underwriter before dealer before import before the newest model answer. */
 export function resolveAnswer(
   answers: readonly SiteAnswer[] | undefined,
   question: SiteQuestionId,
@@ -460,7 +467,10 @@ interface Pair {
   label: boolean;
 }
 
-/** Answers of a person (underwriter first) that are yes or no. */
+/**
+ * Answers of a person (underwriter first) that are yes or no. A broker's
+ * list is no checked label, so imported answers calibrate nothing.
+ */
 function labelOf(
   answers: readonly SiteAnswer[],
   question: SiteQuestionId,
@@ -469,7 +479,7 @@ function labelOf(
     .filter(
       (a) =>
         a.question === question &&
-        a.source !== "model" &&
+        (a.source === "underwriter" || a.source === "dealer") &&
         (a.value === "yes" || a.value === "no"),
     )
     .sort((a, b) => RANK[a.source] - RANK[b.source])[0];

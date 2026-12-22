@@ -26,7 +26,11 @@ import {
 
 /** Amount fields of the contract tab. */
 type AmountKey =
-  "assetValue" | "vehicleValueEur" | "productLimitEur" | "deductibleEur";
+  | "assetValue"
+  | "vehicleValueEur"
+  | "productLimitEur"
+  | "deductibleEur"
+  | "declaredVehicles";
 
 /**
  * Shows the stored value in an uncontrolled field that is not being edited
@@ -74,7 +78,13 @@ export function PortfolioMetaSection({
   // location's text. A changed stored value is shown by `showStored`.
   const textField = (
     label: string,
-    key: "salesPartner" | "subPortfolio" | "group" | "contractId",
+    key:
+      | "salesPartner"
+      | "subPortfolio"
+      | "group"
+      | "contractId"
+      | "deductibleText",
+    maxLength?: number,
   ): React.JSX.Element => (
     <label className="flex flex-col gap-1 text-xs text-muted-foreground">
       {label}
@@ -82,6 +92,7 @@ export function PortfolioMetaSection({
         key={`${key}-${d.id}`}
         ref={(el) => showStored(el, d[key] ?? "")}
         defaultValue={d[key] ?? ""}
+        maxLength={maxLength}
         onBlur={(e) => {
           const next = e.target.value.trim() || undefined;
           if (next !== (d[key] ?? undefined)) updateMeta(d.id, { [key]: next });
@@ -128,10 +139,18 @@ export function PortfolioMetaSection({
           // An emptied field removes the amount; anything unreadable keeps
           // the stored one and is marked instead of deleting it silently.
           const typed = raw ? parseLocaleNumber(raw, uiLocale()) : undefined;
-          const max = key === "vehicleValueEur" ? 1e7 : 1e12;
+          const max =
+            key === "vehicleValueEur"
+              ? 1e7
+              : key === "declaredVehicles"
+                ? 1e6
+                : 1e12;
           const invalid =
             typed !== undefined &&
-            (!Number.isFinite(typed) || typed < 0 || typed > max);
+            (!Number.isFinite(typed) ||
+              typed < 0 ||
+              typed > max ||
+              (key === "declaredVehicles" && !Number.isInteger(typed)));
           setInvalidAmounts((current) => ({ ...current, [key]: invalid }));
           // A value of 0 is no value: it would price every vehicle at 0 €.
           const n =
@@ -150,7 +169,9 @@ export function PortfolioMetaSection({
           role="alert"
           className="text-xs text-destructive"
         >
-          {t("dashboard.detailDialog.amountInvalid")}
+          {key === "declaredVehicles"
+            ? t("dashboard.detailDialog.countInvalid")
+            : t("dashboard.detailDialog.amountInvalid")}
         </p>
       )}
     </div>
@@ -219,7 +240,29 @@ export function PortfolioMetaSection({
           t("dashboard.detailDialog.deductibleLabel"),
           "deductibleEur",
         )}
+        {textField(
+          t("dashboard.detailDialog.deductibleTextLabel"),
+          "deductibleText",
+          120,
+        )}
+        {amountField(
+          t("dashboard.detailDialog.declaredVehiclesLabel"),
+          "declaredVehicles",
+        )}
       </div>
+      {d.deductibleText && (
+        <p className="text-xs text-warning-foreground">
+          {t("dashboard.detailDialog.deductibleTextHint")}
+        </p>
+      )}
+      {d.declaredVehicles != null && d.detection && (
+        <p className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.declaredVehiclesCompare", {
+            declared: num(d.declaredVehicles),
+            counted: num(effectiveVehicleCount(d.detection)),
+          })}
+        </p>
+      )}
       <ExposureProvenance d={d} portfolioVehicleValue={portfolioVehicleValue} />
     </div>
   );

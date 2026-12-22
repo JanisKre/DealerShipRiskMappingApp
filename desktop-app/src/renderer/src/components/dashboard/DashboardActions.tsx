@@ -1,4 +1,4 @@
-import { exportLocale } from "@renderer/lib/format";
+import { eur, exportLocale } from "@renderer/lib/format";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -37,6 +37,9 @@ import { useAppStore } from "@renderer/store/appStore";
 import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import { useExportIncludesNotes } from "@renderer/lib/exportOptions";
 import { ealCoverage } from "@shared/estimates";
+import type { AnalyzedDealership } from "@shared/types";
+import { unlocatedSumInsured, type UnlocatedRow } from "@shared/unlocated-rows";
+import { useUnlocatedRows } from "@renderer/lib/useUnlocatedRows";
 import { useSiteQuestionsRun } from "./useSiteQuestionsRun";
 import { TILE_DEFINITIONS, type DashboardTileId } from "./dashboardTiles";
 
@@ -136,10 +139,25 @@ export function Actions({
     scope === "filtered" &&
     filtered.length !== allDealerships.length;
   const [includeNotes, setIncludeNotes] = useExportIncludesNotes();
+  const unlocated = useUnlocatedRows();
+  const precheck = (
+    <ExportPrecheck
+      dealerships={exportFiltered ? filtered : allDealerships}
+      unlocated={exportFiltered ? unlocated.filtered : unlocated.all}
+    />
+  );
 
-  /** The filtered selection's site ids; undefined for the whole portfolio. */
+  /**
+   * Ids of the filtered selection, rows without a location that match the
+   * filter included; undefined for the whole portfolio.
+   */
   function exportSiteIds(): string[] | undefined {
-    return exportFiltered ? filtered.map((d) => d.id) : undefined;
+    return exportFiltered
+      ? [
+          ...filtered.map((d) => d.id),
+          ...unlocated.filtered.map(({ input }) => input.id),
+        ]
+      : undefined;
   }
 
   async function exportReport(format: "csv" | "pdf" | "excel"): Promise<void> {
@@ -305,7 +323,7 @@ export function Actions({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72">
-            <ExportPrecheck />
+            {precheck}
             {exportItems}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -325,7 +343,7 @@ export function Actions({
           <div className={compact ? "" : "hidden"}>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>{t("common.export")}</DropdownMenuLabel>
-            <ExportPrecheck />
+            {precheck}
             {exportItems}
           </div>
         </DropdownMenuContent>
@@ -353,15 +371,23 @@ function MenuItemText({
  * Before a report leaves the app: what in it is still provisional. The
  * export is not blocked; the report marks the same points.
  */
-function ExportPrecheck(): React.JSX.Element | null {
+export function ExportPrecheck({
+  dealerships,
+  unlocated,
+}: Readonly<{
+  /** The sites the export covers. */
+  dealerships: AnalyzedDealership[];
+  /** Reported rows without a location in the export's scope. */
+  unlocated: UnlocatedRow[];
+}>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const dealerships = useAppStore((s) => s.dealerships);
   const { withBasis, analyzed } = ealCoverage(dealerships);
   const boundaries = dealerships.filter(
     (d) => d.boundary?.reviewRequired,
   ).length;
   const missing = analyzed - withBasis;
-  if (missing === 0 && boundaries === 0) return null;
+  if (missing === 0 && boundaries === 0 && unlocated.length === 0) return null;
+  const sum = unlocatedSumInsured(unlocated);
   return (
     <>
       <div className="flex items-start gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
@@ -372,6 +398,15 @@ function ExportPrecheck(): React.JSX.Element | null {
               t("dashboard.exportPrecheck.noCount", { count: missing }),
             boundaries > 0 &&
               t("dashboard.exportPrecheck.boundaries", { count: boundaries }),
+            unlocated.length > 0 &&
+              (sum.withValue > 0
+                ? t("dashboard.exportPrecheck.unlocatedWithSum", {
+                    count: unlocated.length,
+                    sum: eur(sum.totalEur),
+                  })
+                : t("dashboard.exportPrecheck.unlocated", {
+                    count: unlocated.length,
+                  })),
           ]
             .filter(Boolean)
             .join(" · ")}

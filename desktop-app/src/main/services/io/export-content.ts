@@ -13,6 +13,7 @@ import type {
 import { RISK_MODEL_VERSION } from "@shared/constants";
 import {
   displayedHailVehicleSource,
+  exposureSource,
   hailCalibration,
   isAreaEstimatedDetection,
   meanHailSeverityEur,
@@ -27,6 +28,9 @@ import {
   estimatedExposure,
   hasEalBasis,
 } from "@shared/estimates";
+import { localIsoDate, localizeIsoDates } from "./report-format";
+import { provenanceText } from "@shared/provenance-text";
+import { PLAIN_METHOD, plainCalibration } from "./pdf-method";
 
 /**
  * Localised text and per-site provenance for the portfolio exports
@@ -147,6 +151,13 @@ const LABELS = {
       productLimit: "Höchstentschädigung (EUR)",
       deductible: "Selbstbehalt (EUR)",
       clusterId: "Kumulation",
+      vehicleValue: "Wert je Fahrzeug (EUR)",
+      vehicleValueSource: "Herkunft Wert je Fahrzeug",
+      exposureSource: "Herkunft Exposure",
+      deductibleText: "Selbstbehalt lt. Datei (nicht in Netto-EAL)",
+      declaredVehicles: "Fahrzeuge gemeldet",
+      parametersId: "Parameter-ID",
+      parametersCurrent: "Mit aktuellen Parametern gerechnet",
     },
     boundaryReview: {
       confirmed: "bestätigt",
@@ -161,11 +172,17 @@ const LABELS = {
     methodTitle: "Methodik, Datenquellen und Einschränkungen",
     method: (m: MethodFacts) => [
       "Screening-Schätzung zur Unterstützung des Underwritings – keine Zeichnungs-, Tarif-, Engineering-, Rechts- oder Versicherungsentscheidung.",
-      `Hagel-EAL = N × λ(Zone) × Σ p·S. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
-      `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je Fahrzeug und Ereignis ${m.meanSeverity} €.`,
-      `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Schadenszenario = Exposure × ${m.scenarioPct}.`,
+      m.plain
+        ? PLAIN_METHOD.de.eal(m)
+        : `Hagel-EAL = N × λ(Zone) × Σ p·S. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
+      m.plain
+        ? PLAIN_METHOD.de.values(m)
+        : `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je Fahrzeug und Ereignis ${m.meanSeverity} €.`,
+      m.plain
+        ? PLAIN_METHOD.de.net(m)
+        : `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Schadenszenario = Exposure × ${m.scenarioPct}.`,
       `Hagelzonen: ${m.hailZones}.`,
-      `Exposure = Fahrzeuge × Fahrzeugwert. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
+      `Exposure = Fahrzeuge × Wert je Fahrzeug: Portfoliowert ${m.vehicleValue} €${m.ownValueSites > 0 ? ` (Standorte mit eigenem Wert: ${m.ownValueSites})` : ""}. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
       `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
       `Abgelehnte Standorte (Prüfstatus „Ablehnen“, hier ${m.declined}) zählen in keiner Kumulation und in keiner Portfoliosumme; sie bleiben in der Standorttabelle.`,
       `Datenquellen: ${m.sources}.`,
@@ -266,6 +283,13 @@ const LABELS = {
       productLimit: "productLimitEur",
       deductible: "deductibleEur",
       clusterId: "clusterId",
+      vehicleValue: "vehicleValueEur",
+      vehicleValueSource: "vehicleValueSource",
+      exposureSource: "exposureSource",
+      deductibleText: "deductibleText",
+      declaredVehicles: "declaredVehicles",
+      parametersId: "parametersId",
+      parametersCurrent: "parametersCurrent",
     },
     boundaryReview: {
       confirmed: "confirmed",
@@ -280,11 +304,17 @@ const LABELS = {
     methodTitle: "Methodology, data sources and limitations",
     method: (m: MethodFacts) => [
       "Screening estimate in support of underwriting – not an underwriting, tariff, engineering, legal or insurance decision.",
-      `Hail EAL = N × λ(zone) × Σ p·S. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
-      `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per vehicle and event ${m.meanSeverity} EUR.`,
-      `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. Loss scenario = exposure × ${m.scenarioPct}.`,
+      m.plain
+        ? PLAIN_METHOD.en.eal(m)
+        : `Hail EAL = N × λ(zone) × Σ p·S. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
+      m.plain
+        ? PLAIN_METHOD.en.values(m)
+        : `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per vehicle and event ${m.meanSeverity} EUR.`,
+      m.plain
+        ? PLAIN_METHOD.en.net(m)
+        : `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. Loss scenario = exposure × ${m.scenarioPct}.`,
       `Hail zones: ${m.hailZones}.`,
-      `Exposure = vehicles × vehicle value. ${m.estimatedShare}% of the exposure rests on estimates (vehicle count from the lot area or an estimated circular boundary) and is flagged "estimated".`,
+      `Exposure = vehicles × value per vehicle: portfolio value ${m.vehicleValue} EUR${m.ownValueSites > 0 ? ` (sites with their own value: ${m.ownValueSites})` : ""}. ${m.estimatedShare}% of the exposure rests on estimates (vehicle count from the lot area or an estimated circular boundary) and is flagged "estimated".`,
       `Accumulations: sites chained via neighbours ≤ ${m.radiusKm} km (single linkage); an accumulation can be much larger than ${m.radiusKm} km.`,
       `Declined sites (review status "decline", here ${m.declined}) count in no accumulation and in no portfolio sum; they stay in the site table.`,
       `Data sources: ${m.sources}.`,
@@ -386,6 +416,13 @@ const LABELS = {
       productLimit: "Indemnité maximale (EUR)",
       deductible: "Franchise (EUR)",
       clusterId: "Cumul",
+      vehicleValue: "Valeur par véhicule (EUR)",
+      vehicleValueSource: "Origine valeur par véhicule",
+      exposureSource: "Base de l’exposition",
+      deductibleText: "Franchise selon le fichier (hors EAL nette)",
+      declaredVehicles: "Véhicules déclarés",
+      parametersId: "ID des paramètres",
+      parametersCurrent: "Calculé avec les paramètres actuels",
     },
     boundaryReview: {
       confirmed: "confirmée",
@@ -400,11 +437,17 @@ const LABELS = {
     methodTitle: "Méthodologie, sources et limites",
     method: (m: MethodFacts) => [
       "Estimation de criblage à l’appui de la souscription – pas une décision de souscription, tarifaire, technique, juridique ou d’assurance.",
-      `EAL grêle = N × λ(zone) × Σ p·S. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
-      `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule et événement ${m.meanSeverity} EUR.`,
-      `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
+      m.plain
+        ? PLAIN_METHOD.fr.eal(m)
+        : `EAL grêle = N × λ(zone) × Σ p·S. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
+      m.plain
+        ? PLAIN_METHOD.fr.values(m)
+        : `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule et événement ${m.meanSeverity} EUR.`,
+      m.plain
+        ? PLAIN_METHOD.fr.net(m)
+        : `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
       `Zones de grêle : ${m.hailZones}.`,
-      `Exposition = véhicules × valeur du véhicule. ${m.estimatedShare} % de l’exposition reposent sur des estimations (nombre de véhicules d’après la surface ou limite circulaire estimée) et sont marqués « estimé ».`,
+      `Exposition = véhicules × valeur par véhicule : valeur du portefeuille ${m.vehicleValue} EUR${m.ownValueSites > 0 ? ` (sites avec une valeur propre : ${m.ownValueSites})` : ""}. ${m.estimatedShare} % de l’exposition reposent sur des estimations (nombre de véhicules d’après la surface ou limite circulaire estimée) et sont marqués « estimé ».`,
       `Cumuls : sites chaînés par voisins ≤ ${m.radiusKm} km (single linkage) ; un cumul peut dépasser largement ${m.radiusKm} km.`,
       `Les sites refusés (statut d’examen « refuser », ici ${m.declined}) ne comptent dans aucun cumul ni aucun total du portefeuille ; ils restent dans le tableau des sites.`,
       `Sources de données : ${m.sources}.`,
@@ -456,6 +499,13 @@ const EN_HEADINGS: Record<keyof (typeof LABELS)["en"]["columns"], string> = {
   productLimit: "Maximum indemnity (EUR)",
   deductible: "Deductible (EUR)",
   clusterId: "Accumulation",
+  vehicleValue: "Value per vehicle (EUR)",
+  vehicleValueSource: "Value per vehicle source",
+  exposureSource: "Exposure basis",
+  deductibleText: "Deductible as stated (not in net EAL)",
+  declaredVehicles: "Vehicles reported",
+  parametersId: "Parameter ID",
+  parametersCurrent: "Computed with current parameters",
 };
 
 export function exportLabels(locale: ExportLocale = "en"): ExportLabels & {
@@ -480,12 +530,18 @@ export function sourceName(
 }
 
 export interface MethodFacts {
+  /** Formula lines in words, for the PDF (its fonts have no λ, Σ, ≈). */
+  plain: boolean;
   withBasis: number;
   analyzed: number;
   lambdas: string;
   shares: string;
   severities: string;
   meanSeverity: string;
+  /** The portfolio's value per vehicle (EUR), formatted. */
+  vehicleValue: string;
+  /** Sites priced with their own value per vehicle. */
+  ownValueSites: number;
   estimatedShare: number;
   radiusKm: number;
   /** Declined sites: left out of accumulations and portfolio sums. */
@@ -541,7 +597,10 @@ export function calibrationText(
   const documented = [calibration.source, calibration.date]
     .filter(Boolean)
     .join(", ");
-  return CALIBRATION_TEXT[locale](calibration.status, documented);
+  return CALIBRATION_TEXT[locale](
+    calibration.status,
+    localizeIsoDates(documented, locale),
+  );
 }
 
 /** The figures quoted in the methodology block, from the session itself. */
@@ -549,6 +608,7 @@ export function methodFacts(
   session: Session,
   parameters: RiskParameters,
   locale: ExportLocale,
+  plain = false,
 ): MethodFacts {
   const intl = LABELS[locale].intl;
   const n = (v: number, digits = 3): string =>
@@ -559,10 +619,13 @@ export function methodFacts(
   const sources = new Set<string>();
   const versions = new Set<string>();
   for (const d of session.dealerships) {
-    for (const e of d.risk?.evidence ?? []) sources.add(e.source);
+    for (const e of d.risk?.evidence ?? [])
+      sources.add(provenanceText(e.source, locale));
     if (d.risk?.modelVersion) versions.add(d.risk.modelVersion);
   }
+  const calibration = calibrationText(parameters, locale);
   return {
+    plain,
     withBasis: coverage.withBasis,
     analyzed: coverage.analyzed,
     lambdas: ([1, 2, 3, 4, 5, 6] as const)
@@ -583,6 +646,10 @@ export function methodFacts(
       .map((v) => n(v, 0))
       .join(" / "),
     meanSeverity: n(meanHailSeverityEur(parameters), 0),
+    vehicleValue: n(parameters.vehicleValueCarEur, 0),
+    ownValueSites: session.dealerships.filter(
+      (d) => d.vehicleValueEur != null && d.vehicleValueEur > 0,
+    ).length,
     estimatedShare: Math.round(estimatedExposure(counted).share * 100),
     radiusKm: parameters.accumulationRadiusKm,
     declined: session.dealerships.length - counted.length,
@@ -590,7 +657,7 @@ export function methodFacts(
     modelVersions: versions.size
       ? [...versions].sort().join(", ")
       : RISK_MODEL_VERSION,
-    calibration: calibrationText(parameters, locale),
+    calibration: plain ? plainCalibration(calibration, locale) : calibration,
     scenarioPct: parameters.scenarioDamageMedium.toLocaleString(intl, {
       style: "percent",
       maximumFractionDigits: 1,
@@ -613,12 +680,18 @@ export function siteCalibrationText(
     if (line.startsWith(PLACEHOLDER_LINE))
       return CALIBRATION_TEXT[locale]("placeholder", "");
     const own = OWN_LINE.exec(line);
-    if (own) return CALIBRATION_TEXT[locale]("own", own[1] ?? "");
+    if (own)
+      return CALIBRATION_TEXT[locale](
+        "own",
+        localizeIsoDates(own[1] ?? "", locale),
+      );
     if (line.startsWith(CALIBRATED_PREFIX)) {
       const documented = line.slice(CALIBRATED_PREFIX.length);
       return CALIBRATION_TEXT[locale](
         "calibrated",
-        documented === "source not stated" ? "" : documented,
+        documented === "source not stated"
+          ? ""
+          : localizeIsoDates(documented, locale),
       );
     }
   }
@@ -689,13 +762,17 @@ export function analysisDate(d: AnalyzedDealership): string | undefined {
     .filter((at): at is string => Boolean(at))
     .sort()
     .at(-1);
-  return (latest ?? d.risk?.computedAt)?.slice(0, 10);
+  const at = latest ?? d.risk?.computedAt;
+  return at ? localIsoDate(at) : undefined;
 }
 
 export function siteProvenance(d: AnalyzedDealership): SiteProvenance {
   return {
     vehicleSource: vehicleProvenance(d),
-    exposureEstimated: estimateReasons(d).length > 0,
+    // A declared sum insured is the client's figure, not an estimate.
+    exposureEstimated:
+      estimateReasons(d).length > 0 &&
+      exposureSource(d.detection, d.assetValue) !== "declared",
     ealStatus: !d.risk ? "pending" : hasEalBasis(d) ? "ok" : "noCount",
     boundarySource: d.boundary?.source,
     boundaryConfidence: d.boundary?.confidence,
@@ -766,6 +843,7 @@ const SITE_LABELS: Record<
     sources: {
       underwriter: "Underwriter",
       dealer: "Händler",
+      import: "Importdatei",
       model: "Bildmodell",
     },
   },
@@ -799,6 +877,7 @@ const SITE_LABELS: Record<
     sources: {
       underwriter: "underwriter",
       dealer: "dealer",
+      import: "import file",
       model: "image model",
     },
   },
@@ -832,6 +911,7 @@ const SITE_LABELS: Record<
     sources: {
       underwriter: "souscripteur",
       dealer: "concessionnaire",
+      import: "fichier importé",
       model: "modèle d'image",
     },
   },
@@ -856,7 +936,7 @@ export function siteAnswerHeadings(
  * gave the answers. Empty cells for questions nobody answered.
  */
 export function siteAnswerCells(
-  d: AnalyzedDealership,
+  d: Pick<AnalyzedDealership, "siteAnswers">,
   locale: ExportLocale,
   machine: boolean,
   thresholds?: ThresholdTable,

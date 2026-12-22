@@ -9,6 +9,7 @@ import {
 } from "@shared/types";
 import type { DiffStatus } from "@shared/portfolio-diff";
 import type { ExportLocale } from "./export-content";
+import { reportDate } from "./report-format";
 
 /**
  * Export texts of the underwriting workflow: review decision, notes and
@@ -20,10 +21,10 @@ import type { ExportLocale } from "./export-content";
 const LABELS = {
   de: {
     reviewStatus: {
-      open: "offen",
-      write: "zeichnen",
-      conditions: "mit Auflagen",
-      decline: "ablehnen",
+      open: "Offen",
+      write: "Zeichnen",
+      conditions: "Mit Auflagen",
+      decline: "Ablehnen",
     } satisfies Record<ReviewStatus, string>,
     reviewStatusNote:
       "Prüfstatus: eigene Entscheidung des Underwritings, keine Empfehlung der App.",
@@ -74,6 +75,8 @@ const LABELS = {
       vehicleValueEur: "Wert je Fahrzeug",
       productLimitEur: "Höchstentschädigung",
       deductibleEur: "Selbstbehalt",
+      deductibleText: "Selbstbehalt laut Angabe",
+      declaredVehicles: "Gemeldete Fahrzeuge",
       insured: "Geschäftsart",
       group: "Gruppe",
       salesPartner: "Vertriebspartner",
@@ -143,10 +146,10 @@ const LABELS = {
   },
   en: {
     reviewStatus: {
-      open: "open",
-      write: "write",
-      conditions: "write with conditions",
-      decline: "decline",
+      open: "Open",
+      write: "Write",
+      conditions: "With conditions",
+      decline: "Decline",
     } satisfies Record<ReviewStatus, string>,
     reviewStatusNote:
       "Review status: the underwriter's own decision, not a recommendation of the app.",
@@ -166,7 +169,8 @@ const LABELS = {
       notAnalyzed: "not analyzed",
     },
     history: {
-      sheet: "History",
+      // Not "History": Excel reserves that sheet name and ExcelJS throws.
+      sheet: "Change history",
       headings: [
         "Site",
         "Time",
@@ -197,6 +201,8 @@ const LABELS = {
       vehicleValueEur: "Value per vehicle",
       productLimitEur: "Maximum indemnity",
       deductibleEur: "Deductible",
+      deductibleText: "Deductible as stated",
+      declaredVehicles: "Declared vehicles",
       insured: "Business type",
       group: "Group",
       salesPartner: "Sales partner",
@@ -266,10 +272,10 @@ const LABELS = {
   },
   fr: {
     reviewStatus: {
-      open: "ouvert",
-      write: "souscrire",
-      conditions: "avec conditions",
-      decline: "refuser",
+      open: "Ouvert",
+      write: "Souscrire",
+      conditions: "Avec conditions",
+      decline: "Refuser",
     } satisfies Record<ReviewStatus, string>,
     reviewStatusNote:
       "Statut d'examen : décision propre du souscripteur, pas une recommandation de l'application.",
@@ -320,6 +326,8 @@ const LABELS = {
       vehicleValueEur: "Valeur par véhicule",
       productLimitEur: "Indemnité maximale",
       deductibleEur: "Franchise",
+      deductibleText: "Franchise selon indication",
+      declaredVehicles: "Véhicules déclarés",
       insured: "Type d'affaire",
       group: "Groupe",
       salesPartner: "Partenaire commercial",
@@ -420,7 +428,11 @@ export function changeValueText(
   return value;
 }
 
-/** One history entry as the cells of the history sheet (without the site). */
+/**
+ * One history entry as the cells of the history sheet (without the site).
+ * The first cell is the ISO timestamp: the sheet writes it as a date cell,
+ * the PDF in local time.
+ */
 export function historyCells(
   locale: ExportLocale,
   change: DealershipChange,
@@ -439,7 +451,7 @@ export function historyCells(
               change.imageDate
                 ? L.history.recount.replace(
                     "{date}",
-                    change.imageDate.slice(0, 10),
+                    reportDate(change.imageDate, locale),
                   )
                 : L.history.recountUndated
             })`
@@ -551,7 +563,10 @@ export function parameterLogLabels(
   return PARAMETER_LOG_LABELS[locale] as (typeof PARAMETER_LOG_LABELS)["de"];
 }
 
-/** The parameter change log as table rows, one per changed parameter. */
+/**
+ * The parameter change log as table rows, one per changed parameter. The
+ * first cell is the ISO timestamp, as in `historyCells`.
+ */
 export function parameterLogRows(
   locale: ExportLocale,
   log: readonly ParameterLogEntry[] | undefined,
@@ -567,7 +582,9 @@ export function parameterLogRows(
           : "false"
         : key === "hailCalibrationStatus"
           ? (L.status[v as keyof typeof L.status] ?? v ?? "")
-          : (v ?? "");
+          : key === "hailCalibrationDate"
+            ? reportDate(v, locale)
+            : (v ?? "");
   return (log ?? []).flatMap((entry) =>
     entry.changes.map((change) => [
       entry.at,
@@ -576,7 +593,7 @@ export function parameterLogRows(
       text(change.key, change.before),
       text(change.key, change.after),
       L.status[entry.calibrationStatus],
-      [entry.calibrationSource, entry.calibrationDate]
+      [entry.calibrationSource, reportDate(entry.calibrationDate, locale)]
         .filter(Boolean)
         .join(", "),
     ]),

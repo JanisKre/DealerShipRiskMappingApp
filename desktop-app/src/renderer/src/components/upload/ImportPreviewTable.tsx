@@ -44,6 +44,9 @@ import { localizeImportIssue } from "./importMessages";
 /** Preview rows listed at first; more on demand, so the dialog stays light. */
 const PREVIEW_PAGE = 50;
 
+/** Skipped rows listed right away; more start folded. */
+const SKIPPED_OPEN_MAX = 5;
+
 type AddressCheck = AddressCheckResult;
 
 /**
@@ -259,6 +262,28 @@ export function ImportPreviewTable({
         )}
       </div>
 
+      {/* Above the rows: what the file held but the import leaves out, and
+          why. A long list starts closed, so the preview stays in view. */}
+      {skipped.length > 0 && (
+        <Disclosure
+          defaultOpen={skipped.length <= SKIPPED_OPEN_MAX}
+          title={t("importPreview.skippedRows", {
+            count: new Set(skipped.map((s) => s.row)).size,
+          })}
+        >
+          <ul className="space-y-0.5 text-xs">
+            {skipped.map((issue, index) => (
+              <li key={`${issue.row}-${index}`}>
+                <span className="tabular-nums text-muted-foreground">
+                  {t("importPreview.rowLabel", { row: issue.row })}
+                </span>{" "}
+                {localizeImportIssue(t, issue.message)}
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+
       {/* No scroll area of its own: the dialog body is the one scroll. */}
       <div className="rounded-md border">
         <Table>
@@ -314,6 +339,22 @@ export function ImportPreviewTable({
                 ...(row.coordinateWarning &&
                 row.renewal?.match.kind !== "matched"
                   ? [t(`importPreview.coords.${row.coordinateWarning}`)]
+                  : []),
+                ...(row.postcodeWarning
+                  ? [
+                      row.postcodeWarning.kind === "missing"
+                        ? t("importPreview.postcodeMissing")
+                        : t("importPreview.postcodeMalformed", {
+                            found: row.postcodeWarning.found,
+                          }),
+                    ]
+                  : []),
+                ...(row.possibleDuplicateOfRow != null
+                  ? [
+                      t("importPreview.possibleDuplicateRow", {
+                        row: row.possibleDuplicateOfRow,
+                      }),
+                    ]
                   : []),
                 ...(row.renewal?.match.kind === "ambiguous"
                   ? [
@@ -460,28 +501,6 @@ export function ImportPreviewTable({
           })}
         </Button>
       )}
-
-      {/* Open: dropped rows (exact repeats, rows without a name) are listed
-          with their reason instead of hiding behind a count (UW-18). */}
-      {skipped.length > 0 && (
-        <Disclosure
-          defaultOpen
-          title={t("importPreview.skippedRows", {
-            count: new Set(skipped.map((s) => s.row)).size,
-          })}
-        >
-          <ul className="space-y-0.5 text-xs">
-            {skipped.map((issue, index) => (
-              <li key={`${issue.row}-${index}`}>
-                <span className="tabular-nums text-muted-foreground">
-                  {t("importPreview.rowLabel", { row: issue.row })}
-                </span>{" "}
-                {localizeImportIssue(t, issue.message)}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-      )}
     </div>
   );
 }
@@ -493,6 +512,7 @@ function RenewalCell({
   const { t } = useTranslation();
   const renewal = row.renewal;
   if (renewal?.match.kind !== "matched") return <></>;
+  const answers = renewal.answers ?? [];
   return (
     <div className="space-y-0.5">
       <span className="flex items-start gap-1 text-success">
@@ -503,7 +523,7 @@ function RenewalCell({
           })}
         </span>
       </span>
-      {renewal.changes.length === 0 ? (
+      {renewal.changes.length + answers.length === 0 ? (
         <span className="block text-muted-foreground">
           {t("workflow.renewal.noChanges")}
         </span>
@@ -521,6 +541,15 @@ function RenewalCell({
               <span className="whitespace-nowrap">
                 {contractValueText(t, change.field, change.after)}
               </span>
+            </li>
+          ))}
+          {answers.map(({ before, after }) => (
+            <li key={after.question} className="break-words">
+              <span className="text-muted-foreground">
+                {t(`portfolioImport.field.${after.question}`)}:
+              </span>{" "}
+              {before ? t(`siteQuestions.value.${before.value}`) : "–"} →{" "}
+              {t(`siteQuestions.value.${after.value}`)}
             </li>
           ))}
         </ul>

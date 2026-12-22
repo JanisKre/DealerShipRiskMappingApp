@@ -10,6 +10,7 @@ import {
   type AnalyzedDealership,
   type ReviewStatus,
 } from "@shared/types";
+import { renewedAfterReview } from "@shared/renewal";
 import { Input } from "@renderer/components/ui/input";
 import { Label } from "@renderer/components/ui/label";
 import { Textarea } from "@renderer/components/ui/textarea";
@@ -41,6 +42,7 @@ export function ReviewDecisionSection({
   const setReviewDecision = useAppStore((s) => s.setReviewDecision);
   const editor = useEditorShortName();
   const status = d.review?.status ?? "open";
+  const renewedAt = renewedAfterReview(d);
   const [reason, setReason] = useState(d.review?.reason ?? "");
   useEffect(() => setReason(d.review?.reason ?? ""), [d.id, d.review?.reason]);
 
@@ -133,6 +135,13 @@ export function ReviewDecisionSection({
             })
           : t("workflow.review.undecided")}
       </p>
+      {renewedAt && (
+        <p className="text-xs text-warning-foreground">
+          {t("workflow.review.beforeRenewal", {
+            date: formatDateTime(renewedAt),
+          })}
+        </p>
+      )}
     </div>
   );
 }

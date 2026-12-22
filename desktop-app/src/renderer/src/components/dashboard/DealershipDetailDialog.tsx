@@ -53,7 +53,11 @@ import {
   exposureSource,
   isAreaEstimatedDetection,
 } from "@shared/risk-math";
-import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
+import {
+  countedNoVehicles,
+  hasDeclaredExposure,
+  hasEalBasis,
+} from "@shared/estimates";
 import { NoEalBadge } from "./EstimateMark";
 import { DetectionImageryNote } from "./DetectionImageryNote";
 import { ImageryHistorySection } from "./ImageryHistorySection";
@@ -100,7 +104,6 @@ import {
 import { PortfolioMetaSection, NotesSection } from "./detail/ContractSections";
 import { ReviewDecisionSection } from "./detail/ReviewDecisionSection";
 import { exportIncludesNotes } from "@renderer/lib/exportOptions";
-import { localizedReportLine, reportSourceLines } from "./locationReportItem";
 
 /**
  * Detail dialog for a location, built for progressive disclosure:
@@ -370,13 +373,10 @@ function DetailBody({
         reviewNotes: attention
           .map((item) => item.title.slice(0, 300))
           .slice(0, 12),
-        // "Sources and limitations" in the report's language: the same
-        // translations as the dialog's sources tab.
-        sourceLines: reportSourceLines(d).map((line) =>
-          localizedReportLine(t, line).slice(0, 600),
-        ),
         // The site's image series: the report prints its state flights.
         ...(sessionId ? { sessionId } : {}),
+        // The value per vehicle and the net view need the parameters.
+        parameters,
         // Notes, review reason and history only when the user opted in.
         includeNotes: await exportIncludesNotes(),
       });
@@ -613,6 +613,7 @@ function DetailBody({
                 <NoEalBadge
                   className="text-xs"
                   zeroCounted={countedNoVehicles(d)}
+                  declaredExposure={hasDeclaredExposure(d)}
                 />
               ) : (
                 eur(d.risk?.eal)

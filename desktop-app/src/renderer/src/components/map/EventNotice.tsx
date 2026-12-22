@@ -4,6 +4,8 @@ import { notify } from "@renderer/lib/notify";
 import { Copy, Mail } from "lucide-react";
 import type { HailEventHit } from "@shared/hail-events";
 import { noticeFacts, noticeSites } from "@shared/event-notice";
+import type { AnalyzedDealership } from "@shared/types";
+import { eventNoticeList } from "@renderer/lib/eventNoticeList";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -21,29 +23,39 @@ import {
  * Event watch: the locations a real hail event reached, as a list to copy
  * and, with an AI provider, as a drafted message to the dealerships. The
  * app sends nothing. Radar shows where hail was likely, not damage, and the
- * stress-test loss is left out of both texts.
+ * stress-test loss is left out of both texts. The copied list carries the
+ * address and contract number; the facts for the AI never do.
  */
 export function EventNotice({
   eventName,
+  timed,
   hits,
   radiusKm,
-  names,
+  dealerships,
 }: Readonly<{
   eventName: string;
+  /** False for a footprint without times. */
+  timed: boolean;
   hits: readonly HailEventHit[];
   radiusKm: number;
-  names: ReadonlyMap<string, string>;
+  dealerships: ReadonlyMap<string, AnalyzedDealership>;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
-  const sites = useMemo(() => noticeSites(hits, names), [hits, names]);
+  const sites = useMemo(
+    () =>
+      noticeSites(
+        hits,
+        new Map([...dealerships.values()].map((d) => [d.id, d.name])),
+      ),
+    [hits, dealerships],
+  );
   if (sites.length === 0) return null;
 
-  const list = [
-    t("eventNotice.listHeading", { event: eventName, count: sites.length }),
-    ...sites.map(
-      (s) => `- ${s.name}: ${s.date}, ${t(`radarHail.class.${s.hailClass}`)}`,
-    ),
-  ].join("\n");
+  const list = eventNoticeList(
+    t,
+    { name: eventName, timed, hits },
+    dealerships,
+  );
 
   // A popover from a small button: the card must not grow over the map's
   // drag handle.

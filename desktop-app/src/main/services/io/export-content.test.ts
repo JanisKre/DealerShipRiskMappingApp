@@ -113,7 +113,7 @@ describe("calibration status in exports", () => {
         },
         "de",
       ),
-    ).toBe("λ, p und S sind kalibriert (Loss data, 2026-12-01).");
+    ).toBe("λ, p und S sind kalibriert (Loss data, 01.12.2026).");
   });
 
   it("puts status, net formula and zone model into the method lines", () => {

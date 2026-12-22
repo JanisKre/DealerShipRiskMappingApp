@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROTECTION_QUESTIONS } from "./site-questions";
 
 /**
  * Fields a portfolio column can be mapped to. The parser recognises common
@@ -22,11 +23,36 @@ export const IMPORT_FIELDS = [
   "group",
   "productLimitEur",
   "deductibleEur",
+  "deductibleText",
+  "vehicleValueEur",
+  "declaredVehicles",
+  "hailNet",
+  "canopy",
+  "parkingStructure",
   "website",
   "contractId",
 ] as const;
 export const ImportFieldSchema = z.enum(IMPORT_FIELDS);
 export type ImportField = z.infer<typeof ImportFieldSchema>;
+
+/**
+ * Import fields that answer a site question of the same name
+ * (shared/site-questions.ts): the broker's hail-protection columns.
+ */
+export const PROTECTION_IMPORT_FIELDS = PROTECTION_QUESTIONS;
+
+/**
+ * Plausible ranges of imported figures. A value outside is imported as it
+ * stands, with a hint in the preview: it usually means a lost unit ("3.6"
+ * for 3.6 million) or a wrong column. Screening limits, set wide on
+ * purpose; they are no underwriting limits.
+ */
+/** Sum insured of a site: less than a few used cars, or amounts in T€. */
+export const PLAUSIBLE_SUM_INSURED_EUR = { min: 10_000, max: 500_000_000 };
+/** Mean value per vehicle: below scrap value, or a whole stock's value. */
+export const PLAUSIBLE_VEHICLE_VALUE_EUR = { min: 1_000, max: 500_000 };
+/** Vehicles at one site: more than the largest storage lots hold. */
+export const PLAUSIBLE_DECLARED_VEHICLES = { min: 0, max: 20_000 };
 
 /**
  * What a column's values look like, computed locally from the file. The
@@ -52,6 +78,11 @@ export const ImportColumnSchema = z.object({
   hint: ColumnHintSchema,
   /** Field the column feeds, null when the parser does not use it. */
   field: ImportFieldSchema.nullable(),
+  /**
+   * Why a known header feeds no field. `annualLimit`: a maximum indemnity
+   * per year; the app only calculates with one per event.
+   */
+  notice: z.enum(["annualLimit"]).optional(),
 });
 export type ImportColumn = z.infer<typeof ImportColumnSchema>;
 

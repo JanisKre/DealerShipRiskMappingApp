@@ -9,10 +9,12 @@ import type {
   AnalyzedDealership,
   HailHistory,
   RiskEvidence,
+  RiskParameters,
 } from "@shared/types";
 import { outerRings } from "@shared/boundary-geometry-utils";
 import { RISK_MODEL_VERSION, DETECTION_ZOOM } from "@shared/constants";
 import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
+import type { ThresholdTable } from "@shared/site-questions";
 import { defaultHailStation } from "@shared/hail-history-station";
 import { getHailHistory } from "../hail/hail-history/hail-history.service";
 import {
@@ -21,9 +23,26 @@ import {
 } from "../imagery/tiles.service";
 import {
   siteCalibrationText,
+  siteNetCells,
   siteProvenance,
   sourceName,
 } from "./export-content";
+import {
+  computedWithCurrent,
+  contractLabels,
+  deductibleText,
+  noEalText,
+  protectionText,
+  siteExposureSource,
+  vehicleValue,
+} from "./contract-content";
+import { reportDate, reportDateTime } from "./report-format";
+import { plainCalibration } from "./pdf-method";
+import {
+  evidenceText,
+  limitationText,
+  provenanceText,
+} from "@shared/provenance-text";
 import type { ExportedSeries } from "@shared/stock-series";
 import { reportCommentary } from "@shared/report-commentary";
 import { historyCells, workflowLabels } from "./workflow-export-labels";
@@ -367,12 +386,18 @@ export interface LocationReportInput {
   locale: ReportLocale;
   /** Localized titles of the open review points, from the renderer. */
   reviewNotes: string[];
-  /** Sources and limitations translated by the renderer (see the IPC schema). */
-  sourceLines?: string[];
   /** The portfolio, to read the site's image series (state flights only). */
   sessionId?: string;
   /** Print notes, review reason and history (opt-in, default off). */
   includeNotes?: boolean;
+  /**
+   * The portfolio's parameters: the value per vehicle, the net EAL and
+   * whether the result was computed with them. Without them (an older
+   * caller) the report prints only the site's own value.
+   */
+  parameters?: RiskParameters;
+  /** Measured thresholds of the site-question engines (settings). */
+  thresholds?: ThresholdTable;
 }
 
 /** History entries printed in a site report (the newest ones). */
@@ -495,7 +520,7 @@ export function buildCombinedReportPdf(
   const L = LABELS[locale];
   const W = workflowLabels(locale);
   const intl = INTL_LOCALE[locale];
-  const doc = newReportDoc();
+  const doc = newReportDoc(locale);
   const tocPages = Math.ceil(parts.length / TOC_LINES_PER_PAGE);
   for (let i = 1; i < tocPages; i++) doc.addPage();
   const startPages: number[] = [];
@@ -741,9 +766,10 @@ async function renderAerialImage(
 // --- PDF ---------------------------------------------------------------
 
 /** An empty A4 report document. */
-function newReportDoc(): jsPDF {
+function newReportDoc(locale: ReportLocale): jsPDF {
   return withPdfSafeText(
     new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }),
+    locale,
   );
 }
 
@@ -755,7 +781,7 @@ export function buildLocationReportPdf(
   now: Date,
   series: ExportedSeries | null = null,
 ): ArrayBuffer {
-  const doc = newReportDoc();
+  const doc = newReportDoc(input.locale);
   drawLocationReport(doc, input, image, history, now, series);
   return doc.output("arraybuffer");
 }
@@ -875,6 +901,16 @@ function drawLocationReport(
     : boundary?.confirmedAt
       ? L.boundaryConfirmed
       : "";
+  const C = contractLabels(locale);
+  const provenance = siteProvenance(d);
+  const value = input.parameters
+    ? vehicleValue(d, input.parameters)
+    : d.vehicleValueEur != null
+      ? { eur: d.vehicleValueEur, source: "site" as const }
+      : null;
+  const ealNet = input.parameters
+    ? siteNetCells(d, input.parameters).ealNet
+    : null;
   const rows: Array<[string, string]> = [
     [
       L.hailZone,
@@ -887,16 +923,44 @@ function drawLocationReport(
     [
       L.hailEal,
       siteProvenance(d).ealStatus === "noCount"
-        ? L.noVehicleCount
+        ? noEalText(d, locale) || L.noVehicleCount
         : eur(d.risk?.eal),
     ],
+    ...(ealNet == null
+      ? []
+      : [[C.netEal, `${eur(ealNet)} (${C.netEalHint})`] as [string, string]]),
     [
       L.vehicles,
       vehicles == null
         ? "-"
-        : `${num(vehicles)}${vehicleSource ? ` (${vehicleSource})` : ""}`,
+        : [
+            `${num(vehicles)}${vehicleSource ? ` (${vehicleSource})` : ""}`,
+            provenance.imageDate
+              ? C.image(reportDate(provenance.imageDate, locale))
+              : detection?.imagery
+                ? C.imageUndated
+                : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
     ],
-    [L.exposure, eur(d.risk?.exposureEur)],
+    ...(d.declaredVehicles != null
+      ? [[C.declaredVehicles, num(d.declaredVehicles)] as [string, string]]
+      : []),
+    ...(value
+      ? [
+          [
+            C.valuePerVehicle,
+            `${eur(value.eur)} (${C.valueSource[value.source]})`,
+          ] as [string, string],
+        ]
+      : []),
+    [
+      L.exposure,
+      `${eur(d.risk?.exposureEur)}${
+        d.risk ? ` (${C.exposureSource[siteExposureSource(d)]})` : ""
+      }`,
+    ],
     [L.area, boundary ? `${num(boundary.areaSqm)} m²` : "-"],
     [
       L.boundary,
@@ -910,27 +974,35 @@ function drawLocationReport(
             .join(" · ")
         : "-",
     ],
+  ];
+  // The underwriter's own decision record, not an assessment of the app.
+  const W = workflowLabels(locale);
+  const reviewStatus = [
+    W.reviewStatus[d.review?.status ?? "open"],
+    d.review?.editor,
+    d.review ? reportDate(d.review.at, locale) : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Two pairs per row, so the contract terms fit on the first page. Terms
+  // that are not set show "-": a missing sum insured is information.
+  const contractRows = [
     [
+      C.contractId,
+      d.contractId ?? "-",
       L.business,
       // As in the app: a location not marked as existing is new business.
       d.insured === true ? L.existing : L.fresh,
     ],
-  ];
-  if (d.productLimitEur != null)
-    rows.push([L.productLimit, eur(d.productLimitEur)]);
-  if (d.deductibleEur != null) rows.push([L.deductible, eur(d.deductibleEur)]);
-  // The underwriter's own decision record, not an assessment of the app.
-  const W = workflowLabels(locale);
-  rows.push([
-    W.headings.reviewStatus,
+    [C.sumInsured, eur(d.assetValue), L.productLimit, eur(d.productLimitEur)],
     [
-      W.reviewStatus[d.review?.status ?? "open"],
-      d.review?.editor,
-      d.review ? new Date(d.review.at).toLocaleDateString(intl) : undefined,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  ]);
+      L.deductible,
+      deductibleText(d, locale, eur) || "-",
+      C.protection,
+      protectionText(d, locale, input.thresholds),
+    ],
+    [W.headings.reviewStatus, reviewStatus, "", ""],
+  ];
 
   autoTable(doc, {
     startY: y,
@@ -941,6 +1013,24 @@ function drawLocationReport(
     styles: { fontSize: 8.5, cellPadding: 3.5, textColor: 20 },
     headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: "bold" },
     columnStyles: { 0: { cellWidth: 170, textColor: 80 } },
+  });
+  y =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? y;
+  autoTable(doc, {
+    startY: y + 8,
+    head: [[C.contractTitle, "", "", ""]],
+    body: contractRows,
+    theme: "grid",
+    rowPageBreak: "avoid",
+    margin: { left: margin, right: margin, bottom: 60 },
+    styles: { fontSize: 8.5, cellPadding: 3, textColor: 20 },
+    headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: "bold" },
+    columnStyles: {
+      0: { cellWidth: 108, textColor: 80 },
+      1: { cellWidth: 150 },
+      2: { cellWidth: 104, textColor: 80 },
+    },
   });
   y =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
@@ -1004,7 +1094,21 @@ function drawLocationReport(
       );
     // The calibration status the site was scored with (placeholder, own
     // values or calibrated), not always "placeholder".
-    paragraph(siteCalibrationText(d, locale) ?? L.placeholder, 100);
+    paragraph(
+      plainCalibration(siteCalibrationText(d, locale) ?? L.placeholder, locale),
+      100,
+    );
+  }
+  // Also without an EAL: the exposure depends on the parameters too.
+  if (detail || d.risk?.parametersId) {
+    if (!detail) {
+      section(L.derivation);
+      paragraph(noEalText(d, locale));
+    }
+    if (d.risk?.parametersId)
+      paragraph(`${C.parametersId}: ${d.risk.parametersId}`, 100, 7.5);
+    if (input.parameters && computedWithCurrent(d, input.parameters) === false)
+      paragraph(C.siteParametersStale);
     y += 4;
   }
 
@@ -1153,9 +1257,10 @@ function drawLocationReport(
         );
         paragraph(
           [
-            new Date(at).toLocaleString(intl),
+            reportDateTime(at, locale),
             [what, field].filter(Boolean).join(" – "),
-            from || to ? `${from || "-"} -> ${to || "-"}` : "",
+            // A first value has no "before": only what was set.
+            from ? `${from} -> ${to || "-"}` : to,
             editor,
             reason,
           ]
@@ -1170,10 +1275,7 @@ function drawLocationReport(
   }
 
   section(L.sources);
-  for (const line of input.sourceLines?.length
-    ? input.sourceLines
-    : evidenceLines(d))
-    paragraph(`- ${line}`, 70, 7.5);
+  for (const line of evidenceLines(d, locale)) paragraph(`- ${line}`, 70, 7.5);
 
   // Footer: disclaimer on every page (the sources can spill onto a second).
   const pages = doc.getNumberOfPages();
@@ -1230,12 +1332,15 @@ function boundarySourceText(
 }
 
 /**
- * Source, method and limitations of every evidence record, deduplicated,
- * with the boundary engine's own account of how it chose the lot. The
- * detail dialog no longer shows that account, so the report is where it is
- * kept.
+ * Source, method and limitations of every evidence record in the report's
+ * language (`shared/provenance-text.ts`), deduplicated, with the boundary
+ * engine's own account of how it chose the lot. The detail dialog no longer
+ * shows that account, so the report is where it is kept.
  */
-export function evidenceLines(d: AnalyzedDealership): string[] {
+export function evidenceLines(
+  d: AnalyzedDealership,
+  locale: ReportLocale,
+): string[] {
   const records: RiskEvidence[] = [
     ...(d.risk?.evidence ?? []),
     ...(d.boundary?.evidence ? [d.boundary.evidence] : []),
@@ -1243,14 +1348,17 @@ export function evidenceLines(d: AnalyzedDealership): string[] {
   ];
   const lines = new Set<string>();
   for (const e of records) {
-    lines.add(`${e.source}: ${e.method}${e.fallbackUsed ? " (fallback)" : ""}`);
+    lines.add(evidenceText(e, locale));
   }
-  for (const reason of d.boundary?.quality?.reasons ?? []) lines.add(reason);
+  for (const reason of d.boundary?.quality?.reasons ?? [])
+    lines.add(provenanceText(reason, locale));
   for (const limitation of [
     ...records.flatMap((e) => e.limitations),
     ...(d.risk?.limitations ?? []),
   ]) {
-    lines.add(limitation);
+    lines.add(limitationText(d, limitation, locale));
   }
-  return [...lines].slice(0, 16);
+  // Never cut: a dropped limitation would go unnoticed. The report breaks
+  // onto further pages by itself.
+  return [...lines];
 }

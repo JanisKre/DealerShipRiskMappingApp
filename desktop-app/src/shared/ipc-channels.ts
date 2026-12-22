@@ -113,6 +113,8 @@ export const IPC = {
   exportLocationReport: "report:location", // one-page PDF per location
   exportReadonlyView: "report:readonlyView", // standalone HTML bundle
   exportComparison: "report:comparison", // portfolio comparison as Excel
+  exportHailEvent: "report:hailEvent", // locations a hail event reached, Excel/CSV
+  exportAsIfHistory: "report:asIfHistory", // as-if history per day, Excel/CSV
   exportLocationReports: "report:locations", // one site report per site, into a folder
 
   llmTestConnection: "llm:testConnection", // minimal request with the saved config

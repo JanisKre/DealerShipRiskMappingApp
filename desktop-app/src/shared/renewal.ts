@@ -6,13 +6,15 @@ import {
   type DealershipInput,
 } from "./types";
 import { addressKey, businessNameKey } from "./name-normalize";
+import type { SiteAnswer } from "./site-questions";
 
 /**
  * Renewal import ("Bestand aktualisieren"): rows of a new file are matched
  * to the sites already in the portfolio, and the matched sites get the
  * file's contract data (declared value, the site's own value per vehicle
  * where the file carries one, limit, deductible, business type, group,
- * sales partner, sub-portfolio). Boundaries, vehicle counts, manual
+ * sales partner, sub-portfolio, a deductible kept as text, the declared
+ * vehicle count) and its yes/no hail-protection answers. Boundaries, vehicle counts, manual
  * corrections, notes and review decisions stay. Pure and deterministic, so
  * the preview and the import read the same result.
  *
@@ -167,6 +169,11 @@ export function matchRenewalRows(
  * What a renewal changes at one site: every contract field the file row
  * carries a value for and that differs from the stored one. A field the
  * file leaves empty keeps the stored value (an empty cell is no removal).
+ *
+ * The deductible is one term in two forms, an amount or a text the app
+ * cannot calculate with. A row that states only one of them replaces the
+ * other: last year's 2,500 € must not stay in the net view when the file
+ * now says "10 % of the loss".
  */
 export function contractChanges(
   current: DealershipInput,
@@ -185,7 +192,80 @@ export function contractChanges(
       after,
     });
   }
+  const amount = row.deductibleEur != null;
+  const text = Boolean(row.deductibleText?.trim());
+  if (amount !== text) {
+    const field = amount ? "deductibleText" : "deductibleEur";
+    const before = current[field];
+    if (before !== undefined) changes.push({ field, before });
+  }
   return changes;
+}
+
+/** The file's answers that differ from what the last import stored. */
+export function importedAnswerChanges(
+  current: DealershipInput,
+  row: DealershipInput,
+): Array<{ before?: SiteAnswer; after: SiteAnswer }> {
+  return (row.siteAnswers ?? []).flatMap((after) => {
+    if (after.source !== "import") return [];
+    const before = current.siteAnswers?.find(
+      (a) => a.source === "import" && a.question === after.question,
+    );
+    if (before?.value === after.value) return [];
+    return [{ ...(before ? { before } : {}), after }];
+  });
+}
+
+/**
+ * Portfolio sites no row of the file refers to: possible departures (sold,
+ * cancelled). Pass every row of the file, not only the ticked ones. A site
+ * that an ambiguous row may mean is not called missing. Listed for the
+ * user to decide; the renewal never removes a site on its own.
+ */
+export function missingSites<T extends DealershipInput>(
+  rows: DealershipInput[],
+  matches: RenewalMatch[],
+  existing: T[],
+): T[] {
+  const matched = new Set<string>();
+  const addresses = new Set<string>();
+  const names = new Set<string>();
+  rows.forEach((row, index) => {
+    const match = matches[index];
+    if (match.kind === "matched") matched.add(match.existingId);
+    else if (match.kind === "ambiguous" && match.by === "address")
+      addresses.add(addressKey(bareAddress(row)));
+    else if (match.kind === "ambiguous") names.add(businessNameKey(row.name));
+  });
+  return existing.filter(
+    (d) =>
+      !matched.has(d.id) &&
+      !addresses.has(addressKey(bareAddress(d))) &&
+      !names.has(businessNameKey(d.name)),
+  );
+}
+
+/**
+ * When a renewal changed the contract data after the review decision was
+ * made: the date of the newest such renewal, else null. Derived from the
+ * change history, so a renewal that changed nothing at the site does not
+ * show, and neither do entries the history no longer keeps.
+ */
+export function renewedAfterReview(
+  d: Pick<DealershipInput, "review" | "history">,
+): string | null {
+  const review = d.review;
+  if (!review || review.status === "open") return null;
+  const decided = Date.parse(review.at);
+  return (
+    d.history?.findLast(
+      (entry) =>
+        entry.kind === "contractChanged" &&
+        entry.value === "renewal" &&
+        Date.parse(entry.at) > decided,
+    )?.at ?? null
+  );
 }
 
 /** The change-history entries of a renewal (one per changed field). */

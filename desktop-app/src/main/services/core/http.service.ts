@@ -7,6 +7,7 @@
  */
 
 import { EGRESS_BLOCKED } from "@shared/egress-hosts";
+import { HTTP_FAILED, HTTP_TIMED_OUT } from "@shared/domain-errors";
 import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import { currentAbortSignal } from "../analysis/job-signal";
 import { refusedEgressHost } from "./egress";
@@ -377,10 +378,9 @@ export async function fetchWithResilience(
       ) {
         return response;
       }
-      lastError = new HttpRequestError(
-        `HTTP request failed (${response.status})`,
-        { status: response.status },
-      );
+      lastError = new HttpRequestError(`${HTTP_FAILED} (${response.status})`, {
+        status: response.status,
+      });
       // The discarded answer's body is closed now, not at garbage collection.
       await response.body?.cancel().catch(() => undefined);
     } catch (error) {
@@ -403,7 +403,7 @@ export async function fetchWithResilience(
 
   throw lastError instanceof Error
     ? lastError
-    : new HttpRequestError("HTTP request failed");
+    : new HttpRequestError(HTTP_FAILED);
 }
 
 /**
@@ -711,7 +711,7 @@ async function fetchOnce(
     );
   } catch (error) {
     if (timedOut) {
-      throw new HttpRequestError("HTTP request timed out", { timedOut: true });
+      throw new HttpRequestError(HTTP_TIMED_OUT, { timedOut: true });
     }
     throw error;
   } finally {

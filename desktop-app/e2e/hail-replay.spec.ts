@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { DrmApi } from "../src/preload";
 import {
@@ -175,6 +178,35 @@ test("storms generated on the portfolio play and reach its locations", async () 
   await expect(
     section().getByRole("button", { name: /^Unwetter auf Portfolio #\d+/ }),
   ).toBeVisible();
+});
+
+test("the locations a storm reaches are saved as CSV and marked as simulated", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "drm-event-"));
+  const file = join(dir, "event.csv");
+  // The native dialog cannot be driven: it answers with a path.
+  await launched.app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = () =>
+      Promise.resolve({ canceled: false, filePath });
+  }, file);
+  try {
+    await result()
+      .getByRole("button", { name: /Trefferliste|exportieren/i })
+      .first()
+      .click();
+    await shot("hail-export-menu");
+    await page.getByRole("menuitem", { name: /CSV/ }).click();
+    await expect
+      .poll(() => readFile(file, "utf8").catch(() => ""))
+      .toContain("Autohaus West");
+    const csv = await readFile(file, "utf8");
+    expect(csv).toContain("SIMULATION");
+    expect(csv).toContain("Autohaus Ost");
+    expect(csv).toContain("Autohaus Nord");
+    if (process.platform !== "win32")
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("the least favourable track runs through two locations and follows the direction", async () => {

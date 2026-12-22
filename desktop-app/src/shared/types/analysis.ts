@@ -2,7 +2,6 @@
 import { z } from "zod";
 import { AiCommentarySchema } from "../ai-commentary";
 import { HandCountsSchema } from "../hand-count";
-import { SiteAnswersSchema } from "../site-questions";
 import {
   BOUNDARY_PERIODS_MAX,
   BoundaryPeriodSchema,
@@ -44,12 +43,6 @@ export const AnalyzedDealershipSchema = DealershipInputSchema.extend({
   hailZone: HailZoneSchema.optional(),
   /** Risk tier derived from the hail zone (Very Low ... Very High). */
   hailRiskTier: z.enum(HAIL_RISK_TIERS).optional(),
-  /**
-   * Answers to the site questions (shared/site-questions.ts) from the
-   * underwriter, the dealer and image models. Observations: they change
-   * neither the count, the boundary nor the hail EAL.
-   */
-  siteAnswers: SiteAnswersSchema.optional(),
   /**
    * AI commentary the user took into the site report (shared/ai-commentary.ts):
    * checked memo sentences with model, prompt id and dates. Printed as

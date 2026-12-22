@@ -5,9 +5,12 @@ import {
   changesExposure,
   contractChanges,
   editHistory,
+  importedAnswerChanges,
   matchRenewalRows,
+  missingSites,
   planRenewal,
   renewalHistory,
+  renewedAfterReview,
 } from "./renewal";
 
 function site(
@@ -318,5 +321,139 @@ describe("planRenewal", () => {
       ["b", "name"],
     ]);
     expect(plan.fresh.map((r) => r.id)).toEqual(["2"]);
+  });
+});
+
+describe("sites missing from the renewal file (UW-12)", () => {
+  const book = [
+    site("a", "Autohaus Alt", "Ring 2, 04109 Leipzig"),
+    site("b", "Autohaus Siegle", "Ring 5, 70173 Stuttgart"),
+    site("c", "Kette", "Weg 1, 01219 Dresden"),
+    site("d", "Kette", "Weg 9, 01219 Dresden"),
+  ];
+  const missing = (rows: DealershipInput[]): string[] =>
+    missingSites(rows, matchRenewalRows(rows, book), book).map((d) => d.id);
+
+  it("lists what no row names, but not what an unclear row may mean", () => {
+    expect(
+      missing([
+        row("1", "Autohaus Alt", "Ring 2, 04109 Leipzig"),
+        // Two branches of that name: ambiguous, so neither has left.
+        row("2", "Kette"),
+      ]),
+    ).toEqual(["b"]);
+  });
+});
+
+describe("a deductible stated as an amount or as text", () => {
+  it("replaces last year's amount by the new text, and the other way round", () => {
+    const amount = site("a", "A", undefined, { deductibleEur: 2500 });
+    const toText = contractChanges(
+      amount,
+      row("1", "A", undefined, { deductibleText: "10 % des Schadens" }),
+    );
+    expect(toText).toEqual([
+      { field: "deductibleText", after: "10 % des Schadens" },
+      { field: "deductibleEur", before: 2500 },
+    ]);
+    const renewed = applyContractChanges(amount, toText);
+    expect(renewed.deductibleEur).toBeUndefined();
+    expect(renewed.deductibleText).toBe("10 % des Schadens");
+
+    const back = applyContractChanges(
+      renewed,
+      contractChanges(
+        renewed,
+        row("2", "A", undefined, { deductibleEur: 5000 }),
+      ),
+    );
+    expect(back.deductibleEur).toBe(5000);
+    expect(back.deductibleText).toBeUndefined();
+  });
+
+  it("keeps both when the file states both or neither", () => {
+    const both = site("a", "A", undefined, {
+      deductibleEur: 2500,
+      deductibleText: "10 %, min. 2.500 €",
+    });
+    expect(contractChanges(both, row("1", "A"))).toEqual([]);
+    expect(contractChanges(both, { ...both, id: "1" })).toEqual([]);
+  });
+
+  it("records the declared vehicle count without a new exposure", () => {
+    const changes = contractChanges(
+      site("a", "A", undefined, { declaredVehicles: 40 }),
+      row("1", "A", undefined, { declaredVehicles: 55 }),
+    );
+    expect(renewalHistory(changes)).toEqual([
+      {
+        kind: "contractChanged",
+        field: "declaredVehicles",
+        value: "renewal",
+        before: 40,
+        after: 55,
+      },
+    ]);
+    expect(changesExposure(changes)).toBe(false);
+  });
+});
+
+describe("imported hail-protection answers", () => {
+  const answer = (
+    value: string,
+    source: "import" | "underwriter",
+  ): NonNullable<DealershipInput["siteAnswers"]>[number] => ({
+    question: "hailNet",
+    value,
+    source,
+    at: "2026-12-01T00:00:00Z",
+  });
+
+  it("compares with the last import only", () => {
+    const stored = site("a", "A", undefined, {
+      siteAnswers: [answer("no", "underwriter"), answer("yes", "import")],
+    });
+    expect(
+      importedAnswerChanges(stored, {
+        ...row("1", "A"),
+        siteAnswers: [answer("yes", "import")],
+      }),
+    ).toEqual([]);
+    expect(
+      importedAnswerChanges(stored, {
+        ...row("1", "A"),
+        siteAnswers: [answer("no", "import")],
+      }),
+    ).toEqual([
+      { before: answer("yes", "import"), after: answer("no", "import") },
+    ]);
+  });
+});
+
+describe("review decisions from before a renewal", () => {
+  const renewal = {
+    kind: "contractChanged" as const,
+    field: "assetValue" as const,
+    value: "renewal",
+    at: "2026-12-10T00:00:00Z",
+  };
+
+  it("names the renewal that came after the decision", () => {
+    const review = { status: "decline" as const, at: "2026-01-05T00:00:00Z" };
+    expect(renewedAfterReview({ review, history: [renewal] })).toBe(renewal.at);
+    expect(renewedAfterReview({ review, history: [] })).toBeNull();
+    expect(
+      renewedAfterReview({
+        review: { ...review, at: "2026-12-11T00:00:00Z" },
+        history: [renewal],
+      }),
+    ).toBeNull();
+    // A manual edit is no renewal.
+    expect(
+      renewedAfterReview({
+        review,
+        history: [{ ...renewal, value: undefined }],
+      }),
+    ).toBeNull();
   });
 });

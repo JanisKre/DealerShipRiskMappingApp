@@ -25,6 +25,27 @@ describe("localizeImportIssue", () => {
     );
   });
 
+  it("translates the notes on broker columns", () => {
+    expect(localizeImportIssue(t, "Duplicate of row 2 skipped")).toBe(
+      "portfolioImport.issue.duplicateOfRow(2)",
+    );
+    expect(
+      localizeImportIssue(
+        t,
+        "Deductible '5 %' kept as text, not used in the net calculation",
+      ),
+    ).toBe("portfolioImport.issue.deductibleText(5 %)");
+    expect(
+      localizeImportIssue(t, "Unrecognised answer 'evtl.' for hailNet ignored"),
+    ).toBe("portfolioImport.issue.unknownAnswer(evtl.)");
+    expect(
+      localizeImportIssue(t, "Implausible value 4 for assetValue"),
+    ).toMatch(/^portfolioImport\.issue\.implausible\.assetValue\(/);
+    expect(
+      localizeImportIssue(t, "Site answers of an image model not imported"),
+    ).toBe("portfolioImport.issue.modelAnswers");
+  });
+
   it("keeps unknown messages", () => {
     expect(localizeImportIssue(t, "Something else")).toBe("Something else");
   });

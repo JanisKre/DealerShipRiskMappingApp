@@ -18,9 +18,11 @@ import type {
   AsIfSite,
   CandidateDays,
 } from "@shared/as-if-history";
+import { asIfSitesOf } from "@shared/event-export";
 import { classDamageFromParameters } from "@shared/hail-events";
 import { Alert, AlertTitle } from "@renderer/components/ui/alert";
 import { EmptyState } from "@renderer/components/common/EmptyState";
+import { ExportFormatMenu } from "@renderer/components/common/ExportFormatMenu";
 import { Badge } from "@renderer/components/ui/badge";
 import { Skeleton } from "@renderer/components/ui/skeleton";
 import { Button } from "@renderer/components/ui/button";
@@ -49,7 +51,15 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import { eur, eurCompact, num, pct, uiLocale } from "@renderer/lib/format";
+import {
+  eur,
+  eurCompact,
+  exportLocale,
+  num,
+  pct,
+  uiLocale,
+} from "@renderer/lib/format";
+import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
 import { notify } from "@renderer/lib/notify";
 import { useHailSimActions } from "@renderer/lib/useHailSimActions";
 import { useAppStore } from "@renderer/store/appStore";
@@ -93,17 +103,7 @@ export function AsIfHistoryPanel({
   const actions = useHailSimActions();
 
   const sites = useMemo<AsIfSite[]>(
-    () =>
-      dealerships
-        .filter(
-          (d) => d.risk && Number.isFinite(d.lat) && Number.isFinite(d.lon),
-        )
-        .map((d) => ({
-          id: d.id,
-          lat: d.lat,
-          lon: d.lon,
-          exposureEur: Math.max(0, d.risk?.exposureEur ?? 0),
-        })),
+    () => asIfSitesOf(dealerships),
     [dealerships],
   );
   const byId = useMemo(
@@ -209,6 +209,22 @@ export function AsIfHistoryPanel({
     if (!id) return;
     await actions.open(id, true);
     navigate("/map");
+  }
+
+  /** The days as a file; main computes them again for the same sites. */
+  async function exportDays(format: "excel" | "csv"): Promise<void> {
+    try {
+      const { path } = await window.api.exportAsIfHistory({
+        sessionId: await savedPortfolioId(),
+        format,
+        locale: exportLocale(),
+        radiusKm,
+        siteIds: sites.map((site) => site.id),
+      });
+      if (path) notify.exported("dashboard.asIf.exported", path);
+    } catch (err) {
+      notify.error(t("ui.exportFailed"), { cause: err });
+    }
   }
 
   const days = useMemo(() => daysByLoss(history?.days ?? []), [history]);
@@ -506,8 +522,8 @@ export function AsIfHistoryPanel({
                 {t("dashboard.asIf.stationNote")}
               </p>
             )}
-            {days.length > INITIAL_ROWS && (
-              <div className="flex justify-center">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {days.length > INITIAL_ROWS && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -517,8 +533,12 @@ export function AsIfHistoryPanel({
                     ? t("dashboard.showLess")
                     : t("dashboard.showAll", { count: days.length })}
                 </Button>
-              </div>
-            )}
+              )}
+              <ExportFormatMenu
+                label={t("dashboard.asIf.export")}
+                onExport={exportDays}
+              />
+            </div>
           </>
         )}
 

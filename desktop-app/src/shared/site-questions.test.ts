@@ -281,3 +281,35 @@ describe("comparison with labelled locations", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe("answers from an imported file", () => {
+  const from = (source: SiteAnswer["source"], value: string): SiteAnswer => ({
+    question: "hailNet",
+    value,
+    source,
+    at: "2026-12-01T00:00:00Z",
+    ...(source === "model" ? { engine: "openai", model: "m" } : {}),
+  });
+
+  it("rank below a person's answer and above a model's", () => {
+    expect(
+      resolveAnswer([from("model", "no"), from("import", "yes")], "hailNet")
+        .answer?.source,
+    ).toBe("import");
+    expect(
+      resolveAnswer([from("import", "yes"), from("dealer", "no")], "hailNet")
+        .value,
+    ).toBe("no");
+  });
+
+  it("are no label for the calibration", () => {
+    const decided: SiteAnswer = {
+      ...from("model", "yes"),
+      probabilities: { yes: 0.9, no: 0.1 },
+      probabilityKind: "decision",
+    };
+    expect(
+      calibrate([{ siteAnswers: [decided, from("import", "yes")] }]),
+    ).toEqual([]);
+  });
+});

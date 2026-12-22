@@ -3,11 +3,16 @@ import { lookupHailZone } from "@shared/hail-zones";
 import ExcelJS from "exceljs";
 import { normalizeWebsiteUrl } from "@shared/website";
 import {
+  PLAUSIBLE_DECLARED_VEHICLES,
+  PLAUSIBLE_SUM_INSURED_EUR,
+  PLAUSIBLE_VEHICLE_VALUE_EUR,
+  PROTECTION_IMPORT_FIELDS,
   columnHint,
   type ColumnOverrides,
   type ImportColumn,
   type ImportField,
 } from "@shared/import-fields";
+import type { SiteAnswer } from "@shared/site-questions";
 import { normalizeXlsx } from "./xlsx-normalize";
 import type {
   DealershipInput,
@@ -20,7 +25,8 @@ import type {
  * `exceljs` dependency already present).
  * Expected columns (case-insensitive, flexible): name, address, lat, lon, value,
  * insured / business type, salespartner, subportfolio, group, limit
- * (maximum indemnity), deductible.
+ * (maximum indemnity), deductible, value per vehicle, declared vehicle
+ * count, and yes/no columns for hail nets, canopies and a parking deck.
  * CSV/TSV: splits on comma, semicolon, or tab (auto-detected); simple quotes.
  */
 export function parseCsv(content: string): DealershipInput[] {
@@ -88,7 +94,10 @@ export async function readXlsxMatrix(xlsx: Buffer): Promise<string[][] | null> {
       // values[0] is reserved; the real columns start at index 1.
       const values = row.values as unknown[];
       for (let i = 1; i < values.length; i++) {
-        cells.push(cellToString(values[i]));
+        cells.push(
+          percentCellText(values[i], () => row.getCell(i).numFmt) ??
+            cellToString(values[i]),
+        );
       }
       matrix[rowNumber - 1] = cells;
     });
@@ -198,8 +207,6 @@ export const HEADER_ALIASES = {
     "suminsured",
     "totalsuminsured",
     "tsi",
-    "fahrzeugwert",
-    "fahrzeugwerteur",
     "fahrzeugbestandswert",
     "bestandswert",
     "lagerwert",
@@ -208,6 +215,12 @@ export const HEADER_ALIASES = {
     // maximum indemnity (limit below): one alias, one field.
     "versicherungssumme",
     "versicherungssummeeur",
+    "gesamtversicherungssumme",
+    "verssumme",
+    "versichsumme",
+    "vsumme",
+    "vs",
+    "vssumme",
     "insuredvalue",
     "totalinsuredvalue",
     "tiv",
@@ -217,6 +230,97 @@ export const HEADER_ALIASES = {
     "valeurassuree",
     "valeurdustock",
     "sommeassuree",
+  ],
+  // The mean value of one vehicle, never the stock's value (val above).
+  vehicleValue: [
+    "fahrzeugwert",
+    "fahrzeugwerteur",
+    "wertjefahrzeug",
+    "wertprofahrzeug",
+    "wertjefzg",
+    "wertprofzg",
+    "fzgwert",
+    "durchschnittlicherfahrzeugwert",
+    "durchschnittswertjefahrzeug",
+    "durchschnittswertprofahrzeug",
+    "mittlererfahrzeugwert",
+    "vehiclevalue",
+    "vehiclevalueeur",
+    "valuepervehicle",
+    "averagevehiclevalue",
+    "avgvehiclevalue",
+    "valeurparvehicule",
+    "valeurvehicule",
+    "valeurmoyenneparvehicule",
+  ],
+  // The broker's own count. "vehicles" is left out: the app's CSV export
+  // uses it for the count from the aerial image.
+  declaredVehicles: [
+    "declaredvehicles",
+    "reportedvehicles",
+    "vehiclecount",
+    "numberofvehicles",
+    "anzahlfahrzeuge",
+    "anzahlfzg",
+    "fahrzeuganzahl",
+    "fahrzeugzahl",
+    "fahrzeugbestand",
+    "fahrzeuge",
+    "fzganzahl",
+    "fzgzahl",
+    "gemeldetefahrzeuge",
+    "gemeldetefahrzeugzahl",
+    "gemeldetefahrzeuganzahl",
+    "fahrzeugegemeldet",
+    "vehiclesreported",
+    "vehiclesdeclared",
+    "nombredevehicules",
+    "vehiculesdeclares",
+  ],
+  // Yes/no columns, stored as site-question answers. A general
+  // "Hagelschutz" names no measure and is assigned by hand.
+  hailNet: [
+    "hailnet",
+    "hailnets",
+    "hailnetting",
+    "sitehailnet",
+    "hagelnetz",
+    "hagelnetze",
+    "hagelnetzvorhanden",
+    "hagelnetzjanein",
+    "hagelschutznetz",
+    "hagelschutznetze",
+    "filetantigrele",
+    "filetsantigrele",
+  ],
+  canopy: [
+    "canopy",
+    "canopies",
+    "carport",
+    "carports",
+    "roofing",
+    "sitecanopy",
+    "ueberdachung",
+    "ueberdachungen",
+    "ueberdachungvorhanden",
+    "ueberdachungjanein",
+    "ueberdacht",
+    "auvent",
+    "auvents",
+  ],
+  parkingStructure: [
+    "parkingstructure",
+    "parkinggarage",
+    "parkingdeck",
+    "multistoreycarpark",
+    "siteparkingstructure",
+    "parkhaus",
+    "parkdeck",
+    "parkhausparkdeck",
+    "parkhausvorhanden",
+    "parkhausjanein",
+    "parkingaetages",
+    "parkingcouvert",
   ],
   insured: [
     "insured",
@@ -231,6 +335,9 @@ export const HEADER_ALIASES = {
     "bestandneu",
     "bestandoderneu",
     "bestandneugeschaeft",
+    "bestandsgeschaeft",
+    "existingbusiness",
+    "portefeuilleexistant",
     "kundenstatus",
     "vertragsstatus",
     "assure",
@@ -273,7 +380,6 @@ export const HEADER_ALIASES = {
     "haftungshoechstgrenze",
     "hoechsthaftung",
     "hoechstgrenze",
-    "jahreshoechstentschaedigung",
     "plafond",
     "plafonddindemnisation",
     "limitedindemnisation",
@@ -291,6 +397,17 @@ export const HEADER_ALIASES = {
     "sbeur",
     "franchise",
     "franchiseeur",
+  ],
+  deductibleText: [
+    "deductibletext",
+    "deductibleasstated",
+    "selbstbehalttext",
+    "selbstbehaltlautangabe",
+    "franchisetexte",
+    // Headings of the app's own exports.
+    "selbstbehaltltdateinichtinnettoeal",
+    "deductibleasstatednotinneteal",
+    "franchiseselonlefichierhorsealnette",
   ],
   // A stable key from the customer's own system; renewal matches it first.
   contractId: [
@@ -320,6 +437,10 @@ export const HEADER_ALIASES = {
     "numerodecontrat",
     "numerodepolice",
     "idstandort",
+    // Headings of the app's own CSV exports.
+    "vertragsnummerstandortid",
+    "contractnumbersiteid",
+    "numerodecontratiddusite",
   ],
   website: [
     "website",
@@ -350,9 +471,62 @@ const FIELD_ALIASES: Record<ImportField, keyof typeof HEADER_ALIASES> = {
   group: "group",
   productLimitEur: "limit",
   deductibleEur: "deductible",
+  deductibleText: "deductibleText",
+  vehicleValueEur: "vehicleValue",
+  declaredVehicles: "declaredVehicles",
+  hailNet: "hailNet",
+  canopy: "canopy",
+  parkingStructure: "parkingStructure",
   website: "website",
   contractId: "contractId",
 };
+
+/**
+ * A maximum indemnity per year. The net view calculates with a limit per
+ * event only, so these columns stay unassigned, with a hint in the dialog.
+ */
+const ANNUAL_LIMIT_HEADERS = new Set([
+  "jahreshoechstentschaedigung",
+  "jahreshoechstentschaedigungeur",
+  "jahreshoechstersatzleistung",
+  "jahreslimit",
+  "jahresmaximum",
+  "hoechstentschaedigungprojahr",
+  "hoechstentschaedigungjejahr",
+  "hoechstentschaedigungjahr",
+  "annuallimit",
+  "annuallimiteur",
+  "annualaggregate",
+  "annualaggregatelimit",
+  "aggregatelimit",
+  "plafondannuel",
+  "plafondannueleur",
+]);
+
+/**
+ * Column that says who gave the site answers, in the app's own exports,
+ * and the names an image model has there.
+ */
+const ANSWER_SOURCE_HEADERS = new Set([
+  "siteanswersources",
+  "siteanswersby",
+  "quellestandortfragen",
+  "reponsesde",
+]);
+const MODEL_SOURCE_NAMES = /\b(model|image model|bildmodell|modèle d'image)\b/i;
+
+/**
+ * Column of the app's own exports that says where the value per vehicle
+ * comes from. The portfolio's default is a parameter, not a value of the
+ * site: read back, it would pin every site to today's default.
+ */
+const VEHICLE_VALUE_SOURCE_HEADERS = new Set([
+  "vehiclevaluesource",
+  "herkunftwertjefahrzeug",
+  "valuepervehiclesource",
+  "originevaleurparvehicule",
+]);
+const PORTFOLIO_VALUE = /^(portfolio|valeur du portefeuille)/i;
 
 /** Every recognised header, for finding the header row. */
 const KNOWN_HEADERS = new Map(
@@ -411,7 +585,7 @@ function uniqueColumnNames(names: string[]): string[] {
 function knownFields(row: string[]): number {
   return new Set(
     row
-      .map((cell) => KNOWN_HEADERS.get(normaliseHeader(cell ?? "")))
+      .map((cell) => KNOWN_HEADERS.get(headerKey(cell ?? "")))
       .filter((field): field is string => field != null),
   ).size;
 }
@@ -459,7 +633,9 @@ function rowsFromMatrix(
   const headerCells = headerless
     ? Array.from({ length: columnCount }, () => "")
     : matrix[foundHeaderRow].map((h) => h.trim());
-  const header = headerCells.map(normaliseHeader);
+  const header = headerCells.map(headerKey);
+  // "VS (T€)", "Wert in Mio. €": the unit of every amount in the column.
+  const headerFactors = headerCells.map(headerFactor);
   // Unique column names: two columns called "Wert" (or one merged header
   // cell over three columns) could not be told apart in an assignment.
   const rawHeader = uniqueColumnNames(
@@ -549,6 +725,16 @@ function rowsFromMatrix(
   // Maximum indemnity per location (stored as `productLimitEur`).
   const limitIdx = idx("productLimitEur");
   const deductibleIdx = idx("deductibleEur");
+  const deductibleTextIdx = idx("deductibleText");
+  const vehicleValueIdx = idx("vehicleValueEur");
+  const declaredVehiclesIdx = idx("declaredVehicles");
+  const protectionIdx = PROTECTION_IMPORT_FIELDS.map(
+    (field) => [field, idx(field)] as const,
+  );
+  const vehicleValueSourceIdx = header.findIndex((h) =>
+    VEHICLE_VALUE_SOURCE_HEADERS.has(h),
+  );
+  const answerSourceIdx = header.findIndex((h) => ANSWER_SOURCE_HEADERS.has(h));
   const websiteIdx = idx("website");
   // Without a name column, use the first column that is not a row id and
   // feeds no other field (a value column must not name the location) —
@@ -574,6 +760,10 @@ function rowsFromMatrix(
     ["group", groupIdx],
     ["productLimitEur", limitIdx],
     ["deductibleEur", deductibleIdx],
+    ["deductibleText", deductibleTextIdx],
+    ["vehicleValueEur", vehicleValueIdx],
+    ["declaredVehicles", declaredVehiclesIdx],
+    ...protectionIdx,
     ["website", websiteIdx],
     ["contractId", contractIdIdx],
   ] as Array<[ImportField, number]>) {
@@ -586,12 +776,17 @@ function rowsFromMatrix(
       matrix.slice(headerRow + 1, headerRow + 201).map((row) => row[i] ?? ""),
     ),
     field: fieldByColumn.get(i) ?? (i === nameCol ? "name" : null),
+    ...(!fieldByColumn.has(i) && ANNUAL_LIMIT_HEADERS.has(header[i])
+      ? { notice: "annualLimit" as const }
+      : {}),
   }));
   const rows: DealershipInput[] = [];
   /** Source row (1-based, header = 1) of each entry in `rows`. */
   const rowNumbers: number[] = [];
   const issues: ImportReport["issues"] = [];
-  const seen = new Set<string>();
+  /** Row that first named a location, by name and place. */
+  const seen = new Map<string, number>();
+  const answeredAt = new Date().toISOString();
   let duplicateRows = 0;
   let dataRows = 0;
   for (let i = headerRow + 1; i < matrix.length; i++) {
@@ -615,16 +810,47 @@ function rowsFromMatrix(
 
     const latCell = readNumber(cols[latIdx], "lat", rowNumber, issues);
     const lonCell = readNumber(cols[lonIdx], "lon", rowNumber, issues);
-    const valueCell = readAmount(cols[valIdx], "assetValue", rowNumber, issues);
+    const valueCell = readAmount(
+      cols[valIdx],
+      "assetValue",
+      rowNumber,
+      issues,
+      headerFactors[valIdx],
+    );
+    warnImplausible(
+      valueCell.value,
+      PLAUSIBLE_SUM_INSURED_EUR,
+      "assetValue",
+      rowNumber,
+      issues,
+    );
     const limitCell = readAmount(
       cols[limitIdx],
       "productLimitEur",
       rowNumber,
       issues,
+      headerFactors[limitIdx],
     );
-    const deductibleCell = readAmount(
+    const deductible = readDeductible(
       cols[deductibleIdx],
-      "deductibleEur",
+      rowNumber,
+      issues,
+      headerFactors[deductibleIdx],
+    );
+    // The text column of the app's own export wins over a text found in
+    // the amount column.
+    const deductibleText =
+      deductibleTextCell(cols[deductibleTextIdx]) ?? deductible.text;
+    const vehicleValueEur = readVehicleValue(
+      PORTFOLIO_VALUE.test(cols[vehicleValueSourceIdx]?.trim() ?? "")
+        ? undefined
+        : cols[vehicleValueIdx],
+      rowNumber,
+      issues,
+      headerFactors[vehicleValueIdx],
+    );
+    const declaredVehicles = readVehicleCount(
+      cols[declaredVehiclesIdx],
       rowNumber,
       issues,
     );
@@ -632,7 +858,7 @@ function rowsFromMatrix(
     const lon = lonCell.value;
     const assetValue = valueCell.value;
     const productLimitEur = limitCell.value;
-    const deductibleEur = deductibleCell.value;
+    const deductibleEur = deductible.value;
 
     if (lat != null && (lat < -90 || lat > 90)) {
       issues.push({
@@ -683,17 +909,26 @@ function rowsFromMatrix(
         ? `@${validLat.toFixed(4)},${validLon.toFixed(4)}`
         : "";
     const key = `${normalise(name)}|${place}`;
-    if (seen.has(key)) {
+    const firstRow = seen.get(key);
+    if (firstRow != null) {
       duplicateRows++;
       issues.push({
         row: rowNumber,
         severity: "warning",
-        message: "Duplicate dealership row skipped",
+        message: `Duplicate of row ${firstRow} skipped`,
       });
       continue;
     }
-    seen.add(key);
+    seen.set(key, rowNumber);
 
+    const siteAnswers = readSiteAnswers(
+      cols,
+      protectionIdx,
+      cols[answerSourceIdx],
+      rowNumber,
+      issues,
+      answeredAt,
+    );
     rowNumbers.push(rowNumber);
     rows.push({
       id: randomUUID(),
@@ -715,6 +950,10 @@ function rowsFromMatrix(
       group: groupIdx >= 0 ? cols[groupIdx]?.trim() || undefined : undefined,
       productLimitEur: productLimitEur != null ? productLimitEur : undefined,
       deductibleEur: deductibleEur != null ? deductibleEur : undefined,
+      deductibleText,
+      vehicleValueEur,
+      declaredVehicles,
+      ...(siteAnswers.length > 0 ? { siteAnswers } : {}),
       ...websiteFields(websiteIdx >= 0 ? cols[websiteIdx] : undefined),
       contractId:
         contractIdIdx >= 0
@@ -760,6 +999,12 @@ function rowsFromMatrix(
         group: rawHeader[groupIdx] ?? null,
         productLimitEur: rawHeader[limitIdx] ?? null,
         deductibleEur: rawHeader[deductibleIdx] ?? null,
+        deductibleText: rawHeader[deductibleTextIdx] ?? null,
+        vehicleValueEur: rawHeader[vehicleValueIdx] ?? null,
+        declaredVehicles: rawHeader[declaredVehiclesIdx] ?? null,
+        ...Object.fromEntries(
+          protectionIdx.map(([field, i]) => [field, rawHeader[i] ?? null]),
+        ),
         website: rawHeader[websiteIdx] ?? null,
         contractId: rawHeader[contractIdIdx] ?? null,
       },
@@ -818,6 +1063,24 @@ export function cellToString(v: unknown): string {
     return "";
   }
   return String(v);
+}
+
+/**
+ * A number shown as a percentage in the sheet ("5 %" is stored as 0.05).
+ * Read as a plain number, a 5 % deductible would become 0.05 €.
+ */
+function percentCellText(
+  value: unknown,
+  numFmt: () => string | undefined,
+): string | null {
+  const number =
+    typeof value === "number"
+      ? value
+      : typeof value === "object" && value != null && "result" in value
+        ? value.result
+        : null;
+  if (typeof number !== "number" || !numFmt()?.includes("%")) return null;
+  return `${String(Number((number * 100).toFixed(6))).replace(".", ",")} %`;
 }
 
 /**
@@ -935,10 +1198,12 @@ function readAmount(
   field: string,
   row: number,
   issues: ImportReport["issues"],
+  /** Unit of the column header ("in T€"); a cell's own unit wins. */
+  headerUnit = 1,
 ): { value: number | undefined } {
   const raw = s?.trim();
   if (!raw) return { value: undefined };
-  const n = parseAmount(raw);
+  const n = parseAmount(raw, headerUnit);
   if (n == null || n < 0) {
     issues.push({
       row,
@@ -951,8 +1216,56 @@ function readAmount(
   return { value: n };
 }
 
-function parseAmount(raw: string): number | undefined {
-  let v = raw.replace(/(eur|€)/gi, "").replace(/[\s\u00a0'’]/g, "");
+/**
+ * Units behind an amount, spelled out in the file: "3,6 Mio", "3.6m",
+ * "500 T€", "500 TEUR", "500 Tsd.", "500k". A bare "T" is no unit.
+ */
+const MILLION = String.raw`mio\.?|mill\.?|million(?:en|s)?|mn|m`;
+const THOUSAND = String.raw`tsd\.?|tausend|k|t(?=\s*(?:€|eur))`;
+const CURRENCY = String.raw`(?:€|euro?)`;
+const CELL_UNIT = new RegExp(
+  String.raw`^(.*\d)\s*(?:(${MILLION})|(${THOUSAND}))\s*${CURRENCY}?$`,
+  "i",
+);
+/** The same units (or the plain currency) at the end of a column name. */
+const HEADER_UNIT = new RegExp(
+  String.raw`(?:^|[\s([/,_-])(?:in\s+)?(?:(${MILLION})\s*${CURRENCY}?|(${THOUSAND})\s*${CURRENCY}?|${CURRENCY})[\s)\]]*$`,
+  "i",
+);
+
+/** What the amounts of a column are counted in (1, 1 000 or 1 000 000 €). */
+function headerFactor(name: string): number {
+  const unit = HEADER_UNIT.exec(name.trim());
+  return unit?.[1] ? 1_000_000 : unit?.[2] ? 1_000 : 1;
+}
+
+/** A column name for the alias lookup, without its unit ("VS in T€"). */
+function headerKey(name: string): string {
+  return (
+    normaliseHeader(name.trim().replace(HEADER_UNIT, "")) ||
+    normaliseHeader(name)
+  );
+}
+
+function parseAmount(raw: string, defaultFactor = 1): number | undefined {
+  const unit = CELL_UNIT.exec(raw.replace(/\u00a0/g, " ").trim());
+  if (unit) {
+    const n = plainAmount(unit[1]);
+    return n == null ? undefined : scaled(n, unit[2] ? 1_000_000 : 1_000);
+  }
+  const n = plainAmount(raw);
+  if (n == null) return undefined;
+  // "3.600.000 €" in a "T€" column names its own unit.
+  return /€|eur/i.test(raw) ? n : scaled(n, defaultFactor);
+}
+
+/** Cents are the smallest unit: 3.6 × 1 000 000 is exactly 3 600 000. */
+function scaled(n: number, factor: number): number {
+  return factor === 1 ? n : Math.round(n * factor * 100) / 100;
+}
+
+function plainAmount(raw: string): number | undefined {
+  let v = raw.replace(/(euro?|€)/gi, "").replace(/[\s\u00a0'’]/g, "");
   if (!v) return undefined;
   const lastDot = v.lastIndexOf(".");
   const lastComma = v.lastIndexOf(",");
@@ -971,6 +1284,196 @@ function parseAmount(raw: string): number | undefined {
   }
   if (!/^-?\d+(\.\d+)?$/.test(v)) return undefined;
   return Number(v);
+}
+
+/** Hint on a figure outside its plausible range; the value is kept. */
+function warnImplausible(
+  value: number | undefined,
+  range: { min: number; max: number },
+  field: "assetValue" | "vehicleValueEur" | "declaredVehicles",
+  row: number,
+  issues: ImportReport["issues"],
+): void {
+  if (value == null || (value >= range.min && value <= range.max)) return;
+  issues.push({
+    row,
+    field,
+    severity: "warning",
+    message: `Implausible value ${value} for ${field}`,
+  });
+}
+
+const DEDUCTIBLE_TEXT_MAX = 120;
+
+/** A deductible as stated, cut to what the site record holds. */
+function deductibleTextCell(s: string | undefined): string | undefined {
+  const text = s?.trim();
+  if (!text) return undefined;
+  return text.length > DEDUCTIBLE_TEXT_MAX
+    ? `${text.slice(0, DEDUCTIBLE_TEXT_MAX - 1)}…`
+    : text;
+}
+
+/**
+ * Deductible cell: an amount per event, or a term the net view cannot
+ * calculate with ("5 %", "10 % des Schadens, min. 2.500 €", "2.500 € je
+ * Fahrzeug"). Such a term is kept word for word and reported; nothing is
+ * derived from it.
+ */
+function readDeductible(
+  s: string | undefined,
+  row: number,
+  issues: ImportReport["issues"],
+  headerUnit: number | undefined,
+): { value?: number; text?: string } {
+  const raw = s?.trim();
+  // A text without any figure ("abc", "–", "ohne") states no term.
+  if (!raw || !/\d/.test(raw) || parseAmount(raw) != null)
+    return readAmount(s, "deductibleEur", row, issues, headerUnit);
+  const text = deductibleTextCell(raw);
+  issues.push({
+    row,
+    field: "deductibleEur",
+    severity: "warning",
+    message: `Deductible '${text}' kept as text, not used in the net calculation`,
+  });
+  return { text };
+}
+
+/** Highest value per vehicle a site can store (DealershipInputSchema). */
+const VEHICLE_VALUE_MAX = 10_000_000;
+
+function readVehicleValue(
+  s: string | undefined,
+  row: number,
+  issues: ImportReport["issues"],
+  headerUnit: number | undefined,
+): number | undefined {
+  const { value } = readAmount(s, "vehicleValueEur", row, issues, headerUnit);
+  if (value == null) return undefined;
+  // 0 would price every vehicle at 0 €; above the maximum the row could
+  // not be stored at all.
+  if (value === 0 || value > VEHICLE_VALUE_MAX) {
+    issues.push({
+      row,
+      field: "vehicleValueEur",
+      severity: "warning",
+      message: `Invalid amount '${s?.trim()}' ignored`,
+    });
+    return undefined;
+  }
+  warnImplausible(
+    value,
+    PLAUSIBLE_VEHICLE_VALUE_EUR,
+    "vehicleValueEur",
+    row,
+    issues,
+  );
+  return value;
+}
+
+/** The broker's vehicle count: a whole number, thousands separators read. */
+function readVehicleCount(
+  s: string | undefined,
+  row: number,
+  issues: ImportReport["issues"],
+): number | undefined {
+  const raw = s?.trim();
+  if (!raw) return undefined;
+  const n = /€|eur|%/i.test(raw) ? undefined : plainAmount(raw);
+  if (n == null || n < 0 || !Number.isSafeInteger(n)) {
+    issues.push({
+      row,
+      field: "declaredVehicles",
+      severity: "warning",
+      message: `Invalid number '${raw}' ignored`,
+    });
+    return undefined;
+  }
+  warnImplausible(
+    n,
+    PLAUSIBLE_DECLARED_VEHICLES,
+    "declaredVehicles",
+    row,
+    issues,
+  );
+  return n;
+}
+
+const ANSWER_YES = new Set([
+  "ja",
+  "j",
+  "yes",
+  "y",
+  "oui",
+  "x",
+  "1",
+  "true",
+  "wahr",
+  "vrai",
+  "vorhanden",
+]);
+const ANSWER_NO = new Set([
+  "nein",
+  "n",
+  "no",
+  "non",
+  "0",
+  "false",
+  "falsch",
+  "faux",
+  "keine",
+  "keins",
+  "nichtvorhanden",
+]);
+/** "unclear" as the app's own exports write it. */
+const ANSWER_UNCLEAR = new Set(["unklar", "unclear", "incertain"]);
+
+/**
+ * The broker's yes/no columns as site-question answers, marked as coming
+ * from the import. An empty cell is no answer; any other text is reported,
+ * not interpreted. In a file exported from the app, a row answered (also)
+ * by an image model is left out: the file does not say which answer is the
+ * model's, and it must not come back as a statement of the broker.
+ */
+function readSiteAnswers(
+  cols: string[],
+  columns: ReadonlyArray<readonly [SiteAnswer["question"], number]>,
+  sources: string | undefined,
+  row: number,
+  issues: ImportReport["issues"],
+  at: string,
+): SiteAnswer[] {
+  const cells = columns.flatMap(([question, i]) => {
+    const raw = i >= 0 ? cols[i]?.trim() : "";
+    return raw ? [{ question, raw }] : [];
+  });
+  if (cells.length > 0 && MODEL_SOURCE_NAMES.test(sources ?? "")) {
+    issues.push({
+      row,
+      severity: "warning",
+      message: "Site answers of an image model not imported",
+    });
+    return [];
+  }
+  return cells.flatMap(({ question, raw }) => {
+    const key = normaliseHeader(raw);
+    const value = ANSWER_YES.has(key)
+      ? "yes"
+      : ANSWER_NO.has(key)
+        ? "no"
+        : ANSWER_UNCLEAR.has(key)
+          ? "unclear"
+          : null;
+    if (value) return [{ question, value, source: "import" as const, at }];
+    issues.push({
+      row,
+      field: question,
+      severity: "warning",
+      message: `Unrecognised answer '${raw}' for ${question} ignored`,
+    });
+    return [];
+  });
 }
 
 /** The words of an address, lower case, without punctuation. */

@@ -519,17 +519,17 @@ const REPORTS: Section[] = [
     body: {
       en: [
         "At renewal you import the new list with the target “Update existing book”. The app overwrites the contract data of matching sites: sum insured, maximum indemnity, deductible, business type, group, sales partner and sub-portfolio. Boundaries, counts, corrections, notes and review decisions stay, and an empty cell keeps the stored value.",
-        "Rows are matched in this order: same contract number or site ID, same internal ID, same address, same name. A row that fits several sites is not assigned, and the preview shows for each row how it matched. Rows without a match are added as new sites.",
+        "Rows are matched in this order: same contract number or site ID, same internal ID, same address, same name. A row that fits several sites is not assigned, and the preview shows for each row how it matched. Rows without a match are added as new sites. Sites the file does not name are listed as possible departures; they stay unless you tick them and confirm the removal.",
         "Each changed field goes into the site’s history with its old and new value. A changed sum insured rescores the site on its stored count and boundary.",
       ],
       de: [
         "Zur Erneuerung importierst du die neue Liste mit dem Ziel „Bestand aktualisieren“. Die App überschreibt die Vertragsdaten passender Standorte: Versicherungssumme, Höchstentschädigung, Selbstbehalt, Geschäftsart, Gruppe, Vertriebspartner und Teilportfolio. Grenzen, Zählungen, Korrekturen, Notizen und Prüfentscheidungen bleiben, und eine leere Zelle behält den gespeicherten Wert.",
-        "Zeilen werden in dieser Reihenfolge zugeordnet: gleiche Vertragsnummer oder Standort-ID, gleiche interne ID, gleiche Adresse, gleicher Name. Eine Zeile, die zu mehreren Standorten passt, wird nicht zugeordnet, und die Vorschau zeigt je Zeile, wie sie zugeordnet wurde. Zeilen ohne Treffer kommen als neue Standorte dazu.",
+        "Zeilen werden in dieser Reihenfolge zugeordnet: gleiche Vertragsnummer oder Standort-ID, gleiche interne ID, gleiche Adresse, gleicher Name. Eine Zeile, die zu mehreren Standorten passt, wird nicht zugeordnet, und die Vorschau zeigt je Zeile, wie sie zugeordnet wurde. Zeilen ohne Treffer kommen als neue Standorte dazu. Standorte, die in der Datei fehlen, stehen als mögliche Abgänge in einer Liste; sie bleiben, solange du sie nicht markierst und das Entfernen bestätigst.",
         "Jedes geänderte Feld steht mit altem und neuem Wert im Verlauf des Standorts. Eine geänderte Versicherungssumme bewertet den Standort auf gespeicherter Zählung und Grenze neu.",
       ],
       fr: [
         "Au renouvellement, vous importez la nouvelle liste avec la cible « Mettre à jour le portefeuille ». L’application remplace les données de contrat des sites correspondants : somme assurée, indemnité maximale, franchise, type d’activité, groupe, partenaire commercial et sous-portefeuille. Limites, comptages, corrections, notes et décisions d’examen restent, et une cellule vide conserve la valeur enregistrée.",
-        "Les lignes sont rapprochées dans cet ordre : même numéro de contrat ou ID du site, même ID interne, même adresse, même nom. Une ligne qui correspond à plusieurs sites n’est pas attribuée, et l’aperçu montre pour chaque ligne comment elle a été rapprochée. Les lignes sans correspondance sont ajoutées comme nouveaux sites.",
+        "Les lignes sont rapprochées dans cet ordre : même numéro de contrat ou ID du site, même ID interne, même adresse, même nom. Une ligne qui correspond à plusieurs sites n’est pas attribuée, et l’aperçu montre pour chaque ligne comment elle a été rapprochée. Les lignes sans correspondance sont ajoutées comme nouveaux sites. Les sites absents du fichier sont listés comme départs possibles ; ils restent tant que vous ne les cochez pas et ne confirmez pas la suppression.",
         "Chaque champ modifié figure dans l’historique du site avec ancienne et nouvelle valeur. Une somme assurée modifiée réévalue le site sur le comptage et la limite enregistrés.",
       ],
     },

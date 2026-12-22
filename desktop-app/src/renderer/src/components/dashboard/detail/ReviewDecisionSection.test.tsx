@@ -44,6 +44,25 @@ describe("ReviewDecisionSection", () => {
     expect(screen.getByText("Noch nicht entschieden.")).toBeTruthy();
   });
 
+  it("says when a renewal came after the decision (UW-12)", () => {
+    mount(
+      site({
+        review: { status: "decline", at: "2026-01-05T10:00:00Z" },
+        history: [
+          {
+            kind: "contractChanged",
+            field: "assetValue",
+            value: "renewal",
+            at: "2026-12-10T10:00:00Z",
+          },
+        ],
+      }),
+    );
+    expect(
+      screen.getByText(/Zeit vor der Bestandsaktualisierung/),
+    ).toBeTruthy();
+  });
+
   it("saves a clicked status and records it in the history", async () => {
     const { api } = mount(site());
     fireEvent.click(screen.getByRole("radio", { name: "Ablehnen" }));

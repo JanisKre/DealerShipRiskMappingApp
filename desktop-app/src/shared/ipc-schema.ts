@@ -34,6 +34,7 @@ import {
 } from "./building-overlay";
 import { CHAT_TOOL_MAX_LOCATIONS, ChatToolCallSchema } from "./chat-tools";
 import { QUESTION_IDS } from "./dealer-questionnaire";
+import { EventShiftSchema, GeneratedStormSchema } from "./event-export";
 import { EvidenceMemoSchema } from "./evidence-memo";
 import {
   HailEventCellSchema,
@@ -388,6 +389,28 @@ export const ipcRequest = {
     baselineId: ExportSessionIdSchema,
     locale: ExportLocaleSchema.optional(),
   }),
+  "report:hailEvent": z.object({
+    /** The saved portfolio; main computes every row from it. */
+    sessionId: ExportSessionIdSchema,
+    format: z.enum(["csv", "excel"]),
+    locale: ExportLocaleSchema.optional(),
+    /** A stored event by id, or a storm that exists only in the window. */
+    event: z.union([
+      z.strictObject({ id: HailEventIdSchema }),
+      GeneratedStormSchema.strict(),
+    ]),
+    shift: EventShiftSchema,
+    radiusKm: z.number().min(0).max(10),
+    includeNewBusiness: z.boolean(),
+  }),
+  "report:asIfHistory": z.object({
+    sessionId: ExportSessionIdSchema,
+    format: z.enum(["csv", "excel"]),
+    locale: ExportLocaleSchema.optional(),
+    radiusKm: z.number().min(0).max(10),
+    /** The sites the tile shows (default: all). */
+    siteIds: ExportSiteIdsSchema.optional(),
+  }),
   "report:locations": z.object({
     /** One combined PDF (with a contents page) instead of one file per site. */
     combined: z.boolean().optional(),
@@ -396,7 +419,6 @@ export const ipcRequest = {
         z.object({
           dealership: AnalyzedDealershipSchema,
           reviewNotes: z.array(z.string().min(1).max(300)).max(12),
-          sourceLines: z.array(z.string().min(1).max(600)).max(16).optional(),
         }),
       )
       .min(1)
@@ -404,6 +426,8 @@ export const ipcRequest = {
     locale: z.enum(["de", "en", "fr"]),
     sessionId: StockSiteIdSchema.optional(),
     includeNotes: z.boolean().optional(),
+    /** The portfolio's parameters: value per vehicle and the net view. */
+    parameters: RiskParametersSchema.optional(),
   }),
   "report:readonlyView": z.object({
     sessionId: ExportSessionIdSchema,
@@ -416,15 +440,12 @@ export const ipcRequest = {
     locale: z.enum(["de", "en", "fr"]),
     /** Localized titles of the open review points. */
     reviewNotes: z.array(z.string().min(1).max(300)).max(12),
-    /**
-     * The sources and limitations in the UI language, as the detail dialog
-     * shows them; without it the report prints the stored English lines.
-     */
-    sourceLines: z.array(z.string().min(1).max(600)).max(16).optional(),
     /** The portfolio: the report then prints the site's state flights. */
     sessionId: StockSiteIdSchema.optional(),
     /** Include notes, review reason and the history (opt-in). */
     includeNotes: z.boolean().optional(),
+    /** The portfolio's parameters: value per vehicle and the net view. */
+    parameters: RiskParametersSchema.optional(),
   }),
   "llm:testConnection": z.void(),
   "llm:listModels": z.void(),
@@ -729,6 +750,8 @@ export const ipcResponse = {
   "report:readonlyView": z.object({ path: z.string().nullable() }),
   "report:location": z.object({ path: z.string().nullable() }),
   "report:comparison": z.object({ path: z.string().nullable() }),
+  "report:hailEvent": z.object({ path: z.string().nullable() }),
+  "report:asIfHistory": z.object({ path: z.string().nullable() }),
   "report:locations": z.object({
     /** The folder (the PDF file for a combined report); null when cancelled. */
     path: z.string().nullable(),

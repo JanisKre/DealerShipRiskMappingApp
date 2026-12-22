@@ -1,6 +1,7 @@
 import { archiveVehicles } from "../imagery/stock-series/series.service";
 import type { AnalyzedDealership, DealershipInput } from "@shared/types";
 import { hailZoneToRiskTier } from "@shared/risk-math";
+import { DomainError } from "@shared/domain-errors";
 import { lookupHailZone } from "@shared/hail-zones";
 import { detectBoundary } from "../boundary/boundary.service";
 import { osmEvidenceBy } from "../boundary/osm-evidence.service";
@@ -147,8 +148,10 @@ async function geocodeDealership(
   name?: string,
 ): Promise<{ lat: number; lon: number; ambiguity?: string; source?: string }> {
   if (isPoBox(address)) {
-    throw new Error(
+    throw new DomainError(
+      "ADDRESS_PO_BOX",
       `Address is a post-office box and names no site: ${address}`,
+      { address },
     );
   }
   const byAddress = await geocodeCandidates(address);
@@ -157,7 +160,12 @@ async function geocodeDealership(
       ? await geocodeCandidates(`${name}, ${address}`).catch(() => [])
       : [];
   const pick = pickGeocodeHit([...byAddress, ...byName], { name, address });
-  if (!pick) throw new Error(`Address could not be resolved: ${address}`);
+  if (!pick)
+    throw new DomainError(
+      "GEOCODE_NOT_FOUND",
+      `Address could not be resolved: ${address}`,
+      { address },
+    );
   if (!isSitePoi(pick.hit, name)) {
     const official = await officialHouseCoordinate(address, pick.hit);
     if (official) {
@@ -276,8 +284,10 @@ async function analyzeSite(
     anchorSource = anchor.source;
   }
   if (lat == null || lon == null) {
-    throw new Error(
+    throw new DomainError(
+      "NO_LOCATION",
       `No location for '${input.name}' (neither coordinates nor address)`,
+      { name: input.name },
     );
   }
   const siteLat = lat;
@@ -621,7 +631,8 @@ export async function recountVehicles(
   wayback?: WaybackImage,
 ): Promise<DetectionResult> {
   if (wayback && !isModelAvailable()) {
-    throw new Error(
+    throw new DomainError(
+      "DETECTOR_MISSING",
       "A vehicle detection model is required to count on a chosen image.",
     );
   }
@@ -667,7 +678,8 @@ export async function sweepVehiclesOnImage(
   wayback?: WaybackImage,
 ): Promise<VehicleSweep> {
   if (!isModelAvailable()) {
-    throw new Error(
+    throw new DomainError(
+      "DETECTOR_MISSING",
       "A vehicle detection model is required to compare thresholds.",
     );
   }
@@ -690,7 +702,11 @@ export async function sweepVehiclesOnImage(
       const masked = applyRoofMask(raw, footprints);
       if (!boundary) return masked;
       const clipped = filterDetectionToBoundary(masked, boundary);
-      if (!clipped) throw new Error("The detection has no vehicle positions.");
+      if (!clipped)
+        throw new DomainError(
+          "NO_VEHICLE_POSITIONS",
+          "The detection has no vehicle positions.",
+        );
       return clipped;
     },
   );

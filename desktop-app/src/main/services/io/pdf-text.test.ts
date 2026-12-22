@@ -19,6 +19,13 @@ describe("pdfSafeText", () => {
     expect(pdfSafeText("12 345")).toBe("12 345");
   });
 
+  it("writes EUR where text follows the sign, which jsPDF would overprint", () => {
+    expect(pdfSafeText("5.000 € (1/3)")).toBe("5.000 EUR (1/3)");
+    expect(pdfSafeText("5.000 €\nnetto 4.000 €")).toBe(
+      "5.000 €\nnetto 4.000 €",
+    );
+  });
+
   it("drops accents outside the character set and marks the rest", () => {
     expect(pdfSafeText("Łódź Autohaus Čech")).toBe("Lódz Autohaus Cech");
     expect(pdfSafeText("車")).toBe("?");

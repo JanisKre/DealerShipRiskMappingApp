@@ -9,7 +9,9 @@ import {
   isSelectable,
   needsAttention,
   placement,
+  postcodeWarning,
   skippedIssues,
+  withAddressHints,
 } from "./importPreview";
 
 const rows: DealershipInput[] = [
@@ -239,5 +241,69 @@ describe("geocodePrecision", () => {
         "12a, Hauptstraße, München, Bayern, 80331, Deutschland",
       ),
     ).toEqual({ kind: "exact" });
+  });
+});
+
+describe("address hints (VB-9)", () => {
+  const file: DealershipInput[] = [
+    { id: "1", name: "Autohaus Müller", address: "Hauptstr. 12, Köln" },
+    {
+      id: "2",
+      name: "Autohaus Müller (Filiale)",
+      address: "Hauptstraße 12, 50667 Köln",
+    },
+    { id: "3", name: "Autohaus Bonn", address: "Hauptstr. 12, 5311 Bonn" },
+    { id: "4", name: "Autohaus Neuss", address: "Weg 1, 41460 Neuss" },
+    { id: "5", name: "Autohaus Ulm", address: "Weg 1, 89073 Ulm" },
+  ];
+  const preview = withAddressHints(
+    buildPreviewRows(file, [2, 3, 4, 5, 6], [], []),
+  );
+
+  it("reports a missing and a malformed postcode", () => {
+    expect(preview.map((r) => r.postcodeWarning)).toEqual([
+      { kind: "missing" },
+      undefined,
+      { kind: "malformed", found: "5311" },
+      undefined,
+      undefined,
+    ]);
+    expect(postcodeWarning(undefined)).toBeUndefined();
+    expect(postcodeWarning("Weg 1, D-50667 Köln")).toBeUndefined();
+  });
+
+  it("names the row a possible duplicate repeats and keeps it ticked", () => {
+    expect(preview.map((r) => r.possibleDuplicateOfRow)).toEqual([
+      undefined,
+      2,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(preview[1].include).toBe(true);
+    expect(needsAttention(preview[1])).toBe(true);
+  });
+
+  it("keeps the same street in two towns apart", () => {
+    const [, second] = withAddressHints(
+      buildPreviewRows(
+        [
+          { id: "1", name: "A", address: "Ring 1, 01219 Dresden" },
+          { id: "2", name: "B", address: "Ring 1, 01069 Dresden" },
+        ],
+        [2, 3],
+        [],
+        [],
+      ),
+    );
+    expect(second.possibleDuplicateOfRow).toBeUndefined();
+  });
+
+  it("drops the hint once the address is corrected", () => {
+    const [fixed] = withAddressHints([
+      editPreviewRow(preview[0], { address: "Hauptstr. 12, 50667 Köln" }),
+    ]);
+    expect(fixed.postcodeWarning).toBeUndefined();
+    expect(needsAttention(fixed)).toBe(false);
   });
 });

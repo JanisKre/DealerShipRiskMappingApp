@@ -7,6 +7,7 @@ export {
   estimateReasons,
   hasEalBasis,
   countedNoVehicles,
+  hasDeclaredExposure,
   ealCoverage,
   estimatedExposure,
   ealSortValue,

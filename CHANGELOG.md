@@ -9,6 +9,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **"Fahrzeugwert" is the value per vehicle.** Such a column was read as the
+  sum insured. An annual maximum indemnity is no longer read as the limit per
+  event but stays unassigned, with a hint.
+- **Report dates are in local time**, as date cells in Excel, and the PDF
+  explains its formulas in words. The English CSV has additional columns and
+  a row for each site that was not located (`ealStatus` = `notLocated`).
 - **Declined sites no longer count in the sums.** Sites with the review
   status "decline" are left out of accumulations, capacity use and the
   portfolio sums (vehicles, exposure, hail EAL) on the dashboard and in the
@@ -395,6 +401,24 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Reports carry the contract data.** The portfolio PDF and the site report
+  show sum insured, deductible, maximum indemnity, contract number, value per
+  vehicle with its origin, image date of the count, confidence and hail
+  protection, with gross and net hail EAL and a comparison of the sum insured
+  with the counted value. Rows of the import that could not be located are
+  named with their sum insured in every portfolio export and on the dashboard.
+  Excel and CSV name the parameter set of each result, and the method block
+  warns when results of different parameters are mixed.
+- **Hail events can be exported.** The event card saves the locations reached
+  as Excel or CSV with contract data and the gross and net stress-test loss;
+  simulated and moved storms are marked in every row. The as-if history
+  exports its days.
+- **Broker files import more.** Hail nets, canopies, parking decks, value per
+  vehicle and declared vehicle count are read, units such as "3,6 Mio" or
+  "VS (T€)" too. A percentage deductible is kept as text (not part of the net
+  calculation). The preview warns about implausible amounts, missing
+  postcodes and possible duplicates and gives the reason for skipped rows. A
+  renewal lists the portfolio sites missing from the file.
 - **Click demos of the app on the website.** The homepage and its three
   steps each show one part of the real interface, on three sample sites,
   where the screenshots were, and can be used right there: the locations
@@ -656,6 +680,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- German and French reports no longer contain English source and limitation
+  lines or internal names, and the site report no longer cuts the list of
+  limitations at 16 lines. Common analysis errors appear in the language of
+  the app.
+- The English Excel export with notes and history failed for sites with a
+  change history.
 - The portfolio comparison swapped same-named branches of a chain; it now
   pairs by contract number, id, address and then name.
 - The change history records counts replaced by a count on another image and

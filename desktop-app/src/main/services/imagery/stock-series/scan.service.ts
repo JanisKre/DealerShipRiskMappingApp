@@ -1,4 +1,5 @@
 import { METRES_PER_DEGREE } from "@shared/geo";
+import { DomainError } from "@shared/domain-errors";
 import type { ImageryCandidate } from "@shared/imagery-sources";
 import {
   distinctScenes,
@@ -209,7 +210,8 @@ export class StockScanQueue {
       );
     }
     if (!sessionExists(request.sessionId)) {
-      throw new Error(
+      throw new DomainError(
+        "PORTFOLIO_NOT_SAVED",
         "The portfolio must be saved before its images are scanned.",
       );
     }

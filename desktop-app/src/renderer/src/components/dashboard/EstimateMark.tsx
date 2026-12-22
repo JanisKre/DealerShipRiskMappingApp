@@ -44,13 +44,22 @@ export function EstimateMark({
 export function NoEalBadge({
   className,
   zeroCounted = false,
+  declaredExposure = false,
 }: Readonly<{
   className?: string;
   /** The detector counted 0 vehicles (`countedNoVehicles`), not none at all. */
   zeroCounted?: boolean;
+  /** The exposure is the declared sum insured: value without an EAL. */
+  declaredExposure?: boolean;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const key = zeroCounted ? "dashboard.noEal.zero" : "dashboard.noEal";
+  const badge = zeroCounted
+    ? "dashboard.noEal.zero"
+    : declaredExposure
+      ? "dashboard.noEal.declared"
+      : "dashboard.noEal";
+  // Where the exposure comes from the sum insured, that is what needs saying.
+  const tooltip = declaredExposure ? "dashboard.noEal.declared" : badge;
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
@@ -59,12 +68,12 @@ export function NoEalBadge({
             variant="outline"
             className={cn("font-normal text-muted-foreground", className)}
           >
-            {t(`${key}.badge`)}
+            {t(`${badge}.badge`)}
           </Badge>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-64">
-        {t(`${key}.tooltip`)}
+        {t(`${tooltip}.tooltip`)}
       </TooltipContent>
     </Tooltip>
   );

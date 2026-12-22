@@ -82,13 +82,13 @@ describe("historyCells", () => {
       imageDate: "2022-04-10",
     };
     expect(historyCells("de", change).slice(1, 5)).toEqual([
-      "Fahrzeugzahl geändert (Neuzählung auf Bild vom 2022-04-10)",
+      "Fahrzeugzahl geändert (Neuzählung auf Bild vom 10.04.2022)",
       "",
       "101",
       "0",
     ]);
     expect(historyCells("en", change)[1]).toBe(
-      "vehicle count changed (recounted on image of 2022-04-10)",
+      "vehicle count changed (recounted on image of 10/04/2022)",
     );
     expect(historyCells("fr", { ...change, imageDate: undefined })[1]).toBe(
       "nombre de véhicules modifié (recompté sur une image non datée)",

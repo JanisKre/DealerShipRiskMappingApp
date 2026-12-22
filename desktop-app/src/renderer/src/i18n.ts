@@ -25,6 +25,12 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 });
 
+/** The language the window shows now, for texts outside the locale files. */
+export function currentLanguage(): Language {
+  const language = i18n.language.slice(0, 2);
+  return SUPPORTED_LANGUAGES.find((l) => l === language) ?? "en";
+}
+
 // Screen readers pick the pronunciation from <html lang>; keep it in step
 // with the interface language instead of the static "de" in index.html.
 function syncDocumentLanguage(lng: string): void {

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { RefreshCw, ScanEye } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { ealCoverage } from "@shared/estimates";
+import { unlocatedSumInsured, type UnlocatedRow } from "@shared/unlocated-rows";
 import { isAreaEstimatedDetection } from "@shared/risk-math";
 import {
   Alert,
@@ -12,23 +13,28 @@ import {
 } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { useModelAvailable } from "@renderer/lib/useModelAvailable";
+import { eur } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 
 /**
  * How complete the figures below are, before anyone reads them: the hail
  * EAL sums only the locations with a vehicle count, so a portfolio with
- * estimated counts or open boundaries shows a provisional total. Names the
- * gap and the step that closes it (reanalyze, set up detection). Open
+ * estimated counts or open boundaries shows a provisional total. Reported
+ * rows without a location are in no figure at all and are named with their
+ * sum insured. Names the gap and the step that closes it (reanalyze, set up detection). Open
  * review points are started from the page header's "Review" button, the
  * one entry point for the review run.
  */
 export function DataCompletenessBanner({
   dealerships,
   openReviews,
+  unlocated = [],
 }: Readonly<{
   dealerships: AnalyzedDealership[];
   /** Open review points of the review run, null while counting. */
   openReviews: number | null;
+  /** Reported rows without a location that match the filter. */
+  unlocated?: UnlocatedRow[];
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -40,7 +46,23 @@ export function DataCompletenessBanner({
     .filter((d) => isAreaEstimatedDetection(d.detection))
     .map((d) => d.id);
   const missing = analyzed - withBasis;
-  if (analyzed === 0 || (missing === 0 && !openReviews)) return null;
+  if (
+    unlocated.length === 0 &&
+    (analyzed === 0 || (missing === 0 && !openReviews))
+  )
+    return null;
+  const sum = unlocatedSumInsured(unlocated);
+  const unlocatedText =
+    unlocated.length === 0
+      ? null
+      : sum.withValue > 0
+        ? t("dashboard.completeness.unlocatedWithSum", {
+            count: unlocated.length,
+            sum: eur(sum.totalEur),
+          })
+        : t("dashboard.completeness.unlocated", { count: unlocated.length });
+  // Rows missing from every sum come before open reviews.
+  const unlocatedLeads = missing === 0 && unlocatedText != null;
   return (
     <Alert variant="warning">
       <AlertTitle>
@@ -49,14 +71,23 @@ export function DataCompletenessBanner({
               count: missing,
               total: analyzed,
             })
-          : t("dashboard.completeness.reviewsOpen", {
-              count: openReviews ?? 0,
-            })}
+          : unlocatedLeads
+            ? unlocatedText
+            : t("dashboard.completeness.reviewsOpen", {
+                count: openReviews ?? 0,
+              })}
       </AlertTitle>
       <AlertDescription>
         {missing > 0
           ? t("dashboard.completeness.provisionalHint")
-          : t("dashboard.completeness.reviewsOpenHint")}
+          : unlocatedLeads
+            ? t("dashboard.completeness.unlocatedHint")
+            : t("dashboard.completeness.reviewsOpenHint")}
+        {unlocatedText && !unlocatedLeads && (
+          <span className="block">
+            {unlocatedText}. {t("dashboard.completeness.unlocatedHint")}
+          </span>
+        )}
       </AlertDescription>
       {estimatedIds.length > 0 && (
         <AlertActions>

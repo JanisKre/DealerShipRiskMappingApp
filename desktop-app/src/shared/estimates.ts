@@ -61,6 +61,18 @@ export function countedNoVehicles(d: AnalyzedDealership): boolean {
   );
 }
 
+/**
+ * A location whose exposure is the declared sum insured because no vehicles
+ * are counted: value stands in the exposure sum, but no EAL covers it.
+ */
+export function hasDeclaredExposure(d: AnalyzedDealership): boolean {
+  return (
+    d.risk != null &&
+    !hasEalBasis(d) &&
+    exposureSource(d.detection, d.assetValue) === "declared"
+  );
+}
+
 /** How many analysed locations carry a hail EAL basis. */
 export function ealCoverage(dealerships: readonly AnalyzedDealership[]): {
   withBasis: number;

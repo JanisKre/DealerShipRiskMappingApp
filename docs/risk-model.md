@@ -50,7 +50,11 @@ two parameter sets without a sign of it:
 Limitation: results stored before the id existed have none. Their
 parameter set is unknown, and they are not reported as stale on that
 ground alone; the next parameter change or recalculation gives them one.
-The export does not yet print the id per row.
+Excel and CSV print the id per row and whether it matches the parameters in
+force; the methodology block warns when results of other or unknown
+parameters are in the report (`parameterSetLines` in
+`main/services/io/contract-content.ts`). A site with its own value per
+vehicle has an id of its own, so differing ids alone are no warning.
 
 ## Net view, declared value and calibration status (December 2026)
 
@@ -674,12 +678,39 @@ names (English and German).
   value of the stock. It sets the exposure only while no vehicle count
   exists and is otherwise compared with the counted exposure (see "Declared
   value and vehicle value" below). Headers such as "Versicherungssumme",
-  "Sum insured", "Insured value" and "TIV" map here and nowhere else.
+  "Sum insured", "Insured value", "TIV", "VS" and "Vers.-Summe" map here and
+  nowhere else. "Fahrzeugwert" does not: since December 2026 it is the value
+  per vehicle.
+- **Value per vehicle** ("Fahrzeugwert", "Wert je Fahrzeug",
+  `vehicleValueEur`) sets the site's own value. The app's CSV export names
+  where its value comes from; the portfolio's default is not read back as a
+  value of the site.
+- **Declared vehicles** (`declaredVehicles`) is the broker's own count. It is
+  shown and exported next to the count from the image and never enters the
+  exposure or the EAL.
 - **Maximum indemnity** ("Höchstentschädigung", `productLimitEur`) is the
   per-location coverage cap used by the limit check against exposure and by
   the net view.
 - **Deductible** ("Selbstbehalt", `deductibleEur`) is taken per loss event
-  in the net view (below). The hail EAL itself stays a gross figure.
+  in the net view (below). The hail EAL itself stays a gross figure. A term
+  the net view cannot calculate with ("5 %", "10 % des Schadens, min.
+  2.500 €") is kept word for word in `deductibleText`, shown and exported.
+  Nothing is derived from it: without an amount in EUR, the net view of such
+  a site has no deductible and so overstates the net loss.
+- **Yearly limits are not read.** The net view applies the maximum indemnity
+  per event. A column "Jahreshöchstentschädigung" stays unassigned, with a
+  hint in the import dialog (before December 2026 it filled the limit per
+  event).
+- **Units** are read only when the file states them, in the cell ("3,6 Mio",
+  "3.6m", "500 T€") or in the column name ("VS (T€)"). A sum insured outside
+  10,000 to 500 million EUR, a value per vehicle outside 1,000 to 500,000 EUR
+  and more than 20,000 declared vehicles raise a hint in the preview and are
+  imported as they stand (`PLAUSIBLE_*` in `shared/import-fields.ts`; wide
+  screening ranges against lost units and wrong columns, not underwriting
+  limits).
+- **Hail nets, roofing, parking deck**: yes/no columns become site-question
+  answers with the source "import" (`site-questions.md`). They change no
+  figure.
 - **One header, one field.** Every header alias belongs to exactly one
   field, and the automatic column mapping never assigns one column to two
   fields (`csv.service.test.ts`, "sum-insured headers"). Before December
@@ -715,13 +746,18 @@ through the year.
   chain are never merged by guess. File imports get fresh ids from the
   parser, so the id step only matches files that carry the app's ids. A
   matched site takes the file's declared value, limit, deductible, business
-  type, group, sales partner and sub-portfolio (empty cells keep the stored
-  value; a portfolio file that carries a site's own value per vehicle
-  updates that too); boundary, counts, manual corrections, notes and
+  type, group, sales partner, sub-portfolio, value per vehicle, declared
+  vehicle count and hail-protection answers (empty cells keep the stored
+  value). The deductible is one term in two forms: a file that states only
+  an amount removes the stored text, and the other way round. Boundary, counts, manual corrections, notes and
   review stay. Each changed field goes into the history old → new; a
   changed declared value or value per vehicle rescores the site on its
   stored detection and boundary, because it sets the exposure. Unmatched
-  rows are added as new sites
+  rows are added as new sites. Sites that no row names are listed as
+  possible departures; they stay unless the user ticks and confirms their
+  removal. A review decision older than the last renewal that changed the
+  site's contract data is marked as such in the site's contract tab, derived
+  from the history; a renewal without changes at the site leaves no mark
   (`shared/renewal.ts`, tests in `shared/renewal.test.ts`).
 - **Comparison with a baseline** (`shared/portfolio-diff.ts`) adds per site
   exposure, declared value, limit, deductible and the exposure of the
@@ -751,9 +787,20 @@ through the year.
   a contract edit does not move it; `risk.computedAt` is only the fallback
   for sites without either.
 - **Exports.** The portfolio PDF lists name and address, zone, vehicles
-  with their source, boundary, exposure, EAL, limit, accumulation, open
-  review points and review status, then a table of accumulations with the
-  sum of their limits and their share of the exposure. Every page carries
+  with their source and image date, value per vehicle with its origin
+  (portfolio or site), exposure, gross and net EAL, boundary, confidence,
+  accumulation, open review points and review status. Further tables hold
+  the contract data (contract number, business type, sum insured, maximum
+  indemnity, deductible, hail protection, declared vehicles), the sum
+  insured against the counted value, and the accumulations with the sum of
+  their limits and their share of the exposure. A deductible given as text
+  is marked as not part of the net EAL. Totals leave declined sites out.
+  Rows without a location (`Session.pendingAnalysis`, `shared/unlocated-rows.ts`)
+  are named with their sum insured in every format, the dashboard banner and
+  the export notice, and enter no sum. Where the exposure is the sum insured
+  because nothing was counted, the reports say so and give no EAL. Amounts
+  are rounded to whole euros; totals add the unrounded values. Dates are
+  local time. Every page carries
   the screening qualification and its page number. With a dashboard filter
   on, the export menu offers the filtered selection or the whole portfolio;
   the PDF names a selection "n von m Standorten", and accumulations are then
@@ -942,7 +989,34 @@ erreicht – nicht gezählt", and the switch "Neugeschäft einbeziehen" in the
 details counts it. The notice to the dealerships (location list and AI
 draft) lists existing business only, also with the switch on. Generated
 storms still aim at and search over every located site: their path is a
-question of geography, what they count follows the switch.
+question of geography, what they count follows the switch. A real event moved
+on the map offers no notice: it did not happen like that.
+
+**Exporting an event** (CL-9, KR-16; `shared/event-export.ts`,
+`main/services/io/event-export.service.ts`, IPC `report:hailEvent`). The
+event card saves the reached locations as Excel or CSV: rank by gross loss,
+name, address, German postcode, contract number, sales partner, existing or
+new business, hail class, distance, local time, vehicles counted and
+reported, image date, sum insured, exposure, gross and net loss, and the totals. The scope is the
+card's (reach, shift, new-business switch), so the sums equal the card's.
+
+- The main process computes the rows from the stored portfolio. A stored or
+  radar event is named by id and read again; only a storm generated or drawn
+  in the window sends its cells, and its source can only be synthetic.
+- **Net** is `netEventLossEur` per site: min(max(gross − deductible, 0),
+  maximum indemnity). The total is the sum of the sites' net losses. A
+  deductible stated only as text (`deductibleText`) is not calculated: the
+  row and the total say so, and their net is too high to that extent.
+- **What the event is** stands in the first line, in every row and, unless
+  it is real, in the file name: real (radar), import (not checked by the
+  app), SIMULATION (generated or drawn), HYPOTHETICAL (a real or imported
+  storm that was moved). A footprint without times gets no date.
+- The file carries source, method, data version, confidence and limitations:
+  a stress-test estimate, not a reported loss, a reserve or a PML, on
+  today's stock, values and contract terms, not those of the event day.
+- Sites whose review status is "declined" count as on the card and are
+  marked in the remarks. Times are in the time zone of the computer, which
+  the file names.
 
 **Moving an event.** Drag the handle in the middle of the event; the shift
 is applied in kilometres on the ground at the event's centre latitude and
@@ -1062,6 +1136,7 @@ integrated ice (`vii`), but only for the last hours. Neither covers German
 history; they are candidates for later work.
 
 Deterministic tests: `shared/hail-events.test.ts`, `shared/hail-sim.test.ts`,
+`event-export.service.test.ts` (files of real, simulated and moved events),
 `hail-events.service.test.ts` (a synthetic KONRAD3D hail day through
 parsing, archive, tracks, events and impact) and `radklim.service.test.ts`
 (grid, file format, cores, tar streaming).
@@ -1108,6 +1183,12 @@ Limitations, shown in the tile and carried as evidence with the result:
   around 2011 at most stations, so later storm days have to be entered by
   date; a station observation up to 30 km away is not a hit.
 - The as-if history never enters the hail EAL and changes no score.
+
+The tile exports its days as Excel or CSV (IPC `report:asIfHistory`): date
+(UTC), source, strongest class, sites reached, exposure, gross loss and the
+ten largest losses by name, in Excel also the years, with the limitations
+above. The file is computed again from the stored portfolio for the sites
+the tile shows. It holds no net figure and no return period.
 
 Check (20 November 2026, two lots in Dresden and one in Mannheim): the
 stations proposed ten days between 2007 and 2010; of the six that were

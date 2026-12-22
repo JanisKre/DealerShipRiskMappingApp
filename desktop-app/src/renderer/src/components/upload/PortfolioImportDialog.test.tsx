@@ -172,6 +172,95 @@ describe("portfolio import dialog", () => {
     ]);
   });
 
+  it("lists sites missing from the file and removes only confirmed ones (UW-12)", async () => {
+    const stored = (id: string, name: string, address: string): never =>
+      ({ id, name, address, lat: 51, lon: 13 }) as never;
+    useAppStore.setState({
+      dealerships: [
+        stored("x", "Autohaus Nord", "Weg 1, 01219 Dresden"),
+        stored("y", "Autohaus Siegle", "Ring 5, 70173 Stuttgart"),
+        stored("z", "Autohaus Euler", "Allee 7, 60311 Frankfurt"),
+      ],
+    });
+    mount(
+      parsed([
+        { id: "1", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+      ] as ImportResult["rows"]),
+    );
+    chooseFile("verlaengerung.csv");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/nicht in der Datei/)).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: /Bestand aktualisieren/ }),
+    );
+    expect(
+      within(dialog).getByText("2 Standorte im Bestand, nicht in der Datei"),
+    ).toBeTruthy();
+    const siegle = within(dialog).getByRole("checkbox", {
+      name: "„Autohaus Siegle“ entfernen",
+    });
+    // Kept unless the user says otherwise.
+    expect(siegle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(siegle);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "1 Standort aktualisieren" }),
+    );
+    // Nothing happens before the removal is confirmed.
+    expect(importPortfolio).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Löschen" }));
+    await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    expect(importPortfolio.mock.calls[0]).toMatchObject([
+      { target: "renew", removeIds: ["y"] },
+    ]);
+  });
+
+  it("removes nothing when the missing sites are left alone", async () => {
+    useAppStore.setState({
+      dealerships: [
+        { id: "x", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+        {
+          id: "y",
+          name: "Autohaus Siegle",
+          address: "Ring 5, 70173 Stuttgart",
+        },
+      ].map((d) => ({ ...d, lat: 51, lon: 13 }) as never),
+    });
+    mount(
+      parsed([
+        { id: "1", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+      ] as ImportResult["rows"]),
+    );
+    chooseFile("verlaengerung.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: /Bestand aktualisieren/ }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "1 Standort aktualisieren" }),
+    );
+    await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    const [options] = importPortfolio.mock.calls[0] as unknown as [object];
+    expect(options).not.toHaveProperty("removeIds");
+  });
+
+  it("says why a yearly limit column stays unassigned (UW-13)", async () => {
+    const result = parsed(twoRows.rows);
+    result.report.columns = [
+      {
+        name: "Jahreshöchstentschädigung",
+        hint: "amount",
+        field: null,
+        notice: "annualLimit",
+      },
+    ];
+    mount(result);
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/nur mit einer Höchstentschädigung je Ereignis/),
+    ).toBeTruthy();
+  });
+
   it("imports the ticked rows and reports the result", async () => {
     const onImported = vi.fn();
     renderWithProviders(<Harness onImported={onImported} />, {
