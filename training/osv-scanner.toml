@@ -1,0 +1,7 @@
+# Read by OSV-Scanner and OpenSSF Scorecard for the manifests in this folder.
+# One entry per advisory, with the reason and a date after which it counts again.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-02-01
+reason = "Pillow <= 13.0.0, no fixed release yet. Only ImageMath division and modulo crash; neither the training code nor its dependencies use ImageMath. Raise Pillow once a release contains the fix."

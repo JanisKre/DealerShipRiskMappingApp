@@ -516,7 +516,7 @@ def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
     write_json_atomic(hub / "eval" / "report.json", report, indent=1)
     report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
     card = render_card(report, repo_id)
-    (hub / "README.md").write_text(scrub.add_card_note(card, report["scrubbed"]) if report.get("scrubbed") else card)
+    (hub / "README.md").write_text(scrub.add_readme_note(card, report["scrubbed"]) if report.get("scrubbed") else card)
     scrub.write_sums(hub)
 
 

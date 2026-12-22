@@ -499,7 +499,7 @@ const METHODS: Rule[] = [
     },
   ],
   [
-    /^(?:OSM buildings|BKG buildings|ALKIS buildings .+?)(?: \+ (?:OSM buildings|BKG buildings|ALKIS buildings .+?))*$/,
+    /^(?:OSM buildings|BKG buildings|ALKIS buildings [^+]+)(?: \+ (?:OSM buildings|BKG buildings|ALKIS buildings [^+]+))*$/,
     (g, locale) =>
       (g[0] ?? "")
         .split(" + ")

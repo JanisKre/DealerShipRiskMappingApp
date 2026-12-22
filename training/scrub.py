@@ -35,7 +35,7 @@ _OTHER_PATH = re.compile(rf"(?:{_HOME}|{_WINDOWS_HOME})(?P<rest>{_REST})")
 _LOCAL_BYTES = re.compile(LOCAL_PATH.pattern.encode("latin-1"))
 
 MODEL = "dealer_vehicles"
-CARD_NOTE = "Local paths were removed from the metadata of the published files after scoring"
+README_NOTE = "Local paths were removed from the metadata of the published files after scoring"
 
 
 def clean(text: str) -> str:
@@ -102,9 +102,9 @@ def scrub_checkpoint(path: Path) -> None:
 SCRUBBERS = {".onnx": scrub_onnx, ".pt": scrub_checkpoint}
 
 
-def add_card_note(card: str, changed: dict[str, dict[str, str]]) -> str:
+def add_readme_note(card: str, changed: dict[str, dict[str, str]]) -> str:
     scored = "; ".join(f"`{n}` was scored as `{v['scored']}`" for n, v in changed.items())
-    note = f"{CARD_NOTE}; weights and graph are unchanged ({scored}).\n\n"
+    note = f"{README_NOTE}; weights and graph are unchanged ({scored}).\n\n"
     return card.replace("## Usage\n", note + "## Usage\n", 1) if "## Usage\n" in card else card + "\n" + note
 
 
@@ -142,7 +142,7 @@ def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:
             if name == report:
                 text = json.dumps({**json.loads(text), "scrubbed": changed}, indent=1, ensure_ascii=False)
             if name == card and changed:
-                text = add_card_note(text, changed)
+                text = add_readme_note(text, changed)
             data = text.encode()
             if data != old:
                 new[name] = data

@@ -75,6 +75,15 @@ describe("provenanceText", () => {
     );
   });
 
+  it("translates a list of roof sources, also a long malformed one in no time", () => {
+    expect(
+      provenanceText("OSM buildings + ALKIS buildings Sachsen-Anhalt", "de"),
+    ).toBe("OSM-Gebäude + ALKIS-Gebäude Sachsen-Anhalt");
+    // Exponential backtracking before: 40 repetitions never came back.
+    const malformed = `OSM buildings${" + ALKIS buildings a".repeat(40)} + `;
+    expect(provenanceText(malformed, "de")).toBe(malformed);
+  });
+
   it("translates the NatCat sentence, the older German one included (AK-19)", () => {
     const provider = "Munich Re Location Risk Intelligence";
     expect(
