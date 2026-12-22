@@ -12,6 +12,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import sys
 import tarfile
@@ -460,6 +461,54 @@ class HubPublish(unittest.TestCase):
         for refused in ("no access", "401"):
             with self.assertRaises(PermissionError):
                 ask(refused)
+
+    def upload_with_fake_hub(self, *, current: str | None, tag_status: int | None) -> tuple[str, list]:
+        class HubError(Exception):
+            def __init__(self, status):
+                super().__init__(status)
+                self.response = SimpleNamespace(status_code=status)
+
+        calls = []
+
+        class Api:
+            def __init__(self, token): ...
+
+            def upload_folder(self, **kw):
+                calls.append("upload")
+                return SimpleNamespace(oid="abc123")
+
+            def create_tag(self, *a, **kw):
+                calls.append("tag")
+                if tag_status:
+                    raise HubError(tag_status)
+
+        modules = {"huggingface_hub": SimpleNamespace(HfApi=Api), "huggingface_hub.errors": SimpleNamespace(HfHubHTTPError=HubError)}
+        with (
+            mock.patch.dict(sys.modules, modules),
+            mock.patch.dict(os.environ, {"HF_TOKEN": "t"}),
+            mock.patch.object(hub_publish, "hub_tag_exists", return_value=False),
+            mock.patch.object(hub_publish, "hub_version", return_value=current),
+        ):
+            return hub_publish.upload(make_hub(self.tmp), "o/r", "model-dealer-vehicles-2026-12-08-unit"), calls
+
+    def test_upload_without_the_right_to_tag_names_the_commit(self):
+        done, calls = self.upload_with_fake_hub(current="2026-11-19", tag_status=401)
+        self.assertEqual(calls, ["upload", "tag"])
+        self.assertIn("abc123, without a Hub tag", done)
+
+    def test_upload_tags_when_the_token_may(self):
+        self.assertIn("tagged model-", self.upload_with_fake_hub(current=None, tag_status=None)[0])
+
+    def test_another_tag_error_still_fails(self):
+        with self.assertRaises(SystemExit):
+            self.upload_with_fake_hub(current=None, tag_status=500)
+
+    def test_the_same_or_an_older_version_is_not_uploaded(self):
+        for current in ("2026-12-08-unit", "2027-01-01"):
+            with self.subTest(current), self.assertRaises(SystemExit) as e:
+                self.upload_with_fake_hub(current=current, tag_status=None)
+            self.assertIn("is not newer", str(e.exception))
+            shutil.rmtree(self.tmp / "hub")
 
     def test_upload_checks_tag_and_token_before_any_network(self):
         hub = make_hub(self.tmp)

@@ -281,6 +281,32 @@ def hub_tag_exists(repo_id: str, tag: str, token: str) -> bool:
     return True
 
 
+def hub_version(repo_id: str, token: str) -> str | None:
+    """The version now on the Hub repo's main branch, from its eval/report.json."""
+    from huggingface_hub import hf_hub_download  # noqa: PLC0415
+    from huggingface_hub.errors import EntryNotFoundError  # noqa: PLC0415
+
+    try:
+        path = hf_hub_download(repo_id, "eval/report.json", revision="main", token=token)
+    except EntryNotFoundError:
+        return None  # a repo without a model yet
+    return json.loads(Path(path).read_text())["version"]
+
+
+def tag_on_hub(api, repo_id: str, tag: str, revision: str) -> bool:
+    """Sets the Hub tag if the token may. Trusted Publishing tokens may not (401 or 403,
+    seen 2026-12-22); the commit id then names the version. Other errors are raised."""
+    from huggingface_hub.errors import HfHubHTTPError  # noqa: PLC0415
+
+    try:
+        api.create_tag(repo_id, tag=tag, tag_message=f"GitHub release {tag}", revision=revision, repo_type="model")
+    except HfHubHTTPError as e:
+        if getattr(e.response, "status_code", None) not in (401, 403):
+            raise SystemExit(f"the files are on https://huggingface.co/{repo_id} at {revision}, but the tag {tag} was not created: {e}") from e
+        return False
+    return True
+
+
 def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
     if not REPO_ID.fullmatch(repo_id):
         raise SystemExit(f"invalid repo id {repo_id!r}")
@@ -297,6 +323,11 @@ def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
     api = HfApi(token=token)
     if hub_tag_exists(repo_id, tag, token):
         raise SystemExit(f"tag {tag} already exists on {repo_id}; Hub tags are never moved")
+    # Versions start with their date. Tags can be missing, so this is what keeps a second
+    # run, or the run of an older release, from replacing what the Hub shows.
+    current = hub_version(repo_id, token)
+    if current and current >= report["version"]:
+        raise SystemExit(f"{repo_id} already holds version {current}; {report['version']} is not newer")
     info = api.upload_folder(
         repo_id=repo_id,
         repo_type="model",
@@ -305,11 +336,9 @@ def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
         commit_description=f"Files and checksums from GitHub release {tag}. See eval/report.json for the gates.",
     )
     revision = getattr(info, "oid", None)
-    try:
-        api.create_tag(repo_id, tag=tag, tag_message=f"GitHub release {tag}", revision=revision, repo_type="model")
-    except Exception as e:
-        raise SystemExit(f"the files are on https://huggingface.co/{repo_id} at {revision}, but the tag {tag} was not created: {e}") from e
-    return f"uploaded to https://huggingface.co/{repo_id} at {revision}, tagged {tag}"
+    if tag_on_hub(api, repo_id, tag, revision):
+        return f"uploaded to https://huggingface.co/{repo_id} at {revision}, tagged {tag}"
+    return f"uploaded to https://huggingface.co/{repo_id} at {revision}, without a Hub tag (the token may not set one); use the commit id as the version"
 
 
 def main() -> None:
@@ -345,7 +374,11 @@ def main() -> None:
     elif args.cmd == "bundle":
         print(bundle(args.hub, args.out or args.hub.parent / "hub-bundle.tar.gz"))
     elif args.cmd == "upload":
-        print(upload(args.hub, args.repo_id, args.tag, use_oidc=args.oidc))
+        done = upload(args.hub, args.repo_id, args.tag, use_oidc=args.oidc)
+        print(done)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write(done + "\n")
 
 
 if __name__ == "__main__":

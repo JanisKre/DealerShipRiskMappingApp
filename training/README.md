@@ -610,7 +610,10 @@ for one, the environment `model-publish` under its Settings → Trusted
 Publishers, and set the repository variable `HF_MODEL_REPO` to
 `<owner>/<repo>`. The workflow runs in the GitHub environment
 `model-publish`, which accepts only `main` and waits for the maintainer's
-approval. A local upload (`hub_publish.py upload --repo-id … --tag
+approval. The Trusted Publishing token
+may not create Hub tags, so the run then reports the commit id, which names
+the version. Only a newer version than the one on the Hub is uploaded. A
+local upload (`hub_publish.py upload --repo-id … --tag
 …`) takes a fine-grained write token from `HF_TOKEN` instead; it needs
 `pip install --require-hashes -r requirements-publish.txt`. That file pins
 every package with its hashes; the ranges live in `requirements-publish.in`,
