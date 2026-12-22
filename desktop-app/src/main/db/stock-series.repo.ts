@@ -136,11 +136,22 @@ export function allSceneVehicles({
   return new Map(rows.map((r) => [r.scene_key, r.vehicles]));
 }
 
-/** Drops the site's images (the site point moved: other images apply). */
-export function clearSeries({ sessionId, siteId }: SiteRef): void {
+/**
+ * Drops the site's images (the site point moved: other images apply).
+ * `withReviews` also drops what the user noted on them; a point that moved
+ * on its own lot keeps those.
+ */
+export function clearSeries(
+  { sessionId, siteId }: SiteRef,
+  withReviews = false,
+): void {
   const db = getDb();
   db.transaction(() => {
-    for (const table of ["stock_series", "stock_scenes"]) {
+    for (const table of [
+      "stock_series",
+      "stock_scenes",
+      ...(withReviews ? ["stock_scene_reviews"] : []),
+    ]) {
       db.prepare(
         `DELETE FROM ${table} WHERE session_id = ? AND site_id = ?`,
       ).run(sessionId, siteId);

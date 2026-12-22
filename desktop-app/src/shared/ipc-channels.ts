@@ -46,6 +46,7 @@ export const IPC = {
   // progress over `stockSeries:progress` (main -> renderer).
   stockSeriesScan: "stockSeries:scan",
   stockSeriesCancel: "stockSeries:cancel",
+  stockSeriesReset: "stockSeries:reset",
   stockSeriesGet: "stockSeries:get",
   stockSeriesBoxes: "stockSeries:boxes",
   stockSeriesReview: "stockSeries:review",

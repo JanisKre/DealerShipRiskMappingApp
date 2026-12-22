@@ -23,6 +23,7 @@ import {
   attachAnalysisJob,
   cancelAnalysisJob,
   storeReanalysis,
+  storeRelocation,
 } from "./analysisJob";
 import { rendererRecompute, scoreStoredSite } from "./recompute";
 import { keepCorrections, reanalysisRequestOf } from "@shared/reanalysis";
@@ -33,6 +34,7 @@ import {
   planRenewal,
   renewalHistory,
 } from "@shared/renewal";
+import { relocationRequestOf, staysOnLot } from "@shared/relocation";
 import { mergeAnswers } from "@shared/site-questions";
 
 /** Analysis runs: batches, re-analysis, resume, retry and import. */
@@ -43,6 +45,7 @@ export function analysisActions(
   AppState,
   | "reanalyzeDealership"
   | "reanalyzeDealerships"
+  | "relocateDealership"
   | "refreshNatCat"
   | "analyzeAll"
   | "cancelAnalysis"
@@ -100,6 +103,43 @@ export function analysisActions(
       } finally {
         set((s) => ({ analyzingIds: s.analyzingIds.filter((x) => x !== id) }));
       }
+    },
+
+    relocateDealership: async (id, place) => {
+      const d = get().dealerships.find((x) => x.id === id);
+      if (!d) return false;
+      const generation = portfolioGeneration();
+      const { sessionId, parameters } = get();
+      const sameLot = staysOnLot(d, place);
+      set((s) => ({ analyzingIds: [...s.analyzingIds, id] }));
+      try {
+        // Analysed first, stored only when everything worked: a failure
+        // leaves the site as it was, at its old place.
+        const { input, keep } = relocationRequestOf(d, place);
+        const fresh = await window.api.analyzeDealership(
+          input,
+          parameters,
+          // Another lot must not read the image series of the old one.
+          sameLot ? (sessionId ?? undefined) : undefined,
+        );
+        const { site, recountError } = await keepCorrections(
+          fresh,
+          keep,
+          parameters,
+          rendererRecompute,
+        );
+        if (recountError != null) throw new Error(recountError);
+        if (generation !== portfolioGeneration()) return false;
+        if (!sameLot && sessionId) {
+          await window.api.resetStockSeries({ sessionId, siteId: id });
+          if (generation !== portfolioGeneration()) return false;
+        }
+        if (!storeRelocation(set, get, site, place)) return false;
+      } finally {
+        set((s) => ({ analyzingIds: s.analyzingIds.filter((x) => x !== id) }));
+      }
+      await get().saveSession();
+      return true;
     },
 
     reanalyzeDealerships: async (ids) => {

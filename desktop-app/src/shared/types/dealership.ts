@@ -41,6 +41,12 @@ export const DealershipChangeKindSchema = z.enum([
    * of the image model are not logged; they carry their own model and date.
    */
   "siteAnswerChanged",
+  /**
+   * The underwriter corrected the address or position: `before`/`after`
+   * hold the addresses (or coordinates), `movedM` the distance
+   * (shared/relocation.ts).
+   */
+  "locationChanged",
 ]);
 export type DealershipChangeKind = z.infer<typeof DealershipChangeKindSchema>;
 
@@ -100,6 +106,8 @@ export const DealershipChangeSchema = z.object({
   /** Contract value before and after (absent = not set). */
   before: ChangeValueSchema.optional(),
   after: ChangeValueSchema.optional(),
+  /** Metres between the old and the corrected point (`locationChanged`). */
+  movedM: z.number().int().nonnegative().optional(),
   /** Whose answer a `siteAnswerChanged` entry is about. */
   answerSource: AnswerSourceSchema.optional(),
   /**

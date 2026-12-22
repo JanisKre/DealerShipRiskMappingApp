@@ -55,6 +55,7 @@ const api = {
     > => [],
   ),
   detectVehicles: vi.fn(),
+  resetStockSeries: vi.fn(async () => undefined),
   scoreRisk: vi.fn(),
   prefetchImagery: vi.fn(async (_lat: number, _lon: number) => null),
   // The batch analysis runs in main; here the real queue runs in-process
@@ -1411,6 +1412,171 @@ describe("dealership notes", () => {
       },
     ]);
     expect(api.saveSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("correcting the place of a site", () => {
+  const lot = {
+    source: "alkis",
+    confirmedAt: "2026-12-01T00:00:00Z",
+    areaSqm: 5000,
+    confidence: 0.9,
+    polygon: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [13, 51],
+          [13.002, 51],
+          [13.002, 51.002],
+          [13, 51.002],
+          [13, 51],
+        ],
+      ],
+    },
+  };
+  const stored = {
+    id: "one",
+    name: "Autohaus Nord",
+    address: "Alte Str. 1, 01067 Dresden",
+    lat: 51.001,
+    lon: 13.001,
+    productLimitEur: 500_000,
+    notes: "Note",
+    review: { status: "write", at: "2026-12-02T00:00:00Z" },
+    boundary: lot,
+    detection: {
+      vehicleCount: 40,
+      manualVehicleCount: 44,
+      confidence: 0.8,
+      model: "test",
+    },
+    risk: { overallScore: 10 },
+    siteAddresses: ["Alte Str. 3"],
+    website: "https://example.org",
+    websiteSource: "osm",
+    siteAnswers: [
+      { question: "hailNet", value: "yes", source: "dealer", at: "2026" },
+      { question: "canopy", value: "no", source: "model", at: "2026" },
+    ],
+    handCounts: [],
+    history: [],
+  } as unknown as AnalyzedDealership;
+  const elsewhere = { address: "Neue Str. 5, 80331 München", lat: 48, lon: 11 };
+  const one = (): AnalyzedDealership => useAppStore.getState().dealerships[0];
+
+  beforeEach(() => {
+    api.saveSession.mockResolvedValue(undefined);
+    api.resetStockSeries.mockClear();
+    api.analyzeDealership.mockReset();
+    api.analyzeDealership.mockImplementation(async (input) => ({
+      ...input,
+      detection: { vehicleCount: 7, confidence: 0.9, model: "test" },
+      risk: { overallScore: 70 },
+    }));
+    useAppStore.setState({
+      dealerships: [stored],
+      sessionId: "s1",
+      boundaryEditIds: ["one"],
+    });
+  });
+
+  it("starts again on another lot and keeps what belongs to the business", async () => {
+    const ok = await useAppStore
+      .getState()
+      .relocateDealership("one", elsewhere);
+    expect(ok).toBe(true);
+    // The old place's image series is neither read nor kept.
+    const [input, , sessionId] = api.analyzeDealership.mock.calls[0];
+    expect(sessionId).toBeUndefined();
+    expect(input.siteAddresses).toBeUndefined();
+    expect(api.resetStockSeries).toHaveBeenCalledWith({
+      sessionId: "s1",
+      siteId: "one",
+    });
+    expect(one()).toMatchObject({
+      ...elsewhere,
+      productLimitEur: 500_000,
+      notes: "Note",
+      review: { status: "write" },
+      detection: { vehicleCount: 7 },
+    });
+    expect(one().boundary).toBeUndefined();
+    expect(one().detection?.manualVehicleCount).toBeUndefined();
+    expect(one().website).toBeUndefined();
+    expect(one().handCounts).toBeUndefined();
+    expect(one().siteAnswers?.map((a) => a.question)).toEqual(["hailNet"]);
+    expect(one().history?.map((h) => h.kind)).toEqual([
+      "locationChanged",
+      "analyzed",
+    ]);
+    expect(one().history?.[0]).toMatchObject({
+      before: stored.address,
+      after: elsewhere.address,
+    });
+    expect(useAppStore.getState().boundaryEditIds).toEqual([]);
+  });
+
+  it("keeps the confirmed boundary and own count on the same lot", async () => {
+    api.detectVehicles.mockResolvedValueOnce({
+      vehicleCount: 41,
+      confidence: 0.8,
+      model: "test",
+    });
+    api.scoreRisk.mockResolvedValueOnce({ overallScore: 12 });
+    await useAppStore.getState().relocateDealership("one", {
+      address: stored.address,
+      lat: 51.0015,
+      lon: 13.0015,
+    });
+    expect(api.analyzeDealership.mock.calls[0][2]).toBe("s1");
+    expect(api.resetStockSeries).not.toHaveBeenCalled();
+    expect(one().lat).toBe(51.0015);
+    expect(one().boundary).toEqual(lot);
+    expect(one().detection?.manualVehicleCount).toBe(44);
+    expect(one().siteAnswers).toHaveLength(2);
+    // The address stayed, so the history names the points.
+    expect(one().history?.[0].after).toBe("51.00150 / 13.00150");
+  });
+
+  it("changes nothing when the analysis fails", async () => {
+    api.analyzeDealership.mockReset();
+    api.analyzeDealership.mockRejectedValueOnce(new Error("offline"));
+    await expect(
+      useAppStore.getState().relocateDealership("one", elsewhere),
+    ).rejects.toThrow("offline");
+    expect(one()).toBe(stored);
+    expect(api.resetStockSeries).not.toHaveBeenCalled();
+    expect(useAppStore.getState().analyzingIds).toEqual([]);
+  });
+
+  it("drops a re-analysis of the old place that ends after the move", async () => {
+    let finish: (() => void) | undefined;
+    api.analyzeDealership.mockImplementationOnce(
+      (input) =>
+        new Promise((resolve) => {
+          finish = () => resolve({ ...input, risk: { overallScore: 1 } });
+        }),
+    );
+    const old = useAppStore.getState().reanalyzeDealership("one");
+    await useAppStore.getState().relocateDealership("one", elsewhere);
+    finish!();
+    await old;
+    expect(one().lat).toBe(48);
+    expect(one().risk?.overallScore).toBe(70);
+  });
+
+  it("keeps contract data edited while a re-analysis runs", async () => {
+    api.analyzeDealership.mockImplementationOnce(async (input) => {
+      useAppStore
+        .getState()
+        .updateDealershipMeta("one", { productLimitEur: 900_000 });
+      return { ...input, risk: { overallScore: 70 } };
+    });
+    useAppStore.setState({
+      dealerships: [{ ...stored, boundary: undefined, detection: undefined }],
+    });
+    await useAppStore.getState().reanalyzeDealership("one");
+    expect(one().productLimitEur).toBe(900_000);
   });
 });
 

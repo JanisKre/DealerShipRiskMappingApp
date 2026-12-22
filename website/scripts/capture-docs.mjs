@@ -62,6 +62,8 @@ const SITES = {
   contract: "Autohaus Weinheim",
   /** In the portfolio of additions: has neighbours within the radius. */
   neighbour: "Autohaus Haar B",
+  /** In the portfolio of neighbouring sites. */
+  relocate: "Autohaus Höhenkirchen-Siegertsbrunn A",
 };
 
 const MAX_WIDTH = 1600;
@@ -546,6 +548,38 @@ const SHOTS = {
         [app.text(`${DETAIL}.manualVehicleCount`, d), "text-right"],
         [app.button(`${DETAIL}.vehicleCountSave`, d), "above+0,2"],
         [app.button(`${DETAIL}.websiteCancel`, d), "above+0,2"],
+      ];
+    },
+  },
+
+  "relocate-site": {
+    ...siteTab("tabOverview", SITES.relocate),
+    portfolio: CLUSTER,
+    setup: async (app) => {
+      await app.openSite(SITES.relocate, `${DETAIL}.tabOverview`);
+      await app.page
+        .getByRole("button", { name: app.t(`${DETAIL}.moreActions`) })
+        .last()
+        .click();
+      await app.page
+        .getByRole("menuitem", { name: app.t(`${DETAIL}.relocate.menu`) })
+        .click();
+      // Coordinates need no search service: the picture stays the same.
+      await app.page
+        .getByRole("combobox", { name: app.t(`${DETAIL}.relocate.search`) })
+        .fill("48.02010, 11.70600");
+      await app.page.getByRole("option").first().click();
+      await app.settle();
+    },
+    crop: (app) => [app.page.getByRole("dialog").last()],
+    pad: { top: 0, right: 0, bottom: 0, left: 0 },
+    marks: (app) => {
+      const d = app.page.getByRole("dialog").last();
+      return [
+        [app.text(`${DETAIL}.relocate.position`, d), "text-right"],
+        [app.text(`${DETAIL}.relocate.address`, d), "text-right"],
+        [app.alert(`${DETAIL}.relocate.otherLotTitle`, d), "top-right"],
+        [app.button(`${DETAIL}.relocate.apply`, d), "above+0,2"],
       ];
     },
   },

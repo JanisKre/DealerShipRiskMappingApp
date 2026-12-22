@@ -97,6 +97,7 @@ const QUIET = new Set([
   "answerProxyAuth",
   "cancelLlmRequest",
   "cancelStockScan",
+  "resetStockSeries",
   "setAnalysisJobParameters",
   "deleteLlmApiKey",
   "deleteNatCatApiKey",

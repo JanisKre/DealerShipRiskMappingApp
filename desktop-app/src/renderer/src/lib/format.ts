@@ -61,6 +61,13 @@ export function num(
   return new Intl.NumberFormat(uiLocale(), { maximumFractionDigits }).format(n);
 }
 
+/** A distance: whole metres below one kilometre, else kilometres. */
+export function distanceText(metres: number): string {
+  return metres < 1_000
+    ? `${num(metres)} m`
+    : `${num(metres / 1_000, metres < 10_000 ? 1 : 0)} km`;
+}
+
 export function pct(
   n: number | undefined | null,
   maximumFractionDigits = 0,

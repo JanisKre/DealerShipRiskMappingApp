@@ -257,6 +257,20 @@ export class StockScanQueue {
     }
   }
 
+  /**
+   * Removes the site's series with its reviews. A scan under way still
+   * stores the image it is counting, so it ends first.
+   */
+  async reset(site: SiteRef): Promise<void> {
+    const id = siteId(site);
+    this.cancel(site);
+    while (this.running && siteId(this.running.request) === id) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    clearSeries(site, true);
+    this.last.delete(id);
+  }
+
   /** Resolves once no scan runs or waits (tests). */
   async idle(): Promise<void> {
     while (this.running || this.queue.length > 0) {

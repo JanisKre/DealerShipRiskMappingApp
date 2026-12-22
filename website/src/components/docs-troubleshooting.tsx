@@ -231,15 +231,15 @@ const SECTIONS: Section[] = [
     body: {
       en: [
         "A circle means that no source knew the lot. It has a fixed radius around the address point and says nothing about the real plot. Its count includes neighbors or misses part of the lot.",
-        "Open “Edit boundaries” on the map. With “Parcels” you click the parcels of the dealer; with “Address” you add a second address; with “Points” you draw freely. If the marker itself is on the wrong plot, it cannot be moved: add the site again with the right address and delete the old one.",
+        "Open “Edit boundaries” on the map. With “Parcels” you click the parcels of the dealer; with “Address” you add a second address; with “Points” you draw freely. If the marker itself is on the wrong plot, [correct the address or position](site-detail#relocate).",
       ],
       de: [
         "Ein Kreis heißt, dass keine Quelle das Gelände kannte. Er hat einen festen Radius um den Adresspunkt und sagt nichts über das echte Grundstück. Die Zählung darin erfasst Nachbarn oder lässt einen Teil des Hofs aus.",
-        "Öffne auf der Karte „Grenzen bearbeiten“. Mit „Flurstücke“ klickst du die Flurstücke des Händlers an, mit „Adresse“ ergänzt du eine zweite Adresse, mit „Punkte“ zeichnest du frei. Liegt schon der Marker auf dem falschen Grundstück, lässt er sich nicht verschieben: Leg den Standort mit der richtigen Adresse neu an und lösche den alten.",
+        "Öffne auf der Karte „Grenzen bearbeiten“. Mit „Flurstücke“ klickst du die Flurstücke des Händlers an, mit „Adresse“ ergänzt du eine zweite Adresse, mit „Punkte“ zeichnest du frei. Liegt schon der Marker auf dem falschen Grundstück, [korrigiere Adresse oder Position](site-detail#relocate).",
       ],
       fr: [
         "Un cercle signifie qu’aucune source ne connaissait le terrain. Son rayon est fixe autour du point d’adresse et ne dit rien de la vraie parcelle. Le comptage y inclut des voisins ou manque une partie du terrain.",
-        "Ouvrez « Modifier les limites » sur la carte. Avec « Parcelles », vous cliquez les parcelles du concessionnaire ; avec « Adresse », vous ajoutez une deuxième adresse ; avec « Points », vous tracez librement. Si le marqueur lui-même est sur la mauvaise parcelle, il ne se déplace pas : ajoutez à nouveau le site avec la bonne adresse et supprimez l’ancien.",
+        "Ouvrez « Modifier les limites » sur la carte. Avec « Parcelles », vous cliquez les parcelles du concessionnaire ; avec « Adresse », vous ajoutez une deuxième adresse ; avec « Points », vous tracez librement. Si le marqueur lui-même est sur la mauvaise parcelle, [corrigez l’adresse ou la position](site-detail#relocate).",
       ],
     },
     more: { page: "boundaries", label: { en: "Lot boundaries", de: "Grundstücksgrenzen", fr: "Limites de terrain" } },

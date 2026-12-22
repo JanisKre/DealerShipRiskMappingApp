@@ -1,8 +1,15 @@
-import type {
-  AnalyzedDealership,
-  DealershipInput,
-  RiskParameters,
+import {
+  CONTRACT_FIELDS,
+  type AnalyzedDealership,
+  type DealershipInput,
+  type RiskParameters,
 } from "@shared/types";
+import {
+  changesPlace,
+  placeChange,
+  siteAtPlace,
+  type SitePlace,
+} from "@shared/relocation";
 import type { ReanalysisRequest } from "@shared/reanalysis";
 import {
   isJobActive,
@@ -174,11 +181,16 @@ function applyOutcome(jobId: string, outcome: AnalysisSiteOutcome): void {
  * reached sites that had a result then (DEV-13). Its `parametersId` shows
  * it; it is scored again with the parameters in force, on its stored
  * count and boundary, and saved. A failing rescore keeps the result, which
- * stays marked as computed with other parameters.
+ * stays marked as computed with other parameters. `force` scores it in any
+ * case: a value the parameters do not cover changed during the run.
  */
-export function rescoreIfStale(get: () => AppState, id: string): void {
+export function rescoreIfStale(
+  get: () => AppState,
+  id: string,
+  force = false,
+): void {
   const stale = (d: AnalyzedDealership): boolean =>
-    d.risk != null && riskParametersStale(d, get().parameters);
+    d.risk != null && (force || riskParametersStale(d, get().parameters));
   const site = get().dealerships.find((d) => d.id === id);
   if (!site || !stale(site)) return;
   void scoreAndCommit(get, id, (latest) => (stale(latest) ? {} : null))
@@ -194,31 +206,22 @@ export function rescoreIfStale(get: () => AppState, id: string): void {
 }
 
 /**
- * Stores a re-analysis result over the stored site, keeping what is the
- * underwriter's: notes and website edited while the run went, the review
- * decision, site answers, the history (plus an "analysed" entry), hand
- * counts, earlier outlines and the AI commentary. The commentary stays
- * stored; it names the `risk.computedAt` it describes, so a new risk makes
- * it "outdated" (`aiCommentaryStatus`) and the report leaves it out until
- * the user takes a new one. With `recountError` the site keeps its
- * previous count and risk (and so a commentary that still describes it)
- * and shows the error. A site deleted meanwhile stays deleted.
+ * A re-analysis result over the stored site, keeping what is the
+ * underwriter's: contract data, notes and website edited while the run
+ * went, the review decision, site answers, the history (plus an "analysed"
+ * entry), hand counts, earlier outlines and the AI commentary. The
+ * commentary stays stored; it names the `risk.computedAt` it describes, so
+ * a new risk makes it "outdated" (`aiCommentaryStatus`) and the report
+ * leaves it out until the user takes a new one.
  */
-export function storeReanalysis(
-  set: StoreSet,
-  get: () => AppState,
-  result: AnalyzedDealership,
-  recountError?: string,
-): void {
-  const { id } = result;
-  const latest = get().dealerships.find((x) => x.id === id);
-  if (!latest) return;
-  const site: AnalyzedDealership =
-    recountError != null
-      ? { ...result, detection: latest.detection, risk: latest.risk }
-      : result;
-  get().upsertDealership({
+function mergeReanalysis(
+  latest: AnalyzedDealership,
+  site: AnalyzedDealership,
+): AnalyzedDealership {
+  return {
     ...withChange({ ...site, history: latest.history }, analyzedChange(site)),
+    // Edited while the run went: the result carries the values of its start.
+    ...Object.fromEntries(CONTRACT_FIELDS.map((f) => [f, latest[f]])),
     notes: latest.notes,
     notesUpdatedAt: latest.notesUpdatedAt,
     review: latest.review,
@@ -234,13 +237,80 @@ export function storeReanalysis(
       ? { boundaryPeriods: latest.boundaryPeriods }
       : {}),
     ...(latest.aiCommentary ? { aiCommentary: latest.aiCommentary } : {}),
-  });
+  };
+}
+
+/** Writes a merged result and scores it again where its inputs moved on. */
+function storeMerged(
+  get: () => AppState,
+  latest: AnalyzedDealership,
+  site: AnalyzedDealership,
+): void {
+  get().upsertDealership(mergeReanalysis(latest, site));
+  rescoreIfStale(get, site.id, latest.assetValue !== site.assetValue);
+}
+
+/**
+ * Stores a re-analysis result (`mergeReanalysis`). With `recountError` the
+ * site keeps its previous count and risk (and so a commentary that still
+ * describes it) and shows the error. A site deleted meanwhile stays
+ * deleted, and a result for a place the site was moved away from meanwhile
+ * (`storeRelocation`) is dropped.
+ */
+export function storeReanalysis(
+  set: StoreSet,
+  get: () => AppState,
+  result: AnalyzedDealership,
+  recountError?: string,
+): void {
+  const { id } = result;
+  const latest = get().dealerships.find((x) => x.id === id);
+  if (!latest) return;
+  if (changesPlace(latest, result)) {
+    console.warn(`Re-analysis dropped, the site was moved meanwhile (${id}).`);
+    return;
+  }
+  storeMerged(
+    get,
+    latest,
+    recountError != null
+      ? { ...result, detection: latest.detection, risk: latest.risk }
+      : result,
+  );
   if (recountError != null) {
     set((s) => ({
       analysisErrors: { ...s.analysisErrors, [id]: recountError },
     }));
   }
-  rescoreIfStale(get, id);
+}
+
+/**
+ * Stores the analysis of a site at its corrected place: the stored site is
+ * put there first (`siteAtPlace` drops what described another lot), then
+ * the result goes over it like any re-analysis. An outline edit not saved
+ * yet belonged to the old lot and ends. False when the site is gone.
+ */
+export function storeRelocation(
+  set: StoreSet,
+  get: () => AppState,
+  result: AnalyzedDealership,
+  place: SitePlace,
+): boolean {
+  const { id } = result;
+  const latest = get().dealerships.find((x) => x.id === id);
+  if (!latest) return false;
+  storeMerged(
+    get,
+    withChange(siteAtPlace(latest, place), placeChange(latest, place)),
+    result,
+  );
+  const others = (ids: string[]): string[] => ids.filter((x) => x !== id);
+  set((s) => ({
+    boundaryEditIds: others(s.boundaryEditIds),
+    pendingBoundaryDetectionIds: others(s.pendingBoundaryDetectionIds),
+    detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
+  }));
+  return true;
 }
 
 /** Progress, sites in flight, and the end of the followed job. */

@@ -98,6 +98,11 @@ const api = {
     request: IpcRequest["stockSeries:cancel"],
   ): Promise<IpcResponse["stockSeries:cancel"]> =>
     ipcRenderer.invoke(IPC.stockSeriesCancel, request),
+  /** Removes a site's image series and its reviews (the site moved). */
+  resetStockSeries: (
+    request: IpcRequest["stockSeries:reset"],
+  ): Promise<IpcResponse["stockSeries:reset"]> =>
+    ipcRenderer.invoke(IPC.stockSeriesReset, request),
   /** The site's image series with each image's count on the lot. */
   stockSeries: (
     request: IpcRequest["stockSeries:get"],

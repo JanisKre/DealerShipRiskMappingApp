@@ -33,7 +33,8 @@
       "contract": "{{field}}: {{from}} → {{to}}",
       "contractRenewal": "{{field}}: {{from}} → {{to}} (Bestandsaktualisierung)",
       "reviewStatus": "Prüfstatus: {{status}}",
-      "siteAnswer": "Standortfrage „{{question}}“, {{by}}: {{from}} → {{to}}"
+      "siteAnswer": "Standortfrage „{{question}}“, {{by}}: {{from}} → {{to}}",
+      "location": "Standort korrigiert: {{from}} → {{to}}"
     },
     "review": {
       "title": "Prüfstatus",
@@ -1627,7 +1628,34 @@
         "listSummary_one": "{{count}} Bild",
         "listSummary_other": "{{count}} Bilder"
       },
-      "contractIdLabel": "Vertragsnummer / Standort-ID"
+      "contractIdLabel": "Vertragsnummer / Standort-ID",
+      "relocate": {
+        "menu": "Adresse oder Position korrigieren …",
+        "title": "Adresse oder Position korrigieren",
+        "description": "{{name}} wird danach am richtigen Ort neu analysiert.",
+        "position": "Position",
+        "search": "Neue Position suchen",
+        "placeholder": "Adresse, Name oder Koordinaten",
+        "moved": "{{distance}} von der bisherigen Position",
+        "notMoved": "bisherige Position",
+        "address": "Adresse",
+        "addressHint": "Die Postleitzahl bestimmt Hagelzone und Hagel-EAL.",
+        "neighbor": "{{name}} liegt nur {{distance}} entfernt. Ist es derselbe Betrieb?",
+        "sameLotTitle": "Gleiches Gelände",
+        "sameLot": "Der Punkt liegt in der gespeicherten Grenze. Eine bestätigte oder selbst gezeichnete Grenze und deine Fahrzeugzahl bleiben.",
+        "otherLotTitle": "Anderes Gelände: Grenze und Zählung beginnen neu",
+        "otherLot": "Verworfen werden Grenze, Fahrzeugzahl, Bildreihe mit Handzählungen, KI-Antworten und KI-Kommentar. Vertragsdaten, Notizen, Prüfentscheidung und Verlauf bleiben. Das lässt sich nicht rückgängig machen.",
+        "failed": "{{name}} wurde nicht geändert",
+        "done": "{{name}} korrigiert und neu analysiert",
+        "running": "Analyse am neuen Ort läuft …",
+        "apply": "Korrigieren",
+        "blocked": {
+          "analyzing": "Erst möglich, wenn die laufende Analyse fertig ist.",
+          "pending": "Erst möglich, wenn der Standort analysiert ist.",
+          "scanning": "Erst möglich, wenn die Bildreihe fertig gezählt ist.",
+          "unchanged": "Noch nichts geändert."
+        }
+      }
     },
     "hailEal": "Hagel-EAL",
     "noMatchTitle": "Kein Standort passt zu den Filtern",

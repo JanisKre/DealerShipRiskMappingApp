@@ -505,6 +505,32 @@ describe("image series scan", () => {
     expect(left("stock_series")).toBe(0);
   });
 
+  it("resets a site's series, its reviews and a scan still counting", async () => {
+    let reset: Promise<void> | null = null;
+    const queue = queueWith(
+      IMAGES,
+      { 2024: 9, 2021: 6, 2018: 3 },
+      {
+        onCapture: () => {
+          reset ??= queue.reset(site);
+        },
+      },
+    );
+    run(queue);
+    reviewStockScene(site, "any", {
+      excluded: "other",
+      reviewedAt: "2026-12-22T00:00:00Z",
+    });
+    await queue.idle();
+    await reset;
+    expect(listScenes(site)).toEqual([]);
+    expect(queue.progress(site)).toBeNull();
+    const { n } = memoryDb!
+      .prepare("SELECT COUNT(*) AS n FROM stock_scene_reviews")
+      .get() as { n: number };
+    expect(n).toBe(0);
+  });
+
   it("refuses a second scan of a site that is already scanning", () => {
     const queue = queueWith(IMAGES, {});
     run(queue);

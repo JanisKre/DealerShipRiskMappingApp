@@ -10,11 +10,13 @@ import {
   FileText,
   Loader2,
   MapPin,
+  MapPinned,
   MoreHorizontal,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
+import { RelocateDialog } from "./detail/RelocateDialog";
 import { PageErrorBoundary } from "@renderer/components/common/PageErrorBoundary";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
@@ -230,6 +232,7 @@ function DetailBody({
   const [confirming, setConfirming] = useState(false);
   const [tab, setTab] = useState<DetailTab>("overview");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [relocating, setRelocating] = useState(false);
   const zoneInfo = dealershipHailZone(d);
   const hailZone = zoneInfo?.zone;
   const { details: osmDetails, loading: osmLoading } = useOsmDetails(
@@ -527,7 +530,7 @@ function DetailBody({
                 // of the dialog. The focus goes to the name (as on open);
                 // the delete confirmation keeps its own focus handling.
                 onCloseAutoFocus={(event) => {
-                  if (confirmDelete || !titleRef.current) return;
+                  if (confirmDelete || relocating || !titleRef.current) return;
                   event.preventDefault();
                   titleRef.current.focus();
                 }}
@@ -549,6 +552,10 @@ function DetailBody({
                   </a>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setRelocating(true)}>
+                  <MapPinned className="size-3.5" />
+                  {t("dashboard.detailDialog.relocate.menu")}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   onSelect={() => setConfirmDelete(true)}
@@ -762,6 +769,7 @@ function DetailBody({
         </Tabs>
       </div>
 
+      <RelocateDialog d={d} open={relocating} onOpenChange={setRelocating} />
       <DeleteSelectedDialog
         open={confirmDelete}
         count={1}

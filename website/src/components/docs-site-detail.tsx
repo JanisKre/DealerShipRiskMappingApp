@@ -516,6 +516,43 @@ const SECTIONS: Section[] = [
       ],
     },
   },
+  {
+    id: "relocate",
+    title: { en: "Correct the address or position", de: "Adresse oder Position korrigieren", fr: "Corriger l’adresse ou la position" },
+    figure: {
+      shot: "relocate-site",
+      caption: {
+        en: "“Correct address or position…” under “More actions” (the three dots). The coordinates are an example.",
+        de: "„Adresse oder Position korrigieren …“ unter „Weitere Aktionen“ (die drei Punkte). Die Koordinaten sind ein Beispiel.",
+        fr: "« Corriger l’adresse ou la position… » sous « Autres actions » (les trois points). Les coordonnées sont un exemple.",
+      },
+      legend: {
+        en: ["Search for an address or a business, or type coordinates such as 48.0201, 11.7060.", "The address as it appears in the app and the reports. Its postcode sets the hail zone and the hail EAL.", "Says before you click what stays and what starts again.", "Analyzes the site at the new place and only then saves the change."],
+        de: ["Such nach einer Adresse oder einem Betrieb, oder gib Koordinaten ein, etwa 48.0201, 11.7060.", "Die Adresse, wie sie in App und Berichten steht. Ihre Postleitzahl bestimmt Hagelzone und Hagel-EAL.", "Sagt vor dem Klick, was bleibt und was neu beginnt.", "Analysiert den Standort am neuen Ort und speichert die Änderung erst danach."],
+        fr: ["Recherchez une adresse ou une entreprise, ou saisissez des coordonnées, par exemple 48.0201, 11.7060.", "L’adresse telle qu’elle figure dans l’application et les rapports. Son code postal détermine la zone de grêle et l’EAL grêle.", "Indique avant le clic ce qui reste et ce qui repart de zéro.", "Analyse le site au nouvel endroit et n’enregistre la modification qu’ensuite."],
+      },
+    },
+    body: {
+      en: [
+        "**Same lot:** if the new point lies inside the stored outline, a confirmed or drawn boundary, your own vehicle count and the image series stay.",
+        "**Another lot:** if it lies outside, the boundary, the count, the image series with its hand counts, the AI answers and the AI commentary are discarded, because they show another place. This cannot be undone. Contract data, notes, the review decision, your answers and the history stay. Check your answers to the site questions afterwards.",
+        "If you type coordinates more than 1 km away, the app clears the address: enter the right one, or leave it empty and the app looks up the postcode of the point where it can.",
+        "If the analysis fails, for example without a connection, the site stays as it was. The change history records the old and the new place and the distance.",
+      ],
+      de: [
+        "**Gleiches Gelände:** Liegt der neue Punkt in der gespeicherten Grenze, bleiben eine bestätigte oder gezeichnete Grenze, deine eigene Fahrzeugzahl und die Bildreihe erhalten.",
+        "**Anderes Gelände:** Liegt er außerhalb, werden Grenze, Zählung, Bildreihe mit Handzählungen, KI-Antworten und KI-Kommentar verworfen, denn sie zeigen einen anderen Ort. Das lässt sich nicht rückgängig machen. Vertragsdaten, Notizen, Prüfentscheidung, deine Antworten und der Verlauf bleiben. Sieh deine Antworten auf die Standort-Fragen danach noch einmal durch.",
+        "Gibst du Koordinaten ein, die mehr als 1 km entfernt liegen, leert die App das Adressfeld: Trag die richtige Adresse ein, oder lass es leer, dann ermittelt die App die Postleitzahl des Punktes, wo sie kann.",
+        "Schlägt die Analyse fehl, etwa ohne Verbindung, bleibt der Standort, wie er war. Der Änderungsverlauf hält alten und neuen Ort und die Entfernung fest.",
+      ],
+      fr: [
+        "**Même terrain :** si le nouveau point se trouve dans la limite enregistrée, une limite confirmée ou tracée, votre propre nombre de véhicules et la série d’images sont conservés.",
+        "**Autre terrain :** s’il est en dehors, la limite, le comptage, la série d’images avec ses comptages manuels, les réponses et le commentaire de l’IA sont supprimés, car ils montrent un autre endroit. C’est irréversible. Les données de contrat, les notes, la décision, vos réponses et l’historique restent. Relisez ensuite vos réponses aux questions sur le site.",
+        "Si vous saisissez des coordonnées à plus de 1 km, l’application vide l’adresse : saisissez la bonne, ou laissez le champ vide et l’application détermine le code postal du point lorsqu’elle le peut.",
+        "Si l’analyse échoue, par exemple sans connexion, le site reste tel quel. L’historique des modifications enregistre l’ancien et le nouvel endroit ainsi que la distance.",
+      ],
+    },
+  },
 ];
 
 export const SITE_DETAIL_PAGE = sectionsPage(SECTIONS);

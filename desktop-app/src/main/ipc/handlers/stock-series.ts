@@ -2,6 +2,7 @@ import { IPC } from "@shared/ipc-channels";
 import {
   cancelStockScan,
   onStockScanProgress,
+  resetStockSeries,
   reviewStockScene,
   scannedStockSites,
   startStockScan,
@@ -23,6 +24,7 @@ export function registerStockSeriesHandlers(): void {
   });
   handle(IPC.stockSeriesScan, (request) => startStockScan(request));
   handle(IPC.stockSeriesCancel, (site) => cancelStockScan(site));
+  handle(IPC.stockSeriesReset, (site) => resetStockSeries(site));
   handle(IPC.stockSeriesGet, ({ lat, lon, outlines, ...site }) =>
     stockSeries(site, lat, lon, outlines),
   );

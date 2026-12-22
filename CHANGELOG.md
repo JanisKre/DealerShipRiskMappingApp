@@ -7,11 +7,22 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Correct the address or position of a site.** "Correct address or
+  position…" under "More actions" in the site detail takes an address, a
+  business or coordinates and analyzes the site there. On the same lot your
+  boundary and count stay; on another lot they start again, while contract
+  data, notes, the review decision and the history stay. If the analysis
+  fails, nothing changes.
+
 ### Changed
 
+- Contract data edited while a site is being re-analyzed are kept; the result
+  used to put the old values back.
 - **User guide with real screenshots.** Six new pages on the website (map and
   locations, a site in detail, dashboard, parameters, troubleshooting, worked
-  example and audit trail), a larger glossary, and 29 annotated screenshots per
+  example and audit trail), a larger glossary, and 30 annotated screenshots per
   language, taken from the app by `website/scripts/capture-docs.mjs`. Accuracy
   figures are those of the recommended model.
 - **Hail EAL from a postcode loss table (`screening-0.6.0`).** The frequency

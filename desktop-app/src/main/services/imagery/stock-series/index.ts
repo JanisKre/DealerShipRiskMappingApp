@@ -79,6 +79,11 @@ export function cancelStockScan(site: SiteRef): void {
   queue.cancel(site);
 }
 
+/** Ends a scan of the site and removes its series: it moved elsewhere. */
+export function resetStockSeries(site: SiteRef): Promise<void> {
+  return queue.reset(site);
+}
+
 /** The capture radius the outlines need (`timelineRadiusM`). */
 function radiusFor(lat: number, lon: number, outlines: StockOutlines): number {
   const polygons = [

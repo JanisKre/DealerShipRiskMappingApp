@@ -47,6 +47,7 @@ const REOPENING_CHANGES: ReadonlySet<DealershipChangeKind> = new Set([
   "analyzed",
   "boundaryChanged",
   "vehicleCountChanged",
+  "locationChanged",
 ]);
 
 /** Why this location needs a look; empty when nothing is open. */

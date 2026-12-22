@@ -8,14 +8,14 @@ panel) finds dealerships and addresses. Everything runs in the main process
 
 `place-query.ts` reads the typed text before any source is asked:
 
-| Step | Example |
-| --- | --- |
-| Legal forms are dropped | "Autohaus Muster GmbH & Co. KG" → "Autohaus Muster" |
-| Letters are folded: lower case, ä/ö/ü → ae/oe/ue, ß → ss, other accents dropped | "Müller" = "Mueller", "Škoda" = "Skoda" |
-| A five-digit number is a postcode, a short number is a house number | "… 01067" is a place; "Ringweg 3" is an address |
-| Kind words select Overture categories instead of matching names | "Motorradhändler", "Wohnmobil", "LKW", "Gebrauchtwagen", "Anhänger" |
-| Brand spellings are aliases | "VW" ↔ "Volkswagen", "Mercedes" ↔ "Benz"/"Daimler" |
-| A city or postcode is recognised from the Overture directory's own addresses | "Autohaus Müller **Dresden**" |
+| Step                                                                            | Example                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Legal forms are dropped                                                         | "Autohaus Muster GmbH & Co. KG" → "Autohaus Muster"                 |
+| Letters are folded: lower case, ä/ö/ü → ae/oe/ue, ß → ss, other accents dropped | "Müller" = "Mueller", "Škoda" = "Skoda"                             |
+| A five-digit number is a postcode, a short number is a house number             | "… 01067" is a place; "Ringweg 3" is an address                     |
+| Kind words select Overture categories instead of matching names                 | "Motorradhändler", "Wohnmobil", "LKW", "Gebrauchtwagen", "Anhänger" |
+| Brand spellings are aliases                                                     | "VW" ↔ "Volkswagen", "Mercedes" ↔ "Benz"/"Daimler"                  |
+| A city or postcode is recognised from the Overture directory's own addresses    | "Autohaus Müller **Dresden**"                                       |
 
 City recognition only looks at the last one to three words, and only when
 something else is left to search for ("Dresden" alone stays a town search).
@@ -82,16 +82,16 @@ an entry is dropped when the same business name with a street lies within
 
 Every merged place gets one score (`place-ranking.ts`, `RANK_WEIGHTS`):
 
-| Signal | Weight | Value |
-| --- | --- | --- |
-| Name match | 4 | Share of the identifying query words found in name or label (prefix = 1, typo = its similarity) |
-| Kind | 1.5 | 1 for a dealer; for an address query (house number) 1 for an address with a house number |
-| Confirmed | 0.75 | 1 when OSM and Overture both know the place |
-| Named place | 1 | +1 inside the city (30 km) or postcode (8 km) area, −1 outside |
-| In a portfolio | 1 | 1 when the place already is a saved portfolio location |
-| Proximity | 0.5 | −log10(1 + km/10) from the named place, else the map view |
-| Source order | −0.15 | Per position in the source's own list (capped at 5) |
-| Approximate | −1 | 1 when no source knows the street |
+| Signal         | Weight | Value                                                                                           |
+| -------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| Name match     | 4      | Share of the identifying query words found in name or label (prefix = 1, typo = its similarity) |
+| Kind           | 1.5    | 1 for a dealer; for an address query (house number) 1 for an address with a house number        |
+| Confirmed      | 0.75   | 1 when OSM and Overture both know the place                                                     |
+| Named place    | 1      | +1 inside the city (30 km) or postcode (8 km) area, −1 outside                                  |
+| In a portfolio | 1      | 1 when the place already is a saved portfolio location                                          |
+| Proximity      | 0.5    | −log10(1 + km/10) from the named place, else the map view                                       |
+| Source order   | −0.15  | Per position in the source's own list (capped at 5)                                             |
+| Approximate    | −1     | 1 when no source knows the street                                                               |
 
 The name match dominates, so a wrong name never wins on proximity. Equal
 scores keep the order the sources returned, which makes the ranking
@@ -129,15 +129,15 @@ tag at the end of the address.
 records in all), searched offline with Photon switched off; a hit counts when
 the record is among the first eight suggestions.
 
-| Query | Before | `AND` fix | + typos, kind words |
-| --- | --- | --- | --- |
-| Name + city | 82 % | 97 % | 99 % |
-| City + name | 63 % | 97 % | 99 % |
-| Street + house number + city | 57 % | 97 % | 97 % |
-| Name + street | 27 % | 95 % | 97 % |
-| Name alone | 69 % | 81 % | 82 % |
-| Two letters swapped in the name + city | 22 % | 27 % | 91 % |
-| A word's middle only + city ("rsche" for Porsche) | 65 % | 79 % | 74 % |
+| Query                                             | Before | `AND` fix | + typos, kind words |
+| ------------------------------------------------- | ------ | --------- | ------------------- |
+| Name + city                                       | 82 %   | 97 %      | 99 %                |
+| City + name                                       | 63 %   | 97 %      | 99 %                |
+| Street + house number + city                      | 57 %   | 97 %      | 97 %                |
+| Name + street                                     | 27 %   | 95 %      | 97 %                |
+| Name alone                                        | 69 %   | 81 %      | 82 %                |
+| Two letters swapped in the name + city            | 22 %   | 27 %      | 91 %                |
+| A word's middle only + city ("rsche" for Porsche) | 65 %   | 79 %      | 74 %                |
 
 The typo test swaps two neighbouring letters in the first specific word of
 six letters or more. A word's middle alone now loses more often to a real
@@ -171,6 +171,24 @@ runs in the renderer on the loaded portfolio; nothing is sent anywhere.
 - Matches hidden by the portfolio filters are counted under the field
   ("Hidden by filters: 4"), with a link to reset them.
 - Enter selects the best match, Escape clears the search.
+
+## Correcting a stored site
+
+"Correct address or position…" in the site detail ("More actions") uses the
+same search, or typed coordinates, and analyzes the site at the new place
+(`shared/relocation.ts`). Nothing is stored until that analysis succeeded.
+
+- The new point lies inside the stored boundary: a normal re-analysis. A
+  confirmed or manual boundary, the manual count and the image series stay.
+- Anywhere else, everything that shows the old place is dropped: boundaries,
+  counts, risk, image series with reviews and hand counts, further site
+  addresses, a website found on OpenStreetMap, model answers and the AI
+  commentary. Contract data, notes, the review decision, people's answers
+  and the history stay.
+
+The history records it as `locationChanged` with both places and the
+distance. A re-analysis still running for the old place is discarded.
+Rows that were never located cannot be corrected this way.
 
 ## Limitations
 

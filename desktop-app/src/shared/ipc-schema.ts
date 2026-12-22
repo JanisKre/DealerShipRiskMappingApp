@@ -259,6 +259,8 @@ export const ipcRequest = {
   "detect:vehiclesSweep": DetectVehiclesRequestSchema,
   "stockSeries:scan": StockScanRequestSchema,
   "stockSeries:cancel": StockSiteRequestSchema,
+  /** The site was moved to another lot: its images show the old one. */
+  "stockSeries:reset": StockSiteRequestSchema,
   "stockSeries:get": StockSeriesRequestSchema,
   "stockSeries:boxes": StockSceneBoxesRequestSchema,
   "stockSeries:review": StockSceneReviewRequestSchema,
@@ -672,6 +674,7 @@ export const ipcResponse = {
   "detect:vehiclesSweep": VehicleSweepSchema,
   "stockSeries:scan": StockScanProgressSchema,
   "stockSeries:cancel": z.void(),
+  "stockSeries:reset": z.void(),
   "stockSeries:get": StockSeriesSchema,
   "stockSeries:boxes": StockSceneBoxesSchema.nullable(),
   "stockSeries:review": z.void(),

@@ -242,6 +242,17 @@ export async function cancelStockScan(siteId: string): Promise<void> {
   await window.api.cancelStockScan({ sessionId, siteId });
 }
 
+/** A site moved to another lot: its series is gone, views read it again. */
+export function forgetStockScan(siteId: string): void {
+  useStockScanStore.setState((s) => {
+    const { [siteId]: _gone, ...progress } = s.progress;
+    return {
+      progress,
+      revision: { ...s.revision, [siteId]: (s.revision[siteId] ?? 0) + 1 },
+    };
+  });
+}
+
 /**
  * The site's series, read again whenever its scan makes progress or its
  * outlines change. Null until the first answer, without a site, and for a

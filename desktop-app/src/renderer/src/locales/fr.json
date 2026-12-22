@@ -33,7 +33,8 @@
       "contract": "{{field}} : {{from}} → {{to}}",
       "contractRenewal": "{{field}} : {{from}} → {{to}} (mise à jour du portefeuille)",
       "reviewStatus": "Statut d'examen : {{status}}",
-      "siteAnswer": "Question sur le site « {{question}} », {{by}} : {{from}} → {{to}}"
+      "siteAnswer": "Question sur le site « {{question}} », {{by}} : {{from}} → {{to}}",
+      "location": "Site corrigé : {{from}} → {{to}}"
     },
     "review": {
       "title": "Statut d'examen",
@@ -1627,7 +1628,34 @@
         "listSummary_one": "{{count}} image",
         "listSummary_other": "{{count}} images"
       },
-      "contractIdLabel": "Numéro de contrat / ID du site"
+      "contractIdLabel": "Numéro de contrat / ID du site",
+      "relocate": {
+        "menu": "Corriger l’adresse ou la position…",
+        "title": "Corriger l’adresse ou la position",
+        "description": "{{name}} est ensuite réanalysé au bon endroit.",
+        "position": "Position",
+        "search": "Rechercher la nouvelle position",
+        "placeholder": "Adresse, nom ou coordonnées",
+        "moved": "à {{distance}} de la position précédente",
+        "notMoved": "position précédente",
+        "address": "Adresse",
+        "addressHint": "Le code postal détermine la zone de grêle et l’EAL grêle.",
+        "neighbor": "{{name}} n’est qu’à {{distance}}. Est-ce la même entreprise ?",
+        "sameLotTitle": "Même terrain",
+        "sameLot": "Le point se trouve dans la limite enregistrée. Une limite confirmée ou tracée à la main et votre nombre de véhicules sont conservés.",
+        "otherLotTitle": "Autre terrain : la limite et le comptage repartent de zéro",
+        "otherLot": "La limite, le nombre de véhicules, la série d’images avec ses comptages manuels, les réponses et le commentaire de l’IA sont supprimés. Les données du contrat, les notes, la décision et l’historique sont conservés. Cette action est irréversible.",
+        "failed": "{{name}} n’a pas été modifié",
+        "done": "{{name}} corrigé et réanalysé",
+        "running": "Analyse au nouvel endroit…",
+        "apply": "Corriger",
+        "blocked": {
+          "analyzing": "Possible une fois l’analyse en cours terminée.",
+          "pending": "Possible une fois le site analysé.",
+          "scanning": "Possible une fois la série d’images comptée.",
+          "unchanged": "Aucune modification."
+        }
+      }
     },
     "hailEal": "EAL grêle",
     "noMatchTitle": "Aucun site ne correspond aux filtres",

@@ -8,7 +8,7 @@ import {
   type AnalyzedDealership,
   type DealershipChange,
 } from "@shared/types";
-import { num } from "@renderer/lib/format";
+import { distanceText, num } from "@renderer/lib/format";
 import { candidateLabel } from "./boundaryText";
 import { Disclosure } from "./shared";
 import { contractValueText } from "@renderer/lib/contractValue";
@@ -100,6 +100,16 @@ function changeText(t: TFunction, change: DealershipChange): string {
         to: answer(change.after),
       });
     }
+    case "locationChanged":
+      return [
+        t("workflow.history.location", {
+          from: change.before ?? "—",
+          to: change.after ?? "—",
+        }),
+        change.movedM ? distanceText(change.movedM) : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "reviewStatusChanged":
       return t("workflow.history.reviewStatus", {
         status: t(`workflow.review.status.${change.value ?? "open"}`),

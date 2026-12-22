@@ -1,3 +1,4 @@
+import type { SitePlace } from "@shared/relocation";
 import type {
   AnalyzedDealership,
   BoundaryEditState,
@@ -376,6 +377,12 @@ export interface AppState {
    * its stop button (for example once the detection model is installed).
    */
   reanalyzeDealerships: (ids: string[]) => Promise<void>;
+  /**
+   * Corrects the address or position of a location and analyses it there
+   * (shared/relocation.ts). Rejects, with nothing changed, when that fails;
+   * false when the location or its portfolio is gone meanwhile.
+   */
+  relocateDealership: (id: string, place: SitePlace) => Promise<boolean>;
   /** Re-resolves the routed NatCat sources and rescores one location. */
   refreshNatCat: (id: string) => Promise<void>;
   analyzeAll: (inputs: DealershipInput[]) => Promise<void>;

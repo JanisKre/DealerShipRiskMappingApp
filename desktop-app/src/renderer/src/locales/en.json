@@ -33,7 +33,8 @@
       "contract": "{{field}}: {{from}} → {{to}}",
       "contractRenewal": "{{field}}: {{from}} → {{to}} (book update)",
       "reviewStatus": "Review status: {{status}}",
-      "siteAnswer": "Site question “{{question}}”, {{by}}: {{from}} → {{to}}"
+      "siteAnswer": "Site question “{{question}}”, {{by}}: {{from}} → {{to}}",
+      "location": "Location corrected: {{from}} → {{to}}"
     },
     "review": {
       "title": "Review status",
@@ -1627,7 +1628,34 @@
         "listSummary_one": "{{count}} image",
         "listSummary_other": "{{count}} images"
       },
-      "contractIdLabel": "Contract number / site ID"
+      "contractIdLabel": "Contract number / site ID",
+      "relocate": {
+        "menu": "Correct address or position…",
+        "title": "Correct address or position",
+        "description": "{{name}} is then analyzed again at the right place.",
+        "position": "Position",
+        "search": "Search for the new position",
+        "placeholder": "Address, name or coordinates",
+        "moved": "{{distance}} from the previous position",
+        "notMoved": "previous position",
+        "address": "Address",
+        "addressHint": "The postcode sets the hail zone and the hail EAL.",
+        "neighbor": "{{name}} is only {{distance}} away. Is it the same business?",
+        "sameLotTitle": "Same lot",
+        "sameLot": "The point is inside the stored boundary. A confirmed or hand-drawn boundary and your vehicle count stay.",
+        "otherLotTitle": "Another lot: boundary and count start again",
+        "otherLot": "The boundary, vehicle count, image series with its hand counts, AI answers and AI commentary are discarded. Contract data, notes, the review decision and the history stay. This cannot be undone.",
+        "failed": "{{name}} was not changed",
+        "done": "{{name}} corrected and analyzed again",
+        "running": "Analyzing at the new place…",
+        "apply": "Correct",
+        "blocked": {
+          "analyzing": "Possible once the running analysis has finished.",
+          "pending": "Possible once the location has been analyzed.",
+          "scanning": "Possible once the image series has been counted.",
+          "unchanged": "Nothing changed yet."
+        }
+      }
     },
     "hailEal": "Hail EAL",
     "noMatchTitle": "No locations match the filters",
