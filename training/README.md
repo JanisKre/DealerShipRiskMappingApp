@@ -638,6 +638,15 @@ which also gives the command to recompile it.
 - Training from scratch on the full DOTA dataset is not realistic on this
   machine. Fine-tuning from pretrained weights is.
 
+**Texts of a scored model.** `release_candidate.py <run> --version <version>
+--render-only` rewrites card, notice, citation and checksums without scoring
+again; `--rename` gives a new version, because a published one never changes.
+`--card-notes cards/<version>.json` adds facts no score file holds: the
+pinned Hub commit of the usage example, why the model is published, label
+proposers and the example picture (`hub/example.jpg`, never a test site, no
+names or signs). `hub_publish.py verify` also refuses local paths, e-mail
+addresses and unexpected imports in `best.pt`.
+
 ## Licences
 
 - **Ultralytics** code and weights are AGPL-3.0. This applies to the

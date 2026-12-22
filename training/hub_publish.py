@@ -30,10 +30,12 @@ import hashlib
 import io
 import json
 import os
+import pickletools
 import re
 import sys
 import tarfile
 import urllib.error
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +48,11 @@ MANIFEST_KEYS = ("schemaVersion", "name", "version", "task", "imgsz", "gsdM", "c
 CARD_KEYS = ("license: agpl-3.0", "library_name: ultralytics")
 TAG = re.compile(r"^model-[a-z0-9._-]{1,60}$")
 REPO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+TEXT_SUFFIXES = (".md", ".json", ".yaml", ".cff", "")
+# What an Ultralytics checkpoint needs to load. Anything else in a pickle could run other code.
+PICKLE_MODULES = ("torch", "ultralytics", "collections")
+PICKLE_BUILTINS = ("set", "frozenset")
 MAX_BUNDLE_BYTES = 2 * 1024**3
 MAX_MEMBERS = 200
 
@@ -71,6 +78,27 @@ def read_sums(hub: Path) -> dict[str, str]:
             raise ValueError(f"bad SHA256SUMS line: {line!r}")
         sums[name] = digest
     return sums
+
+
+def unexpected_pickle_imports(path: Path) -> list[str]:
+    """Names a checkpoint would import on loading that Ultralytics weights do not need.
+    Reads the opcodes only; nothing is loaded."""
+    if not zipfile.is_zipfile(path):
+        return ["not a PyTorch zip file"]
+    found = set()
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if not name.endswith(".pkl"):
+                continue
+            for op, arg, _ in pickletools.genops(z.read(name)):
+                if op.name in ("STACK_GLOBAL", "INST"):
+                    found.add(f"{op.name} opcode")  # torch.save writes GLOBAL (protocol 2)
+                elif op.name == "GLOBAL":
+                    module, _, attr = arg.partition(" ")
+                    top = module.split(".")[0]
+                    if not (top in PICKLE_MODULES or (top in ("builtins", "__builtin__") and attr in PICKLE_BUILTINS)):
+                        found.add(f"{module}.{attr}")
+    return sorted(found)
 
 
 def verify(hub: Path) -> list[str]:
@@ -101,8 +129,12 @@ def verify(hub: Path) -> list[str]:
     for name in sorted(present):
         if (hub / name).is_file() and has_local_path(hub / name):
             problems.append(f"local path in {name} (run scrub.py on the folder)")
+        if (hub / name).is_file() and Path(name).suffix in TEXT_SUFFIXES and EMAIL.search((hub / name).read_bytes()):
+            problems.append(f"e-mail address in {name}")
     if problems:
         return problems
+    if odd := unexpected_pickle_imports(hub / "best.pt"):
+        problems.append(f"best.pt would import: {', '.join(odd)}")
 
     report = json.loads((hub / "eval" / "report.json").read_text())
     if not report.get("publishable"):

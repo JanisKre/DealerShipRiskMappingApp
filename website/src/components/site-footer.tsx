@@ -142,7 +142,7 @@ export function SiteFooter({ page }: { page: Page }): React.JSX.Element {
           <span>
             © {new Date().getFullYear()}{" "}
             <a href="https://github.com/JanisKre" className="hover:text-foreground">
-              Janis Kretschmann
+              JanisKre
             </a>
           </span>
           <span>{t.attribution}</span>

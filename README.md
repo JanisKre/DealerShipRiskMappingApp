@@ -107,7 +107,7 @@ dealership orthophotos, about 39 MB, AGPL-3.0 weights) is not part of the
 repository. Release installers bundle it from a pinned GitHub release; in a
 development build the setup wizard downloads the same file and checks its
 SHA-256. Without it the app estimates vehicle counts from the lot area. See
-[docs/detection-benchmark.md](./docs/detection-benchmark.md#shipped-model-2026-11)
+[docs/detection-benchmark.md](./docs/detection-benchmark.md#shipped-model-2026-11-19-round-02)
 and [training/](./training/README.md) for how the model is trained.
 
 The app is built with Electron, React, TypeScript, SQLite (better-sqlite3), Leaflet and onnxruntime-node. See [ARCHITECTURE.md](./ARCHITECTURE.md)
@@ -130,7 +130,7 @@ code signing provided by [SignPath.io](https://signpath.io), certificate by
 - Only binaries built from this repository by the tag-driven
   [release workflow](./.github/workflows/release.yml) on GitHub-hosted runners
   are submitted for signing.
-- The maintainer, [Janis Kretschmann](https://github.com/JanisKre), is
+- The maintainer, [JanisKre](https://github.com/JanisKre), is
   committer, reviewer and approver. Signing requests are approved manually.
 - Every account that can trigger or approve a signing request uses
   multi-factor authentication.
@@ -159,7 +159,7 @@ in [PRIVACY.md](./PRIVACY.md).
 
 ## License
 
-Copyright (C) 2026 Janis Kretschmann.
+Copyright (C) 2026 JanisKre.
 
 Dealership Risk Mapping is free software: you can redistribute it and/or
 modify it under the terms of the
@@ -175,8 +175,9 @@ Third-party components keep their own licences:
   `desktop-app/out/licenses/THIRD_PARTY_NOTICES.txt`, and packaged builds ship
   them in `resources/licenses/`.
 - Vehicle detection model: the weights are AGPL-3.0 and not part of this
-  repository. The training data (VisDrone, DOTA, DLR 3K Munich) is released
-  for research; check its terms before bundling the model or using it
+  repository. The data behind them differs by model version (for example DOTA and,
+  up to 2026-11-19, DLR 3K Munich) and is partly released for research only;
+  check its terms before bundling the model or using it
   commercially. See [training/README.md](./training/README.md#licences).
 - Sample datasets: the files in `datasets/data/` are OpenStreetMap data under
   ODbL 1.0, not AGPL; see [datasets/LICENSE](./datasets/LICENSE).

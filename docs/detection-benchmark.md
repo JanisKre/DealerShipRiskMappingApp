@@ -72,7 +72,7 @@ this order:
 1. `dealer_vehicles.onnx` with its manifest `dealer_vehicles.json`, produced
    by `training/` (DOTA-pretrained YOLO-OBB fine-tuned on dealership
    orthophotos). Release installers bundle the shipped version (see
-   [Shipped model](#shipped-model-2026-11)); `training/export.py --install`
+   [Shipped model](#shipped-model-2026-11-19-round-02)); `training/export.py --install`
    puts a locally trained one into `userData/models`, which wins.
 2. A manually placed `yolov26s_aerial_vehicles.onnx` (VisDrone, built-in
    manifest) is no longer loaded: it has no checksum (see below). The app
@@ -549,7 +549,11 @@ chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
 (95 % 3.1 to 7.4), count bias −3.7 % (−6.5 to −1.4), MAE 7.1 vehicles. Other
 40 sites: WAPE 3.3 %, bias 0.0 %. All 60: WAPE 3.9 % (3.0 to 4.9), bias
 −1.3 %, MAE 5.2. Against round-02, paired: −0.42 vehicles per site (−1.65 to
-+0.82), so not worse by more than 1 vehicle, but no shown improvement. All
++0.82), so not worse by more than 1 vehicle, but no shown improvement. On
+the 20 gold sites alone round-02 counted better (WAPE 3.9 %, bias −0.3 %;
+paired +1.50 vehicles per site, −0.35 to +3.35), on the other 40 the new
+model did (−1.38, −2.98 to +0.10); neither difference is certain. The reason
+to publish it is its lineage without research-only imagery. All
 gates pass except the documented `gold-labels` exception. The model
 undercounts. That the assisted sites show no bias fits labels that miss the
 same vehicles as the models, so their lower error should not be quoted
@@ -585,3 +589,5 @@ counts, not an inventory.
 | 2026-11-19 | scratch-01, base conf 0.30 (no validation site in training) | State DOP tiles, 0.10 m/px | 20 | 6.5 | −2.2 % | 85 % |
 | 2026-11-21 | round 02, base conf 0.30, **mosaic (app pipeline)** | State DOP tiles, 0.10 m/px | 20 | 7.7 (5.5–9.9) | +3.4 % | 90 % |
 | 2026-11-21 | round 02, base conf 0.45, mosaic (app pipeline) | State DOP tiles, 0.10 m/px | 20 | 7.2 (5.7–8.8) | +0.2 % | 90 % |
+| 2026-12-22 | round 02, base conf 0.30, mosaic, **test sites** | State DOP tiles, 0.10 m/px | 60 | 5.6 | +1.1 % | 83 % |
+| 2026-12-22 | 2026-12-22, base conf 0.55, mosaic, **test sites** | State DOP tiles, 0.10 m/px | 60 | 5.2 | −1.3 % | 87 % |

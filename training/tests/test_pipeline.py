@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -254,6 +255,27 @@ class Gold(unittest.TestCase):
         self.assertFalse(release_candidate.publishable(release_candidate.apply_waivers(rows, None)))
         self.assertFalse(release_candidate.publishable(release_candidate.apply_waivers([{"gate": "bias", "passed": False}], {"assistedVsGold": {"missRate": 0.08}})))
 
+    def test_comparison_is_split_by_label_quality(self):
+        with tempfile.TemporaryDirectory() as d:
+            ev = Path(d) / "eval"
+            ev.mkdir()
+            truth = {f"HE-osm{i}": 100 for i in range(6)}
+            def app(conf, counts):
+                return {"thresholds": [{"conf": conf}], "mosaic": {"perSite": {s: {"expected": 100, "predicted": {str(conf): n}} for s, n in counts.items()}}}
+            mine = {s: 90 if i < 2 else 100 for i, s in enumerate(truth)}
+            old = {s: 100 if i < 2 else 92 for i, s in enumerate(truth)}
+            (ev / "app-test.json").write_text(json.dumps(app(0.5, mine)))
+            (ev / "baseline-test.json").write_text(json.dumps(app(0.3, old)))
+            (ev / "ultralytics-test.json").write_text(json.dumps({"perSite": {s: {"expected": 100, "predicted": {"0.5": 80}, "matched": {"0.5": 72}} for s in truth}}))
+            summ = lambda ids: release_candidate.subset_summary(truth, mine, ids)  # noqa: E731
+            gold = {"HE-osm0", "HE-osm1"}
+            r = {"conf": 0.5, "testPrimary": summ(gold), "testOther": summ(set(truth) - gold), "test": summ(set(truth)), "baselineName": "old at 0.3", "gold": {"assistedVsGold": {"perSite": {s: {} for s in gold}}}}
+            release_candidate.add_comparisons(Path(d), r)
+        self.assertEqual(r["comparison"]["primary"]["paired"]["meanAbsErrorDifference"], 10)
+        self.assertEqual(r["comparison"]["other"]["paired"]["meanAbsErrorDifference"], -8)
+        self.assertEqual(r["tileQualityPrimary"], {"precision": 0.9, "recall": 0.72})
+        self.assertIn("previous model came closer on the best-labelled sites", "\n".join(release_candidate.comparison_lines(r)))
+
     def test_primary_gates_fail_without_gold_sites(self):
         self.assertFalse(any(g["passed"] for g in release_candidate.primary_gates(None)))
 
@@ -274,9 +296,12 @@ class Gold(unittest.TestCase):
         self.assertIn("Documented exception", card)
         self.assertNotIn("Not a release", card)
         self.assertIn("(2 held-out test sites)", card)
-        self.assertLess(card.index("2 gold sites"), card.index("The other 4 test sites"))
+        # What it does, the result and the usage come first; the exception stands under label quality.
+        order = ["# Dealer Vehicles OBB", "## Results at a glance", "## Usage", "## Evaluation", "### Label quality", "Documented exception", "## Files"]
+        self.assertEqual(sorted(order, key=card.index), order)
+        self.assertLess(card.index("2 best-labelled sites (headline)"), card.index("Other 4 sites"))
         self.assertIn("-2.2 %", card)
-        self.assertIn("On 24 tiles", card)
+        self.assertIn("On 24 of their tiles", card)
         self.assertIn("Modified version of Ultralytics `yolo11s-obb`: fine-tuned on German dealership orthophotos on 2026-12-14", card)
         self.assertNotIn("unbiased", card)
         hub = Path(tempfile.mkdtemp(prefix="hub-texts-"))
@@ -290,7 +315,7 @@ class Gold(unittest.TestCase):
             for repo in ("first/repo", "second/repo"):
                 release_candidate.write_hub_texts(hub, report, repo)
             self.assertEqual(json.loads((hub / "dealer_vehicles.json").read_text()), {"version": "2026-12-22", "sha256": "c" * 64})
-            self.assertIn("# Dealership vehicle detector 2026-12-22\n", (hub / "README.md").read_text())
+            self.assertIn("Version 2026-12-22 ", (hub / "README.md").read_text())
             self.assertIn("working title `v`", (hub / "README.md").read_text())
             self.assertIn("second/repo", (hub / "README.md").read_text())
             self.assertEqual((hub / "README.md").read_text().count("`best.pt` was scored as"), 1)
@@ -335,6 +360,14 @@ class Lineage(unittest.TestCase):
         self.assertEqual(passport.parent_of("yolo11s-obb.pt")["lineageSources"], ["dota-pretraining"])
 
 
+def fake_checkpoint(imports: str = "ccollections\nOrderedDict\n") -> bytes:
+    """A zip like torch.save writes, whose pickle imports the given name."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(zipfile.ZipInfo("best/data.pkl"), f"{imports}.")
+    return buf.getvalue()
+
+
 def make_hub(folder: Path, *, lineage: list[str] | None = None, publishable: bool = True) -> Path:
     """A minimal release-candidate hub folder with a valid SHA256SUMS."""
     hub = folder / "hub"
@@ -347,8 +380,9 @@ def make_hub(folder: Path, *, lineage: list[str] | None = None, publishable: boo
         "trainingData": ["state orthophotos"],
     }
     (hub / "dealer_vehicles.json").write_text(json.dumps(manifest))
-    (hub / "best.pt").write_bytes(b"weights")
-    (hub / "passport.json").write_text(json.dumps({"lineageSources": lineage if lineage is not None else ["state-dop", "osm-sites"], "weightsSha256": hashlib.sha256(b"weights").hexdigest()}))
+    weights = fake_checkpoint()
+    (hub / "best.pt").write_bytes(weights)
+    (hub / "passport.json").write_text(json.dumps({"lineageSources": lineage if lineage is not None else ["state-dop", "osm-sites"], "weightsSha256": hashlib.sha256(weights).hexdigest()}))
     gates = [{"gate": "wape", "passed": publishable}]
     (hub / "eval" / "report.json").write_text(json.dumps({"version": "2026-12-08-unit", "publishable": publishable, "testPartial": False, "gates": gates}))
     for name in ("LICENSE", "NOTICE", "CITATION.cff"):
@@ -491,6 +525,22 @@ class HubPublish(unittest.TestCase):
         ):
             return hub_publish.upload(make_hub(self.tmp), "o/r", "model-dealer-vehicles-2026-12-08-unit"), calls
 
+    def test_checkpoint_with_foreign_imports_is_refused(self):
+        path = self.tmp / "best.pt"
+        for imports, expected in (("ccollections\nOrderedDict\n", []), ("cposix\nsystem\n", ["posix.system"]), ("cbuiltins\neval\n", ["builtins.eval"])):
+            path.write_bytes(fake_checkpoint(imports))
+            self.assertEqual(hub_publish.unexpected_pickle_imports(path), expected)
+        path.write_bytes(b"cposix\nsystem\n.")
+        self.assertTrue(hub_publish.unexpected_pickle_imports(path))
+
+    def test_email_address_is_refused(self):
+        hub = make_hub(self.tmp)
+        self.assertEqual(hub_publish.verify(hub), [])
+        (hub / "NOTICE").write_text("contact someone@example.org")
+        sums = {**hub_publish.read_sums(hub), "NOTICE": common.sha256_file(hub / "NOTICE")}
+        (hub / "SHA256SUMS").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
+        self.assertEqual(hub_publish.verify(hub), ["e-mail address in NOTICE"])
+
     def test_upload_without_the_right_to_tag_names_the_commit(self):
         done, calls = self.upload_with_fake_hub(current="2026-11-19", tag_status=401)
         self.assertEqual(calls, ["upload", "tag"])
@@ -560,7 +610,8 @@ class Scrub(unittest.TestCase):
         with mock.patch.dict(scrub.SCRUBBERS, {".pt": fake}):
             changed = scrub.scrub_hub(hub)
         scrub.write_sums(hub)
-        self.assertEqual(hub_publish.verify(hub), [])
+        with mock.patch.object(hub_publish, "unexpected_pickle_imports", return_value=[]):  # best.pt is plain text here
+            self.assertEqual(hub_publish.verify(hub), [])
         self.assertEqual(changed["best.pt"], {"scored": old_sha, "published": common.sha256_file(hub / "best.pt")})
         report = json.loads((hub / "eval" / "report.json").read_text())
         self.assertEqual(report["scrubbed"], changed)

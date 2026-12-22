@@ -12,7 +12,8 @@ The project is licensed under the
 [GNU Affero General Public License, version 3](./LICENSE) (AGPL-3.0-only). By
 submitting a contribution
 (code, documentation, data or other material), you confirm that you have the
-right to do so and you grant Janis Kretschmann a perpetual, worldwide,
+right to do so and you grant the maintainer
+([JanisKre](https://github.com/JanisKre)) a perpetual, worldwide,
 non-exclusive, royalty-free licence to use, change, sublicense and
 distribute it under AGPL-3.0 and under any other terms,
 including commercial licences. You keep the copyright in your contribution.

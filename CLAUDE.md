@@ -54,7 +54,7 @@ the studio on `http://127.0.0.1:8770`.
 ## Pull requests and releases
 
 - Keep changes focused and update tests and documentation together.
-- The repository owner (Janis Kretschmann) is an admin and has explicitly
+- The repository owner (GitHub: `JanisKre`) is an admin and has explicitly
   authorised pushing directly to `main`. When working for the owner, commit
   and push straight to `main` instead of creating a feature branch or PR,
   after typecheck, lint, tests, and build pass. Do not modify security

@@ -105,7 +105,7 @@ SCRUBBERS = {".onnx": scrub_onnx, ".pt": scrub_checkpoint}
 def add_readme_note(card: str, changed: dict[str, dict[str, str]]) -> str:
     scored = "; ".join(f"`{n}` was scored as `{v['scored']}`" for n, v in changed.items())
     note = f"{README_NOTE}; weights and graph are unchanged ({scored}).\n\n"
-    return card.replace("## Usage\n", note + "## Usage\n", 1) if "## Usage\n" in card else card + "\n" + note
+    return card.replace("## Citation\n", note + "## Citation\n", 1) if "## Citation\n" in card else card + "\n" + note
 
 
 def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:

@@ -413,6 +413,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Vehicle detector `2026-12-22` as a separate model release.** Its training
+  lineage contains no research-only aerial images. On the 60 test sites it
+  counts about as well as the model in the app, not shown to be better. The
+  app still ships `2026-11-19-round-02` (`docs/detection-benchmark.md`).
 - **Reports carry the contract data.** The portfolio PDF and the site report
   show sum insured, deductible, maximum indemnity, contract number, value per
   vehicle with its origin, image date of the count, confidence and hail

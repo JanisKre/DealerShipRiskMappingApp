@@ -4,7 +4,7 @@
   "version": "0.7.0",
   "description": "Desktop app for physical risk assessment of car dealership portfolios",
   "main": "./out/main/index.cjs",
-  "author": "Janis Kretschmann",
+  "author": "JanisKre",
   "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=22.0.0"

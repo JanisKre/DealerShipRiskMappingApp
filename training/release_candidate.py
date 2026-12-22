@@ -244,34 +244,145 @@ def pct(v: float) -> str:
 def bias_note(t: dict) -> str:
     lo, hi = t["intervals"]["bias"]
     if lo <= 0 <= hi:
-        return f"- No clear count bias on the {t['sites']} headline sites ({t['bias'] * 100:+.1f} %, 95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %); single sites can still be far off."
+        return f"- No clear count bias on {t['sites']} test sites ({t['bias'] * 100:+.1f} %, 95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %); single sites can still be far off."
     word = "undercounts" if t["bias"] < 0 else "overcounts"
     return (
-        f"- The model {word}: {t['bias'] * 100:+.1f} % on the {t['sites']} headline sites (95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %). "
-        "This does not average out over a portfolio. Model-assisted labels hide part of it, because they miss similar vehicles."
+        f"- The model {word}: {t['bias'] * 100:+.1f} % on {t['sites']} test sites (95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %). "
+        "This does not average out over many lots. Model-assisted labels hide part of it, because they miss similar vehicles."
     )
 
 
-def metric_table(t: dict) -> list[str]:
-    iv = t["intervals"]
-    return [
-        f"| Metric ({t['sites']} sites, {t['vehicles']} vehicles) | Value | 95 % interval |",
-        "|---|---|---|",
-        f"| Pooled relative count error (WAPE) | {pct(t['wape'])} | {pct(iv['wape'][0])} – {pct(iv['wape'][1])} |",
-        f"| Mean per-site relative error (MAPE) | {pct(t['mape'])} | {pct(iv['mape'][0])} – {pct(iv['mape'][1])} |",
-        f"| Pooled count bias | {t['bias'] * 100:+.1f} % | {iv['bias'][0] * 100:+.1f} % – {iv['bias'][1] * 100:+.1f} % |",
-        f"| Per-site MAE (vehicles) | {t['mae']:.1f} | {iv['mae'][0]:.1f} – {iv['mae'][1]:.1f} |",
-        f"| Sites within 10 % | {pct(t['within10'])} | {pct(iv['within10'][0])} – {pct(iv['within10'][1])} |",
-        "",
+APP_REPO = "https://github.com/JanisKre/DealerShipRiskMappingApp"
+
+COUNT_SNIPPET = '''import numpy as np
+from huggingface_hub import hf_hub_download
+from PIL import Image
+from ultralytics import YOLO
+
+model = YOLO(hf_hub_download("{repo}", "{onnx}"{revision}), task="obb")
+
+STEP, PAD = 448, 96  # 640 px window = 448 px core + 96 px margin on each side
+rgb = np.asarray(Image.open("lot_10cm.png").convert("RGB"))
+h, w = rgb.shape[:2]
+bgr = np.pad(rgb[..., ::-1], ((PAD, PAD + STEP), (PAD, PAD + STEP), (0, 0)), constant_values=114)
+
+count = 0
+for y in range(0, h, STEP):
+    for x in range(0, w, STEP):
+        window = np.ascontiguousarray(bgr[y:y + 640, x:x + 640])
+        r = model.predict(window, imgsz=640, conf={conf}, verbose=False)[0]
+        centre = r.obb.xywhr[:, :2]
+        count += int(((centre >= PAD) & (centre < PAD + STEP)).all(1).sum())
+
+print(count)'''
+
+
+def signed(x: float) -> str:
+    text = f"{x * 100:+.1f} %"
+    return "0.0 %" if text in ("+0.0 %", "-0.0 %") else text
+
+
+def results_table(groups: list[tuple[str, dict]]) -> list[str]:
+    """One row per metric, one column per group of sites; brackets are 95 % intervals."""
+    def rng(t: dict, key: str, f) -> str:
+        lo, hi = t["intervals"][key]
+        return f"({f(lo).removesuffix(' %')} to {f(hi).removesuffix(' %')})"
+
+    rows = [
+        ("Vehicles", lambda t: str(t["vehicles"])),
+        ("Total count error (WAPE)", lambda t: f"{pct(t['wape'])} {rng(t, 'wape', pct)}"),
+        ("Count bias", lambda t: f"{signed(t['bias'])} {rng(t, 'bias', signed)}"),
+        ("Average error per site (MAE), vehicles", lambda t: f"{t['mae']:.2f} ({t['intervals']['mae'][0]:.1f} to {t['intervals']['mae'][1]:.1f})"),
+        ("Average relative error per site (MAPE)", lambda t: f"{pct(t['mape'])} {rng(t, 'mape', pct)}"),
+        ("Sites within 10 % of the label count", lambda t: f"{round(t['within10'] * t['sites'])} of {t['sites']}"),
     ]
+    out = ["| | " + " | ".join(name for name, _ in groups) + " |", "|---|" + "---|" * len(groups)]
+    return out + [f"| {label} | " + " | ".join(f(t) for _, t in groups) + " |" for label, f in rows] + [""]
+
+
+def add_comparisons(hub: Path, report: dict) -> None:
+    """Splits the stored scores by label quality: this model against the baseline, and tile
+    precision and recall on the relabelled sites. Reads the files in eval/, scores nothing."""
+    paths = [hub / "eval" / n for n in ("app-test.json", "baseline-test.json", "ultralytics-test.json")]
+    primary = set((((report.get("gold") or {}).get("assistedVsGold")) or {}).get("perSite") or {})
+    if not primary or not report.get("testPrimary") or not all(p.exists() for p in paths):
+        return
+    app, base, tiles = (json.loads(p.read_text()) for p in paths)
+    expected, predicted = per_site(app, report["conf"])
+    base_expected, base_predicted = per_site(base, base["thresholds"][0]["conf"])
+    if expected != base_expected:
+        raise SystemExit("this model and the baseline were scored against different labels")
+    primary &= set(expected)
+    groups = {"primary": primary, "other": set(expected) - primary, "all": set(expected)}
+    report["comparison"] = {
+        name: {"paired": stats.paired_difference(expected, predicted, base_predicted, sorted(ids)), "baseline": subset_summary(expected, base_predicted, ids)}
+        for name, ids in groups.items() if ids
+    }
+    report["tileQualityPrimary"] = tile_quality_of(tiles, report["conf"], primary)
+
+
+def comparison_lines(r: dict) -> list[str]:
+    c = r.get("comparison")
+    if not c:
+        return []
+    names = {"primary": "{} best-labelled sites", "other": "Other {} sites", "all": "All {} sites"}
+    own = {"primary": r["testPrimary"], "other": r["testOther"], "all": r["test"]}
+    lines = [
+        "### Comparison with the previous model",
+        "",
+        f"Same sites, same pipeline, against `{r['baselineName'].split(' at ')[0]}`:",
+        "",
+        "| Sites | WAPE: this / previous | Bias: this / previous | Difference in vehicles per site (95 %) |",
+        "|---|---|---|---|",
+    ]
+    for key, row in c.items():
+        a, b, d = own[key], row["baseline"], row["paired"]
+        lines.append(f"| {names[key].format(a['sites'])} | {pct(a['wape'])} / {pct(b['wape'])} | {signed(a['bias'])} / {signed(b['bias'])} | {d['meanAbsErrorDifference']:+.2f} ({d['interval'][0]:+.2f} to {d['interval'][1]:+.2f}) |")
+    certain = [d for d in (row["paired"]["interval"] for row in c.values()) if d[0] > 0 or d[1] < 0]
+    lines += ["", "A negative difference means this model has the smaller error." + ("" if certain else " All three intervals include zero: no difference is shown."), ""]
+    if len(c) == 3 and c["primary"]["paired"]["meanAbsErrorDifference"] > 0 > c["other"]["paired"]["meanAbsErrorDifference"]:
+        lines += ["The previous model came closer on the best-labelled sites, this one on the others.", ""]
+    if r.get("whyPublished"):
+        lines += [r["whyPublished"], ""]
+    return lines
+
+
+def label_quality_lines(r: dict, waived: list[dict]) -> list[str]:
+    if not r.get("gold"):
+        return []
+    g, tl = r["gold"]["assistedVsGold"], r["testLabels"]
+    adj = r["gold"].get("adjudication")
+    if adj and not adj.get("independent", True):
+        how = "We relabelled {n} test sites blind and reconciled the result with the original, model-assisted labels."
+    elif adj:
+        how = "Two people relabelled {n} test sites blind, and their labels were reconciled."
+    else:
+        how = "We relabelled {n} test sites blind."
+    start = "**Documented exception:** this release fails one of our own release checks, which allows test labels an error of 1 %. " if waived else ""
+    text = start + how.format(n=g["sites"]) + (
+        f" The original labels had failed to match {pct(g['missRate'])} of the vehicles, with a count bias of {signed(g['countBias'])}"
+        f" (95 % {signed(g['countBiasInterval'][0])} to {signed(g['countBiasInterval'][1])})."
+    )
+    if g.get("absentRate"):
+        text += f" About {pct(g['absentRate'])} of the vehicles had no label at all; most of the rest had a box that did not overlap enough."
+    lines = ["### Label quality", "", text, ""]
+    if r["testOther"]:
+        lines += [
+            f"The {g['sites']} relabelled sites use the corrected labels and give the headline result. The other {r['testOther']['sites']} keep model-assisted labels,",
+            "so their lower error should not be quoted alone." + (f" On {tl['auditedTiles']} of their tiles a person also checked vehicles that a public model proposed as missing, before this model was scored." if tl.get("auditedTiles") else ""),
+            "",
+        ]
+    return lines + ["One person did all the labelling. Vehicles missed in every pass are missing from all labels.", ""]
 
 
 def render_card(r: dict, repo_id: str) -> str:
     t = r["test"]
     head = r["testPrimary"] or t
-    others = r["testOther"]
     failed = [g for g in r["gates"] if not g["passed"] and not g.get("waived")]
     waived = [g for g in r["gates"] if g.get("waived")]
+    best = f"{head['sites']} best-labelled test sites" if r["testPrimary"] else f"{head['sites']} test sites"
+    proposers = [PROPOSER_NAMES.get(n, n) for n in r["passport"].get("labelProposers") or []]
+    revision = f', revision="{r["hubRevision"]}"' if r.get("hubRevision") else ""
     lines = [
         "---",
         "license: agpl-3.0",
@@ -287,148 +398,153 @@ def render_card(r: dict, repo_id: str) -> str:
         "  - task: {type: object-detection, name: Vehicle counting per site}",
         f"    dataset: {{name: German dealership orthophotos ({head['sites']} held-out test sites), type: dealership-orthophotos, split: test}}",
         "    metrics:",
-        f"    - {{type: wape, name: Pooled relative count error (WAPE), value: {head['wape']}}}",
-        f"    - {{type: mae, name: Per-site count MAE (vehicles), value: {head['mae']}}}",
-        f"    - {{type: bias, name: Pooled count bias, value: {head['bias']}}}",
+        f"    - {{type: wape, name: Total relative count error (WAPE), value: {head['wape']}}}",
+        f"    - {{type: mae, name: Average count error per site (vehicles), value: {head['mae']}}}",
+        f"    - {{type: bias, name: Count bias, value: {head['bias']}}}",
         "---",
         "",
-        f"# Dealership vehicle detector {r['version']}",
+        "# Dealer Vehicles OBB",
         "",
     ]
     if failed:
-        lines += ["> **Not a release:** these gates failed: " + "; ".join(f"{g['gate']} ({g['detail']})" for g in failed) + ".", ""]
-    if waived:
-        lines += ["> **Documented exception:** published although this gate failed: " + "; ".join(f"{g['gate']} ({g['detail']}). Reason: {g['waived']}" for g in waived) + ".", ""]
+        lines += ["> **Not a release:** these release checks failed: " + "; ".join(f"{g['gate']} ({g['detail']})" for g in failed) + ".", ""]
     lines += [
-        "One-class oriented-box vehicle detector for nadir orthophotos at 0.10 m/px, used by the",
-        "Dealership Risk Mapping app to count vehicles on car-dealership lots for hail-exposure screening.",
-        "It is a screening tool: not a basis for engineering, legal or insurance decisions.",
+        "Finds and counts vehicles on car-dealership lots in aerial images. It draws one oriented box",
+        "per vehicle and has a single class, `vehicle`.",
         "",
-        modification_notice(r["passport"]),
+        f"Version {r['version']} · YOLO11s-OBB · ONNX and PyTorch · AGPL-3.0",
         "",
-        "## Files",
-        "",
-        "| File | What | SHA-256 |",
-        "|---|---|---|",
     ]
-    for name, sha in r["files"].items():
-        lines.append(f"| `{name}` | {FILE_ROLES.get(name, '')} | `{sha}` |")
+    if r.get("example"):
+        lines += [f"![{r['example']['alt']}]({EXAMPLE})", "", f"*{r['example']['caption']}*", ""]
     lines += [
+        "Made for German state orthophotos (aerial images taken straight down) at 0.10 m per pixel, and",
+        f"developed for the open-source app [Dealership Risk Mapping]({APP_REPO}), which screens",
+        "dealership lots for hail exposure.",
         "",
-        "`best.pt` is a PyTorch pickle (Ultralytics format); prefer the ONNX file if you do not need to fine-tune.",
+        "## Results at a glance",
+        "",
+        f"Vehicle counts on {best}, never used for training or for choosing the threshold:",
+        "",
+        "| Metric | Result | 95 % interval |",
+        "|---|---|---|",
+        f"| Total count error (WAPE) | **{pct(head['wape'])}** | {pct(head['intervals']['wape'][0])} to {pct(head['intervals']['wape'][1])} |",
+        f"| Count bias | **{signed(head['bias'])}** | {signed(head['intervals']['bias'][0])} to {signed(head['intervals']['bias'][1])} |",
+        f"| Sites within 10 % of the label count | **{round(head['within10'] * head['sites'])} of {head['sites']}** | |",
+        "",
+        "WAPE is the sum of all count errors divided by all vehicles.",
+        "",
+        first_screen_caveat(r, head),
         "",
         "## Usage",
         "",
-        "```python",
-        "from huggingface_hub import hf_hub_download",
-        "from ultralytics import YOLO",
-        "",
-        f'model = YOLO(hf_hub_download("{repo_id}", "best.pt"))',
-        f'results = model.predict("tile.jpg", imgsz=640, conf={r["conf"]})  # 640 px tiles at 0.10 m/px',
+        "```bash",
+        "pip install ultralytics onnxruntime huggingface_hub",
         "```",
         "",
-        "Input must be resampled to 0.10 m/px. The app cuts larger images into overlapping 640 px windows",
-        "and merges them with oriented-box NMS; `dealer_vehicles.json` describes the ONNX output layout.",
+        "Resample the image to 0.10 m per pixel first. This counts a whole lot with overlapping 640 px",
+        "windows; each vehicle counts only in the window whose core area holds its centre:",
         "",
-        "## Lineage",
+        "```python",
+        COUNT_SNIPPET.format(repo=repo_id, onnx=f"{MODEL}.onnx", revision=revision, conf=r["conf"]),
+        "```",
         "",
-        f"- Start weights: {r['passport']['parent']['name']} ({r['passport']['parent']['kind']}), SHA-256 `{r['passport']['parent'].get('sha256')}`",
-        f"- Data sources through the whole lineage: {', '.join(SOURCES.get(s, {'name': s})['name'] for s in r['passport']['lineageSources'])}",
-        f"- Label snapshot `{(r['passport'].get('dataset') or {}).get('labelSnapshot')}`, code commit `{(r['passport'].get('code') or {}).get('commit')}`",
-        f"- Training: {r['trainSummary']}",
+        "The published scores come from the app's pipeline, which merges the windows with oriented-box NMS,",
+        f"so counts from this snippet can differ slightly. To run the ONNX file without Ultralytics, see `{MODEL}.json`",
+        "for input size, resolution and threshold; the output is raw, so you apply NMS yourself.",
         "",
-        "## Training data",
+        "## Intended use and limits",
         "",
-        f"- {r['trainSites']} dealership sites from an OpenStreetMap list, spread over German federal states, at least 400 m apart, nine 64 m tiles each.",
-        "- Open state orthophotos, rendered at 0.10 m/px (native 0.10 m in NRW and Bremen, 0.20 m elsewhere); sharp tiles also as degraded copies.",
-        "- One class (`vehicle`). Labels by one annotator, who confirmed or corrected model suggestions; an independent second model",
-        "  and a blind gold check measure how much that anchors the labels (see Evaluation).",
+        "Screening estimates of how many vehicles stand on a lot. Not a basis for engineering, legal or",
+        "insurance decisions, and not for tracking people or vehicles.",
+        "",
+        bias_note(head),
+    ]
+    small = (r["strata"].get("lotSize") or {}).get("small")
+    if small:
+        lines.append(f"- Small lots are the hardest: WAPE {pct(small['wape'])}, bias {signed(small['bias'])} on the {small['sites']} smallest test sites.")
+    lines += [
+        "- Germany only, and only state orthophotos of particular years and seasons. Satellite images and Esri World Imagery were not tested.",
+        "- Test sites come from the same states and the same OpenStreetMap list as the training sites. Expect larger errors elsewhere.",
+        "- Known errors: vans, trucks and buses, vehicles cut by the image edge, yellow vans, rows of rooftop solar panels and",
+        "  attribution text burned into some images. Vehicles under roofs, carports or trees are not counted.",
         "",
         "## Evaluation",
         "",
-        f"Held-out test sites: {t['sites']} sites, {t['vehicles']} vehicles, never used for training, checkpoint or threshold choice.",
-        f"Scored through the app's own pipeline (mosaic of the site, overlapping windows, oriented NMS) at base confidence {r['conf']},",
-        "which was chosen on the validation sites. Intervals: 95 %, bootstrap over sites (BCa); within-10 %: exact Clopper–Pearson.",
-        f"The test ledger holds {r['testLooks']} scoring run(s) on the test sites; this model was scored in a single release run (sites and tiles).",
+        f"{t['sites']} test sites with {t['vehicles']} vehicles, scored through the app's own pipeline at confidence {r['conf']}, which was chosen",
+        "on the validation sites. The results below were not used to change the model.",
         "",
     ]
     if r["testPrimary"]:
         lines += [
-            f"**Headline result: {head['sites']} gold sites.** They are a random sample of the test sites, stratified by state and lot size, and their labels are the best we have:",
-            "labelled blind by one person and then reconciled with the earlier, model-assisted labels. The two passes are not independent.",
+            f"The {head['sites']} best-labelled sites are a random sample of the test sites, stratified by state and lot size. They give the headline",
+            "result because their labels were corrected in a second pass (see [Label quality](#label-quality)).",
             "",
-            *metric_table(head),
         ]
-        if others:
-            lines += [
-                f"**The other {others['sites']} test sites** have model-assisted labels, whose measured error is given under label quality below. Read these numbers as secondary:",
-                "",
-                *metric_table(others),
-            ]
-        lines += [f"**All {t['sites']} test sites** (mixed label quality):", ""]
+        groups = [(f"{head['sites']} best-labelled sites (headline)", head)]
+        if r["testOther"]:
+            groups.append((f"Other {r['testOther']['sites']} sites", r["testOther"]))
+        groups.append((f"All {t['sites']} sites", t))
+    else:
+        groups = [(f"{t['sites']} sites", t)]
     lines += [
-        *metric_table(t),
-        f"Per-site relative error on the {head['sites']} headline sites: median {pct(head['relMedian'])}, 80th percentile {pct(head['relP80'])}, 95th percentile {pct(head['relP95'])}, maximum {pct(head['relMax'])}",
-        f"(all {t['sites']} sites: {pct(t['relMedian'])}, {pct(t['relP80'])}, {pct(t['relP95'])}, {pct(t['relMax'])}).",
-        f"Use ±{pct(head['relP80'])} (80 %) and ±{pct(head['relP95'])} (95 %) as a rough prediction interval for one site's count.",
+        *results_table(groups),
+        "Brackets: 95 % bootstrap intervals over sites (BCa).",
+        f"On 80 % of the {head['sites']} {'headline' if r['testPrimary'] else 'test'} sites the count was within {pct(head['relP80'])} of the labels, on 95 % within {pct(head['relP95'])}; the largest error was {pct(head['relMax'])}.",
         "",
     ]
-    if r.get("scoredAs"):
-        lines += [f"The files in `eval/` name this model by its working title `{r['scoredAs']}`.", ""]
-    if r.get("tileQuality"):
-        q = r["tileQuality"]
-        lines += [f"Detection quality on the test tiles (probIoU 0.5): precision {pct(q['precision'])}, recall {pct(q['recall'])}.", ""]
-    if r.get("paired"):
-        pr = r["paired"]
+    q = r.get("tileQualityPrimary") or r.get("tileQuality")
+    if q:
+        where = f"the {head['sites']} best-labelled sites" if r.get("tileQualityPrimary") else f"all {t['sites']} sites"
         lines += [
-            f"Against the baseline ({r['baselineName']}, same sites, paired): mean |error| difference {pr['meanAbsErrorDifference']:+.2f} vehicles per site",
-            f"(95 % {pr['interval'][0]:+.2f} to {pr['interval'][1]:+.2f}, sign-flip p = {pr['pSignFlip']}). Negative means this model counts better.",
+            f"On single image tiles of {where}: precision {pct(q['precision'])}, recall {pct(q['recall'])} (rotated IoU 0.5, confidence {r['conf']}).",
+            "None of these numbers is comparable with an mAP or with results on other datasets.",
             "",
         ]
-    if r.get("gold"):
-        g = r["gold"]["assistedVsGold"]
-        adj = r["gold"].get("adjudication")
-        if adj and not adj.get("independent", True):
-            how = (
-                "labelled blind by one person and then reconciled with the assisted labels box by box "
-                "(not an independent second pass: vehicles both missed are not counted)"
-            )
-        elif adj:
-            how = f"labelled blind by two people ({adj['a']}, {adj['b']}) and adjudicated"
-        else:
-            how = f"labelled blind ({r['gold']['gold']})"
-        tl = r["testLabels"]
-        lines += [
-            f"Label quality: on {g['sites']} test sites {how}, the assisted test labels missed {pct(g['missRate'])}",
-            f"of the vehicles and had a count bias of {g['countBias'] * 100:+.1f} % (95 % {g['countBiasInterval'][0] * 100:+.1f} % to {g['countBiasInterval'][1] * 100:+.1f} %).",
-            "Our own limit for both is 1 %. Labels used for scoring: " + "; ".join(f"{n} sites: {m}" for m, n in tl["methods"].items()) + ".",
-        ]
-        if tl.get("auditedTiles"):
-            lines.append(f"On {tl['auditedTiles']} tiles of the assisted sites a person also checked vehicles that a public model proposed as missing, before the model was scored.")
-        lines += ["Vehicles every pass missed are missing from all labels.", ""]
-    lines += ["### By stratum", "", "| Stratum | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
-    for name, groups in r["strata"].items():
-        for key, row in groups.items():
-            lines.append(f"| {name}: {key} | {row['sites']} | {row['vehicles']} | {pct(row['wape'])} | {row['bias'] * 100:+.1f} % |")
+    lines += comparison_lines(r)
+    lines += label_quality_lines(r, waived)
+    if r["strata"]:
+        lines += ["### Results by group", "", "<details>", "<summary>By state, image resolution and lot size</summary>", "", "| Group | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
+        titles = {"state": "State", "nativeGsd": "Native resolution", "lotSize": "Lot size"}
+        for name, rows in r["strata"].items():
+            for key, row in rows.items():
+                lines.append(f"| {titles.get(name, name)}: {key} | {row['sites']} | {row['vehicles']} | {pct(row['wape'])} | {signed(row['bias'])} |")
+        lines += ["", "Groups with few sites are examples, not estimates.", "", "</details>", ""]
     lines += [
+        "## Training",
         "",
-        "Strata with few sites are anecdotes, not estimates.",
+        modification_notice(r["passport"]),
         "",
-        "## Limitations and out-of-scope use",
-        "",
-        "- Germany only, state orthophotos of particular flight years and seasons; other sensors (satellite, Esri World Imagery) are not evaluated.",
-        "- Sites are a convenience sample from OpenStreetMap; every state in the test set also appears in training, so this is in-distribution error.",
-        "- Known failure modes: large vehicles (vans, trucks, buses), vehicles cut by the image edge, yellow vans, rows of rooftop solar panels,",
-        "  burned-in attribution text of some services. Vehicles under roofs, carports or trees are not counted.",
-        bias_note(head),
-        "- Not for tracking people or vehicles, not for engineering, legal or insurance decisions.",
+        f"- **Sites:** {r['trainSites']} dealerships from an OpenStreetMap list, spread over the German states, at least 400 m apart, nine 64 m tiles each.",
+        "- **Images:** open state orthophotos at 0.10 m per pixel (native 0.10 m in NRW and Bremen, 0.20 m elsewhere); sharp tiles also as degraded copies.",
+        "- **Labels:** one person confirmed or corrected model suggestions.",
+    ]
+    if proposers:
+        lines += [f"  {r.get('proposerNote') or 'Suggestions came from: ' + ', '.join(proposers) + '.'}"]
+    lines += [
+        f"- **Data behind the weights, start weights included:** {', '.join(SOURCES.get(s, {'name': s})['name'] for s in r['passport']['lineageSources'])}.",
+        f"- **Recipe:** {r['trainSummary'].removeprefix('recipe ')}. Hashes, code commit and environment are in `passport.json`.",
         "",
         "## Licence and attribution",
         "",
-        "- Weights: AGPL-3.0 (Ultralytics YOLO, fine-tuned). The app that uses them is AGPL-3.0 too.",
-        "- Start weights were pretrained by Ultralytics on DOTA v1, whose images and annotations are for academic use only.",
+        "- Weights: AGPL-3.0, like the Ultralytics YOLO weights they were fine-tuned from.",
+        "- The start weights were pretrained by Ultralytics on DOTA v1, whose images and annotations are for academic use only.",
         "  Ultralytics reads that restriction as binding the dataset, not trained weights; that reading is not settled. Not legal advice.",
-        "- Training imagery: see `NOTICE` for the attribution each state requires. Site list © OpenStreetMap contributors, ODbL 1.0.",
+        "- Training images: `NOTICE` lists the attribution each state requires. Site list © OpenStreetMap contributors, ODbL 1.0.",
+        "",
+        "## Files",
+        "",
+        "| File | What |",
+        "|---|---|",
+    ]
+    lines += [f"| `{name}` | {FILE_ROLES.get(name, '')} |" for name in r["files"]]
+    lines += [
+        "",
+        "`SHA256SUMS` holds the checksum of every file. `best.pt` is a Python pickle, and loading a pickle can run code: load it",
+        "only from this repo at a pinned revision, and use the ONNX file unless you want to fine-tune.",
+        "",
+        "In `eval/`, sites are named by state and public OpenStreetMap id. The card uses the `mosaic` block of the app files; their other",
+        "block scores single tiles, where a vehicle cut by a tile edge is counted twice." + (f" The files name this model by its working title `{r['scoredAs']}`." if r.get("scoredAs") else ""),
         "",
         "## Citation",
         "",
@@ -438,17 +554,34 @@ def render_card(r: dict, repo_id: str) -> str:
     return "\n".join(lines)
 
 
+def first_screen_caveat(r: dict, head: dict) -> str:
+    lo, hi = head["intervals"]["bias"]
+    parts = []
+    if hi < 0 or lo > 0:
+        parts.append(f"the model counts slightly too {'few' if hi < 0 else 'many'} vehicles")
+    if r.get("gold"):
+        parts.append("the test labels are themselves imperfect")
+    if r.get("paired") and r["paired"]["interval"][1] >= 0:
+        parts.append("it has not been shown to count better than its predecessor")
+    text = ", ".join(parts[:-1]) + (", and " if len(parts) > 2 else " and " if len(parts) == 2 else "") + parts[-1] + ". " if parts else ""
+    return f"**Good to know:** {text}See [Evaluation](#evaluation) and [Label quality](#label-quality)." if parts else "See [Evaluation](#evaluation)."
+
+
+PROPOSER_NAMES = {"round-02": "2026-11-19-round-02"}
+EXAMPLE = "example.jpg"
+
 FILE_ROLES = {
-    f"{MODEL}.onnx": "ONNX model (opset 17), what the app runs",
-    f"{MODEL}.json": "app manifest: output layout, classes, resolution, base confidence",
-    "best.pt": "Ultralytics checkpoint (pickle)",
+    f"{MODEL}.onnx": "the model as ONNX (opset 17)",
+    f"{MODEL}.json": "settings for the ONNX file: output layout, class, resolution, threshold",
+    "best.pt": "the model as an Ultralytics checkpoint, for fine-tuning",
     "args.yaml": "training arguments",
-    "passport.json": "lineage: start weights, data sources, label snapshot, code commit, environment",
-    "eval/app-val.json": "validation sweep through the app pipeline",
-    "eval/app-test.json": "test score through the app pipeline",
-    "eval/baseline-test.json": "baseline on the same test sites",
-    "eval/ultralytics-test.json": "tile-level precision and recall on test",
-    "eval/report.json": "everything above plus the gates",
+    "passport.json": "training record: start weights, data sources, label snapshot (not public), code commit",
+    EXAMPLE: "the example picture above",
+    "eval/app-val.json": "threshold choice on the validation sites",
+    "eval/app-test.json": "test result through the app's pipeline",
+    "eval/baseline-test.json": "test result of the previous model",
+    "eval/ultralytics-test.json": "precision and recall on single test tiles",
+    "eval/report.json": "all results and release checks",
     "LICENSE": "AGPL-3.0",
     "NOTICE": "attribution of every data source",
     "CITATION.cff": "how to cite",
@@ -477,7 +610,7 @@ def citation(version: str, repo_id: str) -> str:
     return (
         "cff-version: 1.2.0\n"
         "message: If you use this model, please cite it as below.\n"
-        f'title: "Dealership vehicle detector {version}"\n'
+        f'title: "Dealer Vehicles OBB {version}"\n'
         "type: software\n"
         "license: AGPL-3.0\n"
         f"version: {version}\n"
@@ -486,6 +619,26 @@ def citation(version: str, repo_id: str) -> str:
         "authors:\n"
         "  - name: Dealership Risk Mapping contributors\n"
     )
+
+
+CARD_NOTES = ("hubRevision", "whyPublished", "proposerNote", "absentRate", "example")
+
+
+def tile_quality_of(tiles: dict, conf: float, sites: set[str]) -> dict:
+    """Pooled precision and recall of the tile-level scores on some of the sites."""
+    rows = [tiles["perSite"][s] for s in sites]
+    key = next(k for k in rows[0]["predicted"] if abs(float(k) - conf) < 1e-9)
+    hits, found, true = (sum(v) for v in zip(*((r["matched"][key], r["predicted"][key], r["expected"]) for r in rows), strict=True))
+    return {"precision": hits / found, "recall": hits / true}
+
+
+def apply_card_notes(report: dict, notes: dict) -> None:
+    """Facts for the card that no score file holds (training/cards/<version>.json)."""
+    if unknown := set(notes) - set(CARD_NOTES):
+        raise SystemExit(f"unknown card notes: {', '.join(sorted(unknown))}")
+    report.update({k: v for k, v in notes.items() if k != "absentRate"})
+    if "absentRate" in notes:
+        report["gold"]["assistedVsGold"]["absentRate"] = notes["absentRate"]
 
 
 def rename_version(hub: Path, report: dict, version: str) -> None:
@@ -510,6 +663,7 @@ def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
     (hub / "CITATION.cff").write_text(citation(report["version"], repo_id))
     for name in ("README.md", "SHA256SUMS", "eval/report.json"):
         (hub / name).unlink(missing_ok=True)
+    add_comparisons(hub, report)
     report.pop("files", None)
     files = {str(f.relative_to(hub)): sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
     report["files"] = {k: v for k, v in files.items() if k in FILE_ROLES}
@@ -533,6 +687,7 @@ def main() -> None:
     ap.add_argument("--version", help="default: <date>-<run>")
     ap.add_argument("--render-only", action="store_true", help="rewrite card, notice, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
     ap.add_argument("--rename", metavar="VERSION", help="with --render-only: give the candidate this public version (folder, manifest, report, card)")
+    ap.add_argument("--card-notes", type=Path, help="with --render-only: JSON with facts for the card that no score file holds, see cards/")
     args = ap.parse_args()
 
     if args.rename and not args.render_only:
@@ -554,6 +709,10 @@ def main() -> None:
                 ap.error(f"{target} exists")
             rename_version(out / "hub", report, args.rename)
             out = out.rename(target)
+        if args.card_notes:
+            apply_card_notes(report, json.loads(args.card_notes.read_text()))
+        if report.get("example") and not (out / "hub" / EXAMPLE).exists():
+            ap.error(f"the card notes describe a picture, but {out / 'hub' / EXAMPLE} is missing")
         write_hub_texts(out / "hub", report, args.repo_id)
         (out / "hub-bundle.tar.gz").unlink(missing_ok=True)  # packed from the old texts
         print(f"card rewritten → {out / 'hub'}; bundle it again")
