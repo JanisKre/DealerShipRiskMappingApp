@@ -373,6 +373,8 @@ interface PortfolioTotals {
   totalExposure: number;
   /** 0..100, rounded: share of the exposure that is an estimate. */
   exposureEstimatedPct: number;
+  /** Sites in no sum: neither a count nor a real boundary (estimates.ts). */
+  assumedLots: number;
   totalEal: number;
   /** Net of each site's deductible and maximum indemnity. */
   totalEalNet: number;
@@ -403,6 +405,7 @@ function portfolioTotals(session: Session): PortfolioTotals {
     count: session.dealerships.length,
     declined: declinedCount(session.dealerships),
     totalExposure: exposure.totalEur,
+    assumedLots: exposure.leftOut,
     exposureEstimatedPct: Math.round(exposure.share * 100),
     totalEal,
     totalEalNet,
@@ -432,6 +435,16 @@ function zoneText(d: AnalyzedDealership): string {
   return zone.source === "estimated" ? `≈${zone.zone}` : String(zone.zone);
 }
 
+/** Zone with the site's own λ below it, as the EAL used it. */
+function zoneCellText(d: AnalyzedDealership, locale: ExportLocale): string {
+  const hail = d.risk?.ealBreakdown?.hailDetail;
+  if (!hail) return zoneText(d);
+  const frequency = hail.frequency.toLocaleString(exportLabels(locale).intl, {
+    maximumFractionDigits: 5,
+  });
+  return `${zoneText(d)}\n${frequency}`;
+}
+
 /** Summary lines shared by PDF and HTML. */
 function summaryLines(
   session: Session,
@@ -444,7 +457,19 @@ function summaryLines(
   const insured = sumInsuredTotal(session.dealerships);
   const unlocated = unlocatedTable(session, locale);
   const noEal = t.coverage.analyzed > 0 && t.coverage.withBasis === 0;
+  const counting = t.count - t.declined;
+  const preliminary = t.coverage.analyzed < counting;
   return [
+    // First: a report made while the analysis runs must not look finished.
+    ...(preliminary
+      ? [
+          {
+            label: L.preliminary,
+            value: L.preliminaryValue(t.coverage.analyzed, counting),
+            hint: L.preliminaryHint,
+          },
+        ]
+      : []),
     {
       label: L.locations,
       value: f.num(t.count),
@@ -454,9 +479,14 @@ function summaryLines(
       label: L.totalExposure,
       value: `${t.exposureEstimatedPct > 0 ? "≈" : ""}${f.eur(t.totalExposure)}`,
       hint:
-        t.exposureEstimatedPct > 0
-          ? L.estimatedShare(t.exposureEstimatedPct)
-          : undefined,
+        [
+          t.exposureEstimatedPct > 0
+            ? L.estimatedShare(t.exposureEstimatedPct)
+            : "",
+          t.assumedLots > 0 ? L.assumedLots(t.assumedLots) : "",
+        ]
+          .filter(Boolean)
+          .join("; ") || undefined,
     },
     {
       label: C.sumInsuredTotal,
@@ -466,7 +496,7 @@ function summaryLines(
     {
       label: L.totalEal,
       value: noEal ? "–" : f.eur(t.totalEal),
-      hint: L.ealCoverage(t.coverage.withBasis, t.coverage.analyzed),
+      hint: L.ealCoverage(t.coverage.withBasis, counting),
     },
     {
       label: C.netEal,
@@ -506,6 +536,7 @@ function reportFacts(
 function methodLines(
   session: Session,
   locale: ExportLocale,
+  thresholds?: ThresholdTable,
   /** Formulas in words (PDF). */
   plain = false,
 ): string[] {
@@ -514,7 +545,7 @@ function methodLines(
     ...exportLabels(locale).method(
       methodFacts(session, parameters, locale, plain),
     ),
-    ...contractMethodLines(session, locale),
+    ...contractMethodLines(session, locale, thresholds),
     ...parameterSetLines(session, parameters, locale),
   ];
 }
@@ -765,7 +796,7 @@ export function buildReportPdf(
   const margin = 40;
   const contentWidth = pageWidth - margin * 2;
   const tableMargin = { left: margin, right: margin, top: 40, bottom: 52 };
-  const method = methodLines(session, locale, true);
+  const method = methodLines(session, locale, options.thresholds, true);
   const C = contractLabels(locale);
   const finalY = (fallback: number): number =>
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
@@ -838,7 +869,7 @@ export function buildReportPdf(
     head: [
       [
         W.headings.nameAddress,
-        c.hailZone,
+        `${c.hailZone}\n${L.frequencyShort}`,
         c.vehicles,
         C.valuePerVehicle,
         c.exposure,
@@ -852,7 +883,7 @@ export function buildReportPdf(
     ],
     body: session.dealerships.map((d) => [
       d.address ? `${d.name}\n${d.address}` : d.name,
-      zoneText(d),
+      zoneCellText(d, locale),
       vehicleCellText(d, locale),
       vehicleValueText(d, locale, session),
       // The estimate mark on its own line: "≈" becomes a word in the PDF.
@@ -906,7 +937,9 @@ export function buildReportPdf(
     didParseCell: (data) => {
       // Color the hail zone column (cell index 1, body only)
       if (data.section === "body" && data.column.index === 1) {
-        const zone = Number(String(data.cell.raw).replace("≈", ""));
+        const zone = Number(
+          String(data.cell.raw).split("\n")[0].replace("≈", ""),
+        );
         if (zone >= 1) data.cell.styles.fillColor = zoneRgb(zone);
         data.cell.styles.textColor = 20;
       }
@@ -1200,6 +1233,8 @@ export function buildReportWorkbook(
     { header: c.vehicleSource, key: "vehicleSource", width: 24 },
     { header: c.hailZone, key: "hailZone", width: 10 },
     { header: c.hailZoneSource, key: "hailZoneSource", width: 14 },
+    { header: c.hailFrequency, key: "hailFrequency", width: 16 },
+    { header: c.hailFrequencySource, key: "hailFrequencySource", width: 20 },
     { header: c.vehicleValue, key: "vehicleValue", width: 16 },
     { header: c.vehicleValueSource, key: "vehicleValueSource", width: 18 },
     { header: c.exposure, key: "exposure", width: 16 },
@@ -1259,7 +1294,8 @@ export function buildReportWorkbook(
     const p = siteProvenance(d);
     const zone = dealershipHailZone(d);
     const value = vehicleValue(d, parameters);
-    const range = d.risk?.ealBreakdown?.hailDetail?.stockRange;
+    const hail = d.risk?.ealBreakdown?.hailDetail;
+    const range = hail?.stockRange;
     const row = ws.addRow({
       name: d.name,
       address: d.address ?? "",
@@ -1274,6 +1310,10 @@ export function buildReportWorkbook(
       vehicleSource: L.vehicleSource[p.vehicleSource],
       hailZone: zone?.zone ?? null,
       hailZoneSource: sourceName(locale, zone?.source),
+      hailFrequency: hail?.frequency ?? null,
+      hailFrequencySource: hail?.frequencySource
+        ? L.frequencySource[hail.frequencySource]
+        : "",
       vehicleValue: wholeEur(value.eur),
       vehicleValueSource: C.valueSource[value.source],
       exposure: wholeEur(d.risk?.exposureEur),
@@ -1363,6 +1403,7 @@ export function buildReportWorkbook(
   for (const key of currencyCols) {
     ws.getColumn(key).numFmt = "#,##0 €";
   }
+  ws.getColumn("hailFrequency").numFmt = "0.00000";
   for (const key of ["boundaryConfidence", "confidence"]) {
     ws.getColumn(key).numFmt = "0%";
   }
@@ -1384,7 +1425,7 @@ export function buildReportWorkbook(
     notes.addRow({ text });
   notes.addRow({ text: "" });
   for (const line of [
-    ...methodLines(session, locale),
+    ...methodLines(session, locale, thresholds),
     ...selectionNotes(session, options, locale),
     W.reviewStatusNote,
   ]) {
@@ -1600,6 +1641,8 @@ export function toCsv(
     // Last, so that the earlier columns keep their place for scripts.
     c.detectionModel,
     c.appVersion,
+    c.hailFrequency,
+    c.hailFrequencySource,
   ];
   const cell = (v: string): string => csv(v, sep);
   const lines = [header.map(cell).join(sep)];
@@ -1608,7 +1651,8 @@ export function toCsv(
     const zone = dealershipHailZone(d);
     const net = siteNetCells(d, parameters);
     const value = vehicleValue(d, parameters);
-    const range = d.risk?.ealBreakdown?.hailDetail?.stockRange;
+    const hail = d.risk?.ealBreakdown?.hailDetail;
+    const range = hail?.stockRange;
     const source = siteExposureSource(d);
     lines.push(
       [
@@ -1686,6 +1730,12 @@ export function toCsv(
           : []),
         cell(countingModel(d.detection) ?? ""),
         APP_VERSION,
+        decimal(hail?.frequency),
+        !hail?.frequencySource
+          ? ""
+          : locale === "en"
+            ? hail.frequencySource
+            : cell(L.frequencySource[hail.frequencySource]),
       ].join(sep),
     );
   }
@@ -1836,6 +1886,7 @@ export function buildComparisonWorkbook(
   totals.getRow(1).font = { bold: true };
   const figures = [
     ["sites", C.figures.sites, false],
+    ["declined", C.figures.declined, false],
     ["vehicles", C.figures.vehicles, false],
     ["exposure", C.figures.exposure, true],
     ["eal", C.figures.eal, true],
@@ -2058,13 +2109,14 @@ export function buildReadonlyHtml(
   const dealerRows = session.dealerships
     .map((d) => {
       const zone = dealershipHailZone(d)?.zone;
+      const hail = d.risk?.ealBreakdown?.hailDetail;
       const p = siteProvenance(d);
       return `<tr>
       <td>${esc(d.name)}</td>
       <td>${esc(d.address ?? "")}</td>
       <td>${lines(vehicleCellText(d, locale))}</td>
       <td class="num">${lines(vehicleValueText(d, locale, session))}</td>
-      <td>${zone != null ? `<span class="badge" style="background:${zoneHex(zone)}">${esc(zoneText(d))}</span>` : "–"}</td>
+      <td>${zone != null ? `<span class="badge" style="background:${zoneHex(zone)}">${esc(zoneText(d))}</span>${hail ? `<br><small>λ ${esc(hail.frequency.toLocaleString(L.intl, { maximumFractionDigits: 5 }))}</small>` : ""}` : "–"}</td>
       <td class="num">${lines(exposureText(d, locale))}</td>
       <td class="num">${lines(ealWithNetText(d, locale, session))}</td>
       <td>${esc(boundaryText(d, locale))}</td>
@@ -2091,7 +2143,7 @@ export function buildReadonlyHtml(
 
   const methodSection = `<h2>${esc(L.methodTitle)}</h2>
     <ul class="method">${[
-      ...methodLines(session, locale),
+      ...methodLines(session, locale, options.thresholds),
       ...selectionNotes(session, { portfolio }, locale),
     ]
       .map((line) => `<li>${esc(line)}</li>`)

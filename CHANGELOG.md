@@ -20,8 +20,33 @@ the project follows [Semantic Versioning](https://semver.org/).
   data, notes, the review decision and the history stay. If the analysis
   fails, nothing changes.
 
+- **The hail frequency of each site in the exports.** Excel and CSV have two
+  new columns, λ and its source (`hailFrequency`, `hailFrequencySource`, last
+  in the CSV); the portfolio PDF and the HTML view show λ below the hail
+  zone.
+- **The numbers in every chat answer are checked** against the data the app
+  gave the model, not only after portfolio questions. The result stays with
+  the message.
+
 ### Changed
 
+- **Sites with neither a count nor a real boundary are in no sum.** Their
+  vehicles were the area of a 150 m circle divided by the space per vehicle
+  (≈2,896 vehicles, 72.4 M€ each) and could outweigh the portfolio. The
+  dashboard and the reports say how many are left out
+  (`docs/risk-model.md`).
+- **"Own values" and "calibrated" name what still is a default**: the zones,
+  shares and loss amounts that come from the postcode loss table unchanged.
+- **A report made while the analysis runs says so**: "Preliminary, 13 of 50
+  sites analyzed" on the first page and in the export menu.
+- Reports say that recorded hail protection is not considered in the hail
+  EAL, and which sites the printed zone values apply to.
+- The parameters page shows the detection threshold in force while the field
+  is at its default: the installed model's own.
+- Confirming a boundary shows a message with "Undo", the review on the map
+  fits the boundary, and the boundary preview comes first in the site dialog.
+- The portfolio comparison leaves declined sites out of its totals, like the
+  dashboard.
 - Contract data edited while a site is being re-analyzed are kept; the result
   used to put the old values back.
 - **User guide with real screenshots.** Six new pages on the website (map and
@@ -748,6 +773,16 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Import: "2,698 Mio" is read as 2,698,000, a running number ("Lfd. Nr.") is
+  no longer taken for the site ID, "Kunde" is recognized as a name, and a
+  column recognized wrongly can be assigned to another field.
+- The evidence memo no longer lets a wrong hail zone pass when it is 1 or 6,
+  the ends of the scale.
+- Initials entered shortly after a review decision are added to it.
+- The keys E and N work on the map while a button has the focus, Enter no
+  longer confirms a review from a focused button, and the focus returns to
+  the opener when a dialog is closed with Esc.
+- Contract values are shown in the normal text color.
 - **A missing aerial image is no count of 0.** When no image could be loaded,
   the site showed "0 vehicles". It now reads "not counted, image unavailable"
   in the list, the detail, the dashboard, the review queue and every export,

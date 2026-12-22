@@ -4,7 +4,12 @@ import { resolveAll } from "@shared/site-questions";
 import { postcodeAndTown } from "@shared/address-parts";
 import type { AnalyzedDealership, Session } from "@shared/types";
 import { lastAnalyzedOn } from "@shared/change-report";
-import { ealCoverage, ealSortValue, hasEalBasis } from "@shared/estimates";
+import {
+  ealCoverage,
+  ealSortValue,
+  hasEalBasis,
+  estimatedExposure,
+} from "@shared/estimates";
 import {
   challengeAssumptions,
   type Challenge,
@@ -14,6 +19,7 @@ import {
   displayedHailVehicleSource,
   effectiveVehicleCount,
   isCountUnavailable,
+  summedVehicles,
 } from "@shared/risk-math";
 
 /**
@@ -188,8 +194,8 @@ export function portfolioSummary(session: Session): PortfolioSummary {
     analyzed: coverage.analyzed,
     withHailEal: coverage.withBasis,
     totalHailEalEur: sum((row) => row.hailEalEur),
-    totalExposureEur: sum((row) => row.exposureEur),
-    totalVehicles: sum((row) => row.vehicles),
+    totalExposureEur: Math.round(estimatedExposure(book).totalEur),
+    totalVehicles: book.reduce((total, d) => total + summedVehicles(d), 0),
     needsReview: rows.filter((row) => row.needsReview).length,
     hailZones,
     topByHailEal: listLocations(session, {

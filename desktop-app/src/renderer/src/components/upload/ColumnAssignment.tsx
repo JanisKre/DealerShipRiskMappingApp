@@ -37,9 +37,10 @@ function sameOverrides(a: ColumnOverrides, b: ColumnOverrides): boolean {
 }
 
 /**
- * Columns the parser did not use, each assignable to a field that no
- * recognized column feeds yet. "Apply" parses the file again with the
- * assignment. Works without AI; with an AI provider, "Suggest" prefills the
+ * The columns of the file and the field each feeds: first those the parser
+ * did not use, then the recognized ones, whose field another column can take
+ * over ("Kunde" instead of "Standort" as the name). "Apply" parses the file
+ * again with the assignment. Works without AI; with an AI provider, "Suggest" prefills the
  * choices from header names and type hints (no cell values are sent).
  */
 export function ColumnAssignment({
@@ -68,15 +69,19 @@ export function ColumnAssignment({
     () => new Set(Object.values(overrides)),
     [overrides],
   );
-  const rows = columns.filter(
+  const open = columns.filter(
     (c) => assigned.has(c.name) || (c.field == null && c.hint !== "empty"),
   );
+  const recognized = columns.filter(
+    (c) => c.field != null && !assigned.has(c.name),
+  );
+  const rows = [...open, ...recognized];
   // Fields fed by a recognized column (not by an assignment made here).
   const detected = useMemo(
     () =>
-      new Set(
+      new Map(
         columns.flatMap((c) =>
-          c.field && !assigned.has(c.name) ? [c.field] : [],
+          c.field && !assigned.has(c.name) ? [[c.field, c.name] as const] : [],
         ),
       ),
     [columns, assigned],
@@ -87,19 +92,34 @@ export function ColumnAssignment({
     (Object.entries(draft) as Array<[ImportField, string]>).find(
       ([, c]) => c === column,
     )?.[0];
+  /** The field a recognized column keeps unless another one takes it over. */
+  const keptField = (column: ImportColumn): ImportField | undefined =>
+    column.field &&
+    detected.get(column.field) === column.name &&
+    draft[column.field] == null
+      ? column.field
+      : undefined;
   const choices = (column: string): ImportField[] =>
-    IMPORT_FIELDS.filter(
-      (f) => !detected.has(f) && (draft[f] == null || draft[f] === column),
-    );
+    IMPORT_FIELDS.filter((f) => draft[f] == null || draft[f] === column);
+  /** Names the column whose field would be taken over. */
+  const choiceLabel = (field: ImportField, column: string): string => {
+    const label = t(`portfolioImport.field.${field}`);
+    const current = detected.get(field);
+    return current && current !== column
+      ? t("portfolioImport.assign.replaces", { field: label, column: current })
+      : label;
+  };
 
   function choose(column: string, value: string): void {
+    // Back to the field its own header names: nothing to assign.
+    const own = detected.get(value as ImportField) === column;
     setDraft((current) => {
       const next: ColumnOverrides = {};
       for (const [f, c] of Object.entries(current) as Array<
         [ImportField, string]
       >)
         if (c !== column) next[f] = c;
-      if (value !== UNUSED) next[value as ImportField] = column;
+      if (value !== UNUSED && !own) next[value as ImportField] = column;
       return next;
     });
   }
@@ -115,7 +135,9 @@ export function ColumnAssignment({
       if (suggestion === AI_REQUEST_CANCELLED) return;
       const fresh = (
         Object.entries(suggestion) as Array<[ImportField, string]>
-      ).filter(([f, c]) => draft[f] == null && fieldOf(c) == null);
+      ).filter(
+        ([f, c]) => draft[f] == null && !detected.has(f) && fieldOf(c) == null,
+      );
       if (fresh.length === 0) {
         notify.info(t("portfolioImport.assign.noSuggestion"));
         return;
@@ -140,7 +162,11 @@ export function ColumnAssignment({
 
   return (
     <Disclosure
-      title={t("portfolioImport.assign.title", { count: rows.length })}
+      title={
+        open.length > 0
+          ? t("portfolioImport.assign.title", { count: open.length })
+          : t("portfolioImport.assign.titleReassign")
+      }
       defaultOpen={defaultOpen || Object.keys(overrides).length > 0}
       contentClassName="space-y-2"
     >
@@ -160,7 +186,7 @@ export function ColumnAssignment({
               </span>
             </span>
             <Select
-              value={fieldOf(c.name) ?? UNUSED}
+              value={fieldOf(c.name) ?? keptField(c) ?? UNUSED}
               onValueChange={(value) => choose(c.name, value)}
             >
               <SelectTrigger
@@ -172,12 +198,16 @@ export function ColumnAssignment({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={UNUSED}>
-                  {t("portfolioImport.assign.unused")}
-                </SelectItem>
+                {/* A recognized column keeps its field until another one
+                    takes it over; it cannot be switched off alone. */}
+                {!keptField(c) && (
+                  <SelectItem value={UNUSED}>
+                    {t("portfolioImport.assign.unused")}
+                  </SelectItem>
+                )}
                 {choices(c.name).map((f) => (
                   <SelectItem key={f} value={f}>
-                    {t(`portfolioImport.field.${f}`)}
+                    {choiceLabel(f, c.name)}
                   </SelectItem>
                 ))}
               </SelectContent>

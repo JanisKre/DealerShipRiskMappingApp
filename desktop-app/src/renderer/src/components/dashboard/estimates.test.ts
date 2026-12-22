@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership } from "@shared/types";
-import { AREA_ESTIMATE_DETECTOR } from "@shared/risk-math";
+import { AREA_ESTIMATE_DETECTOR, summedVehicles } from "@shared/risk-math";
 import {
   countedNoVehicles,
   ealCoverage,
@@ -128,8 +128,47 @@ describe("estimatedExposure", () => {
         risk: { eal: 0, exposureEur: 700 } as AnalyzedDealership["risk"],
       }),
     ]);
-    expect(result).toEqual({ totalEur: 1000, estimatedEur: 700, share: 0.7 });
+    expect(result).toEqual({
+      totalEur: 1000,
+      estimatedEur: 700,
+      share: 0.7,
+      leftOut: 0,
+    });
     expect(estimatedExposure([]).share).toBe(0);
+  });
+
+  // A circle of 150 m makes ≈2,896 vehicles and 72.4 M€ out of nothing.
+  it("leaves out a site with neither a count nor a real boundary (T1-2)", () => {
+    const circle = site({
+      id: "c",
+      boundary: { source: "synthetic" } as AnalyzedDealership["boundary"],
+      detection: areaEstimate,
+      risk: { eal: 0, exposureEur: 72_400_000 } as AnalyzedDealership["risk"],
+    });
+    const sum = (d: AnalyzedDealership): number =>
+      estimatedExposure([d]).totalEur;
+    expect(estimatedExposure([circle])).toMatchObject({
+      totalEur: 0,
+      leftOut: 1,
+    });
+    expect(summedVehicles(circle)).toBe(0);
+    // A figure of its own counts: a reviewed count, a declared value, or
+    // the area of a real lot.
+    expect(
+      sum({
+        ...circle,
+        detection: { ...areaEstimate, manualVehicleCount: 40 },
+      }),
+    ).toBe(72_400_000);
+    expect(sum({ ...circle, assetValue: 2_500_000 })).toBe(72_400_000);
+    expect(
+      sum({
+        ...circle,
+        boundary: {
+          source: "alkis",
+        } as unknown as AnalyzedDealership["boundary"],
+      }),
+    ).toBe(72_400_000);
   });
 });
 

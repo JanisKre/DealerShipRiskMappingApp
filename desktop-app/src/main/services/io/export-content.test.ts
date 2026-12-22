@@ -17,6 +17,9 @@ import {
   HAIL_EAL_CALIBRATED_PREFIX,
   HAIL_EAL_OWN_VALUES,
   HAIL_EAL_PLACEHOLDERS,
+  HAIL_FREQUENCY_IS_DEFAULT,
+  HAIL_SHARES_ARE_DEFAULTS,
+  HAIL_SEVERITIES_ARE_DEFAULTS,
 } from "../analysis/risk/evidence";
 
 /** 100 counted vehicles, λ = 0.1, default p and S: gross EAL 20,800 €. */
@@ -116,7 +119,38 @@ describe("calibration status in exports", () => {
         },
         "de",
       ),
-    ).toBe("λ, p und S sind kalibriert (Loss data, 01.12.2026).");
+    ).toBe(
+      "λ, p und S sind als kalibriert markiert (Loss data, 01.12.2026). Darunter unveränderte Standardwerte aus der PLZ-Schadentabelle ohne dokumentierte Datenquelle: Häufigkeit Zone 1–6, Anteile, Schadenhöhen.",
+    );
+  });
+
+  // One changed zone must not vouch for the postcode values of the others.
+  it("names what still is a default beside own values (UW-2)", () => {
+    const own = calibrationText(
+      { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone2: 0.03 },
+      "de",
+    );
+    expect(own).toContain("Häufigkeit Zone 1, 3–6, Anteile, Schadenhöhen.");
+    expect(calibrationText(DEFAULT_RISK_PARAMETERS, "de")).not.toContain(
+      "Darunter",
+    );
+  });
+
+  it("says in words which λ the zone values are", () => {
+    const session = {
+      id: "p",
+      name: "P",
+      createdAt: "",
+      updatedAt: "",
+      dealerships: [site()],
+    } as Session;
+    for (const locale of ["de", "en", "fr"] as const) {
+      const text = exportLabels(locale)
+        .method(methodFacts(session, DEFAULT_RISK_PARAMETERS, locale))
+        .join("\n");
+      expect(text).not.toMatch(/(Verwendet|Used|Utilisé) ?: λ/);
+      expect(text).toMatch(/(Zonenwerte|Zone values|Valeurs de zone) ?: λ/);
+    }
   });
 
   it("puts status, net formula and zone model into the method lines", () => {
@@ -156,7 +190,23 @@ describe("calibration status in exports", () => {
         withLine(`${HAIL_EAL_CALIBRATED_PREFIX}Loss data`),
         "fr",
       ),
-    ).toBe("λ, p et S sont calibrés (Loss data).");
+    ).toBe("λ, p et S sont marqués comme calibrés (Loss data).");
+    expect(
+      siteCalibrationText(
+        site({
+          risk: {
+            ...site().risk!,
+            limitations: [
+              `${HAIL_EAL_CALIBRATED_PREFIX}Loss data`,
+              HAIL_FREQUENCY_IS_DEFAULT,
+              HAIL_SHARES_ARE_DEFAULTS,
+              HAIL_SEVERITIES_ARE_DEFAULTS,
+            ],
+          },
+        }),
+        "en",
+      ),
+    ).toMatch(/data source: frequency, shares, loss amounts\.$/);
     // A result scored before screening-0.6.0 is not passed off as current.
     expect(
       siteCalibrationText(

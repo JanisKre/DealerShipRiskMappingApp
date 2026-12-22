@@ -56,6 +56,30 @@ describe("portfolio diff", () => {
     });
   });
 
+  it("leaves declined sites out of the totals but lists them", () => {
+    const declined = (d: AnalyzedDealership): AnalyzedDealership => ({
+      ...d,
+      review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+    });
+    const nord = site("1", "Autohaus Nord", 100, 5_000);
+    const sued = site("2", "Autohaus Süd", 50, 2_000);
+    const diff = diffPortfolios([nord, declined(sued)], [nord, sued]);
+
+    expect(diff.before).toMatchObject({ sites: 2, declined: 0, eal: 7_000 });
+    expect(diff.after).toMatchObject({ sites: 1, declined: 1, eal: 5_000 });
+    expect(diff.totals.ealDelta).toBe(-2_000);
+    expect(diff.totals.vehicleDelta).toBe(-50);
+    // The figures of the site itself did not move; its status did.
+    expect(diff.rows[1]).toMatchObject({
+      status: "changed",
+      declined: { from: false, to: true },
+      eal: { delta: 0 },
+    });
+    expect(portfolioDiffFacts(diff, "2025")).toContain(
+      "Declined sites, not in the totals: 0 → 1",
+    );
+  });
+
   it("counts a hail zone change as a change and ignores EAL rounding", () => {
     const diff = diffPortfolios(
       [site("1", "A", 10, 100.4, 4), site("2", "B", 10, 100.4)],

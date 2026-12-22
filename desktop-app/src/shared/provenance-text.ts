@@ -802,6 +802,27 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    "The hail frequency of this site is an unchanged default value whose data source is not documented",
+    {
+      de: "Die Hagelhäufigkeit dieses Standorts ist ein unveränderter Standardwert, dessen Datenquelle nicht dokumentiert ist",
+      fr: "La fréquence de grêle de ce site est une valeur par défaut inchangée dont la source de données n’est pas documentée",
+    },
+  ],
+  [
+    "The shares of the hail damage classes are unchanged default values whose data source is not documented",
+    {
+      de: "Die Anteile der Hagel-Schadenklassen sind unveränderte Standardwerte, deren Datenquelle nicht dokumentiert ist",
+      fr: "Les parts des classes de dommage de grêle sont des valeurs par défaut inchangées dont la source de données n’est pas documentée",
+    },
+  ],
+  [
+    "The hail loss amounts are unchanged default values whose data source is not documented",
+    {
+      de: "Die Hagel-Schadenhöhen sind unveränderte Standardwerte, deren Datenquelle nicht dokumentiert ist",
+      fr: "Les montants de dommage de grêle sont des valeurs par défaut inchangées dont la source de données n’est pas documentée",
+    },
+  ],
+  [
     /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data( \(.+\))?$/,
     {
       de: `${HAIL_PARAMETERS_OWN.de}{1}`,

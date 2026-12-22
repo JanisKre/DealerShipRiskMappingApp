@@ -9,7 +9,7 @@ import { editHistory } from "@shared/renewal";
 import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
 import { sameHandCounts } from "@shared/review-signals";
-import type { DealershipChange } from "@shared/types";
+import type { AnalyzedDealership, DealershipChange } from "@shared/types";
 
 /**
  * How long after a review decision a changed reason still belongs to that
@@ -17,6 +17,35 @@ import type { DealershipChange } from "@shared/types";
  * status click). A later change of the reason gets an entry of its own.
  */
 export const REVIEW_REASON_MERGE_MS = 15 * 60 * 1000;
+
+/**
+ * A decision just made without a short name gets the one entered right after
+ * it, in the record and in its history entry. Never one that already names
+ * someone, and never an older decision, which may be somebody else's.
+ */
+function withLateEditor(
+  d: AnalyzedDealership,
+  editor: string | undefined,
+  now: string,
+): AnalyzedDealership {
+  const review = d.review;
+  if (
+    !editor ||
+    !review ||
+    review.editor ||
+    Date.parse(now) - Date.parse(review.at) > REVIEW_REASON_MERGE_MS
+  )
+    return d;
+  return {
+    ...d,
+    review: { ...review, editor },
+    history: d.history?.map((h) =>
+      h.kind === "reviewStatusChanged" && h.at === review.at && !h.editor
+        ? { ...h, editor }
+        : h,
+    ),
+  };
+}
 
 /** Single locations: metadata, notes, website, vehicle counts, removal. */
 export function dealershipActions(
@@ -108,7 +137,8 @@ export function dealershipActions(
       set((s) => ({
         dealerships: s.dealerships.map((d) => {
           if (!idSet.has(d.id)) return d;
-          if (d.review?.status === status && d.review.reason === text) return d;
+          if (d.review?.status === status && d.review.reason === text)
+            return withLateEditor(d, editor, at);
           const next = {
             ...d,
             review: {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { AREA_ESTIMATE_DETECTOR } from "@shared/risk-math";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import type { AnalyzedDealership } from "@shared/types";
@@ -124,6 +125,24 @@ describe("SummaryCards", () => {
     const own = await infoText();
     expect(own).toContain("eigene Werte, nicht an Schadendaten kalibriert");
     expect(own).not.toContain("Standardwerte");
+  });
+
+  it("leaves out a site without a count and a real boundary, and says so", () => {
+    const circle = site("c", 53, {
+      boundary: { source: "synthetic" } as AnalyzedDealership["boundary"],
+      detection: {
+        vehicleCount: 2896,
+        confidence: 0.3,
+        model: AREA_ESTIMATE_DETECTOR,
+      },
+      risk: { ...portfolio[0].risk!, eal: 0, exposureEur: 72_400_000 },
+    });
+    renderWithProviders(<SummaryCards dealerships={[...portfolio, circle]} />);
+    expect(pageText()).toContain("2.000.000 €");
+    expect(pageText()).not.toContain("74.400.000");
+    expect(pageText()).toContain(
+      "1 Standort ohne Zählung und echte Grenze nicht mitgezählt",
+    );
   });
 
   it("shows no calibration badge once the parameters are calibrated", () => {

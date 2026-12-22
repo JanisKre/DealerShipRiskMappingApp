@@ -1,3 +1,5 @@
+import { pct } from "@renderer/lib/format";
+import { DETECTION_CONFIDENCE } from "@shared/constants";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, RotateCcw } from "lucide-react";
@@ -439,6 +441,36 @@ function ParametersContent(): React.JSX.Element {
 }
 
 /**
+ * The threshold in force while the parameter is at its default: the model
+ * then counts with its own, and "22 %" in the field was not the truth.
+ */
+export function ModelThresholdNote({
+  value,
+}: Readonly<{ value: number }>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const [own, setOwn] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    window.api
+      .modelStatus()
+      .then((status) => {
+        if (!cancelled) setOwn(status.active?.defaultConfidence ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (own == null || value !== DETECTION_CONFIDENCE || own === value)
+    return null;
+  return (
+    <p className="text-xs font-medium">
+      {t("parameters.modelThreshold", { value: pct(own) })}
+    </p>
+  );
+}
+
+/**
  * One parameter: label with its ⓘ (when it has a tip), one description
  * line, "important" and "changed" as badges, reset in the tooltip button,
  * and the field on the right — the same layout as a Settings row.
@@ -488,6 +520,9 @@ function FieldRow({
           <ResetToDefault field={field} bindings={bindings} />
         </div>
         <p className="text-xs text-muted-foreground">{description}</p>
+        {field.key === "detectionConfidence" && (
+          <ModelThresholdNote value={bindings.parameters.detectionConfidence} />
+        )}
       </div>
       <ParameterEditor
         field={field}

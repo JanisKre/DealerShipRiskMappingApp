@@ -301,6 +301,15 @@ function DiffResult({
                     {t(`ui.compareStatus.${row.status}`)}
                   </Badge>
                 )}
+                {(row.declined.from || row.declined.to) && (
+                  <Badge variant="outline" className="ml-2">
+                    {t(
+                      row.declined.to || row.status === "removed"
+                        ? "dashboard.declinedBadge"
+                        : "workflow.comparison.declinedBefore",
+                    )}
+                  </Badge>
+                )}
                 {/* A change of the hail zone alone left "0 | 0" in a row
                     counted as changed. */}
                 {row.status !== "added" &&
@@ -390,6 +399,15 @@ function TotalsTable({
   const { t } = useTranslation();
   const rows: Array<[keyof DiffSideTotals, (n: number) => string]> = [
     ["sites", (n) => num(n)],
+    // Only when there are any: the figures below leave them out.
+    ...(before.declined + after.declined > 0
+      ? [
+          ["declined", (n) => num(n)] as [
+            keyof DiffSideTotals,
+            (n: number) => string,
+          ],
+        ]
+      : []),
     ["exposure", (n) => eur(n)],
     ["eal", (n) => eur(n)],
     ["assetValue", (n) => eur(n)],

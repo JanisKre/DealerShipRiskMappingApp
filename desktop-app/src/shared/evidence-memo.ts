@@ -135,8 +135,47 @@ export function memoFactsText(
   ].join("\n");
 }
 
-/** "Hail zone 4 on a scale from 1 to 6": the scale itself may be written. */
-const HAIL_ZONE_SCALE = [1, 6] as const;
+/**
+ * "Hail zone 4 on a scale from 1 to 6": the scale itself may be written, but
+ * only as a scale. Allowing 1 and 6 everywhere let "hail zone 6" pass for a
+ * site in zone 4.
+ */
+const ZONE_SCALE_RANGE =
+  /((?:skala|scale|échelle|zonen|zones)[^.\d]{0,20})1\s*(?:bis|to|à|-|–)\s*6(?![\d.,]*\d)/giu;
+const ZONE_SCALE_END =
+  /(zone[^.\d]{0,12}\d)\s*(?:\/|von|of|out of|sur)\s*6(?![\d.,]*\d)/giu;
+
+const ZONE_WORDS: ReadonlyArray<readonly string[]> = [
+  ["eins", "one", "un"],
+  ["zwei", "two", "deux"],
+  ["drei", "three", "trois"],
+  ["vier", "four", "quatre"],
+  ["fünf", "five", "cinq"],
+  ["sechs", "six"],
+];
+/** The number stated for the zone: "Hagelzone 6", "hail zone is 6". */
+const ZONE_STATED = new RegExp(
+  `zone(?:\\s+de\\s+grêle)?(?:\\s+(?:ist|is|est|von|of|de)|\\s*[:=])?\\s*(?:(\\d+)|(${ZONE_WORDS.flat().join("|")})(?!\\p{L}))`,
+  "giu",
+);
+
+/** The sentence without the ends of the hail zone scale. */
+function withoutZoneScale(text: string): string {
+  return text.replace(ZONE_SCALE_RANGE, "$1 ").replace(ZONE_SCALE_END, "$1 ");
+}
+
+/** Zones the sentence names that are not the zone of the site, as written. */
+function wrongZones(text: string, facts: MemoFact[]): string[] {
+  const zone = facts.find((f) => f.key === "hailZone")?.value;
+  return [...text.matchAll(ZONE_STATED)]
+    .filter(([, digits, word]) => {
+      const stated = digits
+        ? Number(digits)
+        : ZONE_WORDS.findIndex((w) => w.includes(word.toLowerCase())) + 1;
+      return stated !== zone;
+    })
+    .map(([, digits, word]) => digits ?? word);
+}
 
 export const MEMO_MAX_SENTENCES = 10;
 export const MEMO_SENTENCE_MAX_CHARS = 400;
@@ -237,8 +276,7 @@ export function verifyMemo(
   facts: MemoFact[],
 ): EvidenceMemo {
   const known = new Set(facts.map((f) => f.id));
-  // The ends of the hail zone scale are not a claim about this location.
-  const allowed = [...facts.flatMap(factNumbers), ...HAIL_ZONE_SCALE];
+  const allowed = facts.flatMap(factNumbers);
   // No fact is a share: a number written with "%" must be the one fact
   // that is a percentage, and a value below one is never its percentage.
   const options = {
@@ -251,14 +289,20 @@ export function verifyMemo(
   for (const sentence of answer.sentences) {
     const text = sentence.text.trim().slice(0, MEMO_SENTENCE_MAX_CHARS);
     if (!text) continue;
-    const { text: bare, quoted } = withoutFactLiterals(text, facts);
+    const { text: unquoted, quoted } = withoutFactLiterals(text, facts);
+    // The ends of the hail zone scale are not a claim about this location.
+    const bare = withoutZoneScale(unquoted);
     const check = checkNumbers(bare, allowed, options);
     // "zwanzigtausend Euro": a figure in words has no fact behind it.
     const wordFigure = containsNumberWordFigure(bare);
-    if (!check.ok || wordFigure) {
+    // A number that is some fact is still wrong as the zone.
+    const unsupported = [
+      ...new Set([...check.unsupported, ...wrongZones(bare, facts)]),
+    ];
+    if (unsupported.length > 0 || wordFigure) {
       memo.removed.push({
         text,
-        unsupported: check.ok ? ["…"] : check.unsupported,
+        unsupported: unsupported.length > 0 ? unsupported : ["…"],
       });
       continue;
     }

@@ -12,7 +12,8 @@ import { isDeclined, withoutDeclined } from "./review-scope";
 import { foldText } from "./name-normalize";
 import {
   dealershipHailZone,
-  effectiveVehicleCount,
+  summedExposureEur,
+  summedVehicles,
   isCountUnavailable,
 } from "./risk-math";
 
@@ -85,9 +86,9 @@ export function measureValue(d: AnalyzedDealership, m: A2uiMeasure): number {
     case "eal":
       return d.risk?.eal ?? 0;
     case "exposure":
-      return d.risk?.exposureEur ?? 0;
+      return summedExposureEur(d);
     case "vehicles":
-      return d.detection ? effectiveVehicleCount(d.detection) : 0;
+      return d.detection ? summedVehicles(d) : 0;
   }
 }
 

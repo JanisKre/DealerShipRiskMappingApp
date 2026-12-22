@@ -74,8 +74,10 @@
         "assetValue": "Versicherungssumme",
         "limit": "Summe Höchstentschädigungen",
         "accumulations": "Kumulationen",
-        "largestAccumulation": "Größte Kumulation (Exposure)"
-      }
+        "largestAccumulation": "Größte Kumulation (Exposure)",
+        "declined": "Abgelehnt (nicht in den Summen)"
+      },
+      "declinedBefore": "vorher abgelehnt"
     },
     "export": {
       "scope": "Umfang",
@@ -184,7 +186,8 @@
       "vehiclesSame_one": "{{formatted}} Fahrzeug (unverändert)",
       "vehiclesSame_other": "{{formatted}} Fahrzeuge (unverändert)",
       "eal": "Hagel-EAL jetzt {{value}}",
-      "noEal": "noch keine Hagel-EAL"
+      "noEal": "noch keine Hagel-EAL",
+      "manualKept": "Erkennung jetzt {{detected}}, deine Zahl {{manual}} gilt weiter"
     },
     "autosavedAt": "Zuletzt automatisch gespeichert: {{date}}"
   },
@@ -509,7 +512,11 @@
         "datePlaceholder": "Datum wählen",
         "editedHint": "λ, p oder S weichen von den Standardwerten ab: Sie gelten als eigene Werte, solange nicht „Kalibriert“ gewählt ist.",
         "needsEvidence": "„Kalibriert“ lässt sich erst wählen, wenn Quelle und Stand der Kalibrierung eingetragen sind.",
-        "editResets": "Wird danach λ, p oder S geändert oder Quelle bzw. Stand gelöscht, gelten die Werte wieder als eigene Werte."
+        "editResets": "Wird danach λ, p oder S geändert oder Quelle bzw. Stand gelöscht, gelten die Werte wieder als eigene Werte.",
+        "defaultsInUse": "Darunter unveränderte Standardwerte ohne dokumentierte Datenquelle: {{parts}}.",
+        "partFrequency": "λ Zone {{zones}} (dort gilt der Wert der PLZ)",
+        "partShares": "p",
+        "partSeverities": "S"
       },
       "meanSeverity": "Erwarteter Schaden je beschädigtem Fahrzeug (Σ p·S): {{value}}",
       "frequency": "Häufigkeit λ",
@@ -582,7 +589,8 @@
         "hailCalibrationSource": "Quelle der Kalibrierung",
         "hailCalibrationDate": "Stand der Kalibrierung"
       }
-    }
+    },
+    "modelThreshold": "Derzeit gilt {{value}}: die eigene Schwelle des installierten Modells. Ein anderer Wert als der Standard im Feld ersetzt sie."
   },
   "settings": {
     "managed": {
@@ -1446,7 +1454,8 @@
         "markedNew": "Als Neugeschäft markiert",
         "reviewed": "Als geprüft markiert",
         "count_one": "{{count}} Eintrag",
-        "count_other": "{{count}} Einträge"
+        "count_other": "{{count}} Einträge",
+        "reviewUndone": "Bestätigung zurückgenommen"
       },
       "riskTier": {
         "veryLow": "Sehr gering",
@@ -1692,8 +1701,11 @@
       "ealCoverage": "aus {{withBasis}} von {{analyzed}} Standorten mit Fahrzeugzahl",
       "ealCalibration": {
         "placeholder": "nicht kalibrierte Standardwerte",
-        "own": "eigene, nicht kalibrierte Parameter"
-      }
+        "own": "eigene, nicht kalibrierte Parameter",
+        "partial": "teils unveränderte Standardwerte"
+      },
+      "assumedLots_one": "{{count}} Standort ohne Zählung und echte Grenze nicht mitgezählt",
+      "assumedLots_other": "{{count}} Standorte ohne Zählung und echte Grenze nicht mitgezählt"
     },
     "accumulations": {
       "title": "Größte Kumulationen",
@@ -2017,7 +2029,8 @@
       "noCount_other": "{{count}} Standorte ohne Fahrzeugzahl",
       "boundaries_one": "{{count}} Grenze ungeprüft",
       "boundaries_other": "{{count}} Grenzen ungeprüft",
-      "marked": "der Bericht weist diese Punkte als vorläufig aus."
+      "marked": "der Bericht weist diese Punkte als vorläufig aus.",
+      "pending": "Vorläufig: {{analyzed}} von {{total}} Standorten analysiert"
     },
     "stockTrend": {
       "title": "Bestand über die Zeit",
@@ -2847,7 +2860,7 @@
     "assign": {
       "title_one": "{{count}} weitere Spalte zuordnen",
       "title_other": "{{count}} weitere Spalten zuordnen",
-      "description": "Diese Spalten hat die App nicht erkannt. Ordne sie einem Feld zu, das noch keine Spalte füllt.",
+      "description": "Zuerst die Spalten, die die App nicht erkannt hat, dann die erkannten. Ein Feld kann immer nur eine Spalte füllen.",
       "unused": "Nicht verwenden",
       "fieldFor": "Feld für Spalte {{column}}",
       "apply": "Zuordnung übernehmen",
@@ -2857,7 +2870,9 @@
       "suggested_one": "{{count}} Vorschlag eingetragen – bitte prüfen und übernehmen",
       "suggested_other": "{{count}} Vorschläge eingetragen – bitte prüfen und übernehmen",
       "noSuggestion": "Die KI hat keine passende Zuordnung gefunden",
-      "suggestFailed": "KI-Vorschlag nicht verfügbar"
+      "suggestFailed": "KI-Vorschlag nicht verfügbar",
+      "titleReassign": "Spaltenzuordnung ändern",
+      "replaces": "{{field}} (statt „{{column}}“)"
     },
     "issue": {
       "missingName": "Name fehlt – Zeile übersprungen",
@@ -2983,7 +2998,11 @@
     "rename": "Umbenennen",
     "renameThreadTitle": "Konversation umbenennen",
     "threadName": "Name",
-    "deleteThreadHint": "Die Konversation wird mit allen Nachrichten gelöscht. Das lässt sich nicht rückgängig machen."
+    "deleteThreadHint": "Die Konversation wird mit allen Nachrichten gelöscht. Das lässt sich nicht rückgängig machen.",
+    "numberCheck": {
+      "unsupported": "Diese Zahlen stehen nicht in den Daten, die die App der KI gegeben hat: {{numbers}}. Bitte prüfen.",
+      "checked": "Alle Zahlen kommen in den Daten der App vor. Ob sie zur Aussage passen, ist damit nicht geprüft."
+    }
   },
   "review": {
     "start": "Prüfen",
@@ -3032,7 +3051,8 @@
     "aiOrderHint": "Die KI ordnet die offenen Prüfpunkte so, dass die Standorte zuerst kommen, bei denen eine Prüfung die Hagel-EAL am ehesten verändert. Die Prüfpunkte und Aktionen bleiben dieselben.",
     "aiOrderFailed": "KI-Reihenfolge nicht verfügbar",
     "aiOrderFallback": "Die Prüfung startet in der festen Reihenfolge.",
-    "progress": "Standort {{position}} von {{total}} · {{done}} erledigt"
+    "progress": "Standort {{position}} von {{total}} · {{done}} erledigt",
+    "marked": "„{{name}}“ als geprüft markiert"
   },
   "hailHistory": {
     "title": "Hagelhistorie",

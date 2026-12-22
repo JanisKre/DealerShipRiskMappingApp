@@ -142,6 +142,11 @@ export function comparePortfolios(
       ...SCREENING_LIMITATIONS,
       "Locations are matched by contract number, then id, address and name; several candidates in one step match nothing, and a renamed location with a new id, a new address and no contract number shows as removed and added.",
       "The comparison uses the stored hail EAL of each side; a location without a vehicle count enters the deltas with 0 EUR.",
+      ...(diff.before.declined + diff.after.declined > 0
+        ? [
+            `Declined locations are listed but not in the total deltas (${diff.before.declined} in the baseline, ${diff.after.declined} now).`,
+          ]
+        : []),
     ],
   };
 }
@@ -166,6 +171,8 @@ const REOPENING_CHANGES: ReadonlySet<DealershipChangeKind> = new Set([
   "analyzed",
   "boundaryChanged",
   "vehicleCountChanged",
+  "locationChanged",
+  "reviewUndone",
 ]);
 
 function reviewCurrent(d: AnalyzedDealership): boolean {

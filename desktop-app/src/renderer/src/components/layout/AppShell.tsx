@@ -134,19 +134,26 @@ function BoundaryImpactToast(): null {
   const at = impact?.at;
   const showImpact = useEffectEvent(() => {
     if (!impact) return;
-    const { vehiclesBefore, vehiclesAfter, eal } = impact;
+    const { vehiclesBefore, vehiclesAfter, manualCount, eal } = impact;
     const parts = [
       vehiclesAfter == null
         ? null
-        : vehiclesBefore != null && vehiclesBefore !== vehiclesAfter
-          ? t("shell.boundaryImpact.vehiclesChanged", {
-              before: num(vehiclesBefore),
-              after: num(vehiclesAfter),
+        : manualCount != null
+          ? // The EAL keeps using the count entered by hand: "50 → 2" read
+            // as if the detection had replaced it.
+            t("shell.boundaryImpact.manualKept", {
+              detected: num(vehiclesAfter),
+              manual: num(manualCount),
             })
-          : t("shell.boundaryImpact.vehiclesSame", {
-              count: vehiclesAfter,
-              formatted: num(vehiclesAfter),
-            }),
+          : vehiclesBefore != null && vehiclesBefore !== vehiclesAfter
+            ? t("shell.boundaryImpact.vehiclesChanged", {
+                before: num(vehiclesBefore),
+                after: num(vehiclesAfter),
+              })
+            : t("shell.boundaryImpact.vehiclesSame", {
+                count: vehiclesAfter,
+                formatted: num(vehiclesAfter),
+              }),
       eal == null
         ? t("shell.boundaryImpact.noEal")
         : t("shell.boundaryImpact.eal", {

@@ -32,6 +32,19 @@ function icon(name: NoticeTone): React.JSX.Element {
 }
 
 /**
+ * For `onInteractOutside` of dialogs and sheets: a click on a toast is not a
+ * click beside the dialog and must not close it.
+ */
+function keepOpenForToast(event: {
+  detail: { originalEvent: Event };
+  preventDefault: () => void;
+}): void {
+  const { target } = event.detail.originalEvent;
+  if (target instanceof Element && target.closest("[data-sonner-toaster]"))
+    event.preventDefault();
+}
+
+/**
  * Toast container, rendered once per window. Toasts look like the inline
  * notices (ui/alert.tsx): same surface, border, icons and text sizes, an
  * action as an outline button, the close button inside on the right.
@@ -70,6 +83,9 @@ function Toaster({
           toast: cn(
             NOTICE_LAYOUT,
             "w-[var(--width)] pr-9 shadow-lg",
+            // A modal dialog switches pointer events off for the page behind
+            // it; the "Undo" of what was just done in the dialog stays usable.
+            "pointer-events-auto",
             // Collapsed toasts behind the front one show their edge only.
             "data-[expanded=false]:data-[front=false]:[&>*]:opacity-0",
             // sonner centres its loader absolutely: keep it inside the icon slot.
@@ -104,4 +120,4 @@ function Toaster({
   );
 }
 
-export { Toaster };
+export { keepOpenForToast, Toaster };

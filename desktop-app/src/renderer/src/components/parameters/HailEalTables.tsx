@@ -1,3 +1,4 @@
+import { hailDefaultsNote } from "@renderer/lib/hailDefaults";
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCcw, TriangleAlert } from "lucide-react";
@@ -10,6 +11,7 @@ import {
   UNCALIBRATED_CONFIDENCE_CAP,
   type HailCalibration,
   type HailCalibrationStatus,
+  hasHailDefaults,
 } from "@shared/risk-math";
 import { eur, pct } from "@renderer/lib/format";
 import { Badge } from "@renderer/components/ui/badge";
@@ -71,13 +73,19 @@ function calibrationNotice(
 ): string {
   if (calibration.status === "placeholder")
     return t("parameters.hailEal.placeholders");
-  if (calibration.status === "own") return t("parameters.hailEal.ownValues");
+  const defaults = hailDefaultsNote(t, calibration);
+  const withDefaults = (text: string): string =>
+    defaults ? `${text} ${defaults}` : text;
+  if (calibration.status === "own")
+    return withDefaults(t("parameters.hailEal.ownValues"));
   const documented = [calibration.source, calibration.date]
     .filter(Boolean)
     .join(", ");
-  return t("parameters.hailEal.calibrated", {
-    source: documented || t("parameters.hailEal.calibration.sourceMissing"),
-  });
+  return withDefaults(
+    t("parameters.hailEal.calibrated", {
+      source: documented || t("parameters.hailEal.calibration.sourceMissing"),
+    }),
+  );
 }
 
 /** Formula, calibration status, and the class-share sum of the hail EAL. */
@@ -123,7 +131,8 @@ export function HailEalNotice({
         <sub>M</sub> + p<sub>L</sub>·S<sub>L</sub>)
       </p>
       <p className="text-muted-foreground">{t("parameters.hailEal.formula")}</p>
-      {calibration.status === "calibrated" ? (
+      {calibration.status === "calibrated" &&
+      !hasHailDefaults(calibration.defaults) ? (
         <p className="font-medium">{calibrationNotice(t, calibration)}</p>
       ) : (
         <WarningLine className="font-medium">

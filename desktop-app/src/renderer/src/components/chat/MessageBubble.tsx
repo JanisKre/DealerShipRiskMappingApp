@@ -1,11 +1,40 @@
 import { useTranslation } from "react-i18next";
-import { Copy, Loader2, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  RotateCcw,
+} from "lucide-react";
 import { notify } from "@renderer/lib/notify";
 import type { ChatMessage } from "@shared/types";
 import { stripLocationLinks } from "@renderer/lib/chatAssist";
 import { cn } from "@renderer/lib/utils";
 import { Markdown } from "@renderer/components/ai/Markdown";
 import { HintButton } from "@renderer/components/ui/hint-button";
+
+/** Which figures of an answer the app's data does not contain. */
+function NumberCheckNote({
+  check,
+}: Readonly<{
+  check: NonNullable<ChatMessage["numberCheck"]>;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const keys = check.basis === "result" ? "portfolioQuery" : "chat.numberCheck";
+  if (check.unsupported.length === 0)
+    return (
+      <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        {t(`${keys}.checked`)}
+      </p>
+    );
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
+      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      {t(`${keys}.unsupported`, { numbers: check.unsupported.join(", ") })}
+    </p>
+  );
+}
 
 /**
  * One chat message. Questions sit right in a compact bubble; answers run
@@ -18,6 +47,7 @@ export function MessageBubble({
   content,
   pending,
   pendingLabel,
+  numberCheck,
   latest,
   onRegenerate,
 }: Readonly<{
@@ -26,6 +56,8 @@ export function MessageBubble({
   pending?: boolean;
   /** Shown next to the spinner while an app action runs. */
   pendingLabel?: string;
+  /** Check of the answer's figures, stored with the message. */
+  numberCheck?: ChatMessage["numberCheck"];
   /** Latest answer: its actions stay visible instead of hover-only. */
   latest?: boolean;
   onRegenerate?: () => void;
@@ -66,6 +98,7 @@ export function MessageBubble({
       ) : (
         <Markdown text={content} />
       )}
+      {finished && numberCheck && <NumberCheckNote check={numberCheck} />}
       {finished && (
         <div
           className={cn(

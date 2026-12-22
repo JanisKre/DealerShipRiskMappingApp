@@ -4,6 +4,7 @@ import {
   exposureSource,
   isCountUnavailable,
   isAreaEstimatedDetection,
+  isAssumedLotEstimate,
 } from "./risk-math";
 
 /**
@@ -116,10 +117,17 @@ export function estimatedExposure(dealerships: readonly AnalyzedDealership[]): {
   estimatedEur: number;
   /** 0..1; 0 when there is no exposure. */
   share: number;
+  /** Sites left out of the sum: neither count nor real lot. */
+  leftOut: number;
 } {
   let totalEur = 0;
   let estimatedEur = 0;
+  let leftOut = 0;
   for (const d of dealerships) {
+    if (d.risk && isAssumedLotEstimate(d)) {
+      leftOut += 1;
+      continue;
+    }
     const exposure = d.risk?.exposureEur ?? 0;
     totalEur += exposure;
     // A value declared in the portfolio is the client's figure, not an
@@ -131,6 +139,7 @@ export function estimatedExposure(dealerships: readonly AnalyzedDealership[]): {
     totalEur,
     estimatedEur,
     share: totalEur > 0 ? estimatedEur / totalEur : 0,
+    leftOut,
   };
 }
 

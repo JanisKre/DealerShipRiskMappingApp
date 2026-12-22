@@ -807,6 +807,8 @@ export const ipcResponse = {
         kind: z.enum(["recommended", "previous", "alternative", "custom"]),
         /** Its entry in the wizard's list; null for an own or earlier model. */
         id: z.enum(INSTALLABLE_MODEL_IDS).nullable(),
+        /** Its own detection threshold, used while the parameter is default. */
+        defaultConfidence: z.number().min(0).max(1).nullable(),
       })
       .nullable(),
     /** The model the app recommends and the wizard installs. */

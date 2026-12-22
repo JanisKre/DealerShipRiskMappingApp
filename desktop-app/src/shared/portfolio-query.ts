@@ -5,7 +5,11 @@ import { townOf } from "./address-parts";
 import { hasEalBasis } from "./estimates";
 import { checkNumbers, extractNumbers } from "./number-check";
 import { declinedCount, isDeclined, withoutDeclined } from "./review-scope";
-import { countedVehicles, dealershipHailZone } from "./risk-math";
+import {
+  countedVehicles,
+  dealershipHailZone,
+  isAssumedLotEstimate,
+} from "./risk-math";
 import type { AnalyzedDealership } from "./types";
 
 /**
@@ -122,11 +126,11 @@ export function siteMeasure(
     case "eal":
       return hasEalBasis(d) ? Math.round(d.risk!.eal) : null;
     case "exposure":
-      return d.risk?.exposureEur != null
+      return d.risk?.exposureEur != null && !isAssumedLotEstimate(d)
         ? Math.round(d.risk.exposureEur)
         : null;
     case "vehicles":
-      return countedVehicles(d.detection);
+      return isAssumedLotEstimate(d) ? null : countedVehicles(d.detection);
   }
 }
 

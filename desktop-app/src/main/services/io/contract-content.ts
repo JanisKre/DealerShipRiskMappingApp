@@ -1,3 +1,4 @@
+import { hailDefaultsText } from "./export-content";
 import type {
   AnalyzedDealership,
   DealershipInput,
@@ -87,6 +88,12 @@ interface ContractLabels {
   netEalTextLeftOut: (sites: number, single: boolean) => string;
   calibration: string;
   calibrationStatus: Record<HailCalibrationStatus, string>;
+  /** Introduces the parameters that still are shipped defaults. */
+  stillDefault: string;
+  /** Follows a recorded hail protection: the EAL does not use it. */
+  protectionNotInEal: string;
+  /** The same as a line of the methodology. */
+  protectionLine: string;
   author: string;
   noEalNotCounted: string;
   noEalZeroCounted: string;
@@ -189,6 +196,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
         ? "Selbstbehalt als Text nicht abgezogen"
         : `Selbstbehalt als Text an ${n === 1 ? "1 Standort" : `${n} Standorten`} nicht abgezogen`,
     calibration: "Kalibrierung der Hagelparameter",
+    stillDefault: "weiterhin Standardwerte",
+    protectionNotInEal: "erfasst, nicht in der EAL berücksichtigt",
+    protectionLine:
+      "Hagelschutz (Hagelnetz, Überdachung, Parkhaus) ist erfasst, aber nicht in der Hagel-EAL berücksichtigt: Sie rechnet mit allen gezählten Fahrzeugen.",
     calibrationStatus: {
       placeholder: "Standardwerte (PLZ-Schadentabelle), nicht kalibriert",
       own: "eigene Werte, nicht an Schadendaten kalibriert",
@@ -325,6 +336,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
         ? "deductible stated as text not taken off"
         : `deductible stated as text at ${n === 1 ? "1 site" : `${n} sites`} not taken off`,
     calibration: "Calibration of the hail parameters",
+    stillDefault: "still default values",
+    protectionNotInEal: "recorded, not considered in the EAL",
+    protectionLine:
+      "Hail protection (hail net, canopy, parking structure) is recorded but not considered in the hail EAL, which counts every vehicle on the lot.",
     calibrationStatus: {
       placeholder: "default values (postcode loss table), not calibrated",
       own: "own values, not calibrated against loss data",
@@ -463,6 +478,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
         ? "franchise indiquée en texte non déduite"
         : `franchise indiquée en texte pour ${n === 1 ? "1 site" : `${n} sites`} non déduite`,
     calibration: "Calibrage des paramètres de grêle",
+    stillDefault: "encore des valeurs par défaut",
+    protectionNotInEal: "enregistrée, non prise en compte dans l’EAL",
+    protectionLine:
+      "La protection grêle (filet, auvent, parking couvert) est enregistrée mais non prise en compte dans l’EAL grêle, qui compte tous les véhicules du site.",
     calibrationStatus: {
       placeholder:
         "valeurs par défaut (tableau par code postal), non calibrées",
@@ -647,6 +666,16 @@ export function protectionText(
     : L.protectionState[protectionState(d.siteAnswers, thresholds)];
 }
 
+/** Whether a hail protection is recorded for the site. */
+export function hasProtection(
+  d: Pick<AnalyzedDealership, "siteAnswers">,
+  thresholds?: ThresholdTable,
+): boolean {
+  return PROTECTION_QUESTIONS.some(
+    (id) => resolveAnswer(d.siteAnswers, id, thresholds).value === "yes",
+  );
+}
+
 /** As in the app: a site not marked as existing is new business. */
 export function businessText(
   d: Pick<DealershipInput, "insured">,
@@ -664,11 +693,12 @@ export function calibrationStatusText(
   const documented = [calibration.source, calibration.date]
     .filter(Boolean)
     .join(", ");
+  const defaults = hailDefaultsText(calibration.defaults, locale);
   return `${LABELS[locale].calibrationStatus[calibration.status]}${
     documented && calibration.status !== "placeholder"
       ? ` (${localizeIsoDates(documented, locale)})`
       : ""
-  }`;
+  }${defaults ? `; ${LABELS[locale].stillDefault}: ${defaults}` : ""}`;
 }
 
 /** Sum insured of the sites that count, and how many of them state one. */
@@ -822,6 +852,7 @@ export function hasStockRange(sites: readonly AnalyzedDealership[]): boolean {
 export function contractMethodLines(
   session: Session,
   locale: ExportLocale,
+  thresholds?: ThresholdTable,
 ): string[] {
   const L = LABELS[locale];
   const texts = session.dealerships.filter((d) => d.deductibleText?.trim());
@@ -834,6 +865,9 @@ export function contractMethodLines(
     ...(declared.length > 0 ? [L.exposureDeclaredLine(declared.length)] : []),
     ...(texts.length > 0 ? [L.deductibleTextLine(texts.length)] : []),
     ...(hasStockRange(session.dealerships) ? [L.stockRange] : []),
+    ...(session.dealerships.some((d) => hasProtection(d, thresholds))
+      ? [L.protectionLine]
+      : []),
     L.rounding,
   ];
 }

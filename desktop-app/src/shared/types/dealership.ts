@@ -28,6 +28,8 @@ export const DealershipChangeKindSchema = z.enum([
   "businessTypeChanged",
   /** The underwriter marked the location's open review points as checked. */
   "reviewed",
+  /** A confirmation or "reviewed" was taken back right after ("Undo"). */
+  "reviewUndone",
   /**
    * A contract field changed (by hand or by a renewal import): `field`
    * names it, `before`/`after` hold the old and new value.

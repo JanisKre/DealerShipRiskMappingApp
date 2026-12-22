@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import type { AnalyzedDealership } from "@shared/types";
-import { dealershipHailZone } from "@shared/risk-math";
+import { dealershipHailZone, summedExposureEur } from "@shared/risk-math";
 import { zoneCapacities } from "@shared/capacity";
 import { declinedCount } from "@shared/review-scope";
 import {
@@ -86,7 +86,7 @@ export function HailZoneDistribution({
       }
       const row = rows[hz.zone - 1];
       row.count += 1;
-      row.exposure += d.risk?.exposureEur ?? 0;
+      row.exposure += summedExposureEur(d);
       row.eal += d.risk?.eal ?? 0;
       if (hz.source === "estimated") row.estimated += 1;
     }

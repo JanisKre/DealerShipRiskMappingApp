@@ -138,9 +138,14 @@ locations ("how many sites in hail zone 4 or higher are new business?",
    with their number.
 3. The chat shows the applied filter as chips, "x of y sites" and the
    computed figures above the answer, and passes the same figures to the
-   model as a lookup. Once the answer is complete, every number in it is
-   checked against the result (`shared/number-check.ts`); numbers it does
-   not back are named under the chips.
+   model as a lookup.
+4. Once an answer is complete, its numbers are checked
+   (`shared/number-check.ts`): against the computed result when there is
+   one, otherwise against the portfolio data and lookups the app gave the
+   model and what the user wrote, never against earlier answers. Numbers
+   found in neither are named under the answer. The result of the check is
+   stored with the message, so it is still there when the conversation is
+   opened again; it is not sent to a provider.
 
 Any failure (no AI, a refused or broken answer, the stop button) leaves the
 ordinary chat answer. The translation is part of the evaluation set.
@@ -281,7 +286,11 @@ MCP (server, client and an MCP App), A2A and AG-UI are described in
   vehicle count nor the boundary nor the hail EAL, which counts every
   vehicle on the lot as exposed (`risk-model.md`).
 - The figure check proves that a memo quotes only figures the app computed.
-  It does not prove that the sentence around a figure is right.
+  It does not prove that the sentence around a figure is right. The hail
+  zone is checked by name: a sentence with another zone than the site's is
+  dropped, and the ends of the scale count only where a scale is named.
+- The check of chat answers has the same limit. A sum or share the model
+  works out itself is flagged even when it is right.
 - An answer taken from a dealership's reply is backed by a literal quote; the
   one-sentence summary next to it is the model's and should be read against
   the quote.

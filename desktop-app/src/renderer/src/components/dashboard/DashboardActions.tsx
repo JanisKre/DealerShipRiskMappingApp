@@ -386,7 +386,9 @@ export function ExportPrecheck({
     (d) => d.boundary?.reviewRequired,
   ).length;
   const missing = analyzed - withBasis;
-  if (missing === 0 && boundaries === 0 && unlocated.length === 0) return null;
+  const pending = analyzed < dealerships.length;
+  if (!pending && missing === 0 && boundaries === 0 && unlocated.length === 0)
+    return null;
   const sum = unlocatedSumInsured(unlocated);
   return (
     <>
@@ -394,6 +396,12 @@ export function ExportPrecheck({
         <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <span>
           {[
+            // While the analysis runs every sum of the export is partial.
+            pending &&
+              t("dashboard.exportPrecheck.pending", {
+                analyzed,
+                total: dealerships.length,
+              }),
             missing > 0 &&
               t("dashboard.exportPrecheck.noCount", { count: missing }),
             boundaries > 0 &&

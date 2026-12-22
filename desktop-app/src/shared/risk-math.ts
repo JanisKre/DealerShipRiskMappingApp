@@ -39,6 +39,32 @@ function exposureOf(d: Pick<AnalyzedDealership, "risk">): number {
   return d.risk?.exposureEur ?? 0;
 }
 
+/**
+ * A site whose vehicles are doubly assumed: nothing was counted (lot area ÷
+ * space per vehicle), and the lot itself is the fallback circle. Its figure
+ * follows from the assumed radius alone (150 m make some 2 900 vehicles), so
+ * it is shown at the site but enters no sum over sites. A reviewed count or
+ * a declared value is a figure of its own and does count.
+ */
+export function isAssumedLotEstimate(
+  d: Pick<AnalyzedDealership, "boundary" | "detection" | "assetValue">,
+): boolean {
+  return (
+    d.boundary?.source === "synthetic" &&
+    exposureSource(d.detection, d.assetValue) === "areaEstimate"
+  );
+}
+
+/** Exposure of a site as it enters a sum over sites (EUR). */
+export function summedExposureEur(d: AnalyzedDealership): number {
+  return isAssumedLotEstimate(d) ? 0 : exposureOf(d);
+}
+
+/** Vehicles of a site as they enter a sum over sites. */
+export function summedVehicles(d: AnalyzedDealership): number {
+  return isAssumedLotEstimate(d) ? 0 : effectiveVehicleCount(d.detection);
+}
+
 function hailScoreOf(d: AnalyzedDealership): number {
   return d.risk?.perils.find((p) => p.peril === "hail")?.score ?? 0;
 }
@@ -69,7 +95,7 @@ export function computePML(
   returnPeriod: 10 | 50 | 100,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): PmlResult {
-  const withExposure = dealerships.filter((d) => exposureOf(d) > 0);
+  const withExposure = dealerships.filter((d) => summedExposureEur(d) > 0);
 
   let bestClusterExposure = 0;
   let bestClusterCount = 0;
@@ -81,7 +107,7 @@ export function computePML(
         parameters.pmlClusterRadiusKm,
     );
     const clusterExposure = inCluster.reduce(
-      (sum, d) => sum + exposureOf(d),
+      (sum, d) => sum + summedExposureEur(d),
       0,
     );
     if (clusterExposure > bestClusterExposure) {
@@ -217,7 +243,8 @@ export function computeScenarioImpact(
 
   const exposureMultiplier = scenario.exposureMultiplier ?? 1;
   const totalExposureEur =
-    affected.reduce((sum, d) => sum + exposureOf(d), 0) * exposureMultiplier;
+    affected.reduce((sum, d) => sum + summedExposureEur(d), 0) *
+    exposureMultiplier;
   const damageFraction =
     {
       LOW: parameters.scenarioDamageLow,
@@ -306,8 +333,8 @@ export function accumulationVerdict(
   reinsureThresholdEur: number = ACCUMULATION_REINSURE_THRESHOLD_EUR,
 ): AccumulationVerdict {
   const accumulatedExposureEur =
-    exposureOf(subject) +
-    neighbors.reduce((sum, n) => sum + exposureOf(n.dealership), 0);
+    summedExposureEur(subject) +
+    neighbors.reduce((sum, n) => sum + summedExposureEur(n.dealership), 0);
 
   return {
     radiusKm,
@@ -440,7 +467,10 @@ export function groupSummary(
   if (count === 0) return null;
 
   const counted = withoutDeclined(members);
-  const totalExposureEur = counted.reduce((s, m) => s + exposureOf(m), 0);
+  const totalExposureEur = counted.reduce(
+    (s, m) => s + summedExposureEur(m),
+    0,
+  );
   const hailScores = counted.map(hailScoreOf);
 
   return {
@@ -542,11 +572,11 @@ export function computeAccumulationClusters(
   for (const members of groups.values()) {
     const count = members.length;
     const memberIds = members.map((m) => m.id).sort();
-    const totalVehicles = members.reduce(
-      (s, m) => s + effectiveVehicleCount(m.detection),
+    const totalVehicles = members.reduce((s, m) => s + summedVehicles(m), 0);
+    const totalExposureEur = members.reduce(
+      (s, m) => s + summedExposureEur(m),
       0,
     );
-    const totalExposureEur = members.reduce((s, m) => s + exposureOf(m), 0);
     const totalEalEur = members.reduce((s, m) => s + (m.risk?.eal ?? 0), 0);
     const maxHailScore = Math.max(0, ...members.map(hailScoreOf));
     const meanHailScore = meanHailScoreOf(members);
@@ -559,7 +589,7 @@ export function computeAccumulationClusters(
         (s, m) =>
           s +
           netEventLossEur(
-            exposureOf(m) * parameters.scenarioDamageMedium,
+            summedExposureEur(m) * parameters.scenarioDamageMedium,
             contractTerms(m),
           ),
         0,
@@ -830,6 +860,34 @@ const HAIL_EAL_KEYS = [
   "hailSeverityLargeEur",
 ] as const satisfies ReadonlyArray<keyof RiskParameters>;
 
+/** Blocks of the hail EAL parameters still at their shipped default. */
+export interface HailDefaults {
+  /** Zones whose λ is the default: their sites use the postcode's value. */
+  zones: HailZone[];
+  shares: boolean;
+  severities: boolean;
+}
+
+/** Whether any block still is a default (see `HailCalibration.defaults`). */
+export function hasHailDefaults(defaults: HailDefaults): boolean {
+  return defaults.zones.length > 0 || defaults.shares || defaults.severities;
+}
+
+/** "1, 2, 4–6": hail zones with runs of three or more shortened. */
+export function zoneRanges(zones: readonly HailZone[]): string {
+  const runs: HailZone[][] = [];
+  for (const zone of zones) {
+    const run = runs.at(-1);
+    if (run && zone === run[run.length - 1] + 1) run.push(zone);
+    else runs.push([zone]);
+  }
+  return runs
+    .map((run) =>
+      run.length > 2 ? `${run[0]}–${run[run.length - 1]}` : run.join(", "),
+    )
+    .join(", ");
+}
+
 export interface HailCalibration {
   /**
    * The status in force: the stored one, except that "placeholder" with
@@ -844,6 +902,13 @@ export interface HailCalibration {
   date: string;
   /** Whether any of λ, p or S differs from the shipped default. */
   valuesEdited: boolean;
+  /**
+   * What still is the shipped default although the status says "own" or
+   * "calibrated": one changed zone must not vouch for the other zones, the
+   * shares and the loss amounts. Empty while the status is "placeholder",
+   * which says it for all of them.
+   */
+  defaults: HailDefaults;
   /**
    * Whether the overall confidence stays capped: until the values are
    * calibrated, a reviewed boundary or count must not make the hail EAL
@@ -865,9 +930,30 @@ export function hailCalibration(
     (key) => parameters[key] !== DEFAULT_RISK_PARAMETERS[key],
   );
   const status = stored === "placeholder" && valuesEdited ? "own" : stored;
+  const isDefault = (...keys: Array<(typeof HAIL_EAL_KEYS)[number]>): boolean =>
+    keys.every((key) => parameters[key] === DEFAULT_RISK_PARAMETERS[key]);
+  const defaults: HailDefaults =
+    status === "placeholder"
+      ? { zones: [], shares: false, severities: false }
+      : {
+          zones: ([1, 2, 3, 4, 5, 6] as const).filter((zone) =>
+            isDefault(`hailFrequencyZone${zone}`),
+          ),
+          shares: isDefault(
+            "hailShareSmall",
+            "hailShareMedium",
+            "hailShareLarge",
+          ),
+          severities: isDefault(
+            "hailSeveritySmallEur",
+            "hailSeverityMediumEur",
+            "hailSeverityLargeEur",
+          ),
+        };
   return {
     status,
     stored,
+    defaults,
     source: (parameters.hailCalibrationSource ?? "").trim(),
     date: parameters.hailCalibrationDate ?? "",
     valuesEdited,

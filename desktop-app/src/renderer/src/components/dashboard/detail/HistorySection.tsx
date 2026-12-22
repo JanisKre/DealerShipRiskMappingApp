@@ -79,6 +79,8 @@ function changeText(t: TFunction, change: DealershipChange): string {
         : t("dashboard.detailDialog.history.markedNew");
     case "reviewed":
       return t("dashboard.detailDialog.history.reviewed");
+    case "reviewUndone":
+      return t("dashboard.detailDialog.history.reviewUndone");
     case "contractChanged":
       return t(
         change.value === "renewal"

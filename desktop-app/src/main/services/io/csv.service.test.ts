@@ -635,6 +635,10 @@ describe("broker lists: hail protection, units, terms", () => {
   it.each([
     ["3,6 Mio", 3_600_000],
     ["3,6 Mio. €", 3_600_000],
+    // Three decimals are still decimals next to "Mio".
+    ["2,698 Mio", 2_698_000],
+    ["2.698 Mio. €", 2_698_000],
+    ["1.250,5 T€", 1_250_500],
     ["3.6m", 3_600_000],
     ["3,6 Millionen Euro", 3_600_000],
     ["500 T€", 500_000],
@@ -659,6 +663,43 @@ describe("broker lists: hail protection, units, terms", () => {
       3_600_000, 3_600_000, 3_600_000,
     ]);
     expect(result.rows[0].vehicleValueEur).toBe(25_000);
+  });
+
+  it("reads one separator as decimal in a column counted in millions", () => {
+    const result = first(
+      "Name;VS (Mio. €)",
+      "A;2,698",
+      "B;12,5",
+      "C;3.600.000 €",
+    );
+    expect(result.rows.map((r) => r.assetValue)).toEqual([
+      2_698_000, 12_500_000, 3_600_000,
+    ]);
+  });
+
+  it("names a site after the client, never after its running number", () => {
+    const result = first("Lfd.;Kunde;VS", "1;Autohaus Nord;900.000");
+    expect(result.rows[0].name).toBe("Autohaus Nord");
+    expect(result.report.columnMapping.name).toBe("Kunde");
+    // Next to a column for the site, the client is not its name.
+    expect(
+      first("Kunde;Standort;VS", "Nord Holding;Filiale Kiel;900.000").rows[0]
+        .name,
+    ).toBe("Filiale Kiel");
+  });
+
+  it("lets another column take over a recognized field", () => {
+    const result = parseCsvWithReport(
+      "Kunde;Standort;VS\nNord Holding;Filiale Kiel;900.000",
+      { name: "Kunde" },
+    );
+    expect(result.rows[0].name).toBe("Nord Holding");
+    expect(
+      result.report.columns?.map((c) => [c.name, c.field]).slice(0, 2),
+    ).toEqual([
+      ["Kunde", "name"],
+      ["Standort", null],
+    ]);
   });
 
   it("warns about implausible values but keeps them", () => {

@@ -30,7 +30,9 @@ async function contextBudget(): Promise<ContextBudget> {
 }
 import { useLlmStream } from "@renderer/lib/useLlmStream";
 import { filterValues, townValues } from "@shared/a2ui-data";
+import { checkChatAnswer } from "@shared/number-check";
 import {
+  checkPortfolioAnswer,
   evaluatePortfolioQuery,
   mayBePortfolioQuery,
   portfolioQueryFacts,
@@ -39,6 +41,31 @@ import {
 import type { ComputedPortfolioQuery } from "@renderer/components/ai/PortfolioQueryResult";
 import { useAppStore } from "@renderer/store/appStore";
 import { useConversationStore } from "@renderer/store/conversationStore";
+
+interface AnswerSources {
+  /** Numbers of the computed portfolio query; null when none ran. */
+  allowed: number[] | null;
+  /** Texts the answer may take figures from. */
+  texts: string[];
+}
+
+/** The figures of a finished answer checked, as stored with the message. */
+function numberCheckOf(
+  answer: string,
+  { allowed, texts }: AnswerSources,
+): Pick<ChatMessage, "numberCheck"> {
+  const inTexts = checkChatAnswer(answer, texts);
+  if (inTexts === null) return {};
+  if (!allowed) return { numberCheck: { basis: "data", unsupported: inTexts } };
+  // Backed by the computed result, or by a lookup made beside it.
+  const inResult = new Set(checkPortfolioAnswer(answer, allowed));
+  return {
+    numberCheck: {
+      basis: "result",
+      unsupported: inTexts.filter((raw) => inResult.has(raw)),
+    },
+  };
+}
 
 /** One tool call on an external MCP server. */
 export interface ExternalLookup {
@@ -101,6 +128,8 @@ export function useChat(): UseChat {
    * unsaved conversation gets its id with the first save.
    */
   const answerFor = useRef<{ id: string | null } | null>(null);
+  /** What the figures of the running answer are checked against. */
+  const checkAgainst = useRef<AnswerSources>({ allowed: null, texts: [] });
 
   // Another conversation was opened (or a new one started) while an answer
   // was on its way: stop it. It was written into whichever conversation was
@@ -140,6 +169,7 @@ export function useChat(): UseChat {
         role: "assistant",
         content: text,
         ...(model ? { model } : {}),
+        ...numberCheckOf(text, checkAgainst.current),
       });
       void store.persistActive();
     }
@@ -191,7 +221,9 @@ export function useChat(): UseChat {
    * it to the answer as a lookup. Any failure means the ordinary answer
    * from the portfolio context.
    */
-  async function queryPortfolio(question: string): Promise<string | undefined> {
+  async function queryPortfolio(
+    question: string,
+  ): Promise<{ facts: string; allowed: number[] } | undefined> {
     if (!mayBePortfolioQuery(question) || dealerships.length === 0)
       return undefined;
     const requestId = crypto.randomUUID();
@@ -210,12 +242,11 @@ export function useChat(): UseChat {
       });
       if (!query || queryRequest.current !== requestId) return undefined;
       const result = evaluatePortfolioQuery(dealerships, query);
-      setPortfolioQuery({
-        query,
-        result,
+      setPortfolioQuery({ query, result });
+      return {
+        facts: portfolioQueryFacts(query, result),
         allowed: portfolioQueryNumbers(question, query, result),
-      });
-      return portfolioQueryFacts(query, result);
+      };
     } catch {
       return undefined;
     } finally {
@@ -234,20 +265,26 @@ export function useChat(): UseChat {
       .reverse()
       .find((m) => m.role === "user")?.content;
     let toolResults: string | undefined;
+    let allowed: number[] | null = null;
+    const found: string[] = [];
     if (question) {
       setLookingUp(true);
       try {
         // Computed over all sites first: it is the most reliable lookup.
         const computed = await queryPortfolio(question);
         if (request !== requestRef.current) return;
+        allowed = computed?.allowed ?? null;
+        const looked = await lookUp(question);
+        if (looked) found.push(looked);
         toolResults =
-          [computed, await lookUp(question)]
+          [computed?.facts, looked]
             .filter(Boolean)
             .join("\n\n")
             .slice(0, CHAT_TOOL_RESULTS_MAX_CHARS) || undefined;
         // Read-only tools of MCP servers the user connected (none: no call).
         const external = await lookUpExternal(question);
         if (external) {
+          found.push(external);
           toolResults = [toolResults, external]
             .filter(Boolean)
             .join("\n\n")
@@ -275,6 +312,20 @@ export function useChat(): UseChat {
       maxLocations: budget.maxLocations,
       maxChars: budget.maxChars,
     });
+    // Not the earlier answers: a wrong figure must not vouch for itself.
+    checkAgainst.current = {
+      allowed,
+      texts: allowed
+        ? found
+        : [
+            portfolio,
+            ...found,
+            ...useConversationStore
+              .getState()
+              .messages.filter((m) => m.role === "user" || m.source === "app")
+              .map((m) => m.content),
+          ],
+    };
     const memory = note
       ? `\n\nEarlier part of this conversation (condensed, oldest first):\n${note}`
       : "";

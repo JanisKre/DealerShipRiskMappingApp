@@ -156,6 +156,12 @@ the figures are then no longer the shipped defaults.
   values, not calibrated against loss data (source, date)" or "parameters
   calibrated: source, date" (`hailCalibrationLimitation` in
   `risk/evidence.ts`).
+- **Unchanged defaults are named.** The status covers the whole set, but
+  the postcode loss table stays in force in every zone whose λ was not
+  changed. With "own values" or "calibrated", `hailCalibration().defaults`
+  lists the zones, shares and loss amounts that still are shipped defaults;
+  the parameters notice, the EAL tile, the exports and the limitations of
+  each site say so. No calculated value depends on it.
 - **Confidence cap** of 0.6 (`UNCALIBRATED_CONFIDENCE_CAP`): kept for
   placeholders and own values, lifted only for calibrated values. Own
   values are a judgement, not a calibration against loss data, so they do
@@ -426,8 +432,18 @@ formula are unchanged (`shared/estimates.ts`).
   exposure tiles and the scenario card carry "≈" and "davon X % geschätzt".
   An accumulation above the threshold whose exposure is more than
   `ESTIMATED_EXPOSURE_REVIEW_SHARE` (50 %) estimated is listed as "Prüfen –
-  Datenbasis geschätzt" (a data check), not "Kritisch". Whether such
-  exposure should enter accumulations at all is an open owner decision.
+  Datenbasis geschätzt" (a data check), not "Kritisch".
+- **Doubly assumed sites are in no sum.** Where nothing was counted and the
+  lot is the fallback circle, the figure follows from the assumed radius
+  alone (150 m make ≈2,896 vehicles and 72.4 M€) and could outweigh the rest
+  of a portfolio. `isAssumedLotEstimate` (`shared/risk-math.ts`) keeps its
+  vehicles and exposure out of the portfolio sums, accumulations, capacity
+  use, scenarios and the comparison; the site itself still shows them,
+  marked as an estimate, and the tiles and reports say how many sites are
+  left out. A reviewed count, a declared value or a real boundary brings the
+  site back in. Its hail EAL was always 0. Consequence: the sums are too low
+  rather than too high until such a site is reviewed. Tests:
+  `components/dashboard/estimates.test.ts`, `SummaryCards.test.tsx`.
 - **Manual count.** Saving a manual vehicle count reports the exposure
   change ("Exposure 72,4 Mio € → 7,5 Mio €"), because the count replaces the
   area estimate in the exposure.
@@ -731,7 +747,8 @@ Limitations: capacities are exposure limits, not loss limits; deductibles,
 maximum indemnities and reinsurance already in place are not netted. The
 accumulation is the same radius convention as elsewhere (an assumption on
 the size of a hail cell), so the capacity inherits its limits. Exposure that
-is estimated (area estimate, fallback boundary) counts in full. Deterministic
+is estimated from a real lot area or counted within a fallback boundary
+counts in full; a site with neither does not count. Deterministic
 tests: `shared/capacity.test.ts`.
 
 ## Portfolio terms and business type

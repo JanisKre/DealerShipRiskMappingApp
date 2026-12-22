@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { keepOpenForToast } from "@renderer/components/ui/sonner";
 import { cn } from "@renderer/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -24,6 +25,25 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/**
+ * Remembers what had the focus when the content opened. Inside the content,
+ * which mounts on every opening: `DialogContent` itself stays mounted in a
+ * dialog that is opened by state, and would look only once, at app start.
+ * A layout effect runs before the dialog takes the focus.
+ */
+function RememberOpener({
+  opener,
+}: Readonly<{
+  opener: React.RefObject<HTMLElement | null>;
+}>): null {
+  React.useLayoutEffect(() => {
+    const active = document.activeElement;
+    opener.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+  }, [opener]);
+  return null;
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
@@ -32,29 +52,32 @@ const DialogContent = React.forwardRef<
   }
 >(
   (
-    { className, children, onCloseAutoFocus, showCloseButton = true, ...props },
+    {
+      className,
+      children,
+      onCloseAutoFocus,
+      onInteractOutside,
+      showCloseButton = true,
+      ...props
+    },
     ref,
   ) => {
     const { t } = useTranslation();
     // Most dialogs here are opened by state, without a Radix trigger; on
     // close the focus then fell to <body> and a keyboard user started again
-    // at the top of the page. Remember what had the focus when the content
-    // mounted (a layout effect runs before the dialog takes the focus) and
-    // give it back.
+    // at the top of the page. `RememberOpener` keeps what had the focus, and
+    // closing gives it back.
     const opener = React.useRef<HTMLElement | null>(null);
-    React.useLayoutEffect(() => {
-      const active = document.activeElement;
-      opener.current =
-        active instanceof HTMLElement && active !== document.body
-          ? active
-          : null;
-    }, []);
 
     return (
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
           ref={ref}
+          onInteractOutside={(event) => {
+            keepOpenForToast(event);
+            onInteractOutside?.(event);
+          }}
           onCloseAutoFocus={(event) => {
             onCloseAutoFocus?.(event);
             if (event.defaultPrevented || !opener.current?.isConnected) return;
@@ -67,6 +90,7 @@ const DialogContent = React.forwardRef<
           )}
           {...props}
         >
+          <RememberOpener opener={opener} />
           {children}
           {showCloseButton && (
             <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none">

@@ -11,6 +11,8 @@ import {
   displayedHailVehicleSource,
   effectiveVehicleCount,
   isCountUnavailable,
+  summedExposureEur,
+  summedVehicles,
 } from "@shared/risk-math";
 
 /**
@@ -108,10 +110,10 @@ export function buildSessionContext(
   const declined = count - book.length;
   const sum = (pick: (d: AnalyzedDealership) => number): number =>
     book.reduce((acc, d) => acc + pick(d), 0);
-  const totalExposure = sum((d) => d.risk?.exposureEur ?? 0);
+  const totalExposure = sum(summedExposureEur);
   const totalEal = sum((d) => d.risk?.eal ?? 0);
   const coverage = ealCoverage(book);
-  const totalVehicles = sum((d) => effectiveVehicleCount(d.detection));
+  const totalVehicles = sum(summedVehicles);
   const insured = dealerships.filter((d) => d.insured === true).length;
   const prospects = dealerships.filter((d) => d.insured === false).length;
   const review = dealerships.filter((d) => d.boundary?.reviewRequired).length;

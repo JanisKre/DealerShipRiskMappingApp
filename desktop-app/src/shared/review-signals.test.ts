@@ -127,6 +127,17 @@ describe("boundary mismatch from the image check", () => {
         }),
       ).toBeNull();
     }
+    // A confirmation taken back settles nothing.
+    expect(
+      boundaryMismatchObservation({
+        boundary,
+        siteAnswers: answers,
+        history: [
+          { at: "2026-12-02T00:00:00Z", kind: "boundaryConfirmed" },
+          { at: "2026-12-02T00:00:05Z", kind: "reviewUndone" },
+        ],
+      }),
+    ).not.toBeNull();
     // A change before the answer leaves it standing.
     expect(
       boundaryMismatchObservation({

@@ -1,6 +1,10 @@
 import type { AnalyzedDealership, HailZone, RiskParameters } from "./types";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
-import { computeAccumulationClusters, dealershipHailZone } from "./risk-math";
+import {
+  computeAccumulationClusters,
+  dealershipHailZone,
+  summedExposureEur,
+} from "./risk-math";
 import { isDeclined } from "./review-scope";
 
 /**
@@ -46,7 +50,7 @@ export interface CapacityUse {
 }
 
 function exposureOf(d: AnalyzedDealership): number {
-  return Math.max(0, d.risk?.exposureEur ?? 0);
+  return Math.max(0, summedExposureEur(d));
 }
 
 /**

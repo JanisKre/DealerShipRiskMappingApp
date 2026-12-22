@@ -1,9 +1,7 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Calculator, CheckCircle2 } from "lucide-react";
+import { Calculator } from "lucide-react";
 import {
   PORTFOLIO_QUERY_NONE,
-  checkPortfolioAnswer,
   portfolioQueryChips,
   withoutValueCount,
   type PortfolioQuery,
@@ -16,23 +14,17 @@ import { eur, num } from "@renderer/lib/format";
 export interface ComputedPortfolioQuery {
   query: PortfolioQuery;
   result: Result;
-  /** Numbers the result backs (shared/portfolio-query.ts). */
-  allowed: number[];
 }
 
 /**
  * The evidence of a portfolio answer above the model's prose: the applied
- * filter as chips, the matched count and the computed figures. Once the
- * answer is complete, every number in it is checked against the result and
- * numbers it does not back are named.
+ * filter as chips, the matched count and the computed figures. The check of
+ * the answer's own numbers stands with the message (MessageBubble).
  */
 export function PortfolioQueryResult({
   computed,
-  answer,
 }: Readonly<{
   computed: ComputedPortfolioQuery;
-  /** The finished answer to check; null while it streams. */
-  answer: string | null;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const { query, result } = computed;
@@ -40,10 +32,6 @@ export function PortfolioQueryResult({
     query.measure === "eal" || query.measure === "exposure"
       ? eur(value)
       : num(value);
-  const unsupported = useMemo(
-    () => (answer ? checkPortfolioAnswer(answer, computed.allowed) : null),
-    [answer, computed.allowed],
-  );
   const groupLabel = (key: string): string =>
     key === PORTFOLIO_QUERY_NONE
       ? t("portfolioQuery.none")
@@ -137,23 +125,6 @@ export function PortfolioQueryResult({
       {query.measure !== "count" && query.measure !== "vehicles" && (
         <p className="text-muted-foreground">{t("portfolioQuery.estimate")}</p>
       )}
-      {unsupported &&
-        (unsupported.length > 0 ? (
-          <p role="status" className="flex items-start gap-1.5 text-warning">
-            <AlertTriangle
-              className="mt-0.5 size-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            {t("portfolioQuery.unsupported", {
-              numbers: unsupported.join(", "),
-            })}
-          </p>
-        ) : (
-          <p className="flex items-center gap-1.5 text-muted-foreground">
-            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-            {t("portfolioQuery.checked")}
-          </p>
-        ))}
     </div>
   );
 }

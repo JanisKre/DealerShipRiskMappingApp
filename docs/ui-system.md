@@ -131,7 +131,8 @@ inline note.
 - Explicit actions (save a key, import, export, delete, reset) answer with
   one toast via `notify`.
 - Destructive actions confirm in a `Dialog` with a `destructive` button, or
-  offer Undo in the toast.
+  offer Undo in the toast. Toasts stay clickable over an open dialog or
+  sheet, and a click on one does not close it.
 - Errors from the main process become a translated sentence: pass them as
   `cause` (`errorReason()` strips the IPC prefix and maps internal codes such
   as `LLM_NOT_CONFIGURED`). Never put `String(error)` into UI text.

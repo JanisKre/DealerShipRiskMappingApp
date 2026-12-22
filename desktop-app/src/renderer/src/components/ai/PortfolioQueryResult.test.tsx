@@ -2,14 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import {
-  portfolioQueryNumbers,
   type PortfolioQuery,
   type PortfolioQueryResult as Result,
 } from "@shared/portfolio-query";
 import { renderWithProviders } from "@renderer/test/renderWithProviders";
 import { PortfolioQueryResult } from "./PortfolioQueryResult";
-
-const QUESTION = "Wie hoch ist die Hagel-EAL im Neugeschäft ab Hagelzone 4?";
 
 const query: PortfolioQuery = {
   filter: { minHailZone: 4, business: "new" },
@@ -31,27 +28,16 @@ const result: Result = {
   matchedIds: ["a", "b", "c", "d", "e"],
 };
 
-function show(
-  answer: string | null,
-  q: PortfolioQuery = query,
-  r: Result = result,
-): HTMLElement {
+function show(q: PortfolioQuery = query, r: Result = result): HTMLElement {
   const { container } = renderWithProviders(
-    <PortfolioQueryResult
-      computed={{
-        query: q,
-        result: r,
-        allowed: portfolioQueryNumbers(QUESTION, q, r),
-      }}
-      answer={answer}
-    />,
+    <PortfolioQueryResult computed={{ query: q, result: r }} />,
   );
   return container;
 }
 
 describe("PortfolioQueryResult", () => {
   it("shows the applied filter as chips and how many sites matched", () => {
-    show(null);
+    show();
     expect(screen.getByText("Hagelzone ab 4")).toBeTruthy();
     expect(screen.getByText("Neugeschäft")).toBeTruthy();
     expect(screen.getByText("5 von 12 Standorten")).toBeTruthy();
@@ -67,7 +53,7 @@ describe("PortfolioQueryResult", () => {
   });
 
   it("says how many declined sites the sum leaves out", () => {
-    show(null, query, { ...result, withValue: 3, declined: 1 });
+    show(query, { ...result, withValue: 3, declined: 1 });
     expect(
       screen.getByText("davon 1 abgelehnt, nicht in den Summen"),
     ).toBeTruthy();
@@ -75,37 +61,9 @@ describe("PortfolioQueryResult", () => {
     expect(screen.getByText(/1 Standort ohne Wert/)).toBeTruthy();
   });
 
-  it("does not check the answer while it streams", () => {
-    show(null);
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(screen.queryByText(/Alle Zahlen der Antwort/)).toBeNull();
-  });
-
-  it("confirms an answer whose numbers the result backs", () => {
-    show("5 Standorte im Neugeschäft ab Zone 4 kommen auf 12.345 € Hagel-EAL.");
-    expect(
-      screen.getByText(
-        "Alle Zahlen der Antwort sind durch das berechnete Ergebnis gedeckt.",
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("flags numbers in the answer that the result does not back", () => {
-    show(
-      "Die 5 Standorte kommen auf 12.345 € Hagel-EAL, davon 7.777 € in Zone 4.",
-    );
-    const flag = screen.getByRole("status");
-    expect(flag.textContent).toContain(
-      "Diese Zahlen der Antwort deckt das berechnete Ergebnis nicht",
-    );
-    expect(flag.textContent).toContain("7.777");
-    expect(flag.textContent).not.toContain("12.345");
-  });
-
   it("lists a top list and says 'all sites' without a filter", () => {
     const top: PortfolioQuery = { measure: "count", top: 2 };
-    show(null, top, {
+    show(top, {
       total: 3,
       matched: 3,
       measure: "count",

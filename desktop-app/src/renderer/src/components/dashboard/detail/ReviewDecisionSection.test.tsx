@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { AnalyzedDealership } from "@shared/types";
 import { useAppStore } from "@renderer/store/appStore";
+import {
+  currentEditor,
+  saveEditorShortName,
+} from "@renderer/lib/editorShortName";
 import { renderWithProviders } from "@renderer/test/renderWithProviders";
 import { ReviewDecisionSection } from "./ReviewDecisionSection";
 
@@ -99,5 +103,34 @@ describe("ReviewDecisionSection", () => {
     await waitFor(() =>
       expect(api.setSettings).toHaveBeenCalledWith({ editorShortName: "JK" }),
     );
+  });
+
+  it("adds a short name entered right after the decision to it", async () => {
+    await saveEditorShortName("");
+    mount(site());
+    fireEvent.click(screen.getByRole("radio", { name: "Ablehnen" }));
+    expect(await screen.findByText(/ohne Kürzel/)).toBeTruthy();
+    const input = screen.getByRole("textbox", { name: /Kürzel/i });
+    fireEvent.change(input, { target: { value: "AB" } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(useAppStore.getState().dealerships[0].review?.editor).toBe("AB"),
+    );
+    // The one entry of the decision, completed; no second one.
+    expect(useAppStore.getState().dealerships[0].history).toEqual([
+      expect.objectContaining({ value: "decline", editor: "AB" }),
+    ]);
+  });
+
+  it("never signs an older decision with a new short name", async () => {
+    await saveEditorShortName("");
+    mount(site({ review: { status: "write", at: "2026-01-05T10:00:00Z" } }));
+    const input = screen.getByRole("textbox", { name: /Kürzel/i });
+    fireEvent.change(input, { target: { value: "CD" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(currentEditor()).toBe("CD"));
+    expect(
+      useAppStore.getState().dealerships[0].review?.editor,
+    ).toBeUndefined();
   });
 });

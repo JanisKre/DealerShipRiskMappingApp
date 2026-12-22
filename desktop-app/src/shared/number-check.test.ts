@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNumbers, extractNumbers } from "./number-check";
+import { checkChatAnswer, checkNumbers, extractNumbers } from "./number-check";
 import { keepSupportedSentences as keep } from "./number-check";
 
 const values = (text: string): number[][] =>
@@ -77,5 +77,37 @@ describe("keepSupportedSentences", () => {
     expect(result.text).toBe(
       "Der Standort hat 120 Fahrzeuge.\nOhne Zahl bleibt der Satz.",
     );
+  });
+});
+
+describe("checkChatAnswer", () => {
+  const data = [
+    "- Autohaus A: 120 vehicles, exposure 1234567 €, hail EAL 4812 €, 2026-11-14",
+    "Totals: 24 locations (35% estimated), confidence 0.6",
+    "Was wäre mit 2.500 € Selbstbehalt?",
+  ];
+
+  it("accepts figures of the data, rounded or as a share", () => {
+    expect(
+      checkChatAnswer(
+        "Autohaus A hat 120 Fahrzeuge, Exposure 1.234.567 € (rund 1,2 Mio. €), EAL 4.812 €. Stand 14.11.2026, Konfidenz 60 %, 35 % geschätzt, Selbstbehalt 2.500 €.",
+        data,
+      ),
+    ).toEqual([]);
+  });
+
+  it("names figures the data does not contain, once each", () => {
+    expect(
+      checkChatAnswer(
+        "Der Schaden lag bei 480.000 €, also 480.000 €, das sind 24 % oder 3 Mio. €.",
+        data,
+      ),
+    ).toEqual(["480.000", "24", "3"]);
+  });
+
+  it("has nothing to say about an answer without figures", () => {
+    expect(
+      checkChatAnswer("Die 3 Standorte liegen nah beieinander.", data),
+    ).toBe(null);
   });
 });

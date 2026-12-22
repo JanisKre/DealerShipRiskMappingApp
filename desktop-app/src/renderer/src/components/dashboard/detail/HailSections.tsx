@@ -1,3 +1,4 @@
+import { hailDefaultsNote } from "@renderer/lib/hailDefaults";
 import { useTranslation } from "react-i18next";
 import { type TFunction } from "i18next";
 import type {
@@ -232,7 +233,11 @@ function HailEalInputs({
         {detail.frequencySource &&
           ` ${t(`dashboard.hailEalDetail.frequencySource.${detail.frequencySource}`)}`}
       </li>
-      <li>{calibrationText(t, calibration)}</li>
+      <li>
+        {[calibrationText(t, calibration), hailDefaultsNote(t, calibration)]
+          .filter(Boolean)
+          .join(" ")}
+      </li>
       <li>{t("dashboard.hailEalDetail.net.method")}</li>
       {!detail.stockRange && (
         <li>{t("dashboard.hailEalDetail.stockRangeMissing")}</li>

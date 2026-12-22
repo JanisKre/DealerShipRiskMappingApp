@@ -43,6 +43,7 @@ import {
   protectionText,
   siteExposureSource,
   vehicleValue,
+  hasProtection,
 } from "./contract-content";
 import { reportDate, reportDateTime } from "./report-format";
 import { plainCalibration } from "./pdf-method";
@@ -1018,7 +1019,10 @@ function drawLocationReport(
       L.deductible,
       deductibleText(d, locale, eur) || "-",
       C.protection,
-      protectionText(d, locale, input.thresholds),
+      // Next to a full EAL, "hail net" alone read as if it were priced in.
+      hasProtection(d, input.thresholds)
+        ? `${protectionText(d, locale, input.thresholds)} (${C.protectionNotInEal})`
+        : protectionText(d, locale, input.thresholds),
     ],
     [W.headings.reviewStatus, reviewStatus, "", ""],
   ];

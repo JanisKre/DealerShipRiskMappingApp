@@ -42,16 +42,20 @@ function observationOf(answer: SiteAnswer): AiObservation {
   };
 }
 
-/** True when the history records `kinds` after `at`. */
-function changedAfter(
-  d: SignalInput,
-  at: string,
-  kinds: ReadonlySet<string>,
-): boolean {
-  return (d.history ?? []).some((h) => kinds.has(h.kind) && h.at > at);
+/**
+ * True when the boundary was changed or confirmed after `at`; a
+ * confirmation that was taken back settles nothing.
+ */
+function boundarySettledAfter(d: SignalInput, at: string): boolean {
+  let confirmed = false;
+  for (const h of d.history ?? []) {
+    if (h.at <= at) continue;
+    if (h.kind === "boundaryChanged") return true;
+    if (h.kind === "boundaryConfirmed") confirmed = true;
+    if (h.kind === "reviewUndone") confirmed = false;
+  }
+  return confirmed;
 }
-
-const BOUNDARY_SETTLED = new Set(["boundaryChanged", "boundaryConfirmed"]);
 
 /**
  * "The boundary does not fit according to the image check": the answer
@@ -68,7 +72,7 @@ export function boundaryMismatchObservation(
   const shown = resolveAnswer(d.siteAnswers, "boundaryFits");
   const answer = shown.answer;
   if (!answer || answer.source !== "model" || shown.value !== "no") return null;
-  if (changedAfter(d, answer.at, BOUNDARY_SETTLED)) return null;
+  if (boundarySettledAfter(d, answer.at)) return null;
   return observationOf(answer);
 }
 

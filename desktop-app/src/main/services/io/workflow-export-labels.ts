@@ -63,6 +63,7 @@ const LABELS = {
         vehiclesReviewed: "Fahrzeuge geprüft",
         businessTypeChanged: "Geschäftsart geändert",
         reviewed: "Prüfpunkte erledigt",
+        reviewUndone: "Bestätigung zurückgenommen",
         contractChanged: "Vertragsdaten geändert",
         reviewStatusChanged: "Prüfstatus geändert",
         siteAnswerChanged: "Standortfrage beantwortet",
@@ -106,6 +107,7 @@ const LABELS = {
       } satisfies Record<DiffStatus, string>,
       figures: {
         sites: "Standorte",
+        declined: "Abgelehnte Standorte (nicht in den Summen)",
         vehicles: "Fahrzeuge",
         exposure: "Exposure (EUR)",
         eal: "Hagel-EAL (EUR/Jahr)",
@@ -191,6 +193,7 @@ const LABELS = {
         vehiclesReviewed: "vehicles reviewed",
         businessTypeChanged: "business type changed",
         reviewed: "review points checked",
+        reviewUndone: "confirmation undone",
         contractChanged: "contract data changed",
         reviewStatusChanged: "review status changed",
         siteAnswerChanged: "site question answered",
@@ -234,6 +237,7 @@ const LABELS = {
       } satisfies Record<DiffStatus, string>,
       figures: {
         sites: "Sites",
+        declined: "Declined sites (not in the totals)",
         vehicles: "Vehicles",
         exposure: "Exposure (EUR)",
         eal: "Hail EAL (EUR/year)",
@@ -318,6 +322,7 @@ const LABELS = {
         vehiclesReviewed: "véhicules vérifiés",
         businessTypeChanged: "type d'affaire modifié",
         reviewed: "points vérifiés",
+        reviewUndone: "confirmation annulée",
         contractChanged: "données du contrat modifiées",
         reviewStatusChanged: "statut d'examen modifié",
         siteAnswerChanged: "réponse à une question sur le site",
@@ -361,6 +366,7 @@ const LABELS = {
       } satisfies Record<DiffStatus, string>,
       figures: {
         sites: "Sites",
+        declined: "Sites refusés (hors des totaux)",
         vehicles: "Véhicules",
         exposure: "Exposition (EUR)",
         eal: "EAL grêle (EUR/an)",

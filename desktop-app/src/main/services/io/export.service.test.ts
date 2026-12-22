@@ -445,14 +445,16 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
       "clusterId,hailProtection,siteHailNet,siteCanopy,siteParkingStructure,siteOpenAirShare,siteBoundaryFits,siteConstruction,siteDealershipVisible,siteAnswerSources",
     );
     // The review status follows the site answers ("open" until decided).
-    // Then the versions, always last.
-    expect(header.endsWith(",reviewStatus,detectionModel,appVersion")).toBe(
-      true,
-    );
+    // Then the versions and the hail frequency, appended last.
+    expect(
+      header.endsWith(
+        ",reviewStatus,detectionModel,appVersion,hailFrequency,hailFrequencySource",
+      ),
+    ).toBe(true);
     expect(first).toMatch(
-      /,seen,yes,,,few,,,,underwriter model,open,[^,]*,\d+\.\d+\.\d+[^,]*$/,
+      /,seen,yes,,,few,,,,underwriter model,open,[^,]*,\d+\.\d+\.\d+[^,]*,,$/,
     );
-    expect(second).toMatch(/,,,,,,,,,,open,[^,]*,\d+\.\d+\.\d+[^,]*$/);
+    expect(second).toMatch(/,,,,,,,,,,open,[^,]*,\d+\.\d+\.\d+[^,]*,,$/);
     const german = toCsv(answered, "de").slice(1).split("\n");
     expect(german[0]).toContain("Hagelschutz;Hagelnetz;");
     expect(german[1]).toContain(

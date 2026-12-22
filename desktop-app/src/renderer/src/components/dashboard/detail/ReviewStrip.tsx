@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
+import { notifyReviewed } from "@renderer/lib/reviewUndo";
 import { Check, Eye, Loader2, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { Button } from "@renderer/components/ui/button";
@@ -109,6 +110,15 @@ export function ReviewStrip({
   const done = isReviewCurrent(d);
   const confirmsBoundary = reasons.includes("boundary");
 
+  // "Undo" leads back to the site only while the run is still open.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function complete(): Promise<void> {
     if (busy) return;
     setBusy(true);
@@ -116,6 +126,16 @@ export function ReviewStrip({
       if (!done) {
         if (confirmsBoundary) await confirmBoundary(d.id);
         await markReviewed(d.id);
+        notifyReviewed(
+          t,
+          t(confirmsBoundary ? "map.page.boundaryConfirmed" : "review.marked", {
+            name: d.name,
+          }),
+          d,
+          () => {
+            if (mounted.current) onNavigate(d.id);
+          },
+        );
       }
       const latest = new Map(
         useAppStore.getState().dealerships.map((x) => [x.id, x]),

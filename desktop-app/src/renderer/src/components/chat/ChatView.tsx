@@ -469,6 +469,7 @@ export function ChatView({
                       ? linkifyLocations(m.content, locations)
                       : m.content
                   }
+                  numberCheck={m.numberCheck}
                   latest={i === lastAssistant}
                   onRegenerate={
                     i === lastAssistant &&
@@ -495,15 +496,7 @@ export function ChatView({
                 />
               )}
               {portfolioQuery && (
-                <PortfolioQueryResult
-                  computed={portfolioQuery}
-                  // Checked once the answer is complete.
-                  answer={
-                    streaming || lastAssistant < 0
-                      ? null
-                      : (messages[lastAssistant]?.content ?? null)
-                  }
-                />
+                <PortfolioQueryResult computed={portfolioQuery} />
               )}
               {lookups && lookups.length > 0 && (
                 <p className="flex items-start gap-1.5 px-1 text-xs text-muted-foreground">

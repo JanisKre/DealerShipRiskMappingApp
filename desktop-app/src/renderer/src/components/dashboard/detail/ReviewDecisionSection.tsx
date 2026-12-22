@@ -119,7 +119,11 @@ export function ReviewDecisionSection({
             onBlur={(e) => {
               if (e.target.value.trim() === (editor ?? "")) return;
               saveEditorShortName(e.target.value)
-                .then(markAutosaved)
+                .then(async () => {
+                  // Entered after the decision: it belongs to that too.
+                  if (d.review) await save(status, d.review.reason ?? "");
+                  markAutosaved();
+                })
                 .catch((error: unknown) =>
                   notify.failed(error, t("common.saveFailed")),
                 );

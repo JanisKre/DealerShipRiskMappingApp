@@ -1,3 +1,4 @@
+import type { HailEalDetail } from "@shared/types";
 import { describe, expect, it } from "vitest";
 import type { BoundaryQuality } from "@shared/types/boundary";
 import type {
@@ -27,6 +28,7 @@ import {
   riskEvidence,
   riskLimitations,
   withNatCatFailure,
+  HAIL_FREQUENCY_IS_DEFAULT,
 } from "./evidence";
 
 const PARCEL: BoundaryResult = {
@@ -301,6 +303,28 @@ describe("calibration status of λ, p and S", () => {
         hailCalibrationSource: "Loss data 2019–2025",
       }),
     ).toContain(`${HAIL_EAL_CALIBRATED_PREFIX}Loss data 2019–2025`);
+  });
+
+  it("names a default frequency only where the site uses one (UW-2)", () => {
+    const detail = (
+      zone: number,
+      frequencySource: "postcode" | "zone" | "provider",
+    ): HailEalDetail =>
+      ({ zone, frequencySource, vehicles: 10 }) as HailEalDetail;
+    const of = (d: HailEalDetail, over: Partial<RiskParameters>): string[] =>
+      riskLimitations(undefined, undefined, undefined, d, {
+        ...calibration(over),
+      });
+    const own = { hailFrequencyZone4: 0.08 };
+    expect(of(detail(3, "postcode"), own)).toContain(HAIL_FREQUENCY_IS_DEFAULT);
+    expect(of(detail(4, "zone"), own)).not.toContain(HAIL_FREQUENCY_IS_DEFAULT);
+    expect(of(detail(3, "provider"), own)).not.toContain(
+      HAIL_FREQUENCY_IS_DEFAULT,
+    );
+    // With untouched defaults the status line says it for all of them.
+    expect(of(detail(3, "postcode"), {})).not.toContain(
+      HAIL_FREQUENCY_IS_DEFAULT,
+    );
   });
 
   it("names the postcode zones an own zoning model", () => {

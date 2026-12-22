@@ -129,6 +129,8 @@ export interface AppState {
     name: string;
     vehiclesBefore: number | null;
     vehiclesAfter: number | null;
+    /** A count entered by hand: it stays in force over the new detection. */
+    manualCount: number | null;
     eal: number | null;
     at: number;
   } | null;
@@ -258,6 +260,12 @@ export interface AppState {
   confirmBoundary: (id: string) => Promise<void>;
   /** Records that the underwriter checked the location's open review points. */
   markReviewed: (id: string) => Promise<void>;
+  /**
+   * Takes back a confirmation or "reviewed" ("Undo" in its toast): the
+   * boundary's review state of `before` returns and the site is open again.
+   * The history keeps both. Does nothing once the outline has changed.
+   */
+  undoReview: (before: AnalyzedDealership) => Promise<void>;
   /** Restores the previous manual boundary state and rescored risk. */
   undoBoundaryEdit: (id: string) => Promise<void>;
   /** Restores the original boundary from before manual editing started. */

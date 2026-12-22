@@ -1166,6 +1166,8 @@ export function installedModel(): {
   kind: ModelKind;
   /** Its entry in the wizard's list; null for an own or earlier model. */
   id: InstallableModelId | null;
+  /** The model's own detection threshold; null when it ships none. */
+  defaultConfidence: number | null;
 } | null {
   const model = resolveModel(true);
   if (!model) return null;
@@ -1180,6 +1182,7 @@ export function installedModel(): {
     version: model.manifest.version,
     kind,
     id,
+    defaultConfidence: model.manifest.defaultConfidence ?? null,
   };
 }
 

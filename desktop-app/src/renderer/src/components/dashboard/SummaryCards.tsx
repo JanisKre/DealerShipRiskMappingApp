@@ -13,8 +13,11 @@ import type { AnalyzedDealership } from "@shared/types";
 import {
   ELEVATED_HAIL_ZONE,
   dealershipHailZone,
-  effectiveVehicleCount,
   hailCalibration,
+  summedExposureEur,
+  summedVehicles,
+  isAssumedLotEstimate,
+  hasHailDefaults,
 } from "@shared/risk-math";
 import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import { Card, CardContent } from "@renderer/components/ui/card";
@@ -77,12 +80,9 @@ export function SummaryCards({
   const declined = declinedCount(shown);
   const dealerships = useMemo(() => withoutDeclined(shown), [shown]);
 
-  const totalVehicles = dealerships.reduce(
-    (a, d) => a + effectiveVehicleCount(d.detection),
-    0,
-  );
+  const totalVehicles = dealerships.reduce((a, d) => a + summedVehicles(d), 0);
   const totalExposure = dealerships.reduce(
-    (a, d) => a + (d.risk?.exposureEur ?? 0),
+    (a, d) => a + summedExposureEur(d),
     0,
   );
   // Sites without a count stand in the sum with their sum insured.
@@ -116,7 +116,7 @@ export function SummaryCards({
     (d) => (dealershipHailZone(d)?.zone ?? 0) >= ELEVATED_HAIL_ZONE,
   );
   const elevatedExposure = elevated.reduce(
-    (a, d) => a + (d.risk?.exposureEur ?? 0),
+    (a, d) => a + summedExposureEur(d),
     0,
   );
 
@@ -131,13 +131,17 @@ export function SummaryCards({
         })
       : undefined;
   const estimated = dealerships.filter(
-    (d) => estimateReasons(d).length > 0,
+    (d) => estimateReasons(d).length > 0 && !isAssumedLotEstimate(d),
   ).length;
   const estimatedHint =
     estimated > 0
       ? t("dashboard.kpi.estimatedSites", { count: estimated })
       : undefined;
-  const exposureEstimatedShare = estimatedExposure(dealerships).share;
+  const { share: exposureEstimatedShare, leftOut } =
+    estimatedExposure(dealerships);
+  // Neither a count nor a real lot: their assumed figures are in no sum.
+  const leftOutHint =
+    leftOut > 0 ? t("dashboard.kpi.assumedLots", { count: leftOut }) : "";
   const withProvisional = (hint?: string): string | undefined =>
     provisional ? [provisional, hint].filter(Boolean).join(" · ") : hint;
 
@@ -172,7 +176,9 @@ export function SummaryCards({
     {
       label: t("common.vehicles"),
       value: num(totalVehicles),
-      hint: withProvisional(estimatedHint),
+      hint: withProvisional(
+        [estimatedHint, leftOutHint].filter(Boolean).join(" · ") || undefined,
+      ),
       icon: Car,
       info: { topic: "vehicles" },
     },
@@ -182,6 +188,7 @@ export function SummaryCards({
       hint: withProvisional(
         [
           estimatedShareSuffix(t, exposureEstimatedShare),
+          leftOutHint,
           declaredExposure > 0 && totalExposure > 0
             ? t("dashboard.kpi.declaredShare", {
                 share: pct(declaredExposure / totalExposure),
@@ -215,7 +222,9 @@ export function SummaryCards({
             : undefined,
           // Calibration status of λ, p and S (hailCalibration).
           hailCalibration(parameters).status === "calibrated"
-            ? undefined
+            ? hasHailDefaults(hailCalibration(parameters).defaults)
+              ? t("dashboard.kpi.ealCalibration.partial")
+              : undefined
             : t(
                 `dashboard.kpi.ealCalibration.${hailCalibration(parameters).status}`,
               ),

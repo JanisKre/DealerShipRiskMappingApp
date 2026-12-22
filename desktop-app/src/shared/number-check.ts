@@ -13,7 +13,15 @@ export interface FoundNumber {
   decimals: number[];
   /** Unit written next to the number, when it is a share or an amount. */
   unit?: "percent" | "currency";
+  /** 1 000, 1 000 000 or 1 000 000 000 when written as "1,2 Mio." */
+  scale?: number;
 }
+
+const SCALES: ReadonlyArray<readonly [RegExp, number]> = [
+  [/^\s*(?:mrd\b|milliarden?\b|milliards?\b|billions?\b|bn\b)/i, 1e9],
+  [/^\s*(?:mio\b|mill?ion(?:en|s)?\b|m\s?€)/i, 1e6],
+  [/^\s*(?:tsd\b|tausend\b|thousand\b|mille\b|[tk]\s?€)/i, 1e3],
+];
 
 const PERCENT_AFTER = /^\s*(%|prozent\b|percent\b|pour\s?cent\b)/i;
 const CURRENCY_AFTER =
@@ -80,7 +88,10 @@ export function extractNumbers(text: string): FoundNumber[] {
       ? splitLooseGroups(match[0])
       : [match[0]];
     const start = match.index ?? 0;
-    const unit = unitAround(withoutMarkers, start, start + match[0].length);
+    const end = start + match[0].length;
+    const unit = unitAround(withoutMarkers, start, end);
+    const after = withoutMarkers.slice(end, end + 16);
+    const scale = SCALES.find(([pattern]) => pattern.test(after))?.[1];
     for (const [index, raw] of pieces.entries()) {
       const options = readings(raw).filter((r) => Number.isFinite(r.value));
       if (options.length === 0) continue;
@@ -90,6 +101,7 @@ export function extractNumbers(text: string): FoundNumber[] {
         decimals: options.map((o) => o.decimals),
         // The unit stands after the last piece ("5 2024 €" is rare enough).
         ...(unit && index === pieces.length - 1 ? { unit } : {}),
+        ...(scale && index === pieces.length - 1 ? { scale } : {}),
       });
     }
   }
@@ -186,6 +198,53 @@ function spellOutDates(text: string): string {
   return text
     .replace(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/g, "$3 / $2 / $1")
     .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$1 / $2 / $3");
+}
+
+/** Most numbers named in a check; an answer full of them needs no longer list. */
+export const NUMBER_CHECK_MAX = 20;
+
+/**
+ * Numbers of a chat answer that occur in none of `sources`: the data the app
+ * gave the model and what the user wrote. Amounts may be rounded to
+ * thousands or millions ("1,2 Mio. €" for 1 234 567) and shares written as a
+ * percentage; a percentage must be one in the sources too ("24 %" is not
+ * backed by 24 sites). Null when the answer states no figure. This says
+ * that a number occurs in the data, not that it is used for the right thing.
+ */
+export function checkChatAnswer(
+  answer: string,
+  sources: readonly string[],
+): string[] | null {
+  const stated = extractNumbers(spellOutDates(answer)).filter(
+    (found) =>
+      found.unit ||
+      found.scale ||
+      !found.candidates.some((n) => Number.isInteger(n) && n >= 0 && n <= 12),
+  );
+  if (stated.length === 0) return null;
+  const known = sources.flatMap((s) => extractNumbers(spellOutDates(s)));
+  const allowed = known.flatMap((found) => [
+    ...found.candidates,
+    ...(found.scale ? found.candidates.map((n) => n * found.scale!) : []),
+  ]);
+  const percents = known.flatMap((found) =>
+    found.unit === "percent"
+      ? found.candidates
+      : found.candidates.filter((n) => n > 0 && n <= 1).map((n) => n * 100),
+  );
+  const unsupported = stated
+    .filter((found) => {
+      if (found.unit === "percent")
+        return !isSupportedNumber(found, percents, { shares: false });
+      const { scale } = found;
+      return !isSupportedNumber(
+        found,
+        scale ? allowed.map((n) => n / scale) : allowed,
+        { shares: false },
+      );
+    })
+    .map((found) => found.raw);
+  return [...new Set(unsupported)].slice(0, NUMBER_CHECK_MAX);
 }
 
 /** A number word with a unit: "zwanzigtausend Euro", "three hundred percent". */

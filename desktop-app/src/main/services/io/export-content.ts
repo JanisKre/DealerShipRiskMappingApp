@@ -24,6 +24,7 @@ import {
   meanHailSeverityEur,
   siteNetHail,
   type HailCalibration,
+  zoneRanges,
 } from "@shared/risk-math";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
 import { withoutDeclined } from "@shared/review-scope";
@@ -100,6 +101,21 @@ const LABELS = {
     clusters: "Kumulationen",
     ealCoverage: (withBasis: number, analyzed: number) =>
       `aus ${withBasis} von ${analyzed} Standorten mit Fahrzeugzahl`,
+    /** Second line of the hail zone heading in the PDF: the site's λ. */
+    frequencyShort: "Häufigkeit",
+    preliminary: "Vorläufig, Analyse unvollständig",
+    preliminaryValue: (analyzed: number, total: number) =>
+      `${analyzed} von ${total} Standorten analysiert`,
+    preliminaryHint: "alle Summen sind unvollständig",
+    assumedLots: (count: number) =>
+      count === 1
+        ? "1 Standort ohne Zählung und ohne echte Grenze nicht mitgezählt"
+        : `${count} Standorte ohne Zählung und ohne echte Grenze nicht mitgezählt`,
+    frequencySource: {
+      postcode: "PLZ-Schadentabelle",
+      zone: "Wert der Hagelzone",
+      provider: "Hagel-Datenquelle",
+    },
     estimatedShare: (share: number) => `davon ${share} % geschätzt`,
     declinedNotCounted: (count: number) =>
       count === 1
@@ -173,6 +189,8 @@ const LABELS = {
       parametersCurrent: "Mit aktuellen Parametern gerechnet",
       detectionModel: "Modell der Fahrzeugerkennung",
       appVersion: "App-Version",
+      hailFrequency: "λ (Hagelschäden je Fahrzeug und Jahr)",
+      hailFrequencySource: "Quelle λ",
     },
     boundaryReview: {
       confirmed: "bestätigt",
@@ -192,7 +210,7 @@ const LABELS = {
         : `Hagel-EAL = N × λ × Σ p·S. λ = Hagelschäden je Fahrzeug und Jahr: Wert der Postleitzahl aus der PLZ-Schadentabelle, sonst der Hagelzone. N = auf dem Gelände gezählte Fahrzeuge (Erkennungsmodell oder manuell geprüft); ohne Fahrzeugzahl gibt es keine Hagel-EAL. Die Summe umfasst ${m.withBasis} von ${m.analyzed} analysierten Standorten.`,
       m.plain
         ? PLAIN_METHOD.de.values(m)
-        : `${m.calibration} Verwendet: λ Zone 1–6 = ${m.lambdas}; p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je beschädigtem Fahrzeug ${m.meanSeverity} €.`,
+        : `${m.calibration} Zonenwerte: λ Zone 1–6 = ${m.lambdas}; sie gelten, wo die PLZ-Schadentabelle keinen Wert hat oder der Zonenwert geändert wurde (λ je Standort steht in der Standorttabelle). Verwendet: p klein/mittel/groß = ${m.shares}; S = ${m.severities} €; mittlerer Schaden je beschädigtem Fahrzeug ${m.meanSeverity} €.`,
       m.plain
         ? PLAIN_METHOD.de.net(m)
         : `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Ereignis alle Fahrzeuge auf dem Gelände trifft. Schadenszenario = Exposure × ${m.scenarioPct}.`,
@@ -235,6 +253,21 @@ const LABELS = {
     clusters: "Accumulations",
     ealCoverage: (withBasis: number, analyzed: number) =>
       `from ${withBasis} of ${analyzed} sites with a vehicle count`,
+    /** Second line of the hail zone heading in the PDF: the site's λ. */
+    frequencyShort: "Frequency",
+    preliminary: "Preliminary, analysis incomplete",
+    preliminaryValue: (analyzed: number, total: number) =>
+      `${analyzed} of ${total} sites analyzed`,
+    preliminaryHint: "all totals are incomplete",
+    assumedLots: (count: number) =>
+      count === 1
+        ? "1 site without a count or a real boundary not included"
+        : `${count} sites without a count or a real boundary not included`,
+    frequencySource: {
+      postcode: "postcode loss table",
+      zone: "hail zone value",
+      provider: "hail data source",
+    },
     estimatedShare: (share: number) => `${share}% estimated`,
     declinedNotCounted: (count: number) =>
       `of which ${count} declined, not in the sums`,
@@ -308,6 +341,8 @@ const LABELS = {
       parametersCurrent: "parametersCurrent",
       detectionModel: "detectionModel",
       appVersion: "appVersion",
+      hailFrequency: "hailFrequency",
+      hailFrequencySource: "hailFrequencySource",
     },
     boundaryReview: {
       confirmed: "confirmed",
@@ -327,7 +362,7 @@ const LABELS = {
         : `Hail EAL = N × λ × Σ p·S. λ = hail damages per vehicle and year: value of the postcode in the postcode loss table, otherwise of the hail zone. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analyzed sites.`,
       m.plain
         ? PLAIN_METHOD.en.values(m)
-        : `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per damaged vehicle ${m.meanSeverity} EUR.`,
+        : `${m.calibration} Zone values: λ zone 1–6 = ${m.lambdas}; they apply where the postcode loss table has no value or the zone value was changed (the λ of each site is in the site table). Used: p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per damaged vehicle ${m.meanSeverity} EUR.`,
       m.plain
         ? PLAIN_METHOD.en.net(m)
         : `Net view: per event, the loss less the deductible, at most the maximum indemnity (net = min(max(gross − deductible, 0), maximum indemnity)). Net hail EAL ≈ λ × Σ p·min(max(N·S − deductible, 0), maximum indemnity); an approximation, because the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. An event is assumed to hit every vehicle on the lot. Loss scenario = exposure × ${m.scenarioPct}.`,
@@ -371,6 +406,21 @@ const LABELS = {
     clusters: "Cumuls",
     ealCoverage: (withBasis: number, analyzed: number) =>
       `sur ${withBasis} des ${analyzed} sites avec nombre de véhicules`,
+    /** Second line of the hail zone heading in the PDF: the site's λ. */
+    frequencyShort: "Fréquence",
+    preliminary: "Provisoire, analyse incomplète",
+    preliminaryValue: (analyzed: number, total: number) =>
+      `${analyzed} sites analysés sur ${total}`,
+    preliminaryHint: "tous les totaux sont incomplets",
+    assumedLots: (count: number) =>
+      count === 1
+        ? "1 site sans comptage ni limite réelle non compris"
+        : `${count} sites sans comptage ni limite réelle non compris`,
+    frequencySource: {
+      postcode: "tableau de sinistres par code postal",
+      zone: "valeur de la zone de grêle",
+      provider: "source de données grêle",
+    },
     estimatedShare: (share: number) => `dont ${share} % estimés`,
     declinedNotCounted: (count: number) =>
       count === 1
@@ -444,6 +494,8 @@ const LABELS = {
       parametersCurrent: "Calculé avec les paramètres actuels",
       detectionModel: "Modèle de détection des véhicules",
       appVersion: "Version de l’application",
+      hailFrequency: "λ (dommages de grêle par véhicule et par an)",
+      hailFrequencySource: "Source λ",
     },
     boundaryReview: {
       confirmed: "confirmée",
@@ -463,7 +515,7 @@ const LABELS = {
         : `EAL grêle = N × λ × Σ p·S. λ = dommages de grêle par véhicule et par an : valeur du code postal dans le tableau de sinistres, sinon de la zone de grêle. N = véhicules comptés sur le site (modèle de détection ou vérification manuelle) ; sans nombre de véhicules, pas d’EAL grêle. Le total couvre ${m.withBasis} des ${m.analyzed} sites analysés.`,
       m.plain
         ? PLAIN_METHOD.fr.values(m)
-        : `${m.calibration} Utilisé : λ zone 1–6 = ${m.lambdas} ; p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule endommagé ${m.meanSeverity} EUR.`,
+        : `${m.calibration} Valeurs de zone : λ zone 1–6 = ${m.lambdas} ; elles s’appliquent là où le tableau de sinistres n’a pas de valeur ou si la valeur de zone a été modifiée (le λ de chaque site figure dans le tableau des sites). Utilisé : p petit/moyen/grand = ${m.shares} ; S = ${m.severities} EUR ; dommage moyen par véhicule endommagé ${m.meanSeverity} EUR.`,
       m.plain
         ? PLAIN_METHOD.fr.net(m)
         : `Vue nette : par événement, le sinistre moins la franchise, au plus l’indemnité maximale (net = min(max(brut − franchise, 0), indemnité maximale)). EAL grêle nette ≈ λ × Σ p·min(max(N·S − franchise, 0), indemnité maximale) ; une approximation, car l’EAL est une fréquence annuelle × un dommage moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode touche tous les véhicules du site. Scénario de sinistre = exposition × ${m.scenarioPct}.`,
@@ -529,6 +581,8 @@ const EN_HEADINGS: Record<keyof (typeof LABELS)["en"]["columns"], string> = {
   parametersCurrent: "Computed with current parameters",
   detectionModel: "Vehicle detection model",
   appVersion: "App version",
+  hailFrequency: "λ (hail damages per vehicle and year)",
+  hailFrequencySource: "λ source",
 };
 
 export function exportLabels(locale: ExportLocale = "en"): ExportLabels & {
@@ -581,7 +635,68 @@ export interface MethodFacts {
   hailZones: string;
 }
 
-/** The calibration status of λ, p and S, as printed in every export. */
+/** Blocks of λ, p and S still at the default, in words (PDF fonts lack λ). */
+const DEFAULT_PART_TEXT: Record<
+  ExportLocale,
+  { frequency: (zones: string) => string; shares: string; severities: string }
+> = {
+  de: {
+    frequency: (zones) => (zones ? `Häufigkeit Zone ${zones}` : "Häufigkeit"),
+    shares: "Anteile",
+    severities: "Schadenhöhen",
+  },
+  en: {
+    frequency: (zones) => (zones ? `frequency zone ${zones}` : "frequency"),
+    shares: "shares",
+    severities: "loss amounts",
+  },
+  fr: {
+    frequency: (zones) => (zones ? `fréquence zone ${zones}` : "fréquence"),
+    shares: "parts",
+    severities: "montants de dommage",
+  },
+};
+
+const DEFAULTS_SENTENCE: Record<ExportLocale, (parts: string) => string> = {
+  de: (parts) =>
+    ` Darunter unveränderte Standardwerte aus der PLZ-Schadentabelle ohne dokumentierte Datenquelle: ${parts}.`,
+  en: (parts) =>
+    ` Among them unchanged default values from the postcode loss table without a documented data source: ${parts}.`,
+  fr: (parts) =>
+    ` Dont des valeurs par défaut inchangées du tableau de sinistres par code postal, sans source de données documentée : ${parts}.`,
+};
+
+/** "Häufigkeit Zone 1, 2, 4–6, Anteile"; "" when nothing is a default. */
+export function hailDefaultsText(
+  defaults: HailCalibration["defaults"],
+  locale: ExportLocale,
+): string {
+  const T = DEFAULT_PART_TEXT[locale];
+  return [
+    defaults.zones.length > 0 ? T.frequency(zoneRanges(defaults.zones)) : "",
+    defaults.shares ? T.shares : "",
+    defaults.severities ? T.severities : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * The calibration status of λ, p and S, as printed in every export.
+ * `defaults` names the blocks that still are shipped defaults: a report must
+ * not call the whole set calibrated because one zone was changed.
+ */
+function calibrationSentence(
+  locale: ExportLocale,
+  status: HailCalibration["status"],
+  documented: string,
+  defaults = "",
+): string {
+  return `${CALIBRATION_TEXT[locale](status, documented)}${
+    defaults ? DEFAULTS_SENTENCE[locale](defaults) : ""
+  }`;
+}
+
 const CALIBRATION_TEXT: Record<
   ExportLocale,
   (status: HailCalibration["status"], documented: string) => string
@@ -591,19 +706,19 @@ const CALIBRATION_TEXT: Record<
       ? "λ, p und S sind Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025), deren Datenquelle nicht dokumentiert ist – nicht als kalibriert bestätigt."
       : status === "own"
         ? `λ, p und S sind eigene Werte, nicht an Schadendaten kalibriert${documented ? ` (${documented})` : ""}.`
-        : `λ, p und S sind kalibriert (${documented || "Quelle nicht angegeben"}).`,
+        : `λ, p und S sind als kalibriert markiert (${documented || "Quelle nicht angegeben"}).`,
   en: (status, documented) =>
     status === "placeholder"
       ? "λ, p and S are default values from a postcode loss table (price level 2025) whose data source is not documented – not confirmed as calibrated."
       : status === "own"
         ? `λ, p and S are own values, not calibrated against loss data${documented ? ` (${documented})` : ""}.`
-        : `λ, p and S are calibrated (${documented || "source not stated"}).`,
+        : `λ, p and S are marked as calibrated (${documented || "source not stated"}).`,
   fr: (status, documented) =>
     status === "placeholder"
       ? "λ, p et S sont les valeurs par défaut d’un tableau de sinistres par code postal (niveau de prix 2025) dont la source de données n’est pas documentée – non confirmées comme calibrées."
       : status === "own"
         ? `λ, p et S sont des valeurs propres, non calibrées sur des données de sinistres${documented ? ` (${documented})` : ""}.`
-        : `λ, p et S sont calibrés (${documented || "source non indiquée"}).`,
+        : `λ, p et S sont marqués comme calibrés (${documented || "source non indiquée"}).`,
 };
 
 /** The postcode hail zones in one line: what the table is and is not. */
@@ -622,9 +737,11 @@ export function calibrationText(
   const documented = [calibration.source, calibration.date]
     .filter(Boolean)
     .join(", ");
-  return CALIBRATION_TEXT[locale](
+  return calibrationSentence(
+    locale,
     calibration.status,
     localizeIsoDates(documented, locale),
+    hailDefaultsText(calibration.defaults, locale),
   );
 }
 
@@ -706,24 +823,37 @@ export function siteCalibrationText(
   d: AnalyzedDealership,
   locale: ExportLocale,
 ): string | null {
-  for (const line of d.risk?.limitations ?? []) {
+  const T = DEFAULT_PART_TEXT[locale];
+  const stored = d.risk?.limitations ?? [];
+  const defaults = [
+    stored.includes(FREQUENCY_DEFAULT_LINE) ? T.frequency("") : "",
+    stored.includes(SHARES_DEFAULT_LINE) ? T.shares : "",
+    stored.includes(SEVERITIES_DEFAULT_LINE) ? T.severities : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  for (const line of stored) {
     if (line.startsWith(LEGACY_PLACEHOLDER_LINE))
       return LEGACY_PLACEHOLDER_TEXT[locale];
     if (line.startsWith(PLACEHOLDER_LINE))
       return CALIBRATION_TEXT[locale]("placeholder", "");
     const own = OWN_LINE.exec(line);
     if (own)
-      return CALIBRATION_TEXT[locale](
+      return calibrationSentence(
+        locale,
         "own",
         localizeIsoDates(own[1] ?? "", locale),
+        defaults,
       );
     if (line.startsWith(CALIBRATED_PREFIX)) {
       const documented = line.slice(CALIBRATED_PREFIX.length);
-      return CALIBRATION_TEXT[locale](
+      return calibrationSentence(
+        locale,
         "calibrated",
         documented === "source not stated"
           ? ""
           : localizeIsoDates(documented, locale),
+        defaults,
       );
     }
   }
@@ -744,6 +874,12 @@ const LEGACY_PLACEHOLDER_TEXT: Record<ExportLocale, string> = {
 const OWN_LINE =
   /^Hail EAL frequency and severity parameters are own values, not calibrated against loss data(?: \((.+)\))?$/;
 const CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";
+const FREQUENCY_DEFAULT_LINE =
+  "The hail frequency of this site is an unchanged default value whose data source is not documented";
+const SHARES_DEFAULT_LINE =
+  "The shares of the hail damage classes are unchanged default values whose data source is not documented";
+const SEVERITIES_DEFAULT_LINE =
+  "The hail loss amounts are unchanged default values whose data source is not documented";
 
 /**
  * Net figures of a site for the export columns: the hail EAL net of the

@@ -112,6 +112,7 @@ export function boundaryActions(
   | "countVehiclesOnImage"
   | "restoreVehicleCount"
   | "markReviewed"
+  | "undoReview"
   | "confirmBoundary"
   | "saveBoundaryEdit"
   | "undoBoundaryEdit"
@@ -339,6 +340,22 @@ export function boundaryActions(
       await get().saveSession();
     },
 
+    undoReview: async (before) => {
+      const d = get().dealerships.find((x) => x.id === before.id);
+      if (!d || d.boundary?.polygon !== before.boundary?.polygon) return;
+      const boundary = d.boundary && {
+        ...d.boundary,
+        confirmedAt: before.boundary?.confirmedAt,
+        reviewRequired: before.boundary?.reviewRequired,
+      };
+      get().upsertDealership(
+        withChange(boundary ? { ...d, boundary } : d, { kind: "reviewUndone" }),
+      );
+      if (boundary)
+        await rescoreForBoundary(get, d, boundary, "undone confirmation");
+      await get().saveSession();
+    },
+
     confirmBoundary: async (id) => {
       const d = get().dealerships.find((x) => x.id === id);
       if (!d?.boundary) return;
@@ -387,6 +404,7 @@ export function boundaryActions(
             vehiclesAfter: isImageMissing(saved.detection)
               ? null
               : (saved.detection?.vehicleCount ?? null),
+            manualCount: saved.detection?.manualVehicleCount ?? null,
             eal: hasEalBasis(saved) ? (saved.risk?.eal ?? null) : null,
             at: Date.now(),
           },

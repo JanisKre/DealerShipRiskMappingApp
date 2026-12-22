@@ -1,6 +1,7 @@
 /** Chat messages, stored conversations and AI dashboards. */
 import { z } from "zod";
 import { A2uiSurfaceSchema } from "../a2ui";
+import { NUMBER_CHECK_MAX } from "../number-check";
 
 // --- LLM agents: structured results -----------------------------------------
 
@@ -23,6 +24,19 @@ export const ChatMessageSchema = z.object({
    * so an answer can be traced to its model; never sent to a provider.
    */
   model: z.string().max(200).optional(),
+  /**
+   * Check of the figures in an assistant answer (shared/number-check.ts),
+   * kept with the answer so the warning is still there after a restart.
+   * Absent when the answer states no figure; never sent to a provider.
+   */
+  numberCheck: z
+    .object({
+      /** What it was checked against: a computed query, or all data given. */
+      basis: z.enum(["result", "data"]),
+      /** Numbers found in none of it, as written; empty when all are. */
+      unsupported: z.array(z.string().max(60)).max(NUMBER_CHECK_MAX),
+    })
+    .optional(),
 });
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 

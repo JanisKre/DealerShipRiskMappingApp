@@ -98,6 +98,31 @@ describe("verifyMemo", () => {
     expect(memo.sentences).toHaveLength(1);
   });
 
+  it.each([
+    "Hagelzone 4 von 6.",
+    "Hail zone 4 on a scale from 1 to 6.",
+    "Zone de grêle 4 sur une échelle de 1 à 6.",
+    "Der Standort liegt in Hagelzone vier.",
+  ])("keeps the site's own zone: %s", (text) => {
+    expect(
+      verifyMemo({ sentences: [{ text, facts: [] }] }, facts).removed,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["Der Standort liegt in Hagelzone 6.", "6"],
+    ["Hagelzone 1 auf einer Skala von 1 bis 6.", "1"],
+    ["The site is in hail zone six.", "six"],
+    ["La zone de grêle est 1.", "1"],
+    // A number that is a fact, but not the zone.
+    ["Hagelzone 120 laut Tabelle.", "120"],
+    ["Auf dem Hof stehen 6 Fahrzeuge.", "6"],
+  ])("removes a wrong zone or a loose scale end: %s", (text, wrong) => {
+    expect(verifyMemo({ sentences: [{ text, facts: ["f3"] }] }, facts)).toEqual(
+      { sentences: [], removed: [{ text, unsupported: [wrong] }] },
+    );
+  });
+
   it("removes sentences with figures the app did not compute", () => {
     const memo = verifyMemo(
       {

@@ -3,8 +3,11 @@ import {
   computeAccumulationClusters,
   countedVehicles,
   dealershipHailZone,
+  summedExposureEur,
+  summedVehicles,
 } from "./risk-math";
 import { matchRenewalRows } from "./renewal";
+import { declinedCount, isDeclined, withoutDeclined } from "./review-scope";
 
 /**
  * Location-by-location comparison of two portfolio states (the active
@@ -49,11 +52,18 @@ export interface LocationDiff {
    * parameters were given.
    */
   accumulation: { from: number | null; to: number | null };
+  /** The site is declined on that side: listed, but in none of its totals. */
+  declined: { from: boolean; to: boolean };
 }
 
-/** Portfolio totals of one side of the comparison. */
+/**
+ * Portfolio totals of one side of the comparison, without declined sites
+ * (shared/review-scope.ts), as the dashboard and the reports count.
+ */
 export interface DiffSideTotals {
   sites: number;
+  /** Declined sites the figures leave out. */
+  declined: number;
   vehicles: number;
   exposure: number;
   eal: number;
@@ -72,6 +82,7 @@ export interface PortfolioDiff {
     removed: number;
     changed: number;
     unchanged: number;
+    /** After minus before, so sites declined on a side do not count there. */
     vehicleDelta: number;
     ealDelta: number;
   };
@@ -130,15 +141,17 @@ function sideTotals(
   let eal = 0;
   let assetValue = 0;
   let limit = 0;
-  for (const d of sites) {
-    vehicleSum += vehicles(d) ?? 0;
-    exposure += d.risk?.exposureEur ?? 0;
+  const counted = withoutDeclined(sites);
+  for (const d of counted) {
+    vehicleSum += vehicles(d) == null ? 0 : summedVehicles(d);
+    exposure += summedExposureEur(d);
     eal += d.risk?.eal ?? 0;
     assetValue += d.assetValue ?? 0;
     limit += d.productLimitEur ?? 0;
   }
   return {
-    sites: sites.length,
+    sites: counted.length,
+    declined: declinedCount(sites),
     vehicles: vehicleSum,
     exposure,
     eal,
@@ -206,7 +219,8 @@ export function diffPortfolios(
           zFrom !== zTo ||
           contractMoved(assetValue) ||
           contractMoved(limit) ||
-          contractMoved(deductible)
+          contractMoved(deductible) ||
+          isDeclined(base) !== isDeclined(d)
         ? "changed"
         : "unchanged";
     return {
@@ -228,6 +242,7 @@ export function diffPortfolios(
         from: accOf(accBaseline, base),
         to: accOf(accCurrent, d),
       },
+      declined: { from: base ? isDeclined(base) : false, to: isDeclined(d) },
     };
   });
 
@@ -248,11 +263,14 @@ export function diffPortfolios(
       limit: numberDiff(base.productLimitEur ?? null, null),
       deductible: numberDiff(base.deductibleEur ?? null, null),
       accumulation: { from: accOf(accBaseline, base), to: null },
+      declined: { from: isDeclined(base), to: false },
     });
   }
 
   const count = (status: DiffStatus): number =>
     rows.filter((r) => r.status === status).length;
+  const before = sideTotals(baseline, accBaseline);
+  const after = sideTotals(current, accCurrent);
   return {
     rows,
     totals: {
@@ -260,11 +278,11 @@ export function diffPortfolios(
       removed: count("removed"),
       changed: count("changed"),
       unchanged: count("unchanged"),
-      vehicleDelta: rows.reduce((sum, r) => sum + r.vehicles.delta, 0),
-      ealDelta: rows.reduce((sum, r) => sum + r.eal.delta, 0),
+      vehicleDelta: after.vehicles - before.vehicles,
+      ealDelta: after.eal - before.eal,
     },
-    before: sideTotals(baseline, accBaseline),
-    after: sideTotals(current, accCurrent),
+    before,
+    after,
   };
 }
 
@@ -291,6 +309,11 @@ export function portfolioDiffFacts(
     `Total exposure (EUR): ${round(diff.before.exposure)} → ${round(diff.after.exposure)}`,
     `Total declared value (EUR): ${round(diff.before.assetValue)} → ${round(diff.after.assetValue)}`,
     `Total product limit (EUR): ${round(diff.before.limit)} → ${round(diff.after.limit)}`,
+    ...(diff.before.declined + diff.after.declined > 0
+      ? [
+          `Declined sites, not in the totals: ${diff.before.declined} → ${diff.after.declined}`,
+        ]
+      : []),
   ];
   const notable = diff.rows
     .filter((r) => r.status !== "unchanged")

@@ -1,14 +1,23 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { AnalyzedDealership, BoundaryResult } from "@shared/types";
 import { useAppStore } from "@renderer/store/appStore";
 import { renderWithProviders } from "@renderer/test/renderWithProviders";
 import { DealershipDetailDialog } from "./DealershipDetailDialog";
+import { isReviewCurrent } from "./reviewQueue";
 
 // Leaflet and the tile servers are not part of what these tests check.
-vi.mock("./detail/BoundaryPreview", () => ({ BoundaryPreview: () => null }));
+vi.mock("./detail/BoundaryPreview", () => ({
+  BoundaryPreview: () => <div data-testid="boundary-preview" />,
+}));
+const notifyMock = vi.hoisted(() => ({
+  success: vi.fn(),
+  failed: vi.fn(),
+}));
+vi.mock("@renderer/lib/notify", () => ({ notify: notifyMock }));
 
 function boundary(extra: Partial<BoundaryResult> = {}): BoundaryResult {
   return {
@@ -63,6 +72,81 @@ function mount(d: AnalyzedDealership): ReturnType<typeof renderWithProviders> {
 
 beforeEach(() => {
   useAppStore.setState({ dealerships: [] });
+  notifyMock.success.mockClear();
+});
+
+/** Presses "Undo" of the latest toast. */
+function undoLatest(): void {
+  notifyMock.success.mock.calls.at(-1)![1].action.onClick();
+}
+
+describe("DealershipDetailDialog review run", () => {
+  const open = (id: string, name: string): AnalyzedDealership =>
+    site({
+      id,
+      name,
+      boundary: boundary({ reviewRequired: true }),
+      risk: { eal: 1, perils: [], computedAt: "2026-12-01T00:00:00Z" } as never,
+    });
+
+  function Run(): React.JSX.Element {
+    const [id, setId] = useState("a");
+    const d = useAppStore((s) => s.dealerships.find((x) => x.id === id)!);
+    return (
+      <MemoryRouter>
+        <DealershipDetailDialog
+          dealership={d}
+          open
+          onOpenChange={vi.fn()}
+          onNavigate={setId}
+          review={{ ids: ["a", "b"], onFinish: vi.fn() }}
+        />
+      </MemoryRouter>
+    );
+  }
+
+  it("shows the outline above the figures, says what ↵ confirmed and undoes it", async () => {
+    useAppStore.setState({
+      dealerships: [open("a", "Autohaus Nord"), open("b", "Autohaus Süd")],
+    });
+    renderWithProviders(<Run />, {
+      api: {
+        saveSession: async () => ({}) as never,
+        saveSessionChanges: async () => ({ ok: false }) as never,
+        scoreRisk: async () =>
+          ({ exposureEur: 1, eal: 1, perils: [], overallScore: 1 }) as never,
+      },
+    });
+    const title = await screen.findByText("Autohaus Nord");
+    const previews = screen.getAllByTestId("boundary-preview");
+    expect(previews).toHaveLength(1);
+    expect(
+      previews[0].compareDocumentPosition(screen.getByRole("tablist")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.keyDown(title, { key: "Enter" });
+    expect(await screen.findByText("Autohaus Süd")).toBeTruthy();
+    expect(notifyMock.success).toHaveBeenCalledWith(
+      "Grenze von „Autohaus Nord“ bestätigt",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "Rückgängig" }),
+      }),
+    );
+
+    undoLatest();
+    // Back at the site, open again; the history keeps both steps.
+    expect(await screen.findByText("Autohaus Nord")).toBeTruthy();
+    const [a] = useAppStore.getState().dealerships;
+    expect(a.boundary?.confirmedAt).toBeUndefined();
+    expect(a.boundary?.reviewRequired).toBe(true);
+    expect(isReviewCurrent(a)).toBe(false);
+    expect(a.history?.map((h) => h.kind)).toEqual([
+      "boundaryConfirmed",
+      "reviewed",
+      "reviewUndone",
+    ]);
+  });
 });
 
 describe("DealershipDetailDialog boundary confirmation", () => {

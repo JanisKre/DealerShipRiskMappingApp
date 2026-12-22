@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
+import { notifyReviewed } from "@renderer/lib/reviewUndo";
 import { useNavigate } from "react-router-dom";
 import {
   Check,
@@ -363,6 +364,7 @@ function DetailBody({
     setConfirming(true);
     try {
       await confirmBoundary(d.id);
+      notifyReviewed(t, t("map.page.boundaryConfirmed", { name: d.name }), d);
     } catch (error) {
       notify.failed(error);
     } finally {
@@ -414,6 +416,16 @@ function DetailBody({
     ? attention.filter((item) => (reasons as string[]).includes(item.key))
     : [];
   const notices = attention.filter((item) => !stripNotices.includes(item));
+  // The strip's ↵ confirms the outline, so its image comes right below it,
+  // before the figures; otherwise the panel sits in the site tab.
+  const boundaryFirst = reviewOpen && reasons.includes("boundary");
+  const boundaryPanel = (
+    <BoundaryPanel
+      d={d}
+      onEditOnMap={() => showOnMap(true)}
+      inReview={reviewOpen}
+    />
+  );
   return (
     <>
       <DialogHeader className="shrink-0 space-y-1 border-b px-6 pt-6 pb-3">
@@ -615,6 +627,7 @@ function DetailBody({
         ref={bodyRef}
         className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6"
       >
+        {boundaryFirst && <div className="pt-4">{boundaryPanel}</div>}
         <div className="grid grid-cols-3 gap-2 pt-4">
           <KeyFigure
             label={t("dashboard.detailDialog.kpiHailEal")}
@@ -719,12 +732,12 @@ function DetailBody({
           </TabsContent>
 
           <TabsContent value="site" className="space-y-4">
-            <BoundaryPanel
-              d={d}
-              onEditOnMap={() => showOnMap(true)}
-              inReview={reviewOpen}
-            />
-            <Separator />
+            {!boundaryFirst && (
+              <>
+                {boundaryPanel}
+                <Separator />
+              </>
+            )}
             <VehiclePanel d={d} />
             <DetectionImageryNote detection={d.detection} />
             <div className="space-y-2">

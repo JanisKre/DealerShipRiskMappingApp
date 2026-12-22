@@ -47,6 +47,7 @@ const risk = (
       zone: 3,
       zoneSource: "postcode",
       frequency: 0.04,
+      frequencySource: "postcode",
       meanSeverityEur: 2080,
     },
   },
@@ -198,6 +199,47 @@ describe("portfolio PDF", () => {
   });
 });
 
+describe("a report made while the analysis runs (T5-1)", () => {
+  const running: Session = {
+    ...session,
+    dealerships: session.dealerships.map((d) =>
+      d.id === "sum" ? { ...d, risk: undefined } : d,
+    ),
+  };
+  // The declined site is in no sum, so it is not counted here either.
+  const line = "1 von 2 Standorten analysiert";
+
+  it("says so first in every format", () => {
+    expect(pdfText(running)).toContain(line);
+    expect(buildReadonlyHtml(running, "", "de")).toContain(line);
+    const cells = buildReportWorkbook(running, "de").worksheets.flatMap((ws) =>
+      ws.getSheetValues().flatMap((r) => (r as unknown[] | null) ?? []),
+    );
+    expect(cells.some((c) => String(c).includes(line))).toBe(true);
+  });
+
+  it("says nothing once every site is analyzed", () => {
+    expect(pdfText(session)).not.toContain("Vorläufig");
+    expect(buildReadonlyHtml(session, "", "de")).not.toContain("Vorläufig");
+  });
+});
+
+describe("hail protection (RA-4)", () => {
+  const line = "ist erfasst, aber nicht in der Hagel-EAL";
+
+  it("is named as not considered in the EAL", () => {
+    expect(buildReadonlyHtml(session, "", "de")).toContain(line);
+    const without = {
+      ...session,
+      dealerships: session.dealerships.map((d) => ({
+        ...d,
+        siteAnswers: undefined,
+      })),
+    };
+    expect(buildReadonlyHtml(without, "", "de")).not.toContain(line);
+  });
+});
+
 describe("tables", () => {
   it("CSV: value, origin, parameter id and the unlocated row", () => {
     const csv = toCsv(session, "en");
@@ -219,6 +261,19 @@ describe("tables", () => {
       ealStatus: "notLocated",
       contractId: "V-9",
     });
+  });
+
+  it("CSV and Excel: each site's own hail frequency and its source (UW-3)", () => {
+    expect(
+      record(toCsv(session, "en"), "Autohaus Eigenwert", ","),
+    ).toMatchObject({ hailFrequency: "0.04", hailFrequencySource: "postcode" });
+    const sheet = buildReportWorkbook(session, "de").worksheets[0];
+    const cell = (header: string): unknown => {
+      const at = (sheet.getRow(1).values as string[]).indexOf(header);
+      return sheet.getRow(2).getCell(at).value;
+    };
+    expect(cell("λ (Hagelschäden je Fahrzeug und Jahr)")).toBe(0.04);
+    expect(cell("Quelle λ")).toBe("PLZ-Schadentabelle");
   });
 
   it("omits empty EAL range columns outside the machine format", () => {
@@ -317,6 +372,7 @@ describe("site report", () => {
       "Hagel-EAL netto",
     ])
       expect(pdf).toContain(text);
+    expect(pdf.replace(/\) Tj[^(]*\(/g, " ")).toMatch(/nicht in der EAL\s+ber/);
   });
 
   it("warns when the result used other parameters", () => {

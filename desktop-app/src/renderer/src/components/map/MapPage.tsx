@@ -12,6 +12,7 @@ import { MapContainer, TileLayer } from "./leaflet-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { notify } from "@renderer/lib/notify";
+import { notifyReviewed } from "@renderer/lib/reviewUndo";
 import L from "leaflet";
 import "@geoman-io/leaflet-geoman-free";
 import { ArrowRight } from "lucide-react";
@@ -499,6 +500,19 @@ export function MapPage(): React.JSX.Element {
     frameSelectedLot();
   }, [editing, selectedId]);
 
+  // The boundary check frames the outline it asks about. An effect of the
+  // page, so it runs after the selection has moved the map to the site.
+  const reviewFrameRef = useRef(false);
+  const frameForReview = useEffectEvent(() => {
+    if (!reviewFrameRef.current) return;
+    reviewFrameRef.current = false;
+    const bounds = selectedBoundary && geometryBounds(selectedBoundary);
+    if (bounds) setFitRequest({ bounds });
+  });
+  useEffect(() => {
+    frameForReview();
+  }, [selectedId]);
+
   // An image of the series opened for the selected site (detail dialog,
   // version list): the map frames the lot, where its vehicles can be
   // checked. Not again while stepping through the images, and not when the
@@ -539,8 +553,14 @@ export function MapPage(): React.JSX.Element {
       if (e.altKey || e.ctrlKey || e.metaKey || isTextEntry(e.target)) return;
       // A dialog or menu on top owns the keyboard.
       if (document.querySelector("[role=dialog],[role=menu]")) return;
-      // Enter on a focused button already clicks it.
-      if (e.target instanceof HTMLButtonElement) return;
+      // Enter on a focused button, link or pin already activates it; the
+      // letters mean nothing there and keep working.
+      if (
+        e.key === "Enter" &&
+        e.target instanceof Element &&
+        e.target.closest("button,a,[role=button]")
+      )
+        return;
       if (e.key === "Enter") void confirmAndContinue(target.id);
       else if (e.key === "e" || e.key === "E") startBoundaryEditing(target);
       else if (e.key === "n" || e.key === "N") reviewNextBoundary();
@@ -553,9 +573,31 @@ export function MapPage(): React.JSX.Element {
 
   /** Confirms a boundary from the popup and says so. */
   async function confirmWithFeedback(id: string): Promise<void> {
+    const before = withCoords.find((d) => d.id === id);
+    if (!before) return;
     await confirmBoundary(id);
-    const name = withCoords.find((d) => d.id === id)?.name ?? "";
-    notify.success(t("map.page.boundaryConfirmed", { name }));
+    notifyReviewed(
+      t,
+      t("map.page.boundaryConfirmed", { name: before.name }),
+      before,
+      // Back to the outline that is open again.
+      () => selectForReview(id),
+    );
+  }
+
+  /**
+   * Selects a site for the boundary check; the map then frames its outline,
+   * since the usual zoom of a selection shows it as a speck.
+   */
+  function selectForReview(id: string): void {
+    if (id !== selectedId) {
+      reviewFrameRef.current = true;
+      select(id);
+      return;
+    }
+    const outline = withCoords.find((d) => d.id === id)?.boundary?.polygon;
+    const bounds = outline && geometryBounds(outline);
+    if (bounds) setFitRequest({ bounds });
   }
 
   /**
@@ -586,13 +628,15 @@ export function MapPage(): React.JSX.Element {
   function reviewNextBoundary(): void {
     if (boundaryReviewIds.length === 0) return;
     const current = selectedId ? boundaryReviewIds.indexOf(selectedId) : -1;
-    select(boundaryReviewIds[(current + 1) % boundaryReviewIds.length]);
+    selectForReview(
+      boundaryReviewIds[(current + 1) % boundaryReviewIds.length],
+    );
   }
 
   async function confirmAndContinue(id: string): Promise<void> {
-    await confirmBoundary(id);
+    await confirmWithFeedback(id);
     const remaining = boundaryReviewIds.filter((other) => other !== id);
-    if (remaining.length > 0) select(remaining[0]);
+    if (remaining.length > 0) selectForReview(remaining[0]);
   }
 
   // Passive hints share one slot with "1 von N" paging instead of stacking

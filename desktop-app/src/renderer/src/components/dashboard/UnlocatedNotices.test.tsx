@@ -88,6 +88,18 @@ describe("rows without a location", () => {
   });
 });
 
+describe("export while the analysis runs (T5-1)", () => {
+  it("says how many sites are analyzed", () => {
+    renderWithProviders(
+      <ExportPrecheck
+        dealerships={[site(10), { ...site(10), id: "p", risk: undefined }]}
+        unlocated={[]}
+      />,
+    );
+    expect(pageText()).toContain("Vorläufig: 1 von 2 Standorten analysiert");
+  });
+});
+
 describe("exposure from the sum insured (UW-21)", () => {
   it("is told apart from a site with an EAL", () => {
     expect(hasDeclaredExposure(site(0))).toBe(true);

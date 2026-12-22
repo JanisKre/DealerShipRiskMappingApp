@@ -664,7 +664,7 @@ function rowsFromMatrix(
     return found;
   };
 
-  const nameIdx = idx("name");
+  let nameIdx = idx("name");
   const addrIdx = idx("address");
   // Split address columns, combined when there is no single address column.
   const streetIdx = idx("street");
@@ -736,6 +736,12 @@ function rowsFromMatrix(
   );
   const answerSourceIdx = header.findIndex((h) => ANSWER_SOURCE_HEADERS.has(h));
   const websiteIdx = idx("website");
+  if (nameIdx < 0) {
+    nameIdx = header.findIndex(
+      (h, i) => CLIENT_HEADERS.has(h) && !claimed.has(i),
+    );
+    if (nameIdx >= 0) claimed.add(nameIdx);
+  }
   // Without a name column, use the first column that is not a row id and
   // feeds no other field (a value column must not name the location) —
   // otherwise every location would be called "1", "2", "3", ….
@@ -1250,13 +1256,14 @@ function headerKey(name: string): string {
 function parseAmount(raw: string, defaultFactor = 1): number | undefined {
   const unit = CELL_UNIT.exec(raw.replace(/\u00a0/g, " ").trim());
   if (unit) {
-    const n = plainAmount(unit[1]);
-    return n == null ? undefined : scaled(n, unit[2] ? 1_000_000 : 1_000);
+    const millions = unit[2] != null;
+    const n = plainAmount(unit[1], millions);
+    return n == null ? undefined : scaled(n, millions ? 1_000_000 : 1_000);
   }
-  const n = plainAmount(raw);
-  if (n == null) return undefined;
   // "3.600.000 €" in a "T€" column names its own unit.
-  return /€|eur/i.test(raw) ? n : scaled(n, defaultFactor);
+  const factor = /€|eur/i.test(raw) ? 1 : defaultFactor;
+  const n = plainAmount(raw, factor === 1_000_000);
+  return n == null ? undefined : scaled(n, factor);
 }
 
 /** Cents are the smallest unit: 3.6 × 1 000 000 is exactly 3 600 000. */
@@ -1264,9 +1271,16 @@ function scaled(n: number, factor: number): number {
   return factor === 1 ? n : Math.round(n * factor * 100) / 100;
 }
 
-function plainAmount(raw: string): number | undefined {
+/**
+ * The figure without its unit. `inMillions`: one separator is then the
+ * decimal one ("2,698 Mio" is 2.698 million, not 2 698 million); in full
+ * amounts and in thousands ("1.250 T€") three digits behind it are a group.
+ */
+function plainAmount(raw: string, inMillions = false): number | undefined {
   let v = raw.replace(/(euro?|€)/gi, "").replace(/[\s\u00a0'’]/g, "");
   if (!v) return undefined;
+  if (inMillions && /^-?\d+[.,]\d+$/.test(v))
+    return Number(v.replace(",", "."));
   const lastDot = v.lastIndexOf(".");
   const lastComma = v.lastIndexOf(",");
   if (lastDot >= 0 && lastComma >= 0) {
@@ -1501,10 +1515,37 @@ const ID_HEADERS = new Set([
   "id",
   "nr",
   "no",
+  "lfd",
   "lfdnr",
+  "lfdnummer",
+  "laufendenr",
+  "laufendenummer",
   "nummer",
+  "pos",
+  "position",
+  "zeile",
   "index",
   "rowid",
+  "row",
+]);
+
+/**
+ * Columns that name the client rather than the site ("Kunde"). They name the
+ * location only when the file has no column for it: next to "Standort" the
+ * client is not the location's name.
+ */
+const CLIENT_HEADERS = new Set([
+  "kunde",
+  "kundenname",
+  "versicherungsnehmer",
+  "betrieb",
+  "client",
+  "clientname",
+  "customer",
+  "customername",
+  "insuredname",
+  "nomduclient",
+  "assure",
 ]);
 
 function normaliseHeader(value: string): string {

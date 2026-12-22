@@ -138,6 +138,32 @@ export const HAIL_EAL_OWN_VALUES =
  */
 export const NATCAT_SCORES_ONLY_SUFFIX =
   " provides hazard classes/scores only; without frequency or loss data the EAL remains a screening model";
+/**
+ * What a site's EAL still takes from the shipped defaults although λ, p and
+ * S are marked as own or calibrated values: one line per block.
+ */
+export const HAIL_FREQUENCY_IS_DEFAULT =
+  "The hail frequency of this site is an unchanged default value whose data source is not documented";
+export const HAIL_SHARES_ARE_DEFAULTS =
+  "The shares of the hail damage classes are unchanged default values whose data source is not documented";
+export const HAIL_SEVERITIES_ARE_DEFAULTS =
+  "The hail loss amounts are unchanged default values whose data source is not documented";
+
+function hailDefaultLimitations(
+  { defaults }: HailCalibration,
+  detail: HailEalDetail | undefined,
+): string[] {
+  const defaultFrequency =
+    detail != null &&
+    detail.frequencySource !== "provider" &&
+    defaults.zones.includes(detail.zone);
+  return [
+    ...(defaultFrequency ? [HAIL_FREQUENCY_IS_DEFAULT] : []),
+    ...(defaults.shares ? [HAIL_SHARES_ARE_DEFAULTS] : []),
+    ...(defaults.severities ? [HAIL_SEVERITIES_ARE_DEFAULTS] : []),
+  ];
+}
+
 /** Prefix of the limitation for calibrated values; source and date follow. */
 export const HAIL_EAL_CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";
 
@@ -253,6 +279,7 @@ export function riskLimitations(
     `Risk model ${RISK_MODEL_VERSION} is a screening model`,
     "Hazard values are location-level proxies and should be validated before underwriting decisions",
     hailCalibrationLimitation(calibration),
+    ...hailDefaultLimitations(calibration, hailDetail),
   ];
   if (hailDetail?.zoneSource === "estimated")
     limitations.push(

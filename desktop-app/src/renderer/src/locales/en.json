@@ -74,8 +74,10 @@
         "assetValue": "Sum insured",
         "limit": "Sum of maximum indemnities",
         "accumulations": "Accumulations",
-        "largestAccumulation": "Largest accumulation (exposure)"
-      }
+        "largestAccumulation": "Largest accumulation (exposure)",
+        "declined": "Declined (not in the totals)"
+      },
+      "declinedBefore": "declined before"
     },
     "export": {
       "scope": "Scope",
@@ -184,7 +186,8 @@
       "vehiclesSame_one": "{{formatted}} vehicle (unchanged)",
       "vehiclesSame_other": "{{formatted}} vehicles (unchanged)",
       "eal": "Hail EAL now {{value}}",
-      "noEal": "no hail EAL yet"
+      "noEal": "no hail EAL yet",
+      "manualKept": "Detection now {{detected}}, your count of {{manual}} still applies"
     },
     "autosavedAt": "Last saved automatically: {{date}}"
   },
@@ -509,7 +512,11 @@
         "datePlaceholder": "Pick a date",
         "editedHint": "λ, p or S differ from the defaults: they count as own values unless Calibrated is chosen.",
         "needsEvidence": "Calibrated can be chosen once the source and date of the calibration are entered.",
-        "editResets": "If λ, p or S change afterwards, or the source or date is removed, the values count as own values again."
+        "editResets": "If λ, p or S change afterwards, or the source or date is removed, the values count as own values again.",
+        "defaultsInUse": "Among them unchanged default values without a documented data source: {{parts}}.",
+        "partFrequency": "λ zone {{zones}} (the postcode value applies there)",
+        "partShares": "p",
+        "partSeverities": "S"
       },
       "meanSeverity": "Expected loss per damaged vehicle (Σ p·S): {{value}}",
       "frequency": "Frequency λ",
@@ -582,7 +589,8 @@
         "hailCalibrationSource": "Calibration source",
         "hailCalibrationDate": "Calibration date"
       }
-    }
+    },
+    "modelThreshold": "{{value}} applies now: the installed model’s own threshold. Any value other than the default in the field replaces it."
   },
   "settings": {
     "managed": {
@@ -1446,7 +1454,8 @@
         "markedNew": "Marked as new business",
         "reviewed": "Marked as reviewed",
         "count_one": "{{count}} entry",
-        "count_other": "{{count}} entries"
+        "count_other": "{{count}} entries",
+        "reviewUndone": "Confirmation undone"
       },
       "riskTier": {
         "veryLow": "Very low",
@@ -1692,8 +1701,11 @@
       "ealCoverage": "from {{withBasis}} of {{analyzed}} sites with a vehicle count",
       "ealCalibration": {
         "placeholder": "uncalibrated default values",
-        "own": "own, uncalibrated parameters"
-      }
+        "own": "own, uncalibrated parameters",
+        "partial": "partly unchanged default values"
+      },
+      "assumedLots_one": "{{count}} location without a count or a real boundary not included",
+      "assumedLots_other": "{{count}} locations without a count or a real boundary not included"
     },
     "accumulations": {
       "title": "Largest accumulations",
@@ -2017,7 +2029,8 @@
       "noCount_other": "{{count}} locations without a vehicle count",
       "boundaries_one": "{{count}} boundary unchecked",
       "boundaries_other": "{{count}} boundaries unchecked",
-      "marked": "the report marks these points as provisional."
+      "marked": "the report marks these points as provisional.",
+      "pending": "Preliminary: {{analyzed}} of {{total}} locations analyzed"
     },
     "stockTrend": {
       "title": "Stock over time",
@@ -2847,7 +2860,7 @@
     "assign": {
       "title_one": "Assign {{count}} more column",
       "title_other": "Assign {{count}} more columns",
-      "description": "The app did not recognize these columns. Assign them to a field no column fills yet.",
+      "description": "Columns the app did not recognize come first, then the recognized ones. Only one column can fill a field.",
       "unused": "Do not use",
       "fieldFor": "Field for column {{column}}",
       "apply": "Apply assignment",
@@ -2857,7 +2870,9 @@
       "suggested_one": "{{count}} suggestion filled in – please check and apply",
       "suggested_other": "{{count}} suggestions filled in – please check and apply",
       "noSuggestion": "The AI found no fitting assignment",
-      "suggestFailed": "AI suggestion not available"
+      "suggestFailed": "AI suggestion not available",
+      "titleReassign": "Change the column assignment",
+      "replaces": "{{field}} (instead of “{{column}}”)"
     },
     "issue": {
       "missingName": "Dealership name missing – row skipped",
@@ -2983,7 +2998,11 @@
     "rename": "Rename",
     "renameThreadTitle": "Rename conversation",
     "threadName": "Name",
-    "deleteThreadHint": "The conversation and its messages are deleted. This cannot be undone."
+    "deleteThreadHint": "The conversation and its messages are deleted. This cannot be undone.",
+    "numberCheck": {
+      "unsupported": "These numbers are not in the data the app gave the AI: {{numbers}}. Please check them.",
+      "checked": "All numbers occur in the app’s data. Whether they fit the statement is not checked."
+    }
   },
   "review": {
     "start": "Review",
@@ -3032,7 +3051,8 @@
     "aiOrderHint": "The AI orders the open review points so that the locations where a check is most likely to change the hail EAL come first. The review points and actions stay the same.",
     "aiOrderFailed": "AI order not available",
     "aiOrderFallback": "The review starts in the fixed order.",
-    "progress": "Location {{position}} of {{total}} · {{done}} done"
+    "progress": "Location {{position}} of {{total}} · {{done}} done",
+    "marked": "“{{name}}” marked as reviewed"
   },
   "hailHistory": {
     "title": "Hail history",

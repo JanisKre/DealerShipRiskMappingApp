@@ -74,8 +74,10 @@
         "assetValue": "Somme assurée",
         "limit": "Somme des indemnités maximales",
         "accumulations": "Cumuls",
-        "largestAccumulation": "Plus grand cumul (exposition)"
-      }
+        "largestAccumulation": "Plus grand cumul (exposition)",
+        "declined": "Refusés (hors des totaux)"
+      },
+      "declinedBefore": "refusé auparavant"
     },
     "export": {
       "scope": "Étendue",
@@ -184,7 +186,8 @@
       "vehiclesSame_one": "{{formatted}} véhicule (inchangé)",
       "vehiclesSame_other": "{{formatted}} véhicules (inchangés)",
       "eal": "EAL grêle maintenant {{value}}",
-      "noEal": "pas encore d’EAL grêle"
+      "noEal": "pas encore d’EAL grêle",
+      "manualKept": "Détection désormais {{detected}}, votre nombre {{manual}} reste valable"
     },
     "autosavedAt": "Dernier enregistrement automatique : {{date}}"
   },
@@ -509,7 +512,11 @@
         "datePlaceholder": "Choisir une date",
         "editedHint": "λ, p ou S diffèrent des valeurs par défaut : ils comptent comme valeurs propres tant que « Calibré » n’est pas choisi.",
         "needsEvidence": "« Calibré » ne peut être choisi qu’une fois la source et la date du calibrage saisies.",
-        "editResets": "Si λ, p ou S changent ensuite, ou si la source ou la date est supprimée, les valeurs comptent de nouveau comme valeurs propres."
+        "editResets": "Si λ, p ou S changent ensuite, ou si la source ou la date est supprimée, les valeurs comptent de nouveau comme valeurs propres.",
+        "defaultsInUse": "Dont des valeurs par défaut inchangées sans source de données documentée : {{parts}}.",
+        "partFrequency": "λ zone {{zones}} (la valeur du code postal y est appliquée)",
+        "partShares": "p",
+        "partSeverities": "S"
       },
       "meanSeverity": "Dommage attendu par véhicule endommagé (Σ p·S) : {{value}}",
       "frequency": "Fréquence λ",
@@ -582,7 +589,8 @@
         "hailCalibrationSource": "Source du calibrage",
         "hailCalibrationDate": "Date du calibrage"
       }
-    }
+    },
+    "modelThreshold": "{{value}} s’applique actuellement : le seuil propre du modèle installé. Toute valeur autre que celle par défaut dans le champ le remplace."
   },
   "settings": {
     "managed": {
@@ -1446,7 +1454,8 @@
         "markedNew": "Marqué comme affaire nouvelle",
         "reviewed": "Marqué comme vérifié",
         "count_one": "{{count}} entrée",
-        "count_other": "{{count}} entrées"
+        "count_other": "{{count}} entrées",
+        "reviewUndone": "Confirmation annulée"
       },
       "riskTier": {
         "veryLow": "Très faible",
@@ -1692,8 +1701,11 @@
       "ealCoverage": "sur {{withBasis}} des {{analyzed}} sites avec nombre de véhicules",
       "ealCalibration": {
         "placeholder": "valeurs par défaut non calibrées",
-        "own": "paramètres propres non calibrés"
-      }
+        "own": "paramètres propres non calibrés",
+        "partial": "en partie valeurs par défaut inchangées"
+      },
+      "assumedLots_one": "{{count}} site sans comptage ni limite réelle non compris",
+      "assumedLots_other": "{{count}} sites sans comptage ni limite réelle non compris"
     },
     "accumulations": {
       "title": "Plus grands cumuls",
@@ -2017,7 +2029,8 @@
       "noCount_other": "{{count}} sites sans nombre de véhicules",
       "boundaries_one": "{{count}} limite non vérifiée",
       "boundaries_other": "{{count}} limites non vérifiées",
-      "marked": "le rapport signale ces points comme provisoires."
+      "marked": "le rapport signale ces points comme provisoires.",
+      "pending": "Provisoire : {{analyzed}} sites analysés sur {{total}}"
     },
     "stockTrend": {
       "title": "Stock dans le temps",
@@ -2847,7 +2860,7 @@
     "assign": {
       "title_one": "Affecter {{count}} colonne supplémentaire",
       "title_other": "Affecter {{count}} colonnes supplémentaires",
-      "description": "L’application n’a pas reconnu ces colonnes. Affectez-les à un champ qu’aucune colonne ne remplit encore.",
+      "description": "D’abord les colonnes que l’application n’a pas reconnues, puis celles reconnues. Un champ n’est rempli que par une seule colonne.",
       "unused": "Ne pas utiliser",
       "fieldFor": "Champ pour la colonne {{column}}",
       "apply": "Appliquer l’affectation",
@@ -2857,7 +2870,9 @@
       "suggested_one": "{{count}} suggestion saisie – merci de vérifier et d’appliquer",
       "suggested_other": "{{count}} suggestions saisies – merci de vérifier et d’appliquer",
       "noSuggestion": "L’IA n’a trouvé aucune affectation adaptée",
-      "suggestFailed": "Suggestion IA indisponible"
+      "suggestFailed": "Suggestion IA indisponible",
+      "titleReassign": "Modifier l’affectation des colonnes",
+      "replaces": "{{field}} (au lieu de « {{column}} »)"
     },
     "issue": {
       "missingName": "Nom manquant – ligne ignorée",
@@ -2983,7 +2998,11 @@
     "rename": "Renommer",
     "renameThreadTitle": "Renommer la conversation",
     "threadName": "Nom",
-    "deleteThreadHint": "La conversation et ses messages sont supprimés. Cette action est irréversible."
+    "deleteThreadHint": "La conversation et ses messages sont supprimés. Cette action est irréversible.",
+    "numberCheck": {
+      "unsupported": "Ces chiffres ne figurent pas dans les données fournies à l’IA par l’application : {{numbers}}. Veuillez les vérifier.",
+      "checked": "Tous les chiffres figurent dans les données de l’application. Leur adéquation avec l’énoncé n’est pas vérifiée."
+    }
   },
   "review": {
     "start": "Vérifier",
@@ -3032,7 +3051,8 @@
     "aiOrderHint": "L’IA classe les points à vérifier de sorte que les sites où une vérification est le plus susceptible de modifier l’EAL grêle viennent en premier. Les points et les actions restent les mêmes.",
     "aiOrderFailed": "Ordre IA indisponible",
     "aiOrderFallback": "La vérification démarre dans l’ordre fixe.",
-    "progress": "Site {{position}} sur {{total}} · {{done}} terminés"
+    "progress": "Site {{position}} sur {{total}} · {{done}} terminés",
+    "marked": "« {{name}} » marqué comme vérifié"
   },
   "hailHistory": {
     "title": "Historique de grêle",
