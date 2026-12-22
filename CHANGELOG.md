@@ -78,6 +78,11 @@ the project follows [Semantic Versioning](https://semver.org/).
   (Dealer Vehicles OBB on Hugging Face) is linked above the headline, in the
   step "Count the vehicles" with its count error, and in the footer. The
   header, long titles and inline code now fit 320 px wide screens.
+- **No vehicles counted at the inner walls of a hall.** The roof filter
+  leaves 2 m at a building's edge for cars parked along the wall. Where the
+  cadastre splits one hall into adjoining buildings, it left the same room
+  at the inner wall, and a roof fixture there was counted. Existing counts
+  change with the next recount.
 - **The map shows every site when it opens.** The first fit to the portfolio
   could be cut off when the panels beside the map changed its width.
 - **Homepage: the six-step window is back.** The window with the six steps
@@ -463,7 +468,8 @@ the project follows [Semantic Versioning](https://semver.org/).
   where the screenshots were, and can be used right there: the locations
   list and map with each site's card, the lot outline (confirm it), the
   counted vehicles (correct the count) and the hail calculation with its
-  formula and weakest assumptions. They run in their frame on the page, on
+  formula and weakest assumptions. The map opens on the first site with its
+  counted vehicles. The demos run in their frame on the page, on
   phones too, and show only what works there: controls that need the
   installed app are left out, and a corrected count is scored on the page
   with the app's own risk model.

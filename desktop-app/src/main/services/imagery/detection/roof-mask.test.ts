@@ -98,6 +98,31 @@ describe("roof mask", () => {
     expect(result.vehicleCount).toBe(0);
   });
 
+  it("masks a roof fixture at the wall between two adjoining buildings", () => {
+    const annex = rect(40, 0, 60, 20);
+    const masked = excludeRoofDetections(
+      // On the inner wall, at an outer wall near it, and outside.
+      detectionAt([
+        [39, 10],
+        [41, 10],
+        [40.5, 1],
+        [30, -3],
+      ]),
+      [hall, annex],
+    );
+    expect(masked.vehicleCount).toBe(2);
+  });
+
+  it("keeps a vehicle in the gap or yard beside a second building", () => {
+    const detached = rect(41, 0, 60, 20);
+    const input = detectionAt([
+      [39.5, 10],
+      [40.5, 10],
+      [41.5, 10],
+    ]);
+    expect(excludeRoofDetections(input, [hall, detached])).toBe(input);
+  });
+
   it("leaves the detection untouched without footprints", () => {
     const detection = detectionAt([[10, 10]]);
     expect(excludeRoofDetections(detection, [])).toBe(detection);

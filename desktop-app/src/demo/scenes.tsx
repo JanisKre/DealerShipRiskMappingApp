@@ -1,10 +1,16 @@
 import "../renderer/src/components/theme/themeInit";
-import { StrictMode, useEffect, useMemo, useState } from "react";
+import {
+  StrictMode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
-import { Map as LeafletMap } from "leaflet";
+import { geoJSON, Map as LeafletMap } from "leaflet";
 import i18n from "@renderer/i18n";
 import "@renderer/styles/globals.css";
 import { ThemeProvider } from "@renderer/components/theme/ThemeProvider";
@@ -162,9 +168,41 @@ function SiteScene({
 
 /** The overview map was recorded from this zoom level on; further out is grey. */
 const MIN_RECORDED_ZOOM = 6;
+/** The map on the page (React's strict mode creates it twice). */
+let sceneMap: LeafletMap | null = null;
+function rememberMap(map: LeafletMap): void {
+  sceneMap = map;
+}
 LeafletMap.addInitHook(function (this: LeafletMap) {
   this.setMinZoom(MIN_RECORDED_ZOOM);
+  rememberMap(this);
 });
+
+/**
+ * The map scene opens on the first site, its lot filling the frame: the
+ * outline and the counted vehicles are what the demo is about.
+ */
+function useOpenOnFirstSite(enabled: boolean): void {
+  const first = useAppStore((s) => s.dealerships[0]);
+  const id = enabled ? first?.id : undefined;
+  const openOnSite = useEffectEvent((): void => {
+    const polygon = first?.boundary?.polygon;
+    if (!sceneMap || !polygon) return;
+    sceneMap.fitBounds(geoJSON(polygon).getBounds(), {
+      animate: false,
+      padding: [12, 12],
+      maxZoom: 19,
+    });
+  });
+  useEffect(() => {
+    if (!id) return;
+    useAppStore.getState().select(id);
+    // After the map moved to the selected site, and the panel beside it
+    // took its width.
+    const timer = setTimeout(openOnSite, 150);
+    return () => clearTimeout(timer);
+  }, [id]);
+}
 
 /** Below this width the map scene is the map alone, without the list. */
 const LIST_MIN_WIDTH_PX = 640;
@@ -367,6 +405,7 @@ function SceneRoot({
   useBasemapAttribution();
   useEmbeddedScroll(embedded);
   useReadySignal(embedded);
+  useOpenOnFirstSite(scene === "map");
   useEffect(() => {
     void i18n.changeLanguage(language);
     void loadPortfolio();

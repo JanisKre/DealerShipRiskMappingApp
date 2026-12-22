@@ -2,6 +2,7 @@ import type { DetectionBox, DetectionResult } from "@shared/types";
 import {
   distanceToRingM,
   ringAreaSqm,
+  unprojectPoint,
   type LonLat,
 } from "../../boundary/boundary-geometry";
 import type { OsmEvidence } from "../../boundary/osm-overpass";
@@ -161,24 +162,45 @@ function ringContains(ring: LonLat[], point: LonLat): boolean {
   return inside;
 }
 
-/** The footprint `point` lies at least `insetM` inside, if any. */
+function covers(r: IndexedRing, point: LonLat): boolean {
+  const [lon, lat] = point;
+  return (
+    lon >= r.minLon &&
+    lon <= r.maxLon &&
+    lat >= r.minLat &&
+    lat <= r.maxLat &&
+    ringContains(r.ring, point) &&
+    // A vehicle in a courtyard stands on open ground.
+    !r.holes.some((hole) => ringContains(hole, point))
+  );
+}
+
+/** Directions in which the roof around a point near an edge is probed. */
+const INSET_PROBES = 16;
+
+/**
+ * The footprint `point` lies at least `insetM` inside, if any. The inset is
+ * there for vehicles parked along an outer wall. A hall the cadastre splits
+ * into adjoining buildings has inner walls too: near one of those the point
+ * is on the roof when roof goes on for `insetM` in every direction.
+ */
 function roofOf(
   point: LonLat,
   rings: IndexedRing[],
   insetM: number,
 ): IndexedRing | undefined {
-  const [lon, lat] = point;
-  return rings.find(
-    (r) =>
-      lon >= r.minLon &&
-      lon <= r.maxLon &&
-      lat >= r.minLat &&
-      lat <= r.maxLat &&
-      ringContains(r.ring, point) &&
-      // A vehicle in a courtyard stands on open ground.
-      !r.holes.some((hole) => ringContains(hole, point)) &&
-      distanceToRingM(point, r.ring) >= insetM,
-  );
+  const around = rings.filter((r) => covers(r, point));
+  const inside = around.find((r) => distanceToRingM(point, r.ring) >= insetM);
+  if (inside || around.length === 0) return inside;
+  for (let i = 0; i < INSET_PROBES; i++) {
+    const angle = (2 * Math.PI * i) / INSET_PROBES;
+    const probe = unprojectPoint(
+      [insetM * Math.cos(angle), insetM * Math.sin(angle)],
+      point,
+    );
+    if (!rings.some((r) => covers(r, probe))) return undefined;
+  }
+  return around[0];
 }
 
 /**

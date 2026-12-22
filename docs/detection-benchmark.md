@@ -49,7 +49,9 @@ The pipeline works in these steps:
    - Intersection-over-smaller ≥ 0.7 or ≥ 0.8 respectively. This catches
      vehicles cut off at window seams.
 7. Drop detections on building roofs (`detection/roof-mask.ts`): a box centre
-   at least 2 m inside a building footprint is removed. The footprints are
+   at least 2 m inside a building footprint is removed. A wall shared by two
+   adjoining footprints is no edge: there the roof has to go on for 2 m in
+   every direction. The footprints are
    the union of OSM buildings and the official ones (nationwide building
    tiles and the state's building service, official-buildings.md). Solar
    panel rows and roof fixtures otherwise read as vehicles. Multi-storey and
@@ -152,16 +154,16 @@ per-class offsets, size filter, hard NMS) with `dealer_vehicles` 2026-10-10
 (YOLO11s-OBB) on the 99 validation tiles of the training split, 11 held-out
 dealership sites at 0.10 m/px, compared with the corrected labels per site.
 
-| Base confidence | Count MAE | Bias | Within 10 % |
-|---|---|---|---|
-| 0.15 | 26.3 | +17.8 % | 18 % |
-| 0.22 | 18.5 | +12.5 % | 36 % |
-| 0.30 | 12.0 | +8.1 % | 64 % |
-| 0.40 | 8.1 | +3.4 % | 73 % |
-| **0.45** | **8.5** | **+0.9 %** | **73 %** |
-| 0.50 | 8.4 | −0.5 % | 73 % |
-| 0.55 | 9.2 | −2.2 % | 82 % |
-| 0.60 | 10.4 | −4.5 % | 64 % |
+| Base confidence | Count MAE | Bias       | Within 10 % |
+| --------------- | --------- | ---------- | ----------- |
+| 0.15            | 26.3      | +17.8 %    | 18 %        |
+| 0.22            | 18.5      | +12.5 %    | 36 %        |
+| 0.30            | 12.0      | +8.1 %     | 64 %        |
+| 0.40            | 8.1       | +3.4 %     | 73 %        |
+| **0.45**        | **8.5**   | **+0.9 %** | **73 %**    |
+| 0.50            | 8.4       | −0.5 %     | 73 %        |
+| 0.55            | 9.2       | −2.2 %     | 82 %        |
+| 0.60            | 10.4      | −4.5 %     | 64 %        |
 
 0.45 is chosen for the smallest bias in the flat optimum between 0.40 and
 0.50.
@@ -204,20 +206,20 @@ for training. No model has seen any of the 120.
 the same sites, which flatters every model, and the public ones more
 because they had more settings to choose from):
 
-| Model | Source | Size | Conf | MAE (95 %) | Bias | Within 10 % | Precision | Recall |
-|---|---|---|---|---|---|---|---|---|
-| round-02 (shipped) | ours, DLR 3K lineage | 640 | 0.30 | 4.9 (3.2–6.7) | −0.7 % | 100 % | 94.7 % | 94.1 % |
-| scratch-01 | ours, own labels only | 640 | 0.30 | 5.8 (3.5–8.2) | −0.8 % | 85 % | 93.8 % | 93.0 % |
-| round-01 | ours | 640 | 0.35 | 6.5 (4.2–9.1) | −3.0 % | 80 % | 94.8 % | 92.0 % |
-| dealer-obb | ours | 640 | 0.45 | 8.6 (5.2–12.7) | −3.0 % | 70 % | 93.4 % | 90.6 % |
-| YOLO26x-OBB | Ultralytics, DOTA v1 | 448 | 0.02 | 16.9 (8.7–29.0) | −4.5 % | 60 % | 88.7 % | 84.7 % |
-| YOLO26m-OBB | Ultralytics, DOTA v1 | 448 | 0.02 | 21.9 (11.8–33.8) | −5.9 % | 55 % | 88.3 % | 83.2 % |
-| YOLO26s-OBB | Ultralytics, DOTA v1 | 448 | 0.05 | 23.4 (8.7–43.0) | −13.6 % | 65 % | 91.8 % | 79.4 % |
-| YOLO11x-OBB | Ultralytics, DOTA v1 | 640 | 0.02 | 24.2 (13.2–37.9) | −3.6 % | 60 % | 87.4 % | 84.2 % |
-| YOLO11m-OBB | Ultralytics, DOTA v1 | 448 | 0.10 | 26.1 (9.9–48.6) | −14.3 % | 65 % | 93.2 % | 80.0 % |
-| YOLO11s-OBB | Ultralytics, DOTA v1 | 448 | 0.05 | 32.6 (14.6–55.1) | −12.1 % | 45 % | 90.5 % | 79.6 % |
-| YOLO26s VisDrone | app default before dealer models | 640 | 0.20 | 36.5 (23.8–50.5) | −15.8 % | 30 % | 80.3 % | 67.6 % |
-| YOLOE-11L zero-shot | Ultralytics, text prompt | 1024 | 0.02 | 90.1 (67.0–116.3) | −42.9 % | 0 % | 51.0 % | 29.1 % |
+| Model               | Source                           | Size | Conf | MAE (95 %)        | Bias    | Within 10 % | Precision | Recall |
+| ------------------- | -------------------------------- | ---- | ---- | ----------------- | ------- | ----------- | --------- | ------ |
+| round-02 (shipped)  | ours, DLR 3K lineage             | 640  | 0.30 | 4.9 (3.2–6.7)     | −0.7 %  | 100 %       | 94.7 %    | 94.1 % |
+| scratch-01          | ours, own labels only            | 640  | 0.30 | 5.8 (3.5–8.2)     | −0.8 %  | 85 %        | 93.8 %    | 93.0 % |
+| round-01            | ours                             | 640  | 0.35 | 6.5 (4.2–9.1)     | −3.0 %  | 80 %        | 94.8 %    | 92.0 % |
+| dealer-obb          | ours                             | 640  | 0.45 | 8.6 (5.2–12.7)    | −3.0 %  | 70 %        | 93.4 %    | 90.6 % |
+| YOLO26x-OBB         | Ultralytics, DOTA v1             | 448  | 0.02 | 16.9 (8.7–29.0)   | −4.5 %  | 60 %        | 88.7 %    | 84.7 % |
+| YOLO26m-OBB         | Ultralytics, DOTA v1             | 448  | 0.02 | 21.9 (11.8–33.8)  | −5.9 %  | 55 %        | 88.3 %    | 83.2 % |
+| YOLO26s-OBB         | Ultralytics, DOTA v1             | 448  | 0.05 | 23.4 (8.7–43.0)   | −13.6 % | 65 %        | 91.8 %    | 79.4 % |
+| YOLO11x-OBB         | Ultralytics, DOTA v1             | 640  | 0.02 | 24.2 (13.2–37.9)  | −3.6 %  | 60 %        | 87.4 %    | 84.2 % |
+| YOLO11m-OBB         | Ultralytics, DOTA v1             | 448  | 0.10 | 26.1 (9.9–48.6)   | −14.3 % | 65 %        | 93.2 %    | 80.0 % |
+| YOLO11s-OBB         | Ultralytics, DOTA v1             | 448  | 0.05 | 32.6 (14.6–55.1)  | −12.1 % | 45 %        | 90.5 %    | 79.6 % |
+| YOLO26s VisDrone    | app default before dealer models | 640  | 0.20 | 36.5 (23.8–50.5)  | −15.8 % | 30 %        | 80.3 %    | 67.6 % |
+| YOLOE-11L zero-shot | Ultralytics, text prompt         | 1024 | 0.02 | 90.1 (67.0–116.3) | −42.9 % | 0 %         | 51.0 %    | 29.1 % |
 
 Even tuned on the very sites it is scored on, the best public model has
 about three times our MAE and roughly 10 points less recall. With 20 sites
@@ -226,6 +228,7 @@ data cannot rank round-02 above scratch-01. round-02 also trained on 9 of
 the 20 sites.
 
 **Limitations.**
+
 - The labels began as suggestions, first from DOTA YOLO11s-OBB and later
   from our own models, and were corrected by one person. Where a box is
   ambiguous, the labels may lean towards those models.
@@ -292,10 +295,10 @@ YOLO26s-OBB runs at 0.143 m/px, the pixel size of its best input size in the
 (448 px per tile). Its base confidence was chosen on the 28 validation sites
 from 0.05 to 0.40, then it was scored once on test (recorded in the ledger).
 
-| Model | Conf | MAE | WAPE | Bias | Within 10 % |
-|---|---|---|---|---|---|
-| Dealer Vehicles OBB 2026-12-22.2 (recommended) | 0.55 | 5.2 | 3.9 % | −1.3 % | 87 % |
-| YOLO26s-OBB, DOTA v1 (`Younicorn/yolo26s-obb-ONNX`) | 0.05 | 21.0 | 15.7 % | −12.1 % | 52 % |
+| Model                                               | Conf | MAE  | WAPE   | Bias    | Within 10 % |
+| --------------------------------------------------- | ---- | ---- | ------ | ------- | ----------- |
+| Dealer Vehicles OBB 2026-12-22.2 (recommended)      | 0.55 | 5.2  | 3.9 %  | −1.3 %  | 87 %        |
+| YOLO26s-OBB, DOTA v1 (`Younicorn/yolo26s-obb-ONNX`) | 0.05 | 21.0 | 15.7 % | −12.1 % | 52 %        |
 
 **Limitations.** 0.05 is the lowest threshold a manifest allows; a lower one
 might miss fewer vehicles. Most test labels are model-assisted and may lean
@@ -318,10 +321,10 @@ the 28 validation sites (4,146 vehicles) by the rule of the
 0.10 m/px and 0.05 to 0.40: 0.143 m/px at 0.10 (WAPE 20.5 %, bias −11.7 %).
 Then it was scored once on test (recorded in the ledger).
 
-| Model | Conf | MAE | WAPE | Bias | Within 10 % |
-|---|---|---|---|---|---|
-| YOLO11s-OBB, DOTA v1 (before) | 0.10 | 18.7 | 14.0 % | −8.6 % | 52 % |
-| Dealer Vehicles OBB 2026-12-22.2 (after) | 0.55 | 5.2 | 3.9 % | −1.3 % | 87 % |
+| Model                                    | Conf | MAE  | WAPE   | Bias   | Within 10 % |
+| ---------------------------------------- | ---- | ---- | ------ | ------ | ----------- |
+| YOLO11s-OBB, DOTA v1 (before)            | 0.10 | 18.7 | 14.0 % | −8.6 % | 52 %        |
+| Dealer Vehicles OBB 2026-12-22.2 (after) | 0.55 | 5.2  | 3.9 %  | −1.3 % | 87 %        |
 
 On the 20 best-labelled test sites (2,880 vehicles) the WAPE is 12.0 %
 before and 4.9 % after, the bias −9.3 % and −3.7 %.
@@ -357,13 +360,13 @@ never saw any of the 20.
 labels after the audit. Cells are count MAE / bias / share of sites within
 10 %:
 
-| Base confidence | dealer_vehicles 2026-10-10 | round 01 | **round 02** | scratch-01 |
-|---|---|---|---|---|
-| 0.30 | 8.1 / +1.6 % / 70 % | 7.0 / −2.2 % / 85 % | **5.7 / −2.0 % / 100 %** | 6.5 / −2.2 % / 85 % |
-| 0.35 | 8.1 / −1.0 % / 85 % | 7.2 / −3.9 % / 75 % | 7.1 / −3.4 % / 80 % | 7.4 / −3.4 % / 75 % |
-| 0.40 | 8.9 / −3.6 % / 80 % | 9.4 / −6.0 % / 70 % | 8.6 / −4.8 % / 75 % | 8.2 / −4.3 % / 70 % |
-| 0.45 | 11.2 / −5.8 % / 70 % | 11.5 / −7.4 % / 55 % | 9.6 / −5.9 % / 70 % | 9.0 / −5.3 % / 70 % |
-| 0.50 | 13.1 / −7.5 % / 65 % | 13.3 / −8.6 % / 50 % | 11.2 / −7.0 % / 60 % | 10.2 / −6.2 % / 70 % |
+| Base confidence | dealer_vehicles 2026-10-10 | round 01             | **round 02**             | scratch-01           |
+| --------------- | -------------------------- | -------------------- | ------------------------ | -------------------- |
+| 0.30            | 8.1 / +1.6 % / 70 %        | 7.0 / −2.2 % / 85 %  | **5.7 / −2.0 % / 100 %** | 6.5 / −2.2 % / 85 %  |
+| 0.35            | 8.1 / −1.0 % / 85 %        | 7.2 / −3.9 % / 75 %  | 7.1 / −3.4 % / 80 %      | 7.4 / −3.4 % / 75 %  |
+| 0.40            | 8.9 / −3.6 % / 80 %        | 9.4 / −6.0 % / 70 %  | 8.6 / −4.8 % / 75 %      | 8.2 / −4.3 % / 70 %  |
+| 0.45            | 11.2 / −5.8 % / 70 %       | 11.5 / −7.4 % / 55 % | 9.6 / −5.9 % / 70 %      | 9.0 / −5.3 % / 70 %  |
+| 0.50            | 13.1 / −7.5 % / 65 %       | 13.3 / −8.6 % / 50 % | 11.2 / −7.0 % / 60 %     | 10.2 / −6.2 % / 70 % |
 
 On the 11 original validation sites, which no model trained on
 (`evaluate.py` per site, best of 0.25–0.50), all four models lie within
@@ -414,14 +417,14 @@ SHA-256 of both files:
 with the app's own window inference (`npm run benchmark:detection`, the
 11 held-out sites, 99 tiles, 1,638 labelled vehicles):
 
-| Base confidence | dealer_vehicles 2026-10-10 | Pseudo-label run (YOLO11s) | YOLO26s run |
-|---|---|---|---|
-| 0.30 | 11.0 / +7.4 % / 64 % | 12.5 / +7.3 % / 55 % | **7.8 / −1.2 % / 73 %** |
-| 0.35 | 9.1 / +5.3 % / 64 % | 11.2 / +5.4 % / 73 % | 8.5 / −4.0 % / 82 % |
-| 0.40 | **7.5 / +2.7 % / 73 %** | 8.9 / +3.5 % / 82 % | 10.9 / −6.1 % / 73 % |
-| 0.45 | 8.0 / +0.2 % / 73 % | 8.9 / +2.0 % / 73 % | 13.6 / −8.6 % / 64 % |
-| 0.50 | 8.1 / −1.2 % / 82 % | **8.6 / +0.7 % / 82 %** | 17.6 / −11.8 % / 45 % |
-| 0.55 | 8.9 / −2.8 % / 82 % | 9.3 / −1.2 % / 82 % | 22.3 / −15.0 % / 36 % |
+| Base confidence | dealer_vehicles 2026-10-10 | Pseudo-label run (YOLO11s) | YOLO26s run             |
+| --------------- | -------------------------- | -------------------------- | ----------------------- |
+| 0.30            | 11.0 / +7.4 % / 64 %       | 12.5 / +7.3 % / 55 %       | **7.8 / −1.2 % / 73 %** |
+| 0.35            | 9.1 / +5.3 % / 64 %        | 11.2 / +5.4 % / 73 %       | 8.5 / −4.0 % / 82 %     |
+| 0.40            | **7.5 / +2.7 % / 73 %**    | 8.9 / +3.5 % / 82 %        | 10.9 / −6.1 % / 73 %    |
+| 0.45            | 8.0 / +0.2 % / 73 %        | 8.9 / +2.0 % / 73 %        | 13.6 / −8.6 % / 64 %    |
+| 0.50            | 8.1 / −1.2 % / 82 %        | **8.6 / +0.7 % / 82 %**    | 17.6 / −11.8 % / 45 %   |
+| 0.55            | 8.9 / −2.8 % / 82 %        | 9.3 / −1.2 % / 82 %        | 22.3 / −15.0 % / 36 %   |
 
 Cells are count MAE / bias / share of sites within 10 %. The pseudo-label run
 (`make_dataset.py --pseudo`, 24 unreviewed sites added from model labels) and
@@ -493,15 +496,15 @@ fixed seed (`bootstrapMaeInterval`), so a rerun gives the same interval.
 **Measurement.** round 02 (shipped), 20 validation sites, 0.10 m/px state
 orthophotos, 3 × 3 tiles per site.
 
-| Base confidence | tiles: MAE (90 %) | tiles: bias | mosaic: MAE (90 %) | mosaic: bias | mosaic: within 10 % |
-|---|---|---|---|---|---|
-| **0.30** (shipped) | 5.7 (4.2–7.3) | −2.0 % | 7.7 (5.5–9.9) | +3.4 % | 90 % |
-| 0.35 | 7.0 (5.2–9.1) | −3.4 % | 7.7 (5.8–9.7) | +2.5 % | 85 % |
-| 0.40 | 8.6 (6.5–10.8) | −4.8 % | 7.2 (5.5–9.0) | +1.3 % | 90 % |
-| 0.45 | 9.6 (7.3–12.0) | −5.9 % | 7.2 (5.7–8.8) | +0.2 % | 90 % |
-| 0.50 | 11.2 (8.9–13.4) | −7.0 % | 7.0 (5.5–8.7) | −0.3 % | 90 % |
-| 0.55 | 12.9 (10.7–15.3) | −8.1 % | 7.2 (5.5–8.9) | −1.5 % | 80 % |
-| 0.60 | 14.8 (12.4–17.2) | −9.3 % | 7.4 (5.5–9.4) | −2.4 % | 70 % |
+| Base confidence    | tiles: MAE (90 %) | tiles: bias | mosaic: MAE (90 %) | mosaic: bias | mosaic: within 10 % |
+| ------------------ | ----------------- | ----------- | ------------------ | ------------ | ------------------- |
+| **0.30** (shipped) | 5.7 (4.2–7.3)     | −2.0 %      | 7.7 (5.5–9.9)      | +3.4 %       | 90 %                |
+| 0.35               | 7.0 (5.2–9.1)     | −3.4 %      | 7.7 (5.8–9.7)      | +2.5 %       | 85 %                |
+| 0.40               | 8.6 (6.5–10.8)    | −4.8 %      | 7.2 (5.5–9.0)      | +1.3 %       | 90 %                |
+| 0.45               | 9.6 (7.3–12.0)    | −5.9 %      | 7.2 (5.7–8.8)      | +0.2 %       | 90 %                |
+| 0.50               | 11.2 (8.9–13.4)   | −7.0 %      | 7.0 (5.5–8.7)      | −0.3 %       | 90 %                |
+| 0.55               | 12.9 (10.7–15.3)  | −8.1 %      | 7.2 (5.5–8.9)      | −1.5 %       | 80 %                |
+| 0.60               | 14.8 (12.4–17.2)  | −9.3 %      | 7.4 (5.5–9.4)      | −2.4 %       | 70 %                |
 
 Ground truth: 3,093 labelled boxes on the tiles, 2,813 vehicles on the
 mosaics (280 vehicles, 9 %, were cut by a seam and labelled twice).
@@ -571,7 +574,7 @@ estimates; their bootstrap intervals are reported alongside).
 Until that check exists the `gold-labels` gate fails and no model is
 published.
 
-*Reconciling with the assisted labels (2026-12).* The first gold check
+_Reconciling with the assisted labels (2026-12)._ The first gold check
 (20 test sites, 180 tiles, one blind pass) failed: against the blind pass
 the assisted labels had a miss rate of 9.3 % and a count bias of +4.4 %.
 A look at all 339 boxes only one pass had showed errors on both sides: the
@@ -588,7 +591,7 @@ report records the adjudication (`adjudication.json`) and the model card
 states it. The edge rule for every pass: a vehicle cut by the tile edge is
 labelled when a recognisable part of it lies in the tile.
 
-*Result and relabelling (2026-12).* Against the reconciled labels (3116
+_Result and relabelling (2026-12)._ Against the reconciled labels (3116
 vehicles on the 20 sites) the assisted labels had a miss rate of 7.9 %
 and a count bias of −2.25 % (95 % −3.8 % to −1.1 %), so the check failed
 again. At any overlap, about 100 vehicles (3.2 %, mostly dark vehicles in
@@ -606,7 +609,7 @@ limitation that vehicles every pass missed are still missing. The model
 under test never trained on test sites, so replacing their labels needs no
 new training.
 
-*Targeted check of the remaining 40 test sites (2026-12-22).* The owner
+_Targeted check of the remaining 40 test sites (2026-12-22)._ The owner
 chose a cheaper step for these sites instead of the blind pass: the public
 DOTA model YOLO26x, which never saw our labels, proposes vehicles that no
 label covers (`autolabel.py --audit --missing-only 0.02`, eight passes at
@@ -618,7 +621,7 @@ not bring the assisted labels under the 1 % limits. It does not count as
 relabelling: these sites are not recorded in `data/test_labels.json`, and
 the `gold-labels` gate is unchanged.
 
-*Analysis fixed before scoring (2026-12-22).* The candidate has not been
+_Analysis fixed before scoring (2026-12-22)._ The candidate has not been
 scored on test yet (empty test ledger). The label limits of 1 % stay, and
 the assisted labels fail them (7.9 % missed, count bias −2.25 %). The owner
 stopped the targeted check after 24 of 144 tiles (6 sites, 30 vehicles
@@ -637,8 +640,8 @@ Limits: one person labelled everything, the reconciliation was not
 independent, and 20 sites give wide intervals. The 24 checked tiles make
 those sites slightly better than the measured error suggests.
 
-*Result of `cand-2026-12-s0` (public version `2026-12-22`; later card revisions such as `.1` share its weights; scored once, 2026-12-22, confidence 0.55
-chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
+_Result of `cand-2026-12-s0` (public version `2026-12-22`; later card revisions such as `.1` share its weights; scored once, 2026-12-22, confidence 0.55
+chosen on validation)._ Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
 (95 % 3.1 to 7.4), count bias −3.7 % (−6.5 to −1.4), MAE 7.1 vehicles. Other
 40 sites: WAPE 3.3 %, bias 0.0 %. All 60: WAPE 3.9 % (3.0 to 4.9), bias
 −1.3 %, MAE 5.2. Against round-02, paired: −0.42 vehicles per site (−1.65 to
@@ -671,17 +674,17 @@ counts, not an inventory.
 
 ## Benchmark runs
 
-| Date | Model | Imagery | Sites | Count MAE | Bias | Within 10 % |
-|---|---|---|---|---|---|---|
-| 2026-11-13 | dealer_vehicles 2026-10-10, base conf 0.22 | State DOP tiles, 0.10 m/px | 11 | 18.5 | +12.5 % | 36 % |
-| 2026-11-13 | dealer_vehicles 2026-10-10, base conf 0.45 | State DOP tiles, 0.10 m/px | 11 | 8.5 | +0.9 % | 73 % |
-| 2026-11-14 | dealer_vehicles 2026-10-10, base conf 0.45 (shipped) | State DOP tiles, 0.10 m/px | 11 | 8.0 | +0.2 % | 73 % |
-| 2026-11-14 | Pseudo-label run 2026-11-14, base conf 0.50 | State DOP tiles, 0.10 m/px | 11 | 8.6 | +0.7 % | 82 % |
-| 2026-11-14 | YOLO26s run 2026-11-14, base conf 0.30 | State DOP tiles, 0.10 m/px | 11 | 7.8 | −1.2 % | 73 % |
-| 2026-11-19 | dealer_vehicles 2026-10-10, base conf 0.45, audited labels | State DOP tiles, 0.10 m/px | 20 | 11.2 | −5.8 % | 70 % |
-| 2026-11-19 | round 02, base conf 0.30 (shipped from v0.6.0) | State DOP tiles, 0.10 m/px | 20 | 5.7 | −2.0 % | 100 % |
-| 2026-11-19 | scratch-01, base conf 0.30 (no validation site in training) | State DOP tiles, 0.10 m/px | 20 | 6.5 | −2.2 % | 85 % |
-| 2026-11-21 | round 02, base conf 0.30, **mosaic (app pipeline)** | State DOP tiles, 0.10 m/px | 20 | 7.7 (5.5–9.9) | +3.4 % | 90 % |
-| 2026-11-21 | round 02, base conf 0.45, mosaic (app pipeline) | State DOP tiles, 0.10 m/px | 20 | 7.2 (5.7–8.8) | +0.2 % | 90 % |
-| 2026-12-22 | round 02, base conf 0.30, mosaic, **test sites** | State DOP tiles, 0.10 m/px | 60 | 5.6 | +1.1 % | 83 % |
-| 2026-12-22 | 2026-12-22, base conf 0.55, mosaic, **test sites** | State DOP tiles, 0.10 m/px | 60 | 5.2 | −1.3 % | 87 % |
+| Date       | Model                                                       | Imagery                    | Sites | Count MAE     | Bias    | Within 10 % |
+| ---------- | ----------------------------------------------------------- | -------------------------- | ----- | ------------- | ------- | ----------- |
+| 2026-11-13 | dealer_vehicles 2026-10-10, base conf 0.22                  | State DOP tiles, 0.10 m/px | 11    | 18.5          | +12.5 % | 36 %        |
+| 2026-11-13 | dealer_vehicles 2026-10-10, base conf 0.45                  | State DOP tiles, 0.10 m/px | 11    | 8.5           | +0.9 %  | 73 %        |
+| 2026-11-14 | dealer_vehicles 2026-10-10, base conf 0.45 (shipped)        | State DOP tiles, 0.10 m/px | 11    | 8.0           | +0.2 %  | 73 %        |
+| 2026-11-14 | Pseudo-label run 2026-11-14, base conf 0.50                 | State DOP tiles, 0.10 m/px | 11    | 8.6           | +0.7 %  | 82 %        |
+| 2026-11-14 | YOLO26s run 2026-11-14, base conf 0.30                      | State DOP tiles, 0.10 m/px | 11    | 7.8           | −1.2 %  | 73 %        |
+| 2026-11-19 | dealer_vehicles 2026-10-10, base conf 0.45, audited labels  | State DOP tiles, 0.10 m/px | 20    | 11.2          | −5.8 %  | 70 %        |
+| 2026-11-19 | round 02, base conf 0.30 (shipped from v0.6.0)              | State DOP tiles, 0.10 m/px | 20    | 5.7           | −2.0 %  | 100 %       |
+| 2026-11-19 | scratch-01, base conf 0.30 (no validation site in training) | State DOP tiles, 0.10 m/px | 20    | 6.5           | −2.2 %  | 85 %        |
+| 2026-11-21 | round 02, base conf 0.30, **mosaic (app pipeline)**         | State DOP tiles, 0.10 m/px | 20    | 7.7 (5.5–9.9) | +3.4 %  | 90 %        |
+| 2026-11-21 | round 02, base conf 0.45, mosaic (app pipeline)             | State DOP tiles, 0.10 m/px | 20    | 7.2 (5.7–8.8) | +0.2 %  | 90 %        |
+| 2026-12-22 | round 02, base conf 0.30, mosaic, **test sites**            | State DOP tiles, 0.10 m/px | 60    | 5.6           | +1.1 %  | 83 %        |
+| 2026-12-22 | 2026-12-22, base conf 0.55, mosaic, **test sites**          | State DOP tiles, 0.10 m/px | 60    | 5.2           | −1.3 %  | 87 %        |

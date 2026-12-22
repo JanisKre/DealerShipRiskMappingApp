@@ -20,7 +20,8 @@ control that would need the installed app is left out, not refused.
   the real components without the app's shell (no sidebar, settings,
   dashboard or assistant). The map scene is the list of sites (left out
   below 640 px), the map, its zoom buttons and each site's card; legend,
-  layers, menus and the card's buttons are hidden (`MapSceneStyle`). The
+  layers, menus and the card's buttons are hidden (`MapSceneStyle`). It opens on the
+  first site, its lot filling the frame. The
   outline scene leaves out editing on the map and other suggestions, which
   need a new vehicle count.
 - Embedded in the homepage, a scene tells the page when it shows its sites
