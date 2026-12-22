@@ -74,6 +74,12 @@ the project follows [Semantic Versioning](https://semver.org/).
   AI feature sends, the request rule for known servers, and the accuracy of
   the count as measured through the app's own pipeline. The homepage no
   longer names a model family the app does not ship.
+- **Homepage names the vehicle model.** The published detection model
+  (Dealer Vehicles OBB on Hugging Face) is linked above the headline, in the
+  step "Count the vehicles" with its count error, and in the footer. The
+  header, long titles and inline code now fit 320 px wide screens.
+- **The map shows every site when it opens.** The first fit to the portfolio
+  could be cut off when the panels beside the map changed its width.
 - **Homepage: the six-step window is back.** The window with the six steps
   of a portfolio run stands next to the headline again; each step now leads
   to its part of the page or of the user guide. The numbered areas on the
@@ -457,7 +463,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   where the screenshots were, and can be used right there: the locations
   list and map with each site's card, the lot outline (confirm it), the
   counted vehicles (correct the count) and the hail calculation with its
-  formula and weakest assumptions. On phones the map opens on its own page.
+  formula and weakest assumptions. They run in their frame on the page, on
+  phones too, and show only what works there: controls that need the
+  installed app are left out, and a corrected count is scored on the page
+  with the app's own risk model.
   The demos are the app's own components (`desktop-app/src/demo`), built
   for the browser without the app's shell and answered from a recording of
   the app on the public sample portfolio. The site stays static: answers

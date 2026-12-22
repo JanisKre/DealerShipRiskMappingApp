@@ -93,7 +93,8 @@ export function BoundaryPanel({
   inReview = false,
 }: {
   d: AnalyzedDealership;
-  onEditOnMap: () => void;
+  /** Absent where there is no map to edit on: the button is then left out. */
+  onEditOnMap?: () => void;
   /**
    * The review strip above already says why the boundary is open and
    * confirms it; the panel then leaves both out instead of repeating them.
@@ -260,10 +261,12 @@ export function BoundaryPanel({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={onEditOnMap}>
-          <Pencil className="size-3.5" />
-          {t("dashboard.detailDialog.boundaryEditOnMap")}
-        </Button>
+        {onEditOnMap && (
+          <Button size="sm" variant="outline" onClick={onEditOnMap}>
+            <Pencil className="size-3.5" />
+            {t("dashboard.detailDialog.boundaryEditOnMap")}
+          </Button>
+        )}
         {d.boundaryBeforeManualEdit && (
           <Tooltip delayDuration={150}>
             <TooltipTrigger asChild>

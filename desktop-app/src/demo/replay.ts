@@ -9,6 +9,8 @@ import type {
   DealershipInput,
   Session,
 } from "@shared/types";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { assessRisk } from "../main/services/analysis/risk/assess";
 
 /** The preload bridge's type (src/preload/index.d.ts declares window.api). */
 type DrmApi = Window["api"];
@@ -21,6 +23,8 @@ type DrmApi = Window["api"];
  *   recorded answer of the closest call (map views differ by a few metres);
  * - portfolios, settings, dashboards and conversations live in memory, so
  *   edits work until the page is reloaded;
+ * - a changed count or a confirmed outline is scored with the app's own risk
+ *   model (assessRisk), on the page;
  * - an analysis replays the recorded result of a sample site;
  * - what needs the computer or a network service (exports, backups, AI,
  *   addresses outside the sample) is refused with a short note.
@@ -416,6 +420,21 @@ export async function createReplayApi(options: {
       job: job && job.sessionId === sessionId ? job : null,
       outcomes: job && job.sessionId === sessionId ? clone(pending) : [],
     }),
+    scoreRisk: (...args: Parameters<DrmApi["scoreRisk"]>) => {
+      const [, , assetValue, detection, boundary, parameters] = args;
+      const [natCat, hailZone, postalCode] = [args[6], args[7], args[8]];
+      return assessRisk({
+        assetValue: assetValue ?? 0,
+        detection,
+        boundary,
+        hailZone,
+        parameters: parameters ?? DEFAULT_RISK_PARAMETERS,
+        natCat,
+        postalCode,
+        // Every sample site has a hail zone, so the weather is never read.
+        weather: { hailProbability: 0 },
+      });
+    },
     checkForUpdates: () => first("updateStatus") ?? { state: "idle" },
   };
 

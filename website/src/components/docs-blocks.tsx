@@ -28,7 +28,7 @@ export function H2({ id, children }: { id: string; children: React.ReactNode }):
 
 export function Code({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <code className="bg-muted rounded px-1.5 py-0.5 text-[0.85em]">{children}</code>
+    <code className="bg-muted rounded px-1.5 py-0.5 text-[0.85em] [overflow-wrap:anywhere]">{children}</code>
   );
 }
 

@@ -1,8 +1,7 @@
 /**
- * Screenshots of the desktop app on the public sample portfolio, one file per
- * language and colour scheme (scripts/capture-screenshots.cjs writes them).
- * `vehicles` is an image-only close-up and has a single file. They stand in
- * for the click demos until a visitor starts one (components/live-demo.tsx).
+ * Pictures of the click demos, one file per scene, language and colour
+ * scheme (scripts/capture-screenshots.cjs writes them from the built demo).
+ * They stand in for a demo until it has loaded (components/live-demo.tsx).
  */
 const FILES = import.meta.glob<string>("../assets/screenshots/*.webp", {
   eager: true,
@@ -10,22 +9,11 @@ const FILES = import.meta.glob<string>("../assets/screenshots/*.webp", {
   import: "default",
 });
 
-const SHOTS = {
-  map: { width: 2400, height: 1500, localized: true },
-  boundary: { width: 1660, height: 690, localized: true },
-  vehicles: { width: 1200, height: 500, localized: false },
-  risk: { width: 1660, height: 610, localized: true },
-} as const satisfies Record<string, { width: number; height: number; localized: boolean }>;
+export type Shot = "map" | "boundary" | "vehicles" | "hail";
 
-export type Shot = keyof typeof SHOTS;
-
-/** The picture of a shot in a language and colour scheme, with its size. */
-export function shotImage(
-  shot: Shot,
-  lang: "en" | "de" | "fr",
-  dark: boolean,
-): { src: string; width: number; height: number } {
-  const { width, height, localized } = SHOTS[shot];
-  const name = localized ? `app-${shot}-${lang}-${dark ? "dark" : "light"}` : `app-${shot}`;
-  return { src: FILES[`../assets/screenshots/${name}.webp`], width, height };
+/** The picture of a scene in a language and colour scheme. */
+export function shotImage(shot: Shot, lang: "en" | "de" | "fr", dark: boolean): string {
+  return FILES[
+    `../assets/screenshots/demo-${shot}-${lang}-${dark ? "dark" : "light"}.webp`
+  ];
 }

@@ -24,7 +24,7 @@ export function SiteHeader({ page }: { page: Page }): React.JSX.Element {
 
   return (
     <header className="bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <a
           href={sitePath(page, "home")}
           className="flex items-center gap-2 font-semibold"
@@ -32,7 +32,7 @@ export function SiteHeader({ page }: { page: Page }): React.JSX.Element {
           <Logo className="size-7" />
           <span className="hidden sm:inline">Dealership Risk Mapping</span>
         </a>
-        <nav className="text-muted-foreground flex items-center gap-4 text-sm sm:gap-6">
+        <nav className="text-muted-foreground flex items-center gap-3 text-sm sm:gap-6">
           {nav.map((item) => (
             <a
               key={item.href}

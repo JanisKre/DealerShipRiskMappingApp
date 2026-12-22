@@ -1,6 +1,11 @@
 import type { HailZone, NatCatAssessment, PerilScore } from "@shared/types";
 import { hailZoneToScore } from "@shared/risk-math";
-import type { WeatherMetrics } from "../../hail/weather.service";
+
+/** What the weather proxy contributes (hail/weather.service.ts). */
+export interface WeatherMetrics {
+  hailProbability: number; // 0..1 (derived from CAPE frequency)
+  [key: string]: number;
+}
 
 /**
  * Hail score: a licensed provider's value, else the postcode hail zone, else

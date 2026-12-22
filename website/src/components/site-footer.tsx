@@ -1,6 +1,6 @@
 import { Logo } from "@/components/logo";
 import { type Localized, useLang } from "@/lib/i18n";
-import { type Page, RELEASES_URL, REPO_URL, repoFile, sitePath } from "@/lib/site";
+import { MODEL_URL, type Page, RELEASES_URL, REPO_URL, repoFile, sitePath } from "@/lib/site";
 
 const T: Localized<{
   tagline: string;
@@ -11,6 +11,7 @@ const T: Localized<{
   download: string;
   releases: string;
   changelog: string;
+  model: string;
   quickStart: string;
   architecture: string;
   riskModel: string;
@@ -30,6 +31,7 @@ const T: Localized<{
     download: "Download",
     releases: "Releases",
     changelog: "Changelog",
+    model: "Model on Hugging Face",
     quickStart: "Quick start",
     architecture: "Architecture",
     riskModel: "Risk model",
@@ -49,6 +51,7 @@ const T: Localized<{
     download: "Download",
     releases: "Releases",
     changelog: "Changelog",
+    model: "Modell auf Hugging Face",
     quickStart: "Schnellstart",
     architecture: "Architektur",
     riskModel: "Risikomodell",
@@ -68,6 +71,7 @@ const T: Localized<{
     download: "Télécharger",
     releases: "Versions",
     changelog: "Journal des modifications",
+    model: "Modèle sur Hugging Face",
     quickStart: "Démarrage rapide",
     architecture: "Architecture",
     riskModel: "Modèle de risque",
@@ -90,6 +94,7 @@ export function SiteFooter({ page }: { page: Page }): React.JSX.Element {
         { href: sitePath(page, "home", "#download"), label: t.download },
         { href: RELEASES_URL, label: t.releases },
         { href: repoFile("CHANGELOG.md"), label: t.changelog },
+        { href: MODEL_URL, label: t.model },
       ],
     },
     {

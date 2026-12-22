@@ -1,9 +1,10 @@
 import "../renderer/src/components/theme/themeInit";
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
+import { Map as LeafletMap } from "leaflet";
 import i18n from "@renderer/i18n";
 import "@renderer/styles/globals.css";
 import { ThemeProvider } from "@renderer/components/theme/ThemeProvider";
@@ -28,8 +29,8 @@ import type { AnalyzedDealership } from "@shared/types";
  * The scenes of the website: each shows one part of the app, the real
  * components on the sample sites, and nothing else.
  *
- * - `map`: the locations list and the map, with the detail dialog;
- * - `boundary`: the lot outline of one site, its suggestions and confidence;
+ * - `map`: the locations list and the map, with each site's card;
+ * - `boundary`: the lot outline of one site and its confidence;
  * - `vehicles`: the counted vehicles on the aerial image and the count;
  * - `hail`: the expected hail loss with its formula and weakest assumptions.
  */
@@ -39,27 +40,18 @@ export type Scene = (typeof SCENES)[number];
 const TEXT = {
   en: {
     site: "Sample site",
-    onlyApp: "Editing on the map is part of the installed app.",
     bar: "Web demo · sample data · changes reset on reload",
     getApp: "Get the app",
-    wheel: "Click the map to zoom with the scroll wheel, or hold Ctrl/⌘.",
   },
   de: {
     site: "Beispielstandort",
-    onlyApp: "Auf der Karte bearbeiten geht in der installierten App.",
     bar: "Web-Demo · Beispieldaten · Änderungen gehen beim Neuladen verloren",
     getApp: "App holen",
-    wheel:
-      "Zum Zoomen mit dem Mausrad erst in die Karte klicken, oder Strg/⌘ halten.",
   },
   fr: {
     site: "Site d’exemple",
-    onlyApp:
-      "La modification sur la carte se fait dans l’application installée.",
     bar: "Démo web · données d’exemple · modifications perdues au rechargement",
     getApp: "Obtenir l’application",
-    wheel:
-      "Cliquez sur la carte pour zoomer avec la molette, ou maintenez Ctrl/⌘.",
   },
 } as const;
 
@@ -74,13 +66,11 @@ async function loadPortfolio(): Promise<void> {
 function SitePanel({
   scene,
   d,
-  language,
 }: {
   scene: Exclude<Scene, "map">;
   d: AnalyzedDealership;
-  language: Language;
 }): React.JSX.Element {
-  if (scene === "boundary") return <BoundaryScene d={d} language={language} />;
+  if (scene === "boundary") return <BoundaryScene d={d} />;
   if (scene === "vehicles") {
     return (
       <div className="space-y-4">
@@ -92,32 +82,32 @@ function SitePanel({
   }
   return (
     <div className="space-y-4">
+      {/* The inputs' last line points to the image history, not shown here. */}
+      <style>{"ul.list-disc > li:last-child { display: none; }"}</style>
       <HailOverview d={d} />
       <ChallengeSection d={d} />
     </div>
   );
 }
 
-/** The outline, its suggestions, and confirming it as in the detail dialog. */
-function BoundaryScene({
-  d,
-  language,
-}: {
-  d: AnalyzedDealership;
-  language: Language;
-}): React.JSX.Element {
+/** The outline, and confirming it as in the detail dialog. */
+function BoundaryScene({ d }: { d: AnalyzedDealership }): React.JSX.Element {
   const { t } = useTranslation();
   const confirmBoundary = useAppStore((s) => s.confirmBoundary);
   const open =
     d.boundary != null &&
     d.boundary.source !== "manual" &&
     d.boundary.confirmedAt == null;
+  // Another suggestion would need the vehicles counted again inside it,
+  // which only the installed app can do: the panel shows the outline alone.
+  const shown = useMemo(
+    () =>
+      d.boundary ? { ...d, boundary: { ...d.boundary, candidates: [] } } : d,
+    [d],
+  );
   return (
     <div className="space-y-3">
-      <BoundaryPanel
-        d={d}
-        onEditOnMap={() => notify.info(TEXT[language].onlyApp)}
-      />
+      <BoundaryPanel d={shown} />
       {open && (
         <Button
           size="sm"
@@ -141,30 +131,49 @@ function SiteScene({
 }): React.JSX.Element | null {
   const dealerships = useAppStore((s) => s.dealerships);
   const [id, setId] = useState<string | null>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  useSizeSignal(content);
   const d = dealerships.find((x) => x.id === id) ?? dealerships[0];
   if (!d) return null;
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 overflow-y-auto p-4 sm:p-6">
-      <Tabs value={d.id} onValueChange={setId}>
-        <TabsList aria-label={TEXT[language].site} className="w-full">
-          {dealerships.map((x) => (
-            <TabsTrigger key={x.id} value={x.id}>
-              {x.name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <SitePanel scene={scene} d={d} language={language} />
+    <div className="h-full overflow-y-auto">
+      <div
+        ref={setContent}
+        className="mx-auto flex max-w-3xl flex-col gap-4 p-4 sm:p-6"
+      >
+        <Tabs value={d.id} onValueChange={setId}>
+          <TabsList aria-label={TEXT[language].site} className="w-full">
+            {dealerships.map((x) => (
+              <TabsTrigger
+                key={x.id}
+                value={x.id}
+                className="max-[340px]:px-1 max-[340px]:text-xs"
+              >
+                {x.name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <SitePanel scene={scene} d={d} />
+      </div>
     </div>
   );
 }
 
+/** The overview map was recorded from this zoom level on; further out is grey. */
+const MIN_RECORDED_ZOOM = 6;
+LeafletMap.addInitHook(function (this: LeafletMap) {
+  this.setMinZoom(MIN_RECORDED_ZOOM);
+});
+
+/** Below this width the map scene is the map alone, without the list. */
+const LIST_MIN_WIDTH_PX = 640;
+
 /**
- * The map scene is the overview: the list, the map and each site's card on
- * it. Adding addresses, the list's actions, the detail dialog (the other
- * scenes show its parts) and the marker menu (analyse again, delete) belong
- * to the installed app. Controls are matched by their own id, label or icon,
- * so the app's components stay unchanged.
+ * What the map scene leaves out: everything but the list of sites, the map,
+ * its zoom buttons and each site's card. A visitor should meet no control
+ * that only the installed app can answer. Controls are matched by their own
+ * id, label or place, so the app's components stay unchanged.
  */
 function MapSceneStyle(): React.JSX.Element {
   const { t } = useTranslation();
@@ -179,8 +188,17 @@ function MapSceneStyle(): React.JSX.Element {
   const hidden = [
     "#locations-add-address",
     `button[aria-label="${more}"]`,
-    ".leaflet-popup-content button:has(svg.lucide-info)",
     ...(details.length > 3 ? [`button[aria-label^="${details}"]`] : []),
+    // Legend, layers (with editing, hail scenarios and image export) and
+    // the notices float over the map in one container next to it.
+    ".leaflet-container ~ div",
+    // Above the rows: the insured neighbours of the selected site.
+    'div[tabindex="-1"] > p.border-b',
+    // The handles between list, map and (closed) assistant.
+    '[role="separator"]',
+    // On a site's card: its buttons and the row with the website link.
+    ".leaflet-popup-content button",
+    ".leaflet-popup-content div:has(> a)",
   ];
   useEffect(() => {
     const store = useMapStore.getState();
@@ -216,6 +234,12 @@ function useBasemapAttribution(): void {
       for (const box of document.querySelectorAll(
         ".leaflet-control-attribution",
       )) {
+        // Leaflet's own link would open its homepage inside the frame.
+        const leaflet = box.querySelector('a[href*="leafletjs.com"]');
+        if (leaflet) {
+          leaflet.nextElementSibling?.remove();
+          leaflet.remove();
+        }
         const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const value = n.nodeValue ?? "";
@@ -235,16 +259,20 @@ function useBasemapAttribution(): void {
   }, [t]);
 }
 
+const TOUCH_STYLE =
+  ".leaflet-container { touch-action: pan-x pan-y !important; }";
+
 /**
  * Embedded in the homepage, a scroll over the map scrolls the page, as on
  * any page with a map in it: the map zooms with the wheel once it was
- * clicked, or with Ctrl/⌘ (and a trackpad pinch) at once.
+ * clicked, or with Ctrl/⌘ (and a trackpad pinch) at once. On a touch screen
+ * one finger scrolls the page and two fingers move and zoom the map: Leaflet
+ * does not see the single touch, and `TOUCH_STYLE` leaves it to the browser.
  */
-function useEmbeddedWheel(language: Language, embedded: boolean): void {
+function useEmbeddedScroll(embedded: boolean): void {
   useEffect(() => {
     if (!embedded) return;
     let active = false;
-    let told = false;
     const onPointerDown = (event: PointerEvent): void => {
       active = (event.target as Element).closest(".leaflet-container") != null;
     };
@@ -256,20 +284,23 @@ function useEmbeddedWheel(language: Language, embedded: boolean): void {
       if (!(event.target as Element).closest?.(".leaflet-container")) return;
       // Leaflet never sees it; the browser hands the scroll to the page.
       event.stopPropagation();
-      if (!told) {
-        told = true;
-        notify.info(TEXT[language].wheel);
-      }
+    };
+    const onTouchStart = (event: TouchEvent): void => {
+      if (event.touches.length > 1) return;
+      if (!(event.target as Element).closest?.(".leaflet-container")) return;
+      event.stopPropagation();
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     document.documentElement.addEventListener("mouseleave", onLeave);
     window.addEventListener("wheel", onWheel, { capture: true });
+    window.addEventListener("touchstart", onTouchStart, { capture: true });
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
       document.documentElement.removeEventListener("mouseleave", onLeave);
       window.removeEventListener("wheel", onWheel, { capture: true });
+      window.removeEventListener("touchstart", onTouchStart, { capture: true });
     };
-  }, [language, embedded]);
+  }, [embedded]);
 }
 
 /**
@@ -286,6 +317,24 @@ function useReadySignal(embedded: boolean): void {
     }, 400);
     return () => clearTimeout(timer);
   }, [embedded, ready]);
+}
+
+/**
+ * Tells the homepage how high the panel is, so its frame fits: no second
+ * scrollbar and no empty space, also when a section is opened.
+ */
+function useSizeSignal(content: HTMLElement | null): void {
+  useEffect(() => {
+    if (!content || window.top === window.self) return;
+    const observer = new ResizeObserver(() => {
+      window.parent.postMessage(
+        { type: "drm-demo-size", height: content.offsetHeight },
+        location.origin,
+      );
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [content]);
 }
 
 /** Above a scene opened on its own page: what it is, and the download. */
@@ -316,12 +365,10 @@ function SceneRoot({
   const { t } = useTranslation();
   const embedded = window.top !== window.self;
   useBasemapAttribution();
-  useEmbeddedWheel(language, embedded);
+  useEmbeddedScroll(embedded);
   useReadySignal(embedded);
   useEffect(() => {
     void i18n.changeLanguage(language);
-    // The map scene is the workspace without the assistant.
-    useMapStore.setState({ chatPanelOpen: false, locationsPanelOpen: true });
     void loadPortfolio();
   }, [language]);
   return (
@@ -329,6 +376,7 @@ function SceneRoot({
       {/* The app's shell provides this; the scenes leave the shell out. */}
       <TooltipProvider delayDuration={0}>
         {scene === "map" && <MapSceneStyle />}
+        {embedded && <style>{TOUCH_STYLE}</style>}
         <div className="bg-background text-foreground flex h-screen flex-col">
           {bar && <DemoBar language={language} />}
           <div className="min-h-0 flex-1">
@@ -354,6 +402,12 @@ export function renderScene(
   language: Language,
   options: { bar: boolean },
 ): void {
+  // The map scene is the workspace without the assistant. Set before the
+  // first render: the map fits the sites once, to the width it has then.
+  useMapStore.setState({
+    chatPanelOpen: false,
+    locationsPanelOpen: window.innerWidth >= LIST_MIN_WIDTH_PX,
+  });
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ThemeProvider>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { tileKey } from "./hash";
-import { demoTileUrl } from "./images";
+import { demoTileUrl, enlargedTile } from "./images";
 
 vi.stubGlobal("location", { origin: "https://example.github.io" });
 
@@ -73,5 +73,34 @@ describe("demoTileUrl", () => {
     expect(demoTileUrl("https://example.github.io/demo/icon.png", tiles)).toBe(
       "https://example.github.io/demo/icon.png",
     );
+  });
+});
+
+describe("enlargedTile", () => {
+  const parent = tileKey(BASEMAP_DE(7, 67, 43));
+  const tiles = { [parent]: "webp" };
+  const esri = (z: number, x: number, y: number): string =>
+    `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+
+  it("finds the closest recorded tile above and the part to enlarge", () => {
+    expect(enlargedTile(esri(8, 135, 86), tiles)).toEqual({
+      url: `/tiles/${parent}.webp`,
+      left: 128,
+      top: 0,
+      size: 128,
+    });
+    expect(enlargedTile(esri(10, 543, 351), tiles)).toEqual({
+      url: `/tiles/${parent}.webp`,
+      left: 224,
+      top: 224,
+      size: 32,
+    });
+  });
+
+  it("is not used for a recorded tile, outside Germany or for other images", () => {
+    expect(enlargedTile(esri(7, 67, 43), tiles)).toBeNull();
+    expect(enlargedTile(esri(8, 1, 1), tiles)).toBeNull();
+    expect(enlargedTile("https://www.wms.nrw.de/other", tiles)).toBeNull();
+    expect(enlargedTile("data:image/png;base64,AAAA", tiles)).toBeNull();
   });
 });

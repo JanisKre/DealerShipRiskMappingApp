@@ -157,15 +157,6 @@ for (const site of sites) {
   await sweep(site.box);
   console.log(site.name, used.size);
 }
-// The map scene's layers, each switched on once, at the last site.
-await page.getByRole("button", { name: /^Layers/ }).click();
-for (const box of await page.getByRole("checkbox").all()) {
-  if ((await box.getAttribute("aria-checked")) === "false") {
-    await box.click().catch(() => {});
-    await page.waitForTimeout(2500);
-  }
-}
-
 for (const scene of ["boundary", "vehicles", "hail"]) {
   await open(`scene=${scene}`);
   for (const tab of await page.getByRole("tab").all()) {

@@ -112,6 +112,14 @@ describe("BoundaryPanel", () => {
     expect(onEditOnMap).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the button out where there is no map to edit on", () => {
+    renderWithProviders(<BoundaryPanel d={site({ boundary: boundary() })} />);
+    expect(
+      screen.queryByRole("button", { name: /Auf Karte bearbeiten/ }),
+    ).toBeNull();
+    expect(screen.getByText("Grundstücksgrenze")).toBeTruthy();
+  });
+
   it("offers no restore before an edit", () => {
     mount(site({ boundary: boundary() }));
     expect(

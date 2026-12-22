@@ -3,6 +3,8 @@ import type { Localized } from "@/lib/i18n";
 
 export const REPO_URL = "https://github.com/JanisKre/DealerShipRiskMappingApp";
 export const RELEASES_URL = `${REPO_URL}/releases`;
+/** The vehicle detection model the app counts with. */
+export const MODEL_URL = "https://huggingface.co/JanisKre/dealer-vehicles-obb";
 const DOWNLOAD_BASE = `${RELEASES_URL}/latest/download`;
 
 /** A page of the site: the homepage, the docs overview or a docs page. */

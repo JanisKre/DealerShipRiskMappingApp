@@ -1,6 +1,7 @@
 import { cached, TTL } from "../core/cache.service";
 import { fetchWithResilience } from "../core/http.service";
 import type { HazardProvider } from "../analysis/hazard-provider";
+import type { WeatherMetrics } from "../analysis/risk/hazard-models";
 import type { RiskEvidence } from "@shared/types";
 import { openMeteoPolicy } from "../core/policy.service";
 import { getSettings, getWeatherApiKey } from "../core/settings.service";
@@ -22,10 +23,7 @@ import { getSettings, getWeatherApiKey } from "../core/settings.service";
  * Fixed, complete April–September seasons make the result independent of the
  * analysis date; it only moves once a year, when a new season completes.
  */
-export interface WeatherMetrics {
-  hailProbability: number; // 0..1 (derived from CAPE frequency)
-  [key: string]: number;
-}
+export type { WeatherMetrics };
 
 /** CAPE thresholds (J/kg): from ~1000 thunderstorm-prone, from ~1500 hail-prone. */
 const CAPE_THUNDER = 1000;

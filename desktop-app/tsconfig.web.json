@@ -4,6 +4,11 @@
     "src/renderer/src/**/*",
     "src/studio/**/*",
     "src/demo/**/*",
+    "src/main/services/analysis/risk/assess.ts",
+    "src/main/services/analysis/risk/evidence.ts",
+    "src/main/services/analysis/risk/exposure.ts",
+    "src/main/services/analysis/risk/financial-loss.ts",
+    "src/main/services/analysis/risk/hazard-models.ts",
     "src/shared/**/*",
     "src/preload/index.d.ts"
   ],

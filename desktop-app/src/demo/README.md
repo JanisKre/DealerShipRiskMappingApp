@@ -4,7 +4,8 @@ The project website has click demos of the app: each shows one part of the
 unchanged renderer (`src/renderer`), on three sample sites of the public
 sample portfolio (`datasets/data/car_dealerships_germany_10`), with the
 preload bridge (`window.api`) answered from a recording instead of the main
-process. Nothing leaves the page.
+process. Nothing leaves the page. A scene shows only what works in it: a
+control that would need the installed app is left out, not refused.
 
 | Scene (`?scene=`) | On the website        | What it shows                                                           |
 | ----------------- | --------------------- | ----------------------------------------------------------------------- |
@@ -17,23 +18,31 @@ process. Nothing leaves the page.
 
 - `main.ts` installs the bridge, then renders the scene (`scenes.tsx`):
   the real components without the app's shell (no sidebar, settings,
-  dashboard or assistant). The map scene leaves out adding addresses, the
-  list's action menu, the detail dialog and the marker menu: the other
-  scenes show the dialog's parts, and the rest needs the installed app.
+  dashboard or assistant). The map scene is the list of sites (left out
+  below 640 px), the map, its zoom buttons and each site's card; legend,
+  layers, menus and the card's buttons are hidden (`MapSceneStyle`). The
+  outline scene leaves out editing on the map and other suggestions, which
+  need a new vehicle count.
 - Embedded in the homepage, a scene tells the page when it shows its sites
   (`drm-demo-ready`, a message to the same origin), and the page swaps its
-  screenshot for it. A scroll over the map scrolls the page until the map
-  is clicked (or with Ctrl/⌘), and the map's attribution names basemap.de
+  screenshot for it. The other scenes report their height
+  (`drm-demo-size`), and their frame follows it. A scroll over the map
+  scrolls the page until the map is clicked (or with Ctrl/⌘); on a touch
+  screen one finger scrolls the page and two move the map. The map's attribution names basemap.de
   wherever its tiles stand in for Esri or OpenStreetMap.
 - `replay.ts` answers each call with the recorded answer to the same call,
   or to the closest one (map views differ by a few metres). The portfolio
   lives in memory, so a confirmed outline or a corrected count holds until
-  the page is reloaded. What needs the computer or a network service is
+  the page is reloaded. Scoring is not recorded: a changed count or a
+  confirmed outline is scored on the page by the app's own model
+  (`assessRisk`, `src/main/services/analysis/risk/assess.ts`). What needs the computer or a network service is
   refused with a short note.
 - `images.ts` points every map tile at its recorded copy. Esri imagery and
   the OpenStreetMap tile servers were never recorded; their tiles come from
   basemap.de at the same position. A tile that was not recorded is not
-  fetched.
+  fetched; a missing basemap tile is drawn from the closest recorded one
+  above it, enlarged. The recording starts at zoom 6, the map's lowest
+  zoom in the demo.
 - The page's Content Security Policy allows its own files only
   (`connect-src 'self'`, `img-src 'self' data: blob:`), so a call that slips
   past the recording fails instead of reaching a service.
@@ -99,5 +108,7 @@ data:
 
 6. `npm run demo:pack` writes `public/` with only those files;
    `npm run build:demo` builds the demo into `website/public/demo/`, where
-   the site build picks it up. The sample sites are named in
+   the site build picks it up. With the site built and served,
+   `website/scripts/capture-screenshots.cjs` re-shoots the pictures shown
+   while a scene loads. The sample sites are named in
    `scripts/pack-demo.mjs` (`SITES`).

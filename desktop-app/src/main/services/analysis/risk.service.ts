@@ -10,21 +10,8 @@ import {
   NEUTRAL_WEATHER_METRICS,
   openMeteoProvider,
 } from "../hail/weather.service";
-import { capacityForArea, estimatedExposureEur } from "./risk/exposure";
-import {
-  overallConfidence,
-  riskEvidence,
-  riskLimitations,
-} from "./risk/evidence";
-import { computeEalBreakdown, RISK_MODEL_VERSION } from "./risk/financial-loss";
-import { primaryHailScore, scorePerils } from "./risk/hazard-models";
-import {
-  effectiveVehicleCount,
-  hailCalibration,
-  isAreaEstimatedDetection,
-} from "@shared/risk-math";
+import { assessRisk } from "./risk/assess";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
-import { riskParametersId } from "@shared/risk-parameters-id";
 import type { RiskParameters } from "@shared/types";
 import type { RiskBoundary } from "@shared/recompute-site";
 
@@ -66,73 +53,23 @@ export async function scoreRisk(
       })
     : NEUTRAL_WEATHER_METRICS;
 
-  const perils = scorePerils(weather, hailZone, natCat);
-  const overallScore = primaryHailScore(perils);
-
-  const exposureEur = estimatedExposureEur(detection, assetValue, parameters);
-  const exposureAreaSqm = boundary?.areaSqm ?? 0;
-  const capacityEstimate = capacityForArea(exposureAreaSqm, parameters);
-  // The fallback detector's count is the lot area ÷ m² per vehicle, so
-  // its "utilisation" only restates the ratio of the two m² figures (1.2
-  // with 30 m² per parking space) and would raise an overcapacity alert on
-  // every such site. Without a
-  // counted or reviewed number utilisation is unknown, as N is for the EAL.
-  const utilisationKnown =
-    detection?.manualVehicleCount != null ||
-    !isAreaEstimatedDetection(detection);
-  const carCount = effectiveVehicleCount(detection);
-  const utilisation = capacityEstimate > 0 ? carCount / capacityEstimate : 0;
-  const ealBreakdown = computeEalBreakdown(
+  return assessRisk({
+    assetValue,
     detection,
-    perils,
+    boundary,
     hailZone,
     parameters,
     natCat,
     postalCode,
-  );
-
-  const hazardEvidence =
-    natCat?.evidence ??
-    (!weatherNeeded
-      ? undefined
-      : weatherFallbackUsed
-        ? weatherFailureEvidence()
-        : openMeteoProvider.evidence());
-  const evidence = riskEvidence(
-    boundary,
-    detection,
-    hazardEvidence,
-    ealBreakdown.hailDetail,
-  );
-  const calibration = hailCalibration(parameters);
-  const confidence = round(
-    overallConfidence(evidence, hazardEvidence?.source, calibration),
-  );
-
-  return {
-    overallScore: round(overallScore),
-    perils,
-    eal: ealBreakdown.total,
-    ealBreakdown,
-    exposureEur: round(exposureEur),
-    ...(utilisationKnown ? { utilisation: round(utilisation) } : {}),
-    capacityEstimate: Math.round(capacityEstimate),
-    confidence,
-    modelVersion: RISK_MODEL_VERSION,
-    // The site's parameters (own vehicle value applied by the caller).
-    parametersId: riskParametersId(parameters),
-    evidence,
-    ...(natCat ? { natCat } : {}),
-    limitations: riskLimitations(
-      boundary,
-      detection,
-      natCat,
-      ealBreakdown.hailDetail,
-      calibration,
-      hazardEvidence,
-    ),
-    computedAt: new Date().toISOString(),
-  };
+    weather,
+    hazardEvidence:
+      natCat?.evidence ??
+      (!weatherNeeded
+        ? undefined
+        : weatherFallbackUsed
+          ? weatherFailureEvidence()
+          : openMeteoProvider.evidence()),
+  });
 }
 
 /**
@@ -156,7 +93,3 @@ function weatherFailureEvidence(): RiskEvidence {
 
 export const WEATHER_FAILURE_METHOD =
   "neutral placeholder after a failed weather lookup";
-
-function round(n: number): number {
-  return Math.round(n * 100) / 100;
-}

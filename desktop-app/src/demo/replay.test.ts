@@ -1,4 +1,8 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { scoreSite, type RecomputeDeps } from "@shared/recompute-site";
 import { createReplayApi } from "./replay";
 
 /** The bridge, loosely typed: the tests call it with made-up recordings. */
@@ -180,5 +184,52 @@ describe("createReplayApi", () => {
     expect(chunks).toEqual([
       { type: "error", message: expect.stringContaining("Web-Demo") },
     ]);
+  });
+});
+
+/** As the window binds it (renderer/src/store/app/recompute.ts). */
+const scoreWith =
+  (api: Window["api"]): RecomputeDeps["score"] =>
+  (inputs, parameters) =>
+    api.scoreRisk(
+      inputs.lat,
+      inputs.lon,
+      inputs.assetValue,
+      inputs.detection,
+      inputs.boundary,
+      parameters,
+      inputs.natCat,
+      inputs.hailZone,
+      inputs.hailPostalCode,
+    );
+
+describe("scoring in the shipped demo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("scores each sample site as recorded, and follows a corrected count", async () => {
+    const recording = JSON.parse(
+      readFileSync(join(__dirname, "public/recording.json"), "utf8"),
+    ) as Array<{ m: string; r?: unknown }>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => recording })),
+    );
+    const api = await createReplayApi({ language: "en" });
+    const [{ id }] = await api.listSessions();
+    const session = (await api.loadSession(id))!;
+    expect(session.dealerships).toHaveLength(3);
+    for (const site of session.dealerships) {
+      const parameters = session.parameters ?? DEFAULT_RISK_PARAMETERS;
+      const deps = { score: scoreWith(api) };
+      const same = await scoreSite(site, parameters, deps);
+      expect(same.eal).toBeCloseTo(site.risk!.eal, 0);
+      const doubled = await scoreSite(site, parameters, deps, {
+        detection: {
+          ...site.detection!,
+          manualVehicleCount: 2 * site.detection!.vehicleCount,
+        },
+      });
+      expect(doubled.eal).toBeCloseTo(2 * same.eal, 0);
+    }
   });
 });

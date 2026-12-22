@@ -214,7 +214,7 @@ function PageHeading({
       <p className="text-primary mb-2 text-sm font-semibold tracking-wide uppercase">
         {eyebrow}
       </p>
-      <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+      <h1 className="text-3xl font-bold tracking-tight text-balance min-[400px]:text-4xl sm:text-5xl">
         {title}
       </h1>
       {children}

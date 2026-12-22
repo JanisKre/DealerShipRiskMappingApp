@@ -1,6 +1,9 @@
+import { ArrowUpRight } from "lucide-react";
 import { LiveDemo, type Scene } from "@/components/live-demo";
 import { Section } from "@/components/section";
+import { Button } from "@/components/ui/button";
 import { type Localized, useLang } from "@/lib/i18n";
+import { MODEL_URL } from "@/lib/site";
 
 /**
  * The three steps the app does for every location, each with a click demo
@@ -21,6 +24,7 @@ type More = (typeof MORE)[number];
 const T: Localized<{
   title: string;
   steps: Record<Step, { title: string; text: string; alt: string }>;
+  model: { result: string; open: string };
   more: Record<More, { title: string; text: string }>;
 }> = {
   en: {
@@ -41,6 +45,10 @@ const T: Localized<{
         text: "The hazard comes from the hail zone, a licensed provider or a CAPE proxy. The expected annual loss is shown with its formula, its sources and its weakest assumptions for every location. It is a screening estimate, not a pricing decision.",
         alt: "Three figures for one location: expected hail loss per year, vehicles and exposure. Below them the formula: 65 vehicles × 0.00441 damages per vehicle and year × €4,709 = €1,349.",
       },
+    },
+    model: {
+      result: "4.9% total count error on the 20 best-labelled test sites, none of them used for training.",
+      open: "View on Hugging Face",
     },
     more: {
       dashboard: {
@@ -76,6 +84,10 @@ const T: Localized<{
         alt: "Drei Kennzahlen für einen Standort: erwarteter Hagelschaden pro Jahr, Fahrzeuge und Exposure. Darunter die Formel: 65 Fahrzeuge × 0,00441 Schäden je Fahrzeug und Jahr × 4.709 € = 1.349 €.",
       },
     },
+    model: {
+      result: "4,9 % Zählfehler insgesamt auf den 20 am besten gelabelten Teststandorten, keiner davon aus dem Training.",
+      open: "Auf Hugging Face ansehen",
+    },
     more: {
       dashboard: {
         title: "Karte & Dashboard",
@@ -109,6 +121,10 @@ const T: Localized<{
         text: "L’aléa vient de la zone de grêle, d’un fournisseur sous licence ou d’un proxy CAPE. La perte annuelle attendue est affichée pour chaque site avec sa formule, ses sources et ses hypothèses les plus fragiles. C’est une estimation de screening, pas une décision de tarification.",
         alt: "Trois valeurs pour un site : perte de grêle attendue par an, véhicules et exposition. En dessous, la formule : 65 véhicules × 0,00441 dommage par véhicule et par an × 4 709 € = 1 349 €.",
       },
+    },
+    model: {
+      result: "4,9 % d’erreur totale de comptage sur les 20 sites de test les mieux annotés, aucun utilisé pour l’entraînement.",
+      open: "Voir sur Hugging Face",
     },
     more: {
       dashboard: {
@@ -146,6 +162,22 @@ export function Features(): React.JSX.Element {
               <p className="text-muted-foreground leading-relaxed text-pretty">
                 {t.steps[step.key].text}
               </p>
+              {step.key === "vehicles" && (
+                <div className="mt-3 flex flex-col items-start gap-3 border-l-2 pl-4">
+                  <div className="flex flex-col gap-1">
+                    <p className="font-medium">Dealer Vehicles OBB</p>
+                    <p className="text-muted-foreground text-sm leading-relaxed text-pretty">
+                      {t.model.result}
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={MODEL_URL}>
+                      {t.model.open}
+                      <ArrowUpRight />
+                    </a>
+                  </Button>
+                </div>
+              )}
             </div>
             <LiveDemo scene={step.scene} alt={t.steps[step.key].alt} />
           </li>

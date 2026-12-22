@@ -10,9 +10,10 @@ import {
   MapPinned,
 } from "lucide-react";
 import { LiveDemo } from "@/components/live-demo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type Localized, useLang } from "@/lib/i18n";
-import { DOWNLOADS, detectPlatform, sitePath } from "@/lib/site";
+import { DOWNLOADS, detectPlatform, MODEL_URL, sitePath } from "@/lib/site";
 
 /**
  * The six steps of one portfolio run, shown as a window next to the headline.
@@ -32,6 +33,8 @@ type Step = (typeof PIPELINE)[number]["key"];
 const T: Localized<{
   window: string;
   steps: Record<Step, string>;
+  isNew: string;
+  model: string;
   title: string;
   intro: string;
   download: string;
@@ -43,6 +46,8 @@ const T: Localized<{
   caption: string;
 }> = {
   en: {
+    isNew: "New",
+    model: "Detection model on Hugging Face",
     title: "Hail risk for every dealership lot, on your own machine.",
     intro:
       "A desktop app that screens car dealership portfolios for hail exposure. It finds each lot on aerial imagery, counts the vehicles on it and shows how the expected loss is calculated. Everything runs locally, without accounts or telemetry.",
@@ -66,6 +71,8 @@ const T: Localized<{
       "The hail figures are screening estimates with uncalibrated values, not a pricing or underwriting decision. Aerial images and parcels: German state surveying offices under open licences (named on the map); basemap © GeoBasis-DE / BKG, CC BY 4.0; sample dealerships © OpenStreetMap contributors, ODbL.",
   },
   de: {
+    isNew: "Neu",
+    model: "Erkennungsmodell auf Hugging Face",
     title: "Hagelrisiko für jedes Autohaus-Gelände, auf deinem eigenen Rechner.",
     intro:
       "Eine Desktop-App, die Autohaus-Portfolios auf ihr Hagelrisiko prüft. Sie findet jedes Gelände im Luftbild, zählt die Fahrzeuge darauf und zeigt, wie der erwartete Schaden berechnet wird. Alles läuft lokal, ohne Konto und ohne Telemetrie.",
@@ -89,6 +96,8 @@ const T: Localized<{
       "Die Hagelwerte sind Screening-Schätzungen mit nicht kalibrierten Werten, keine Tarif- oder Zeichnungsentscheidung. Luftbilder und Flurstücke: Vermessungsverwaltungen der Länder unter offenen Lizenzen (in der Karte genannt); Grundkarte © GeoBasis-DE / BKG, CC BY 4.0; Beispiel-Autohäuser © OpenStreetMap-Mitwirkende, ODbL.",
   },
   fr: {
+    isNew: "Nouveau",
+    model: "Modèle de détection sur Hugging Face",
     title: "Le risque de grêle de chaque concession, sur votre propre machine.",
     intro:
       "Une application de bureau qui évalue l’exposition à la grêle des portefeuilles de concessions automobiles. Elle repère chaque site sur l’image aérienne, compte les véhicules qui s’y trouvent et montre comment la perte attendue est calculée. Tout fonctionne en local, sans compte ni télémétrie.",
@@ -123,6 +132,15 @@ export function Hero(): React.JSX.Element {
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pt-14 pb-12 sm:px-6 md:gap-14 md:pt-20 md:pb-16">
         <div className="grid items-center gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
           <div className="flex flex-col items-start gap-6">
+            <a
+              href={MODEL_URL}
+              className="group hover:bg-accent/60 focus-visible:ring-ring -mb-2 inline-flex items-center gap-2 rounded-lg border p-1 pr-2.5 text-sm outline-none focus-visible:ring-2"
+            >
+              <Badge>{t.isNew}</Badge>
+              <span>{t.model}</span>
+              <ArrowRight className="text-muted-foreground size-3.5 shrink-0" />
+            </a>
+
             <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
               {t.title}
             </h1>

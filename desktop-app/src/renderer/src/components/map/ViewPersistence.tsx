@@ -1,5 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { latLng, latLngBounds, type Map as LeafletMap } from "leaflet";
+import {
+  latLng,
+  latLngBounds,
+  type FitBoundsOptions,
+  type Map as LeafletMap,
+} from "leaflet";
 import { useMap } from "./leaflet-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { useAppStore } from "@renderer/store/appStore";
@@ -78,7 +83,9 @@ export function ViewPersistence({
     if (storedView && samePortfolio) {
       map.setView(storedView.center, storedView.zoom);
     } else {
-      fitAll(map, dealerships);
+      // At once: a pan still under way is cut off when the panels beside
+      // the map settle and resize it, and leaves sites out of view.
+      fitAll(map, dealerships, { animate: false });
     }
   });
   useEffect(() => {
@@ -212,7 +219,11 @@ export function ViewPersistence({
   return null;
 }
 
-function fitAll(map: LeafletMap, dealerships: AnalyzedDealership[]): void {
+function fitAll(
+  map: LeafletMap,
+  dealerships: AnalyzedDealership[],
+  options: FitBoundsOptions = {},
+): void {
   const pts = dealerships.map((d) => [d.lat, d.lon] as [number, number]);
   if (pts.length === 1) map.setView(pts[0], 15);
   // Room for the pin above its point and for the cards along the edges:
@@ -221,5 +232,6 @@ function fitAll(map: LeafletMap, dealerships: AnalyzedDealership[]): void {
     map.fitBounds(pts, {
       paddingTopLeft: [64, 96],
       paddingBottomRight: [64, 64],
+      ...options,
     });
 }
