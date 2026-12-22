@@ -366,7 +366,7 @@ const LABELS: Record<ExportLocale, EventExportLabels> = {
     remarks: {
       newBusiness: "new business",
       declined: "review status: declined",
-      notAnalyzed: "not analysed, no exposure",
+      notAnalyzed: "not analyzed, no exposure",
       noVehicleCount: "no vehicle count",
       deductibleText: "net figure ignores the deductible stated in the file",
     },
@@ -428,7 +428,7 @@ const LABELS: Record<ExportLocale, EventExportLabels> = {
       notes: [
         "Only loaded days are checked. A year without a loaded day is not checked, which does not mean loss-free.",
         "The loaded days are chosen, not a random sample: no annual mean, return period, OEP/AEP or PML can be derived from them.",
-        "Today's locations, vehicle counts and values applied to past days; what stood on the lots then is not known. All analysed locations of the tile count, new business and declined ones included.",
+        "Today's locations, vehicle counts and values applied to past days; what stood on the lots then is not known. All analyzed locations of the tile count, new business and declined ones included.",
         "Loss = exposure × damage rate of the day's strongest class, once per location and day, gross of deductible and maximum indemnity.",
         "Historic days (RADKLIM) are a precipitation proxy for hail, not observed hail. Imported footprints are not checked by the app.",
         "Stress test: not the hail EAL, not a catastrophe-model PML and not an engineering, legal or insurance decision.",

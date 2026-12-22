@@ -420,11 +420,11 @@ export function LayerPanel({
       }
       footer={
         // Compact export bar at the bottom
-        <div className="flex gap-1.5 px-3 py-2">
+        <div className="flex flex-wrap gap-1.5 px-3 py-2">
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1"
+            className="flex-1 has-[>svg]:px-2"
             onClick={() => onExport("save")}
             disabled={capturing}
             aria-label={t("map.layerPanel.saveMapTitle")}
@@ -435,7 +435,7 @@ export function LayerPanel({
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1"
+            className="flex-1 has-[>svg]:px-2"
             onClick={() => onExport("clipboard")}
             disabled={capturing}
             aria-label={t("map.layerPanel.copyTitle")}

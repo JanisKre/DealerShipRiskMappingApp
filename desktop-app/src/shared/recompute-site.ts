@@ -165,7 +165,7 @@ export interface RecomputeDeps {
   ): Promise<RiskAssessment>;
   /** Counts the vehicles inside `boundary` (only needed for new outlines). */
   recount?(
-    site: { lat: number; lon: number },
+    site: { lat: number; lon: number; detection?: DetectionResult },
     boundary: BoundaryResult,
     parameters: RiskParameters,
   ): Promise<DetectionResult>;

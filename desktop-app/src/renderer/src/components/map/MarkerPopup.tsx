@@ -3,7 +3,11 @@ import type { TFunction } from "i18next";
 import { Check, Info } from "lucide-react";
 import { countedNoVehicles, hasEalBasis } from "@shared/estimates";
 import type { AnalyzedDealership } from "@shared/types";
-import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
+import {
+  dealershipHailZone,
+  effectiveVehicleCount,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import { isHttpWebsiteUrl, websiteLabel } from "@shared/website";
 import { Alert } from "@renderer/components/ui/alert";
 import { Badge } from "@renderer/components/ui/badge";
@@ -11,9 +15,9 @@ import { Button } from "@renderer/components/ui/button";
 import { eur } from "@renderer/lib/format";
 import { hailZoneColor, hailZoneTextColor } from "@renderer/lib/riskColor";
 
-/** Vehicle count as shown on the map; "—" until detection has run. */
+/** Vehicle count as shown on the map; "—" until something was counted. */
 export function vehicleLabel(d: AnalyzedDealership, t: TFunction): string {
-  if (!d.detection) return "—";
+  if (!d.detection || isCountUnavailable(d.detection)) return "—";
   const count = effectiveVehicleCount(d.detection);
   return d.detection.model === "stub-area-heuristic" &&
     d.detection.manualVehicleCount == null
@@ -81,9 +85,11 @@ export function MarkerPopup({
       : hasEalBasis(d)
         ? eur(d.risk.eal)
         : t(
-            countedNoVehicles(d)
-              ? "dashboard.noEal.zero.badge"
-              : "dashboard.noEal.badge",
+            isCountUnavailable(d.detection)
+              ? "dashboard.noEal.noImage.badge"
+              : countedNoVehicles(d)
+                ? "dashboard.noEal.zero.badge"
+                : "dashboard.noEal.badge",
           );
   const needsConfirm =
     d.boundary?.source !== "synthetic" && d.boundary?.reviewRequired === true;

@@ -9,6 +9,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **User guide with real screenshots.** Six new pages on the website (map and
+  locations, a site in detail, dashboard, parameters, troubleshooting, worked
+  example and audit trail), a larger glossary, and 29 annotated screenshots per
+  language, taken from the app by `website/scripts/capture-docs.mjs`. Accuracy
+  figures are those of the recommended model.
 - **Hail EAL from a postcode loss table (`screening-0.6.0`).** The frequency
   is now the number of hail damages per vehicle and year of the site's
   postcode (8,321 postcodes, 2025 prices), with loss amounts from the same
@@ -728,6 +733,66 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A missing aerial image is no count of 0.** When no image could be loaded,
+  the site showed "0 vehicles". It now reads "not counted, image unavailable"
+  in the list, the detail, the dashboard, the review queue and every export,
+  with a button to re-analyze. Portfolios analysed earlier are corrected as
+  well; exposure, EAL and sums do not change.
+- **A recount of the same outline gives the same number.** The analysis may
+  centre its image on the lot, the recount after a boundary edit always
+  centred it on the address point, so a few vehicles differed (590 and 594).
+  The count now keeps its image frame and a recount uses it. Counts stored
+  before this version have none: their first recount can still differ.
+- **A hail scenario no longer survives a change of portfolio**, nor do a
+  paused review run and the summary of a screening run.
+- **The net EAL names only the terms it applied.** It said "net of deductible
+  and maximum indemnity" even when the deductible was text such as "2 %",
+  which the app cannot calculate with. App and reports now say so.
+- **Undoing the only unsaved boundary edit closes it**; "Save & recount" no
+  longer stays open for nothing.
+- Dashboard: the loss scenario column of the accumulations shows at the
+  default window width (the numbers of
+  locations and vehicles give way), declined sites are
+  marked in the table and the top locations, custom dashboards no longer say
+  "whole portfolio" while a filter is set, the exposure tile names the share
+  that is sums insured, and the ⓘ of the largest accumulation no longer shows
+  placeholders.
+- A site whose vehicle count was set to 0 by hand no longer explains its hail
+  EAL of €0 with an area estimate.
+- The hail event card says that its loss is gross. Locations without an EAL
+  read "no EAL · 0 vehicles" instead of "Hail EAL 0 vehicles".
+- The import no longer warns "only the street found" when the address search
+  puts the name of the business before the house number.
+- The parameter history records the calibration status in effect ("own
+  values" after an edit), and the change history the underwriter's answers to
+  the site questions.
+- The site's sources, the site report and the portfolio reports name the
+  version of the vehicle detection model; the reports also name the app's.
+- **Declined sites and filters follow one rule on the dashboard.** Custom
+  dashboards leave declined sites out of their figures and charts and say how
+  many; tables and rankings mark them. The accumulation review notes are
+  computed over the whole portfolio also with a filter set, like the KPI and
+  the accumulation table; so is a site's share of the hail EAL. The totals on
+  the parameters page, the group note of a site with its reinsurance hint, the
+  figures the chat receives or computes and the portfolio summary for
+  connected AI agents leave declined sites out too and say how many.
+- The methodology in the reports prints the shares of the damage classes with
+  enough digits to recalculate the EAL (0.39975 instead of 0.4), and the
+  boundary-confidence threshold says that it includes its own value.
+- "Boundary sources do not sufficiently agree" no longer appears for a site
+  whose outline had no second source to compare with. The confidence figures
+  are unchanged.
+- The CSV export ends with the detection model and the app version
+  (`detectionModel`, `appVersion`).
+- French texts address the user as "vous" throughout and say "scénario de
+  sinistre"; English reports use US spelling ("analyzed").
+- The map opens where it was left after a restart; it always showed all sites.
+  It fits the portfolio only when the last view belongs to another one.
+- Layout: "Copier l’image" is no longer cut off in the French layers card, the
+  boundary suggestions align area and confidence as columns, and the
+  description on the parameters page has its full width.
+- "Save" is disabled while the field for a manual vehicle count is empty, and
+  the typical stock is shown in whole vehicles.
 - German and French reports no longer contain English source and limitation
   lines or internal names, and the site report no longer cuts the list of
   limitations at 16 lines. Common analysis errors appear in the language of

@@ -12,10 +12,13 @@ import {
   type ThresholdTable,
 } from "@shared/site-questions";
 import {
+  appliedTerms,
+  contractTerms,
   DECLARED_VALUE_TOLERANCE,
   declaredVsCounted,
   exposureSource,
   hailCalibration,
+  isCountUnavailable,
   siteRiskParameters,
   type DeclaredVsCounted,
   type ExposureSource,
@@ -79,7 +82,9 @@ interface ContractLabels {
   sumInsuredTotal: string;
   sumInsuredCoverage: (withValue: number, sites: number) => string;
   netEal: string;
-  netEalHint: string;
+  /** What the net EAL was reduced by (`netEalHint`). */
+  netEalTerms: Record<ReturnType<typeof appliedTerms>, string>;
+  netEalTextLeftOut: (sites: number, single: boolean) => string;
   calibration: string;
   calibrationStatus: Record<HailCalibrationStatus, string>;
   author: string;
@@ -90,6 +95,10 @@ interface ContractLabels {
   /** Without the reason, where the exposure cell names it already. */
   noEalShort: string;
   zeroCounted: string;
+  /** No aerial image could be loaded, so nothing was counted. */
+  noImage: string;
+  noEalNoImage: string;
+  noEalDeclaredNoImage: string;
   comparisonTitle: string;
   comparisonHead: readonly string[];
   indication: Record<DeclaredVsCounted["indication"], string>;
@@ -169,7 +178,16 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     sumInsuredTotal: "Versicherungssumme gesamt",
     sumInsuredCoverage: (n, m) => `Angabe an ${n} von ${m} Standorten`,
     netEal: "Hagel-EAL netto / Jahr",
-    netEalHint: "nach Selbstbehalt und Höchstentschädigung je Ereignis",
+    netEalTerms: {
+      both: "nach Selbstbehalt und Höchstentschädigung je Ereignis",
+      deductible: "nach Selbstbehalt je Ereignis",
+      limit: "nach Höchstentschädigung je Ereignis",
+      none: "kein Selbstbehalt und keine Höchstentschädigung als Betrag, gleich brutto",
+    },
+    netEalTextLeftOut: (n, single) =>
+      single
+        ? "Selbstbehalt als Text nicht abgezogen"
+        : `Selbstbehalt als Text an ${n === 1 ? "1 Standort" : `${n} Standorten`} nicht abgezogen`,
     calibration: "Kalibrierung der Hagelparameter",
     calibrationStatus: {
       placeholder: "Standardwerte (PLZ-Schadentabelle), nicht kalibriert",
@@ -185,6 +203,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
       "keine EAL: 0 Fahrzeuge gezählt (Exposure aus Versicherungssumme)",
     noEalShort: "keine EAL: Fahrzeuge nicht gezählt",
     zeroCounted: "0 Fahrzeuge gezählt",
+    noImage: "nicht gezählt, Luftbild nicht verfügbar",
+    noEalNoImage: "keine EAL: nicht gezählt, Luftbild nicht verfügbar",
+    noEalDeclaredNoImage:
+      "keine EAL: nicht gezählt, Luftbild nicht verfügbar (Exposure aus Versicherungssumme)",
     comparisonTitle: "Versicherungssumme und gezählter Wert",
     comparisonHead: [
       "Standort",
@@ -292,7 +314,16 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     sumInsuredTotal: "Total sum insured",
     sumInsuredCoverage: (n, m) => `stated for ${n} of ${m} sites`,
     netEal: "Net hail EAL / year",
-    netEalHint: "after deductible and maximum indemnity per event",
+    netEalTerms: {
+      both: "after deductible and maximum indemnity per event",
+      deductible: "after deductible per event",
+      limit: "after maximum indemnity per event",
+      none: "no deductible or maximum indemnity as an amount, equal to gross",
+    },
+    netEalTextLeftOut: (n, single) =>
+      single
+        ? "deductible stated as text not taken off"
+        : `deductible stated as text at ${n === 1 ? "1 site" : `${n} sites`} not taken off`,
     calibration: "Calibration of the hail parameters",
     calibrationStatus: {
       placeholder: "default values (postcode loss table), not calibrated",
@@ -308,6 +339,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
       "no EAL: 0 vehicles counted (exposure from the sum insured)",
     noEalShort: "no EAL: vehicles not counted",
     zeroCounted: "0 vehicles counted",
+    noImage: "not counted, image unavailable",
+    noEalNoImage: "no EAL: not counted, image unavailable",
+    noEalDeclaredNoImage:
+      "no EAL: not counted, image unavailable (exposure from the sum insured)",
     comparisonTitle: "Sum insured and counted value",
     comparisonHead: [
       "Site",
@@ -338,7 +373,7 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     unlocatedReason: {
       notFound: "address not found",
       failed: "analysis failed",
-      waiting: "not analysed yet",
+      waiting: "not analyzed yet",
     },
     unlocatedStatus: "not located",
     unlocatedSummary: "Not located",
@@ -417,7 +452,16 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
     sumInsuredTotal: "Somme assurée totale",
     sumInsuredCoverage: (n, m) => `indiquée pour ${n} des ${m} sites`,
     netEal: "EAL grêle nette / an",
-    netEalHint: "après franchise et indemnité maximale par événement",
+    netEalTerms: {
+      both: "après franchise et indemnité maximale par événement",
+      deductible: "après franchise par événement",
+      limit: "après indemnité maximale par événement",
+      none: "ni franchise ni indemnité maximale en montant, égale au brut",
+    },
+    netEalTextLeftOut: (n, single) =>
+      single
+        ? "franchise indiquée en texte non déduite"
+        : `franchise indiquée en texte pour ${n === 1 ? "1 site" : `${n} sites`} non déduite`,
     calibration: "Calibrage des paramètres de grêle",
     calibrationStatus: {
       placeholder:
@@ -434,6 +478,10 @@ const LABELS: Record<ExportLocale, ContractLabels> = {
       "pas d’EAL : 0 véhicule compté (exposition d’après la somme assurée)",
     noEalShort: "pas d’EAL : véhicules non comptés",
     zeroCounted: "0 véhicule compté",
+    noImage: "non compté, image indisponible",
+    noEalNoImage: "pas d’EAL : non compté, image indisponible",
+    noEalDeclaredNoImage:
+      "pas d’EAL : non compté, image indisponible (exposition d’après la somme assurée)",
     comparisonTitle: "Somme assurée et valeur comptée",
     comparisonHead: [
       "Site",
@@ -529,12 +577,41 @@ export function noEalText(
 ): string {
   if (!d.risk || hasEalBasis(d)) return "";
   const L = LABELS[locale];
+  if (isCountUnavailable(d.detection))
+    return !short && siteExposureSource(d) === "declared"
+      ? L.noEalDeclaredNoImage
+      : L.noEalNoImage;
   const zero = countedNoVehicles(d);
   if (short && siteExposureSource(d) === "declared")
     return zero ? L.noEalZeroCounted : L.noEalShort;
   if (siteExposureSource(d) === "declared")
     return zero ? L.noEalDeclaredZeroCounted : L.noEalDeclaredNotCounted;
   return zero ? L.noEalZeroCounted : L.noEalNotCounted;
+}
+
+/**
+ * What stands behind a net EAL: the terms that were applied at any of the
+ * sites, and deductibles kept as text, which were not. One wording for the
+ * portfolio total and (one site) the site report.
+ */
+export function netEalHint(
+  sites: readonly AnalyzedDealership[],
+  locale: ExportLocale,
+  single = false,
+): string {
+  const L = LABELS[locale];
+  const terms = sites.map(contractTerms);
+  const applied = appliedTerms({
+    deductibleEur: Math.max(0, ...terms.map((t) => t.deductibleEur)),
+    limitEur: terms.find((t) => t.limitEur != null)?.limitEur ?? null,
+  });
+  const texts = sites.filter((d) => d.deductibleText?.trim()).length;
+  return [
+    L.netEalTerms[applied],
+    texts > 0 ? L.netEalTextLeftOut(texts, single) : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
 }
 
 /**

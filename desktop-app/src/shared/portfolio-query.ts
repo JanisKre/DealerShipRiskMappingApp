@@ -4,7 +4,8 @@ import { applyFilter } from "./a2ui-data";
 import { townOf } from "./address-parts";
 import { hasEalBasis } from "./estimates";
 import { checkNumbers, extractNumbers } from "./number-check";
-import { dealershipHailZone, effectiveVehicleCount } from "./risk-math";
+import { declinedCount, isDeclined, withoutDeclined } from "./review-scope";
+import { countedVehicles, dealershipHailZone } from "./risk-math";
 import type { AnalyzedDealership } from "./types";
 
 /**
@@ -92,10 +93,15 @@ export interface PortfolioQueryResult {
   measure: PortfolioQueryMeasure;
   /** The measure over the matched sites (the count when counting). */
   value: number;
-  /** Matched sites with a value for the measure (all when counting). */
+  /** Matched sites with a value in the sum (all when counting). */
   withValue: number;
+  /**
+   * Declined sites among the matched: in the counts, as in the dashboard's
+   * location figure, but in no sum of an amount (review-scope.ts).
+   */
+  declined: number;
   groups?: PortfolioQueryGroup[];
-  top?: Array<{ id: string; name: string; value: number }>;
+  top?: Array<{ id: string; name: string; value: number; declined?: boolean }>;
   /** Ids of the matched sites (for the UI; not sent to the model). */
   matchedIds: string[];
 }
@@ -120,9 +126,7 @@ export function siteMeasure(
         ? Math.round(d.risk.exposureEur)
         : null;
     case "vehicles":
-      return d.detection
-        ? Math.round(effectiveVehicleCount(d.detection))
-        : null;
+      return countedVehicles(d.detection);
   }
 }
 
@@ -173,14 +177,19 @@ export function evaluatePortfolioQuery(
   );
   const valueOf = (d: AnalyzedDealership): number | null =>
     query.measure === "count" ? 1 : siteMeasure(d, query.measure);
+  const summed = (
+    sites: readonly AnalyzedDealership[],
+  ): readonly AnalyzedDealership[] =>
+    query.measure === "count" ? sites : withoutDeclined(sites);
   const sum = (sites: readonly AnalyzedDealership[]): number =>
-    sites.reduce((total, d) => total + (valueOf(d) ?? 0), 0);
+    summed(sites).reduce((total, d) => total + (valueOf(d) ?? 0), 0);
   const result: PortfolioQueryResult = {
     total: dealerships.length,
     matched: matched.length,
     measure: query.measure,
     value: sum(matched),
-    withValue: matched.filter((d) => valueOf(d) != null).length,
+    withValue: summed(matched).filter((d) => valueOf(d) != null).length,
+    declined: declinedCount(matched),
     matchedIds: matched.map((d) => d.id),
   };
   if (query.groupBy) {
@@ -208,15 +217,24 @@ export function evaluatePortfolioQuery(
   if (query.top) {
     const rankBy = query.measure === "count" ? "eal" : query.measure;
     result.top = matched
-      .map((d) => ({ id: d.id, name: d.name, value: siteMeasure(d, rankBy) }))
-      .filter(
-        (row): row is { id: string; name: string; value: number } =>
-          row.value != null,
-      )
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        value: siteMeasure(d, rankBy),
+        ...(isDeclined(d) ? { declined: true } : {}),
+      }))
+      .filter((row): row is typeof row & { value: number } => row.value != null)
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
       .slice(0, query.top);
   }
   return result;
+}
+
+/** Matched sites the sum leaves out because they have no value. */
+export function withoutValueCount(result: PortfolioQueryResult): number {
+  return result.measure === "count"
+    ? 0
+    : result.matched - result.declined - result.withValue;
 }
 
 /** Values of the filter written as the listed spelling, when one matches. */
@@ -325,11 +343,15 @@ export function portfolioQueryFacts(
     `Filter: ${filterText(query)}.`,
     `Matched: ${result.matched} of ${result.total} locations.`,
   ];
+  if (result.declined > 0)
+    lines.push(
+      `${result.declined} of the matched locations are declined by the underwriter: they are in the counts, but in no sum of an amount.`,
+    );
   if (query.measure !== "count") {
     lines.push(
       `Sum of ${MEASURE_TEXT[query.measure]} over the matched locations: ${result.value}.`,
     );
-    const missing = result.matched - result.withValue;
+    const missing = withoutValueCount(result);
     if (missing > 0)
       lines.push(
         `${missing} matched locations have no value for this (no vehicle count or not analysed) and are left out of the sum, not counted as 0.`,
@@ -345,7 +367,10 @@ export function portfolioQueryFacts(
   if (result.top) {
     const by = query.measure === "count" ? "eal" : query.measure;
     lines.push(`Highest ${MEASURE_TEXT[by]}:`);
-    for (const row of result.top) lines.push(`- ${row.name}: ${row.value}`);
+    for (const row of result.top)
+      lines.push(
+        `- ${row.name}: ${row.value}${row.declined ? " (declined)" : ""}`,
+      );
   }
   lines.push(
     "Quote only these figures. Amounts are screening estimates, not an underwriting decision.",
@@ -369,7 +394,9 @@ export function portfolioQueryNumbers(
     result.total,
     result.matched,
     result.withValue,
-    result.matched - result.withValue,
+    withoutValueCount(result),
+    result.declined,
+    result.matched - result.declined,
     result.total - result.matched,
     ...(result.total > 0 ? [result.matched / result.total] : []),
     ...amounts,

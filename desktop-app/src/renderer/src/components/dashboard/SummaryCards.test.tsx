@@ -5,6 +5,7 @@ import type { AnalyzedDealership } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { useAppStore } from "@renderer/store/appStore";
 import { renderWithProviders } from "@renderer/test/renderWithProviders";
+import { ImpactBar } from "@renderer/components/parameters/ImpactBar";
 import { SummaryCards } from "./SummaryCards";
 import { UnderwritingMessages } from "./UnderwritingMessages";
 
@@ -46,6 +47,18 @@ beforeEach(() => {
 });
 
 describe("SummaryCards", () => {
+  it("names the share of the exposure that is a sum insured", () => {
+    const declared = site("s", 53, {
+      detection: undefined,
+      assetValue: 2_000_000,
+      risk: { ...portfolio[0].risk!, eal: 0, exposureEur: 2_000_000 },
+    });
+    renderWithProviders(
+      <SummaryCards dealerships={[...portfolio, declared]} />,
+    );
+    expect(pageText()).toContain("davon 50 % Versicherungssummen");
+  });
+
   it("leaves declined sites out of the sums and says how many (KR-2)", () => {
     const declined = site("x", 51.02, {
       review: { status: "decline", at: "2026-12-01T00:00:00Z" },
@@ -171,5 +184,29 @@ describe("UnderwritingMessages", () => {
     expect(text).toContain("Rückversicherungsbedarf prüfen");
     expect(text).not.toContain("Rückversichern: ja");
     expect(text).not.toMatch(/Prämie|Tarif|Preisvorschlag/);
+  });
+});
+
+describe("declined sites outside the KPI row", () => {
+  const declined = site("x", 51.02, {
+    review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+    group: "G",
+  });
+
+  it("are not in the totals of the parameters page", () => {
+    useAppStore.setState({ dealerships: [...portfolio, declined] });
+    renderWithProviders(<ImpactBar />);
+    expect(pageText()).toContain("Exposure 2.000.000 €");
+    expect(pageText()).toContain("Hagel-EAL 2.000 €");
+    expect(pageText()).toContain("2 von 2 Standorten");
+    expect(pageText()).toContain("1 abgelehnter Standort zählt nicht mit.");
+  });
+
+  it("are named in the group note of a site", () => {
+    const member = site("a", 51, { group: "G" });
+    useAppStore.setState({ dealerships: [member, declined] });
+    renderWithProviders(<UnderwritingMessages d={member} />);
+    expect(pageText()).toContain("kumuliertes Exposure 1.000.000 €");
+    expect(pageText()).toContain("1 abgelehnter Standort zählt nicht mit.");
   });
 });

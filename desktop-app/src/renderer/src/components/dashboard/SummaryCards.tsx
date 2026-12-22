@@ -26,7 +26,12 @@ import {
 import { eur, num, pct } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import { useAppStore } from "@renderer/store/appStore";
-import { ealCoverage, estimateReasons, estimatedExposure } from "./estimates";
+import {
+  ealCoverage,
+  estimateReasons,
+  estimatedExposure,
+  hasDeclaredExposure,
+} from "./estimates";
 import { estimatedShareSuffix } from "./EstimateMark";
 import { TileInfo } from "./TileInfo";
 import { largestAccumulations } from "./AccumulationClusterTable";
@@ -80,6 +85,10 @@ export function SummaryCards({
     (a, d) => a + (d.risk?.exposureEur ?? 0),
     0,
   );
+  // Sites without a count stand in the sum with their sum insured.
+  const declaredExposure = dealerships
+    .filter(hasDeclaredExposure)
+    .reduce((a, d) => a + (d.risk?.exposureEur ?? 0), 0);
   const totalEal = dealerships.reduce((a, d) => a + (d.risk?.eal ?? 0), 0);
   // Without a vehicle count a site has no hail EAL (N = 0 by design), so the
   // sum covers only the counted sites — say how many.
@@ -171,7 +180,16 @@ export function SummaryCards({
       label: t("dashboard.totalExposure"),
       value: `${exposureEstimatedShare > 0 ? "≈" : ""}${eur(totalExposure)}`,
       hint: withProvisional(
-        estimatedShareSuffix(t, exposureEstimatedShare) || undefined,
+        [
+          estimatedShareSuffix(t, exposureEstimatedShare),
+          declaredExposure > 0 && totalExposure > 0
+            ? t("dashboard.kpi.declaredShare", {
+                share: pct(declaredExposure / totalExposure),
+              })
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || undefined,
       ),
       icon: Coins,
       info: { topic: "exposure" },
@@ -244,7 +262,12 @@ export function SummaryCards({
       icon: Layers,
       info: {
         topic: "accumulations",
-        values: { radius: parameters.accumulationRadiusKm },
+        // The same values as the accumulation table: its ⓘ is this text.
+        values: {
+          radius: parameters.accumulationRadiusKm,
+          scenario: pct(parameters.scenarioDamageMedium),
+          capacity: eur(parameters.accumulationReinsureThresholdEur),
+        },
       },
     },
     {

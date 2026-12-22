@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { BoundaryQuality } from "@shared/types/boundary";
 import type {
   BoundaryResult,
   RiskEvidence,
   RiskParameters,
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  BOUNDARY_DISAGREEMENT,
+  siteLimitations,
+} from "@shared/provenance-text";
 import { hailCalibration } from "@shared/risk-math";
 import { hailZoneSourceKey } from "@shared/hail-zone-source";
 import {
@@ -338,5 +343,48 @@ describe("withNatCatFailure", () => {
     ]);
     // The screening chain scored the site; its confidence stays.
     expect(result.confidence).toBe(0.5);
+  });
+});
+
+describe("agreement of the boundary sources", () => {
+  const quality: Omit<BoundaryQuality, "sourceAgreement"> = {
+    geometryValid: true,
+    pointRelation: "inside",
+    areaPlausibility: 1,
+    boundaryFit: 1,
+    reasons: [],
+  };
+  const lines = (
+    extra: { sourceAgreement: number; sourcesCompared?: boolean } | null,
+  ): string[] =>
+    riskLimitations(
+      { ...PARCEL, ...(extra ? { quality: { ...quality, ...extra } } : {}) },
+      undefined,
+    );
+
+  it("is named only where two sources were compared", () => {
+    expect(lines(null)).not.toContain(BOUNDARY_DISAGREEMENT);
+    expect(lines({ sourceAgreement: 0, sourcesCompared: false })).not.toContain(
+      BOUNDARY_DISAGREEMENT,
+    );
+    // Stored before the flag existed: 0 also stood for "nothing to compare".
+    expect(lines({ sourceAgreement: 0 })).not.toContain(BOUNDARY_DISAGREEMENT);
+    expect(lines({ sourceAgreement: 0, sourcesCompared: true })).toContain(
+      BOUNDARY_DISAGREEMENT,
+    );
+    expect(lines({ sourceAgreement: 0.2 })).toContain(BOUNDARY_DISAGREEMENT);
+    expect(
+      lines({ sourceAgreement: 0.8, sourcesCompared: true }),
+    ).not.toContain(BOUNDARY_DISAGREEMENT);
+  });
+
+  it("is dropped from stored results that had one source", () => {
+    const stored = (sourceAgreement: number): string[] =>
+      siteLimitations({
+        boundary: { ...PARCEL, quality: { ...quality, sourceAgreement } },
+        risk: { limitations: ["Other", BOUNDARY_DISAGREEMENT] } as never,
+      });
+    expect(stored(0)).toEqual(["Other"]);
+    expect(stored(0.2)).toEqual(["Other", BOUNDARY_DISAGREEMENT]);
   });
 });

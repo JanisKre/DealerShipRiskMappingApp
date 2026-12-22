@@ -17,6 +17,7 @@ import {
 import type { HailstormScenario } from "@shared/types";
 import { RADAR_HAIL_RADIUS_KM } from "@shared/radar-hail";
 import { useAppStore } from "./appStore";
+import { onPortfolioChange } from "./portfolioChange";
 
 /** Replay speeds: radar time per second of playback. */
 export const REPLAY_SPEEDS = [
@@ -236,6 +237,17 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   setHistoricDay: (historicDay) => set({ historicDay }),
   setHistoricLoading: (historicLoading) => set({ historicLoading }),
 }));
+
+// A storm is aimed at, and named after, the portfolio it was made for; on
+// another one its card and evidence would claim things nobody searched.
+onPortfolioChange(() => {
+  const { setDetail, setMapMode, setIncludeNewBusiness, setDetailsOpen } =
+    useHailReplayStore.getState();
+  setDetail(null);
+  setMapMode(null);
+  setIncludeNewBusiness(false);
+  setDetailsOpen(false);
+});
 
 /**
  * One hail scenario on the map at a time: a storm takes the place of the

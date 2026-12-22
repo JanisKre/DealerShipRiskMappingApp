@@ -23,7 +23,7 @@ export const PLAIN_METHOD: Record<
   },
   en: {
     eal: (m) =>
-      `Hail EAL = number of vehicles × hail damages per vehicle and year × sum of share × loss per vehicle over the three damage classes. The frequency is the value of the postcode in the postcode loss table, otherwise of the hail zone. Vehicles are those counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
+      `Hail EAL = number of vehicles × hail damages per vehicle and year × sum of share × loss per vehicle over the three damage classes. The frequency is the value of the postcode in the postcode loss table, otherwise of the hail zone. Vehicles are those counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analyzed sites.`,
     values: (m) =>
       `${m.calibration} Used: hail damages per vehicle and year in zones 1–6 = ${m.lambdas}; share of small/medium/large damage = ${m.shares}; loss per vehicle = ${m.severities} EUR; mean loss per damaged vehicle ${m.meanSeverity} EUR.`,
     net: (m) =>

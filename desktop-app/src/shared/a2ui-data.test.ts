@@ -60,7 +60,13 @@ describe("A2UI dashboard functions", () => {
         },
         portfolio,
       ),
-    ).toEqual({ kind: "value", measure: "eal", value: 1400, count: 2 });
+    ).toEqual({
+      kind: "value",
+      measure: "eal",
+      value: 1400,
+      count: 2,
+      declined: 0,
+    });
     // Sales partner matches case- and space-insensitively.
     expect(
       evaluateCall(
@@ -390,5 +396,49 @@ describe("place filters", () => {
       ),
     ).toEqual([]);
     expect(unappliedTowns("Standorte ab Zone 4", towns, surface())).toEqual([]);
+  });
+});
+
+describe("declined sites in custom dashboards", () => {
+  const review = { status: "decline", at: "2026-12-01T00:00:00Z" } as const;
+  const withDeclined = [...portfolio, site("X", 5, 5000, { review })];
+
+  it.each(["count", "eal", "exposure", "vehicles"] as const)(
+    "leaves them out of the %s and says how many",
+    (measure) => {
+      const call = { "@call": "aggregate", args: { measure } } as const;
+      const before = evaluateCall(call, portfolio);
+      expect(evaluateCall(call, withDeclined)).toEqual({
+        ...before,
+        declined: 1,
+      });
+    },
+  );
+
+  it("leaves them out of grouped sums", () => {
+    const call = {
+      "@call": "breakdown",
+      args: { measure: "eal", by: "hailZone", limit: 6 },
+    } as const;
+    expect(evaluateCall(call, withDeclined)).toEqual({
+      ...evaluateCall(call, portfolio),
+      declined: 1,
+    });
+  });
+
+  it("lists them, marked, in rankings and tables", () => {
+    const ranking = evaluateCall(
+      { "@call": "ranking", args: { measure: "eal", limit: 3 } },
+      withDeclined,
+    );
+    if (ranking.kind !== "series") throw new Error("expected a series");
+    expect(ranking.points[0]).toMatchObject({ id: "X", declined: true });
+    expect(ranking.points[1].declined).toBeUndefined();
+    const table = evaluateCall(
+      { "@call": "locations", args: { sortBy: "eal", limit: 3 } },
+      withDeclined,
+    );
+    if (table.kind !== "rows") throw new Error("expected rows");
+    expect(table.rows[0].review).toEqual(review);
   });
 });

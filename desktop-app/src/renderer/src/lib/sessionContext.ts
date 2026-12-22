@@ -1,5 +1,6 @@
 import { postcodeAndTown } from "@shared/address-parts";
 import { ealCoverage, estimatedExposure, hasEalBasis } from "@shared/estimates";
+import { isDeclined, withoutDeclined } from "@shared/review-scope";
 import type { AnalyzedDealership, RiskParameters } from "@shared/types";
 import { LLM_CONTEXT_MAX_CHARS } from "@shared/ipc-schema";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -9,6 +10,7 @@ import {
   dealershipHailZone,
   displayedHailVehicleSource,
   effectiveVehicleCount,
+  isCountUnavailable,
 } from "@shared/risk-math";
 
 /**
@@ -40,6 +42,8 @@ function status(d: AnalyzedDealership): string {
 }
 
 function vehiclesField(d: AnalyzedDealership): string {
+  if (isCountUnavailable(d.detection))
+    return "vehicles not counted (no aerial image could be loaded)";
   const detail = d.risk?.ealBreakdown?.hailDetail;
   const total = detail?.vehicles ?? effectiveVehicleCount(d.detection);
   const parts = [`vehicles ${round(total)}`];
@@ -73,6 +77,7 @@ export function locationLine(d: AnalyzedDealership, selected: boolean): string {
       ? `limit ${round(d.productLimitEur)} €`
       : undefined,
     d.boundary?.reviewRequired ? "needs review" : undefined,
+    isDeclined(d) ? "declined (not in the totals)" : undefined,
     d.group ? `group ${d.group}` : undefined,
     d.salesPartner ? `partner ${d.salesPartner}` : undefined,
     selected ? "SELECTED" : undefined,
@@ -98,20 +103,23 @@ export function buildSessionContext(
   const count = dealerships.length;
   if (count === 0) return "The portfolio is empty: no locations loaded.";
 
+  // The totals cover the sites that are not declined, like the dashboard.
+  const book = withoutDeclined(dealerships);
+  const declined = count - book.length;
   const sum = (pick: (d: AnalyzedDealership) => number): number =>
-    dealerships.reduce((acc, d) => acc + pick(d), 0);
+    book.reduce((acc, d) => acc + pick(d), 0);
   const totalExposure = sum((d) => d.risk?.exposureEur ?? 0);
   const totalEal = sum((d) => d.risk?.eal ?? 0);
-  const coverage = ealCoverage(dealerships);
+  const coverage = ealCoverage(book);
   const totalVehicles = sum((d) => effectiveVehicleCount(d.detection));
   const insured = dealerships.filter((d) => d.insured === true).length;
   const prospects = dealerships.filter((d) => d.insured === false).length;
   const review = dealerships.filter((d) => d.boundary?.reviewRequired).length;
   const notAnalysed = dealerships.filter((d) => !d.risk).length;
-  const stress = computePML(dealerships, 100, parameters);
+  const stress = computePML(book, 100, parameters);
 
   const zones = new Map<string, { n: number; eal: number }>();
-  for (const d of dealerships) {
+  for (const d of book) {
     const key = String(dealershipHailZone(d)?.zone ?? "n/a");
     const entry = zones.get(key) ?? { n: 0, eal: 0 };
     entry.n += 1;
@@ -154,7 +162,12 @@ export function buildSessionContext(
 
   const text = [
     `Portfolio: ${count} locations (${insured} insured, ${prospects} prospects, ${count - insured - prospects} status unknown).`,
-    `Totals: ${round(totalVehicles)} vehicles, exposure ${round(totalExposure)} € (${Math.round(estimatedExposure(dealerships).share * 100)}% estimated from lot area or fallback boundary), hail EAL ${round(totalEal)} € per year from ${coverage.withBasis} of ${coverage.analyzed} analysed locations with a vehicle count (no vehicle count = no hail EAL).`,
+    ...(declined > 0
+      ? [
+          `Declined by the underwriter: ${declined} locations. The totals, the stress figure, the hail zones and the accumulation clusters below leave them out.`,
+        ]
+      : []),
+    `Totals: ${round(totalVehicles)} vehicles, exposure ${round(totalExposure)} € (${Math.round(estimatedExposure(book).share * 100)}% estimated from lot area or fallback boundary), hail EAL ${round(totalEal)} € per year from ${coverage.withBasis} of ${coverage.analyzed} analysed locations with a vehicle count (no vehicle count = no hail EAL).`,
     // A deterministic stress figure, no PML: no event set or return period
     // stands behind it (KR-13, AK-8).
     `Stress figure (not a PML, no return period): exposure in the densest ${stress.clusterRadiusKm}-km circle × ${Math.round(parameters.pmlDamageFraction100 * 100)}% damage share = ${round(stress.estimatedLossEur)} € across ${stress.dealershipsInScenario} locations.`,
@@ -176,8 +189,11 @@ export function buildSessionContext(
     ...(rest.length
       ? [
           `- … ${rest.length} more locations with together hail EAL ${round(
-            rest.reduce((acc, d) => acc + (d.risk?.eal ?? 0), 0),
-          )} € (not listed).`,
+            withoutDeclined(rest).reduce(
+              (acc, d) => acc + (d.risk?.eal ?? 0),
+              0,
+            ),
+          )} € (not listed${rest.some(isDeclined) ? "; declined ones not in this sum" : ""}).`,
         ]
       : []),
   ].join("\n");

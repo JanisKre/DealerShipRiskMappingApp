@@ -93,6 +93,6 @@ describe("exposure from the sum insured (UW-21)", () => {
     expect(hasDeclaredExposure(site(0))).toBe(true);
     expect(hasDeclaredExposure(site(10))).toBe(false);
     renderWithProviders(<NoEalBadge declaredExposure />);
-    expect(pageText()).toContain("keine EAL – nicht gezählt");
+    expect(pageText()).toContain("keine EAL · nicht gezählt");
   });
 });

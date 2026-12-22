@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ChevronRight, Loader2, ShieldCheck, Users } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
-import { dealershipHailZone } from "@shared/risk-math";
+import { dealershipHailZone, isCountUnavailable } from "@shared/risk-math";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
@@ -139,16 +139,14 @@ export function LocationRow({
               t("map.locationsPanel.ealValue", { value: eur(d.risk.eal) })
             ) : (
               // No EAL basis (never counted, or no vehicles counted): the
-              // row still reads "Hail EAL …" like the others (MAP-03), with
-              // the Dashboard table's badge in place of the figure (UI-12);
+              // Dashboard table's badge (UI-12) says so in full ("no EAL ·
+              // 0 vehicles"), so no "Hail EAL" label stands before a count;
               // its tooltip says why there is no EAL and what to do.
-              <>
-                {t("map.locationsPanel.ealLabel")}
-                <NoEalBadge
-                  className="px-1.5 py-0"
-                  zeroCounted={countedNoVehicles(d)}
-                />
-              </>
+              <NoEalBadge
+                className="px-1.5 py-0"
+                zeroCounted={countedNoVehicles(d)}
+                noImage={isCountUnavailable(d.detection)}
+              />
             )}
           </div>
           <div className="mt-1 flex flex-wrap gap-1 empty:hidden">

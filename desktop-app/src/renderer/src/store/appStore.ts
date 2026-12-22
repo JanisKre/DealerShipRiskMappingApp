@@ -42,6 +42,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   detectionUpdateIds: [],
   detectionUpdateErrors: {},
   boundaryEditIds: [],
+  boundaryEditStart: {},
   boundaryImpact: null,
   boundaryHistory: {},
   lastAddedIds: [],

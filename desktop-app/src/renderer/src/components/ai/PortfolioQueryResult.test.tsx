@@ -23,6 +23,7 @@ const result: Result = {
   measure: "eal",
   value: 12_345,
   withValue: 4,
+  declined: 0,
   groups: [
     { key: "4", count: 3, value: 10_000 },
     { key: "5", count: 2, value: 2_345 },
@@ -65,6 +66,15 @@ describe("PortfolioQueryResult", () => {
     ).toBeTruthy();
   });
 
+  it("says how many declined sites the sum leaves out", () => {
+    show(null, query, { ...result, withValue: 3, declined: 1 });
+    expect(
+      screen.getByText("davon 1 abgelehnt, nicht in den Summen"),
+    ).toBeTruthy();
+    // The declined site is not one "without a value".
+    expect(screen.getByText(/1 Standort ohne Wert/)).toBeTruthy();
+  });
+
   it("does not check the answer while it streams", () => {
     show(null);
     expect(screen.queryByRole("status")).toBeNull();
@@ -101,6 +111,7 @@ describe("PortfolioQueryResult", () => {
       measure: "count",
       value: 3,
       withValue: 3,
+      declined: 0,
       top: [
         { id: "a", name: "Autohaus Nord", value: 900 },
         { id: "b", name: "Autohaus Süd", value: 400 },

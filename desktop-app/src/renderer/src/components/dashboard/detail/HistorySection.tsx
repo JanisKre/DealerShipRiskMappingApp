@@ -90,6 +90,16 @@ function changeText(t: TFunction, change: DealershipChange): string {
           to: contractValueText(t, change.field ?? "group", change.after),
         },
       );
+    case "siteAnswerChanged": {
+      const answer = (value: DealershipChange["before"]): string =>
+        t(`siteQuestions.value.${String(value ?? "unanswered")}`);
+      return t("workflow.history.siteAnswer", {
+        question: t(`siteQuestions.short.${change.value ?? ""}`),
+        by: t(`siteQuestions.by.${change.answerSource ?? "underwriter"}`),
+        from: answer(change.before),
+        to: answer(change.after),
+      });
+    }
     case "reviewStatusChanged":
       return t("workflow.history.reviewStatus", {
         status: t(`workflow.review.status.${change.value ?? "open"}`),

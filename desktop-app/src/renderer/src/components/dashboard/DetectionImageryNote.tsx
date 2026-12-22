@@ -5,7 +5,7 @@ import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
 } from "@shared/imagery-metadata";
-import { isAreaEstimatedDetection } from "@shared/risk-math";
+import { isAreaEstimatedDetection, isImageMissing } from "@shared/risk-math";
 import { isoDate, num } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import { imageryDisplayName } from "@renderer/lib/imageryFormat";
@@ -22,6 +22,19 @@ export function DetectionImageryNote({
   const { t, i18n } = useTranslation();
   if (!detection) return null;
   const imagery = detection.imagery;
+  // The source was tried, but nothing was counted on it.
+  if (isImageMissing(detection)) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Satellite className="size-3.5 shrink-0" />
+        {imagery
+          ? t("dashboard.detailDialog.imageryNotLoadedFrom", {
+              source: imageryDisplayName(imagery.chosen, t, i18n.language),
+            })
+          : t("dashboard.detailDialog.imageryNotLoaded")}
+      </p>
+    );
+  }
   if (!imagery) {
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">

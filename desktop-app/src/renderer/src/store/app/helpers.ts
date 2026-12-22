@@ -1,3 +1,4 @@
+import { isImageMissing } from "@shared/risk-math";
 import { DEALERSHIP_HISTORY_MAX } from "@shared/constants";
 import {
   currentEditor,
@@ -215,6 +216,9 @@ export function analyzedChange(
     kind: "analyzed",
     value: d.boundary?.provider ?? d.boundary?.source,
     ...(d.boundary ? { area: Math.round(d.boundary.areaSqm) } : {}),
-    ...(d.detection ? { to: d.detection.vehicleCount } : {}),
+    // No image, no count: "0 vehicles" would read as a result.
+    ...(d.detection && !isImageMissing(d.detection)
+      ? { to: d.detection.vehicleCount }
+      : {}),
   };
 }

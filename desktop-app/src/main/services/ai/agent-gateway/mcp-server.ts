@@ -150,7 +150,7 @@ export const MCP_TOOLS = [
     name: "portfolio_summary",
     title: "Portfolio summary",
     description:
-      "Totals of a portfolio: locations, analysed locations, total hail EAL and exposure (EUR, screening estimates), vehicles, hail zone distribution, locations needing review and the ten locations with the highest hail EAL.",
+      "Totals of a portfolio: locations, analysed locations, total hail EAL and exposure (EUR, screening estimates), vehicles, hail zone distribution, locations needing review and the ten locations with the highest hail EAL. The totals leave out locations the underwriter declined; `declined` is their number.",
     inputSchema: {
       type: "object",
       properties: { portfolioId },

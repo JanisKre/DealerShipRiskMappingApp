@@ -9,7 +9,7 @@ import {
   EDITOR_SHORT_NAME_MAX_LENGTH,
   REVIEW_REASON_MAX_LENGTH,
 } from "../constants";
-import { SiteAnswersSchema } from "../site-questions";
+import { AnswerSourceSchema, SiteAnswersSchema } from "../site-questions";
 import { isHttpWebsiteUrl, WEBSITE_SOURCES } from "../website";
 import { NatCatAssessmentSchema } from "./evidence";
 
@@ -35,6 +35,12 @@ export const DealershipChangeKindSchema = z.enum([
   "contractChanged",
   /** The underwriter's own review decision changed (`value` = new status). */
   "reviewStatusChanged",
+  /**
+   * The underwriter entered, changed or cleared an answer to a site
+   * question: `value` = question id, `before`/`after` the answers. Answers
+   * of the image model are not logged; they carry their own model and date.
+   */
+  "siteAnswerChanged",
 ]);
 export type DealershipChangeKind = z.infer<typeof DealershipChangeKindSchema>;
 
@@ -94,6 +100,8 @@ export const DealershipChangeSchema = z.object({
   /** Contract value before and after (absent = not set). */
   before: ChangeValueSchema.optional(),
   after: ChangeValueSchema.optional(),
+  /** Whose answer a `siteAnswerChanged` entry is about. */
+  answerSource: AnswerSourceSchema.optional(),
   /**
    * Short name of whoever made the change (the "Kürzel" from the settings;
    * the app is single-user and has no identity of its own).

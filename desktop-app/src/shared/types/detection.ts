@@ -145,6 +145,14 @@ export const VehicleSweepSchema = z.object({
 });
 export type VehicleSweep = z.infer<typeof VehicleSweepSchema>;
 
+/** A square image capture: its centre and half width. */
+export const CaptureFrameSchema = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lon: z.number().finite().min(-180).max(180),
+  radiusM: z.number().positive().max(1_000),
+});
+export type CaptureFrame = z.infer<typeof CaptureFrameSchema>;
+
 export const DetectionResultSchema = z.object({
   vehicleCount: z.number().int().nonnegative(),
   /** Optional human-reviewed count used for underwriting calculations. */
@@ -174,5 +182,11 @@ export const DetectionResultSchema = z.object({
       removed: z.number().int().nonnegative(),
     })
     .optional(),
+  /**
+   * The capture the vehicles were counted on. A recount takes the same one:
+   * another frame cuts the detector's windows elsewhere and finds a few
+   * vehicles more or fewer in the very same lot. Absent on older counts.
+   */
+  capture: CaptureFrameSchema.optional(),
 });
 export type DetectionResult = z.infer<typeof DetectionResultSchema>;

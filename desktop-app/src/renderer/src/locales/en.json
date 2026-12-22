@@ -32,7 +32,8 @@
     "history": {
       "contract": "{{field}}: {{from}} → {{to}}",
       "contractRenewal": "{{field}}: {{from}} → {{to}} (book update)",
-      "reviewStatus": "Review status: {{status}}"
+      "reviewStatus": "Review status: {{status}}",
+      "siteAnswer": "Site question “{{question}}”, {{by}}: {{from}} → {{to}}"
     },
     "review": {
       "title": "Review status",
@@ -329,7 +330,7 @@
       "capacitySqmPerVehicle": {
         "label": "Area per vehicle",
         "description": "Assumption used to estimate the parking capacity of the site.",
-        "tip": "The most important lever for the estimated parking capacity when no reliable vehicle count is available."
+        "tip": "Affects only parking capacity and utilization, not the vehicle count, exposure or EAL."
       },
       "pmlDamageFraction10": {
         "label": "PML damage share, 10 years",
@@ -400,11 +401,11 @@
       "alertOvercapacity": {
         "label": "Overcapacity alert threshold",
         "description": "Utilization above this factor creates an alert.",
-        "tip": "1.0 represents 100% utilization.Values above 1.0 allow the corresponding buffer."
+        "tip": "1.0 represents 100% utilization. Values above 1.0 allow the corresponding buffer."
       },
       "alertLowBoundaryConfidence": {
         "label": "Boundary-confidence alert threshold",
-        "description": "Below this value, the site boundary is treated as uncertain."
+        "description": "At or below this value, the site boundary is treated as uncertain."
       },
       "alertEalPortfolioShare": {
         "label": "EAL-share alert threshold",
@@ -850,7 +851,7 @@
         "context": "Context: {{tokens}} tokens ({{source}}).",
         "contextReported": "reported by the server",
         "contextDefault": "assumed, the server does not report it",
-        "locations": "The chat sends the {{count}} locations with the highest hail EAL one by one and summarises the rest.",
+        "locations": "The chat sends the {{count}} locations with the highest hail EAL one by one and summarizes the rest.",
         "visionYes": "Reads images: the aerial image check and the second opinion on the boundary are available.",
         "visionNo": "Does not read images: the aerial image check and the second opinion on the boundary are hidden.",
         "visionUnknown": "Whether the model reads images could not be checked.",
@@ -1089,7 +1090,7 @@
       "detectionModel": {
         "what": "The detection model finds vehicles on the aerial image and counts them. It runs on this computer; no image leaves the device for counting.",
         "when": "Install it once, nothing else to do. Without it, the app estimates the vehicle count from the lot area and marks it as an estimate.",
-        "limits": "On 20 labeled dealership sites the count was off by 5.7 vehicles on average (with about 150 vehicles per site), all 20 within 10%; the model had seen 9 of the sites in training. It counts the stock on the capture date and cannot see vehicles under roofs or trees."
+        "limits": "On 60 labeled dealership sites it had not seen in training, the recommended model's count was off by 5.2 vehicles on average (with about 130 vehicles per site); 87% of the sites were within 10%. It counts the stock on the capture date and cannot see vehicles under roofs or trees."
       },
       "mcp": {
         "what": "MCP (Model Context Protocol) is an open standard through which AI assistants use tools and data of other programs. Here you connect an MCP server, such as your claims database; the chat can then look things up there.",
@@ -1164,6 +1165,7 @@
       "overcapacity": "Parking spaces over capacity ({{utilisation}}% of the parking capacity).",
       "lowBoundaryConfidence": "Uncertain lot boundary – source: {{source}}.",
       "noDetection": "No vehicles detected — check boundary and aerial imagery.",
+      "noImage": "Vehicles not counted — no aerial image could be loaded. Re-analyze the site.",
       "highHailZone": "Located in hail zone {{zone}}.",
       "accumulation": "Accumulation of {{count}} locations with {{exposure}} exposure.",
       "estimatedHailZone": "Hail zone {{zone}} is only estimated – check the address/postcode.",
@@ -1201,6 +1203,12 @@
     },
     "detailDialog": {
       "imageryCountedOn": "Vehicles counted on",
+      "imageryNotLoaded": "No aerial image could be loaded; no vehicles were counted.",
+      "imageryNotLoadedFrom": "{{source}} delivered no aerial image; no vehicles were counted.",
+      "notCountedNoImage": "not counted, image unavailable",
+      "attentionNoImageTitle": "Vehicles not counted: aerial image unavailable",
+      "attentionNoImageDetail": "No aerial image could be loaded during the analysis, so the detection did not run. This is not a count of 0. Re-analyze the site, or enter the vehicle count under “Site & vehicles”.",
+      "kpiVehiclesNoImage": "not counted, image unavailable",
       "imageryOfLot": "Aerial image of the lot:",
       "imageryUnrecorded": "Image source of the vehicle count not recorded (analysis predates automatic source selection) – re-analyze to get the capture date.",
       "machineVehicleCount": "Machine-detected vehicles",
@@ -1209,6 +1217,7 @@
       "manualVehicleCountPlaceholder": "Count",
       "manualVehicleCountSaved": "Saved count: {{count}}",
       "manualCountInvalid": "Enter a whole number ≥ 0.",
+      "manualCountEmpty": "Enter a number to save.",
       "exposureLabel": "Exposure",
       "hailZoneKasko": "Hazard level {{tier}} (derived from the zone, not a tariff class)",
       "ealPeril": {
@@ -1453,6 +1462,7 @@
       "boundaryAlternativesCount_other": "{{count}} other boundary suggestions",
       "sourcesUsedCount_one": "{{count}} source used",
       "sourcesUsedCount_other": "{{count}} sources used",
+      "detectionModelUsed": "Vehicle detection model: {{model}}",
       "report": "Report",
       "reportSaved": "Report saved: {{name}}",
       "reportFailed": "The report could not be created",
@@ -1468,7 +1478,7 @@
         "anchorOffLot": "the point lies beside the dealership lot – check the plot",
         "staleImagery": "the aerial image is several years old – the site may have changed",
         "pointOffSite": "the point lies in woodland or open land with no building or vehicles – correct the position",
-        "siteBeyondImage": "the site reaches beyond the aerial image – check the neighbouring parcels"
+        "siteBeyondImage": "the site reaches beyond the aerial image – check the neighboring parcels"
       },
       "boundaryReviewBecause": "Reason: {{reasons}}",
       "kpiNoRank": "no rank without a vehicle count",
@@ -1640,6 +1650,7 @@
       "provisional": "provisional · {{analyzed}}/{{total}} analyzed",
       "estimatedSites_one": "{{count}} site estimated",
       "estimatedSites_other": "{{count}} sites estimated",
+      "declaredShare": "of which {{share}} sums insured (no count)",
       "elevatedZones": "In hail zone ≥ {{zone}}",
       "exposureShare": "{{share}} of exposure",
       "hailEalPerYear": "Hail EAL per year",
@@ -1756,6 +1767,7 @@
         "overcapacity": "Utilization > {{utilisation}} of the estimated parking capacity",
         "low-boundary-confidence": "Lot boundary confidence ≤ {{confidence}}",
         "no-detection": "0 vehicles detected",
+        "no-image": "No aerial image could be loaded for the count",
         "estimated-hail-zone": "No postcode hail zone – zone estimated from weather data"
       }
     },
@@ -1801,7 +1813,7 @@
         "low": "The analyzed image shows fewer vehicles than usual; the EAL above is likely too low."
       },
       "stockScaled": "The archived counts are scaled to the manually reviewed count.",
-      "stockRangeMissing": "Range over time: count the stock on archived images in the image series under \"Imagery history\".",
+      "stockRangeMissing": "Range over time: count the stock on archived images under “Image series and other images”.",
       "stockRange_one": "The calculation uses the current count. On {{count}} archived image there were {{vehiclesLow}}–{{vehiclesHigh}} vehicles; with that the hail EAL would be {{low}} to {{high}} (median {{median}}).",
       "stockRange_other": "The calculation uses the current count. On {{count}} archived images there were {{vehiclesLow}}–{{vehiclesHigh}} vehicles; with that the hail EAL would be {{low}} to {{high}} (median {{median}}).",
       "screeningShort": "Screening estimate with uncalibrated default values – not a pricing or underwriting decision.",
@@ -1812,16 +1824,21 @@
       "calibrationOwn": "Frequency and loss per vehicle are own values, not calibrated against loss data.",
       "calibrationCalibrated": "Frequency and loss per vehicle are calibrated: {{source}}.",
       "net": {
-        "eal": "Net of deductible and maximum indemnity: ≈ {{net}} per year (gross {{gross}}).",
-        "noTerms": "No deductible and no maximum indemnity set: net equals gross.",
+        "both": "Net of deductible and maximum indemnity: ≈ {{net}} per year (gross {{gross}}).",
+        "deductible": "Net of deductible: ≈ {{net}} per year (gross {{gross}}).",
+        "limit": "Net of maximum indemnity: ≈ {{net}} per year (gross {{gross}}).",
+        "noTerms": "No deductible and no maximum indemnity entered as an amount: net equals gross.",
+        "deductibleText": "The deductible “{{text}}” is text; the app does not calculate with it, so it is not taken off.",
         "scenario": "Loss scenario {{pct}}: gross {{gross}}, net {{net}}.",
         "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. A hail event is assumed to hit every vehicle on the lot: if it hits only some of them, the deductible takes off more in reality."
       },
       "declaredExposure": "The exposure is the sum insured; no EAL covers this value.",
+      "manualZero": "Hail EAL €0: you entered 0 vehicles. This number applies instead of the count.",
       "noCountedVehicles": "No hail EAL yet: the EAL uses counted vehicles only. The ≈{{estimate}} vehicles of the area estimate are not used.",
       "noVehicles": "No hail EAL yet: no vehicles were counted on the site.",
+      "noImage": "No hail EAL yet: no aerial image could be loaded, so no vehicles were counted (not a count of 0). Re-analyze the site.",
       "frequencySource": {
-        "postcode": "λ is the value of the postcode in the postcode loss table.",
+        "postcode": "λ is the value of the postcode in the postcode loss table. It can lie above or below the average of the hail zone; the hazard level describes the zone only.",
         "zone": "λ is the value of the hail zone in the parameters.",
         "provider": "λ comes from the selected hail provider."
       }
@@ -1929,17 +1946,22 @@
     },
     "noEal": {
       "declared": {
-        "badge": "no EAL – not counted",
+        "badge": "no EAL · not counted",
         "tooltip": "The exposure is the declared sum insured because no vehicles are counted. No hail EAL is computed for this value (not €0). Count the vehicles on a recent image or enter the vehicle count under “Site & vehicles”."
       },
-      "badge": "no vehicle count",
+      "noImage": {
+        "badge": "no EAL · image unavailable",
+        "tooltip": "No aerial image could be loaded, so no vehicles were counted (not a count of 0). Re-analyze the location or enter the vehicle count under “Site & vehicles”."
+      },
+      "badge": "no EAL · not counted",
       "tooltip": "Without a vehicle count there is no hail EAL (not €0). Set up vehicle detection or enter the vehicle count under “Site & vehicles” for this location.",
       "zero": {
-        "badge": "0 vehicles",
+        "badge": "no EAL · 0 vehicles",
         "tooltip": "No vehicles were counted on the aerial image; without vehicles there is no hail EAL. Check the image (Layers → Image version) or enter the vehicle count under “Site & vehicles”."
       }
     },
     "estimatedShare": "{{share}}% estimated",
+    "declinedBadge": "declined, not in the sums",
     "completeness": {
       "unlocated_one": "{{count}} reported row has no location",
       "unlocated_other": "{{count}} reported rows have no location",
@@ -2415,6 +2437,8 @@
       "detectionWarningReady": "The detection model is installed now. Re-analyze these locations so their vehicles are counted.",
       "reanalyzeEstimated_one": "Reanalyze {{count}} location",
       "reanalyzeEstimated_other": "Reanalyze {{count}} locations",
+      "reanalyzeNoImage_one": "Reanalyze {{count}} location without an image",
+      "reanalyzeNoImage_other": "Reanalyze {{count}} locations without an image",
       "locatingTitle_one": "Locating {{count}} location…",
       "locatingTitle_other": "Locating {{count}} locations…",
       "locatingDescription": "The addresses are being looked up. Each location appears on the map as soon as it is found.",
@@ -2762,9 +2786,9 @@
     "businessFile": "Per location from the file (column “{{column}}”)",
     "businessFileCounts": "{{existing}} existing business · {{fresh}} new business · {{unknown}} unspecified (counted as new business)",
     "businessExisting": "Entire portfolio is existing business",
-    "businessExistingDesc": "All locations count as insured and are included in accumulation.",
+    "businessExistingDesc": "All locations count as insured: as insured neighbors and in storms on the map.",
     "businessNew": "Entire portfolio is new business",
-    "businessNewDesc": "All locations are assessed as new business.",
+    "businessNewDesc": "All locations are assessed as new business. They count in accumulations as well.",
     "businessRequired": "Choose the business type above – it decides how the locations are shown and assessed.",
     "waitForAnalysis": "Wait until the running analysis has finished.",
     "cancel": "Cancel",
@@ -2944,6 +2968,7 @@
       "imagery": "Aerial image outdated",
       "underwriting": "Underwriting notice",
       "boundaryAi": "Boundary does not fit according to the image check",
+      "noImage": "No aerial image: vehicles not counted",
       "imageUnusableAi": "Aerial image unusable",
       "handCount": "Deviation from the hand count"
     },
@@ -3125,6 +3150,7 @@
     "templateExists": "Template “{{name}}” is already there and now open",
     "filter": {
       "all": "Whole portfolio",
+      "narrowed": "Current filter",
       "zoneRange": "Zone {{min}}–{{max}}",
       "zoneMin": "Zone ≥ {{zone}}",
       "zoneMax": "Zone ≤ {{zone}}",
@@ -3306,7 +3332,7 @@
     "imported": "Imported “{{name}}”",
     "importFailed": "Import failed",
     "resetShift": "Reset",
-    "stressLoss": "Loss",
+    "stressLoss": "Gross loss",
     "play": "Play",
     "pause": "Pause",
     "restart": "Play from the start",
@@ -3377,7 +3403,7 @@
       "simulation": "Synthetic storm with typical sizes and speeds, not an observation.",
       "drawn": "Drawn storm with typical sizes, not an observation."
     },
-    "lossNote": "Loss = exposure × damage rate of the hail class. Stress test, not part of the hail EAL.",
+    "lossNote": "Gross loss = exposure × damage rate of the hail class, before deductible and maximum indemnity. Stress test, not part of the hail EAL.",
     "includeNewBusiness": "Include new business",
     "newBusinessIncluded": "New business included. The message to the dealerships lists existing business only.",
     "newBusinessLeftOut_one": "{{count}} new-business location reached – not counted (Details: include new business).",

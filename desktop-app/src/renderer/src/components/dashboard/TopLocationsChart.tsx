@@ -20,7 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@renderer/components/ui/tooltip";
-import { EstimateMark } from "./EstimateMark";
+import { DeclinedBadge, EstimateMark } from "./EstimateMark";
 import { ealCoverage, estimateReasons, hasEalBasis } from "./estimates";
 import { HailZoneBadge } from "./HailZoneBadge";
 import { TileInfo } from "./TileInfo";
@@ -99,7 +99,10 @@ export function TopLocationsChart({
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {index + 1}
                         </span>
-                        <span className="truncate">{d.name}</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate">{d.name}</span>
+                          <DeclinedBadge d={d} />
+                        </span>
                         <span className="text-right font-medium whitespace-nowrap tabular-nums">
                           <EstimateMark reasons={estimateReasons(d)} />
                           {eur(eal)}

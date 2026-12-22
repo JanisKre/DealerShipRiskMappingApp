@@ -136,6 +136,8 @@ describe("calibration status in exports", () => {
     expect(text).toContain("Näherung");
     expect(text).toMatch(/Exposure × 15\s?%/);
     expect(text).toContain("keine GDV- oder Tarifzone");
+    // The shares with every digit: 0.4 and 0.1 would not add up to the EAL.
+    expect(text).toContain("0,5 / 0,39975 / 0,10025");
   });
 
   it("reads a site's status back from its stored limitations", () => {

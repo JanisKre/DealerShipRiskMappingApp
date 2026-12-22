@@ -1,3 +1,5 @@
+import { BOUNDARY_DISAGREEMENT } from "@shared/provenance-text";
+import { boundarySourcesCompared } from "@shared/boundary-review";
 import type {
   DetectionResult,
   HailEalDetail,
@@ -300,8 +302,11 @@ export function riskLimitations(
       `Boundary represents ${boundary.role}, not a confirmed operational lot`,
     );
   }
-  if ((boundary?.quality?.sourceAgreement ?? 0) < 0.35) {
-    limitations.push("Boundary sources do not sufficiently agree");
+  if (
+    boundarySourcesCompared(boundary) &&
+    (boundary?.quality?.sourceAgreement ?? 0) < 0.35
+  ) {
+    limitations.push(BOUNDARY_DISAGREEMENT);
   }
   if (detection?.model === "stub-area-heuristic")
     limitations.push(

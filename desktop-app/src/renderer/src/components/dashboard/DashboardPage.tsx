@@ -568,6 +568,7 @@ export function DashboardPage(): React.JSX.Element {
                   surface={shownSurface}
                   building={building}
                   dealerships={filtered}
+                  narrowed={filtered.length !== dealerships.length}
                   onOpenLocation={(id) => {
                     setDetailId(id);
                     select(id);

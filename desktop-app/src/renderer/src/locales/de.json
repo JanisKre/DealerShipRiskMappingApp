@@ -32,7 +32,8 @@
     "history": {
       "contract": "{{field}}: {{from}} → {{to}}",
       "contractRenewal": "{{field}}: {{from}} → {{to}} (Bestandsaktualisierung)",
-      "reviewStatus": "Prüfstatus: {{status}}"
+      "reviewStatus": "Prüfstatus: {{status}}",
+      "siteAnswer": "Standortfrage „{{question}}“, {{by}}: {{from}} → {{to}}"
     },
     "review": {
       "title": "Prüfstatus",
@@ -329,7 +330,7 @@
       "capacitySqmPerVehicle": {
         "label": "Fläche pro Fahrzeug",
         "description": "Annahme für die Stellplatzkapazität des Grundstücks.",
-        "tip": "Der wichtigste Hebel für die geschätzte Stellplatzkapazität, wenn keine verlässliche Fahrzeugzählung vorliegt."
+        "tip": "Wirkt nur auf Stellplatzkapazität und Auslastung, nicht auf Fahrzeugzahl, Exposure oder EAL."
       },
       "pmlDamageFraction10": {
         "label": "PML-Schadenquote 10 Jahre",
@@ -404,7 +405,7 @@
       },
       "alertLowBoundaryConfidence": {
         "label": "Warnschwelle Sicherheit der Grundstücksgrenze",
-        "description": "Darunter gilt die Grundstücksgrenze als unsicher."
+        "description": "Bis einschließlich dieses Werts gilt die Grundstücksgrenze als unsicher."
       },
       "alertEalPortfolioShare": {
         "label": "Warnschwelle EAL-Anteil",
@@ -1089,7 +1090,7 @@
       "detectionModel": {
         "what": "Das Erkennungsmodell findet Fahrzeuge im Luftbild und zählt sie. Es läuft auf diesem Computer; für die Zählung verlässt kein Bild das Gerät.",
         "when": "Einmal installieren, danach nichts mehr. Ohne Modell schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und kennzeichnet sie als Schätzung.",
-        "limits": "Auf 20 beschrifteten Händlerstandorten lag die Zählung im Mittel 5,7 Fahrzeuge daneben (bei rund 150 Fahrzeugen je Standort), alle 20 innerhalb von 10 %; 9 der Standorte kannte das Modell aus dem Training. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
+        "limits": "Auf 60 beschrifteten Händlerstandorten, die es nicht aus dem Training kannte, lag die Zählung des empfohlenen Modells im Mittel 5,2 Fahrzeuge daneben (bei rund 130 Fahrzeugen je Standort); 87 % der Standorte lagen innerhalb von 10 %. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
       },
       "mcp": {
         "what": "MCP (Model Context Protocol) ist ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Hier bindest du einen MCP-Server an, etwa deine Schadendatenbank; der Chat kann dann dort nachschlagen.",
@@ -1164,6 +1165,7 @@
       "overcapacity": "Stellplätze überbelegt ({{utilisation}} % der Stellplatzkapazität).",
       "lowBoundaryConfidence": "Unsichere Grundstücksgrenze – Quelle: {{source}}.",
       "noDetection": "Keine Fahrzeuge erkannt – Grenze und Luftbild prüfen.",
+      "noImage": "Fahrzeuge nicht gezählt – es war kein Luftbild ladbar. Standort neu analysieren.",
       "highHailZone": "Liegt in Hagelzone {{zone}}.",
       "accumulation": "Kumulation mit {{count}} Standorten und {{exposure}} Exposure.",
       "estimatedHailZone": "Hagelzone {{zone}} nur geschätzt – Adresse/PLZ prüfen.",
@@ -1201,6 +1203,12 @@
     },
     "detailDialog": {
       "imageryCountedOn": "Fahrzeuge gezählt auf",
+      "imageryNotLoaded": "Es war kein Luftbild ladbar; Fahrzeuge wurden nicht gezählt.",
+      "imageryNotLoadedFrom": "{{source}} hat kein Luftbild geliefert; Fahrzeuge wurden nicht gezählt.",
+      "notCountedNoImage": "nicht gezählt, Luftbild nicht verfügbar",
+      "attentionNoImageTitle": "Fahrzeuge nicht gezählt: Luftbild nicht verfügbar",
+      "attentionNoImageDetail": "Bei der Analyse war kein Luftbild ladbar, die Erkennung ist nicht gelaufen. Das ist keine Zählung von 0. Analysiere den Standort neu oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein.",
+      "kpiVehiclesNoImage": "nicht gezählt, Luftbild nicht verfügbar",
       "imageryOfLot": "Luftbild des Geländes:",
       "imageryUnrecorded": "Bildquelle der Fahrzeugzählung nicht erfasst (Analyse vor der automatischen Quellenwahl) – für das Aufnahmedatum neu analysieren.",
       "machineVehicleCount": "Maschinell erkannte Fahrzeuge",
@@ -1209,6 +1217,7 @@
       "manualVehicleCountPlaceholder": "Anzahl",
       "manualVehicleCountSaved": "Gespeicherte Zahl: {{count}}",
       "manualCountInvalid": "Ganze Zahl ≥ 0 eingeben.",
+      "manualCountEmpty": "Zum Speichern eine Zahl eingeben.",
       "exposureLabel": "Exposure",
       "hailZoneKasko": "Gefährdungsstufe {{tier}} (aus der Zone abgeleitet, keine Tarifklasse)",
       "ealPeril": {
@@ -1453,6 +1462,7 @@
       "boundaryAlternativesCount_other": "{{count}} andere Grenzvorschläge",
       "sourcesUsedCount_one": "{{count}} verwendete Quelle",
       "sourcesUsedCount_other": "{{count}} verwendete Quellen",
+      "detectionModelUsed": "Modell der Fahrzeugerkennung: {{model}}",
       "report": "Bericht",
       "reportSaved": "Bericht gespeichert: {{name}}",
       "reportFailed": "Bericht konnte nicht erstellt werden",
@@ -1640,6 +1650,7 @@
       "provisional": "vorläufig · {{analyzed}}/{{total}} analysiert",
       "estimatedSites_one": "davon {{count}} Standort geschätzt",
       "estimatedSites_other": "davon {{count}} Standorte geschätzt",
+      "declaredShare": "davon {{share}} Versicherungssummen (keine Zählung)",
       "elevatedZones": "In Hagelzone ≥ {{zone}}",
       "exposureShare": "{{share}} des Exposures",
       "hailEalPerYear": "Hagel-EAL pro Jahr",
@@ -1756,6 +1767,7 @@
         "overcapacity": "Auslastung > {{utilisation}} der geschätzten Stellplatzkapazität",
         "low-boundary-confidence": "Sicherheit der Grundstücksgrenze ≤ {{confidence}}",
         "no-detection": "0 Fahrzeuge erkannt",
+        "no-image": "Für die Zählung war kein Luftbild ladbar",
         "estimated-hail-zone": "Keine PLZ-Hagelzone – Zone aus Wetterdaten geschätzt"
       }
     },
@@ -1801,7 +1813,7 @@
         "low": "Das ausgewertete Bild zeigt weniger Fahrzeuge als üblich; die EAL oben liegt eher zu niedrig."
       },
       "stockScaled": "Die archivierten Zählungen sind auf die manuell geprüfte Zahl skaliert.",
-      "stockRangeMissing": "Spanne über die Zeit: unter „Bildreihe“ den Bestand auf archivierten Bildern zählen.",
+      "stockRangeMissing": "Spanne über die Zeit: unter „Bildreihe und weitere Bilder“ den Bestand auf archivierten Bildern zählen.",
       "stockRange_one": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbild standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
       "stockRange_other": "Gerechnet wird mit der aktuellen Zählung. Auf {{count}} archivierten Luftbildern standen {{vehiclesLow}}–{{vehiclesHigh}} Fahrzeuge; damit läge die Hagel-EAL bei {{low}} bis {{high}} (Median {{median}}).",
       "screeningShort": "Screening-Schätzung mit nicht kalibrierten Standardwerten – keine Tarif- oder Zeichnungsentscheidung.",
@@ -1812,16 +1824,21 @@
       "calibrationOwn": "Häufigkeit und Schaden je Fahrzeug sind eigene Werte, nicht an Schadendaten kalibriert.",
       "calibrationCalibrated": "Häufigkeit und Schaden je Fahrzeug sind kalibriert: {{source}}.",
       "net": {
-        "eal": "Netto nach Selbstbehalt und Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
-        "noTerms": "Kein Selbstbehalt und keine Höchstentschädigung erfasst: netto gleich brutto.",
+        "both": "Netto nach Selbstbehalt und Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
+        "deductible": "Netto nach Selbstbehalt: ≈ {{net}} pro Jahr (brutto {{gross}}).",
+        "limit": "Netto nach Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
+        "noTerms": "Kein Selbstbehalt und keine Höchstentschädigung als Betrag erfasst: netto gleich brutto.",
+        "deductibleText": "Der Selbstbehalt „{{text}}“ ist ein Text; damit rechnet die App nicht, er ist nicht abgezogen.",
         "scenario": "Schadenszenario {{pct}}: brutto {{gross}}, netto {{net}}.",
         "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Hagelereignis alle Fahrzeuge auf dem Gelände trifft: Trifft es nur einen Teil, ist der Abzug durch den Selbstbehalt in Wirklichkeit größer."
       },
       "declaredExposure": "Das Exposure ist die Versicherungssumme; dieser Wert ist in keiner EAL enthalten.",
+      "manualZero": "Hagel-EAL 0 €: Du hast 0 Fahrzeuge eingetragen. Diese Zahl gilt statt der Zählung.",
       "noCountedVehicles": "Noch keine Hagel-EAL: Die EAL rechnet nur mit gezählten Fahrzeugen. Die ≈{{estimate}} Fahrzeuge aus der Flächenschätzung fließen nicht ein.",
       "noVehicles": "Noch keine Hagel-EAL: Auf dem Gelände wurden keine Fahrzeuge gezählt.",
+      "noImage": "Noch keine Hagel-EAL: Es war kein Luftbild ladbar, daher wurden keine Fahrzeuge gezählt (keine Zählung von 0). Analysiere den Standort neu.",
       "frequencySource": {
-        "postcode": "λ ist der Wert der Postleitzahl aus der PLZ-Schadentabelle.",
+        "postcode": "λ ist der Wert der Postleitzahl aus der PLZ-Schadentabelle. Er kann über oder unter dem Mittel der Hagelzone liegen; die Gefährdungsstufe beschreibt nur die Zone.",
         "zone": "λ ist der Wert der Hagelzone aus den Parametern.",
         "provider": "λ stammt vom gewählten Hagel-Anbieter."
       }
@@ -1929,17 +1946,22 @@
     },
     "noEal": {
       "declared": {
-        "badge": "keine EAL – nicht gezählt",
+        "badge": "keine EAL · nicht gezählt",
         "tooltip": "Das Exposure ist die angegebene Versicherungssumme, weil keine Fahrzeuge gezählt sind. Für diesen Wert ist keine Hagel-EAL gerechnet (nicht 0 €). Zähle die Fahrzeuge auf einem aktuellen Bild oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
       },
-      "badge": "keine Fahrzeugzahl",
+      "noImage": {
+        "badge": "keine EAL · Luftbild fehlt",
+        "tooltip": "Es war kein Luftbild ladbar, daher wurden keine Fahrzeuge gezählt (keine Zählung von 0). Analysiere den Standort neu oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
+      },
+      "badge": "keine EAL · nicht gezählt",
       "tooltip": "Ohne Fahrzeugzahl gibt es keine Hagel-EAL (keine 0 €). Fahrzeugerkennung einrichten oder die Fahrzeugzahl im Standort unter „Gelände & Fahrzeuge“ eintragen.",
       "zero": {
-        "badge": "0 Fahrzeuge",
+        "badge": "keine EAL · 0 Fahrzeuge",
         "tooltip": "Auf dem Luftbild wurden keine Fahrzeuge gezählt; ohne Fahrzeuge gibt es keine Hagel-EAL. Prüfe das Bild (Ebenen → Bildstand) oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein."
       }
     },
     "estimatedShare": "davon {{share}} % geschätzt",
+    "declinedBadge": "abgelehnt, nicht in den Summen",
     "completeness": {
       "unlocated_one": "{{count}} gemeldete Zeile ist nicht verortet",
       "unlocated_other": "{{count}} gemeldete Zeilen sind nicht verortet",
@@ -2415,6 +2437,8 @@
       "detectionWarningReady": "Das Erkennungsmodell ist jetzt installiert. Analysiere diese Standorte neu, damit die Fahrzeuge gezählt werden.",
       "reanalyzeEstimated_one": "{{count}} Standort neu analysieren",
       "reanalyzeEstimated_other": "{{count}} Standorte neu analysieren",
+      "reanalyzeNoImage_one": "{{count}} Standort ohne Bild neu analysieren",
+      "reanalyzeNoImage_other": "{{count}} Standorte ohne Bild neu analysieren",
       "locatingTitle_one": "{{count}} Standort wird verortet…",
       "locatingTitle_other": "{{count}} Standorte werden verortet…",
       "locatingDescription": "Die Adressen werden gesucht. Jeder gefundene Standort erscheint sofort auf der Karte.",
@@ -2762,9 +2786,9 @@
     "businessFile": "Je Standort aus der Datei (Spalte „{{column}}“)",
     "businessFileCounts": "{{existing}} Bestandsgeschäft · {{fresh}} Neugeschäft · {{unknown}} ohne Angabe (zählen als Neugeschäft)",
     "businessExisting": "Gesamtes Portfolio ist Bestandsgeschäft",
-    "businessExistingDesc": "Alle Standorte gelten als versichert und fließen in die Kumulation ein.",
+    "businessExistingDesc": "Alle Standorte gelten als versichert: Sie zählen als versicherte Nachbarn und bei Unwettern auf der Karte.",
     "businessNew": "Gesamtes Portfolio ist Neugeschäft",
-    "businessNewDesc": "Alle Standorte werden als Neugeschäft bewertet.",
+    "businessNewDesc": "Alle Standorte werden als Neugeschäft bewertet. In Kumulationen zählen sie ebenfalls mit.",
     "businessRequired": "Oben die Geschäftsart wählen – sie bestimmt Darstellung und Bewertung.",
     "waitForAnalysis": "Erst nach Abschluss der laufenden Analyse möglich.",
     "cancel": "Abbrechen",
@@ -2944,6 +2968,7 @@
       "imagery": "Luftbild veraltet",
       "underwriting": "Underwriting-Hinweis",
       "boundaryAi": "Grenze passt laut Bildprüfung nicht",
+      "noImage": "Kein Luftbild: Fahrzeuge nicht gezählt",
       "imageUnusableAi": "Luftbild unbrauchbar",
       "handCount": "Abweichung zur Handzählung"
     },
@@ -3125,6 +3150,7 @@
     "templateExists": "Vorlage „{{name}}“ ist schon vorhanden und jetzt geöffnet",
     "filter": {
       "all": "Gesamtes Portfolio",
+      "narrowed": "Aktueller Filter",
       "zoneRange": "Zone {{min}}–{{max}}",
       "zoneMin": "Zone ≥ {{zone}}",
       "zoneMax": "Zone ≤ {{zone}}",
@@ -3306,7 +3332,7 @@
     "imported": "„{{name}}“ importiert",
     "importFailed": "Import fehlgeschlagen",
     "resetShift": "Zurück",
-    "stressLoss": "Schaden",
+    "stressLoss": "Schaden brutto",
     "play": "Abspielen",
     "pause": "Pause",
     "restart": "Von vorn abspielen",
@@ -3377,7 +3403,7 @@
       "simulation": "Synthetisches Hagelunwetter mit typischen Größen und Geschwindigkeiten, keine Beobachtung.",
       "drawn": "Eingezeichnetes Hagelunwetter mit typischen Größen, keine Beobachtung."
     },
-    "lossNote": "Schaden = Exposure × Schadensatz der Hagelklasse. Stresstest, nicht Teil der Hagel-EAL.",
+    "lossNote": "Schaden brutto = Exposure × Schadensatz der Hagelklasse, vor Selbstbehalt und Höchstentschädigung. Stresstest, nicht Teil der Hagel-EAL.",
     "includeNewBusiness": "Neugeschäft einbeziehen",
     "newBusinessIncluded": "Neugeschäft eingerechnet. Die Nachricht an die Händler nennt nur Bestandsgeschäft.",
     "newBusinessLeftOut_one": "{{count}} Standort im Neugeschäft erreicht – nicht gezählt (Details: Neugeschäft einbeziehen).",

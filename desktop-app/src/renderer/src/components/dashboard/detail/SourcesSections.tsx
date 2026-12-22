@@ -1,10 +1,15 @@
+import { countingModel } from "@shared/model-release";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from "@renderer/lib/notify";
 import { RefreshCw } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { sourceLabel } from "@shared/natcat-catalog";
-import { limitationText, provenanceText } from "@shared/provenance-text";
+import {
+  siteLimitations,
+  limitationText,
+  provenanceText,
+} from "@shared/provenance-text";
 import { Button } from "@renderer/components/ui/button";
 import { useAppStore } from "@renderer/store/appStore";
 import { currentLanguage } from "@renderer/i18n";
@@ -31,9 +36,10 @@ export function ModelConfidenceSummary({
 }): React.JSX.Element | null {
   const { t } = useTranslation();
   if (!d.risk) return null;
-  const limitations = d.risk.limitations ?? [];
+  const limitations = siteLimitations(d);
   const language = currentLanguage();
   const evidence = d.risk.evidence ?? [];
+  const detector = countingModel(d.detection);
 
   return (
     <div className="space-y-2 text-sm">
@@ -44,6 +50,11 @@ export function ModelConfidenceSummary({
           {d.risk.modelVersion ? ` · ${d.risk.modelVersion}` : ""}
         </span>
       </div>
+      {detector && (
+        <p className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.detectionModelUsed", { model: detector })}
+        </p>
+      )}
       {evidence.length > 0 && (
         <Disclosure
           title={t("dashboard.detailDialog.sourcesUsedCount", {

@@ -8,7 +8,11 @@ import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
 } from "@shared/imagery-metadata";
-import { dealershipHailZone } from "@shared/risk-math";
+import {
+  countedImageDate,
+  dealershipHailZone,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import type { ReviewPlanItem, ReviewReason } from "@shared/review-plan";
 import {
   boundaryMismatchObservation,
@@ -23,7 +27,8 @@ import { estimateReasons } from "./estimates";
 
 /**
  * The underwriter's review queue: locations with an open point that needs
- * a human look (boundary to check, outdated aerial image, a warning or
+ * a human look (boundary to check, no aerial image to count on, outdated
+ * aerial image, a warning or
  * critical underwriting notice, a stored AI observation that the boundary
  * does not fit or the image cannot be judged, a detector count off the
  * user's hand count), in order of hail EAL. A location leaves the queue
@@ -53,7 +58,8 @@ export function reviewReasons(
 ): ReviewReason[] {
   const reasons: ReviewReason[] = [];
   if (d.boundary?.reviewRequired) reasons.push("boundary");
-  const capturedAt = d.detection?.imagery?.chosen.capturedAt;
+  if (isCountUnavailable(d.detection)) reasons.push("noImage");
+  const capturedAt = countedImageDate(d.detection);
   const age = capturedAt ? imageryAgeYears(capturedAt) : null;
   if (age != null && age >= IMAGERY_STALE_AFTER_YEARS) reasons.push("imagery");
   if (
@@ -208,6 +214,7 @@ export function recommendedActions(
       return "correctBoundary";
     if (reason === "underwriting") return "readUnderwriting";
     if (reason === "handCount") return "checkHandCount";
+    if (reason === "noImage") return "reanalyze";
     // An outdated or unusable image: count on a newer one, if there is one.
     return d && countedOnNewestImagery(d) ? "compareImagery" : "reanalyze";
   };
@@ -219,7 +226,7 @@ function vehicleSourceOf(
 ): ReviewPlanItem["vehicleSource"] {
   if (d.detection?.manualVehicleCount != null) return "manual";
   if (estimateReasons(d).includes("vehicles")) return "estimated";
-  return d.detection ? "detected" : "none";
+  return d.detection && !isCountUnavailable(d.detection) ? "detected" : "none";
 }
 
 /**
@@ -239,7 +246,7 @@ export function reviewPlanItems(
     if (!d) return [];
     const reasons = reviewReasons(t, d, dealerships, parameters);
     if (reasons.length === 0) return [];
-    const capturedAt = d.detection?.imagery?.chosen.capturedAt;
+    const capturedAt = countedImageDate(d.detection);
     return [
       {
         id,

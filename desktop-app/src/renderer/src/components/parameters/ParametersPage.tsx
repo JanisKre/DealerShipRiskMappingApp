@@ -281,14 +281,9 @@ function ParametersContent(): React.JSX.Element {
     <div className="mx-auto max-w-5xl space-y-6 p-8">
       {/* Changes autosave (header: "Automatisch gespeichert · …"), so the
           page has no Save button; only the recalculation state and reset. */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">{t("parameters.title")}</h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {t("parameters.description")}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="text-lg font-semibold">{t("parameters.title")}</h2>
+        <div className="flex flex-wrap items-center gap-2">
           {parametersUpdating && (
             <Badge variant="secondary">
               <Loader2 className="animate-spin" />
@@ -305,6 +300,10 @@ function ParametersContent(): React.JSX.Element {
             {t("parameters.reset")}
           </Button>
         </div>
+        {/* Below the buttons, which squeezed it into a narrow column. */}
+        <p className="max-w-3xl basis-full text-sm text-muted-foreground">
+          {t("parameters.description")}
+        </p>
       </div>
       <StaleParametersBanner dealerships={dealerships} />
       <Alert variant="info">

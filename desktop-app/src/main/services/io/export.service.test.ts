@@ -48,6 +48,7 @@ import {
 } from "./export.service";
 import { diffPortfolios } from "@shared/portfolio-diff";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { NO_IMAGE_METHOD } from "@shared/risk-math";
 import ExcelJS from "exceljs";
 
 function site(id: string, vehicles: number, zone: number): AnalyzedDealership {
@@ -291,6 +292,38 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
     expect(estimated).toContain(",synthetic,0.2,0.4,screening-0.5.1,");
   });
 
+  it("leaves the count empty where no aerial image could be loaded", () => {
+    const base = site("x", 0, 3);
+    const noImage: Session = {
+      ...mixed,
+      dealerships: [
+        {
+          ...base,
+          detection: {
+            ...base.detection!,
+            vehicleCount: 0,
+            evidence: {
+              source: "ONNX",
+              retrievedAt: "2026-12-22T00:00:00Z",
+              method: NO_IMAGE_METHOD,
+              confidence: 0,
+              fallbackUsed: true,
+              limitations: [],
+            },
+          },
+        },
+      ],
+    };
+    const [header, row] = toCsv(noImage).split("\n");
+    const cells = row.split(",");
+    const columns = header.split(",");
+    // The address is quoted and holds a comma, so count from the end.
+    const cell = (name: string): string | undefined =>
+      cells.at(columns.indexOf(name) - columns.length);
+    expect(cell("vehicleCount")).toBe("");
+    expect(row).toContain("noImage");
+  });
+
   it("writes German CSVs with semicolons, decimal commas and a BOM", () => {
     const text = toCsv(mixed, "de");
     expect(text.startsWith("\uFEFF")).toBe(true);
@@ -412,10 +445,14 @@ describe("limitations and provenance in exports (UW-11, UW-03)", () => {
       "clusterId,hailProtection,siteHailNet,siteCanopy,siteParkingStructure,siteOpenAirShare,siteBoundaryFits,siteConstruction,siteDealershipVisible,siteAnswerSources",
     );
     // The review status follows the site answers ("open" until decided).
-    expect(first.endsWith(",seen,yes,,,few,,,,underwriter model,open")).toBe(
+    // Then the versions, always last.
+    expect(header.endsWith(",reviewStatus,detectionModel,appVersion")).toBe(
       true,
     );
-    expect(second.endsWith(",,,,,,,,,,open")).toBe(true);
+    expect(first).toMatch(
+      /,seen,yes,,,few,,,,underwriter model,open,[^,]*,\d+\.\d+\.\d+[^,]*$/,
+    );
+    expect(second).toMatch(/,,,,,,,,,,open,[^,]*,\d+\.\d+\.\d+[^,]*$/);
     const german = toCsv(answered, "de").slice(1).split("\n");
     expect(german[0]).toContain("Hagelschutz;Hagelnetz;");
     expect(german[1]).toContain(

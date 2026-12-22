@@ -426,7 +426,9 @@ export function ImageryHistorySection({
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Figure
           label={t("dashboard.detailDialog.stockSeries.typical")}
-          value={figures.typical != null ? num(figures.typical, 1) : "–"}
+          value={
+            figures.typical != null ? num(Math.round(figures.typical)) : "–"
+          }
           hint={[
             t("dashboard.detailDialog.stockSeries.typicalHint", {
               count: figures.comparable,

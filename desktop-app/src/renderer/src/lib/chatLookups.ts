@@ -1,3 +1,4 @@
+import { siteLimitations } from "@shared/provenance-text";
 import { hasEalBasis } from "@shared/estimates";
 import type {
   AnalyzedDealership,
@@ -13,7 +14,11 @@ import {
   type ChatToolCall,
 } from "@shared/chat-tools";
 import { newerImageryThan } from "@shared/change-report";
-import { dealershipHailZone } from "@shared/risk-math";
+import {
+  dealershipHailZone,
+  detectionEvidence,
+  isImageMissing,
+} from "@shared/risk-math";
 import { hailZoneSourceKey } from "@shared/hail-zone-source";
 
 /**
@@ -101,21 +106,25 @@ export function formatEvidence(d: AnalyzedDealership): string {
     );
   }
   const image = d.detection?.imagery?.chosen;
-  if (image)
+  if (isImageMissing(d.detection))
+    lines.push("  No aerial image could be loaded; no vehicles were counted.");
+  else if (image)
     lines.push(
       `  Vehicles counted on ${image.label}, captured ${image.capturedAt ?? "date unknown"}, ${image.resolutionM ?? "?"} m per pixel.`,
     );
+  const detected = detectionEvidence(d.detection);
   const evidence = [
     ...(d.risk.evidence ?? []),
     ...(d.boundary?.evidence ? [d.boundary.evidence] : []),
-    ...(d.detection?.evidence ? [d.detection.evidence] : []),
+    ...(detected ? [detected] : []),
   ];
   if (evidence.length) {
     lines.push("  Sources:");
     for (const e of evidence) lines.push(evidenceLine(e));
   }
-  if (d.risk.limitations?.length)
-    lines.push(`  Limitations: ${d.risk.limitations.join("; ")}`);
+  const limitations = siteLimitations(d);
+  if (limitations.length)
+    lines.push(`  Limitations: ${limitations.join("; ")}`);
   return lines.join("\n");
 }
 
@@ -153,7 +162,9 @@ export function formatImagery(
   d: AnalyzedDealership,
   selection: ImagerySelection,
 ): string {
-  const counted = d.detection?.imagery?.chosen;
+  const counted = isImageMissing(d.detection)
+    ? undefined
+    : d.detection?.imagery?.chosen;
   const newer = newerImageryThan(counted, selection);
   const lines = [`[imagery] ${d.name}`];
   lines.push(

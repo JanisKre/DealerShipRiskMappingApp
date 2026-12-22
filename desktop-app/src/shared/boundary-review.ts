@@ -1,3 +1,4 @@
+import type { BoundaryQuality } from "./types/boundary";
 import type { BoundaryResult, RiskParameters } from "./types";
 
 /**
@@ -75,6 +76,18 @@ export function boundaryReviewReasons(
     (quality?.stoppedBy !== undefined && quality.stoppedBy !== "exhausted");
   if (legacyFails && reasons.length === 0) reasons.push("legacyEngine");
   return reasons;
+}
+
+/**
+ * Whether the outline was compared with one from another dataset. Results
+ * without the flag count as compared only when the overlap is above 0: their
+ * 0 also stood for "nothing to compare".
+ */
+export function boundarySourcesCompared(
+  boundary: { quality?: Partial<BoundaryQuality> } | undefined,
+): boolean {
+  const quality = boundary?.quality;
+  return quality?.sourcesCompared ?? (quality?.sourceAgreement ?? 0) > 0;
 }
 
 export function boundaryNeedsReview(

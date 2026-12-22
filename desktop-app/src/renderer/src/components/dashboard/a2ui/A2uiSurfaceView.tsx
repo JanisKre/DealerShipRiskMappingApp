@@ -1,3 +1,4 @@
+import { DeclinedBadge } from "@renderer/components/dashboard/EstimateMark";
 import { createContext, useContext, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -75,9 +76,11 @@ import { EmptyState } from "@renderer/components/common/EmptyState";
  * uses the same selection, the selection is stated once above the cards
  * instead of under each of them.
  */
-const ViewContext = createContext<{ sharedSelection: boolean }>({
-  sharedSelection: false,
-});
+const ViewContext = createContext<{
+  sharedSelection: boolean;
+  /** The sites are a selection of the portfolio (a dashboard filter). */
+  narrowed: boolean;
+}>({ sharedSelection: false, narrowed: false });
 
 /**
  * Drag and drop of the dashboard's parts, as on the standard dashboard: a
@@ -101,9 +104,13 @@ export function A2uiSurfaceView({
   onOpenLocation,
   onMove,
   onShift,
+  narrowed = false,
 }: Readonly<{
   surface: A2uiSurface;
+  /** The sites shown: the portfolio, or what the dashboard filter leaves. */
   dealerships: AnalyzedDealership[];
+  /** `dealerships` is a filtered selection: no card says "whole portfolio". */
+  narrowed?: boolean;
   onOpenLocation: (id: string) => void;
   /** Moves a part onto the place of another; enables drag and drop. */
   onMove?: (dragged: string, target: string) => void;
@@ -135,13 +142,13 @@ export function A2uiSurfaceView({
   const located = dealerships.filter((d) => d.lat != null && d.lon != null);
   const selected = shared ? applyFilter(located, shared.filter).length : 0;
   return (
-    <ViewContext.Provider value={{ sharedSelection: shared != null }}>
+    <ViewContext.Provider value={{ sharedSelection: shared != null, narrowed }}>
       <MoveContext.Provider value={{ dragged, setDragged, onMove, onShift }}>
         <div className="@container space-y-4">
           {shared && (
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <Badge variant="outline">
-                {describeFilter(t, shared.filter)}
+                {describeFilter(t, shared.filter, narrowed)}
               </Badge>
               <span className="text-muted-foreground">
                 {t("a2ui.selectionCount", {
@@ -249,31 +256,34 @@ function Node({
           filter={c.value.args.filter}
         />
       );
-    case "BarChart":
+    case "BarChart": {
+      const result = evaluateCall(c.data, dealerships);
       return (
-        <ChartCard title={c.title} filter={c.data.args.filter}>
-          <SeriesBars
-            result={evaluateCall(c.data, dealerships)}
-            onOpenLocation={onOpenLocation}
-          />
+        <ChartCard title={c.title} filter={c.data.args.filter} result={result}>
+          <SeriesBars result={result} onOpenLocation={onOpenLocation} />
         </ChartCard>
       );
-    case "PieChart":
+    }
+    case "PieChart": {
+      const result = evaluateCall(c.data, dealerships);
       return (
-        <ChartCard title={c.title} filter={c.data.args.filter}>
-          <SeriesPie result={evaluateCall(c.data, dealerships)} />
+        <ChartCard title={c.title} filter={c.data.args.filter} result={result}>
+          <SeriesPie result={result} />
         </ChartCard>
       );
-    case "Table":
+    }
+    case "Table": {
+      const result = evaluateCall(c.rows, dealerships);
       return (
-        <ChartCard title={c.title} filter={c.rows.args.filter}>
+        <ChartCard title={c.title} filter={c.rows.args.filter} result={result}>
           <LocationTable
-            result={evaluateCall(c.rows, dealerships)}
+            result={result}
             columns={c.columns}
             onOpenLocation={onOpenLocation}
           />
         </ChartCard>
       );
+    }
   }
 }
 
@@ -398,8 +408,10 @@ function formatShort(measure: A2uiMeasure, value: number): string {
 export function describeFilter(
   t: TFunction,
   filter: A2uiFilter | undefined,
+  narrowed = false,
 ): string {
-  if (!filter) return t("a2ui.filter.all");
+  const all = t(narrowed ? "a2ui.filter.narrowed" : "a2ui.filter.all");
+  if (!filter) return all;
   const parts: string[] = [];
   const { minHailZone: min, maxHailZone: max } = filter;
   if (min != null && max != null)
@@ -427,7 +439,8 @@ export function describeFilter(
       t("a2ui.filter.postcodePrefix", { value: filter.postcodePrefix }),
     );
   if (filter.boundaryReview) parts.push(t("a2ui.filter.boundaryReview"));
-  return parts.length > 0 ? parts.join(" · ") : t("a2ui.filter.all");
+  if (parts.length === 0) return all;
+  return (narrowed ? [...parts, all] : parts).join(" · ");
 }
 
 function groupLabel(
@@ -462,7 +475,7 @@ function KpiCard({
   filter: A2uiFilter | undefined;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const { sharedSelection } = useContext(ViewContext);
+  const { sharedSelection, narrowed } = useContext(ViewContext);
   if (result.kind !== "value") return <></>;
   const value = formatMeasure(result.measure, result.value);
   const caption =
@@ -470,7 +483,7 @@ function KpiCard({
       ? t("a2ui.emptyShort")
       : sharedSelection
         ? null
-        : `${describeFilter(t, filter)} · ${t("a2ui.locations", { count: result.count })}`;
+        : `${describeFilter(t, filter, narrowed)} · ${t("a2ui.locations", { count: result.count })}`;
   return (
     <Card className="hover:shadow-md">
       <CardContent className="p-4">
@@ -481,35 +494,54 @@ function KpiCard({
         {caption && (
           <div className="mt-0.5 text-xs text-muted-foreground">{caption}</div>
         )}
+        <DeclinedNote result={result} />
       </CardContent>
     </Card>
+  );
+}
+
+/** How many declined sites a figure leaves out, as the KPI row says it. */
+function DeclinedNote({
+  result,
+}: Readonly<{ result: CallResult }>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  if (result.kind === "rows" || result.declined === 0) return null;
+  return (
+    <div className="mt-0.5 text-xs text-muted-foreground">
+      {t("dashboard.accumulations.declinedNotCounted", {
+        count: result.declined,
+      })}
+    </div>
   );
 }
 
 function ChartCard({
   title,
   filter,
+  result,
   children,
 }: Readonly<{
   title: string;
+  result: CallResult;
   filter: A2uiFilter | undefined;
   children: React.ReactNode;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const { sharedSelection } = useContext(ViewContext);
+  const { sharedSelection, narrowed } = useContext(ViewContext);
   return (
     <Card className="min-w-0">
       <CardHeader className="p-4 pb-2">
         <CardTitle className="text-base">{title}</CardTitle>
         {!sharedSelection && (
           <CardDescription className="text-xs">
-            {describeFilter(t, filter)}
+            {describeFilter(t, filter, narrowed)}
           </CardDescription>
         )}
       </CardHeader>
       {/* Charts sit in the middle when a neighbour in the row is taller. */}
       <CardContent className="flex min-w-0 flex-1 flex-col justify-center p-4 pt-0">
         {children}
+        <DeclinedNote result={result} />
       </CardContent>
     </Card>
   );
@@ -576,6 +608,7 @@ function SeriesBars({
               ...(result.by !== "location" && total > 0
                 ? [t("a2ui.share", { share: pct(p.value / total) })]
                 : []),
+              ...(p.declined ? [t("dashboard.declinedBadge")] : []),
               ...(p.id ? [t("a2ui.clickToOpen")] : []),
             ]}
           />
@@ -780,7 +813,12 @@ function cell(
 ): React.ReactNode {
   switch (column) {
     case "name":
-      return <span className="font-medium">{row.name}</span>;
+      return (
+        <span className="flex flex-wrap items-center gap-1.5 font-medium">
+          {row.name}
+          <DeclinedBadge d={row} />
+        </span>
+      );
     case "hailZone":
       return row.hailZone != null ? <HailZoneBadge zone={row.hailZone} /> : "—";
     case "eal":

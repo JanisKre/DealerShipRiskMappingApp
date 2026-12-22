@@ -47,11 +47,12 @@ import { useAppStore } from "@renderer/store/appStore";
 import { eur, num } from "@renderer/lib/format";
 import { HailZoneBadge } from "./HailZoneBadge";
 import {
+  countedVehicles,
   dealershipHailZone,
   displayedHailVehicleSource,
-  effectiveVehicleCount,
   exposureSource,
   isAreaEstimatedDetection,
+  isCountUnavailable,
 } from "@shared/risk-math";
 import {
   countedNoVehicles,
@@ -189,6 +190,7 @@ export function DealershipDetailDialog({
 /** Review reasons checked on the site tab. */
 const SITE_TAB_REASONS: ReadonlySet<ReviewReason> = new Set([
   "boundary",
+  "noImage",
   "boundaryAi",
   "imagery",
   "imageUnusableAi",
@@ -352,6 +354,7 @@ function DetailBody({
       navigate("/settings?section=data");
     },
     showImageryHistory,
+    () => void reanalyze(d.id),
   );
   async function confirmOutline(): Promise<void> {
     setConfirming(true);
@@ -387,7 +390,7 @@ function DetailBody({
       setExporting(false);
     }
   }
-  const vehicles = d.detection ? effectiveVehicleCount(d.detection) : null;
+  const vehicles = countedVehicles(d.detection);
   const vehicleSource = displayedHailVehicleSource(
     d.risk?.ealBreakdown?.hailDetail?.vehicleSource,
     d.detection,
@@ -613,6 +616,7 @@ function DetailBody({
                 <NoEalBadge
                   className="text-xs"
                   zeroCounted={countedNoVehicles(d)}
+                  noImage={isCountUnavailable(d.detection)}
                   declaredExposure={hasDeclaredExposure(d)}
                 />
               ) : (

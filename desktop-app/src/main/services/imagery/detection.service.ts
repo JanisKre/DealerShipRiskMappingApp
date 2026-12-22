@@ -36,7 +36,12 @@ import { MODEL_RELEASE, modelReleaseFile } from "@shared/model-release";
 import type { AerialCapture } from "./tiles.service";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
-import { AREA_ESTIMATE_DETECTOR } from "@shared/risk-math";
+import {
+  AREA_ESTIMATE_DETECTOR,
+  COUNTED_ON_PREFIX,
+  isImageMissing,
+  NO_IMAGE_METHOD,
+} from "@shared/risk-math";
 import type { RiskParameters } from "@shared/types";
 import {
   boxCorners,
@@ -652,7 +657,7 @@ export class OnnxYoloDetector implements VehicleDetector {
       evidence: {
         source: "aerial imagery",
         retrievedAt: new Date().toISOString(),
-        method: "no image available",
+        method: NO_IMAGE_METHOD,
         confidence: 0,
         fallbackUsed: true,
         limitations: [
@@ -1193,7 +1198,10 @@ export function attachImageryProvenance(
   imagery: ImagerySelection | undefined,
 ): DetectionResult {
   if (!imagery) return detection;
-  const line = describeImagerySelection(imagery);
+  // Nothing was counted on an image that did not load.
+  const line = isImageMissing(detection)
+    ? null
+    : describeImagerySelection(imagery);
   return {
     ...detection,
     imagery,
@@ -1202,9 +1210,9 @@ export function attachImageryProvenance(
           ...detection.evidence,
           limitations: [
             ...detection.evidence.limitations.filter(
-              (l) => !l.startsWith("Vehicles counted on "),
+              (l) => !l.startsWith(COUNTED_ON_PREFIX),
             ),
-            line,
+            ...(line ? [line] : []),
           ],
         }
       : undefined,

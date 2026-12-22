@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { DealershipChange, ParameterLogEntry } from "@shared/types";
+import type {
+  AnalyzedDealership,
+  DealershipChange,
+  ParameterLogEntry,
+} from "@shared/types";
+import { netEalHint } from "./contract-content";
 import { historyCells, parameterLogRows } from "./workflow-export-labels";
 
 const LOG: ParameterLogEntry[] = [
@@ -55,6 +60,23 @@ describe("parameterLogRows", () => {
 });
 
 describe("historyCells", () => {
+  it("writes a site answer as question, before and after", () => {
+    const change = {
+      at: "2026-12-22T10:00:00Z",
+      kind: "siteAnswerChanged",
+      value: "hailNet",
+      answerSource: "dealer",
+      before: "no",
+      after: "yes",
+    } as const;
+    expect(historyCells("en", change).slice(1, 5)).toEqual([
+      "site question answered (dealer)",
+      "Hail nets",
+      "no",
+      "yes",
+    ]);
+  });
+
   it("names the value per vehicle and shows it in EUR (UW-3)", () => {
     const change: DealershipChange = {
       at: "2026-12-21T10:00:00.000Z",
@@ -101,5 +123,21 @@ describe("historyCells", () => {
         imageDate: undefined,
       })[1],
     ).toBe("Fahrzeugzahl geändert");
+  });
+});
+
+describe("netEalHint", () => {
+  const site = (extra: Partial<AnalyzedDealership>): AnalyzedDealership =>
+    ({ id: "a", name: "A", lat: 51, lon: 10, ...extra }) as AnalyzedDealership;
+
+  it("names only the terms that were applied", () => {
+    const text = site({ deductibleText: "2 %", productLimitEur: 1_000_000 });
+    expect(netEalHint([text], "en", true)).toBe(
+      "after maximum indemnity per event; deductible stated as text not taken off",
+    );
+    expect(netEalHint([text, site({ deductibleEur: 5_000 })], "en")).toBe(
+      "after deductible and maximum indemnity per event; deductible stated as text at 1 site not taken off",
+    );
+    expect(netEalHint([site({})], "en")).toMatch(/equal to gross/);
   });
 });

@@ -1,3 +1,4 @@
+import { boundarySourcesCompared } from "./boundary-review";
 import { sourceLabel } from "./natcat-catalog";
 import {
   NAT_CAT_API_PROVIDERS,
@@ -835,13 +836,13 @@ const LIMITATIONS: Rule[] = [
         ? say(
             locale,
             "Das ausgewertete Bild zeigt mehr Fahrzeuge als üblich; die Hagel-EAL liegt eher zu hoch.",
-            "The analysed image shows more vehicles than usual; the hail EAL is rather too high.",
+            "The analyzed image shows more vehicles than usual; the hail EAL is rather too high.",
             "L’image analysée montre plus de véhicules que d’habitude ; l’EAL grêle est plutôt trop élevée.",
           )
         : say(
             locale,
             "Das ausgewertete Bild zeigt weniger Fahrzeuge als üblich; die Hagel-EAL liegt eher zu niedrig.",
-            "The analysed image shows fewer vehicles than usual; the hail EAL is rather too low.",
+            "The analyzed image shows fewer vehicles than usual; the hail EAL is rather too low.",
             "L’image analysée montre moins de véhicules que d’habitude ; l’EAL grêle est plutôt trop basse.",
           ),
   ],
@@ -1660,7 +1661,7 @@ const BOUNDARY_NOTES: Rule[] = [
     "cadastre service unreachable — re-analyse when online",
     {
       de: "Katasterdienst nicht erreichbar; später neu analysieren",
-      en: "Cadastre service unreachable; analyse again later",
+      en: "Cadastre service unreachable; analyze again later",
       fr: "Service cadastral injoignable ; relancer l’analyse plus tard",
     },
   ],
@@ -1668,7 +1669,7 @@ const BOUNDARY_NOTES: Rule[] = [
     "no vehicle detection — re-analyse with a model",
     {
       de: "Keine Fahrzeugerkennung; mit installiertem Erkennungsmodell neu analysieren",
-      en: "No vehicle detection; analyse again with a detection model installed",
+      en: "No vehicle detection; analyze again with a detection model installed",
       fr: "Pas de détection de véhicules ; relancer l’analyse avec un modèle de détection installé",
     },
   ],
@@ -1820,7 +1821,21 @@ export function hasProvenanceText(text: string): boolean {
 // --- Lines around the stored text -------------------------------------------
 
 /** The limitation `riskLimitations` writes for weak source agreement. */
-const BOUNDARY_DISAGREEMENT = "Boundary sources do not sufficiently agree";
+export const BOUNDARY_DISAGREEMENT =
+  "Boundary sources do not sufficiently agree";
+
+/**
+ * The stored risk limitations of a site that hold. Earlier versions wrote
+ * that the boundary sources disagree also where there was only one source.
+ */
+export function siteLimitations(
+  d: Pick<AnalyzedDealership, "boundary" | "risk">,
+): string[] {
+  return (d.risk?.limitations ?? []).filter(
+    (line) =>
+      line !== BOUNDARY_DISAGREEMENT || boundarySourcesCompared(d.boundary),
+  );
+}
 
 /**
  * A risk limitation of a site. Written at analysis time: a boundary

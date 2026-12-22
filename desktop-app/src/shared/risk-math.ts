@@ -402,6 +402,8 @@ export function productLimitBreach(
 export interface GroupSummary {
   group: string;
   memberCount: number;
+  /** Declined locations: in the counts, left out of every figure below. */
+  declinedCount: number;
   insuredCount: number;
   /** Accumulated exposure of all group locations, EUR. */
   totalExposureEur: number;
@@ -420,7 +422,8 @@ export interface GroupSummary {
 /**
  * Aggregates all locations of the same group into one overall view —
  * independent of spatial distance, since a group is a single customer
- * relationship (unlike radius-based accumulation). Reinsurance is
+ * relationship (unlike radius-based accumulation). Declined locations stay in
+ * the counts but not in the figures (shared/review-scope.ts). Reinsurance is
  * recommended once the group's total exposure exceeds the threshold; the
  * pricing hint scales analogously to `accumulationVerdict`. Returns `null`
  * if the subject is not assigned to any group.
@@ -436,24 +439,26 @@ export function groupSummary(
   const count = members.length;
   if (count === 0) return null;
 
-  const totalExposureEur = members.reduce((s, m) => s + exposureOf(m), 0);
-  const hailScores = members.map(hailScoreOf);
+  const counted = withoutDeclined(members);
+  const totalExposureEur = counted.reduce((s, m) => s + exposureOf(m), 0);
+  const hailScores = counted.map(hailScoreOf);
 
   return {
     group: subject.group,
     memberCount: count,
+    declinedCount: count - counted.length,
     insuredCount: members.filter((m) => m.insured === true).length,
     totalExposureEur: Math.round(totalExposureEur),
-    totalVehicles: members.reduce(
+    totalVehicles: counted.reduce(
       (s, m) => s + effectiveVehicleCount(m.detection),
       0,
     ),
     totalEalEur: Math.round(
-      members.reduce((s, m) => s + (m.risk?.eal ?? 0), 0),
+      counted.reduce((s, m) => s + (m.risk?.eal ?? 0), 0),
     ),
     maxHailScore: Math.max(0, ...hailScores),
-    meanHailScore: Math.round(meanHailScoreOf(members)),
-    productLimitBreaches: members.filter(
+    meanHailScore: Math.round(meanHailScoreOf(counted)),
+    productLimitBreaches: counted.filter(
       (m) => productLimitBreach(m, parameters).severity === "breach",
     ).length,
     ...reinsuranceVerdict(totalExposureEur, reinsureThresholdEur),
@@ -936,6 +941,17 @@ export function contractTerms(
 }
 
 /**
+ * Which terms the net view really applies: a deductible kept as text
+ * (`deductibleText`) is none, so no text may claim it was taken off.
+ */
+export function appliedTerms(
+  terms: ContractTerms,
+): "both" | "deductible" | "limit" | "none" {
+  if (terms.deductibleEur > 0) return terms.limitEur ? "both" : "deductible";
+  return terms.limitEur ? "limit" : "none";
+}
+
+/**
  * Net loss of one event: the gross loss less the deductible, never below
  * zero, capped at the maximum indemnity.
  *
@@ -1029,6 +1045,78 @@ export function isAreaEstimatedDetection(
   detection: DetectionResult | undefined,
 ): boolean {
   return detection?.model === AREA_ESTIMATE_DETECTOR;
+}
+
+/** `evidence.method` of a detection that had no image to run on. */
+export const NO_IMAGE_METHOD = "no image available";
+
+/** Start of the evidence line naming the image a count was made on. */
+export const COUNTED_ON_PREFIX = "Vehicles counted on ";
+
+/**
+ * Whether the detector never ran because no aerial image could be loaded
+ * (every tile missing). Its stored `vehicleCount: 0` means "not seen", not
+ * "no vehicles"; read from the evidence, so older portfolios are told
+ * apart as well.
+ */
+export function isImageMissing(
+  detection: Pick<DetectionResult, "evidence"> | undefined,
+): boolean {
+  return detection?.evidence?.method === NO_IMAGE_METHOD;
+}
+
+/**
+ * Whether a site has no vehicle count because the image was missing: a
+ * reviewed count stands in for the detector's.
+ */
+export function isCountUnavailable(
+  detection:
+    Pick<DetectionResult, "evidence" | "manualVehicleCount"> | undefined,
+): boolean {
+  return isImageMissing(detection) && detection?.manualVehicleCount == null;
+}
+
+/**
+ * The vehicle count to show; null without a detection and where no image
+ * could be loaded. Sums keep `effectiveVehicleCount` (0 there).
+ */
+export function countedVehicles(
+  detection: DetectionResult | undefined,
+): number | null {
+  return detection && !isCountUnavailable(detection)
+    ? effectiveVehicleCount(detection)
+    : null;
+}
+
+/**
+ * Capture date of the image the vehicles were counted on; undefined where
+ * the chosen source delivered no image (its date says nothing then).
+ */
+export function countedImageDate(
+  detection: DetectionResult | undefined,
+): string | null | undefined {
+  return isImageMissing(detection)
+    ? undefined
+    : detection?.imagery?.chosen.capturedAt;
+}
+
+/**
+ * The evidence of a detection. Results stored by older builds said
+ * "Vehicles counted on …" although no image had loaded; that line is left
+ * out.
+ */
+export function detectionEvidence(
+  detection: DetectionResult | undefined,
+): DetectionResult["evidence"] {
+  const evidence = detection?.evidence;
+  return evidence && isImageMissing(detection)
+    ? {
+        ...evidence,
+        limitations: evidence.limitations.filter(
+          (line) => !line.startsWith(COUNTED_ON_PREFIX),
+        ),
+      }
+    : evidence;
 }
 
 /**

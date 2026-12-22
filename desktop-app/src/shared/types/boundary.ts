@@ -126,6 +126,12 @@ export const BoundaryQualitySchema = z.object({
   pointRelation: BoundaryPointRelationSchema,
   pointDistanceM: z.number().nonnegative().optional(),
   sourceAgreement: z.number().min(0).max(1),
+  /**
+   * Whether an outline from another dataset was there to compare with. A
+   * `sourceAgreement` of 0 means "no overlap" only then. Absent in results
+   * stored before it was recorded.
+   */
+  sourcesCompared: z.boolean().optional(),
   areaPlausibility: z.number().min(0).max(1),
   boundaryFit: z.number().min(0).max(1),
   top2Margin: z.number().min(0).max(1).optional(),

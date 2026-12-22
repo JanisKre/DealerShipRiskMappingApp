@@ -1,21 +1,26 @@
+import { countingModel } from "@shared/model-release";
 import {
   protectionState,
   resolveAll,
+  SITE_QUESTION_IDS,
   type AnswerSource,
   type ProtectionState,
   type ThresholdTable,
 } from "@shared/site-questions";
 import type {
   AnalyzedDealership,
+  DealershipChange,
   RiskParameters,
   Session,
 } from "@shared/types";
+import { version as APP_VERSION } from "../../../../package.json";
 import { RISK_MODEL_VERSION } from "@shared/constants";
 import {
   displayedHailVehicleSource,
   exposureSource,
   hailCalibration,
   isAreaEstimatedDetection,
+  isImageMissing,
   meanHailSeverityEur,
   siteNetHail,
   type HailCalibration,
@@ -44,11 +49,18 @@ export type ExportLocale = "de" | "en" | "fr";
 
 /** Where the vehicle figure of a site comes from, for the export columns. */
 export type VehicleProvenance =
-  "manual" | "detected" | "areaEstimate" | "estimated" | "assetValue" | "none";
+  | "manual"
+  | "detected"
+  | "areaEstimate"
+  | "estimated"
+  | "assetValue"
+  | "noImage"
+  | "none";
 
 export function vehicleProvenance(d: AnalyzedDealership): VehicleProvenance {
   if (d.detection?.manualVehicleCount != null) return "manual";
   if (isAreaEstimatedDetection(d.detection)) return "areaEstimate";
+  if (isImageMissing(d.detection)) return "noImage";
   if (!d.risk && !d.detection) return "none";
   return displayedHailVehicleSource(
     d.risk?.ealBreakdown?.hailDetail?.vehicleSource,
@@ -112,6 +124,7 @@ const LABELS = {
       areaEstimate: "Flächenschätzung (nicht in der EAL)",
       estimated: "geschätzt (Altbestand)",
       assetValue: "aus Asset-Wert (Altbestand)",
+      noImage: "nicht gezählt, Luftbild nicht verfügbar",
       none: "keine Fahrzeugzahl",
     } satisfies Record<VehicleProvenance, string>,
     columns: {
@@ -158,6 +171,8 @@ const LABELS = {
       declaredVehicles: "Fahrzeuge gemeldet",
       parametersId: "Parameter-ID",
       parametersCurrent: "Mit aktuellen Parametern gerechnet",
+      detectionModel: "Modell der Fahrzeugerkennung",
+      appVersion: "App-Version",
     },
     boundaryReview: {
       confirmed: "bestätigt",
@@ -186,7 +201,7 @@ const LABELS = {
       `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
       `Abgelehnte Standorte (Prüfstatus „Ablehnen“, hier ${m.declined}) zählen in keiner Kumulation und in keiner Portfoliosumme; sie bleiben in der Standorttabelle.`,
       `Datenquellen: ${m.sources}.`,
-      `Modellversion: ${m.modelVersions}.`,
+      `Modellversion: ${m.modelVersions}. Modell der Fahrzeugerkennung: ${m.detectionModels}. App-Version: ${APP_VERSION}.`,
     ],
   },
   en: {
@@ -242,6 +257,7 @@ const LABELS = {
       areaEstimate: "area estimate (not in EAL)",
       estimated: "estimated (legacy)",
       assetValue: "from asset value (legacy)",
+      noImage: "not counted, image unavailable",
       none: "no vehicle count",
     } satisfies Record<VehicleProvenance, string>,
     // Machine-readable keys: the English CSV header stays stable for
@@ -290,6 +306,8 @@ const LABELS = {
       declaredVehicles: "declaredVehicles",
       parametersId: "parametersId",
       parametersCurrent: "parametersCurrent",
+      detectionModel: "detectionModel",
+      appVersion: "appVersion",
     },
     boundaryReview: {
       confirmed: "confirmed",
@@ -299,14 +317,14 @@ const LABELS = {
     ealStatus: {
       ok: "computed",
       noCount: "no vehicle count",
-      pending: "not analysed",
+      pending: "not analyzed",
     },
     methodTitle: "Methodology, data sources and limitations",
     method: (m: MethodFacts) => [
       "Screening estimate in support of underwriting – not an underwriting, tariff, engineering, legal or insurance decision.",
       m.plain
         ? PLAIN_METHOD.en.eal(m)
-        : `Hail EAL = N × λ × Σ p·S. λ = hail damages per vehicle and year: value of the postcode in the postcode loss table, otherwise of the hail zone. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analysed sites.`,
+        : `Hail EAL = N × λ × Σ p·S. λ = hail damages per vehicle and year: value of the postcode in the postcode loss table, otherwise of the hail zone. N = vehicles counted on the lot (detection model or manually reviewed); without a vehicle count there is no hail EAL. The total covers ${m.withBasis} of ${m.analyzed} analyzed sites.`,
       m.plain
         ? PLAIN_METHOD.en.values(m)
         : `${m.calibration} Used: λ zone 1–6 = ${m.lambdas}; p small/medium/large = ${m.shares}; S = ${m.severities} EUR; mean loss per damaged vehicle ${m.meanSeverity} EUR.`,
@@ -318,7 +336,7 @@ const LABELS = {
       `Accumulations: sites chained via neighbours ≤ ${m.radiusKm} km (single linkage); an accumulation can be much larger than ${m.radiusKm} km.`,
       `Declined sites (review status "decline", here ${m.declined}) count in no accumulation and in no portfolio sum; they stay in the site table.`,
       `Data sources: ${m.sources}.`,
-      `Model version: ${m.modelVersions}.`,
+      `Model version: ${m.modelVersions}. Vehicle detection model: ${m.detectionModels}. App version: ${APP_VERSION}.`,
     ],
   },
   fr: {
@@ -377,6 +395,7 @@ const LABELS = {
       areaEstimate: "estimation surface (hors EAL)",
       estimated: "estimé (ancien)",
       assetValue: "d’après la valeur (ancien)",
+      noImage: "non compté, image indisponible",
       none: "aucun nombre de véhicules",
     } satisfies Record<VehicleProvenance, string>,
     columns: {
@@ -423,6 +442,8 @@ const LABELS = {
       declaredVehicles: "Véhicules déclarés",
       parametersId: "ID des paramètres",
       parametersCurrent: "Calculé avec les paramètres actuels",
+      detectionModel: "Modèle de détection des véhicules",
+      appVersion: "Version de l’application",
     },
     boundaryReview: {
       confirmed: "confirmée",
@@ -451,7 +472,7 @@ const LABELS = {
       `Cumuls : sites chaînés par voisins ≤ ${m.radiusKm} km (single linkage) ; un cumul peut dépasser largement ${m.radiusKm} km.`,
       `Les sites refusés (statut d’examen « refuser », ici ${m.declined}) ne comptent dans aucun cumul ni aucun total du portefeuille ; ils restent dans le tableau des sites.`,
       `Sources de données : ${m.sources}.`,
-      `Version du modèle : ${m.modelVersions}.`,
+      `Version du modèle : ${m.modelVersions}. Modèle de détection des véhicules : ${m.detectionModels}. Version de l’application : ${APP_VERSION}.`,
     ],
   },
 } as const;
@@ -488,7 +509,7 @@ const EN_HEADINGS: Record<keyof (typeof LABELS)["en"]["columns"], string> = {
   confidence: "Result confidence",
   modelVersion: "Model version",
   imageDate: "Image date",
-  analysedAt: "Analysed on",
+  analysedAt: "Analyzed on",
   boundaryReview: "Boundary review",
   fallbackUsed: "Fallback source used",
   insured: "Existing business",
@@ -506,6 +527,8 @@ const EN_HEADINGS: Record<keyof (typeof LABELS)["en"]["columns"], string> = {
   declaredVehicles: "Vehicles reported",
   parametersId: "Parameter ID",
   parametersCurrent: "Computed with current parameters",
+  detectionModel: "Vehicle detection model",
+  appVersion: "App version",
 };
 
 export function exportLabels(locale: ExportLocale = "en"): ExportLabels & {
@@ -548,6 +571,8 @@ export interface MethodFacts {
   declined: number;
   sources: string;
   modelVersions: string;
+  /** The models that counted the vehicles. */
+  detectionModels: string;
   /** The calibration status of λ, p and S as one sentence. */
   calibration: string;
   /** Damage fraction of the loss scenario, formatted ("15 %"). */
@@ -618,10 +643,13 @@ export function methodFacts(
   const coverage = ealCoverage(counted);
   const sources = new Set<string>();
   const versions = new Set<string>();
+  const detectors = new Set<string>();
   for (const d of session.dealerships) {
     for (const e of d.risk?.evidence ?? [])
       sources.add(provenanceText(e.source, locale));
     if (d.risk?.modelVersion) versions.add(d.risk.modelVersion);
+    const detector = countingModel(d.detection);
+    if (detector) detectors.add(detector);
   }
   const calibration = calibrationText(parameters, locale);
   return {
@@ -636,7 +664,8 @@ export function methodFacts(
       parameters.hailShareMedium,
       parameters.hailShareLarge,
     ]
-      .map((v) => n(v, 2))
+      // Enough digits to recalculate the EAL (the defaults have five).
+      .map((v) => n(v, 5))
       .join(" / "),
     severities: [
       parameters.hailSeveritySmallEur,
@@ -657,6 +686,7 @@ export function methodFacts(
     modelVersions: versions.size
       ? [...versions].sort().join(", ")
       : RISK_MODEL_VERSION,
+    detectionModels: detectors.size ? [...detectors].sort().join(", ") : "–",
     calibration: plain ? plainCalibration(calibration, locale) : calibration,
     scenarioPct: parameters.scenarioDamageMedium.toLocaleString(intl, {
       style: "percent",
@@ -788,8 +818,9 @@ export function siteProvenance(d: AnalyzedDealership): SiteProvenance {
     boundaryConfidence: d.boundary?.confidence,
     confidence: d.risk?.confidence,
     modelVersion: d.risk?.modelVersion,
-    imageDate:
-      d.detection?.imagery?.chosen.capturedAt?.slice(0, 10) ?? undefined,
+    imageDate: isImageMissing(d.detection)
+      ? undefined
+      : (d.detection?.imagery?.chosen.capturedAt?.slice(0, 10) ?? undefined),
     analysedAt: analysisDate(d),
     boundaryReview: d.boundary?.confirmedAt
       ? "confirmed"
@@ -973,4 +1004,24 @@ export function siteAnswerCells(
     ),
     sources.map((s) => (raw ? s : labels.sources[s])).join(raw ? " " : ", "),
   ];
+}
+
+/** A `siteAnswerChanged` history entry in words. */
+export function siteAnswerText(
+  locale: ExportLocale,
+  change: DealershipChange,
+): { question: string; before: string; after: string; by: string } {
+  const labels = SITE_LABELS[locale];
+  const index = (SITE_QUESTION_IDS as readonly string[]).indexOf(
+    change.value ?? "",
+  );
+  const answer = (value: DealershipChange["before"]): string =>
+    value == null ? "" : (labels.values[String(value)] ?? String(value));
+  return {
+    // The first column is the hail protection, then one per question.
+    question: (index >= 0 && labels.columns[index + 1]) || (change.value ?? ""),
+    before: answer(change.before),
+    after: answer(change.after),
+    by: change.answerSource ? labels.sources[change.answerSource] : "",
+  };
 }

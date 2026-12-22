@@ -57,6 +57,16 @@ describe("parameter change log", () => {
     expect(entry?.changes.map((c) => c.key)).toContain("hailCalibrationSource");
   });
 
+  it("records the status in effect: edited values are own values", () => {
+    const entry = parameterLogEntry(
+      before,
+      { ...before, hailSeveritySmallEur: before.hailSeveritySmallEur + 1 },
+      undefined,
+    );
+    // The stored status still says "placeholder".
+    expect(entry?.calibrationStatus).toBe("own");
+  });
+
   it("keeps the newest entries only", () => {
     const entry = parameterLogEntry(
       before,

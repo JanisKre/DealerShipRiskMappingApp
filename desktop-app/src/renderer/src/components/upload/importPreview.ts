@@ -373,8 +373,16 @@ export function geocodePrecision(
     .replace(POSTCODE, " ")
     .match(/(?:^|[\s,])(\d{1,4}\s?[a-z]?)(?=$|[\s,])/i)?.[1]
     ?.trim();
-  // Nominatim leads with the house number when it found the building.
-  const labelHouse = /^\s*\d{1,4}\s?[a-z]?\s*(,|$)/i.test(label);
-  if (houseNumber && !labelHouse) return { kind: "streetOnly", houseNumber };
-  return { kind: "exact" };
+  if (!houseNumber) return { kind: "exact" };
+  // Nominatim leads with the house number when it found the building, or
+  // with the building's name and then the number ("Autohaus Beispiel, 130,
+  // Hauptstraße, …"). After a name only the requested number counts.
+  const [first = "", second = ""] = label.split(",");
+  const plain = (text: string): string => text.replace(/\s/g, "").toLowerCase();
+  const buildingFound =
+    /^\s*\d{1,4}\s?[a-z]?\s*$/i.test(first) ||
+    plain(second) === plain(houseNumber);
+  return buildingFound
+    ? { kind: "exact" }
+    : { kind: "streetOnly", houseNumber };
 }

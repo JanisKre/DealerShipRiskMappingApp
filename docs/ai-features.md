@@ -134,6 +134,8 @@ locations ("how many sites in hail zone 4 or higher are new business?",
 2. The app computes the result over every location with the dashboard's own
    filter (`applyFilter`). A location without a vehicle count has no hail
    EAL and is left out of a sum, not counted as 0; the result says how many.
+   Declined locations are in the counts but in no sum of an amount, also
+   with their number.
 3. The chat shows the applied filter as chips, "x of y sites" and the
    computed figures above the answer, and passes the same figures to the
    model as a lookup. Once the answer is complete, every number in it is

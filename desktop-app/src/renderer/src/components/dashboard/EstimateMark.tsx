@@ -7,6 +7,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@renderer/components/ui/tooltip";
+import { isDeclined } from "@shared/review-scope";
+import type { AnalyzedDealership } from "@shared/types";
 import type { EstimateReason } from "./estimates";
 
 /**
@@ -44,22 +46,28 @@ export function EstimateMark({
 export function NoEalBadge({
   className,
   zeroCounted = false,
+  noImage = false,
   declaredExposure = false,
 }: Readonly<{
   className?: string;
   /** The detector counted 0 vehicles (`countedNoVehicles`), not none at all. */
   zeroCounted?: boolean;
+  /** No aerial image could be loaded, so nothing was counted. */
+  noImage?: boolean;
   /** The exposure is the declared sum insured: value without an EAL. */
   declaredExposure?: boolean;
 }>): React.JSX.Element {
   const { t } = useTranslation();
-  const badge = zeroCounted
-    ? "dashboard.noEal.zero"
-    : declaredExposure
-      ? "dashboard.noEal.declared"
-      : "dashboard.noEal";
+  const badge = noImage
+    ? "dashboard.noEal.noImage"
+    : zeroCounted
+      ? "dashboard.noEal.zero"
+      : declaredExposure
+        ? "dashboard.noEal.declared"
+        : "dashboard.noEal";
   // Where the exposure comes from the sum insured, that is what needs saying.
-  const tooltip = declaredExposure ? "dashboard.noEal.declared" : badge;
+  const tooltip =
+    declaredExposure && !noImage ? "dashboard.noEal.declared" : badge;
   return (
     <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
@@ -90,4 +98,19 @@ export function estimatedShareSuffix(t: TFunction, share: number): string {
   return t("dashboard.estimatedShare", {
     share: percent < 1 ? "<\u00a01" : percent,
   });
+}
+
+/** Marks a declined site in lists whose sums leave it out. */
+export function DeclinedBadge({
+  d,
+}: Readonly<{
+  d: Pick<AnalyzedDealership, "review">;
+}>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  if (!isDeclined(d)) return null;
+  return (
+    <Badge variant="outline" className="shrink-0 font-normal">
+      {t("dashboard.declinedBadge")}
+    </Badge>
+  );
 }

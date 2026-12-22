@@ -23,6 +23,8 @@ import { siteRunCandidates } from "@renderer/components/dashboard/siteQuestionsR
 import i18n from "@renderer/i18n";
 import { useAppStore, type AppState } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
+import { portfolioGeneration } from "@renderer/store/app/runtime";
+import { onPortfolioChange } from "@renderer/store/portfolioChange";
 
 /**
  * The screening run in the window (shared/screening-run.ts): analysis →
@@ -220,8 +222,13 @@ export function startScreeningRun(
     total: 0,
     stopRequested: false,
   });
+  const generation = portfolioGeneration();
   void runScreening(deps, options)
-    .then((report) => useScreeningRunStore.setState({ report, unseen: true }))
+    .then((report) => {
+      // A summary of the portfolio left meanwhile says nothing about this one.
+      if (generation === portfolioGeneration())
+        useScreeningRunStore.setState({ report, unseen: true });
+    })
     .catch((error: unknown) => {
       console.error("Screening run failed:", error);
     })
@@ -243,6 +250,15 @@ export function stopScreeningRun(): void {
   const app = useAppStore.getState();
   if (app.analyzing) app.cancelAnalysis();
 }
+
+// A run and its summary belong to the portfolio they were started in.
+onPortfolioChange(() =>
+  useScreeningRunStore.setState((s) => ({
+    report: null,
+    unseen: false,
+    stopRequested: s.running,
+  })),
+);
 
 /** The run as `get_app_state` reports it: counts only, no names. */
 export function screeningState(): NonNullable<AppWindowState["screening"]> {

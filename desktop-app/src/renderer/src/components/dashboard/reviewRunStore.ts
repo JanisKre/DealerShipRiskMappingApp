@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { onPortfolioChange } from "@renderer/store/portfolioChange";
 
 /**
  * A review run paused for a boundary correction on the map. The run's queue
@@ -35,3 +36,6 @@ export const usePausedReview = create<PausedReview>((set, get) => ({
   },
   clear: () => set({ ids: null, resumeId: null, notes: undefined }),
 }));
+
+// The queue names locations of the portfolio it was started in.
+onPortfolioChange(() => usePausedReview.getState().clear());

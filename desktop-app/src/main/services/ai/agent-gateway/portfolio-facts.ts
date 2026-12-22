@@ -1,3 +1,5 @@
+import { withoutDeclined } from "@shared/review-scope";
+import { siteLimitations } from "@shared/provenance-text";
 import { resolveAll } from "@shared/site-questions";
 import { postcodeAndTown } from "@shared/address-parts";
 import type { AnalyzedDealership, Session } from "@shared/types";
@@ -11,6 +13,7 @@ import {
   dealershipHailZone,
   displayedHailVehicleSource,
   effectiveVehicleCount,
+  isCountUnavailable,
 } from "@shared/risk-math";
 
 /**
@@ -75,7 +78,7 @@ export function locationRow(d: AnalyzedDealership): LocationRow {
     hailZone: zone?.zone ?? null,
     hailZoneSource: zone?.source ?? null,
     vehicles:
-      d.detection || detail
+      (d.detection || detail) && !isCountUnavailable(d.detection)
         ? Math.round(detail?.vehicles ?? effectiveVehicleCount(d.detection))
         : null,
     vehicleSource: source,
@@ -146,6 +149,8 @@ export interface PortfolioSummary {
   name: string;
   updatedAt: string;
   locations: number;
+  /** Declined sites: in `locations`, left out of the totals (review-scope). */
+  declined: number;
   analyzed: number;
   /** Locations whose EAL rests on a vehicle count. */
   withHailEal: number;
@@ -163,19 +168,23 @@ export const SUMMARY_TOP_LOCATIONS = 10;
 
 export function portfolioSummary(session: Session): PortfolioSummary {
   const rows = session.dealerships.map(locationRow);
-  const coverage = ealCoverage(session.dealerships);
+  // The totals cover the sites that are not declined, like the dashboard.
+  const book = withoutDeclined(session.dealerships);
+  const bookRows = book.map(locationRow);
+  const coverage = ealCoverage(book);
   const hailZones: Record<string, number> = {};
   for (const row of rows) {
     const key = row.hailZone == null ? "unknown" : String(row.hailZone);
     hailZones[key] = (hailZones[key] ?? 0) + 1;
   }
   const sum = (pick: (row: LocationRow) => number | null): number =>
-    rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
+    bookRows.reduce((total, row) => total + (pick(row) ?? 0), 0);
   return {
     portfolioId: session.id,
     name: session.name,
     updatedAt: session.updatedAt,
     locations: rows.length,
+    declined: rows.length - book.length,
     analyzed: coverage.analyzed,
     withHailEal: coverage.withBasis,
     totalHailEalEur: sum((row) => row.hailEalEur),
@@ -314,8 +323,15 @@ export function locationEvidence(
           ]
         : [],
     ),
-    limitations: [...(d.risk?.limitations ?? []), ...SCREENING_LIMITATIONS],
+    limitations: [...siteLimitations(d), ...SCREENING_LIMITATIONS],
   };
+}
+
+/** Says how many declined sites the totals leave out; empty without any. */
+function declinedText(summary: PortfolioSummary): string {
+  return summary.declined > 0
+    ? ` ${summary.declined} declined locations are not in the totals.`
+    : "";
 }
 
 /** Compact text of a portfolio for the AG-UI chat (system prompt data block). */
@@ -345,7 +361,7 @@ export function portfolioContextText(
       .join(" | ");
   return [
     `Portfolio "${summary.name}": ${summary.locations} locations, ${summary.analyzed} analysed, ${summary.withHailEal} with a hail EAL.`,
-    `Total hail EAL ${summary.totalHailEalEur} EUR (screening estimate), total exposure ${summary.totalExposureEur} EUR, ${summary.totalVehicles} vehicles, ${summary.needsReview} locations need review.`,
+    `Total hail EAL ${summary.totalHailEalEur} EUR (screening estimate), total exposure ${summary.totalExposureEur} EUR, ${summary.totalVehicles} vehicles, ${summary.needsReview} locations need review.${declinedText(summary)}`,
     `Locations (highest hail EAL first${session.dealerships.length > locations.length ? `, first ${locations.length} of ${session.dealerships.length}` : ""}):`,
     ...locations.map(line),
   ].join("\n");
@@ -361,7 +377,7 @@ export function summaryText(summary: PortfolioSummary): string {
     .join("; ");
   return [
     `Portfolio "${summary.name}": ${summary.locations} locations, ${summary.analyzed} analysed, ${summary.withHailEal} with a hail EAL.`,
-    `Total hail EAL: ${summary.totalHailEalEur} EUR per year (screening estimate). Total exposure: ${summary.totalExposureEur} EUR. ${summary.needsReview} locations need review.`,
+    `Total hail EAL: ${summary.totalHailEalEur} EUR per year (screening estimate). Total exposure: ${summary.totalExposureEur} EUR. ${summary.needsReview} locations need review.${declinedText(summary)}`,
     top ? `Highest hail EAL: ${top}.` : "No location has a hail EAL yet.",
   ].join("\n");
 }

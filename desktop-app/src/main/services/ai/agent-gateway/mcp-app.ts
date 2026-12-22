@@ -62,7 +62,7 @@ export const PORTFOLIO_SUMMARY_APP_HTML = `<!doctype html>
   function render(summary) {
     if (!summary || typeof summary !== "object" || !Array.isArray(summary.topByHailEal)) return;
     document.getElementById("title").textContent = summary.name || "Portfolio";
-    document.getElementById("subtitle").textContent = num(summary.locations) + " locations, " + num(summary.analyzed) + " analysed, " + num(summary.withHailEal) + " with a hail EAL";
+    document.getElementById("subtitle").textContent = num(summary.locations) + " locations, " + num(summary.analyzed) + " analyzed, " + num(summary.withHailEal) + " with a hail EAL" + (summary.declined ? ", " + num(summary.declined) + " declined (not in the totals)" : "");
     var kpis = document.getElementById("kpis"); clear(kpis);
     [["Hail EAL / year", eur(summary.totalHailEalEur)], ["Exposure", eur(summary.totalExposureEur)], ["Vehicles", num(summary.totalVehicles)], ["Need review", num(summary.needsReview)]].forEach(function (pair) {
       var card = el("div", null, "kpi"); card.appendChild(el("span", pair[0], "muted")); card.appendChild(el("b", pair[1])); kpis.appendChild(card);

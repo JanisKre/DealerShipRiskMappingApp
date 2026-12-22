@@ -38,6 +38,7 @@ import {
   listLocations,
   locationEvidence,
   portfolioSummary,
+  summaryText,
 } from "./portfolio-facts";
 import { AgentGatewayServer, RunLimiter } from "./server";
 
@@ -120,6 +121,25 @@ describe("portfolio facts", () => {
     expect(summary.topByHailEal.map((r) => r.id)).toEqual(["b", "a"]);
     expect(summary.hailZones).toEqual({ "3": 1, "5": 1, "6": 1 });
     expect(summary.limitations.join(" ")).toContain("screening");
+  });
+
+  it("leaves declined locations out of the totals and says how many", () => {
+    const declined: Session = {
+      ...session,
+      dealerships: session.dealerships.map((d) =>
+        d.id === "b"
+          ? { ...d, review: { status: "decline", at: "2026-12-01T00:00:00Z" } }
+          : d,
+      ),
+    };
+    const summary = portfolioSummary(declined);
+    expect(summary).toMatchObject({
+      locations: 3,
+      declined: 1,
+      totalHailEalEur: 4000,
+      withHailEal: 1,
+    });
+    expect(summaryText(summary)).toContain("1 declined locations are not in");
   });
 
   it("never passes on notes, street addresses or coordinates", () => {

@@ -6,6 +6,7 @@ import {
   type SimRecipe,
 } from "@shared/hail-sim";
 import type { HailstormScenario } from "@shared/types";
+import { usePausedReview } from "@renderer/components/dashboard/reviewRunStore";
 import { useAppStore } from "./appStore";
 import { showCorridor, showStorm, useHailReplayStore } from "./hailReplayStore";
 
@@ -136,5 +137,32 @@ describe("settings change the generated storm on the map", () => {
     expect(useHailReplayStore.getState().recipe).toEqual(recipe);
     showCorridor(corridor);
     expect(useHailReplayStore.getState().recipe).toBeNull();
+  });
+});
+
+describe("another portfolio", () => {
+  it("clears the storm made for the portfolio that was left", async () => {
+    useAppStore.setState({ dealerships: [], sessionId: null });
+    const store = useHailReplayStore.getState();
+    showStorm(storm, true);
+    store.setIncludeNewBusiness(true);
+    store.setMapMode("draw");
+    usePausedReview.getState().pause(["a"], "a");
+
+    // A first save only gives the portfolio its id.
+    useAppStore.setState({ sessionId: "s1", sessionName: "Bestand" });
+    expect(useHailReplayStore.getState().detail).toBe(storm);
+
+    useAppStore.setState({ sessionId: null });
+    await useAppStore.getState().newPortfolio();
+
+    expect(useHailReplayStore.getState()).toMatchObject({
+      detail: null,
+      recipe: null,
+      playing: false,
+      mapMode: null,
+      includeNewBusiness: false,
+    });
+    expect(usePausedReview.getState().ids).toBeNull();
   });
 });

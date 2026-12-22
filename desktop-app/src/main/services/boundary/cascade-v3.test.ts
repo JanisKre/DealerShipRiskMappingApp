@@ -1,3 +1,4 @@
+import type { BoundaryQuality, BoundaryResult } from "@shared/types/boundary";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { geometryAreaSqm } from "@shared/boundary-geometry-utils";
@@ -239,6 +240,35 @@ describe("review flags (v3)", () => {
     );
     expect(result.quality?.vehiclesOutsideNearby).toBe(0);
     expect(result.quality?.lotVehicles).toBe(outcome.lotVehicles);
+  });
+});
+
+describe("agreement of the sources", () => {
+  it("says whether another dataset was there to compare with", () => {
+    const home = parcel(rect(-40, -40, 40, 40));
+    const vehicles = cars(-35, -35, 35, 35);
+    const outcome = runCascade(input({ vehicles, parcels: [home] }));
+    const quality = (alternatives: BoundaryResult[]): BoundaryQuality =>
+      finalizeCascadeResult(
+        outcome.result!,
+        outcome.stage!,
+        ANCHOR,
+        alternatives,
+        outcome.trace,
+        DEFAULT_RISK_PARAMETERS,
+      ).quality!;
+    const same = outcome.result!;
+    const other: BoundaryResult = {
+      ...same,
+      source: same.source === "osm" ? "alkis" : "osm",
+    };
+    expect(quality([])).toMatchObject({
+      sourceAgreement: 0,
+      sourcesCompared: false,
+    });
+    expect(quality([same]).sourcesCompared).toBe(false);
+    expect(quality([other]).sourcesCompared).toBe(true);
+    expect(quality([other]).sourceAgreement).toBeGreaterThan(0.9);
   });
 });
 

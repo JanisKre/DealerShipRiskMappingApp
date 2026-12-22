@@ -77,6 +77,7 @@ const api = {
     boundary?: IpcRequest["detect:vehicles"]["boundary"],
     parameters?: IpcRequest["detect:vehicles"]["parameters"],
     wayback?: IpcRequest["detect:vehicles"]["wayback"],
+    capture?: IpcRequest["detect:vehicles"]["capture"],
   ): Promise<IpcResponse["detect:vehicles"]> =>
     ipcRenderer.invoke(IPC.detectVehicles, {
       lat,
@@ -84,6 +85,7 @@ const api = {
       boundary,
       parameters,
       wayback,
+      capture,
     } satisfies IpcRequest["detect:vehicles"]),
 
   /** Starts (queues) the scan of a site's archived images. */
@@ -147,6 +149,7 @@ const api = {
     boundary?: IpcRequest["detect:vehiclesSweep"]["boundary"],
     parameters?: IpcRequest["detect:vehiclesSweep"]["parameters"],
     wayback?: IpcRequest["detect:vehiclesSweep"]["wayback"],
+    capture?: IpcRequest["detect:vehiclesSweep"]["capture"],
   ): Promise<IpcResponse["detect:vehiclesSweep"]> =>
     ipcRenderer.invoke(IPC.detectVehiclesSweep, {
       lat,
@@ -154,6 +157,7 @@ const api = {
       boundary,
       parameters,
       wayback,
+      capture,
     } satisfies IpcRequest["detect:vehiclesSweep"]),
 
   parcelsAround: (

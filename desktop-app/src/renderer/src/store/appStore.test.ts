@@ -562,6 +562,8 @@ describe("re-analysis and manual boundaries", () => {
       existing.lon,
       manualBoundary,
       expect.anything(),
+      undefined,
+      undefined,
     );
     expect(updated.detection?.vehicleCount).toBe(4);
     expect(updated.risk?.overallScore).toBe(25);
@@ -711,6 +713,61 @@ describe("boundary edits across a restart", () => {
     expect(useAppStore.getState().dealerships[0].boundary).toEqual(
       square(0.001),
     );
+  });
+
+  it("closes the edit when Undo brings back the outline it started from", async () => {
+    const { updateBoundaryAndRescore, undoBoundaryEdit } =
+      useAppStore.getState();
+    await updateBoundaryAndRescore("one", {
+      ...square(0.002),
+      source: "manual",
+    });
+    await updateBoundaryAndRescore("one", {
+      ...square(0.003),
+      source: "manual",
+    });
+    await undoBoundaryEdit("one");
+    // One edit is still unsaved.
+    expect(useAppStore.getState().boundaryEditIds).toEqual(["one"]);
+
+    await undoBoundaryEdit("one");
+    expect(useAppStore.getState().boundaryEditIds).toEqual([]);
+    expect(useAppStore.getState().pendingBoundaryDetectionIds).toEqual([]);
+    expect(api.detectVehicles).not.toHaveBeenCalled();
+  });
+
+  it("opens an edit when Undo goes back behind a saved outline", async () => {
+    await useAppStore
+      .getState()
+      .updateBoundaryAndRescore("one", { ...square(0.002), source: "manual" });
+    api.detectVehicles.mockResolvedValueOnce({
+      vehicleCount: 2,
+      confidence: 0.8,
+      model: "test",
+    });
+    await useAppStore.getState().saveBoundaryEdit("one");
+    expect(useAppStore.getState().boundaryEditIds).toEqual([]);
+
+    // The count belongs to the saved outline, so this one needs its own.
+    await useAppStore.getState().undoBoundaryEdit("one");
+    expect(useAppStore.getState().boundaryEditIds).toEqual(["one"]);
+    expect(useAppStore.getState().pendingBoundaryDetectionIds).toEqual(["one"]);
+  });
+
+  it("logs an underwriter's site answer old → new, once per change", async () => {
+    const { setSiteAnswer } = useAppStore.getState();
+    await setSiteAnswer("one", "hailNet", "yes", "underwriter");
+    await setSiteAnswer("one", "hailNet", "yes", "underwriter");
+    await setSiteAnswer("one", "hailNet", null, "underwriter");
+    expect(useAppStore.getState().dealerships[0].history).toMatchObject([
+      {
+        kind: "siteAnswerChanged",
+        value: "hailNet",
+        answerSource: "underwriter",
+        after: "yes",
+      },
+      { kind: "siteAnswerChanged", value: "hailNet", before: "yes" },
+    ]);
   });
 
   it("keeps Undo after saving, but no longer marks the edit as open", async () => {
@@ -2411,6 +2468,7 @@ describe("work that finishes after the portfolio changed", () => {
       second,
       expect.anything(),
       undefined,
+      undefined,
     );
     const state = useAppStore.getState();
     expect(state.dealerships[0].detection?.vehicleCount).toBe(12);
@@ -2500,6 +2558,7 @@ describe("counting on the image the map shows", () => {
       boundary,
       expect.anything(),
       version,
+      undefined,
     );
     const state = useAppStore.getState();
     const detection = state.dealerships[0].detection;
@@ -2672,6 +2731,7 @@ describe("counting on the image the map shows", () => {
       boundary,
       expect.anything(),
       { ...version, zoom: 20 },
+      undefined,
     );
   });
 });

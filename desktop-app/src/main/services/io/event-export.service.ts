@@ -18,7 +18,7 @@ import {
 } from "@shared/hail-events";
 import { simulationEvidence } from "@shared/hail-sim";
 import { sessionParameters } from "@shared/parameters";
-import { effectiveVehicleCount } from "@shared/risk-math";
+import { countedVehicles } from "@shared/risk-math";
 import type { Session } from "@shared/types";
 import { extractPostalCode } from "../analysis/analyze.service";
 import { asIfHistory } from "../hail/hail-history/as-if-history.service";
@@ -243,7 +243,7 @@ export function eventDocument(
       E.classes[row.hailClass],
       row.distanceKm,
       row.firstAt == null ? "" : stamp(row.firstAt),
-      d.detection ? effectiveVehicleCount(d.detection) : null,
+      countedVehicles(d.detection),
       L.vehicleSource[p.vehicleSource],
       d.declaredVehicles ?? null,
       p.imageDate ?? "",

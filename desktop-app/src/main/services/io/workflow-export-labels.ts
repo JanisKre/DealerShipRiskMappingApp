@@ -8,7 +8,7 @@ import {
   type ReviewStatus,
 } from "@shared/types";
 import type { DiffStatus } from "@shared/portfolio-diff";
-import type { ExportLocale } from "./export-content";
+import { siteAnswerText, type ExportLocale } from "./export-content";
 import { reportDate } from "./report-format";
 
 /**
@@ -65,6 +65,7 @@ const LABELS = {
         reviewed: "Prüfpunkte erledigt",
         contractChanged: "Vertragsdaten geändert",
         reviewStatusChanged: "Prüfstatus geändert",
+        siteAnswerChanged: "Standortfrage beantwortet",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "Bestandsaktualisierung",
       recount: "Neuzählung auf Bild vom {date}",
@@ -191,6 +192,7 @@ const LABELS = {
         reviewed: "review points checked",
         contractChanged: "contract data changed",
         reviewStatusChanged: "review status changed",
+        siteAnswerChanged: "site question answered",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "renewal import",
       recount: "recounted on image of {date}",
@@ -316,6 +318,7 @@ const LABELS = {
         reviewed: "points vérifiés",
         contractChanged: "données du contrat modifiées",
         reviewStatusChanged: "statut d'examen modifié",
+        siteAnswerChanged: "réponse à une question sur le site",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "mise à jour du portefeuille",
       recount: "recompté sur l’image du {date}",
@@ -438,6 +441,20 @@ export function historyCells(
   change: DealershipChange,
 ): string[] {
   const L = workflowLabels(locale);
+  if (change.kind === "siteAnswerChanged") {
+    const S = siteAnswerText(locale, change);
+    return [
+      change.at,
+      S.by
+        ? `${L.history.kinds.siteAnswerChanged} (${S.by})`
+        : L.history.kinds.siteAnswerChanged,
+      S.question,
+      S.before,
+      S.after,
+      change.editor ?? "",
+      change.reason ?? "",
+    ];
+  }
   const what =
     change.kind === "reviewStatusChanged" && change.value
       ? `${L.history.kinds.reviewStatusChanged}: ${

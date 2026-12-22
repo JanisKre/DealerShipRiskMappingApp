@@ -170,7 +170,7 @@ export function SeriesRankingPanel({
                         })}
                       </TableCell>
                       <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                        {num(figures.typical, 1)}
+                        {num(figures.typical && Math.round(figures.typical))}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {figures.highest ? (

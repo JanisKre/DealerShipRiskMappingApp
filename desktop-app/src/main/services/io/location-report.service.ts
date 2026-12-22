@@ -1,3 +1,4 @@
+import { countingModel } from "@shared/model-release";
 import { dialog } from "electron";
 import { writeFile } from "fs/promises";
 import { join } from "path";
@@ -12,8 +13,14 @@ import type {
   RiskParameters,
 } from "@shared/types";
 import { outerRings } from "@shared/boundary-geometry-utils";
+import { version as APP_VERSION } from "../../../../package.json";
 import { RISK_MODEL_VERSION, DETECTION_ZOOM } from "@shared/constants";
-import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
+import {
+  countedVehicles,
+  dealershipHailZone,
+  detectionEvidence,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import type { ThresholdTable } from "@shared/site-questions";
 import { defaultHailStation } from "@shared/hail-history-station";
 import { getHailHistory } from "../hail/hail-history/hail-history.service";
@@ -31,6 +38,7 @@ import {
   computedWithCurrent,
   contractLabels,
   deductibleText,
+  netEalHint,
   noEalText,
   protectionText,
   siteExposureSource,
@@ -39,6 +47,7 @@ import {
 import { reportDate, reportDateTime } from "./report-format";
 import { plainCalibration } from "./pdf-method";
 import {
+  siteLimitations,
   evidenceText,
   limitationText,
   provenanceText,
@@ -72,6 +81,7 @@ const LABELS = {
     hailEal: "Hagel-EAL (erwarteter Jahresschaden)",
     noVehicleCount: "keine Fahrzeugzahl",
     vehicles: "Fahrzeuge",
+    detectionModel: "Erkennungsmodell",
     vehiclesManual: "manuell gezählt",
     vehiclesDetected: "erkannt",
     vehiclesEstimated: "geschätzt",
@@ -178,6 +188,7 @@ const LABELS = {
     hailEal: "Hail EAL (expected annual loss)",
     noVehicleCount: "no vehicle count",
     vehicles: "Vehicles",
+    detectionModel: "Detection model",
     vehiclesManual: "counted manually",
     vehiclesDetected: "detected",
     vehiclesEstimated: "estimated",
@@ -277,6 +288,7 @@ const LABELS = {
     hailEal: "EAL grêle (perte annuelle attendue)",
     noVehicleCount: "aucun nombre de véhicules",
     vehicles: "Véhicules",
+    detectionModel: "Modèle de détection",
     vehiclesManual: "comptés manuellement",
     vehiclesDetected: "détectés",
     vehiclesEstimated: "estimés",
@@ -850,7 +862,7 @@ function drawLocationReport(
     y += 13;
   }
   doc.text(
-    `${L.title} · ${L.created} ${now.toLocaleDateString(intl)} · ${L.model} ${d.risk?.modelVersion ?? RISK_MODEL_VERSION}`,
+    `${L.title} · ${L.created} ${now.toLocaleDateString(intl)} · ${L.model} ${d.risk?.modelVersion ?? RISK_MODEL_VERSION} · App ${APP_VERSION}`,
     margin,
     y,
   );
@@ -884,7 +896,8 @@ function drawLocationReport(
 
   const zone = dealershipHailZone(d);
   const detection = d.detection;
-  const vehicles = detection ? effectiveVehicleCount(detection) : undefined;
+  const vehicles = countedVehicles(detection);
+  const detector = countingModel(detection);
   const vehicleSource =
     detection?.manualVehicleCount != null
       ? L.vehiclesManual
@@ -926,11 +939,18 @@ function drawLocationReport(
     ],
     ...(ealNet == null
       ? []
-      : [[C.netEal, `${eur(ealNet)} (${C.netEalHint})`] as [string, string]]),
+      : [
+          [C.netEal, `${eur(ealNet)} (${netEalHint([d], locale, true)})`] as [
+            string,
+            string,
+          ],
+        ]),
     [
       L.vehicles,
       vehicles == null
-        ? "-"
+        ? isCountUnavailable(detection)
+          ? C.noImage
+          : "-"
         : [
             `${num(vehicles)}${vehicleSource ? ` (${vehicleSource})` : ""}`,
             provenance.imageDate
@@ -942,6 +962,7 @@ function drawLocationReport(
             .filter(Boolean)
             .join(" · "),
     ],
+    ...(detector ? [[L.detectionModel, detector] as [string, string]] : []),
     ...(d.declaredVehicles != null
       ? [[C.declaredVehicles, num(d.declaredVehicles)] as [string, string]]
       : []),
@@ -1183,7 +1204,7 @@ function drawLocationReport(
     if (f.typical != null && f.highest) {
       paragraph(
         L.seriesFigures(
-          num(f.typical, 1),
+          num(Math.round(f.typical)),
           f.comparable,
           num(f.highest.count),
           date(f.highest.capturedAt),
@@ -1339,10 +1360,11 @@ export function evidenceLines(
   d: AnalyzedDealership,
   locale: ReportLocale,
 ): string[] {
+  const detected = detectionEvidence(d.detection);
   const records: RiskEvidence[] = [
     ...(d.risk?.evidence ?? []),
     ...(d.boundary?.evidence ? [d.boundary.evidence] : []),
-    ...(d.detection?.evidence ? [d.detection.evidence] : []),
+    ...(detected ? [detected] : []),
   ];
   const lines = new Set<string>();
   for (const e of records) {
@@ -1352,7 +1374,7 @@ export function evidenceLines(
     lines.add(provenanceText(reason, locale));
   for (const limitation of [
     ...records.flatMap((e) => e.limitations),
-    ...(d.risk?.limitations ?? []),
+    ...siteLimitations(d),
   ]) {
     lines.add(limitationText(d, limitation, locale));
   }

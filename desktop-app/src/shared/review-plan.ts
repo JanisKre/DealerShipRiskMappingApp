@@ -14,10 +14,12 @@ import { containsFigure } from "./a2ui";
  * `underwriting` come from the app's own checks; `boundaryAi` and
  * `imageUnusableAi` from a stored AI observation on the aerial image, turned
  * into a review point by fixed rules (shared/review-signals.ts); `handCount`
- * from the user's own hand counts, without any AI.
+ * from the user's own hand counts, without any AI; `noImage` when no aerial
+ * image could be loaded, so nothing was counted.
  */
 export const REVIEW_REASONS = [
   "boundary",
+  "noImage",
   "imagery",
   "underwriting",
   "boundaryAi",

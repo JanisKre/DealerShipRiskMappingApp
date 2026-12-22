@@ -221,7 +221,11 @@ export function ReviewStrip({
             preview right below and "Grenze korrigieren" here. */}
         {!done &&
           reasons.map((reason) => {
-            const action = reason !== "boundary" && noticeFor(reason)?.action;
+            // The strip has its own "re-analyze" button below.
+            const action =
+              reason !== "boundary" &&
+              reason !== "noImage" &&
+              noticeFor(reason)?.action;
             if (!action) return null;
             return (
               <Button

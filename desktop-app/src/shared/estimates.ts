@@ -2,6 +2,7 @@ import type { AnalyzedDealership } from "./types";
 import {
   displayedHailVehicleSource,
   exposureSource,
+  isCountUnavailable,
   isAreaEstimatedDetection,
 } from "./risk-math";
 
@@ -48,7 +49,8 @@ export function hasEalBasis(d: AnalyzedDealership): boolean {
 /**
  * A location without EAL basis because the detector counted no vehicles
  * (an image of an empty lot, or every detection dropped as on a roof), as
- * opposed to one never counted. "No vehicle count" would be wrong there.
+ * opposed to one never counted. "No vehicle count" would be wrong there,
+ * and "0 vehicles" where no image could be loaded (`isCountUnavailable`).
  */
 export function countedNoVehicles(d: AnalyzedDealership): boolean {
   const detection = d.detection;
@@ -57,6 +59,7 @@ export function countedNoVehicles(d: AnalyzedDealership): boolean {
     !hasEalBasis(d) &&
     detection != null &&
     !isAreaEstimatedDetection(detection) &&
+    !isCountUnavailable(detection) &&
     (detection.manualVehicleCount ?? detection.vehicleCount) === 0
   );
 }

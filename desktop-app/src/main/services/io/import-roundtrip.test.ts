@@ -1,3 +1,4 @@
+import { version as APP_VERSION } from "../../../../package.json";
 import { describe, expect, it, vi } from "vitest";
 import { SessionSchema, type Session } from "@shared/types";
 
@@ -89,6 +90,8 @@ describe("CSV export read back by the import", () => {
       expect(rows[1].vehicleValueEur).toBeUndefined();
       expect(rows[1].declaredVehicles).toBeUndefined();
       expect(report.issues).toEqual([]);
+      // The version columns fill no field of the import.
+      expect(JSON.stringify(rows)).not.toContain(APP_VERSION);
     },
   );
 

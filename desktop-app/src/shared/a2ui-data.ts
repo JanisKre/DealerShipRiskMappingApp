@@ -8,8 +8,13 @@ import {
 } from "./a2ui";
 import type { AnalyzedDealership } from "./types";
 import { postcodeOf, townOf } from "./address-parts";
+import { isDeclined, withoutDeclined } from "./review-scope";
 import { foldText } from "./name-normalize";
-import { dealershipHailZone, effectiveVehicleCount } from "./risk-math";
+import {
+  dealershipHailZone,
+  effectiveVehicleCount,
+  isCountUnavailable,
+} from "./risk-math";
 
 /**
  * Evaluates the dashboard catalog's functions on the portfolio. Pure and
@@ -28,6 +33,8 @@ export interface SeriesPoint {
   value: number;
   /** Location id, for ranking points. */
   id?: string;
+  /** Ranking point of a declined site (listed, but in no sum). */
+  declined?: boolean;
 }
 
 export interface LocationRow {
@@ -36,23 +43,38 @@ export interface LocationRow {
   hailZone: number | null;
   eal: number;
   exposure: number;
-  vehicles: number;
+  /** Null where no aerial image could be loaded to count on. */
+  vehicles: number | null;
   business: "existing" | "new";
   /** Town of the postal address. */
   city?: string;
   salesPartner?: string;
   subPortfolio?: string;
   group?: string;
+  /** Review decision, for the "declined" badge. */
+  review?: AnalyzedDealership["review"];
 }
 
+/**
+ * `count` is the number of sites behind the result. Sums leave declined
+ * sites out (review-scope.ts) and say how many in `declined`; rankings and
+ * tables list them, marked.
+ */
 export type CallResult =
-  | { kind: "value"; measure: A2uiMeasure; value: number; count: number }
+  | {
+      kind: "value";
+      measure: A2uiMeasure;
+      value: number;
+      count: number;
+      declined: number;
+    }
   | {
       kind: "series";
       measure: A2uiMeasure;
       by: A2uiDimension | "location";
       points: SeriesPoint[];
       count: number;
+      declined: number;
     }
   | { kind: "rows"; measure: A2uiMeasure; rows: LocationRow[]; count: number };
 
@@ -174,12 +196,15 @@ function toRow(d: AnalyzedDealership): LocationRow {
     hailZone: dealershipHailZone(d)?.zone ?? null,
     eal: measureValue(d, "eal"),
     exposure: measureValue(d, "exposure"),
-    vehicles: measureValue(d, "vehicles"),
+    vehicles: isCountUnavailable(d.detection)
+      ? null
+      : measureValue(d, "vehicles"),
     business: business(d),
     ...(city ? { city } : {}),
     ...(d.salesPartner ? { salesPartner: d.salesPartner } : {}),
     ...(d.subPortfolio ? { subPortfolio: d.subPortfolio } : {}),
     ...(d.group ? { group: d.group } : {}),
+    ...(d.review ? { review: d.review } : {}),
   };
 }
 
@@ -196,14 +221,17 @@ export function evaluateCall(
     dealerships.filter((d) => d.lat != null && d.lon != null),
     call.args.filter,
   );
+  const counted = withoutDeclined(selected);
+  const declined = selected.length - counted.length;
   switch (call["@call"]) {
     case "aggregate": {
       const { measure } = call.args;
       return {
         kind: "value",
         measure,
-        value: selected.reduce((sum, d) => sum + measureValue(d, measure), 0),
-        count: selected.length,
+        value: counted.reduce((sum, d) => sum + measureValue(d, measure), 0),
+        count: counted.length,
+        declined,
       };
     }
     case "ranking": {
@@ -213,6 +241,7 @@ export function evaluateCall(
           key: d.name,
           id: d.id,
           value: measureValue(d, measure),
+          ...(isDeclined(d) ? { declined: true } : {}),
         }))
         .sort(byValueThenName)
         .slice(0, limit);
@@ -222,12 +251,14 @@ export function evaluateCall(
         by: "location",
         points,
         count: selected.length,
+        // Nothing is summed: the points are marked instead.
+        declined: 0,
       };
     }
     case "breakdown": {
       const { measure, by, limit } = call.args;
       const totals = new Map<string, number>();
-      for (const d of selected) {
+      for (const d of counted) {
         const key = groupKey(d, by);
         totals.set(key, (totals.get(key) ?? 0) + measureValue(d, measure));
       }
@@ -251,13 +282,23 @@ export function evaluateCall(
           ];
         }
       }
-      return { kind: "series", measure, by, points, count: selected.length };
+      return {
+        kind: "series",
+        measure,
+        by,
+        points,
+        count: counted.length,
+        declined,
+      };
     }
     case "locations": {
       const { sortBy, limit } = call.args;
       const rows = selected
         .map(toRow)
-        .sort((a, b) => b[sortBy] - a[sortBy] || a.name.localeCompare(b.name))
+        .sort(
+          (a, b) =>
+            (b[sortBy] ?? 0) - (a[sortBy] ?? 0) || a.name.localeCompare(b.name),
+        )
         .slice(0, limit);
       return { kind: "rows", measure: sortBy, rows, count: selected.length };
     }

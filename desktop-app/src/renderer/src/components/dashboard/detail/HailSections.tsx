@@ -7,8 +7,10 @@ import type {
 } from "@shared/types";
 import { eur, num, pct } from "@renderer/lib/format";
 import {
+  appliedTerms,
   displayedHailVehicleSource,
   hailCalibration,
+  isCountUnavailable,
   siteNetHail,
   type HailCalibration,
 } from "@shared/risk-math";
@@ -71,11 +73,17 @@ export function HailOverview({
             // "0 Fahrzeuge × … = 0 €" next to "≈2.896 Fahrzeuge" in the
             // header read as a contradiction: say why there is no EAL.
             <p className="rounded-md bg-muted/40 px-3 py-2 text-sm">
-              {(d.detection?.vehicleCount ?? 0) > 0
-                ? t("dashboard.hailEalDetail.noCountedVehicles", {
-                    estimate: num(d.detection?.vehicleCount ?? 0),
-                  })
-                : t("dashboard.hailEalDetail.noVehicles")}
+              {d.detection?.manualVehicleCount === 0
+                ? t("dashboard.hailEalDetail.manualZero")
+                : (d.detection?.vehicleCount ?? 0) > 0
+                  ? t("dashboard.hailEalDetail.noCountedVehicles", {
+                      estimate: num(d.detection?.vehicleCount ?? 0),
+                    })
+                  : t(
+                      isCountUnavailable(d.detection)
+                        ? "dashboard.hailEalDetail.noImage"
+                        : "dashboard.hailEalDetail.noVehicles",
+                    )}
               {hasDeclaredExposure(d) &&
                 ` ${t("dashboard.hailEalDetail.declaredExposure")}`}
             </p>
@@ -83,7 +91,7 @@ export function HailOverview({
           {/* Gross and net side by side: the EAL above is gross; the net
               figure applies the site's deductible and maximum indemnity
               per event (docs/risk-model.md, "Net view"). */}
-          <NetFigures net={net} />
+          <NetFigures net={net} deductibleText={d.deductibleText?.trim()} />
           {/* λ, p and S are uncalibrated defaults (UX-06): the
               qualification stays in view, the long form is below. */}
           <p className="text-xs text-muted-foreground">
@@ -123,19 +131,25 @@ export function HailOverview({
 }
 
 /**
- * Hail EAL and the medium loss scenario net of the site's deductible and
- * maximum indemnity, next to the gross figures.
+ * Hail EAL and the medium loss scenario net of the site's terms, next to
+ * the gross figures. Names only the terms that were applied; a deductible
+ * kept as text ("2 %, min. 1,000 €") is said to be left out.
  */
 function NetFigures({
   net,
-}: Readonly<{ net: ReturnType<typeof siteNetHail> }>): React.JSX.Element {
+  deductibleText,
+}: Readonly<{
+  net: ReturnType<typeof siteNetHail>;
+  deductibleText?: string;
+}>): React.JSX.Element {
   const { t } = useTranslation();
+  const applied = appliedTerms(net.terms);
   return (
     <div className="space-y-0.5 text-xs tabular-nums">
       {net.ealNetEur != null && net.ealGrossEur != null && (
         <p>
-          {net.hasTerms
-            ? t("dashboard.hailEalDetail.net.eal", {
+          {applied !== "none"
+            ? t(`dashboard.hailEalDetail.net.${applied}`, {
                 gross: eur(net.ealGrossEur),
                 net: eur(net.ealNetEur),
               })
@@ -148,6 +162,13 @@ function NetFigures({
             pct: pct(net.scenarioDamage),
             gross: eur(net.midEventGrossEur),
             net: eur(net.midEventNetEur),
+          })}
+        </p>
+      )}
+      {deductibleText && (
+        <p>
+          {t("dashboard.hailEalDetail.net.deductibleText", {
+            text: deductibleText,
           })}
         </p>
       )}

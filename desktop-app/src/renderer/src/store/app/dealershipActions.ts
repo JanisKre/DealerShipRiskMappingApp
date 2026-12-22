@@ -157,15 +157,27 @@ export function dealershipActions(
           : mergeAnswers(current.siteAnswers, [
               { question, value, source, at: new Date().toISOString() },
             ]);
+      const before = current.siteAnswers?.find(
+        (a) => a.question === question && a.source === source,
+      )?.value;
+      const after = value ?? undefined;
       set((s) => ({
-        dealerships: s.dealerships.map((d) =>
-          d.id === id
-            ? {
-                ...d,
-                siteAnswers: siteAnswers.length ? siteAnswers : undefined,
-              }
-            : d,
-        ),
+        dealerships: s.dealerships.map((d) => {
+          if (d.id !== id) return d;
+          const next = {
+            ...d,
+            siteAnswers: siteAnswers.length ? siteAnswers : undefined,
+          };
+          return before === after
+            ? next
+            : withChange(next, {
+                kind: "siteAnswerChanged",
+                value: question,
+                answerSource: source,
+                ...(before != null ? { before } : {}),
+                ...(after != null ? { after } : {}),
+              });
+        }),
       }));
       await get().saveSession();
     },

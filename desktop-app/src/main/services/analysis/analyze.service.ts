@@ -60,6 +60,7 @@ import type { WaybackImage } from "@shared/imagery-wayback";
 import type {
   BoundaryResult,
   BoundaryReviewFlag,
+  CaptureFrame,
   DetectionBox,
   DetectionResult,
   RiskParameters,
@@ -326,6 +327,7 @@ async function analyzeSite(
     image: Awaited<ReturnType<typeof aerialImageForContext>>;
     detection: DetectionResult;
     boundary: BoundaryResult;
+    capture: CaptureFrame;
   }> => {
     const image = await timer.time(
       "imagery",
@@ -379,7 +381,12 @@ async function analyzeSite(
         },
       ),
     );
-    return { image, detection, boundary };
+    return {
+      image,
+      detection,
+      boundary,
+      capture: { lat: centre[1], lon: centre[0], radiusM },
+    };
   };
   // A site that reaches beyond the image (a parcel of it, or one in doubt at
   // its edge, lies partly outside), or a lot whose vehicles stand at the
@@ -423,16 +430,19 @@ async function analyzeSite(
 
   // The boundary is applied only as a spatial filter, reusing the same
   // detection rather than re-running it.
-  const detection = attachImageryProvenance(
-    filterDetectionToBoundary(context.detection, boundary) ??
-      (await maskRoofDetections(
-        await detectVehicles(contextImage, boundary, parameters, signal),
-        siteLat,
-        siteLon,
-        osmDeadline,
-      )),
-    contextImage.imagery,
-  );
+  const detection: DetectionResult = {
+    ...attachImageryProvenance(
+      filterDetectionToBoundary(context.detection, boundary) ??
+        (await maskRoofDetections(
+          await detectVehicles(contextImage, boundary, parameters, signal),
+          siteLat,
+          siteLon,
+          osmDeadline,
+        )),
+      contextImage.imagery,
+    ),
+    capture: site.capture,
+  };
   signal?.throwIfAborted();
 
   // Boundary → count → risk (shared/recompute-site.ts); the site's own
@@ -614,6 +624,46 @@ function vehicleCentres(detection: DetectionResult): LonLat[] | null {
   );
 }
 
+/** How far the outline reaches beyond a frame, in metres (0: inside it). */
+function overflowM(
+  boundary: BoundaryResult | undefined,
+  frame: CaptureFrame,
+): number {
+  if (!boundary?.polygon) return 0;
+  const cosLat = Math.cos((frame.lat * Math.PI) / 180);
+  let reach = 0;
+  for (const ring of outerRings(boundary.polygon)) {
+    for (const [lon, lat] of ring) {
+      reach = Math.max(
+        reach,
+        Math.abs(lat - frame.lat) * 111_320,
+        Math.abs(lon - frame.lon) * 111_320 * cosLat,
+      );
+    }
+  }
+  return Math.max(0, reach - frame.radiusM);
+}
+
+/**
+ * The capture a recount is made on: the one of the stored count, so the
+ * same outline gives the same number. The analysis centres its wide capture
+ * on the site, not on the point (`wideCaptureFrame`); a recount around the
+ * point cut the detector's windows elsewhere and gave 594 vehicles where
+ * the analysis had 590. A capture around the point is taken when there is
+ * no stored one, or when it holds more of the (redrawn) outline.
+ */
+export function recountFrame(
+  lat: number,
+  lon: number,
+  boundary: BoundaryResult | undefined,
+  stored: CaptureFrame | undefined,
+): CaptureFrame {
+  const around = { lat, lon, radiusM: timelineRadiusM(lat, lon, boundary) };
+  return stored && overflowM(boundary, stored) <= overflowM(boundary, around)
+    ? stored
+    : around;
+}
+
 /**
  * Counts the vehicles inside a boundary the way the analysis does: one
  * detection on the context image around the site, roofs masked, then the
@@ -628,6 +678,8 @@ function vehicleCentres(detection: DetectionResult): LonLat[] | null {
  * image the user picked on the map) instead of the automatic choice; this
  * needs the detection model, since the area estimate cannot tell images
  * apart.
+ *
+ * `capture` is the frame of the stored count (`recountFrame`).
  */
 export async function recountVehicles(
   lat: number,
@@ -635,6 +687,7 @@ export async function recountVehicles(
   boundary?: BoundaryResult,
   parameters?: RiskParameters,
   wayback?: WaybackImage,
+  capture?: CaptureFrame,
 ): Promise<DetectionResult> {
   if (wayback && !isModelAvailable()) {
     throw new DomainError(
@@ -644,10 +697,15 @@ export async function recountVehicles(
   }
   const osmDeadline = osmWaitDeadline();
   prefetchRoofFootprints(lat, lon);
-  const radiusM = timelineRadiusM(lat, lon, boundary);
+  const frame = recountFrame(lat, lon, boundary, capture);
   const image = wayback
-    ? await waybackContextCapture(wayback, lat, lon, radiusM)
-    : await aerialImageForContext(lat, lon, undefined, radiusM);
+    ? await waybackContextCapture(wayback, frame.lat, frame.lon, frame.radiusM)
+    : await aerialImageForContext(
+        frame.lat,
+        frame.lon,
+        undefined,
+        frame.radiusM,
+      );
   const detected = await detectVehiclesInContext(image, parameters);
   const masked = await maskRoofDetections(
     detected,
@@ -665,7 +723,10 @@ export async function recountVehicles(
         osmDeadline,
       )))
     : masked;
-  return attachImageryProvenance(counted, image.imagery);
+  return {
+    ...attachImageryProvenance(counted, image.imagery),
+    capture: frame,
+  };
 }
 
 /**
@@ -682,6 +743,7 @@ export async function sweepVehiclesOnImage(
   boundary?: BoundaryResult,
   parameters?: RiskParameters,
   wayback?: WaybackImage,
+  capture?: CaptureFrame,
 ): Promise<VehicleSweep> {
   if (!isModelAvailable()) {
     throw new DomainError(
@@ -691,10 +753,15 @@ export async function sweepVehiclesOnImage(
   }
   const osmDeadline = osmWaitDeadline();
   prefetchRoofFootprints(lat, lon);
-  const radiusM = timelineRadiusM(lat, lon, boundary);
+  const frame = recountFrame(lat, lon, boundary, capture);
   const image = wayback
-    ? await waybackContextCapture(wayback, lat, lon, radiusM)
-    : await aerialImageForContext(lat, lon, undefined, radiusM);
+    ? await waybackContextCapture(wayback, frame.lat, frame.lon, frame.radiusM)
+    : await aerialImageForContext(
+        frame.lat,
+        frame.lon,
+        undefined,
+        frame.radiusM,
+      );
   const sweep = await detectVehiclesSweepInContext(image, parameters);
   const footprints = await roofFootprintsAt(
     lat,

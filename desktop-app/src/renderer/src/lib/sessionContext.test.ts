@@ -59,6 +59,21 @@ describe("buildSessionContext", () => {
     expect(text).not.toContain("Industriestraße");
   });
 
+  it("leaves declined sites out of the totals and says how many", () => {
+    const text = buildSessionContext([
+      site("a", 100),
+      site("b", 900, {
+        review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+      }),
+    ]);
+    expect(text).toContain("Declined by the underwriter: 1 locations.");
+    expect(text).toMatch(/Totals: 40 vehicles, exposure 1000000 €/);
+    expect(text).toMatch(/hail EAL 100 € per year from 1 of 1 analysed/);
+    expect(text).toMatch(/across 1 locations\./);
+    expect(text).toContain("Hail zones: zone 4: 1 (EAL 100 €).");
+    expect(text).toMatch(/- Autohaus b .*\| declined \(not in the totals\)/);
+  });
+
   it("marks the selected location", () => {
     const text = buildSessionContext([site("a", 1), site("b", 2)], {
       selectedId: "a",

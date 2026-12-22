@@ -43,13 +43,15 @@ export function registerSiteHandlers(): void {
   handle(IPC.osmDetails, ({ lat, lon, name, address }) =>
     getOsmDetails(lat, lon, name, address),
   );
-  handle(IPC.detectVehicles, ({ lat, lon, boundary, parameters, wayback }) =>
-    recountVehicles(lat, lon, boundary, parameters, wayback),
+  handle(
+    IPC.detectVehicles,
+    ({ lat, lon, boundary, parameters, wayback, capture }) =>
+      recountVehicles(lat, lon, boundary, parameters, wayback, capture),
   );
   handle(
     IPC.detectVehiclesSweep,
-    ({ lat, lon, boundary, parameters, wayback }) =>
-      sweepVehiclesOnImage(lat, lon, boundary, parameters, wayback),
+    ({ lat, lon, boundary, parameters, wayback, capture }) =>
+      sweepVehiclesOnImage(lat, lon, boundary, parameters, wayback, capture),
   );
   handle(
     IPC.scoreRisk,

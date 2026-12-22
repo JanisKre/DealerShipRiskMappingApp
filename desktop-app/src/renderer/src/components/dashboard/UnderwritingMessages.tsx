@@ -280,13 +280,17 @@ function groupMessage(
           count: group.productLimitBreaches,
         })
       : "";
+  const declinedNote =
+    group.declinedCount > 0
+      ? ` ${t("dashboard.accumulations.declinedNotCounted", { count: group.declinedCount })}`
+      : "";
   return {
     severity: group.reinsure ? "danger" : "info",
     title: t("underwriting.group.title", {
       group: group.group,
       count: group.memberCount,
     }),
-    detail: t("underwriting.group.detail", {
+    detail: `${t("underwriting.group.detail", {
       insured: group.insuredCount,
       total: group.memberCount,
       exposure: eur(group.totalExposureEur),
@@ -296,7 +300,7 @@ function groupMessage(
       reinsureWord: group.reinsure
         ? t("underwriting.reinsure.yesWord")
         : t("underwriting.reinsure.noWord"),
-    }),
+    })}${declinedNote}`,
   };
 }
 

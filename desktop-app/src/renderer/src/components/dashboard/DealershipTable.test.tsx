@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { NO_IMAGE_METHOD } from "@shared/risk-math";
 import type { AnalyzedDealership } from "@shared/types";
 import { renderWithProviders } from "@renderer/test/renderWithProviders";
 import { DealershipTable } from "./DealershipTable";
@@ -41,6 +42,34 @@ describe("DealershipTable", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: /Audi Nord/ }));
     expect(onSelect).toHaveBeenCalledWith(sites[1]);
+  });
+
+  it("marks a declined site and one without an image", () => {
+    renderWithProviders(
+      <DealershipTable
+        dealerships={[
+          site("d", "Declined", {
+            review: { status: "decline", decidedAt: "2026-12-01T00:00:00Z" },
+          }),
+          site("n", "No image", {
+            detection: {
+              vehicleCount: 0,
+              confidence: 0,
+              model: "dealer_vehicles",
+              evidence: { method: NO_IMAGE_METHOD, limitations: [] },
+            },
+            risk: { overallScore: 1, perils: [], eal: 0, exposureEur: 0 },
+          }),
+        ]}
+        onSelect={vi.fn()}
+      />,
+    );
+    const row = (name: string): string =>
+      screen.getByRole("button", { name: new RegExp(name) }).closest("tr")
+        ?.textContent ?? "";
+    expect(row("Declined")).toContain("abgelehnt, nicht in den Summen");
+    expect(row("No image")).toContain("Luftbild fehlt");
+    expect(row("No image")).not.toContain("0 Fahrzeuge");
   });
 
   it("sorts by name and reverses on the second click", () => {

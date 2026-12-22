@@ -4,7 +4,10 @@ import { RefreshCw, ScanEye } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import { ealCoverage } from "@shared/estimates";
 import { unlocatedSumInsured, type UnlocatedRow } from "@shared/unlocated-rows";
-import { isAreaEstimatedDetection } from "@shared/risk-math";
+import {
+  isAreaEstimatedDetection,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import {
   Alert,
   AlertActions,
@@ -44,6 +47,10 @@ export function DataCompletenessBanner({
   const { withBasis, analyzed } = ealCoverage(dealerships);
   const estimatedIds = dealerships
     .filter((d) => isAreaEstimatedDetection(d.detection))
+    .map((d) => d.id);
+  // Sites whose image did not load: a re-analysis asks for it again.
+  const noImageIds = dealerships
+    .filter((d) => isCountUnavailable(d.detection))
     .map((d) => d.id);
   const missing = analyzed - withBasis;
   if (
@@ -89,9 +96,19 @@ export function DataCompletenessBanner({
           </span>
         )}
       </AlertDescription>
-      {estimatedIds.length > 0 && (
+      {(estimatedIds.length > 0 || noImageIds.length > 0) && (
         <AlertActions>
-          {modelAvailable ? (
+          {noImageIds.length > 0 && (
+            <Button
+              size="xs"
+              disabled={analyzing}
+              onClick={() => void reanalyze(noImageIds)}
+            >
+              <RefreshCw />
+              {t("map.page.reanalyzeNoImage", { count: noImageIds.length })}
+            </Button>
+          )}
+          {estimatedIds.length === 0 ? null : modelAvailable ? (
             <Button
               size="xs"
               disabled={analyzing}

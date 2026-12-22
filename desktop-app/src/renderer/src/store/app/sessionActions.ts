@@ -180,6 +180,7 @@ export function sessionActions(
       set({
         dealerships,
         boundaryEditIds: unsavedIds,
+        boundaryEditStart: {},
         boundaryHistory: Object.fromEntries(
           edits
             .filter(([, edit]) => edit.history.length > 0)

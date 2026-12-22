@@ -119,7 +119,9 @@ export function StockSeriesChart({
         {figures.typical != null && (
           <span className="flex items-center gap-1.5">
             <span className="w-3 border-t-2 border-dashed border-foreground/50" />
-            {label("typicalLegend", { count: num(figures.typical, 1) })}
+            {label("typicalLegend", {
+              count: num(Math.round(figures.typical)),
+            })}
           </span>
         )}
       </div>

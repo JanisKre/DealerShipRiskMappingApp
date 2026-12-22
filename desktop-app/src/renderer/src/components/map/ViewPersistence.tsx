@@ -77,11 +77,14 @@ export function ViewPersistence({
     }
     // The lastAddedIds / mapFocusIds effects take over.
     if (lastAddedIds.length > 0 || mapFocusIds) return;
-    const samePortfolio =
-      viewSessionId === undefined || viewSessionId === sessionId;
+    // After a restart the stored view says whose area it shows: the
+    // portfolio may have been switched while the map was closed.
+    const shownId =
+      viewSessionId === undefined ? storedView?.sessionId : viewSessionId;
+    const samePortfolio = shownId === undefined || shownId === sessionId;
     viewSessionId = sessionId;
     if (storedView && samePortfolio) {
-      map.setView(storedView.center, storedView.zoom);
+      map.setView(storedView.center, storedView.zoom, { animate: false });
     } else {
       // At once: a pan still under way is cut off when the panels beside
       // the map settle and resize it, and leaves sites out of view.
@@ -97,6 +100,15 @@ export function ViewPersistence({
   // switch).
   const fitPendingRef = useRef(false);
   const fitSwitched = useEffectEvent(() => {
+    // While the app starts the portfolio is still loading: no id and no
+    // locations yet. Taking that for a portfolio made the first real one
+    // look like a switch, and the stored view was never restored.
+    if (
+      viewSessionId === undefined &&
+      sessionId == null &&
+      dealerships.length === 0
+    )
+      return;
     const previous = viewSessionId;
     viewSessionId = sessionId;
     if (previous != null && previous !== sessionId)
@@ -185,8 +197,11 @@ export function ViewPersistence({
   // Save the view on map interaction.
   useEffect(() => {
     const onMoveEnd = (): void => {
+      // The map settling into its panel moves it too, before the portfolio
+      // is loaded: that would replace the stored view with all of Germany.
+      if (!mountedRef.current) return;
       const c = map.getCenter();
-      saveView([c.lat, c.lng], map.getZoom());
+      saveView([c.lat, c.lng], map.getZoom(), useAppStore.getState().sessionId);
     };
     map.on("moveend", onMoveEnd);
     return () => {

@@ -1,8 +1,8 @@
 import type { AnalyzedDealership, RiskParameters } from "./types";
 import {
   computeAccumulationClusters,
+  countedVehicles,
   dealershipHailZone,
-  effectiveVehicleCount,
 } from "./risk-math";
 import { matchRenewalRows } from "./renewal";
 
@@ -87,7 +87,7 @@ export interface DiffOptions {
 }
 
 function vehicles(d: AnalyzedDealership | undefined): number | null {
-  return d?.detection ? effectiveVehicleCount(d.detection) : null;
+  return countedVehicles(d?.detection);
 }
 
 function zone(d: AnalyzedDealership | undefined): number | null {

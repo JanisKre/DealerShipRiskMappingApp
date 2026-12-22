@@ -225,6 +225,18 @@ describe("geocodePrecision", () => {
     ).toEqual({ kind: "streetOnly", houseNumber: "100" });
   });
 
+  it("accepts a building hit whose label starts with its name", () => {
+    const label =
+      "Autohaus Beispiel, 130, Hervester Straße, Dorsten, 46286, Deutschland";
+    expect(
+      geocodePrecision("Hervester Straße 130, 46286 Dorsten", label),
+    ).toEqual({ kind: "exact" });
+    // Another number after the name is another building.
+    expect(
+      geocodePrecision("Hervester Straße 13, 46286 Dorsten", label),
+    ).toEqual({ kind: "streetOnly", houseNumber: "13" });
+  });
+
   it("does not read a road name as a house number", () => {
     expect(
       geocodePrecision(

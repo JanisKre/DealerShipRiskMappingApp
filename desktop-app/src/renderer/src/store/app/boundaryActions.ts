@@ -1,3 +1,4 @@
+import { isImageMissing } from "@shared/risk-math";
 import { hasEalBasis } from "@shared/estimates";
 import { countedWaybackVersion } from "@shared/imagery-wayback";
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
@@ -80,6 +81,25 @@ function withRecount(
   return change ? withChange(next, change) : next;
 }
 
+/**
+ * What an edit that opens now started from; an edit already open keeps its
+ * start. A site whose count is still due has none: undoing back to its
+ * outline must not hide that the count is missing.
+ */
+function openedEdit(
+  s: AppState,
+  site: AnalyzedDealership,
+): AppState["boundaryEditStart"] {
+  if (s.boundaryEditIds.includes(site.id)) return s.boundaryEditStart;
+  const rest = withoutKey(s.boundaryEditStart, site.id);
+  return site.boundary && !s.pendingBoundaryDetectionIds.includes(site.id)
+    ? {
+        ...rest,
+        [site.id]: { boundary: site.boundary, detection: site.detection },
+      }
+    : rest;
+}
+
 /** Lot boundaries: edit, confirm, undo, revert, and the recount that follows. */
 export function boundaryActions(
   set: StoreSet,
@@ -131,6 +151,7 @@ export function boundaryActions(
               }
             : d,
         ),
+        boundaryEditStart: openedEdit(s, before),
         boundaryEditIds: s.boundaryEditIds.includes(id)
           ? s.boundaryEditIds
           : [...s.boundaryEditIds, id],
@@ -176,6 +197,7 @@ export function boundaryActions(
             boundary,
             get().parameters,
             wayback,
+            d.detection?.capture,
           );
           const before = get().dealerships.find((x) => x.id === id);
           if (!before?.boundary) return;
@@ -244,6 +266,7 @@ export function boundaryActions(
           d.boundary,
           get().parameters,
           wayback ?? undefined,
+          d.detection.capture,
         );
         // A boundary edited meanwhile is recounted by its own save. The
         // outline decides, not the object: a parameter change replaces the
@@ -361,7 +384,9 @@ export function boundaryActions(
             id,
             name: saved.name,
             vehiclesBefore: before ?? null,
-            vehiclesAfter: saved.detection?.vehicleCount ?? null,
+            vehiclesAfter: isImageMissing(saved.detection)
+              ? null
+              : (saved.detection?.vehicleCount ?? null),
             eal: hasEalBasis(saved) ? (saved.risk?.eal ?? null) : null,
             at: Date.now(),
           },
@@ -371,7 +396,9 @@ export function boundaryActions(
             kind: "boundaryChanged",
             value: saved.boundary.provider ?? saved.boundary.source,
             area: Math.round(saved.boundary.areaSqm),
-            ...(saved.detection ? { to: saved.detection.vehicleCount } : {}),
+            ...(saved.detection && !isImageMissing(saved.detection)
+              ? { to: saved.detection.vehicleCount }
+              : {}),
           }),
         );
       }
@@ -393,6 +420,14 @@ export function boundaryActions(
         previous.source === "manual"
           ? current.boundaryBeforeManualEdit
           : undefined;
+      // Back at the outline the open edit started from, with the count that
+      // belongs to it: nothing is left to save.
+      const start = get().boundaryEditStart[id];
+      const nothingLeft =
+        get().boundaryEditIds.includes(id) &&
+        start?.boundary === previous &&
+        start.detection?.boxes === current.detection?.boxes &&
+        start.detection?.vehicleCount === current.detection?.vehicleCount;
       set((s) => ({
         dealerships: s.dealerships.map((d) =>
           d.id === id
@@ -404,12 +439,25 @@ export function boundaryActions(
             : d,
         ),
         boundaryHistory: { ...s.boundaryHistory, [id]: remaining },
-        boundaryEditIds: s.boundaryEditIds.includes(id)
-          ? s.boundaryEditIds
-          : [...s.boundaryEditIds, id],
-        pendingBoundaryDetectionIds: s.pendingBoundaryDetectionIds.includes(id)
-          ? s.pendingBoundaryDetectionIds
-          : [...s.pendingBoundaryDetectionIds, id],
+        ...(nothingLeft
+          ? {
+              boundaryEditStart: withoutKey(s.boundaryEditStart, id),
+              boundaryEditIds: s.boundaryEditIds.filter((x) => x !== id),
+              pendingBoundaryDetectionIds: s.pendingBoundaryDetectionIds.filter(
+                (x) => x !== id,
+              ),
+            }
+          : {
+              // Undoing a saved edit opens a new one (a recount is due).
+              boundaryEditStart: openedEdit(s, current),
+              boundaryEditIds: s.boundaryEditIds.includes(id)
+                ? s.boundaryEditIds
+                : [...s.boundaryEditIds, id],
+              pendingBoundaryDetectionIds:
+                s.pendingBoundaryDetectionIds.includes(id)
+                  ? s.pendingBoundaryDetectionIds
+                  : [...s.pendingBoundaryDetectionIds, id],
+            }),
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
       }));
       await rescoreForBoundary(get, current, previous, "undo");
@@ -432,6 +480,7 @@ export function boundaryActions(
             : d,
         ),
         boundaryHistory: { ...s.boundaryHistory, [id]: [] },
+        boundaryEditStart: openedEdit(s, current),
         boundaryEditIds: s.boundaryEditIds.includes(id)
           ? s.boundaryEditIds
           : [...s.boundaryEditIds, id],

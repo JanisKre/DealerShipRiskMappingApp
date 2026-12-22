@@ -28,10 +28,14 @@ const INITIAL_ROWS = 8;
  */
 export function InsightsPanel({
   dealerships,
+  portfolio,
   onSelect,
   onShowAccumulation,
 }: Readonly<{
+  /** The sites the filter shows. */
   dealerships: AnalyzedDealership[];
+  /** The whole portfolio the accumulations are computed over. */
+  portfolio?: AnalyzedDealership[];
   onSelect: (d: AnalyzedDealership) => void;
   onShowAccumulation: (memberIds: string[]) => void;
 }>): React.JSX.Element {
@@ -39,8 +43,8 @@ export function InsightsPanel({
   const parameters = useAppStore((s) => s.parameters);
   const [showAll, setShowAll] = useState(false);
   const alerts = useMemo(
-    () => generateAlerts(dealerships, parameters),
-    [dealerships, parameters],
+    () => generateAlerts(dealerships, parameters, portfolio),
+    [dealerships, parameters, portfolio],
   );
   const byId = useMemo(
     () => new Map(dealerships.map((d) => [d.id, d])),
@@ -100,6 +104,11 @@ export function InsightsPanel({
                       </span>
                     )}{" "}
                     — {alertMessage(a, t)}
+                    {a.memberIds?.some((id) => !byId.has(id)) && (
+                      <span className="block text-xs text-muted-foreground">
+                        {t("dashboard.accumulations.wholePortfolio")}
+                      </span>
+                    )}
                     {/* The share rule is explained once in the ⓘ above. */}
                     {a.kind !== "high-eal" && (
                       <span className="block text-xs text-muted-foreground">
@@ -207,6 +216,8 @@ function alertMessage(alert: Alert, t: TFunction): string {
       });
     case "no-detection":
       return t("dashboard.alert.noDetection");
+    case "no-image":
+      return t("dashboard.alert.noImage");
     case "estimated-hail-zone":
       return t("dashboard.alert.estimatedHailZone", {
         zone: alert.value ?? "–",

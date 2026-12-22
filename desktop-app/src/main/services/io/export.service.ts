@@ -1,3 +1,5 @@
+import { countingModel } from "@shared/model-release";
+import { version as APP_VERSION } from "../../../../package.json";
 import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
 import { chmod, readFile, writeFile } from "fs/promises";
 import { withPdfSafeText } from "./pdf-text";
@@ -11,11 +13,14 @@ import type { ThresholdTable } from "@shared/site-questions";
 import { SessionSchema } from "@shared/types";
 import { PORTFOLIO_FILE_INVALID } from "@shared/constants";
 import {
-  ELEVATED_HAIL_ZONE,
   computeAccumulationClusters,
+  countedVehicles,
   dealershipHailZone,
   effectiveVehicleCount,
+  ELEVATED_HAIL_ZONE,
   estimateHailZoneFromScore,
+  isCountUnavailable,
+  isImageMissing,
   siteNetHail,
 } from "@shared/risk-math";
 import { sessionParameters } from "@shared/parameters";
@@ -45,6 +50,7 @@ import {
   contractMethodLines,
   deductibleText,
   hasStockRange,
+  netEalHint,
   noEalText,
   parameterSetLines,
   protectionText,
@@ -465,7 +471,7 @@ function summaryLines(
     {
       label: C.netEal,
       value: noEal ? "–" : f.eur(t.totalEalNet),
-      hint: C.netEalHint,
+      hint: netEalHint(withoutDeclined(session.dealerships), locale),
     },
     {
       label: L.elevated(ELEVATED_HAIL_ZONE),
@@ -515,7 +521,7 @@ function methodLines(
 
 /** Vehicles as shown in a report cell: "≈2.896" for an area estimate. */
 function vehiclesText(d: AnalyzedDealership, locale: ExportLocale): string {
-  if (!d.detection) return "—";
+  if (!d.detection || isCountUnavailable(d.detection)) return "—";
   const f = formatters(locale);
   const value = f.num(effectiveVehicleCount(d.detection));
   return siteProvenance(d).vehicleSource === "areaEstimate"
@@ -573,7 +579,7 @@ function vehicleCellText(d: AnalyzedDealership, locale: ExportLocale): string {
       ? C.exposureSource.detected
       : exportLabels(locale).vehicleSource[p.vehicleSource],
     // An image without a known capture date is said, not left out.
-    d.detection?.imagery
+    d.detection?.imagery && !isImageMissing(d.detection)
       ? p.imageDate
         ? C.image(reportDate(p.imageDate, locale))
         : C.imageUndated
@@ -652,9 +658,11 @@ function reviewPointsText(d: AnalyzedDealership, locale: ExportLocale): string {
     p.ealStatus === "pending" ? W.reviewPoints.notAnalyzed : null,
     p.boundaryReview === "open" ? W.reviewPoints.boundary : null,
     p.ealStatus === "noCount"
-      ? countedNoVehicles(d)
-        ? contractLabels(locale).zeroCounted
-        : W.reviewPoints.noCount
+      ? isCountUnavailable(d.detection)
+        ? contractLabels(locale).noImage
+        : countedNoVehicles(d)
+          ? contractLabels(locale).zeroCounted
+          : W.reviewPoints.noCount
       : null,
   ]
     .filter(Boolean)
@@ -1258,9 +1266,11 @@ export function buildReportWorkbook(
       lat: d.lat,
       lon: d.lon,
       declaredVehicles: d.declaredVehicles ?? null,
-      machineVehicles: d.detection?.vehicleCount ?? null,
+      machineVehicles: isImageMissing(d.detection)
+        ? null
+        : (d.detection?.vehicleCount ?? null),
       manualVehicles: d.detection?.manualVehicleCount ?? null,
-      vehicles: d.detection ? effectiveVehicleCount(d.detection) : null,
+      vehicles: countedVehicles(d.detection),
       vehicleSource: L.vehicleSource[p.vehicleSource],
       hailZone: zone?.zone ?? null,
       hailZoneSource: sourceName(locale, zone?.source),
@@ -1587,6 +1597,9 @@ export function toCsv(
           review.notes,
         ]
       : []),
+    // Last, so that the earlier columns keep their place for scripts.
+    c.detectionModel,
+    c.appVersion,
   ];
   const cell = (v: string): string => csv(v, sep);
   const lines = [header.map(cell).join(sep)];
@@ -1607,9 +1620,9 @@ export function toCsv(
         amount(value.eur),
         locale === "en" ? value.source : cell(C.valueSource[value.source]),
         d.declaredVehicles ?? "",
-        d.detection?.vehicleCount ?? "",
+        isImageMissing(d.detection) ? "" : (d.detection?.vehicleCount ?? ""),
         d.detection?.manualVehicleCount ?? "",
-        d.detection ? effectiveVehicleCount(d.detection) : "",
+        countedVehicles(d.detection) ?? "",
         locale === "en"
           ? p.vehicleSource
           : cell(L.vehicleSource[p.vehicleSource]),
@@ -1671,6 +1684,8 @@ export function toCsv(
               cell(d.notes ?? ""),
             ]
           : []),
+        cell(countingModel(d.detection) ?? ""),
+        APP_VERSION,
       ].join(sep),
     );
   }
@@ -1705,6 +1720,7 @@ export function toCsv(
       [c.productLimit, amount(input.productLimitEur)],
       [c.deductible, amount(input.deductibleEur)],
       [c.deductibleText, cell(input.deductibleText ?? "")],
+      [c.appVersion, APP_VERSION],
     ]);
     const answers = siteAnswerCells(input, locale, true, thresholds);
     siteAnswerHeadings(locale, true).forEach((key, i) =>

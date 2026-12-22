@@ -62,6 +62,8 @@ export interface MapFilter {
 export interface MapView {
   center: [number, number];
   zoom: number;
+  /** The portfolio it was saved for; absent in views stored earlier. */
+  sessionId?: string;
 }
 
 /** An image of a site counted at every threshold (`detect:vehiclesSweep`). */
@@ -156,7 +158,11 @@ interface MapState {
   setDetectionEditing: (v: boolean) => void;
   setFilter: (f: Partial<MapFilter>) => void;
   resetFilter: () => void;
-  saveView: (center: [number, number], zoom: number) => void;
+  saveView: (
+    center: [number, number],
+    zoom: number,
+    sessionId?: string | null,
+  ) => void;
   toggleLocationsPanel: () => void;
   toggleChatPanel: () => void;
   /** Opens or closes the AI assistant (the one shared state, see AppShell). */
@@ -303,7 +309,8 @@ export const useMapStore = create<MapState>()(
       setFilter: (partial) =>
         set((s) => ({ filter: { ...s.filter, ...partial } })),
       resetFilter: () => set({ filter: DEFAULT_FILTER }),
-      saveView: (center, zoom) => set({ view: { center, zoom } }),
+      saveView: (center, zoom, sessionId) =>
+        set({ view: { center, zoom, ...(sessionId ? { sessionId } : {}) } }),
       toggleLocationsPanel: () =>
         set((s) => ({ locationsPanelOpen: !s.locationsPanelOpen })),
       toggleChatPanel: () => set((s) => ({ chatPanelOpen: !s.chatPanelOpen })),

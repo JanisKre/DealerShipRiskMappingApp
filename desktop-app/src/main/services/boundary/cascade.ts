@@ -499,15 +499,14 @@ export function finalizeCascadeResult(
     : pointDistanceM <= parameters.boundaryNearPointDistanceM
       ? "near"
       : "outside";
-  const sourceAgreement = alternatives
-    .filter(
-      (other) => other.source !== "synthetic" && other.source !== result.source,
-    )
-    .reduce(
-      (best, other) =>
-        Math.max(best, approximatePolygonIoU(result.polygon, other.polygon)),
-      0,
-    );
+  const compared = alternatives.filter(
+    (other) => other.source !== "synthetic" && other.source !== result.source,
+  );
+  const sourceAgreement = compared.reduce(
+    (best, other) =>
+      Math.max(best, approximatePolygonIoU(result.polygon, other.polygon)),
+    0,
+  );
   const areaPlausibility =
     result.areaSqm >= CASCADE_LIMITS.minHullSqm &&
     result.areaSqm <= parameters.boundaryMaxAreaSqm
@@ -532,6 +531,7 @@ export function finalizeCascadeResult(
       pointRelation,
       pointDistanceM,
       sourceAgreement,
+      sourcesCompared: compared.length > 0,
       areaPlausibility,
       boundaryFit: result.role === "operationalLot" ? 1 : 0.5,
       reasons: [...trace],

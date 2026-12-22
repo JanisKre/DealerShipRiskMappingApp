@@ -58,6 +58,7 @@ export function ThresholdPreviewControl({
         site.boundary,
         parameters,
         target.wayback ?? undefined,
+        site.detection?.capture,
       );
       setPreview({
         siteId: site.id,

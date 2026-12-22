@@ -26,7 +26,14 @@ export const rendererRecompute: RecomputeDeps = {
       inputs.hailPostalCode,
     ),
   recount: (site, boundary, parameters) =>
-    window.api.detectVehicles(site.lat, site.lon, boundary, parameters),
+    window.api.detectVehicles(
+      site.lat,
+      site.lon,
+      boundary,
+      parameters,
+      undefined,
+      site.detection?.capture,
+    ),
 };
 
 /** The site's risk on its stored inputs with `change` applied. */

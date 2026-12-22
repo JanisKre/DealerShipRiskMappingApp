@@ -1,4 +1,6 @@
+import { isAreaEstimatedDetection, isImageMissing } from "./risk-math";
 import { z } from "zod";
+import type { DetectionResult } from "./types";
 import releaseJson from "./model-release.json";
 
 /**
@@ -98,4 +100,26 @@ export function modelReleaseUrls(
       : []),
     modelReleaseUrl(release, name),
   ];
+}
+
+/** File name (without extension) of the app's own detection model. */
+const OWN_MODEL_NAME = "dealer_vehicles";
+
+/**
+ * Name and version of the model that counted the vehicles of a site, for
+ * the sources and the reports: a count can only be reproduced with it. Null
+ * where none counted (no image, area estimate, no detection).
+ */
+export function countingModel(
+  detection: DetectionResult | undefined,
+): string | null {
+  if (
+    !detection ||
+    isImageMissing(detection) ||
+    isAreaEstimatedDetection(detection)
+  )
+    return null;
+  const name =
+    detection.model === OWN_MODEL_NAME ? MODEL_RELEASE.label : detection.model;
+  return [name, detection.evidence?.dataVersion].filter(Boolean).join(" ");
 }

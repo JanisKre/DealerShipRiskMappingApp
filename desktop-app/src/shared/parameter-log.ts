@@ -1,4 +1,5 @@
 import { PARAMETER_LOG_MAX } from "./constants";
+import { hailCalibration } from "./risk-math";
 import type {
   ParameterChange,
   ParameterLogEntry,
@@ -59,7 +60,9 @@ export function parameterLogEntry(
     at,
     ...(editor ? { editor } : {}),
     changes,
-    calibrationStatus: after.hailCalibrationStatus,
+    // The status in effect: edited values count as "own" even while the
+    // stored status still says "placeholder".
+    calibrationStatus: hailCalibration(after).status,
     ...(after.hailCalibrationSource
       ? { calibrationSource: after.hailCalibrationSource.slice(0, 500) }
       : {}),

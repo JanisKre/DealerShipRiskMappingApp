@@ -32,11 +32,12 @@
     "history": {
       "contract": "{{field}} : {{from}} → {{to}}",
       "contractRenewal": "{{field}} : {{from}} → {{to}} (mise à jour du portefeuille)",
-      "reviewStatus": "Statut d'examen : {{status}}"
+      "reviewStatus": "Statut d'examen : {{status}}",
+      "siteAnswer": "Question sur le site « {{question}} », {{by}} : {{from}} → {{to}}"
     },
     "review": {
       "title": "Statut d'examen",
-      "hint": "Ta propre décision pour le dossier – l'application ne recommande rien.",
+      "hint": "Votre propre décision pour le dossier – l'application ne recommande rien.",
       "status": {
         "open": "Ouvert",
         "write": "Souscrire",
@@ -103,7 +104,7 @@
       "reviewStatusSet_other": "Statut d'examen « {{status}} » défini pour {{count}} sites",
       "reports": "Exporter les rapports de site",
       "reportsExported": "Rapports de site enregistrés dans {{name}}",
-      "reportsTooMany": "Au plus {{max}} rapports de site à la fois – sélectionne moins de sites.",
+      "reportsTooMany": "Au plus {{max}} rapports de site à la fois – sélectionnez moins de sites.",
       "reviewDialog": {
         "title": "Définir le statut d’examen",
         "description_one": "Définir le statut « {{status}} » pour {{count}} site. Un motif existant est remplacé.",
@@ -163,7 +164,7 @@
       "renamed": "Renommé en « {{name}} »",
       "renameTitle": "Renommer le portefeuille",
       "renameDescription": "Nouveau nom pour « {{name}} ».",
-      "nameRequired": "Saisis un nom.",
+      "nameRequired": "Saisissez un nom.",
       "deleteTitle": "Supprimer le portefeuille ?",
       "deleteDescription": "« {{name}} » est supprimé avec tous ses sites. Cette action est irréversible.",
       "deleteDescriptionCount_one": "« {{name}} » est supprimé avec son {{count}} site. Cette action est irréversible.",
@@ -329,7 +330,7 @@
       "capacitySqmPerVehicle": {
         "label": "Surface par véhicule",
         "description": "Hypothèse pour la capacité de stationnement du terrain.",
-        "tip": "Le levier principal de la capacité de stationnement estimée lorsqu’aucun comptage fiable des véhicules n’est disponible."
+        "tip": "N’agit que sur la capacité de stationnement et le taux d’occupation, pas sur le nombre de véhicules, l’exposition ou l’EAL."
       },
       "pmlDamageFraction10": {
         "label": "Taux de dommage PML 10 ans",
@@ -404,7 +405,7 @@
       },
       "alertLowBoundaryConfidence": {
         "label": "Seuil d’alerte confiance de la limite",
-        "description": "En dessous, la limite du terrain est considérée comme incertaine."
+        "description": "Jusqu’à cette valeur incluse, la limite du terrain est considérée comme incertaine."
       },
       "alertEalPortfolioShare": {
         "label": "Seuil d’alerte part de l’EAL",
@@ -560,7 +561,7 @@
       "applied": "Modèle « {{name}} » appliqué",
       "save": "Enregistrer comme modèle",
       "saveTitle": "Enregistrer les paramètres comme modèle",
-      "saveDescription": "Les modèles valent pour toute l’application : applique-les ici ou à l’import. Un nom existant est remplacé.",
+      "saveDescription": "Les modèles valent pour toute l’application : appliquez-les ici ou à l’import. Un nom existant est remplacé.",
       "name": "Nom du modèle",
       "saved": "Modèle « {{name}} » enregistré",
       "savedList": "Modèles enregistrés",
@@ -1089,7 +1090,7 @@
       "detectionModel": {
         "what": "Le modèle de détection trouve les véhicules sur l’image aérienne et les compte. Il fonctionne sur cet ordinateur ; aucune image ne quitte l’appareil pour le comptage.",
         "when": "À installer une fois, rien d’autre à faire. Sans lui, l’application estime le nombre de véhicules à partir de la surface du terrain et le signale comme estimation.",
-        "limits": "Sur 20 sites de concessionnaires annotés, le comptage s’écartait en moyenne de 5,7 véhicules (pour environ 150 véhicules par site), les 20 à moins de 10 % ; le modèle avait vu 9 de ces sites à l’entraînement. Il compte le stock à la date de prise de vue et ne voit pas les véhicules sous un toit ou des arbres."
+        "limits": "Sur 60 sites de concessionnaires annotés, absents de l’entraînement, le comptage du modèle recommandé s’écartait en moyenne de 5,2 véhicules (pour environ 130 véhicules par site) ; 87 % des sites étaient à moins de 10 %. Il compte le stock à la date de prise de vue et ne voit pas les véhicules sous un toit ou des arbres."
       },
       "mcp": {
         "what": "MCP (Model Context Protocol) est un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. Ici, vous connectez un serveur MCP, par exemple votre base de sinistres ; le chat peut alors y faire des recherches.",
@@ -1164,6 +1165,7 @@
       "overcapacity": "Places de stationnement en surcapacité ({{utilisation}} % de la capacité de stationnement).",
       "lowBoundaryConfidence": "Limite du terrain incertaine – source : {{source}}.",
       "noDetection": "Aucun véhicule détecté — vérifier la limite et l’image aérienne.",
+      "noImage": "Véhicules non comptés — aucune image aérienne n’a pu être chargée. Relancer l’analyse du site.",
       "highHailZone": "Situé en zone de grêle {{zone}}.",
       "accumulation": "Cumul de {{count}} sites avec une exposition de {{exposure}}.",
       "estimatedHailZone": "Zone de grêle {{zone}} seulement estimée – vérifiez l’adresse et le code postal.",
@@ -1201,6 +1203,12 @@
     },
     "detailDialog": {
       "imageryCountedOn": "Véhicules comptés sur",
+      "imageryNotLoaded": "Aucune image aérienne n’a pu être chargée ; aucun véhicule n’a été compté.",
+      "imageryNotLoadedFrom": "{{source}} n’a fourni aucune image aérienne ; aucun véhicule n’a été compté.",
+      "notCountedNoImage": "non compté, image indisponible",
+      "attentionNoImageTitle": "Véhicules non comptés : image aérienne indisponible",
+      "attentionNoImageDetail": "Aucune image aérienne n’a pu être chargée pendant l’analyse, la détection n’a donc pas été lancée. Ce n’est pas un comptage de 0. Relancez l’analyse du site ou saisissez le nombre de véhicules sous « Site & véhicules ».",
+      "kpiVehiclesNoImage": "non compté, image indisponible",
       "imageryOfLot": "Image aérienne du terrain :",
       "imageryUnrecorded": "Source d'image du comptage non enregistrée (analyse antérieure à la sélection automatique) – relancer l'analyse pour obtenir la date de prise de vue.",
       "machineVehicleCount": "Véhicules détectés par la machine",
@@ -1209,6 +1217,7 @@
       "manualVehicleCountPlaceholder": "Nombre",
       "manualVehicleCountSaved": "Nombre enregistré : {{count}}",
       "manualCountInvalid": "Saisissez un entier ≥ 0.",
+      "manualCountEmpty": "Saisissez un nombre pour enregistrer.",
       "exposureLabel": "Exposition",
       "hailZoneKasko": "Niveau d’aléa {{tier}} (déduit de la zone, pas une classe tarifaire)",
       "ealPeril": {
@@ -1448,11 +1457,12 @@
       "showOnMapShort": "Carte",
       "boundaryReviewBadge": "Vérifier la limite",
       "attentionWhy": "Pourquoi ?",
-      "businessTypeLabel": "Type d’activité",
+      "businessTypeLabel": "Type d’affaire",
       "boundaryAlternativesCount_one": "{{count}} autre proposition de limite",
       "boundaryAlternativesCount_other": "{{count}} autres propositions de limite",
       "sourcesUsedCount_one": "{{count}} source utilisée",
       "sourcesUsedCount_other": "{{count}} sources utilisées",
+      "detectionModelUsed": "Modèle de détection des véhicules : {{model}}",
       "report": "Rapport",
       "reportSaved": "Rapport enregistré : {{name}}",
       "reportFailed": "Le rapport n'a pas pu être créé",
@@ -1489,7 +1499,7 @@
       "previewCompared": "Proposition comparée",
       "previewVehicles_one": "{{formatted}} véhicule compté",
       "previewVehicles_other": "{{formatted}} véhicules comptés",
-      "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survole une proposition pour la comparer sur l’image aérienne ci-dessus.",
+      "boundaryHigherConfidenceNote": "Le choix suit l’ordre des sources (parcelles au point d’adresse avec véhicules d’abord), pas le pourcentage le plus élevé. La confiance évalue chaque proposition séparément – survolez une proposition pour la comparer sur l’image aérienne ci-dessus.",
       "stockSeries": {
         "summary": "{{images}} images · {{counted}} comptées · {{comparable}} comparables",
         "staleCount_one": "{{count}} obsolète",
@@ -1640,6 +1650,7 @@
       "provisional": "provisoire · {{analyzed}}/{{total}} analysés",
       "estimatedSites_one": "dont {{count}} site estimé",
       "estimatedSites_other": "dont {{count}} sites estimés",
+      "declaredShare": "dont {{share}} de sommes assurées (sans comptage)",
       "elevatedZones": "En zone de grêle ≥ {{zone}}",
       "exposureShare": "{{share}} de l’exposition",
       "hailEalPerYear": "EAL grêle par an",
@@ -1659,7 +1670,7 @@
       "clearFilter": "Supprimer le filtre de cumul",
       "name": "Cumul (plus grand site)",
       "maxZone": "Zone max.",
-      "scenario": "Scénario de dommage ({{share}})",
+      "scenario": "Scénario de sinistre ({{share}})",
       "more_one": "+ {{count}} autre",
       "more_other": "+ {{count}} autres",
       "showOnMap": "Carte",
@@ -1756,6 +1767,7 @@
         "overcapacity": "Utilisation > {{utilisation}} de la capacité de stationnement estimée",
         "low-boundary-confidence": "Confiance de la limite du terrain ≤ {{confidence}}",
         "no-detection": "0 véhicule détecté",
+        "no-image": "Aucune image aérienne n’a pu être chargée pour le comptage",
         "estimated-hail-zone": "Aucune zone de grêle par code postal – zone estimée à partir des données météo"
       }
     },
@@ -1801,7 +1813,7 @@
         "low": "L’image analysée montre moins de véhicules que d’habitude ; l’EAL ci-dessus est probablement trop basse."
       },
       "stockScaled": "Les comptages archivés sont mis à l’échelle du nombre vérifié manuellement.",
-      "stockRangeMissing": "Fourchette dans le temps : compter le stock sur les images archivées sous « Série d’images ».",
+      "stockRangeMissing": "Fourchette dans le temps : compter le stock sur les images archivées sous « Série d’images et autres images ».",
       "stockRange_one": "Le calcul utilise le comptage actuel. Sur {{count}} image archivée, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
       "stockRange_other": "Le calcul utilise le comptage actuel. Sur {{count}} images archivées, il y avait {{vehiclesLow}}–{{vehiclesHigh}} véhicules ; l’EAL grêle serait alors de {{low}} à {{high}} (médiane {{median}}).",
       "screeningShort": "Estimation de screening avec des valeurs par défaut non calibrées – pas une décision de tarification ou de souscription.",
@@ -1812,16 +1824,21 @@
       "calibrationOwn": "La fréquence et le sinistre par véhicule sont des valeurs propres, non calibrées sur des données de sinistres.",
       "calibrationCalibrated": "La fréquence et le sinistre par véhicule sont calibrés : {{source}}.",
       "net": {
-        "eal": "Net de franchise et d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
-        "noTerms": "Ni franchise ni indemnité maximale saisie : le net est égal au brut.",
+        "both": "Net de franchise et d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
+        "deductible": "Net de franchise : ≈ {{net}} par an (brut {{gross}}).",
+        "limit": "Net d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
+        "noTerms": "Ni franchise ni indemnité maximale saisie sous forme de montant : le net est égal au brut.",
+        "deductibleText": "La franchise « {{text}} » est un texte ; l’application ne calcule pas avec elle, elle n’est pas déduite.",
         "scenario": "Scénario de sinistre {{pct}} : brut {{gross}}, net {{net}}.",
         "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode de grêle touche tous les véhicules du site : s’il n’en touche qu’une partie, la franchise déduit davantage en réalité."
       },
       "declaredExposure": "L’exposition est la somme assurée ; aucune EAL ne couvre cette valeur.",
+      "manualZero": "EAL grêle 0 € : vous avez saisi 0 véhicule. Ce nombre remplace le comptage.",
       "noCountedVehicles": "Pas encore d’EAL grêle : l’EAL n’utilise que des véhicules comptés. Les ≈{{estimate}} véhicules estimés d’après la surface n’y entrent pas.",
       "noVehicles": "Pas encore d’EAL grêle : aucun véhicule n’a été compté sur le site.",
+      "noImage": "Pas encore d’EAL grêle : aucune image aérienne n’a pu être chargée, les véhicules n’ont donc pas été comptés (ce n’est pas un comptage de 0). Relancez l’analyse du site.",
       "frequencySource": {
-        "postcode": "λ est la valeur du code postal dans le tableau de sinistres par code postal.",
+        "postcode": "λ est la valeur du code postal dans le tableau de sinistres par code postal. Elle peut être supérieure ou inférieure à la moyenne de la zone de grêle ; le niveau d’aléa ne décrit que la zone.",
         "zone": "λ est la valeur de la zone de grêle dans les paramètres.",
         "provider": "λ provient du fournisseur de grêle choisi."
       }
@@ -1850,7 +1867,7 @@
       "accumulations": {
         "what": "Groupes de sites qu’un même événement de grêle pourrait toucher ensemble – triés par exposition.",
         "how": "Deux sites sont regroupés s’ils sont distants d’au plus {{radius}} km ; les voisins forment des chaînes, un cumul peut donc dépasser largement {{radius}} km (étendue par ligne). Scénario de dommage = exposition du cumul × taux de dommage de {{scenario}}. « ≈ … estimés » = part de l’exposition issue d’une estimation de surface ou d’une limite de repli. Capacité de souscription = exposition du cumul rapportée au seuil de réassurance ({{capacity}}) ; le portefeuille existant et les affaires nouvelles comptent tous deux, les sites refusés (statut d’examen « Refuser ») non. Les cumuls sont calculés sur l’ensemble du portefeuille ; un filtre choisit seulement ceux qui sont listés.",
-        "limits": "Le rayon est une hypothèse sur la taille typique d’une cellule de grêle ; les trajectoires et les situations météo ne sont pas modélisées. Le scénario de dommage n’est pas un PML issu d’un modèle catastrophe."
+        "limits": "Le rayon est une hypothèse sur la taille typique d’une cellule de grêle ; les trajectoires et les situations météo ne sont pas modélisées. Le scénario de sinistre n’est pas un PML issu d’un modèle catastrophe."
       },
       "asIf": {
         "what": "Les jours d’orage réels enregistrés dans l’application (jours historiques de la climatologie radar du DWD, archive radar, imports avec horodatage) appliqués aux sites affichés : qu’aurait coûté un tel jour au portefeuille actuel ?",
@@ -1929,17 +1946,22 @@
     },
     "noEal": {
       "declared": {
-        "badge": "pas d’EAL – non compté",
+        "badge": "pas d’EAL · non compté",
         "tooltip": "L’exposition est la somme assurée déclarée, faute de véhicules comptés. Aucune EAL grêle n’est calculée pour cette valeur (pas 0 €). Comptez les véhicules sur une image récente ou saisissez le nombre de véhicules sous « Site & véhicules »."
       },
-      "badge": "aucun nombre de véhicules",
+      "noImage": {
+        "badge": "pas d’EAL · image absente",
+        "tooltip": "Aucune image aérienne n’a pu être chargée, les véhicules n’ont donc pas été comptés (ce n’est pas un comptage de 0). Relancez l’analyse du site ou saisissez le nombre de véhicules sous « Site & véhicules »."
+      },
+      "badge": "pas d’EAL · non compté",
       "tooltip": "Sans nombre de véhicules, pas d’EAL grêle (pas 0 €). Configurez la détection des véhicules ou saisissez le nombre de véhicules sous « Site & véhicules ».",
       "zero": {
-        "badge": "0 véhicule",
+        "badge": "pas d’EAL · 0 véhicule",
         "tooltip": "Aucun véhicule n’a été compté sur l’image aérienne ; sans véhicules, pas d’EAL grêle. Vérifiez l’image (Couches → Version de l’image) ou saisissez le nombre de véhicules sous « Site & véhicules »."
       }
     },
     "estimatedShare": "dont {{share}} % estimés",
+    "declinedBadge": "refusé, hors totaux",
     "completeness": {
       "unlocated_one": "{{count}} ligne déclarée n’est pas localisée",
       "unlocated_other": "{{count}} lignes déclarées ne sont pas localisées",
@@ -2190,7 +2212,7 @@
       "hiddenByFilters": "Masqués par les filtres : {{count}}",
       "matchNote": "Note",
       "searchPlaceholder": "Rechercher un site…",
-      "emptyHint": "Ajoute une adresse ou importe un fichier CSV ou Excel.",
+      "emptyHint": "Ajoutez une adresse ou importez un fichier CSV ou Excel.",
       "importFileShort": "Importer un fichier",
       "markAsMenu": "Type d’affaire",
       "deleteSelected": "Supprimer les sites sélectionnés",
@@ -2357,7 +2379,7 @@
       "zoomIn": "Zoomer avant",
       "zoomOut": "Zoomer arrière",
       "emptyTitle": "Aucun site pour l'instant",
-      "emptyDescription": "Ajoute une adresse ou importe un fichier dans le panneau des sites à gauche.",
+      "emptyDescription": "Ajoutez une adresse ou importez un fichier dans le panneau des sites à gauche.",
       "analyzingProgress": "{{done}} sur {{total}} sites analysés",
       "analyzingEstimating": "Estimation du temps restant…",
       "analyzingRemaining": "encore env. {{time}}",
@@ -2412,9 +2434,11 @@
       "mapSaveFailed": "Impossible d’enregistrer l’image de la carte",
       "durationRange": "{{low}}–{{high}}",
       "nextHint": "Conseil suivant ({{current}} sur {{total}})",
-      "detectionWarningReady": "Le modèle de détection est maintenant installé. Réanalyse ces sites pour compter leurs véhicules.",
+      "detectionWarningReady": "Le modèle de détection est maintenant installé. Réanalysez ces sites pour compter leurs véhicules.",
       "reanalyzeEstimated_one": "Réanalyser {{count}} site",
       "reanalyzeEstimated_other": "Réanalyser {{count}} sites",
+      "reanalyzeNoImage_one": "Réanalyser {{count}} site sans image",
+      "reanalyzeNoImage_other": "Réanalyser {{count}} sites sans image",
       "locatingTitle_one": "Localisation de {{count}} site…",
       "locatingTitle_other": "Localisation de {{count}} sites…",
       "locatingDescription": "Les adresses sont recherchées. Chaque site apparaît sur la carte dès qu’il est trouvé.",
@@ -2762,10 +2786,10 @@
     "businessFile": "Par site depuis le fichier (colonne « {{column}} »)",
     "businessFileCounts": "Existant : {{existing}} · Nouveau : {{fresh}} · Non renseigné : {{unknown}} (compté comme affaire nouvelle)",
     "businessExisting": "Tout le portefeuille est existant",
-    "businessExistingDesc": "Tous les sites sont considérés comme assurés et inclus dans le cumul.",
+    "businessExistingDesc": "Tous les sites sont considérés comme assurés : ils comptent comme voisins assurés et lors des orages sur la carte.",
     "businessNew": "Tout le portefeuille est une affaire nouvelle",
-    "businessNewDesc": "Tous les sites sont évalués comme affaire nouvelle.",
-    "businessRequired": "Choisis le type d’affaire ci-dessus – il détermine l’affichage et l’évaluation.",
+    "businessNewDesc": "Tous les sites sont évalués comme affaire nouvelle. Ils comptent aussi dans les cumuls.",
+    "businessRequired": "Choisissez le type d’affaire ci-dessus – il détermine l’affichage et l’évaluation.",
     "waitForAnalysis": "Veuillez attendre la fin de l’analyse en cours.",
     "cancel": "Annuler",
     "confirm_one": "Importer {{count}} site",
@@ -2789,7 +2813,7 @@
     "assign": {
       "title_one": "Affecter {{count}} colonne supplémentaire",
       "title_other": "Affecter {{count}} colonnes supplémentaires",
-      "description": "L’application n’a pas reconnu ces colonnes. Affecte-les à un champ qu’aucune colonne ne remplit encore.",
+      "description": "L’application n’a pas reconnu ces colonnes. Affectez-les à un champ qu’aucune colonne ne remplit encore.",
       "unused": "Ne pas utiliser",
       "fieldFor": "Champ pour la colonne {{column}}",
       "apply": "Appliquer l’affectation",
@@ -2826,7 +2850,7 @@
     "encodingWindows1252": "Encodage : Windows-1252 détecté (CSV Excel) – les accents sont lus correctement.",
     "noHeader": "Aucune ligne d’en-tête reconnue : la première ligne est lue comme un site ; les colonnes s’appellent A, B, C … et peuvent être attribuées ci-dessous.",
     "unsupportedType": "Ce type de fichier ne peut pas être importé",
-    "supportedTypes": "Utilise un fichier CSV, TSV ou TXT, ou un classeur Excel (.xlsx).",
+    "supportedTypes": "Utilisez un fichier CSV, TSV ou TXT, ou un classeur Excel (.xlsx).",
     "emptyFile": "Le fichier est vide",
     "noRows": "Aucune ligne de site trouvée",
     "noRowsHint": "Le fichier doit avoir une ligne d’en-tête (par exemple Nom, Adresse) et une ligne par site.",
@@ -2836,7 +2860,7 @@
     "noLocationColumn": "Aucune colonne d’adresse ou de coordonnées trouvée",
     "noLocationColumnHint": "Sans adresse ni latitude et longitude, aucune ligne ne peut être placée sur la carte. Attribue une telle colonne ci-dessous.",
     "noPlaceableRows": "Aucune ligne ne peut être placée : attribue une colonne d’adresse ou de coordonnées.",
-    "noneSelected": "Coche au moins une ligne dans l’aperçu.",
+    "noneSelected": "Cochez au moins une ligne dans l’aperçu.",
     "confirmNone": "Importer",
     "nameTaken": "Un portefeuille porte déjà ce nom ; l’import en crée un second.",
     "done_one": "{{count}} site importé dans « {{name}} »",
@@ -2944,6 +2968,7 @@
       "imagery": "Image aérienne ancienne",
       "underwriting": "Note de souscription",
       "boundaryAi": "La limite ne correspond pas selon le contrôle de l’image",
+      "noImage": "Pas d’image aérienne : véhicules non comptés",
       "imageUnusableAi": "Image aérienne inutilisable",
       "handCount": "Écart avec le comptage à la main"
     },
@@ -3125,6 +3150,7 @@
     "templateExists": "Le modèle « {{name}} » existe déjà et est maintenant ouvert",
     "filter": {
       "all": "Portefeuille entier",
+      "narrowed": "Filtre actuel",
       "zoneRange": "Zone {{min}}–{{max}}",
       "zoneMin": "Zone ≥ {{zone}}",
       "zoneMax": "Zone ≤ {{zone}}",
@@ -3306,7 +3332,7 @@
     "imported": "« {{name}} » importé",
     "importFailed": "Échec de l’import",
     "resetShift": "Rétablir",
-    "stressLoss": "Perte",
+    "stressLoss": "Perte brute",
     "play": "Lire",
     "pause": "Pause",
     "restart": "Relire depuis le début",
@@ -3377,7 +3403,7 @@
       "simulation": "Orage synthétique aux tailles et vitesses typiques, pas une observation.",
       "drawn": "Orage dessiné aux tailles typiques, pas une observation."
     },
-    "lossNote": "Perte = exposition × taux de dommage de la classe de grêle. Test de résistance, hors EAL grêle.",
+    "lossNote": "Perte brute = exposition × taux de dommage de la classe de grêle, avant franchise et indemnité maximale. Test de résistance, hors EAL grêle.",
     "includeNewBusiness": "Inclure les affaires nouvelles",
     "newBusinessIncluded": "Affaires nouvelles incluses. Le message aux concessionnaires ne cite que le portefeuille existant.",
     "newBusinessLeftOut_one": "{{count}} site en affaires nouvelles atteint – non compté (Détails : inclure les affaires nouvelles).",
@@ -3877,11 +3903,11 @@
   "importAssumptions": {
     "title": "Hypothèses pour l’analyse",
     "modelMissing": "Aucun modèle de détection installé",
-    "modelMissingHint": "Les véhicules ne sont estimés que d’après la surface, il n’y a donc pas d’EAL grêle. Tu peux importer quand même et réanalyser après l’installation – ou l’installer maintenant (l’import est alors annulé).",
+    "modelMissingHint": "Les véhicules ne sont estimés que d’après la surface, il n’y a donc pas d’EAL grêle. Vous pouvez importer quand même et réanalyser après l’installation – ou l’installer maintenant (l’import est alors annulé).",
     "modelReady": "Détection des véhicules prête – les véhicules sont comptés sur l’image aérienne.",
     "template": "Modèle de paramètres",
     "currentValues": "Valeurs du portefeuille ouvert",
-    "invalid": "Saisis une valeur entre {{min}} et {{max}}.",
+    "invalid": "Saisissez une valeur entre {{min}} et {{max}}.",
     "more": "Tous les autres paramètres (EAL grêle, PML, seuils) se trouvent sur la page « Paramètres » et restent modifiables.",
     "keepsParameters": "Les sites rejoignent un portefeuille existant et sont évalués avec ses paramètres.",
     "zonePrefix": "Zone"

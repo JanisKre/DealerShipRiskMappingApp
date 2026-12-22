@@ -106,6 +106,15 @@ export interface AppState {
   /** Locations with unsaved manual boundary edits. */
   boundaryEditIds: string[];
   /**
+   * Outline and count each open edit started from, by site. Undoing back to
+   * it closes the edit. Not stored: an edit reopened after a restart is
+   * closed by saving it.
+   */
+  boundaryEditStart: Record<
+    string,
+    { boundary: BoundaryResult; detection?: DetectionResult }
+  >;
+  /**
    * What the last saved boundary change did to the vehicle count and hail
    * EAL, for the confirmation toast; `at` tells repeated saves apart.
    */

@@ -697,6 +697,13 @@ Review findings KR-2, UW-18 and KR-6. Code: `shared/review-scope.ts`,
   "no accumulation nearby", and shows no capacity note. Open, "zeichnen" and
   "mit Auflagen" count in full. Before this change a declined prospect used
   capacity and could push a chain over the reinsurance threshold.
+  Custom dashboards follow the same rule: their key figures and grouped sums
+  leave declined sites out and say how many, while rankings and tables list
+  them, marked as declined (`evaluateCall` in `shared/a2ui-data.ts`). So do
+  the totals on the parameters page (`ImpactBar.tsx`), a site's group note
+  with its reinsurance hint (`groupSummary` in `shared/risk-math.ts`), the
+  portfolio context of the chat (`sessionContext.ts`) and the portfolio
+  summary for connected agents (`portfolio-facts.ts`).
 - **Basis of the accumulations with a filter.** An accumulation is physical:
   a filter (sub-portfolio, sales partner, group) decides which accumulations
   the dashboard lists (those with a member in the selection), not their
@@ -706,7 +713,11 @@ Review findings KR-2, UW-18 and KR-6. Code: `shared/review-scope.ts`,
   the filter are marked "außerhalb des Filters", the KPI says how many of
   them it includes, and the tile says that it is computed over the whole
   portfolio. Before, the dashboard computed them over the filtered subset
-  and could show other sums than the PDF of the same selection. The zone
+  and could show other sums than the PDF of the same selection. The
+  accumulation review notes use the same basis (`generateAlerts` in
+  `shared/analytics.ts`) and list the accumulations with a member in the
+  selection; their EAL share rule takes a site's share of the whole
+  portfolio's hail EAL. The zone
   capacity list still follows the filter.
 - Limitations: "declined" is the underwriter's own record; the app neither
   sets nor suggests it. Rows of the comparison (`shared/portfolio-diff.ts`)
@@ -1237,6 +1248,9 @@ Limitations, shown in the tile and carried as evidence with the result:
 - RADKLIM days are a precipitation proxy for hail; the station ranking ends
   around 2011 at most stations, so later storm days have to be entered by
   date; a station observation up to 30 km away is not a hit.
+- Like a single hail event, it covers every analysed, located site, declined
+  ones and new business included (`asIfSitesOf` in `shared/event-export.ts`);
+  the "Declined sites" rule for the portfolio sums does not apply here.
 - The as-if history never enters the hail EAL and changes no score.
 
 The tile exports its days as Excel or CSV (IPC `report:asIfHistory`): date

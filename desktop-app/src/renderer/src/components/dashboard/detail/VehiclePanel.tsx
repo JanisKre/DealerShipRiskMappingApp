@@ -8,7 +8,7 @@ import { Input } from "@renderer/components/ui/input";
 import { Label } from "@renderer/components/ui/label";
 import { useAppStore } from "@renderer/store/appStore";
 import { eur, num } from "@renderer/lib/format";
-import { isAreaEstimatedDetection } from "@shared/risk-math";
+import { isAreaEstimatedDetection, isImageMissing } from "@shared/risk-math";
 import { Metric } from "./shared";
 
 /** Detected and manual vehicle count, capacity and utilisation. */
@@ -44,7 +44,11 @@ export function VehiclePanel({
             ? t("dashboard.detailDialog.estimatedVehicleCount")
             : t("dashboard.detailDialog.machineVehicleCount")
         }
-        value={num(d.detection?.vehicleCount)}
+        value={
+          isImageMissing(d.detection)
+            ? t("dashboard.detailDialog.notCountedNoImage")
+            : num(d.detection?.vehicleCount)
+        }
       />
       {manual != null && !adjusting && (
         <p className="text-xs text-muted-foreground">
@@ -125,7 +129,8 @@ function ManualVehicleCountEditor({
       className="space-y-1 rounded-md border p-2"
       onSubmit={(event) => {
         event.preventDefault();
-        void save(parsed);
+        // An empty field is no count; "use detected" takes one back.
+        if (parsed !== null) void save(parsed);
       }}
     >
       <Label htmlFor={`manual-count-${d.id}`} className="text-xs">
@@ -146,7 +151,11 @@ function ManualVehicleCountEditor({
           aria-invalid={!valid}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" size="sm" disabled={saving || !valid}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={saving || !valid || parsed === null}
+        >
           {t("dashboard.detailDialog.vehicleCountSave")}
         </Button>
         {d.detection?.manualVehicleCount != null && (
@@ -164,6 +173,11 @@ function ManualVehicleCountEditor({
           {t("dashboard.detailDialog.websiteCancel")}
         </Button>
       </div>
+      {parsed === null && (
+        <p className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.manualCountEmpty")}
+        </p>
+      )}
       {!valid && (
         <p role="alert" className="text-sm text-destructive">
           {t("dashboard.detailDialog.manualCountInvalid")}

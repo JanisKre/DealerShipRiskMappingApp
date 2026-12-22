@@ -29,6 +29,7 @@ export function DashboardSurfaceSection({
   surface,
   building,
   dealerships,
+  narrowed,
   onOpenLocation,
   onArrange,
 }: Readonly<{
@@ -37,6 +38,8 @@ export function DashboardSurfaceSection({
   surface: A2uiSurface;
   building: boolean;
   dealerships: AnalyzedDealership[];
+  /** `dealerships` is what the dashboard filter leaves of the portfolio. */
+  narrowed: boolean;
   onOpenLocation: (id: string) => void;
   onArrange: (next: A2uiSurface | null) => void;
 }>): React.JSX.Element {
@@ -57,6 +60,7 @@ export function DashboardSurfaceSection({
       <A2uiSurfaceView
         surface={surface}
         dealerships={dealerships}
+        narrowed={narrowed}
         onOpenLocation={onOpenLocation}
         onMove={
           building

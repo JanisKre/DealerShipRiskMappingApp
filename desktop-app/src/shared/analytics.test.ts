@@ -120,6 +120,34 @@ describe("generateAlerts", () => {
     );
   });
 
+  it("takes the EAL share of the whole portfolio, without declined sites", () => {
+    const whole = Array.from({ length: 10 }, (_, i) =>
+      make(`s${i}`, { hailZone: 2, eal: 100, lat: 50 + i }),
+    );
+    const shares = (
+      shown: AnalyzedDealership[],
+      portfolio: AnalyzedDealership[],
+    ): (number | undefined)[] =>
+      generateAlerts(shown, DEFAULT_RISK_PARAMETERS, portfolio)
+        .filter((a) => a.kind === "high-eal")
+        .map((a) => a.value);
+    // Ten equal sites hold 10 % each, also when a filter shows five.
+    expect(shares(whole.slice(0, 5), whole)).toEqual([]);
+
+    const large = make("large", { hailZone: 2, eal: 400, lat: 61 });
+    const declined: AnalyzedDealership = {
+      ...make("declined", { hailZone: 2, eal: 9_000, lat: 62 }),
+      review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+    };
+    // 400 of 1,400; the declined site is in no sum and has no share.
+    const [share, ...rest] = shares(
+      [large, declined],
+      [...whole, large, declined],
+    );
+    expect(share).toBeCloseTo(28.57, 1);
+    expect(rest).toEqual([]);
+  });
+
   it("uses the configured hail-zone threshold", () => {
     const ds = [make("1", { hailZone: 4, eal: 1 })];
     expect(generateAlerts(ds).map((a) => a.kind)).not.toContain(
@@ -130,6 +158,17 @@ describe("generateAlerts", () => {
         (a) => a.kind,
       ),
     ).toContain("high-hail-zone");
+  });
+
+  it("warns at the boundary-confidence threshold itself, not above it", () => {
+    const limit = DEFAULT_RISK_PARAMETERS.alertLowBoundaryConfidence;
+    const ids = generateAlerts([
+      make("at", { score: 10, boundaryConfidence: limit }),
+      make("above", { score: 10, boundaryConfidence: limit + 0.01 }),
+    ])
+      .filter((a) => a.kind === "low-boundary-confidence")
+      .map((a) => a.dealershipId);
+    expect(ids).toEqual(["at"]);
   });
 
   it("warns on overcapacity, low boundary confidence and no detection", () => {
@@ -195,6 +234,34 @@ describe("generateAlerts", () => {
       accumulationReinsureThresholdEur: 0,
     });
     expect(unset.some((a) => a.kind === "accumulation")).toBe(false);
+  });
+
+  it("sums an accumulation over the whole portfolio when a filter is set", () => {
+    const parameters = {
+      ...DEFAULT_RISK_PARAMETERS,
+      accumulationRadiusKm: 10,
+      accumulationReinsureThresholdEur: 1_000_000,
+    };
+    const at = (
+      id: string,
+      exposure: number,
+      lat: number,
+    ): AnalyzedDealership =>
+      make(id, { hailZone: 1, eal: 1, exposure, lat, lon: 10 });
+    const whole = [
+      at("a", 400_000, 51),
+      at("b", 700_000, 51.01),
+      // Another accumulation, none of it in the selection.
+      at("c", 900_000, 53),
+      at("d", 900_000, 53.01),
+    ];
+    const notes = generateAlerts([whole[0]], parameters, whole).filter(
+      (a) => a.kind === "accumulation",
+    );
+    expect(notes).toMatchObject([
+      // Named after a site the filter shows.
+      { dealershipId: "a", memberIds: ["a", "b"], value: 1_100_000 },
+    ]);
   });
 
   it("ignores sites without a vehicle count for the EAL share rule", () => {

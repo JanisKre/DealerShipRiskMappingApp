@@ -23,7 +23,14 @@ export const analysisJobs = new AnalysisJobQueue({
       keepCorrections(result, keep, parameters, {
         ...mainScoreDeps,
         recount: (site, boundary, recountParameters) =>
-          recountVehicles(site.lat, site.lon, boundary, recountParameters),
+          recountVehicles(
+            site.lat,
+            site.lon,
+            boundary,
+            recountParameters,
+            undefined,
+            site.detection?.capture,
+          ),
       }),
     ),
 });

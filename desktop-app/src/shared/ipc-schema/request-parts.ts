@@ -21,9 +21,11 @@ import {
 } from "../stock-series";
 import {
   BoundaryResultSchema,
+  CaptureFrameSchema,
   RiskParametersSchema,
   SettingsSchema,
   type BoundaryResult,
+  type CaptureFrame,
   type RiskParameters,
 } from "../types";
 
@@ -47,6 +49,8 @@ export interface DetectVehiclesRequest {
    * the zoom it is seen at are sent; the main process resolves its tiles.
    */
   wayback?: WaybackImage;
+  /** The capture of the stored count, so the recount cuts the same image. */
+  capture?: CaptureFrame;
 }
 
 // Explicitly typed and shared by two channels: inlining the boundary and
@@ -61,6 +65,7 @@ export const DetectVehiclesRequestSchema: z.ZodType<
   boundary: BoundaryResultSchema.optional(),
   parameters: RiskParametersSchema.optional(),
   wayback: WaybackImageSchema.optional(),
+  capture: CaptureFrameSchema.optional(),
 });
 
 export interface StockSiteRequest {

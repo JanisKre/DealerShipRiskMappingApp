@@ -333,11 +333,16 @@ export function BoundaryPanel({
                 onFocus={() => setHovered(candidate)}
                 onBlur={() => setHovered(null)}
               >
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 flex-1 truncate">
                   {candidateLabel(t, candidate)}
                 </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {num(candidate.areaSqm)} m² · {pct(candidate.confidence, 0)}
+                {/* Fixed widths: every row is its own flex box, so the
+                    figures line up as columns only this way. */}
+                <span className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {num(candidate.areaSqm)} m²
+                </span>
+                <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {pct(candidate.confidence, 0)}
                 </span>
                 <Button
                   size="xs"

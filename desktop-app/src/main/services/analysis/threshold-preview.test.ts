@@ -148,6 +148,40 @@ describe("sweepVehiclesOnImage", () => {
     );
   });
 
+  it("recounts on the capture of the stored count", async () => {
+    // The analysis centred its wide image beside the point; the recount must
+    // cut the same image, or the same outline gives another number.
+    const capture = { lat: LAT + 0.0002, lon: LON - 0.0003, radiusM: 190 };
+    mocks.detectVehiclesInContext.mockResolvedValue(sweep.detections[1]);
+    const counted = await recountVehicles(
+      LAT,
+      LON,
+      boundary,
+      undefined,
+      undefined,
+      capture,
+    );
+    expect(mocks.aerialImageForContext).toHaveBeenLastCalledWith(
+      capture.lat,
+      capture.lon,
+      undefined,
+      190,
+    );
+    expect(counted.capture).toEqual(capture);
+
+    // A capture that no longer holds the redrawn outline is not kept.
+    const far = { lat: LAT + 0.01, lon: LON, radiusM: 125 };
+    const moved = await recountVehicles(
+      LAT,
+      LON,
+      boundary,
+      undefined,
+      undefined,
+      far,
+    );
+    expect(moved.capture).toEqual({ lat: LAT, lon: LON, radiusM: 125 });
+  });
+
   it("captures a chosen archived version, else the automatic image", async () => {
     const version = { release: 1234, publishedAt: "2022-01-12", zoom: 20 };
     await sweepVehiclesOnImage(LAT, LON, boundary, undefined, version);

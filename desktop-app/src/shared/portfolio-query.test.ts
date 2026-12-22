@@ -130,6 +130,38 @@ describe("evaluatePortfolioQuery", () => {
     expect(facts).toContain("1 matched locations have no value");
   });
 
+  it("leaves declined sites out of the sums, not of the counts", () => {
+    const some = [
+      site("a", 4, 100),
+      site("b", 4, 200),
+      site("n", 4, null),
+      site("x", 4, 9_000, {
+        review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+      }),
+    ];
+    const query: PortfolioQuery = {
+      measure: "eal",
+      groupBy: "hailZone",
+      top: 1,
+    };
+    const result = evaluatePortfolioQuery(some, query);
+    expect(result).toMatchObject({
+      matched: 4,
+      value: 300,
+      withValue: 2,
+      declined: 1,
+      groups: [{ key: "4", count: 4, value: 300 }],
+      top: [{ id: "x", declined: true }],
+    });
+    const facts = portfolioQueryFacts(query, result);
+    expect(facts).toContain("1 of the matched locations are declined");
+    expect(facts).toContain("1 matched locations have no value");
+    expect(evaluatePortfolioQuery(some, { measure: "count" })).toMatchObject({
+      value: 4,
+      declined: 1,
+    });
+  });
+
   it("groups and ranks deterministically", () => {
     const result = evaluatePortfolioQuery(many, {
       filter: { business: "new", salesPartner: "Makler Nord" },

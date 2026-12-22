@@ -18,6 +18,7 @@ import { Textarea } from "@renderer/components/ui/textarea";
 import { useAppStore } from "@renderer/store/appStore";
 import { eur, formatDateTime, num, pct, uiLocale } from "@renderer/lib/format";
 import {
+  countedVehicles,
   DECLARED_VALUE_TOLERANCE,
   declaredVsCounted,
   effectiveVehicleCount,
@@ -61,6 +62,7 @@ export function PortfolioMetaSection({
   d: AnalyzedDealership;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const counted = countedVehicles(d.detection);
   const updateMeta = useAppStore((s) => s.updateDealershipMeta);
   const updateValues = useAppStore((s) => s.updateDealershipValues);
   const portfolioVehicleValue = useAppStore(
@@ -255,11 +257,11 @@ export function PortfolioMetaSection({
           {t("dashboard.detailDialog.deductibleTextHint")}
         </p>
       )}
-      {d.declaredVehicles != null && d.detection && (
+      {d.declaredVehicles != null && counted != null && (
         <p className="text-xs text-muted-foreground">
           {t("dashboard.detailDialog.declaredVehiclesCompare", {
             declared: num(d.declaredVehicles),
-            counted: num(effectiveVehicleCount(d.detection)),
+            counted: num(counted),
           })}
         </p>
       )}

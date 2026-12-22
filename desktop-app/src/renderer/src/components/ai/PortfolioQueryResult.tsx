@@ -5,6 +5,7 @@ import {
   PORTFOLIO_QUERY_NONE,
   checkPortfolioAnswer,
   portfolioQueryChips,
+  withoutValueCount,
   type PortfolioQuery,
   type PortfolioQueryResult as Result,
 } from "@shared/portfolio-query";
@@ -74,17 +75,22 @@ export function PortfolioQueryResult({
           })}
         </Badge>
       </div>
+      {result.declined > 0 && (
+        <p className="text-muted-foreground">
+          {t("dashboard.kpi.declinedNotCounted", { count: result.declined })}
+        </p>
+      )}
       {query.measure !== "count" && (
         <p>
           {t(`portfolioQuery.measure.${query.measure}`)}:{" "}
           <span className="font-medium tabular-nums">
             {amount(result.value)}
           </span>
-          {result.matched > result.withValue && (
+          {withoutValueCount(result) > 0 && (
             <span className="text-muted-foreground">
               {" "}
               {t("portfolioQuery.withoutValue", {
-                count: result.matched - result.withValue,
+                count: withoutValueCount(result),
               })}
             </span>
           )}
@@ -109,7 +115,15 @@ export function PortfolioQueryResult({
           {result.top.map((row) => (
             <li key={row.id}>
               <span className="flex justify-between gap-2">
-                <span className="truncate">{row.name}</span>
+                <span className="truncate">
+                  {row.name}
+                  {row.declined && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({t("dashboard.declinedBadge")})
+                    </span>
+                  )}
+                </span>
                 <span className="tabular-nums">
                   {query.measure === "vehicles"
                     ? num(row.value)

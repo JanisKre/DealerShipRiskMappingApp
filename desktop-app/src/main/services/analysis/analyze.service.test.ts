@@ -383,7 +383,10 @@ describe("cascade v3 analysis steps", () => {
         lat: LAT + i * 0.00002,
       })),
     });
-    await analyzeDealership(record);
+    const result = await analyzeDealership(record);
+    // Kept with the count, for a later recount of the same image.
+    expect(result.detection?.capture?.radiusM).toBe(190);
+    expect(result.detection?.capture?.lat).toBeCloseTo(LAT, 4);
     const radii = mocks.aerialImageForContext.mock.calls.map((call) => call[3]);
     expect(radii).toEqual([125, 190]);
     // The wider image is centred on the site, which here is centred on the

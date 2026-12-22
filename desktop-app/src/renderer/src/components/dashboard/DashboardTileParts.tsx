@@ -73,6 +73,7 @@ export function renderTile(
       return (
         <InsightsPanel
           dealerships={props.filtered}
+          portfolio={props.dealerships}
           onSelect={props.onSelect}
           onShowAccumulation={props.onShowLocations}
         />
@@ -88,6 +89,7 @@ export function renderTile(
       return (
         <DealershipTable
           dealerships={props.filtered}
+          portfolio={props.dealerships}
           onSelect={props.onSelect}
           onShowOnMap={props.onShowOnMap}
           onOrderChange={props.onTableOrder}

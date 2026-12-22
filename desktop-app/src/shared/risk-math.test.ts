@@ -189,6 +189,26 @@ describe("groupSummary", () => {
     expect(summary?.maxHailScore).toBe(80);
   });
 
+  it("leaves declined locations out of the figures and the reinsurance hint", () => {
+    const subject = make("s", { group: "G", exposureEur: 1_000_000 });
+    const declined: AnalyzedDealership = {
+      ...make("g2", {
+        group: "G",
+        exposureEur: ACCUMULATION_REINSURE_THRESHOLD_EUR,
+        hail: 80,
+      }),
+      review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+    };
+    const summary = groupSummary(subject, [subject, declined]);
+    expect(summary).toMatchObject({
+      memberCount: 2,
+      declinedCount: 1,
+      totalExposureEur: 1_000_000,
+      maxHailScore: 0,
+      reinsure: false,
+    });
+  });
+
   it("recommends reinsurance and high pricing when the group total exceeds the threshold", () => {
     const subject = make("s", {
       group: "G",

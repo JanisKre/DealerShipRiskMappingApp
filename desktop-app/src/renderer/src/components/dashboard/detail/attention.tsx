@@ -12,7 +12,11 @@ import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
 } from "@shared/imagery-metadata";
-import { isAreaEstimatedDetection } from "@shared/risk-math";
+import {
+  countedImageDate,
+  isAreaEstimatedDetection,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import { hasEalBasis } from "@shared/estimates";
 import type { HailVehicleSource } from "@shared/risk-math";
 import { buildUnderwritingMessages } from "../UnderwritingMessages";
@@ -63,6 +67,8 @@ export function vehicleHint(
 ): string | undefined {
   if (!detection) return undefined;
   if (source === "manual") return t("dashboard.detailDialog.kpiVehiclesManual");
+  if (isCountUnavailable(detection))
+    return t("dashboard.detailDialog.kpiVehiclesNoImage");
   if (source === "detected") {
     // "Counted, on which image": the two things asked first about the count.
     const capturedAt = detection.imagery?.chosen.capturedAt;
@@ -128,8 +134,20 @@ export function buildAttention(
   openSettings: () => void,
   /** Opens the image history; the site tab otherwise. */
   openImageryHistory: () => void = openSite,
+  reanalyze?: () => void,
 ): Attention[] {
   const items: Attention[] = [];
+  if (isCountUnavailable(d.detection)) {
+    items.push({
+      key: "noImage",
+      tone: "warning",
+      title: t("dashboard.detailDialog.attentionNoImageTitle"),
+      detail: t("dashboard.detailDialog.attentionNoImageDetail"),
+      ...(reanalyze
+        ? { action: { label: t("review.reanalyze"), run: reanalyze } }
+        : {}),
+    });
+  }
   if (d.boundary?.reviewRequired) {
     const because = boundaryReviewText(t, d.boundary, parameters);
     items.push({
@@ -162,7 +180,7 @@ export function buildAttention(
       },
     });
   }
-  const capturedAt = d.detection?.imagery?.chosen.capturedAt;
+  const capturedAt = countedImageDate(d.detection);
   const age = capturedAt ? imageryAgeYears(capturedAt) : null;
   if (age != null && age >= IMAGERY_STALE_AFTER_YEARS) {
     items.push({

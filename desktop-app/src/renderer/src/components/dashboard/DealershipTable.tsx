@@ -23,7 +23,11 @@ import {
   MapPin,
 } from "lucide-react";
 import { REVIEW_STATUSES, type AnalyzedDealership } from "@shared/types";
-import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
+import {
+  dealershipHailZone,
+  effectiveVehicleCount,
+  isCountUnavailable,
+} from "@shared/risk-math";
 import { alertIdSet, generateAlerts } from "@shared/analytics";
 import {
   Card,
@@ -66,7 +70,7 @@ import {
 import { eur, isoDate, num } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
-import { EstimateMark, NoEalBadge } from "./EstimateMark";
+import { DeclinedBadge, EstimateMark, NoEalBadge } from "./EstimateMark";
 import {
   countedNoVehicles,
   hasDeclaredExposure,
@@ -206,12 +210,15 @@ const NARROW_HIDDEN: Record<string, string> = {
  */
 export function DealershipTable({
   dealerships,
+  portfolio,
   onSelect,
   onShowOnMap,
   onOrderChange,
   highlightIds,
 }: {
   dealerships: AnalyzedDealership[];
+  /** The whole portfolio when `dealerships` is a filtered selection. */
+  portfolio?: AnalyzedDealership[];
   onSelect: (d: AnalyzedDealership) => void;
   /** Opens the location on the map (icon button per row). */
   onShowOnMap?: (d: AnalyzedDealership) => void;
@@ -236,8 +243,8 @@ export function DealershipTable({
   const [shownColumns, toggleColumn] = useTableColumns();
 
   const alertIds = useMemo(
-    () => alertIdSet(generateAlerts(dealerships, parameters)),
-    [dealerships, parameters],
+    () => alertIdSet(generateAlerts(dealerships, parameters, portfolio)),
+    [dealerships, parameters, portfolio],
   );
   const searched = useMemo(
     () => dealerships.filter((d) => matchesLocation(d, filter)),
@@ -282,6 +289,7 @@ export function DealershipTable({
               >
                 {info.getValue()}
               </Button>
+              <DeclinedBadge d={info.row.original} />
             </span>
           ),
         }),
@@ -301,7 +309,9 @@ export function DealershipTable({
           id: "vehicles",
           header: t("common.vehicles"),
           cell: (info) =>
-            info.row.original.risk ? (
+            // No image to count on is not a count of 0.
+            info.row.original.risk &&
+            !isCountUnavailable(info.row.original.detection) ? (
               <Estimated d={info.row.original}>
                 {num(info.getValue())}
               </Estimated>
@@ -333,6 +343,7 @@ export function DealershipTable({
               return (
                 <NoEalBadge
                   zeroCounted={countedNoVehicles(d)}
+                  noImage={isCountUnavailable(d.detection)}
                   declaredExposure={hasDeclaredExposure(d)}
                 />
               );

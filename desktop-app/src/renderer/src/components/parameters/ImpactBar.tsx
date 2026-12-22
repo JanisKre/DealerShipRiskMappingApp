@@ -3,18 +3,23 @@ import { RISK_MODEL_VERSION } from "@shared/constants";
 import { useTranslation } from "react-i18next";
 import type { AnalyzedDealership } from "@shared/types";
 import { ealCoverage, hasEalBasis } from "@shared/estimates";
+import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import { eur } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
 
 /** What the edited parameters change in the portfolio's totals. */
 
-/** Portfolio totals the parameters drive, for the impact bar. */
-function portfolioTotals(dealerships: AnalyzedDealership[]): {
+/**
+ * Portfolio totals the parameters drive, for the impact bar: without
+ * declined sites, like the dashboard's KPI row (shared/review-scope.ts).
+ */
+function portfolioTotals(sites: AnalyzedDealership[]): {
   eal: number;
   exposure: number;
   counted: number;
   analyzed: number;
 } {
+  const dealerships = withoutDeclined(sites);
   let eal = 0;
   let exposure = 0;
   for (const d of dealerships) {
@@ -41,6 +46,7 @@ export function ImpactBar(): React.JSX.Element | null {
   const dealerships = useAppStore((s) => s.dealerships);
   const updating = useAppStore((s) => s.parametersUpdating);
   const totals = portfolioTotals(dealerships);
+  const declined = declinedCount(dealerships);
   // Results of an older risk model are not what these values give; they are
   // recalculated with the first change. A change against them would show
   // the model update as the effect of the edit.
@@ -96,6 +102,8 @@ export function ImpactBar(): React.JSX.Element | null {
               analyzed: totals.analyzed,
               count: totals.analyzed,
             })}
+        {declined > 0 &&
+          ` · ${t("dashboard.accumulations.declinedNotCounted", { count: declined })}`}
       </span>
     </div>
   );

@@ -8,9 +8,10 @@ import type {
 } from "@shared/types";
 import {
   computeAccumulationClusters,
+  countedVehicles,
   dealershipHailZone,
-  effectiveVehicleCount,
   haversineKm,
+  isCountUnavailable,
 } from "@shared/risk-math";
 import { capacityUse, type CapacityUse } from "@shared/capacity";
 import { declinedCount } from "@shared/review-scope";
@@ -38,9 +39,10 @@ import { useAppStore } from "@renderer/store/appStore";
 import { HailZoneBadge } from "./HailZoneBadge";
 import { EstimateMark, NoEalBadge, estimatedShareSuffix } from "./EstimateMark";
 import {
+  countedNoVehicles,
   ealCoverage,
-  estimateReasons,
   estimatedExposure,
+  estimateReasons,
   hasEalBasis,
 } from "./estimates";
 import { TileInfo } from "./TileInfo";
@@ -269,16 +271,17 @@ export function AccumulationClusterTable({
                   {/* Takes the remaining width; `max-w-0` on its cells lets long
                     names and addresses truncate instead of pushing the
                     numeric columns out of view. */}
-                  <TableHead className="w-full min-w-56 whitespace-normal">
+                  <TableHead className="w-full min-w-48 whitespace-normal">
                     {t("dashboard.accumulations.name")}
                   </TableHead>
                   {/* Secondary columns drop out on narrower tiles so the key
-                    figures (exposure, EAL, zone) stay visible without
-                    horizontal scrolling. */}
-                  <TableHead className="hidden @4xl:table-cell text-right">
+                    figures (exposure, EAL, zone, loss scenario) stay visible
+                    without horizontal scrolling. The number of locations
+                    goes first (the name says "+ n more"), then the vehicles. */}
+                  <TableHead className="hidden @7xl:table-cell text-right">
                     {t("dashboard.locations")}
                   </TableHead>
-                  <TableHead className="hidden @4xl:table-cell text-right">
+                  <TableHead className="hidden @6xl:table-cell text-right">
                     {t("common.vehicles")}
                   </TableHead>
                   <TableHead className="text-right">
@@ -293,7 +296,7 @@ export function AccumulationClusterTable({
                     {t("dashboard.hailEal")}
                   </TableHead>
                   <TableHead>{t("dashboard.accumulations.maxZone")}</TableHead>
-                  <TableHead className="hidden @7xl:table-cell text-right">
+                  <TableHead className="hidden @4xl:table-cell text-right whitespace-normal">
                     {t("dashboard.accumulations.scenario", {
                       share: pct(parameters.scenarioDamageMedium),
                     })}
@@ -371,10 +374,10 @@ export function AccumulationClusterTable({
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                        <TableCell className="hidden @7xl:table-cell text-right tabular-nums">
                           {c.count}
                         </TableCell>
-                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
+                        <TableCell className="hidden @6xl:table-cell text-right tabular-nums">
                           {sum(num(c.totalVehicles))}
                         </TableCell>
                         <TableCell className="text-right font-medium tabular-nums">
@@ -417,7 +420,7 @@ export function AccumulationClusterTable({
                         <TableCell>
                           {maxZone > 0 ? <HailZoneBadge zone={maxZone} /> : "–"}
                         </TableCell>
-                        <TableCell className="hidden @7xl:table-cell text-right tabular-nums">
+                        <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
                           {sum(eur(c.natCatKpiEur))}
                         </TableCell>
                         <TableCell className="text-right">
@@ -476,9 +479,9 @@ export function AccumulationClusterTable({
                                   </span>
                                 )}
                               </TableCell>
-                              <TableCell className="hidden @4xl:table-cell" />
-                              <TableCell className="hidden @4xl:table-cell text-right tabular-nums">
-                                {num(effectiveVehicleCount(d.detection))}
+                              <TableCell className="hidden @7xl:table-cell" />
+                              <TableCell className="hidden @6xl:table-cell text-right tabular-nums">
+                                {num(countedVehicles(d.detection))}
                               </TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {d.risk ? (
@@ -499,7 +502,10 @@ export function AccumulationClusterTable({
                                 ) : hasEalBasis(d) ? (
                                   eur(d.risk.eal)
                                 ) : (
-                                  <NoEalBadge />
+                                  <NoEalBadge
+                                    zeroCounted={countedNoVehicles(d)}
+                                    noImage={isCountUnavailable(d.detection)}
+                                  />
                                 )}
                               </TableCell>
                               <TableCell>
@@ -512,7 +518,7 @@ export function AccumulationClusterTable({
                                   "–"
                                 )}
                               </TableCell>
-                              <TableCell className="hidden @7xl:table-cell" />
+                              <TableCell className="hidden @4xl:table-cell" />
                               <TableCell />
                             </TableRow>
                           );

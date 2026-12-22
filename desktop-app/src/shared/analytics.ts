@@ -1,3 +1,4 @@
+import { isDeclined, withoutDeclined } from "./review-scope";
 import type { AnalyzedDealership, Peril, RiskParameters } from "./types";
 import { PERILS } from "./types";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
@@ -6,6 +7,7 @@ import {
   computeClusterRisk,
   dealershipHailZone,
   effectiveVehicleCount,
+  isCountUnavailable,
   reinsuranceVerdict,
 } from "./risk-math";
 import {
@@ -41,6 +43,7 @@ export type AlertKind =
   | "overcapacity"
   | "low-boundary-confidence"
   | "no-detection"
+  | "no-image"
   | "estimated-hail-zone";
 
 export interface Alert {
@@ -77,17 +80,27 @@ export interface Alert {
  *   warning with `dataBasis: "estimated"` when more than
  *   ESTIMATED_EXPOSURE_REVIEW_SHARE of its exposure is estimated
  * - data quality: utilisation > alertOvercapacity, boundary confidence <=
- *   alertLowBoundaryConfidence, zero vehicles, hail zone only estimated
+ *   alertLowBoundaryConfidence, zero vehicles, no aerial image to
+ *   count on, hail zone only estimated
+ *
+ * With a filter, `dealerships` is the selection and `portfolio` the whole
+ * portfolio: an accumulation is physical, so its sum and members come from
+ * the portfolio, and those with a member in the selection are listed (as the
+ * accumulation table and the KPI do, KR-6). A site's EAL share is also taken
+ * of the whole portfolio, declined sites left out.
  */
 export function generateAlerts(
   dealerships: AnalyzedDealership[],
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  portfolio: AnalyzedDealership[] = dealerships,
 ): Alert[] {
-  const totalEal = dealerships.reduce(
+  // The portfolio's hail EAL as the KPI sums it, whatever the filter shows.
+  const book = withoutDeclined(portfolio);
+  const totalEal = book.reduce(
     (a, d) => a + (hasEalBasis(d) ? (d.risk?.eal ?? 0) : 0),
     0,
   );
-  const coverage = ealCoverage(dealerships);
+  const coverage = ealCoverage(book);
   const shareRuleActive =
     coverage.analyzed > 0 &&
     coverage.withBasis >= MIN_SITES_FOR_EAL_SHARE_RULE &&
@@ -114,6 +127,7 @@ export function generateAlerts(
       shareRuleActive &&
       totalEal > 0 &&
       hasEalBasis(d) &&
+      !isDeclined(d) &&
       r.eal / totalEal >= parameters.alertEalPortfolioShare
     ) {
       out.push({
@@ -151,7 +165,15 @@ export function generateAlerts(
       });
     }
 
-    if (d.detection && effectiveVehicleCount(d.detection) === 0) {
+    if (isCountUnavailable(d.detection)) {
+      out.push({
+        dealershipId: d.id,
+        name: d.name,
+        level: "warning",
+        kind: "no-image",
+        message: "Vehicles not counted — no aerial image could be loaded.",
+      });
+    } else if (d.detection && effectiveVehicleCount(d.detection) === 0) {
       out.push({
         dealershipId: d.id,
         name: d.name,
@@ -173,8 +195,9 @@ export function generateAlerts(
     }
   }
 
-  const byId = new Map(dealerships.map((d) => [d.id, d]));
-  const located = dealerships.filter((d) => d.lat != null && d.lon != null);
+  const shownIds = new Set(dealerships.map((d) => d.id));
+  const byId = new Map(portfolio.map((d) => [d.id, d]));
+  const located = portfolio.filter((d) => d.lat != null && d.lon != null);
   for (const cluster of computeAccumulationClusters(
     located,
     parameters.accumulationRadiusKm,
@@ -182,14 +205,16 @@ export function generateAlerts(
   )) {
     if (
       cluster.count < 2 ||
+      !cluster.memberIds.some((id) => shownIds.has(id)) ||
       !reinsuranceVerdict(
         cluster.totalExposureEur,
         parameters.accumulationReinsureThresholdEur,
       ).reinsure
     )
       continue;
-    // Anchor the alert on the member with the largest exposure.
+    // Anchor the alert on the shown member with the largest exposure.
     const anchor = cluster.memberIds
+      .filter((id) => shownIds.has(id))
       .map((id) => byId.get(id))
       .filter((d): d is AnalyzedDealership => d != null)
       .sort(
