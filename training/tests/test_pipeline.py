@@ -438,6 +438,29 @@ class HubPublish(unittest.TestCase):
             hub_publish.unpack(archive, self.tmp / "out")
         self.assertFalse((self.tmp / "escape.txt").exists())
 
+    def test_only_a_missing_revision_counts_as_a_free_hub_tag(self):
+        class Missing(Exception):
+            pass
+
+        def ask(outcome):
+            def metadata(url, token):
+                if url.endswith("@main") and outcome != "no access":
+                    return None
+                if outcome == "free":
+                    raise Missing
+                if outcome != "taken":
+                    raise PermissionError(outcome)
+
+            hub = SimpleNamespace(get_hf_file_metadata=metadata, hf_hub_url=lambda repo, name, revision: f"{repo}/{name}@{revision}")
+            with mock.patch.dict(sys.modules, {"huggingface_hub": hub, "huggingface_hub.errors": SimpleNamespace(RevisionNotFoundError=Missing)}):
+                return hub_publish.hub_tag_exists("o/r", "model-x", "t")
+
+        self.assertFalse(ask("free"))
+        self.assertTrue(ask("taken"))
+        for refused in ("no access", "401"):
+            with self.assertRaises(PermissionError):
+                ask(refused)
+
     def test_upload_checks_tag_and_token_before_any_network(self):
         hub = make_hub(self.tmp)
         with mock.patch.dict("os.environ", {}, clear=True):

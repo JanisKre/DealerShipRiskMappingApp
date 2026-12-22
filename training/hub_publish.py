@@ -263,6 +263,24 @@ def oidc_token(repo_id: str) -> str:
     return token
 
 
+def hub_tag_exists(repo_id: str, tag: str, token: str) -> bool:
+    """Whether the Hub repo has this tag, asked through a file of that revision.
+
+    The refs endpoint answers 401 to the repo-scoped token of Trusted Publishing while the
+    repo is private; reading files works with it. Only the Hub's own "revision not found"
+    counts as no: any other error stops the upload."""
+    from huggingface_hub import get_hf_file_metadata, hf_hub_url  # noqa: PLC0415
+    from huggingface_hub.errors import RevisionNotFoundError  # noqa: PLC0415
+
+    # .gitattributes is in every Hub repo from its first commit.
+    get_hf_file_metadata(hf_hub_url(repo_id, ".gitattributes", revision="main"), token=token)
+    try:
+        get_hf_file_metadata(hf_hub_url(repo_id, ".gitattributes", revision=tag), token=token)
+    except RevisionNotFoundError:
+        return False
+    return True
+
+
 def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
     if not REPO_ID.fullmatch(repo_id):
         raise SystemExit(f"invalid repo id {repo_id!r}")
@@ -277,8 +295,7 @@ def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
     from huggingface_hub import HfApi  # noqa: PLC0415
 
     api = HfApi(token=token)
-    refs = api.list_repo_refs(repo_id, repo_type="model")
-    if any(t.name == tag for t in refs.tags):
+    if hub_tag_exists(repo_id, tag, token):
         raise SystemExit(f"tag {tag} already exists on {repo_id}; Hub tags are never moved")
     info = api.upload_folder(
         repo_id=repo_id,
@@ -288,7 +305,10 @@ def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
         commit_description=f"Files and checksums from GitHub release {tag}. See eval/report.json for the gates.",
     )
     revision = getattr(info, "oid", None)
-    api.create_tag(repo_id, tag=tag, tag_message=f"GitHub release {tag}", revision=revision, repo_type="model")
+    try:
+        api.create_tag(repo_id, tag=tag, tag_message=f"GitHub release {tag}", revision=revision, repo_type="model")
+    except Exception as e:
+        raise SystemExit(f"the files are on https://huggingface.co/{repo_id} at {revision}, but the tag {tag} was not created: {e}") from e
     return f"uploaded to https://huggingface.co/{repo_id} at {revision}, tagged {tag}"
 
 
