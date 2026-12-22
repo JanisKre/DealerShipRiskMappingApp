@@ -1,0 +1,9 @@
+﻿Standort-ID;Name;Straße;Hausnummer;PLZ;Ort;lat;lon;Versicherungssumme;Fahrzeugwert;Anzahl Fahrzeuge;Höchstentschädigung;Selbstbehalt;Geschäftsart;Vertriebspartner
+K-01;Autohaus Höhenkirchen-Siegertsbrunn A;Sportplatzstraße;4;85635;Höhenkirchen-Siegertsbrunn;48.0233677;11.7028055;2940000;42000;70;2000000;2500;Bestand;Makler A
+K-02;Autohaus Haar B;Münchener Straße;39;85540;Haar;48.1111322;11.7140717;3052000;28000;109;2000000;2500;Bestand;Makler A
+K-03;Autohaus Oberhaching C;Raiffeisenallee;4;82041;Oberhaching;48.0301565;11.5821791;3654000;42000;87;2000000;2500;Neu;Makler A
+K-04;Autohaus München D;Haager Straße;5;81671;München;48.1268315;11.6085444;4200000;42000;100;2000000;2500;Bestand;Makler A
+K-05;Autohaus Vaterstetten E;Max-Loidl-Weg;4;85598;Vaterstetten;48.0976536;11.7914174;3192000;28000;114;2000000;2500;Bestand;Makler A
+K-06;Autohaus Oberhaching F;Kolpingring;2;82041;Oberhaching;48.031381;11.5838544;3276000;28000;117;2000000;2500;Neu;Makler A
+K-07;Autohaus München G;Haager Straße;9;81671;München;48.126445;11.6091424;5460000;35000;156;2000000;2500;Bestand;Makler A
+K-08;Autohaus München H;Wasserburger Landstraße;5;81825;München;48.1213732;11.6656504;3066000;42000;73;2000000;2500;Bestand;Makler A

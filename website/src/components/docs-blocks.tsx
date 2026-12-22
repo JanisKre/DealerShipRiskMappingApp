@@ -18,7 +18,7 @@ export function Callout({ children }: { children: React.ReactNode }): React.JSX.
 export function H2({ id, children }: { id: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <div className="space-y-4 pt-6">
-      <h2 id={id} className="text-2xl font-semibold tracking-tight">
+      <h2 id={id} className="scroll-mt-20 text-2xl font-semibold tracking-tight">
         {children}
       </h2>
       <Separator />

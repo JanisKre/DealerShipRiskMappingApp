@@ -21,15 +21,15 @@ const AI: Section[] = [
     body: {
       en: [
         "The app works completely without AI. Every AI feature sits on top of a fixed function of the app: counts, zones, amounts and the EAL always come from the app, and the model only words, sorts or suggests. Without a provider the AI buttons are hidden and nothing is sent.",
-        "Your underwriting notes never leave the app, whichever feature you use.",
+        "Your underwriting notes are never sent to an AI, whichever feature you use.",
       ],
       de: [
         "Die App funktioniert vollständig ohne KI. Jede KI-Funktion sitzt auf einer festen Funktion der App: Zählungen, Zonen, Beträge und die EAL kommen immer aus der App, das Modell formuliert, sortiert oder schlägt nur vor. Ohne Anbieter sind die KI-Schaltflächen ausgeblendet, und es wird nichts gesendet.",
-        "Deine Underwriting-Notizen verlassen die App nie, egal welche Funktion du nutzt.",
+        "Deine Underwriting-Notizen gehen nie an eine KI, egal welche Funktion du nutzt.",
       ],
       fr: [
         "L’application fonctionne entièrement sans IA. Chaque fonction IA repose sur une fonction fixe de l’application : comptages, zones, montants et EAL viennent toujours de l’application, le modèle ne fait que formuler, trier ou proposer. Sans fournisseur, les boutons IA sont masqués et rien n’est envoyé.",
-        "Vos notes de souscription ne quittent jamais l’application, quelle que soit la fonction utilisée.",
+        "Vos notes de souscription ne sont jamais envoyées à une IA, quelle que soit la fonction utilisée.",
       ],
     },
   },
@@ -77,6 +77,7 @@ const AI: Section[] = [
         "Dealership replies: sorts a pasted reply to your questions; only answers quoted literally from the reply are shown. Sent: the questions and the reply.",
         "Scenario from one sentence: reads place, width and strength from a description, and the app builds the draft. Sent: the sentence.",
         "Commentary in the site report: printed only when you add it, marked as AI-generated.",
+        "Smaller helpers: “AI order” for the review queue (sent: a neutral ID, reasons, data basis, zone and EAL rank; no names or amounts), explanations of changes and of a comparison (sent: names, dates, vehicles, zones and EAL) and drafted messages to dealers (sent: names and the questions, or the hail event).",
       ],
       de: [
         "Memo mit Zahlenprüfung: ein Memo zu einem Standort. Jede Zahl wird gegen die Fakten der App geprüft, und ein Satz mit einer anderen Zahl wird entfernt. Gesendet: Name des Standorts, seine nummerierten Fakten und Schwachstellen.",
@@ -87,6 +88,7 @@ const AI: Section[] = [
         "Antworten des Autohauses: ordnet eine eingefügte Antwort deinen Fragen zu; gezeigt werden nur Antworten, die wörtlich in der Antwort stehen. Gesendet: die Fragen und die Antwort.",
         "Szenario aus einem Satz: liest Ort, Breite und Stärke aus einer Beschreibung, den Entwurf baut die App. Gesendet: der Satz.",
         "Kommentar im Standortbericht: wird nur gedruckt, wenn du ihn übernimmst, gekennzeichnet als KI-erzeugt.",
+        "Kleinere Hilfen: „KI-Reihenfolge“ für die Prüfliste (gesendet: eine neutrale ID, Gründe, Datenbasis, Zone und EAL-Rang; keine Namen oder Beträge), Erklärungen zu Änderungen und zu einem Vergleich (gesendet: Namen, Daten, Fahrzeuge, Zonen und EAL) und Entwürfe für Nachrichten an Autohäuser (gesendet: Namen und die Fragen oder das Hagelereignis).",
       ],
       fr: [
         "Note aux chiffres vérifiés : une note pour un site. Chaque nombre est vérifié par rapport aux faits de l’application, et une phrase contenant un autre nombre est supprimée. Envoyé : le nom du site, ses faits numérotés et ses points faibles.",
@@ -97,6 +99,7 @@ const AI: Section[] = [
         "Réponses de la concession : classe une réponse collée selon vos questions ; seules les réponses citées mot pour mot sont affichées. Envoyé : les questions et la réponse.",
         "Scénario à partir d’une phrase : lit lieu, largeur et intensité dans une description, l’application construit le brouillon. Envoyé : la phrase.",
         "Commentaire dans le rapport de site : imprimé seulement si vous l’ajoutez, signalé comme généré par IA.",
+        "Petites aides : « Ordre IA » pour la file de vérification (envoyé : un ID neutre, motifs, qualité des données, zone et rang d’EAL ; ni noms ni montants), explications des changements et d’une comparaison (envoyé : noms, dates, véhicules, zones et EAL) et brouillons de messages aux concessions (envoyé : noms et questions, ou l’événement de grêle).",
       ],
     },
   },
@@ -127,15 +130,15 @@ const AI: Section[] = [
     },
     body: {
       en: [
-        "The AI record book lists every request with its feature, model, server, duration, token use, the text sent and the answer. It stays on this computer and can be exported.",
+        "The AI record book lists every request with its feature, model, server, duration, token use, the text sent and the answer; images are counted, not stored. It stays on this computer and can be exported. It keeps the newest 5,000 entries unless you change that in the settings.",
         "Your IT can switch AI off for the computer, restrict it to models on this computer or to listed servers. The app then says that the request is not allowed here instead of sending it.",
       ],
       de: [
-        "Das KI-Protokollbuch führt jede Anfrage mit Funktion, Modell, Server, Dauer, Tokenverbrauch, gesendetem Text und Antwort. Es bleibt auf diesem Computer und lässt sich exportieren.",
+        "Das KI-Protokollbuch führt jede Anfrage mit Funktion, Modell, Server, Dauer, Tokenverbrauch, gesendetem Text und Antwort; Bilder werden gezählt, nicht gespeichert. Es bleibt auf diesem Computer und lässt sich exportieren. Es behält die neuesten 5.000 Einträge, solange du das nicht in den Einstellungen änderst.",
         "Eure IT kann KI für den Computer abschalten oder auf Modelle auf diesem Computer oder auf gelistete Server beschränken. Die App sagt dann, dass die Anfrage hier nicht erlaubt ist, statt sie zu senden.",
       ],
       fr: [
-        "Le journal de l’IA liste chaque requête avec sa fonction, le modèle, le serveur, la durée, la consommation de jetons, le texte envoyé et la réponse. Il reste sur cet ordinateur et peut être exporté.",
+        "Le journal de l’IA liste chaque requête avec sa fonction, le modèle, le serveur, la durée, la consommation de jetons, le texte envoyé et la réponse ; les images sont comptées, pas enregistrées. Il reste sur cet ordinateur et peut être exporté. Il garde les 5 000 entrées les plus récentes, sauf si vous changez cela dans les réglages.",
         "Votre service informatique peut désactiver l’IA sur l’ordinateur ou la limiter aux modèles de cet ordinateur ou à des serveurs listés. L’application indique alors que la requête n’est pas autorisée ici au lieu de l’envoyer.",
       ],
     },
@@ -159,7 +162,7 @@ const AI: Section[] = [
         "API-Keys werden mit dem Schlüsselbund des Betriebssystems verschlüsselt und nie im Klartext gespeichert. Ein Schlüssel ist an den Server gebunden, für den er gespeichert wurde, und „Schlüssel entfernen“ in den Einstellungen löscht ihn.",
       ],
       fr: [
-        "Les clés API sont chiffrées avec le trousseau du système d’exploitation et ne sont jamais stockées en clair. Une clé est liée au serveur pour lequel elle a été enregistrée, et vous pouvez la supprimer dans les réglages.",
+        "Les clés API sont chiffrées avec le trousseau du système d’exploitation et ne sont jamais stockées en clair. Une clé est liée au serveur pour lequel elle a été enregistrée, et « Supprimer la clé » dans les réglages l’efface.",
       ],
     },
   },
@@ -182,7 +185,7 @@ const PRIVACY: Section[] = [
     body: {
       en: [
         "There are no accounts, no analytics and no telemetry; the maintainer receives none of your data. Portfolios, results, settings, chats and the AI record book live in a local database, and downloaded map and image data in a separate cache.",
-        "The app does not encrypt the database; only access keys are encrypted. Keep full-disk encryption (FileVault, BitLocker) switched on. The log file can name sites you analysed.",
+        "The app does not encrypt the database; only access keys are encrypted. Keep full-disk encryption (FileVault, BitLocker) switched on. The log file can name sites you analyzed.",
         "Settings → Data sources → “Backup” creates and restores a backup. Settings → General → “App & support” exports a diagnostics file (settings without keys, record counts and the recent log) and deletes all local data.",
       ],
       de: [
@@ -202,7 +205,7 @@ const PRIVACY: Section[] = [
     title: { en: "External services", de: "Externe Dienste", fr: "Services externes" },
     body: {
       en: [
-        "To analyse a site, the app asks public services. Most requests contain an address or coordinates:",
+        "To analyze a site, the app asks public services. Most requests contain an address or coordinates:",
       ],
       de: [
         "Um einen Standort zu analysieren, fragt die App öffentliche Dienste. Die meisten Anfragen enthalten eine Adresse oder Koordinaten:",
@@ -219,7 +222,7 @@ const PRIVACY: Section[] = [
         "Background maps: Esri, OpenStreetMap, OpenTopoMap and basemap.de receive the part of the map you look at.",
         "Weather: Open-Meteo receives the coordinates of sites without a postcode hail zone. It can be switched off.",
         "Hail observations: the open data of the Deutscher Wetterdienst is downloaded without sending any site.",
-        "Dealer directory (Overture Maps), updates and the detection model (GitHub): downloads without portfolio data.",
+        "Dealer directory (Overture Maps), updates (GitHub) and the detection model (Hugging Face, otherwise GitHub): downloads without portfolio data.",
         "A licensed hail provider, an AI provider or a data source of your own is contacted only once you configure it.",
       ],
       de: [
@@ -229,7 +232,7 @@ const PRIVACY: Section[] = [
         "Hintergrundkarten: Esri, OpenStreetMap, OpenTopoMap und basemap.de erhalten den Kartenausschnitt, den du ansiehst.",
         "Wetter: Open-Meteo erhält die Koordinaten von Standorten ohne PLZ-Hagelzone. Das lässt sich abschalten.",
         "Hagelbeobachtungen: Die offenen Daten des Deutschen Wetterdienstes werden geladen, ohne einen Standort zu senden.",
-        "Händlerverzeichnis (Overture Maps), Updates und das Erkennungsmodell (GitHub): Downloads ohne Portfoliodaten.",
+        "Händlerverzeichnis (Overture Maps), Updates (GitHub) und das Erkennungsmodell (Hugging Face, sonst GitHub): Downloads ohne Portfoliodaten.",
         "Ein lizenzierter Hagelanbieter, ein KI-Anbieter oder eine eigene Datenquelle wird erst kontaktiert, wenn du sie einrichtest.",
       ],
       fr: [
@@ -239,7 +242,7 @@ const PRIVACY: Section[] = [
         "Fonds de carte : Esri, OpenStreetMap, OpenTopoMap et basemap.de reçoivent la partie de la carte que vous regardez.",
         "Météo : Open-Meteo reçoit les coordonnées des sites sans zone de grêle par code postal. Cela peut être désactivé.",
         "Observations de grêle : les données ouvertes du Deutscher Wetterdienst sont téléchargées sans envoyer aucun site.",
-        "Annuaire des concessionnaires (Overture Maps), mises à jour et modèle de détection (GitHub) : téléchargements sans données de portefeuille.",
+        "Annuaire des concessionnaires (Overture Maps), mises à jour (GitHub) et modèle de détection (Hugging Face, sinon GitHub) : téléchargements sans données de portefeuille.",
         "Un fournisseur de grêle sous licence, un fournisseur d’IA ou une source de données propre n’est contacté qu’une fois configuré.",
       ],
     },
@@ -271,6 +274,24 @@ const PRIVACY: Section[] = [
       ],
       fr: [
         "Le processus d’arrière-plan de l’application n’envoie une requête qu’à cet ordinateur, à un service intégré à l’application ou à une adresse enregistrée dans les réglages ou fixée par votre service informatique, et au-delà de cet ordinateur uniquement de façon chiffrée (HTTPS). Tout le reste est refusé avec le message « Requête non envoyée : le serveur ne fait partie ni des services de l'application ni d'une adresse des paramètres. »",
+      ],
+    },
+  },
+  {
+    id: "offline",
+    title: { en: "Without a network", de: "Ohne Netz", fr: "Sans réseau" },
+    body: {
+      en: [
+        "The app starts without a network and shows your saved portfolios with all their results. You can review, change parameters, write notes and export.",
+        "A new analysis needs the network for address, boundary and aerial image. For a site you analyzed before, it often works from the local cache. When no image can be loaded, the site shows “not counted, image unavailable”; analyze it again later. AI features with a cloud provider report an error.",
+      ],
+      de: [
+        "Die App startet ohne Netz und zeigt deine gespeicherten Portfolios mit allen Ergebnissen. Du kannst prüfen, Parameter ändern, Notizen schreiben und exportieren.",
+        "Eine neue Analyse braucht das Netz für Adresse, Grenze und Luftbild. Bei einem schon analysierten Standort klappt sie oft aus dem lokalen Cache. Ist kein Bild ladbar, zeigt der Standort „nicht gezählt, Luftbild nicht verfügbar“; analysiere ihn später neu. KI-Funktionen mit einem Cloud-Anbieter melden einen Fehler.",
+      ],
+      fr: [
+        "L’application démarre sans réseau et affiche vos portefeuilles enregistrés avec tous leurs résultats. Vous pouvez vérifier, modifier des paramètres, écrire des notes et exporter.",
+        "Une nouvelle analyse a besoin du réseau pour l’adresse, la limite et l’image aérienne. Pour un site déjà analysé, elle fonctionne souvent depuis le cache local. Si aucune image ne peut être chargée, le site affiche « non compté, image indisponible » ; relancez son analyse plus tard. Les fonctions IA avec un fournisseur cloud signalent une erreur.",
       ],
     },
   },
@@ -445,6 +466,64 @@ const IT: Section[] = [
     more: {
       page: "privacy",
       label: { en: "Privacy & data", de: "Datenschutz & Daten", fr: "Confidentialité & données" },
+    },
+  },
+  {
+    id: "move-to-another-computer",
+    title: { en: "Moving to another computer", de: "Umzug auf einen anderen Computer", fr: "Passer à un autre ordinateur" },
+    body: {
+      en: ["A backup carries everything except the image cache and readable access keys:"],
+      de: ["Ein Backup nimmt alles mit außer dem Bild-Cache und lesbaren Zugangsschlüsseln:"],
+      fr: ["Une sauvegarde emporte tout, sauf le cache d’images et des clés d’accès lisibles :"],
+    },
+    list: {
+      en: [
+        "On the old computer: Settings → Data sources → “Backup” → “Create backup”. Copy the file to the new computer. It is not encrypted and contains the portfolio data.",
+        "On the new computer: install the same or a newer app version. A backup from a newer version is refused with “Update the app first.”",
+        "Choose “Restore backup”. This replaces all data on the new computer and restarts the app; the previous database stays as a copy in the data folder.",
+        "Enter the access keys for AI and other services again.",
+        "Open a portfolio and compare the totals with the old computer.",
+      ],
+      de: [
+        "Auf dem alten Computer: Einstellungen → Datenquellen → „Datensicherung“ → „Backup erstellen“. Kopiere die Datei auf den neuen Computer. Sie ist nicht verschlüsselt und enthält die Portfoliodaten.",
+        "Auf dem neuen Computer: dieselbe oder eine neuere App-Version installieren. Ein Backup aus einer neueren Version lehnt die App ab: „Aktualisiere zuerst die App.“",
+        "„Backup wiederherstellen“ wählen. Das ersetzt alle Daten auf dem neuen Computer und startet die App neu; die bisherige Datenbank bleibt als Kopie im Datenordner.",
+        "Zugangsschlüssel für KI und andere Dienste neu eingeben.",
+        "Ein Portfolio öffnen und die Summen mit dem alten Computer vergleichen.",
+      ],
+      fr: [
+        "Sur l’ancien ordinateur : Réglages → Sources de données → « Sauvegarde » → « Créer une sauvegarde ». Copiez le fichier sur le nouvel ordinateur. Il n’est pas chiffré et contient les données du portefeuille.",
+        "Sur le nouvel ordinateur : installez la même version de l’application ou une plus récente. Une sauvegarde d’une version plus récente est refusée : « Mettez d’abord l’application à jour. »",
+        "Choisissez « Restaurer une sauvegarde ». Cela remplace toutes les données du nouvel ordinateur et redémarre l’application ; la base précédente reste en copie dans le dossier de données.",
+        "Saisissez à nouveau les clés d’accès de l’IA et des autres services.",
+        "Ouvrez un portefeuille et comparez les totaux avec l’ancien ordinateur.",
+      ],
+    },
+    after: {
+      en: ["To hand over a single portfolio, use the [portfolio file (.drm)](reports#exports) instead. For central backups, copy the data folder only while the app is closed; a copy taken while it runs can miss the latest changes."],
+      de: ["Für ein einzelnes Portfolio nimm stattdessen die [Portfolio-Datei (.drm)](reports#exports). Zentrale Backups des Datenordners nur bei geschlossener App ziehen; einer Kopie im laufenden Betrieb können die letzten Änderungen fehlen."],
+      fr: ["Pour transmettre un seul portefeuille, utilisez plutôt le [fichier portefeuille (.drm)](reports#exports). Pour des sauvegardes centralisées, copiez le dossier de données seulement quand l’application est fermée ; une copie faite pendant son fonctionnement peut manquer les dernières modifications."],
+    },
+  },
+  {
+    id: "updates-and-old-results",
+    title: { en: "Updates and stored results", de: "Updates und gespeicherte Ergebnisse", fr: "Mises à jour et résultats enregistrés" },
+    body: {
+      en: [
+        "An update never recounts a site by itself. A new detection model applies to new counts only; stored counts stay until a site is analyzed again. When a newer recommended model is available, the settings say so.",
+        "When an update brings a new risk model, the dashboard says how many sites were scored with the older one and offers “Recalculate”. This uses the stored counts.",
+        "Roll out a new version between two portfolio reviews, not during one, and have users save a snapshot first. An older app does not open a database that a newer one has updated; going back needs the copy the app made before the update.",
+      ],
+      de: [
+        "Ein Update zählt keinen Standort von selbst neu. Ein neues Erkennungsmodell gilt nur für neue Zählungen; gespeicherte Zahlen bleiben, bis ein Standort neu analysiert wird. Gibt es ein neueres empfohlenes Modell, sagen das die Einstellungen.",
+        "Bringt ein Update ein neues Risikomodell mit, nennt das Dashboard, wie viele Standorte noch mit dem älteren berechnet sind, und bietet „Neu berechnen“ an. Das nutzt die gespeicherten Zählungen.",
+        "Verteilt eine neue Version zwischen zwei Portfolio-Prüfungen, nicht mitten in einer, und lasst die Benutzer vorher den Stand speichern. Eine ältere App öffnet keine Datenbank, die eine neuere aktualisiert hat; der Weg zurück führt über die Kopie, die die App vor dem Update angelegt hat.",
+      ],
+      fr: [
+        "Une mise à jour ne recompte jamais un site d’elle-même. Un nouveau modèle de détection ne vaut que pour les nouveaux comptages ; les nombres enregistrés restent jusqu’à une nouvelle analyse du site. Si un modèle recommandé plus récent est disponible, les réglages l’indiquent.",
+        "Si une mise à jour apporte un nouveau modèle de risque, le tableau de bord indique combien de sites ont été calculés avec l’ancien et propose « Recalculer ». Les comptages enregistrés sont réutilisés.",
+        "Déployez une nouvelle version entre deux examens de portefeuille, pas pendant, et demandez aux utilisateurs d’enregistrer l’état auparavant. Une application plus ancienne n’ouvre pas une base mise à jour par une version plus récente ; le retour passe par la copie que l’application a faite avant la mise à jour.",
+      ],
     },
   },
 ];

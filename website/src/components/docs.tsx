@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { A } from "@/components/docs-blocks";
 import { DOC_CONTENT } from "@/components/docs-content";
@@ -20,6 +21,7 @@ const T: Localized<{
   pager: string;
   previous: string;
   next: string;
+  onThisPage: string;
   eyebrow: string;
   title: string;
   intro: [string, string, string];
@@ -30,6 +32,7 @@ const T: Localized<{
     pager: "Previous and next page",
     previous: "Previous",
     next: "Next",
+    onThisPage: "On this page",
     eyebrow: "Documentation",
     title: "User guide",
     intro: [
@@ -44,6 +47,7 @@ const T: Localized<{
     pager: "Vorherige und nächste Seite",
     previous: "Zurück",
     next: "Weiter",
+    onThisPage: "Auf dieser Seite",
     eyebrow: "Dokumentation",
     title: "Benutzerhandbuch",
     intro: [
@@ -58,6 +62,7 @@ const T: Localized<{
     pager: "Page précédente et suivante",
     previous: "Précédent",
     next: "Suivant",
+    onThisPage: "Sur cette page",
     eyebrow: "Documentation",
     title: "Guide d’utilisation",
     intro: [
@@ -222,9 +227,44 @@ function PageHeading({
   );
 }
 
+/** Pages with fewer sections than this fit without a list of contents. */
+const MIN_SECTIONS = 4;
+
+/** Links to the sections of a long page, read from its headings. */
+function OnThisPage({
+  content,
+}: {
+  content: React.RefObject<HTMLDivElement | null>;
+}): React.JSX.Element | null {
+  const lang = useLang();
+  const [sections, setSections] = useState<{ id: string; title: string }[]>([]);
+
+  useEffect(() => {
+    const headings = content.current?.querySelectorAll<HTMLElement>("h2[id]") ?? [];
+    setSections([...headings].map((h) => ({ id: h.id, title: h.textContent ?? "" })));
+  }, [content]);
+
+  if (sections.length < MIN_SECTIONS) return null;
+  return (
+    <nav aria-label={T[lang].onThisPage} className="bg-muted/40 mb-8 rounded-lg border px-4 py-3 text-sm">
+      <p className="font-medium">{T[lang].onThisPage}</p>
+      <ul className="mt-2 gap-x-8 space-y-1 sm:columns-2">
+        {sections.map((s) => (
+          <li key={s.id} className="break-inside-avoid">
+            <a href={`#${s.id}`} className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+              {s.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 function DocArticle({ slug }: { slug: DocSlug }): React.JSX.Element {
   const lang = useLang();
   const t = T[lang];
+  const content = useRef<HTMLDivElement>(null);
   const index = DOC_PAGES.findIndex((p) => p.slug === slug);
   const page = DOC_PAGES[index];
   const prev = DOC_PAGES[index - 1];
@@ -233,7 +273,8 @@ function DocArticle({ slug }: { slug: DocSlug }): React.JSX.Element {
   return (
     <>
       <PageHeading eyebrow={page.group[lang]} title={page.title[lang]} />
-      <div className="space-y-4 leading-relaxed">
+      <OnThisPage key={`${slug}-${lang}`} content={content} />
+      <div ref={content} className="space-y-4 leading-relaxed">
         {DOC_CONTENT[slug][lang]}
       </div>
 

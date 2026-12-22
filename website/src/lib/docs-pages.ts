@@ -47,6 +47,19 @@ export const DOC_GROUPS = [
         },
       },
       {
+        slug: "troubleshooting",
+        title: {
+          en: "Troubleshooting and FAQ",
+          de: "Problemlösung und FAQ",
+          fr: "Dépannage et FAQ",
+        },
+        blurb: {
+          en: "Address not found, no vehicles, odd figures, no connection: what it means and what to do.",
+          de: "Adresse nicht gefunden, keine Fahrzeuge, auffällige Zahlen, keine Verbindung: was es heißt und was hilft.",
+          fr: "Adresse introuvable, aucun véhicule, chiffres surprenants, pas de connexion : ce que cela signifie et que faire.",
+        },
+      },
+      {
         slug: "glossary",
         title: { en: "Glossary", de: "Glossar", fr: "Glossaire" },
         blurb: {
@@ -66,6 +79,32 @@ export const DOC_GROUPS = [
     },
     pages: [
       {
+        slug: "map",
+        title: {
+          en: "Map and locations",
+          de: "Karte und Standorte",
+          fr: "Carte et sites",
+        },
+        blurb: {
+          en: "The window, the location list, markers, legend, layers, search and shortcuts.",
+          de: "Das Fenster, die Standortliste, Marker, Legende, Ebenen, Suche und Tastenkürzel.",
+          fr: "La fenêtre, la liste des sites, les marqueurs, la légende, les couches, la recherche et les raccourcis.",
+        },
+      },
+      {
+        slug: "site-detail",
+        title: {
+          en: "A site in detail",
+          de: "Ein Standort im Detail",
+          fr: "Un site en détail",
+        },
+        blurb: {
+          en: "Every tab and number of the site view, and how to correct a vehicle count.",
+          de: "Jeder Reiter und jede Zahl der Standortansicht, und wie du eine Fahrzeugzahl korrigierst.",
+          fr: "Chaque onglet et chaque chiffre de la vue d’un site, et comment corriger un nombre de véhicules.",
+        },
+      },
+      {
         slug: "boundaries",
         title: { en: "Lot boundaries", de: "Grundstücksgrenzen", fr: "Limites de terrain" },
         blurb: {
@@ -81,6 +120,32 @@ export const DOC_GROUPS = [
           en: "The review queue, review status, contract data, history and work on many sites.",
           de: "Prüfliste, Prüfstatus, Vertragsdaten, Verlauf und die Arbeit an vielen Standorten.",
           fr: "File de vérification, statut d’examen, données de contrat, historique et travail sur de nombreux sites.",
+        },
+      },
+      {
+        slug: "dashboard",
+        title: {
+          en: "Dashboard",
+          de: "Dashboard",
+          fr: "Tableau de bord",
+        },
+        blurb: {
+          en: "Every tile and warning, filters, what counts towards the totals, your own dashboards.",
+          de: "Jede Kachel und Warnung, Filter, was in die Summen eingeht, eigene Dashboards.",
+          fr: "Chaque tuile et avertissement, les filtres, ce qui entre dans les totaux, vos propres tableaux de bord.",
+        },
+      },
+      {
+        slug: "parameters",
+        title: {
+          en: "Parameters",
+          de: "Parameter",
+          fr: "Paramètres",
+        },
+        blurb: {
+          en: "What each parameter does, its default, what is recalculated and what to leave alone.",
+          de: "Was jeder Parameter bewirkt, seine Vorgabe, was neu gerechnet wird und was du besser lässt.",
+          fr: "Ce que fait chaque paramètre, sa valeur par défaut, ce qui est recalculé et ce qu’il vaut mieux ne pas toucher.",
         },
       },
       {
@@ -144,6 +209,19 @@ export const DOC_GROUPS = [
           en: "Hail zones, the EAL formula with its defaults, calibration status, gross and net.",
           de: "Hagelzonen, die EAL-Formel mit ihren Vorgaben, Kalibrierungsstatus, brutto und netto.",
           fr: "Zones de grêle, formule de l’EAL et valeurs par défaut, statut de calibrage, brut et net.",
+        },
+      },
+      {
+        slug: "traceability",
+        title: {
+          en: "Worked example and audit trail",
+          de: "Rechenbeispiel und Nachvollziehbarkeit",
+          fr: "Exemple de calcul et traçabilité",
+        },
+        blurb: {
+          en: "One site calculated by hand, sources and versions, uncertainty, and how to cite a figure.",
+          de: "Ein Standort von Hand nachgerechnet, Quellen und Versionen, Unsicherheit und wie du eine Zahl zitierst.",
+          fr: "Un site calculé à la main, sources et versions, incertitude, et comment citer un chiffre.",
         },
       },
       {

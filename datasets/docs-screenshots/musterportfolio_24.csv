@@ -1,0 +1,25 @@
+﻿Standort-ID;Name;Straße;Hausnummer;PLZ;Ort;lat;lon;Versicherungssumme;Fahrzeugwert;Anzahl Fahrzeuge;Höchstentschädigung;Selbstbehalt;Geschäftsart;Gruppe;Vertriebspartner;Hagelnetz
+S-1001;Autohaus Gummersbach;Kölner Straße;260;51645;Gummersbach;51.0050027;7.5829016;1752000;24000;73;;;Neu;Muster-Gruppe Nord;Makler A;ja
+S-1003;Autohaus Simmerath;Schmiedstraße;6;52152;Simmerath;50.6089445;6.3007344;2688000;28000;96;500000;10 %, min. 2.500 €;Bestand;;Makler A;nein
+S-1005;Autohaus Petershagen;Dingbreite;5;32469;Petershagen;52.3752896;8.999245;2698000;38000;71;500000;5000;Neu;;Makler A;ja
+S-1007;Autohaus Bad Oeynhausen;Mindener Straße;18;32547;Bad Oeynhausen;52.2109543;8.8109086;3915000;45000;87;;;Neu;;Makler B;nein
+S-1009;Autohaus Radevormwald;Elberfelder Straße;153;42477;Radevormwald;51.2017529;7.3236067;5096000;28000;182;2000000;10 %, min. 2.500 €;Bestand;;Makler B;nein
+S-1011;Autohaus Hohenfurch;Wettersteinstraße;2;86978;Hohenfurch;47.8524212;10.8978602;1710000;38000;45;500000;5000;Bestand;;Makler B;
+S-1013;Autohaus Finsing;Erdinger Straße;10a;85464;Finsing;48.2223286;11.8039872;4800000;24000;200;;;Bestand;;Makler B;nein
+S-1015;Autohaus Günzburg;Robert-Koch-Straße;4;89312;Günzburg;48.4524424;10.2953604;3456000;32000;108;1000000;2500;Bestand;Muster-Gruppe Süd;Makler B;ja
+S-1017;Autohaus Oberhaching;Kolpingring;2;82041;Oberhaching;48.031381;11.5838544;5016000;24000;209;;2500;Bestand;Muster-Gruppe Nord;Makler A;nein
+S-1019;Autohaus Friedrichshafen;Ravensburger Straße;25-27;88046;Friedrichshafen;47.6598129;9.4984795;864000;24000;36;1000000;;Bestand;;Makler B;nein
+S-1021;Autohaus Obermarchtal;Ziegelhüttenweg;6;89611;Obermarchtal;48.2322578;9.5754248;5130000;38000;135;500000;10 %, min. 2.500 €;Neu;Muster-Gruppe Süd;Makler A;nein
+S-1023;Autohaus Weinheim;Lorscher Straße;7;69469;Weinheim;49.5585379;8.6496158;5040000;28000;180;1000000;1000;Bestand;;Makler A;ja
+S-1025;Autohaus Uchte;Mindener Straße;83;31600;Uchte;52.4915637;8.8921795;2508000;38000;66;500000;;Bestand;Muster-Gruppe Süd;Makler B;
+S-1027;Autohaus Bad Zwischenahn;Westersteder Straße;10;26160;Bad Zwischenahn;53.1927859;7.9798838;5344000;32000;167;500000;2500;Neu;Muster-Gruppe Süd;Makler A;ja
+S-1029;Autohaus Hanau;Hanauer Vorstadt;8;63450;Hanau;50.1376621;8.9120646;5472000;32000;171;2000000;2500;Neu;Muster-Gruppe Nord;Makler A;
+S-1031;Autohaus Bad Arolsen;Landstraße;11-15;34454;Bad Arolsen;51.3706757;8.9910312;3838000;38000;101;1000000;;Neu;;Makler B;
+S-1033;Autohaus Trier;Herzogenbuscher Straße;91;54292;Trier;49.7711226;6.6648281;2088000;24000;87;;1000;Bestand;;Makler B;ja
+S-1035;Autohaus Altenkirchen (Westerwald);Kölner Straße;98;57610;Altenkirchen (Westerwald);50.6901011;7.6247242;5814000;38000;153;;1000;Neu;Muster-Gruppe Nord;Makler A;nein
+S-1037;Autohaus Zwickau;Feodorstraße;10;08058;Zwickau;50.7434848;12.4859589;5600000;32000;175;1000000;;Bestand;Muster-Gruppe Nord;Makler A;nein
+S-1039;Autohaus Berlin 2;Seeburger Straße;27;13581;Berlin;52.5275025;13.1835755;5310000;45000;118;2000000;10 %, min. 2.500 €;Bestand;Muster-Gruppe Nord;Makler B;
+S-1041;Autohaus Husum;Robert-Koch-Straße;8-10;25813;Husum;54.4905521;9.0798176;6080000;32000;190;500000;2500;Bestand;Muster-Gruppe Nord;Makler B;ja
+S-1043;Autohaus Brieskow-Finkenheerd;Am Weinberg;16;15295;Brieskow-Finkenheerd;52.2655973;14.5735057;3360000;32000;105;500000;;Bestand;;Makler B;ja
+S-1045;Autohaus Elsteraue;Zeitzer Straße;18;06729;Elsteraue;51.0858781;12.1668748;4410000;45000;98;2000000;2500;Bestand;Muster-Gruppe Nord;Makler B;ja
+S-1047;Autohaus Hamburg;Werner-Otto-Straße;32;22179;Hamburg;53.5979516;10.0709875;6592000;32000;206;2000000;1000;Bestand;;Makler B;nein

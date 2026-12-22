@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import { A, Code, H2 } from "@/components/docs-blocks";
-import type { DocSlug } from "@/lib/docs-pages";
+import { DocsFigure, type Figure } from "@/components/docs-figure";
+import { type DocSlug, isDocSlug } from "@/lib/docs-pages";
 import type { Lang, Localized } from "@/lib/i18n";
 import { sitePath } from "@/lib/site";
 
@@ -18,6 +20,10 @@ export type Section = {
   list?: Localized<string[]>;
   /** Optional paragraphs after the list. */
   after?: Localized<string[]>;
+  /** Optional table after the text; cells may use the inline marks of `rich`. */
+  table?: { head: Localized<string[]>; rows: Localized<string[][]> };
+  /** Optional screenshot, placed after the first paragraph. */
+  figure?: Figure;
   /** Optional link to a page with more detail. */
   more?: { page: DocSlug; label: Localized };
 };
@@ -82,9 +88,15 @@ const SETTINGS: Section[] = [
     id: "ai-record-book",
     title: { en: "AI record book", de: "KI-Protokollbuch", fr: "Journal IA" },
     body: {
-      en: ["Records every request the app sends to an AI provider and every call another AI tool makes through the access described below: when, for which feature, to which model and server, how long it took and how many tokens it used, with the text sent and the answer. Images are counted, not stored. It stays on this computer. By default it keeps the newest 5,000 entries (1,000 to 100,000 can be chosen, with an optional maximum age); it can be exported as JSON or CSV, cleared or switched off. Useful to show auditors or your data protection team what left the app."],
-      de: ["Hält jede Anfrage fest, die die App an einen KI-Anbieter sendet, und jeden Aufruf, den ein anderes KI-Werkzeug über den unten beschriebenen Zugriff macht: wann, für welche Funktion, an welches Modell und welchen Server, wie lange es dauerte und wie viele Tokens es verbrauchte, dazu den gesendeten Text und die Antwort. Bilder werden gezählt, nicht gespeichert. Es bleibt auf diesem Computer. Ab Werk behält es die neuesten 5.000 Einträge (wählbar sind 1.000 bis 100.000, dazu ein optionales Höchstalter); es lässt sich als JSON oder CSV exportieren, leeren oder abschalten. Nützlich, um Prüfern oder dem Datenschutz zu zeigen, was die App verlassen hat."],
-      fr: ["Enregistre chaque requête que l’application envoie à un fournisseur d’IA et chaque appel qu’un autre outil d’IA effectue par l’accès décrit plus bas : quand, pour quelle fonction, à quel modèle et à quel serveur, la durée et le nombre de jetons consommés, avec le texte envoyé et la réponse. Les images sont comptées, pas enregistrées. Il reste sur cet ordinateur. Par défaut, il garde les 5 000 entrées les plus récentes (de 1 000 à 100 000 au choix, avec un âge maximal facultatif) ; il peut être exporté en JSON ou CSV, vidé ou désactivé. Utile pour montrer aux auditeurs ou à la protection des données ce qui a quitté l’application."],
+      en: [
+        "Lists every request to an AI provider and every call by another AI tool, with the text sent and the answer. It stays on this computer. You can limit, export, clear or switch it off here. [What it records](ai-memo#control)",
+      ],
+      de: [
+        "Führt jede Anfrage an einen KI-Anbieter und jeden Aufruf durch ein anderes KI-Werkzeug auf, mit gesendetem Text und Antwort. Es bleibt auf diesem Computer. Du kannst es hier begrenzen, exportieren, leeren oder abschalten. [Was es festhält](ai-memo#control)",
+      ],
+      fr: [
+        "Liste chaque requête à un fournisseur d’IA et chaque appel d’un autre outil d’IA, avec le texte envoyé et la réponse. Il reste sur cet ordinateur. Vous pouvez ici le limiter, l’exporter, le vider ou le désactiver. [Ce qu’il enregistre](ai-memo#control)",
+      ],
     },
   },
   {
@@ -110,16 +122,13 @@ const SETTINGS: Section[] = [
     title: { en: "Access for other AI tools", de: "Zugriff für andere KI-Werkzeuge", fr: "Accès pour d’autres outils IA" },
     body: {
       en: [
-        "For IT; also on the AI tab, and off by default. The opposite direction to MCP servers: here the app itself provides data. Other AI programs on this computer, such as Claude Desktop or Claude Code, can read the portfolio and, with a second switch, operate the app (open a portfolio, show a location, start an analysis). Every action appears in the app, and every call is written to the AI record book.",
-        "Only programs on this computer that hold the token (a kind of password for programs) get in. They receive names, postcode and town, hail zone, vehicle counts, EAL, exposure and sources; never notes, street addresses, coordinates or lot boundaries. The connected program may send this data to its own AI model.",
+        "Off by default. Lets AI programs on this computer, such as Claude Desktop, read the portfolio and, with a second switch, operate the app. They get in only with a token, never receive notes, street addresses, coordinates or lot boundaries, and may send what they read to their own AI model. IT can [block this access](it-admin#policy).",
       ],
       de: [
-        "Für die IT; ebenfalls im Reiter KI und ab Werk ausgeschaltet. Die Gegenrichtung zu MCP-Servern: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop oder Claude Code, können das Portfolio lesen und mit einem zweiten Schalter die App bedienen (Portfolio öffnen, Standort zeigen, Analyse starten). Jede Aktion erscheint in der App, und jeder Aufruf steht im KI-Protokollbuch.",
-        "Zugriff haben nur Programme auf diesem Computer, die das Token kennen (eine Art Passwort für Programme). Sie erhalten Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellen; nie Notizen, Straßenadressen, Koordinaten oder Grundstücksgrenzen. Das verbundene Programm kann diese Daten an sein eigenes KI-Modell senden.",
+        "Ab Werk aus. Lässt KI-Programme auf diesem Computer, etwa Claude Desktop, das Portfolio lesen und mit einem zweiten Schalter die App bedienen. Zugriff haben sie nur mit einem Token. Notizen, Straßenadressen, Koordinaten und Grundstücksgrenzen erhalten sie nie; was sie lesen, können sie an ihr eigenes KI-Modell senden. Die IT kann [diesen Zugriff sperren](it-admin#policy).",
       ],
       fr: [
-        "Pour le service informatique ; également dans l’onglet IA et désactivé par défaut. Le sens inverse des serveurs MCP : ici, l’application fournit elle-même des données. D’autres programmes d’IA sur cet ordinateur, comme Claude Desktop ou Claude Code, peuvent lire le portefeuille et, avec un second interrupteur, piloter l’application (ouvrir un portefeuille, afficher un site, lancer une analyse). Chaque action apparaît dans l’application, et chaque appel est inscrit au journal de l’IA.",
-        "Seuls les programmes de cet ordinateur qui connaissent le jeton (une sorte de mot de passe pour programmes) y accèdent. Ils reçoivent noms, code postal et ville, zone de grêle, nombre de véhicules, EAL, exposition et sources ; jamais les notes, adresses, coordonnées ni limites de terrain. Le programme connecté peut envoyer ces données à son propre modèle d’IA.",
+        "Désactivé par défaut. Permet à des programmes d’IA de cet ordinateur, comme Claude Desktop, de lire le portefeuille et, avec un second interrupteur, de piloter l’application. Ils n’y accèdent qu’avec un jeton, ne reçoivent jamais les notes, adresses, coordonnées ni limites de terrain, et peuvent envoyer ce qu’ils lisent à leur propre modèle d’IA. Le service informatique peut [bloquer cet accès](it-admin#policy).",
       ],
     },
   },
@@ -155,10 +164,32 @@ const SETTINGS: Section[] = [
   {
     id: "detection-model",
     title: { en: "Vehicle detection", de: "Fahrzeugerkennung", fr: "Détection des véhicules" },
+    figure: {
+      shot: "settings-vehicle-detection",
+      caption: {
+        en: "Settings → Data sources → “Vehicle detection”.",
+        de: "Einstellungen → Datenquellen → „Fahrzeugerkennung“.",
+        fr: "Réglages → Sources de données → « Détection des véhicules ».",
+      },
+      legend: {
+        en: ["“Installed”: vehicles are counted. “Not installed”: they are only estimated.", "Shows the version in use and lets you change the model."],
+        de: ["„Installiert“: Fahrzeuge werden gezählt. „Nicht installiert“: Sie werden nur geschätzt.", "Zeigt die verwendete Version und lässt dich das Modell wechseln."],
+        fr: ["« Installé » : les véhicules sont comptés. « Non installé » : ils sont seulement estimés.", "Affiche la version utilisée et permet de changer de modèle."],
+      },
+    },
     body: {
-      en: ["Install the detection model once when the app asks. It counts vehicles on the aerial image on this computer. Without it, the app only estimates the exposure from the lot area and shows no hail EAL."],
-      de: ["Das Erkennungsmodell einmal installieren, wenn die App danach fragt. Es zählt die Fahrzeuge im Luftbild auf diesem Computer. Ohne es schätzt die App nur die Exposure aus der Grundstücksfläche und zeigt keine Hagel-EAL."],
-      fr: ["Installez le modèle de détection une fois, quand l’application le propose. Il compte les véhicules sur l’image aérienne, sur cet ordinateur. Sans lui, l’application estime seulement l’exposition à partir de la surface du terrain et n’affiche pas d’EAL grêle."],
+      en: [
+        "Nothing to do as a rule: the installers contain the detection model, and the card shows “Installed”. The model counts vehicles on the aerial image on this computer.",
+        "If the card shows “Not installed”, choose “Install detection model”. Without the model the app only estimates the vehicles from the lot area, marks that as an estimate and shows no hail EAL. After installing, analyze the estimated sites again.",
+      ],
+      de: [
+        "In der Regel ist nichts zu tun: Die Installer enthalten das Erkennungsmodell, und die Karte zeigt „Installiert“. Das Modell zählt die Fahrzeuge im Luftbild auf diesem Computer.",
+        "Zeigt die Karte „Nicht installiert“, wähle „Erkennungsmodell installieren“. Ohne Modell schätzt die App die Fahrzeuge nur aus der Grundstücksfläche, markiert das als Schätzung und zeigt keine Hagel-EAL. Analysiere die geschätzten Standorte nach der Installation neu.",
+      ],
+      fr: [
+        "En général, rien à faire : les programmes d’installation contiennent le modèle de détection, et la carte affiche « Installé ». Le modèle compte les véhicules sur l’image aérienne, sur cet ordinateur.",
+        "Si la carte affiche « Non installé », choisissez « Installer le modèle de détection ». Sans modèle, l’application estime seulement les véhicules à partir de la surface du terrain, le signale comme estimation et n’affiche pas d’EAL grêle. Après l’installation, relancez l’analyse des sites estimés.",
+      ],
     },
     more: { page: "detection-model", label: { en: "Vehicle detection", de: "Fahrzeugerkennung", fr: "Détection des véhicules" } },
   },
@@ -204,15 +235,15 @@ const SETTINGS: Section[] = [
     title: { en: "Backup", de: "Datensicherung", fr: "Sauvegarde" },
     body: {
       en: [
-        "“Create backup” writes your portfolios, settings, chats and the AI record book into one file you choose. The image cache is not included, and stored access keys stay readable only for you on this computer. “Restore backup” replaces the current data, keeps the previous database as a copy and restarts the app.",
+        "“Create backup” writes your portfolios, settings, chats and the AI record book into one file you choose. The image cache is not included, and stored access keys stay readable only for you on this computer. “Restore backup” replaces the current data, keeps the previous database as a copy and restarts the app. For a new computer, see [moving to another computer](it-admin#move-to-another-computer).",
         "“Clear geocoding cache” removes the stored address lookups, which are otherwise kept for 30 days.",
       ],
       de: [
-        "„Backup erstellen“ schreibt deine Portfolios, Einstellungen, Chats und das KI-Protokollbuch in eine Datei deiner Wahl. Der Bild-Cache ist nicht enthalten, und gespeicherte Zugangsschlüssel bleiben nur für dich auf diesem Computer lesbar. „Backup wiederherstellen“ ersetzt die aktuellen Daten, behält die bisherige Datenbank als Kopie und startet die App neu.",
+        "„Backup erstellen“ schreibt deine Portfolios, Einstellungen, Chats und das KI-Protokollbuch in eine Datei deiner Wahl. Der Bild-Cache ist nicht enthalten, und gespeicherte Zugangsschlüssel bleiben nur für dich auf diesem Computer lesbar. „Backup wiederherstellen“ ersetzt die aktuellen Daten, behält die bisherige Datenbank als Kopie und startet die App neu. Für einen neuen Computer siehe [Umzug auf einen anderen Computer](it-admin#move-to-another-computer).",
         "„Geocoding-Cache leeren“ entfernt die gespeicherten Adressabfragen, die sonst 30 Tage aufbewahrt werden.",
       ],
       fr: [
-        "« Créer une sauvegarde » écrit vos portefeuilles, réglages, chats et le journal de l’IA dans un fichier de votre choix. Le cache d’images n’est pas inclus, et les clés d’accès enregistrées ne restent lisibles que pour vous sur cet ordinateur. « Restaurer une sauvegarde » remplace les données actuelles, conserve la base précédente en copie et redémarre l’application.",
+        "« Créer une sauvegarde » écrit vos portefeuilles, réglages, chats et le journal de l’IA dans un fichier de votre choix. Le cache d’images n’est pas inclus, et les clés d’accès enregistrées ne restent lisibles que pour vous sur cet ordinateur. « Restaurer une sauvegarde » remplace les données actuelles, conserve la base précédente en copie et redémarre l’application. Pour un nouvel ordinateur, voir [passer à un autre ordinateur](it-admin#move-to-another-computer).",
         "« Vider le cache de géocodage » supprime les recherches d’adresses enregistrées, conservées sinon pendant 30 jours.",
       ],
     },
@@ -222,7 +253,7 @@ const SETTINGS: Section[] = [
     id: "app-support",
     title: { en: "App & support", de: "App & Support", fr: "Application et support" },
     body: {
-      en: ["On the General tab. The update check asks the project’s releases at start-up and once a day; on Windows an update is downloaded and installed at the next restart, on macOS the app links to the release page. “Export diagnostics” writes a support file with versions, settings without keys, record counts and the recent log; it holds no portfolio, but the log can name sites you analysed. “Delete all data” removes the database, backups, cache and logs and restarts the app; only the detection model is kept."],
+      en: ["On the General tab. The update check asks the project’s releases at start-up and once a day; on Windows an update is downloaded and installed at the next restart, on macOS the app links to the release page. “Export diagnostics” writes a support file with versions, settings without keys, record counts and the recent log; it holds no portfolio, but the log can name sites you analyzed. “Delete all data” removes the database, backups, cache and logs and restarts the app; only the detection model is kept."],
       de: ["Im Tab Allgemein. Die Update-Prüfung fragt beim Start und einmal täglich die Releases des Projekts ab; unter Windows wird ein Update geladen und beim nächsten Neustart installiert, unter macOS verlinkt die App die Release-Seite. „Diagnose exportieren“ schreibt eine Support-Datei mit Versionen, Einstellungen ohne Schlüssel, Datensatzzahlen und dem jüngsten Protokoll; sie enthält kein Portfolio, das Protokoll kann aber analysierte Standorte nennen. „Alle Daten löschen“ entfernt Datenbank, Backups, Cache und Protokolle und startet die App neu; nur das Erkennungsmodell bleibt."],
       fr: ["Dans l’onglet Général. La vérification des mises à jour interroge les versions du projet au démarrage puis une fois par jour ; sous Windows, la mise à jour est téléchargée et installée au prochain redémarrage, sous macOS l’application renvoie vers la page des versions. « Exporter le diagnostic » écrit un fichier de support avec versions, réglages sans clés, nombres d’enregistrements et journal récent ; il ne contient aucun portefeuille, mais le journal peut nommer des sites analysés. « Supprimer toutes les données » efface la base, les sauvegardes, le cache et les journaux, puis redémarre l’application ; seul le modèle de détection est conservé."],
     },
@@ -251,9 +282,9 @@ const GLOSSARY: Term[] = [
     de: "Ein kleines KI-Modell, das Objekte in Bildern findet, hier Fahrzeuge im Luftbild. Es läuft auf deinem Computer und braucht keinen KI-Anbieter.",
     fr: "Un petit modèle d’IA qui trouve des objets dans des images, ici les véhicules sur les images aériennes. Il fonctionne sur votre ordinateur et ne nécessite aucun fournisseur d’IA." } },
   { id: "eal", term: { en: "EAL (expected annual loss)", de: "EAL (erwarteter Jahresschaden)", fr: "EAL (perte annuelle attendue)" }, text: {
-    en: "The hail damage to expect at a location on average per year: number of vehicles × how often hail of each size occurs in the hail zone × the damage per vehicle. A screening estimate, not a price.",
-    de: "Der Hagelschaden, der an einem Standort im Mittel pro Jahr zu erwarten ist: Fahrzeugzahl × wie oft Hagel welcher Größe in der Hagelzone fällt × Schaden je Fahrzeug. Eine Screening-Schätzung, kein Preis.",
-    fr: "Les dommages de grêle attendus en moyenne par an sur un site : nombre de véhicules × fréquence de la grêle de chaque taille dans la zone × dommage par véhicule. Une estimation de screening, pas un prix." } },
+    en: "The hail damage to expect at a location on average per year: number of vehicles × damage rate of the postcode (λ) × mean loss per damaged vehicle. A screening estimate, not a price. [The formula](hail-model#expected-annual-loss)",
+    de: "Der Hagelschaden, der an einem Standort im Mittel pro Jahr zu erwarten ist: Fahrzeugzahl × Schadenrate der Postleitzahl (λ) × mittlerer Schaden je beschädigtem Fahrzeug. Eine Screening-Schätzung, kein Preis. [Die Formel](hail-model#expected-annual-loss)",
+    fr: "Les dommages de grêle attendus en moyenne par an sur un site : nombre de véhicules × taux de dommage du code postal (λ) × dommage moyen par véhicule endommagé. Une estimation de screening, pas un prix. [La formule](hail-model#expected-annual-loss)" } },
   { id: "esri", term: { en: "Esri World Imagery", de: "Esri World Imagery", fr: "Esri World Imagery" }, text: {
     en: "A worldwide image map by the company Esri. In Germany it shows official aerial images at some locations and satellite images (30–50 cm per pixel) at others.",
     de: "Eine weltweite Bildkarte der Firma Esri. In Deutschland zeigt sie an manchen Standorten amtliche Luftbilder, an anderen Satellitenbilder (30–50 cm pro Pixel).",
@@ -275,14 +306,14 @@ const GLOSSARY: Term[] = [
     de: "Ein offener Standard, über den KI-Assistenten Werkzeuge und Daten anderer Programme nutzen. Die App kann im Chat MCP-Server nutzen und selbst MCP-Server für Werkzeuge wie Claude sein.",
     fr: "Un standard ouvert par lequel les assistants IA utilisent les outils et les données d’autres programmes. L’application peut utiliser des serveurs MCP dans son chat et être elle-même un serveur MCP pour des outils comme Claude." } },
   { id: "orthophoto", term: { en: "Orthophoto (official aerial image)", de: "Orthophoto (amtliches Luftbild)", fr: "Orthophoto (image aérienne officielle)" }, text: {
-    en: "An aerial photo from a survey flight, corrected so that it is true to scale like a map. German states publish them at 10–20 cm per pixel and refly every two to three years.",
-    de: "Ein Luftbild aus einem Bildflug, so entzerrt, dass es maßstabsgetreu wie eine Karte ist. Die Bundesländer veröffentlichen sie mit 10–20 cm pro Pixel und befliegen alle zwei bis drei Jahre neu.",
-    fr: "Une photo aérienne issue d’un vol, corrigée pour être à l’échelle comme une carte. Les Länder allemands les publient à 10–20 cm par pixel et refont un vol tous les deux à trois ans." } },
+    en: "An aerial photo from a survey flight, corrected so that it is true to scale like a map. German states publish them at 10–20 cm per pixel and refly every few years, so an image is usually one to three years old.",
+    de: "Ein Luftbild aus einem Bildflug, so entzerrt, dass es maßstabsgetreu wie eine Karte ist. Die Bundesländer veröffentlichen sie mit 10–20 cm pro Pixel und fliegen alle paar Jahre neu; ein Bild ist deshalb meist ein bis drei Jahre alt.",
+    fr: "Une photo aérienne issue d’un vol, corrigée pour être à l’échelle comme une carte. Les Länder allemands les publient à 10–20 cm par pixel et refont un vol à quelques années d’intervalle ; une image a donc le plus souvent un à trois ans." } },
   { id: "openstreetmap", term: { en: "OpenStreetMap / Overpass", de: "OpenStreetMap / Overpass", fr: "OpenStreetMap / Overpass" }, text: {
     en: "OpenStreetMap is a free world map made by volunteers. Overpass is the service the app uses to ask it for buildings, areas and dealers.",
     de: "OpenStreetMap ist eine freie Weltkarte, die Freiwillige erstellen. Overpass ist der Dienst, über den die App dort Gebäude, Flächen und Händler abfragt.",
     fr: "OpenStreetMap est une carte libre du monde réalisée par des bénévoles. Overpass est le service par lequel l’application y demande bâtiments, surfaces et concessionnaires." } },
-  { id: "resolution", term: { en: "Resolution (cm per pixel)", de: "Auflösung (cm pro Pixel)", fr: "Résolution (cm par pixel)" }, text: {
+  { id: "resolution", term: { en: "Resolution (cm per pixel, GSD)", de: "Auflösung (cm pro Pixel, GSD)", fr: "Résolution (cm par pixel, GSD)" }, text: {
     en: "How much ground one image pixel covers. At 10 cm a car is about 45 × 18 pixels, at 50 cm only about 9 × 4. Vehicle counting needs 25 cm or finer.",
     de: "Wie viel Boden ein Bildpunkt abdeckt. Bei 10 cm ist ein Auto etwa 45 × 18 Pixel groß, bei 50 cm nur etwa 9 × 4. Die Fahrzeugzählung braucht 25 cm oder feiner.",
     fr: "La surface au sol couverte par un pixel. À 10 cm, une voiture fait environ 45 × 18 pixels, à 50 cm seulement 9 × 4 environ. Le comptage des véhicules demande 25 cm ou mieux." } },
@@ -300,16 +331,59 @@ const GLOSSARY: Term[] = [
     fr: "Deux façons courantes dont un serveur fournit des images de carte en petits carrés (tuiles). Le service informatique en a besoin pour connecter son propre service d’imagerie ; pas les souscripteurs." } },
 ];
 
-/** Renders `code` spans inside a plain string. */
-function rich(text: string): React.ReactNode {
-  const parts = text.split("`");
+/**
+ * Inline marks in the page texts: `code`, **bold** and links to another
+ * docs page as [label](slug) or [label](slug#anchor).
+ */
+export function rich(text: string): React.ReactNode {
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([a-z-]+(?:#[a-z0-9-]+)?\))/);
   if (parts.length === 1) return text;
-  return parts.map((part, i) => (i % 2 === 1 ? <Code key={i}>{part}</Code> : part));
+  return parts.map((part, i) => {
+    if (i % 2 === 0) return part;
+    if (part.startsWith("`")) return <Code key={i}>{part.slice(1, -1)}</Code>;
+    if (part.startsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    const [, label, slug, hash = ""] = /^\[(.+)\]\(([a-z-]+)(#.+)?\)$/.exec(part) ?? [];
+    if (!isDocSlug(slug)) throw new Error(`Unknown docs page in link: ${part}`);
+    return (
+      <A key={i} href={sitePath("settings", slug, hash)}>
+        {label}
+      </A>
+    );
+  });
+}
+
+function SectionTable({ head, rows }: { head: string[]; rows: string[][] }): React.JSX.Element {
+  return (
+    <div className="mt-4 overflow-x-auto rounded-lg border">
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-left">
+          <tr>
+            {head.map((h) => (
+              <th key={h} className="px-3 py-2 font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j} className="px-3 py-2 align-top">
+                  {rich(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 const GLOSSARY_WORKFLOW: Term[] = [
   { id: "accumulation", term: { en: "Accumulation", de: "Kumulation", fr: "Cumul" }, text: {
-    en: "Sites that lie close together and can be hit by the same storm. Two sites belong together when they are at most 10 km apart (adjustable); neighbours chain, so an accumulation can be larger than that.",
+    en: "Sites that lie close together and can be hit by the same storm. Two sites belong together when they are at most 10 km apart (adjustable); neighbors chain, so an accumulation can be larger than that.",
     de: "Standorte, die nah beieinander liegen und vom selben Unwetter getroffen werden können. Zwei Standorte gehören zusammen, wenn sie höchstens 10 km auseinander liegen (einstellbar); Nachbarn verketten sich, eine Kumulation kann also größer sein.",
     fr: "Des sites proches les uns des autres, susceptibles d’être touchés par le même orage. Deux sites vont ensemble s’ils sont distants d’au plus 10 km (réglable) ; les voisins s’enchaînent, un cumul peut donc être plus étendu." } },
   { id: "calibration-status", term: { en: "Calibration status", de: "Kalibrierungsstatus", fr: "Statut de calibrage" }, text: {
@@ -326,7 +400,7 @@ const GLOSSARY_WORKFLOW: Term[] = [
     fr: "Toutes les images aériennes archivées d’un site, avec les véhicules comptés sur chacune. Elle montre les variations du stock ; les chiffres de risque gardent le comptage propre au site." } },
   { id: "loss-scenario", term: { en: "Loss scenario", de: "Schadenszenario", fr: "Scénario de sinistre" }, text: {
     en: "The exposure of an accumulation × a fixed damage rate (15 % by default). A what-if figure, not a PML from a catastrophe model.",
-    de: "Die Exposure einer Kumulation × ein fester Schadensatz (ab Werk 15 %). Eine Was-wäre-wenn-Zahl, kein PML aus einem Katastrophenmodell.",
+    de: "Das Exposure einer Kumulation × ein fester Schadensatz (ab Werk 15 %). Eine Was-wäre-wenn-Zahl, kein PML aus einem Katastrophenmodell.",
     fr: "L’exposition d’un cumul × un taux de dommage fixe (15 % par défaut). Un chiffre hypothétique, pas un PML issu d’un modèle catastrophe." } },
   { id: "maximum-indemnity", term: { en: "Maximum indemnity and deductible", de: "Höchstentschädigung und Selbstbehalt", fr: "Indemnité maximale et franchise" }, text: {
     en: "Contract terms per site and loss event. The net figures subtract the deductible and stop at the maximum indemnity; the gross figures ignore both.",
@@ -342,8 +416,167 @@ const GLOSSARY_WORKFLOW: Term[] = [
     fr: "Votre propre décision par site pour le dossier : Ouvert, Souscrire, Avec conditions ou Refuser. L’application ne le fixe ni ne le recommande jamais." } },
   { id: "sum-insured", term: { en: "Sum insured", de: "Versicherungssumme", fr: "Somme assurée" }, text: {
     en: "The value of the stock as declared in the contract. The app compares it with the counted exposure and uses it as exposure while no count exists.",
-    de: "Der im Vertrag deklarierte Wert des Bestands. Die App vergleicht ihn mit der gezählten Exposure und nutzt ihn als Exposure, solange es keine Zählung gibt.",
+    de: "Der im Vertrag deklarierte Wert des Bestands. Die App vergleicht ihn mit dem gezählten Exposure und nutzt ihn als Exposure, solange es keine Zählung gibt.",
     fr: "La valeur du stock déclarée au contrat. L’application la compare à l’exposition comptée et l’utilise comme exposition tant qu’il n’y a pas de comptage." } },
+];
+
+const GLOSSARY_CALCULATION: Term[] = [
+  { id: "damage-rate", term: { en: "Damage rate (scenario damage share)", de: "Schadensatz (Szenarioquote)", fr: "Taux de dommage (taux de scénario)" }, text: {
+    en: "The share of the exposure that is lost in a scenario, 15 % by default for the loss scenario. An assumption, and not the frequency λ. [The four rates](parameters#portfolio-scenarios)",
+    de: "Der Anteil des Exposures, der in einem Szenario verloren geht, beim Schadenszenario ab Werk 15 %. Eine Annahme und nicht die Häufigkeit λ. [Die vier Sätze](parameters#portfolio-scenarios)",
+    fr: "La part de l’exposition perdue dans un scénario, 15 % par défaut pour le scénario de sinistre. Une hypothèse, à ne pas confondre avec la fréquence λ. [Les quatre taux](parameters#portfolio-scenarios)" } },
+  { id: "hail-score", term: { en: "Hail score and hazard level", de: "Hagel-Score und Gefährdungsstufe", fr: "Score grêle et niveau d’aléa" }, text: {
+    en: "Two other ways to state the hail zone: the score from 0 to 100, the level in words from very low to very high. Neither is a tariff class, and neither gives a loss in euros. [Hail zone](hail-model#hail-zone)",
+    de: "Zwei andere Schreibweisen der Hagelzone: der Score von 0 bis 100, die Stufe in Worten von sehr gering bis sehr hoch. Beide sind keine Tarifklasse und kein Schaden in Euro. [Hagelzone](hail-model#hail-zone)",
+    fr: "Deux autres façons d’exprimer la zone de grêle : le score de 0 à 100, le niveau en mots de très faible à très élevé. Ni l’un ni l’autre n’est une classe tarifaire ou un sinistre en euros. [Zone de grêle](hail-model#hail-zone)" } },
+  { id: "rank", term: { en: "Rank", de: "Rang", fr: "Rang" }, text: {
+    en: "The place of a site by hail EAL among the sites that have one. Rank 1 has the highest expected loss; it is not a grade. [In the site detail](site-detail#overview)",
+    de: "Der Platz eines Standorts nach Hagel-EAL unter allen Standorten, die eine haben. Rang 1 hat den höchsten erwarteten Schaden; er ist keine Note. [Im Standortdetail](site-detail#overview)",
+    fr: "La place d’un site selon l’EAL grêle parmi les sites qui en ont une. Le rang 1 a la perte attendue la plus élevée ; ce n’est pas une note. [Dans le détail du site](site-detail#overview)" } },
+  { id: "parking-capacity", term: { en: "Parking capacity", de: "Stellplatzkapazität", fr: "Capacité de stationnement" }, text: {
+    en: "How many vehicles a lot has room for: lot area ÷ 25 m² (adjustable). A rough check of the count, not the underwriting capacity. [Parameter](parameters#exposure)",
+    de: "Wie viele Fahrzeuge auf ein Gelände passen: Grundstücksfläche ÷ 25 m² (einstellbar). Eine grobe Kontrolle der Zählung, nicht die Zeichnungskapazität. [Parameter](parameters#exposure)",
+    fr: "Combien de véhicules tiennent sur un terrain : surface ÷ 25 m² (réglable). Un contrôle grossier du comptage, pas la capacité de souscription. [Paramètre](parameters#exposure)" } },
+  { id: "median", term: { en: "Median", de: "Median", fr: "Médiane" }, text: {
+    en: "The middle value: half of the counts are higher, half lower. One unusual image barely moves it, unlike the mean. [Stock over time](stock-over-time#figures)",
+    de: "Der mittlere Wert: Die Hälfte der Zählungen liegt darüber, die Hälfte darunter. Ein ungewöhnliches Bild verschiebt ihn kaum, anders als den Mittelwert. [Bestand über die Zeit](stock-over-time#figures)",
+    fr: "La valeur du milieu : la moitié des comptages est plus haute, l’autre plus basse. Une image inhabituelle la déplace à peine, contrairement à la moyenne. [Stock dans le temps](stock-over-time#figures)" } },
+  { id: "lambda", term: { en: "λ (lambda, damage frequency)", de: "λ (Lambda, Schadenhäufigkeit)", fr: "λ (lambda, fréquence de dommage)" }, text: {
+    en: "How many hail damages one vehicle has per year, as an average of its postcode. 0.002356 is about 2.4 damages per 1,000 vehicles and year. It is not a rate for dealer lots. [What λ says](traceability#what-lambda-means)",
+    de: "Wie viele Hagelschäden ein Fahrzeug pro Jahr hat, als Durchschnitt seiner Postleitzahl. 0,002356 sind rund 2,4 Schäden je 1.000 Fahrzeuge und Jahr. Es ist keine Rate für Händlergelände. [Was λ sagt](traceability#what-lambda-means)",
+    fr: "Combien de dommages de grêle un véhicule subit par an, en moyenne dans son code postal. 0,002356 correspond à environ 2,4 dommages pour 1 000 véhicules par an. Ce n’est pas un taux pour les parcs de concessionnaires. [Ce que dit λ](traceability#what-lambda-means)" } },
+  { id: "pml", term: { en: "PML (probable maximum loss)", de: "PML (wahrscheinlicher Höchstschaden)", fr: "PML (sinistre maximal probable)" }, text: {
+    en: "The loss that is not exceeded with a stated probability, usually from a catastrophe model. This app calculates none. Its loss scenario is a fixed percentage and no substitute. [PML fields](parameters#pml)",
+    de: "Der Schaden, der mit einer angegebenen Wahrscheinlichkeit nicht überschritten wird, meist aus einem Katastrophenmodell. Diese App berechnet keinen. Ihr Schadenszenario ist ein fester Prozentsatz und kein Ersatz. [PML-Felder](parameters#pml)",
+    fr: "Le sinistre qui n’est pas dépassé avec une probabilité donnée, généralement issu d’un modèle catastrophe. Cette application n’en calcule pas. Son scénario de sinistre est un pourcentage fixe et ne le remplace pas. [Champs PML](parameters#pml)" } },
+  { id: "return-period", term: { en: "Return period", de: "Wiederkehrperiode", fr: "Période de retour" }, text: {
+    en: "The average time between two events of at least a given size, for example a 100-year event. The app states none, and it cannot be derived from λ.",
+    de: "Der mittlere Abstand zwischen zwei Ereignissen mindestens einer bestimmten Größe, etwa ein 100-jährliches Ereignis. Die App nennt keine, und aus λ lässt sie sich nicht ableiten.",
+    fr: "Le temps moyen entre deux événements d’au moins une taille donnée, par exemple un événement centennal. L’application n’en indique pas, et on ne peut pas la déduire de λ." } },
+  { id: "severity", term: { en: "Severity (mean loss per vehicle, S)", de: "Schadenhöhe (Schaden je Fahrzeug, S)", fr: "Dommage par véhicule (S)" }, text: {
+    en: "What a damaged vehicle costs on average, in three classes: small, medium and large. p is the share of each class. Specialists also speak of vulnerability. [In the calculation](traceability#worked-example)",
+    de: "Was ein beschädigtes Fahrzeug im Mittel kostet, in drei Klassen: klein, mittel und groß. p ist der Anteil jeder Klasse. Fachleute sprechen auch von Vulnerabilität. [In der Rechnung](traceability#worked-example)",
+    fr: "Ce que coûte en moyenne un véhicule endommagé, en trois classes : petit, moyen et grand. p est la part de chaque classe. Les spécialistes parlent aussi de vulnérabilité. [Dans le calcul](traceability#worked-example)" } },
+  { id: "severity-cap", term: { en: "Severity cap", de: "Schadenbegrenzung auf den Fahrzeugwert", fr: "Plafonnement à la valeur du véhicule" }, text: {
+    en: "A damage never counts for more than the vehicle is worth. With the defaults this matters only below €13,991 per vehicle. [Effect of the vehicle value](traceability#vehicle-value)",
+    de: "Ein Schaden zählt nie mehr, als das Fahrzeug wert ist. Mit den Vorgaben spielt das nur unter 13.991 € je Fahrzeug eine Rolle. [Wirkung des Fahrzeugwerts](traceability#vehicle-value)",
+    fr: "Un dommage ne compte jamais plus que la valeur du véhicule. Avec les valeurs par défaut, cela ne joue que sous 13 991 € par véhicule. [Effet de la valeur](traceability#vehicle-value)" } },
+  { id: "price-level", term: { en: "Price level", de: "Preisstand", fr: "Niveau de prix" }, text: {
+    en: "The year whose repair prices an amount stands for. The default losses per vehicle are at 2025 prices; the app does not adjust them for inflation.",
+    de: "Das Jahr, dessen Reparaturpreise ein Betrag abbildet. Die vorgegebenen Schäden je Fahrzeug haben den Preisstand 2025; die App rechnet keine Teuerung ein.",
+    fr: "L’année dont un montant reflète les prix de réparation. Les dommages par défaut sont aux prix de 2025 ; l’application ne les ajuste pas à l’inflation." } },
+  { id: "gross-net", term: { en: "Gross and net", de: "Brutto und netto", fr: "Brut et net" }, text: {
+    en: "Gross is the loss before contract terms. Net is after the deductible and at most the maximum indemnity. Only amounts in euros are applied, not a deductible stated as text. [Net figures](hail-model#net)",
+    de: "Brutto ist der Schaden vor den Vertragsbedingungen. Netto ist nach Selbstbehalt und höchstens die Höchstentschädigung. Berücksichtigt werden nur Beträge in Euro, kein Selbstbehalt als Text. [Nettozahlen](hail-model#net)",
+    fr: "Le brut est le sinistre avant les conditions du contrat. Le net est après franchise et au plus égal à l’indemnité maximale. Seuls les montants en euros sont pris en compte, pas une franchise indiquée en texte. [Chiffres nets](hail-model#net)" } },
+  { id: "chaining", term: { en: "Chaining", de: "Verkettung", fr: "Chaînage" }, text: {
+    en: "Two sites that are far apart belong to one accumulation when sites between them form a chain of neighbors. [Example](hail-scenarios#accumulation-example)",
+    de: "Zwei weit entfernte Standorte gehören zu einer Kumulation, wenn Standorte dazwischen eine Kette von Nachbarn bilden. [Beispiel](hail-scenarios#accumulation-example)",
+    fr: "Deux sites éloignés appartiennent à un même cumul si des sites intermédiaires forment une chaîne de voisins. [Exemple](hail-scenarios#accumulation-example)" } },
+  { id: "capacity", term: { en: "Underwriting capacity", de: "Zeichnungskapazität", fr: "Capacité de souscription" }, text: {
+    en: "The exposure you are willing to hold per accumulation or hail zone. You set it; the app shows how much is used. [Worked example](hail-scenarios#capacity)",
+    de: "Das Exposure, das ihr je Kumulation oder Hagelzone tragen wollt. Du legst sie fest; die App zeigt, wie viel belegt ist. [Rechenbeispiel](hail-scenarios#capacity)",
+    fr: "L’exposition que vous acceptez de porter par cumul ou par zone de grêle. Vous la fixez ; l’application montre la part utilisée. [Exemple calculé](hail-scenarios#capacity)" } },
+  { id: "declined", term: { en: "Declined site", de: "Abgelehnter Standort", fr: "Site refusé" }, text: {
+    en: "A site with the review status “Decline”. It stays in lists and exports but counts in no portfolio sum, accumulation or capacity. Storms, a drawn corridor, the bars of the hail-zone chart and the as-if history still count it. [What counts where](dashboard#what-counts)",
+    de: "Ein Standort mit dem Prüfstatus „Ablehnen“. Er bleibt in Listen und Exporten, zählt aber in keiner Portfoliosumme, Kumulation oder Kapazität. Unwetter, ein gezeichneter Korridor, die Balken der Hagelzonen-Verteilung und die As-if-Historie zählen ihn weiter mit. [Was wo mitzählt](dashboard#what-counts)",
+    fr: "Un site au statut « Refuser ». Il reste dans les listes et les exports, mais ne compte dans aucun total du portefeuille, cumul ou capacité. Les orages, un couloir dessiné, les barres de la répartition par zone et l’historique as-if le comptent toujours. [Ce qui compte où](dashboard#what-counts)" } },
+  { id: "new-business", term: { en: "Existing and new business", de: "Bestands- und Neugeschäft", fr: "Portefeuille existant et affaires nouvelles" }, text: {
+    en: "Existing business is already insured, new business is on offer. Both count in accumulations and capacity; a hail scenario counts new business only when you include it. [Scenarios](hail-scenarios#scenarios)",
+    de: "Bestandsgeschäft ist schon versichert, Neugeschäft liegt als Angebot vor. Beide zählen in Kumulationen und Kapazität; ein Hagel-Szenario zählt Neugeschäft nur, wenn du es einbeziehst. [Szenarien](hail-scenarios#scenarios)",
+    fr: "Le portefeuille existant est déjà assuré, les affaires nouvelles sont à l’étude. Les deux comptent dans les cumuls et la capacité ; un scénario de grêle ne compte les affaires nouvelles que si vous les incluez. [Scénarios](hail-scenarios#scenarios)" } },
+  { id: "review-point", term: { en: "Review note and review item", de: "Prüfhinweis und Prüfpunkt", fr: "Point à vérifier et motif de vérification" }, text: {
+    en: "A review note comes from a fixed portfolio rule, stands on the dashboard and goes away with its cause. A review item is an open question at one site, such as an uncertain boundary, and you close it in the review queue. [Rules of the notes](dashboard#review-notes)",
+    de: "Ein Prüfhinweis folgt einer festen Portfolioregel, steht im Dashboard und verschwindet mit seiner Ursache. Ein Prüfpunkt ist eine offene Frage an einem Standort, etwa eine unsichere Grenze; du schließt ihn in der Prüfliste. [Regeln der Hinweise](dashboard#review-notes)",
+    fr: "Un point à vérifier suit une règle fixe du portefeuille, figure dans le tableau de bord et disparaît avec sa cause. Un motif de vérification est une question ouverte sur un site, par exemple une limite incertaine ; vous le clôturez dans la file de vérification. [Règles des points](dashboard#review-notes)" } },
+  { id: "review-queue", term: { en: "Review queue", de: "Prüfliste", fr: "File de vérification" }, text: {
+    en: "The list of sites with open review items, highest hail EAL first. “Review (n)” opens it. [How it works](review#queue)",
+    de: "Die Liste der Standorte mit offenen Prüfpunkten, die höchste Hagel-EAL zuerst. „Prüfen (n)“ öffnet sie. [So funktioniert sie](review#queue)",
+    fr: "La liste des sites avec des motifs ouverts, l’EAL grêle la plus élevée en premier. « Vérifier (n) » l’ouvre. [Fonctionnement](review#queue)" } },
+  { id: "underwriting-note", term: { en: "Underwriting note", de: "Underwriting-Notiz", fr: "Note de souscription" }, text: {
+    en: "Your own free text at a site, under “Contract & notes”. It never goes to an AI provider and enters an export only when you include notes. [Scope and notes](reports#scope)",
+    de: "Dein eigener Freitext an einem Standort, unter „Vertrag & Notizen“. Er geht nie an einen KI-Anbieter und steht nur in einem Export, wenn du Notizen aufnimmst. [Umfang und Notizen](reports#scope)",
+    fr: "Votre texte libre sur un site, sous « Contrat & notes ». Il n’est jamais envoyé à un fournisseur d’IA et ne figure dans un export que si vous incluez les notes. [Étendue et notes](reports#scope)" } },
+  { id: "dropped-site", term: { en: "Dropped site (departure)", de: "Weggefallener Standort (Abgang)", fr: "Site sorti (départ)" }, text: {
+    en: "A site in the portfolio that the renewal file no longer names. It stays and counts until you remove it. Not the same as a declined site. [Renewal](reports#renewal)",
+    de: "Ein Standort im Portfolio, den die Erneuerungsdatei nicht mehr nennt. Er bleibt und zählt mit, bis du ihn entfernst. Nicht dasselbe wie ein abgelehnter Standort. [Erneuerung](reports#renewal)",
+    fr: "Un site du portefeuille que le fichier de renouvellement ne cite plus. Il reste et compte tant que vous ne le supprimez pas. À ne pas confondre avec un site refusé. [Renouvellement](reports#renewal)" } },
+  { id: "sub-portfolio", term: { en: "Sub-portfolio", de: "Teilportfolio", fr: "Sous-portefeuille" }, text: {
+    en: "A name from your import file that groups sites, for example by region. You can filter by it; it changes no figure. [Filters](dashboard#filters)",
+    de: "Ein Name aus deiner Importdatei, der Standorte zusammenfasst, etwa nach Region. Du kannst danach filtern; er ändert keine Zahl. [Filter](dashboard#filters)",
+    fr: "Un nom issu de votre fichier d’import qui regroupe des sites, par exemple par région. Vous pouvez filtrer selon lui ; il ne change aucun chiffre. [Filtres](dashboard#filters)" } },
+  { id: "hail-protection", term: { en: "Hail protection", de: "Hagelschutz", fr: "Protection grêle" }, text: {
+    en: "Hail nets, canopies or halls over the vehicles. You record it as an answer to a site question or in the import. It lowers neither the EAL nor a scenario. [Site questions](settings#site-questions)",
+    de: "Hagelnetze, Überdachungen oder Hallen über den Fahrzeugen. Du hältst ihn als Antwort auf eine Standort-Frage oder im Import fest. Er senkt weder die EAL noch ein Szenario. [Standort-Fragen](settings#site-questions)",
+    fr: "Filets, auvents ou halls au-dessus des véhicules. Vous l’indiquez en réponse à une question sur le site ou dans l’import. Elle ne réduit ni l’EAL ni un scénario. [Questions sur le site](settings#site-questions)" } },
+  { id: "reinsurance-threshold", term: { en: "Reinsurance threshold", de: "Rückversicherungs-Schwelle", fr: "Seuil de réassurance" }, text: {
+    en: "The exposure above which the app asks you to check an accumulation for reinsurance, €50 million by default. It is also the capacity of each accumulation. It knows nothing of your treaties. [Set it](parameters#portfolio-scenarios)",
+    de: "Das Exposure, ab dem die App dich bittet, für eine Kumulation den Rückversicherungsbedarf zu prüfen, ab Werk 50 Mio. €. Sie ist zugleich die Kapazität jeder Kumulation. Eure Verträge kennt sie nicht. [Einstellen](parameters#portfolio-scenarios)",
+    fr: "L’exposition à partir de laquelle l’application vous demande de vérifier le besoin de réassurance d’un cumul, 50 millions d’euros par défaut. C’est aussi la capacité de chaque cumul. Il ne tient pas compte de vos traités. [Le régler](parameters#portfolio-scenarios)" } },
+  { id: "snapshot", term: { en: "Snapshot", de: "Stand (gespeicherter)", fr: "État enregistré" }, text: {
+    en: "A stored copy of the portfolio’s figures at one moment, made with “Save snapshot”. You can compare the portfolio with it later. [Compare](reports#compare)",
+    de: "Eine gespeicherte Kopie der Portfoliozahlen zu einem Zeitpunkt, angelegt mit „Stand speichern“. Damit lässt sich das Portfolio später vergleichen. [Vergleichen](reports#compare)",
+    fr: "Une copie des chiffres du portefeuille à un moment donné, créée avec « Enregistrer l’état ». Vous pouvez ensuite y comparer le portefeuille. [Comparer](reports#compare)" } },
+  { id: "template", term: { en: "Parameter template", de: "Parametervorlage", fr: "Modèle de paramètres" }, text: {
+    en: "A stored set of parameters that you can apply to another portfolio. [Templates](parameters#templates)",
+    de: "Ein gespeicherter Satz Parameter, den du auf ein anderes Portfolio anwenden kannst. [Vorlagen](parameters#templates)",
+    fr: "Un jeu de paramètres enregistré que vous pouvez appliquer à un autre portefeuille. [Modèles](parameters#templates)" } },
+  { id: "parameter-id", term: { en: "Parameter ID", de: "Parameter-ID", fr: "ID des paramètres" }, text: {
+    en: "A short code for the set of assumptions behind a result, such as `p1-1cv4zwm`. Same code and same risk model: same assumptions. [Versions](traceability#version-trail)",
+    de: "Ein kurzer Code für den Satz Annahmen hinter einem Ergebnis, etwa `p1-1cv4zwm`. Gleicher Code und gleiches Risikomodell: gleiche Annahmen. [Versionen](traceability#version-trail)",
+    fr: "Un code court pour le jeu d’hypothèses d’un résultat, par exemple `p1-1cv4zwm`. Même code et même modèle de risque : mêmes hypothèses. [Versions](traceability#version-trail)" } },
+  { id: "storm-track", term: { en: "Storm track and reach", de: "Zugbahn und Wirkradius", fr: "Trajectoire et portée" }, text: {
+    en: "The path a hail storm takes across the map. A site counts as hit when the storm passes within the reach, 1 km by default. [Scenarios](hail-scenarios#scenarios)",
+    de: "Der Weg, den ein Hagelunwetter über die Karte nimmt. Ein Standort gilt als getroffen, wenn das Unwetter innerhalb des Wirkradius vorbeizieht, ab Werk 1 km. [Szenarien](hail-scenarios#scenarios)",
+    fr: "Le chemin d’un orage de grêle sur la carte. Un site est touché lorsque l’orage passe dans sa portée, 1 km par défaut. [Scénarios](hail-scenarios#scenarios)" } },
+  { id: "catastrophe-model", term: { en: "Catastrophe model", de: "Katastrophenmodell", fr: "Modèle catastrophe" }, text: {
+    en: "Software that simulates many years of possible events and derives a distribution of losses. This app is not one: it calculates an annual average and single what-if events.",
+    de: "Software, die viele Jahre möglicher Ereignisse simuliert und daraus eine Verteilung der Schäden ableitet. Diese App ist keines: Sie rechnet einen Jahresdurchschnitt und einzelne Was-wäre-wenn-Ereignisse.",
+    fr: "Un logiciel qui simule de nombreuses années d’événements possibles et en tire une distribution des sinistres. Cette application n’en est pas un : elle calcule une moyenne annuelle et des événements hypothétiques isolés." } },
+  { id: "confidence", term: { en: "Confidence", de: "Konfidenz und Sicherheit", fr: "Confiance" }, text: {
+    en: "A rating of the data from 0 to 100 %, not a probability. There are two: one for the lot boundary and one for the whole result, called “Risk model confidence” in the site detail. [Result confidence](traceability#confidence)",
+    de: "Eine Bewertung der Daten von 0 bis 100 %, keine Wahrscheinlichkeit. Es gibt zwei: die Sicherheit der Grundstücksgrenze und die Konfidenz des Ergebnisses, im Standortdetail „Sicherheit des Risikomodells“ genannt. [Konfidenz Ergebnis](traceability#confidence)",
+    fr: "Une évaluation des données de 0 à 100 %, pas une probabilité. Il y en a deux : celle de la limite du terrain et celle du résultat entier, appelée « Confiance du modèle de risque » dans le détail du site. [Confiance résultat](traceability#confidence)" } },
+  { id: "fallback", term: { en: "Fallback", de: "Ersatzverfahren, Rückfallquelle", fr: "Méthode ou source de repli" }, text: {
+    en: "A substitute the app uses when the preferred source has no answer, for example a circle in place of a parcel. The result is marked. [Markers](traceability#markers)",
+    de: "Ein Ersatz, den die App nimmt, wenn die bevorzugte Quelle keine Antwort hat, etwa ein Kreis statt eines Flurstücks. Das Ergebnis ist gekennzeichnet. [Kennzeichen](traceability#markers)",
+    fr: "Un substitut utilisé lorsque la source préférée n’a pas de réponse, par exemple un cercle au lieu d’une parcelle. Le résultat est signalé. [Mentions](traceability#markers)" } },
+  { id: "provisional", term: { en: "Provisional", de: "Vorläufig", fr: "Provisoire" }, text: {
+    en: "Marks totals while sites are not analyzed or have no vehicle count. The figure can still change. [All markers](traceability#markers)",
+    de: "Kennzeichnet Summen, solange Standorte nicht analysiert sind oder keine Fahrzeugzahl haben. Die Zahl kann sich noch ändern. [Alle Kennzeichen](traceability#markers)",
+    fr: "Signale les totaux tant que des sites ne sont pas analysés ou n’ont pas de nombre de véhicules. Le chiffre peut encore changer. [Toutes les mentions](traceability#markers)" } },
+  { id: "average-error", term: { en: "Average error (mean absolute error)", de: "Mittlere Abweichung", fr: "Écart moyen (erreur absolue moyenne)" }, text: {
+    en: "By how many vehicles a count is off on average, whether too high or too low. [Accuracy](detection-model#accuracy)",
+    de: "Um wie viele Fahrzeuge eine Zählung im Mittel danebenliegt, egal ob zu hoch oder zu niedrig. [Genauigkeit](detection-model#accuracy)",
+    fr: "De combien de véhicules un comptage s’écarte en moyenne, en plus ou en moins. [Précision](detection-model#accuracy)" } },
+  { id: "bias", term: { en: "Bias", de: "Systematische Abweichung (Bias)", fr: "Biais" }, text: {
+    en: "Whether counts are too high or too low in total. Errors in both directions cancel out here, so a small bias does not mean that every site is right.",
+    de: "Ob Zählungen in der Summe zu hoch oder zu niedrig sind. Fehler in beide Richtungen heben sich hier auf; eine kleine Abweichung heißt also nicht, dass jeder Standort stimmt.",
+    fr: "Si les comptages sont au total trop hauts ou trop bas. Les erreurs dans les deux sens s’y compensent ; un faible biais ne signifie donc pas que chaque site est juste." } },
+  { id: "threshold", term: { en: "Detection threshold", de: "Erkennungsschwelle", fr: "Seuil de détection" }, text: {
+    en: "The score above which the model’s find counts as a vehicle. Leave it at the default. [Why](detection-model#threshold)",
+    de: "Der Wert, ab dem ein Fund des Modells als Fahrzeug zählt. Lass die Vorgabe stehen. [Warum](detection-model#threshold)",
+    fr: "La note à partir de laquelle un objet trouvé par le modèle compte comme véhicule. Gardez la valeur par défaut. [Pourquoi](detection-model#threshold)" } },
+  { id: "onnx", term: { en: "ONNX", de: "ONNX", fr: "ONNX" }, text: {
+    en: "A file format for AI models. The detection model comes as an ONNX file, and so must a model of your own.",
+    de: "Ein Dateiformat für KI-Modelle. Das Erkennungsmodell liegt als ONNX-Datei vor, und ein eigenes Modell muss es auch.",
+    fr: "Un format de fichier pour modèles d’IA. Le modèle de détection est un fichier ONNX, et votre propre modèle doit l’être aussi." } },
+  { id: "obb", term: { en: "OBB (rotated box)", de: "OBB (gedrehter Rahmen)", fr: "OBB (cadre orienté)" }, text: {
+    en: "Oriented bounding box: a frame turned to follow the vehicle. It lets the model separate vehicles parked closely at an angle.",
+    de: "Oriented Bounding Box: ein Rahmen, der sich mit dem Fahrzeug dreht. So trennt das Modell auch schräg und eng geparkte Fahrzeuge.",
+    fr: "Oriented bounding box : un cadre tourné selon le véhicule. Le modèle sépare ainsi des véhicules garés serrés et en biais." } },
+  { id: "capture-date", term: { en: "Image date", de: "Bilddatum", fr: "Date de l’image" }, text: {
+    en: "The day the aerial image was taken. The count shows the stock of that day, not of today. [Imagery](imagery)",
+    de: "Der Tag, an dem das Luftbild aufgenommen wurde. Die Zählung zeigt den Bestand dieses Tages, nicht den heutigen. [Luftbilder](imagery)",
+    fr: "Le jour où l’image aérienne a été prise. Le comptage montre le stock de ce jour-là, pas celui d’aujourd’hui. [Imagerie](imagery)" } },
+  { id: "declared-vehicles", term: { en: "Declared vehicles", de: "Gemeldete Fahrzeuge", fr: "Véhicules déclarés" }, text: {
+    en: "The number of vehicles the customer stated. The app compares it with the count and calculates nothing from it.",
+    de: "Die Fahrzeugzahl, die der Kunde angegeben hat. Die App vergleicht sie mit der Zählung und rechnet sonst nicht damit.",
+    fr: "Le nombre de véhicules indiqué par le client. L’application le compare au comptage et ne calcule rien d’autre avec." } },
+  { id: "drm-file", term: { en: "Portfolio file (.drm)", de: "Portfolio-Datei (.drm)", fr: "Fichier portefeuille (.drm)" }, text: {
+    en: "One portfolio in a file, for a colleague who uses the app. It is not a backup of the whole app. [Exports](reports#exports)",
+    de: "Ein Portfolio in einer Datei, für Kolleginnen und Kollegen mit der App. Es ist kein Backup der ganzen App. [Exporte](reports#exports)",
+    fr: "Un portefeuille dans un fichier, pour un ou une collègue qui utilise l’application. Ce n’est pas une sauvegarde de toute l’application. [Exports](reports#exports)" } },
 ];
 
 const MORE: Localized = { en: "More:", de: "Mehr:", fr: "Plus :" };
@@ -355,9 +588,10 @@ export function Sections({ sections, lang }: { sections: Section[]; lang: Lang }
         <section key={s.id}>
           <H2 id={s.id}>{s.title[lang]}</H2>
           {s.body[lang].map((text, i) => (
-            <p key={i} className={i > 0 ? "text-muted-foreground mt-4" : "mt-4"}>
-              {rich(text)}
-            </p>
+            <Fragment key={i}>
+              <p className={i > 0 ? "text-muted-foreground mt-4" : "mt-4"}>{rich(text)}</p>
+              {i === 0 && s.figure && <DocsFigure {...s.figure} />}
+            </Fragment>
           ))}
           {s.list && (
             <ul className="text-muted-foreground mt-4 list-disc space-y-1 pl-5">
@@ -366,6 +600,7 @@ export function Sections({ sections, lang }: { sections: Section[]; lang: Lang }
               ))}
             </ul>
           )}
+          {s.table && <SectionTable head={s.table.head[lang]} rows={s.table.rows[lang]} />}
           {s.after?.[lang].map((text, i) => (
             <p key={i} className="text-muted-foreground mt-4">
               {rich(text)}
@@ -382,6 +617,17 @@ export function Sections({ sections, lang }: { sections: Section[]; lang: Lang }
   );
 }
 
+/** A page made of sections only, with an optional opening paragraph. */
+export function sectionsPage(sections: Section[], intro?: Localized): Localized<React.ReactNode> {
+  const page = (lang: Lang): React.ReactNode => (
+    <>
+      {intro && <p>{rich(intro[lang])}</p>}
+      <Sections sections={sections} lang={lang} />
+    </>
+  );
+  return { en: page("en"), de: page("de"), fr: page("fr") };
+}
+
 function settingsPage(lang: Lang): React.ReactNode {
   return (
     <>
@@ -393,13 +639,13 @@ function settingsPage(lang: Lang): React.ReactNode {
 }
 
 const GLOSSARY_INTRO: Localized = {
-  en: "Terms that appear in the app, explained without jargon.",
-  de: "Begriffe, die in der App vorkommen, ohne Fachjargon erklärt.",
-  fr: "Les termes qui apparaissent dans l’application, expliqués sans jargon.",
+  en: "Terms from the app and this documentation, in alphabetical order. Links lead to the page that explains more.",
+  de: "Begriffe aus der App und dieser Dokumentation, alphabetisch sortiert. Links führen zur Seite, die mehr erklärt.",
+  fr: "Les termes de l’application et de cette documentation, par ordre alphabétique. Les liens mènent à la page qui en dit plus.",
 };
 
 function glossaryPage(lang: Lang): React.ReactNode {
-  const terms = [...GLOSSARY, ...GLOSSARY_WORKFLOW].sort((a, b) => a.term[lang].localeCompare(b.term[lang], lang));
+  const terms = [...GLOSSARY, ...GLOSSARY_WORKFLOW, ...GLOSSARY_CALCULATION].sort((a, b) => a.term[lang].localeCompare(b.term[lang], lang));
   return (
     <>
       <p>{GLOSSARY_INTRO[lang]}</p>
@@ -407,7 +653,7 @@ function glossaryPage(lang: Lang): React.ReactNode {
         {terms.map((t) => (
           <div key={t.id} id={t.id} className="scroll-mt-20 px-4 py-3">
             <dt className="font-medium">{t.term[lang]}</dt>
-            <dd className="text-muted-foreground mt-1 text-sm">{t.text[lang]}</dd>
+            <dd className="text-muted-foreground mt-1 text-sm">{rich(t.text[lang])}</dd>
           </div>
         ))}
       </dl>
@@ -434,17 +680,17 @@ const DETECTION: Section[] = [
     body: {
       en: [
         "The app fetches the aerial image of the lot, brings it to 10 cm per pixel, cuts it into overlapping windows and lets the detection model mark every vehicle. Vehicles counted twice at window edges are merged, “vehicles” on building roofs (often solar panels) removed and vehicles outside the lot boundary dropped. The roofs come from OpenStreetMap, the nationwide official building map and the state’s cadastre; car parks and parking decks are never masked.",
-        "The recommended model is Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, about 39 MB, AGPL-3.0), trained on German state orthophotos of dealership lots and published on Hugging Face (JanisKre/dealer-vehicles-obb). It runs on your computer; no image is sent anywhere for counting. In Settings → Vehicle detection you can choose YOLO26s OBB, a general aerial model, or load your own model instead. On the same 60 test sites the recommended model was off by 5.2 vehicles per site on average, YOLO26s by 21.0.",
+        "The recommended model is Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, about 39 MB, AGPL-3.0), trained on German state orthophotos of dealership lots and published on Hugging Face (JanisKre/dealer-vehicles-obb). It runs on your computer; no image is sent anywhere for counting. In Settings → Data sources → “Vehicle detection” you can choose YOLO26s OBB, a general aerial model, or load your own model instead. On the same 60 test sites the recommended model was off by 5.2 vehicles per site on average, YOLO26s by 21.0.",
         "The app loads a model only if the file matches its checksum. Your own model, for example one from the training studio, marks every count as “Own model, not verified”.",
       ],
       de: [
         "Die App holt das Luftbild des Grundstücks, bringt es auf 10 cm pro Pixel, teilt es in überlappende Ausschnitte und lässt das Erkennungsmodell jedes Fahrzeug markieren. Doppelt gezählte Fahrzeuge an Ausschnitträndern werden zusammengeführt, „Fahrzeuge“ auf Gebäudedächern (oft Solarmodule) entfernt und Fahrzeuge außerhalb der Grundstücksgrenze verworfen. Die Dächer stammen aus OpenStreetMap, der bundesweiten amtlichen Gebäudekarte und dem Kataster des Landes; Parkhäuser und Parkdecks werden nie maskiert.",
-        "Das empfohlene Modell ist Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, etwa 39 MB, AGPL-3.0), trainiert auf amtlichen Orthophotos von Autohaus-Grundstücken und auf Hugging Face veröffentlicht (JanisKre/dealer-vehicles-obb). Es läuft auf deinem Computer; für die Zählung wird kein Bild versendet. Unter Einstellungen → Fahrzeugerkennung kannst du stattdessen YOLO26s OBB wählen, ein allgemeines Luftbildmodell, oder ein eigenes Modell laden. Auf denselben 60 Teststandorten lag das empfohlene Modell im Mittel 5,2 Fahrzeuge je Standort daneben, YOLO26s 21,0.",
+        "Das empfohlene Modell ist Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, etwa 39 MB, AGPL-3.0), trainiert auf amtlichen Orthophotos von Autohaus-Grundstücken und auf Hugging Face veröffentlicht (JanisKre/dealer-vehicles-obb). Es läuft auf deinem Computer; für die Zählung wird kein Bild versendet. Unter Einstellungen → Datenquellen → „Fahrzeugerkennung“ kannst du stattdessen YOLO26s OBB wählen, ein allgemeines Luftbildmodell, oder ein eigenes Modell laden. Auf denselben 60 Teststandorten lag das empfohlene Modell im Mittel 5,2 Fahrzeuge je Standort daneben, YOLO26s 21,0.",
         "Die App lädt ein Modell nur, wenn die Datei zu ihrer Prüfsumme passt. Ein eigenes Modell, etwa eines aus dem Trainingsstudio, kennzeichnet jede Zählung mit „Eigenes Modell, nicht geprüft“.",
       ],
       fr: [
         "L’application récupère l’image aérienne du terrain, la ramène à 10 cm par pixel, la découpe en fenêtres qui se chevauchent et laisse le modèle de détection marquer chaque véhicule. Les véhicules comptés deux fois aux bords des fenêtres sont fusionnés, les « véhicules » sur des toits (souvent des panneaux solaires) retirés et ceux hors de la limite du terrain écartés. Les toits proviennent d’OpenStreetMap, de la carte officielle des bâtiments à l’échelle fédérale et du cadastre du Land ; les parkings couverts et à étages ne sont jamais masqués.",
-        "Le modèle recommandé est Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, environ 39 Mo, AGPL-3.0), entraîné sur des orthophotos officielles de terrains de concessionnaires et publié sur Hugging Face (JanisKre/dealer-vehicles-obb). Il fonctionne sur votre ordinateur ; aucune image n’est envoyée pour le comptage. Dans Paramètres → Détection des véhicules, vous pouvez choisir YOLO26s OBB, un modèle aérien généraliste, ou charger votre propre modèle à la place. Sur les mêmes 60 sites de test, l’écart moyen était de 5,2 véhicules par site pour le modèle recommandé et de 21,0 pour YOLO26s.",
+        "Le modèle recommandé est Dealer Vehicles OBB 2026-12-22.2 (YOLO11s-OBB, environ 39 Mo, AGPL-3.0), entraîné sur des orthophotos officielles de terrains de concessionnaires et publié sur Hugging Face (JanisKre/dealer-vehicles-obb). Il fonctionne sur votre ordinateur ; aucune image n’est envoyée pour le comptage. Dans Réglages → Sources de données → « Détection des véhicules », vous pouvez choisir YOLO26s OBB, un modèle aérien généraliste, ou charger votre propre modèle à la place. Sur les mêmes 60 sites de test, l’écart moyen était de 5,2 véhicules par site pour le modèle recommandé et de 21,0 pour YOLO26s.",
         "L’application ne charge un modèle que si le fichier correspond à sa somme de contrôle. Un modèle personnel, par exemple issu du studio d’entraînement, marque chaque comptage « Modèle personnel, non vérifié ».",
       ],
     },
@@ -454,36 +700,116 @@ const DETECTION: Section[] = [
     title: { en: "How accurate it is", de: "Wie genau es ist", fr: "Quelle précision" },
     body: {
       en: [
-        "On 20 hand-labelled dealership lots (2,813 vehicles, 10 cm imagery) the app’s count was off by 7.7 vehicles per lot on average and 3.4 % too high overall; 18 of the 20 lots were within 10 % of the hand count. The model had seen 9 of these lots in training, so on new lots the error is likely somewhat larger. In a stricter test on 60 lots that no model has seen (8,006 vehicles), it was off by 5.6 vehicles per lot on average and 1.1 % too high overall; 50 of the 60 lots were within 10 %. Most of those labels were made with model assistance and miss some vehicles themselves.",
-        "Accuracy depends on the image: on coarser images the model misses vehicles. See the imagery page for how much.",
+        "On 60 dealership lots in Germany that the model had not seen in training (8,006 vehicles), the count was off by 5.2 vehicles per lot on average. 52 of the 60 lots were within 10 % of the reference count. Added up, the count was 1.3 % too low.",
+        "Small lots are the weakest: a few missed vehicles weigh more there. Most reference counts were made with the help of a model and miss some vehicles themselves, so the true error may differ. On the 20 lots with the most careful reference counts it was 7.1 vehicles per lot and 3.7 % too low.",
+        "Not measured: images from Esri, archived images and sites outside Germany. On coarser images the model misses more vehicles.",
       ],
       de: [
-        "Auf 20 von Hand gelabelten Autohaus-Grundstücken (2.813 Fahrzeuge, Bilder mit 10 cm) lag die Zählung der App im Mittel 7,7 Fahrzeuge je Grundstück daneben und insgesamt 3,4 % zu hoch; 18 der 20 Grundstücke lagen innerhalb von 10 % der Handzählung. 9 dieser Grundstücke kannte das Modell aus dem Training, auf neuen Grundstücken ist der Fehler also vermutlich etwas größer. In einem strengeren Test auf 60 Grundstücken, die kein Modell gesehen hat (8.006 Fahrzeuge), lag sie im Mittel 5,6 Fahrzeuge je Grundstück daneben und insgesamt 1,1 % zu hoch; 50 der 60 Grundstücke lagen innerhalb von 10 %. Die meisten dieser Labels entstanden mit Modellhilfe und übersehen selbst einige Fahrzeuge.",
-        "Die Genauigkeit hängt vom Bild ab: Auf gröberen Bildern übersieht das Modell Fahrzeuge. Wie viele, steht auf der Seite zu Luftbildern.",
+        "Auf 60 Autohaus-Grundstücken in Deutschland, die das Modell im Training nicht gesehen hat (8.006 Fahrzeuge), lag die Zählung im Mittel 5,2 Fahrzeuge je Grundstück daneben. 52 der 60 Grundstücke lagen innerhalb von 10 % der Referenzzählung. In der Summe war die Zählung 1,3 % zu niedrig.",
+        "Am schwächsten sind kleine Grundstücke: Wenige übersehene Fahrzeuge fallen dort stärker ins Gewicht. Die meisten Referenzzählungen entstanden mit Modellhilfe und übersehen selbst einige Fahrzeuge, der wahre Fehler kann also abweichen. Auf den 20 Grundstücken mit den sorgfältigsten Referenzzählungen waren es 7,1 Fahrzeuge je Grundstück und 3,7 % zu wenig.",
+        "Nicht gemessen: Bilder von Esri, archivierte Bilder und Standorte außerhalb Deutschlands. Auf gröberen Bildern übersieht das Modell mehr Fahrzeuge.",
       ],
       fr: [
-        "Sur 20 terrains de concessionnaires annotés à la main (2 813 véhicules, images à 10 cm), le comptage de l’application s’écartait en moyenne de 7,7 véhicules par terrain et était globalement 3,4 % trop haut ; 18 des 20 terrains étaient à moins de 10 % du comptage manuel. Le modèle avait vu 9 de ces terrains à l’entraînement ; sur de nouveaux terrains, l’erreur est donc sans doute un peu plus grande. Lors d’un test plus strict sur 60 terrains qu’aucun modèle n’a vus (8 006 véhicules), l’écart moyen était de 5,6 véhicules par terrain et le total 1,1 % trop haut ; 50 des 60 terrains étaient à moins de 10 %. La plupart de ces annotations ont été faites avec l’aide d’un modèle et manquent elles-mêmes quelques véhicules.",
-        "La précision dépend de l’image : sur des images plus grossières, le modèle manque des véhicules. Combien, voir la page sur l’imagerie.",
+        "Sur 60 terrains de concessionnaires en Allemagne que le modèle n’avait pas vus à l’entraînement (8 006 véhicules), le comptage s’écartait en moyenne de 5,2 véhicules par terrain. 52 des 60 terrains étaient à moins de 10 % du comptage de référence. Au total, le comptage était 1,3 % trop bas.",
+        "Les petits terrains sont les plus fragiles : quelques véhicules manqués y pèsent davantage. La plupart des comptages de référence ont été faits avec l’aide d’un modèle et manquent eux-mêmes quelques véhicules ; l’erreur réelle peut donc différer. Sur les 20 terrains aux comptages de référence les plus soignés, l’écart était de 7,1 véhicules par terrain et de 3,7 % en moins.",
+        "Non mesuré : les images d’Esri, les images archivées et les sites hors d’Allemagne. Sur des images plus grossières, le modèle manque davantage de véhicules.",
       ],
     },
     more: { page: "imagery", label: { en: "Aerial imagery", de: "Luftbilder", fr: "Imagerie aérienne" } },
   },
   {
+    id: "effect-on-the-loss",
+    title: { en: "What a counting error costs", de: "Was ein Zählfehler ausmacht", fr: "Ce que coûte une erreur de comptage" },
+    body: {
+      en: [
+        "Exposure and gross EAL follow the count one to one: 5 % too few vehicles mean 5 % too little of both. At €28,000 per vehicle, 5 vehicles are €140,000 of exposure.",
+        "Check by hand before you rely on a single site: small lots, old images, lots with many vans or trucks, and sites where count and declared vehicles differ a lot. You correct the count in the site detail; it then says “adjusted manually”.",
+      ],
+      de: [
+        "Exposure und Brutto-EAL folgen der Zählung eins zu eins: 5 % zu wenig Fahrzeuge heißt 5 % zu wenig von beidem. Bei 28.000 € je Fahrzeug sind 5 Fahrzeuge 140.000 € Exposure.",
+        "Prüfe von Hand, bevor du dich auf einen einzelnen Standort verlässt: kleine Grundstücke, alte Bilder, Gelände mit vielen Transportern oder Lkw und Standorte, an denen Zählung und gemeldete Fahrzeuge weit auseinanderliegen. Du korrigierst die Zahl im Standortdetail; dort steht dann „manuell angepasst“.",
+      ],
+      fr: [
+        "L’exposition et l’EAL brute suivent le comptage à l’identique : 5 % de véhicules en moins signifient 5 % de moins pour les deux. À 28 000 € par véhicule, 5 véhicules représentent 140 000 € d’exposition.",
+        "Vérifiez à la main avant de vous fier à un seul site : petits terrains, images anciennes, terrains avec beaucoup d’utilitaires ou de camions, et sites où le comptage et les véhicules déclarés divergent beaucoup. Le nombre se corrige dans le détail du site, qui indique alors « ajusté manuellement ».",
+      ],
+    },
+    more: { page: "traceability", label: { en: "A site calculated by hand", de: "Ein Standort, von Hand gerechnet", fr: "Un site calculé à la main" } },
+  },
+  {
+    id: "threshold",
+    title: { en: "The detection threshold", de: "Die Erkennungsschwelle", fr: "Le seuil de détection" },
+    body: {
+      en: [
+        "Leave it alone. The model gives every find a score, and only finds above the threshold count. The recommended model uses its own tested threshold of 0.55. The accuracy above holds only for that value.",
+        "The [parameters](parameters#advanced) show 22 %. This default means “use the model’s own threshold”. Any other value replaces the model’s threshold in the next analysis: lower finds more and counts more false hits, higher misses more.",
+      ],
+      de: [
+        "Nicht ändern. Das Modell bewertet jeden Fund, und nur Funde über der Schwelle zählen. Das empfohlene Modell nutzt seine eigene getestete Schwelle von 0,55. Die Genauigkeit oben gilt nur für diesen Wert.",
+        "In den [Parametern](parameters#advanced) steht 22 %. Diese Vorgabe bedeutet „Schwelle des Modells verwenden“. Jeder andere Wert ersetzt die Schwelle des Modells bei der nächsten Analyse: Niedriger findet mehr und zählt mehr Fehltreffer, höher übersieht mehr.",
+      ],
+      fr: [
+        "N’y touchez pas. Le modèle note chaque objet trouvé, et seuls ceux au-dessus du seuil comptent. Le modèle recommandé utilise son propre seuil testé de 0,55. La précision ci-dessus ne vaut que pour cette valeur.",
+        "Les [paramètres](parameters#advanced) affichent 22 %. Cette valeur par défaut signifie « utiliser le seuil du modèle ». Toute autre valeur remplace le seuil du modèle à la prochaine analyse : plus bas, il trouve plus et compte plus de faux objets ; plus haut, il en manque davantage.",
+      ],
+    },
+  },
+  {
+    id: "choose-a-model",
+    title: { en: "Which model is active", de: "Welches Modell aktiv ist", fr: "Quel modèle est actif" },
+    body: {
+      en: [
+        "“Manage model” in the settings shows the active model with its version. A new model changes only new counts. Stored counts stay until you analyze a site again, so analyze the whole portfolio again if you want to compare its sites.",
+      ],
+      de: [
+        "„Modell verwalten“ in den Einstellungen zeigt das aktive Modell mit seiner Version. Ein neues Modell ändert nur neue Zählungen. Gespeicherte Zahlen bleiben, bis du einen Standort neu analysierst; analysiere also das ganze Portfolio neu, wenn du seine Standorte vergleichen willst.",
+      ],
+      fr: [
+        "« Gérer le modèle » dans les réglages montre le modèle actif et sa version. Un nouveau modèle ne change que les nouveaux comptages. Les nombres enregistrés restent jusqu’à une nouvelle analyse du site ; relancez donc l’analyse de tout le portefeuille si vous voulez en comparer les sites.",
+      ],
+    },
+    figure: {
+      shot: "model-choice",
+      caption: {
+        en: "The model selection. The app also names the average error of each model on the same 60 test sites.",
+        de: "Die Modellauswahl. Die App nennt auch die mittlere Abweichung jedes Modells auf denselben 60 Teststandorten.",
+        fr: "Le choix du modèle. L’application indique aussi l’écart moyen de chaque modèle sur les mêmes 60 sites de test.",
+      },
+      legend: {
+        en: [
+          "The recommended model, trained on German dealership lots.",
+          "A general model for comparison. It tends to count too few vehicles.",
+          "Loads a model of your own. Its counts are marked “Own model, not verified”.",
+        ],
+        de: [
+          "Das empfohlene Modell, trainiert auf deutschen Autohaus-Grundstücken.",
+          "Ein allgemeines Modell zum Vergleich. Es zählt eher zu wenig Fahrzeuge.",
+          "Lädt ein eigenes Modell. Seine Zählungen tragen den Hinweis „Eigenes Modell, nicht geprüft“.",
+        ],
+        fr: [
+          "Le modèle recommandé, entraîné sur des terrains de concessionnaires allemands.",
+          "Un modèle généraliste, pour comparer. Il a tendance à compter trop peu de véhicules.",
+          "Charge votre propre modèle. Ses comptages portent la mention « Modèle personnel, non vérifié ».",
+        ],
+      },
+    },
+  },
+  {
     id: "limitations",
     title: { en: "Limitations", de: "Grenzen", fr: "Limites" },
     body: {
-      en: ["The count shows the vehicles on the capture date of the image, not today’s stock. Vehicles under roofs, carports or dense trees are invisible. The result is a screening estimate for underwriting triage, not an inventory count; you can add or remove vehicles on the map."],
-      de: ["Die Zählung zeigt die Fahrzeuge am Aufnahmetag des Bildes, nicht den heutigen Bestand. Fahrzeuge unter Dächern, Carports oder dichten Bäumen sind unsichtbar. Das Ergebnis ist eine Screening-Schätzung für die Vorauswahl im Underwriting, keine Inventur; auf der Karte kannst du Fahrzeuge ergänzen oder entfernen."],
-      fr: ["Le comptage montre les véhicules à la date de prise de vue, pas le stock actuel. Les véhicules sous des toits, carports ou arbres denses sont invisibles. Le résultat est une estimation de screening pour le tri en souscription, pas un inventaire ; vous pouvez ajouter ou retirer des véhicules sur la carte."],
+      en: ["The count shows the vehicles on the capture date of the image, not today’s stock. Vehicles under roofs, carports or dense trees are invisible. The model knows one class, “vehicle”: it does not tell cars from vans or trucks, and all get the same value. The result is a screening estimate for underwriting triage, not an inventory count; you can add or remove vehicles on the map."],
+      de: ["Die Zählung zeigt die Fahrzeuge am Aufnahmetag des Bildes, nicht den heutigen Bestand. Fahrzeuge unter Dächern, Carports oder dichten Bäumen sind unsichtbar. Das Modell kennt nur eine Klasse, „Fahrzeug“: Es unterscheidet Pkw nicht von Transportern oder Lkw, und alle erhalten denselben Wert. Das Ergebnis ist eine Screening-Schätzung für die Vorauswahl im Underwriting, keine Inventur; auf der Karte kannst du Fahrzeuge ergänzen oder entfernen."],
+      fr: ["Le comptage montre les véhicules à la date de prise de vue, pas le stock actuel. Les véhicules sous des toits, carports ou arbres denses sont invisibles. Le modèle ne connaît qu’une classe, « véhicule » : il ne distingue pas les voitures des utilitaires ou des camions, et tous reçoivent la même valeur. Le résultat est une estimation de screening pour le tri en souscription, pas un inventaire ; vous pouvez ajouter ou retirer des véhicules sur la carte."],
     },
   },
   {
     id: "without-the-model",
     title: { en: "Without the model", de: "Ohne das Modell", fr: "Sans le modèle" },
     body: {
-      en: ["Installers contain the model. If it is missing, the app offers to install it. Without it the app still runs: it estimates the exposure from the lot area and marks it as an estimate, but shows “no vehicle count” instead of a hail EAL until the model or a hand count supplies one. For a build from source, `npm run fetch:model` in desktop-app/ downloads the pinned model and checks its hash."],
-      de: ["Die Installer enthalten das Modell. Fehlt es, bietet die App die Installation an. Ohne Modell läuft die App trotzdem: Sie schätzt die Exposure aus der Grundstücksfläche und markiert sie als Schätzung, zeigt aber „keine Fahrzeugzahl“ statt einer Hagel-EAL, bis das Modell oder eine Handzählung eine Zahl liefert. Bei einem Build aus dem Quellcode lädt `npm run fetch:model` in desktop-app/ das festgelegte Modell und prüft seinen Hash."],
-      fr: ["Les installateurs contiennent le modèle. S’il manque, l’application propose de l’installer. Sans lui, l’application fonctionne quand même : elle estime l’exposition à partir de la surface du terrain et la signale comme estimation, mais affiche « aucun nombre de véhicules » au lieu d’une EAL grêle tant que le modèle ou un comptage manuel ne fournit pas de chiffre. Pour une compilation depuis les sources, `npm run fetch:model` dans desktop-app/ télécharge le modèle prévu et vérifie son empreinte."],
+      en: ["Installers contain the model. If it is missing, the app offers to install it. Without it the app still runs: it estimates the vehicles from the lot area and marks it as an estimate, but shows “no EAL · not counted” instead of a hail EAL until the model or a hand count supplies one. For a build from source, `npm run fetch:model` in desktop-app/ downloads the pinned model and checks its hash."],
+      de: ["Die Installer enthalten das Modell. Fehlt es, bietet die App die Installation an. Ohne Modell läuft die App trotzdem: Sie schätzt die Fahrzeuge aus der Grundstücksfläche und markiert sie als Schätzung, zeigt aber „keine EAL · nicht gezählt“ statt einer Hagel-EAL, bis das Modell oder eine Handzählung eine Zahl liefert. Bei einem Build aus dem Quellcode lädt `npm run fetch:model` in desktop-app/ das festgelegte Modell und prüft seinen Hash."],
+      fr: ["Les installateurs contiennent le modèle. S’il manque, l’application propose de l’installer. Sans lui, l’application fonctionne quand même : elle estime les véhicules à partir de la surface du terrain et le signale comme estimation, mais affiche « pas d’EAL · non compté » au lieu d’une EAL grêle tant que le modèle ou un comptage manuel ne fournit pas de chiffre. Pour une compilation depuis les sources, `npm run fetch:model` dans desktop-app/ télécharge le modèle prévu et vérifie son empreinte."],
     },
   },
 ];
@@ -568,16 +894,13 @@ const IMAGERY: Section[] = [
     title: { en: "What Esri shows in Germany", de: "Was Esri in Deutschland zeigt", fr: "Ce qu’Esri montre en Allemagne" },
     body: {
       en: [
-        "We asked Esri for the image at 200 dealership locations across Germany (November 2026). At 100 of them Esri itself shows an official aerial image at 10–20 cm, mostly from 2020 or 2021. At the other 100 it only has images at 30–50 cm (51 of them at 50 cm), almost all satellite images, mostly from 2024 or 2025. These are mainly in Baden-Württemberg, Bavaria, Rhineland-Palatinate, Schleswig-Holstein, Mecklenburg-Western Pomerania, Saarland and parts of Saxony.",
-        "With “Esri World Imagery”, about half of the locations are therefore counted on images of 30–50 cm, and the other half often on an aerial image that is several years old. At both, “Automatic” uses the state’s aerial image wherever it is newer or sharper.",
+        "Do not expect one quality from “Esri World Imagery”. At 200 dealership locations we checked in November 2026, half had an official aerial image at 10–20 cm, mostly from 2020 or 2021. The other half had only images at 30–50 cm, mostly satellite images from 2024 or 2025. “Automatic” uses the state’s aerial image wherever it is newer or sharper.",
       ],
       de: [
-        "Wir haben Esri an 200 Autohaus-Standorten in ganz Deutschland nach dem Bild gefragt (November 2026). An 100 davon zeigt Esri selbst ein amtliches Luftbild mit 10–20 cm, meist von 2020 oder 2021. An den anderen 100 hat Esri nur Bilder mit 30–50 cm (51 davon mit 50 cm), fast alle Satellitenbilder, meist von 2024 oder 2025. Sie liegen vor allem in Baden-Württemberg, Bayern, Rheinland-Pfalz, Schleswig-Holstein, Mecklenburg-Vorpommern, im Saarland und in Teilen Sachsens.",
-        "Mit „Esri World Imagery“ wird also rund die Hälfte der Standorte auf Bildern mit 30–50 cm gezählt und die andere Hälfte oft auf einem mehrere Jahre alten Luftbild. „Automatisch“ nimmt an beiden das amtliche Luftbild des Landes, wo es neuer oder schärfer ist.",
+        "Erwarte von „Esri World Imagery“ keine einheitliche Qualität. Von 200 Autohaus-Standorten, die wir im November 2026 geprüft haben, hatte die Hälfte ein amtliches Luftbild mit 10–20 cm, meist von 2020 oder 2021. Die andere Hälfte hatte nur Bilder mit 30–50 cm, meist Satellitenbilder von 2024 oder 2025. „Automatisch“ nimmt das amtliche Luftbild des Landes, wo es neuer oder schärfer ist.",
       ],
       fr: [
-        "Nous avons demandé à Esri l’image de 200 sites de concessionnaires dans toute l’Allemagne (novembre 2026). Sur 100 d’entre eux, Esri montre lui-même une image aérienne officielle à 10–20 cm, le plus souvent de 2020 ou 2021. Sur les 100 autres, il n’a que des images à 30–50 cm (dont 51 à 50 cm), presque toutes satellite, le plus souvent de 2024 ou 2025. Ils se trouvent surtout en Bade-Wurtemberg, Bavière, Rhénanie-Palatinat, Schleswig-Holstein, Mecklembourg-Poméranie-Occidentale, Sarre et dans une partie de la Saxe.",
-        "Avec « Esri World Imagery », environ la moitié des sites est donc comptée sur des images à 30–50 cm, et l’autre moitié souvent sur une image aérienne vieille de plusieurs années. Dans les deux cas, « Automatique » utilise l’image aérienne du Land là où elle est plus récente ou plus nette.",
+        "N’attendez pas une qualité uniforme d’« Esri World Imagery ». Sur 200 sites de concessionnaires vérifiés en novembre 2026, la moitié avait une image aérienne officielle à 10–20 cm, le plus souvent de 2020 ou 2021. L’autre moitié n’avait que des images à 30–50 cm, surtout des images satellite de 2024 ou 2025. « Automatique » utilise l’image aérienne du Land là où elle est plus récente ou plus nette.",
       ],
     },
   },
@@ -591,16 +914,16 @@ const RESOLUTION_TITLE: Localized = {
 
 const RESOLUTION_TEXT: Localized<[string, string]> = {
   en: [
-    "We took the 20 hand-labelled dealership lots (about 2,800 vehicles), made their 10 cm images coarser and let the app count again with the shipped model. The table compares each resolution with the count on the 10 cm image and with the hand count.",
-    "Fewer vehicles mean a lower EAL for the location. The share of lots within 10 % of the hand count shows how reliable a single location is. The measurement simulates a coarser image; real satellite images are also taken at an angle and on another day, so their counts can differ more.",
+    "We took 20 labeled dealership lots (about 2,800 vehicles), made their 10 cm images coarser and let the app count again. This was done with the previous detection model, so read the table for the trend, not as the accuracy of today’s model. The table compares each resolution with the count on the 10 cm image and with the labeled count.",
+    "Fewer vehicles mean a lower EAL for the location. The share of lots within 10 % of the labeled count shows how reliable a single location is. The measurement simulates a coarser image; real satellite images are also taken at an angle and on another day, so their counts can differ more.",
   ],
   de: [
-    "Wir haben die 20 von Hand gelabelten Autohaus-Grundstücke (rund 2.800 Fahrzeuge) von 10 cm künstlich vergröbert und die App mit dem ausgelieferten Modell erneut zählen lassen. Die Tabelle vergleicht jede Auflösung mit der Zählung auf dem 10-cm-Bild und mit der Handzählung.",
-    "Weniger Fahrzeuge bedeuten eine niedrigere EAL für den Standort. Der Anteil der Grundstücke innerhalb von 10 % der Handzählung zeigt, wie verlässlich ein einzelner Standort ist. Die Messung simuliert ein gröberes Bild; echte Satellitenbilder sind zusätzlich schräg und an einem anderen Tag aufgenommen, ihre Zählung kann daher stärker abweichen.",
+    "Wir haben 20 gelabelte Autohaus-Grundstücke (rund 2.800 Fahrzeuge) von 10 cm künstlich vergröbert und die App erneut zählen lassen. Gezählt hat das vorige Erkennungsmodell; lies die Tabelle also als Trend, nicht als Genauigkeit des heutigen Modells. Die Tabelle vergleicht jede Auflösung mit der Zählung auf dem 10-cm-Bild und mit der gelabelten Zahl.",
+    "Weniger Fahrzeuge bedeuten eine niedrigere EAL für den Standort. Der Anteil der Grundstücke innerhalb von 10 % der gelabelten Zahl zeigt, wie verlässlich ein einzelner Standort ist. Die Messung simuliert ein gröberes Bild; echte Satellitenbilder sind zusätzlich schräg und an einem anderen Tag aufgenommen, ihre Zählung kann daher stärker abweichen.",
   ],
   fr: [
-    "Nous avons pris les 20 terrains de concessionnaires annotés à la main (environ 2 800 véhicules), rendu leurs images de 10 cm plus grossières et laissé l’application compter à nouveau avec le modèle livré. Le tableau compare chaque résolution au comptage sur l’image de 10 cm et au comptage manuel.",
-    "Moins de véhicules signifie une EAL plus basse pour le site. La part des terrains à moins de 10 % du comptage manuel montre la fiabilité d’un site isolé. La mesure simule une image plus grossière ; les vraies images satellite sont en plus prises en oblique et à une autre date, leur comptage peut donc s’écarter davantage.",
+    "Nous avons pris 20 terrains de concessionnaires annotés (environ 2 800 véhicules), rendu leurs images de 10 cm plus grossières et laissé l’application compter à nouveau. Ce comptage a été fait avec le modèle de détection précédent ; lisez donc le tableau comme une tendance, pas comme la précision du modèle actuel. Le tableau compare chaque résolution au comptage sur l’image de 10 cm et au nombre annoté.",
+    "Moins de véhicules signifie une EAL plus basse pour le site. La part des terrains à moins de 10 % du nombre annoté montre la fiabilité d’un site isolé. La mesure simule une image plus grossière ; les vraies images satellite sont en plus prises en oblique et à une autre date, leur comptage peut donc s’écarter davantage.",
   ],
 };
 
@@ -618,9 +941,9 @@ const IMAGERY_AFTER: Section[] = [
     id: "limitations",
     title: { en: "Limitations", de: "Grenzen", fr: "Limites" },
     body: {
-      en: ["20 lots are few, and the model had seen 9 of them in training. The Esri sample asked for one point per location. Esri and the state services change their images over time; the app always reads the current capture date."],
-      de: ["20 Grundstücke sind wenige, und 9 davon kannte das Modell aus dem Training. Die Esri-Stichprobe fragte einen Punkt je Standort ab. Esri und die Landesdienste tauschen ihre Bilder mit der Zeit aus; die App liest immer das aktuelle Aufnahmedatum."],
-      fr: ["20 terrains, c’est peu, et le modèle en avait vu 9 à l’entraînement. L’échantillon Esri portait sur un point par site. Esri et les services régionaux remplacent leurs images au fil du temps ; l’application lit toujours la date de prise de vue actuelle."],
+      en: ["20 lots are few, and the model used for the table had seen 9 of them in training. The Esri sample asked for one point per location. Esri and the state services change their images over time; the app always reads the current capture date."],
+      de: ["20 Grundstücke sind wenige, und 9 davon kannte das Modell der Tabelle aus dem Training. Die Esri-Stichprobe fragte einen Punkt je Standort ab. Esri und die Landesdienste tauschen ihre Bilder mit der Zeit aus; die App liest immer das aktuelle Aufnahmedatum."],
+      fr: ["20 terrains, c’est peu, et le modèle utilisé pour le tableau en avait vu 9 à l’entraînement. L’échantillon Esri portait sur un point par site. Esri et les services régionaux remplacent leurs images au fil du temps ; l’application lit toujours la date de prise de vue actuelle."],
     },
     more: { page: "stock-over-time", label: { en: "Older images: stock over time", de: "Ältere Bilder: Bestand über die Zeit", fr: "Images plus anciennes : stock dans le temps" } },
   },

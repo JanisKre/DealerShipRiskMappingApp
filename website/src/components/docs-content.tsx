@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import { A, H2 } from "@/components/docs-blocks";
+import { DocsFigure, type Figure } from "@/components/docs-figure";
 import { AI_PAGE, IT_PAGE, PRIVACY_PAGE } from "@/components/docs-admin";
 import {
   DETECTION_PAGE,
@@ -15,6 +16,12 @@ import {
   REVIEW_PAGE,
 } from "@/components/docs-portfolio";
 import { STOCK_PAGE } from "@/components/docs-stock";
+import { TROUBLESHOOTING_PAGE } from "@/components/docs-troubleshooting";
+import { MAP_PAGE } from "@/components/docs-map";
+import { SITE_DETAIL_PAGE } from "@/components/docs-site-detail";
+import { DASHBOARD_PAGE } from "@/components/docs-dashboard";
+import { PARAMETERS_PAGE } from "@/components/docs-parameters";
+import { TRACEABILITY_PAGE } from "@/components/docs-traceability";
 import { CodeBlock } from "@/components/code-block";
 import { DownloadCards, UnsignedBuildNotes } from "@/components/download";
 import type { DocSlug } from "@/lib/docs-pages";
@@ -130,14 +137,58 @@ const INSTALLATION: Localized<React.ReactNode> = {
         fois par jour. Sous Windows, elle télécharge la mise à jour en
         arrière-plan et l’installe au prochain redémarrage ; sous macOS, elle
         renvoie vers la page des versions. Désactivez la vérification dans
-        Paramètres → Général → Application et support si votre organisation
+        Réglages → Général → Application et support si votre organisation
         déploie elle-même les versions.
       </p>
     </>
   ),
 };
 
-const QUICK_START: Localized<{ title: string; text: React.ReactNode }[]> = {
+type Step = { title: string; text: React.ReactNode; figure?: Figure };
+
+/** Screenshots of the quick start, shared by the three languages. */
+const IMPORT_FIGURE: Figure = {
+  shot: "import-preview",
+  caption: {
+    en: "The import preview. Names and amounts in all pictures on this page are made up.",
+    de: "Die Importvorschau. Namen und Beträge in allen Bildern dieser Seite sind erfunden.",
+    fr: "L’aperçu d’import. Les noms et montants de toutes les images de cette page sont inventés.",
+  },
+};
+const MAP_FIGURE: Figure = {
+  shot: "window-overview",
+  caption: {
+    en: "After the analysis: the list with hail zone and hail EAL, the map with one marker per site. Base map: basemap.de, © GeoBasis-DE / BKG (2026) CC BY 4.0.",
+    de: "Nach der Analyse: die Liste mit Hagelzone und Hagel-EAL, die Karte mit einem Marker je Standort. Basiskarte: basemap.de, © GeoBasis-DE / BKG (2026) CC BY 4.0.",
+    fr: "Après l’analyse : la liste avec zone et EAL grêle, la carte avec un marqueur par site. Fond de carte : basemap.de, © GeoBasis-DE / BKG (2026) CC BY 4.0.",
+  },
+};
+const REVIEW_FIGURE: Figure = {
+  shot: "review-queue",
+  caption: {
+    en: "The review shows one site after the other, with the reason and a recommendation.",
+    de: "Die Prüfung zeigt einen Standort nach dem anderen, mit Grund und Empfehlung.",
+    fr: "La vérification montre un site après l’autre, avec la raison et une recommandation.",
+  },
+};
+const SITE_FIGURE: Figure = {
+  shot: "site-summary",
+  caption: {
+    en: "One site: the hail EAL, the vehicles and the exposure, with notices below.",
+    de: "Ein Standort: Hagel-EAL, Fahrzeuge und Exposure, darunter die Hinweise.",
+    fr: "Un site : l’EAL grêle, les véhicules et l’exposition, avec les messages en dessous.",
+  },
+};
+const EXPORT_FIGURE: Figure = {
+  shot: "export-menu",
+  caption: {
+    en: "The export menu on the dashboard.",
+    de: "Das Export-Menü im Dashboard.",
+    fr: "Le menu d’export du tableau de bord.",
+  },
+};
+
+const QUICK_START: Localized<Step[]> = {
   en: [
     {
       title: "Install",
@@ -155,51 +206,67 @@ const QUICK_START: Localized<{ title: string; text: React.ReactNode }[]> = {
       title: "Import your portfolio",
       text: (
         <>
-          Load a CSV or Excel file, or add single locations by address. A
-          preview shows every row before the import; see the{" "}
-          <A href={sitePath("quick-start", "import-format")}>import format</A>.
-          To try the app first, pick the sample data offered in the empty
+          Choose “Import portfolio (CSV / Excel)” and pick your file. The
+          preview first shows only the rows with a note, for example a missing
+          postcode; click “Only with notes” to see all rows. Correct what is
+          wrong, say whether it is existing or new business, and choose
+          “Import n locations”. Everything about the dialog is under{" "}
+          <A href={sitePath("quick-start", "import-format")}>Import format</A>.
+          To try the app first, take the sample data offered in the empty
           location list: 10 to 500 real dealerships, included in the app.
         </>
       ),
+      figure: IMPORT_FIGURE,
     },
     {
-      title: "Run the analysis",
-      text: "For every location the app finds the lot boundary, counts the vehicles on the aerial image, looks up the hail zone and calculates the hail EAL. The analysis runs in the background; you can stop it and continue later.",
+      title: "Wait for the analysis",
+      text: "The analysis starts by itself after the import. For every site the app finds the lot boundary, counts the vehicles on the aerial image, looks up the hail zone and calculates the hail EAL. One site usually takes 10 to 30 seconds. You can keep working meanwhile, or stop and continue later; finished sites are kept. Do not quote sums before all sites are analyzed.",
+      figure: MAP_FIGURE,
     },
     {
       title: "Work through the review",
       text: (
         <>
-          “Review (n)” lists what a person should look at, mostly lot
-          boundaries: confirm the outline, pick another suggestion or correct
-          it on the map. See{" "}
+          “Review (n)” leads through the sites a person should look at. Mostly
+          it is the lot boundary, because only vehicles inside it count. Does
+          the outline match the lot? “Confirm boundary · next”. If not,
+          “Correct boundary”, or pick another suggestion. Start here before
+          you use any figure. See{" "}
           <A href={sitePath("quick-start", "boundaries")}>Lot boundaries</A> and{" "}
           <A href={sitePath("quick-start", "review")}>Review and status</A>.
         </>
       ),
+      figure: REVIEW_FIGURE,
     },
     {
       title: "Read the results",
       text: (
         <>
-          Explore the map and the dashboard, and open a location to see how
-          its figure was calculated, with sources, confidence and limitations.
-          Enter deductible and maximum indemnity for net figures, and check
+          Open the site with the highest hail EAL. The tab “Risk” shows how the
+          figure is calculated and what is uncertain about it; see{" "}
+          <A href={sitePath("quick-start", "site-detail")}>A site in detail</A>.
+          Enter deductible and maximum indemnity for net figures. Then look at
+          the sums on the{" "}
+          <A href={sitePath("quick-start", "dashboard")}>dashboard</A> and at
           accumulations and{" "}
           <A href={sitePath("quick-start", "hail-scenarios")}>hail scenarios</A>.
+          The figures are screening estimates, not a tariff.
         </>
       ),
+      figure: SITE_FIGURE,
     },
     {
       title: "Share",
       text: (
         <>
-          Export the portfolio as PDF, Excel or CSV, write site reports, or
-          pass on a .drm portfolio file. See{" "}
+          Choose “Export” on the dashboard: PDF, Excel, CSV, a read-only HTML
+          view or a .drm portfolio file for colleagues who use the app. If
+          something is still open, the app says so first and marks it in the
+          report. See{" "}
           <A href={sitePath("quick-start", "reports")}>Reports and exports</A>.
         </>
       ),
+      figure: EXPORT_FIGURE,
     },
   ],
   de: [
@@ -219,52 +286,69 @@ const QUICK_START: Localized<{ title: string; text: React.ReactNode }[]> = {
       title: "Portfolio importieren",
       text: (
         <>
-          Lade eine CSV- oder Excel-Datei oder füge einzelne Standorte per
-          Adresse hinzu. Eine Vorschau zeigt jede Zeile vor dem Import; siehe{" "}
+          Wähle „Portfolio importieren (CSV / Excel)“ und nimm deine Datei. Die
+          Vorschau zeigt zuerst nur die Zeilen mit Hinweis, etwa bei fehlender
+          Postleitzahl; ein Klick auf „Nur mit Hinweisen“ zeigt alle Zeilen.
+          Korrigiere, was nicht stimmt, gib an, ob es Bestands- oder
+          Neugeschäft ist, und wähle „n Standorte importieren“. Alles zum
+          Dialog steht unter{" "}
           <A href={sitePath("quick-start", "import-format")}>Importformat</A>.
           Zum Ausprobieren nimmst du die Beispieldaten, die die leere
           Standortliste anbietet: 10 bis 500 echte Autohäuser, in der App
           enthalten.
         </>
       ),
+      figure: IMPORT_FIGURE,
     },
     {
-      title: "Analyse starten",
-      text: "Für jeden Standort findet die App die Grundstücksgrenze, zählt die Fahrzeuge im Luftbild, ermittelt die Hagelzone und berechnet die Hagel-EAL. Die Analyse läuft im Hintergrund; du kannst sie stoppen und später fortsetzen.",
+      title: "Analyse abwarten",
+      text: "Die Analyse startet nach dem Import von selbst. Für jeden Standort findet die App die Grundstücksgrenze, zählt die Fahrzeuge im Luftbild, ermittelt die Hagelzone und berechnet die Hagel-EAL. Ein Standort dauert meist 10 bis 30 Sekunden. Du kannst solange weiterarbeiten oder die Analyse stoppen und später fortsetzen; fertige Standorte bleiben. Nenne keine Summen, bevor alle Standorte analysiert sind.",
+      figure: MAP_FIGURE,
     },
     {
       title: "Prüfliste durchgehen",
       text: (
         <>
-          „Prüfen (n)“ führt auf, was sich ein Mensch ansehen sollte, meist
-          Grundstücksgrenzen: Grenze bestätigen, einen anderen Vorschlag
-          wählen oder sie auf der Karte korrigieren. Siehe{" "}
+          „Prüfen (n)“ führt durch die Standorte, die sich ein Mensch ansehen
+          sollte. Meist geht es um die Grundstücksgrenze, denn nur Fahrzeuge
+          darin zählen. Passt der Umriss zum Gelände? „Grenze bestätigen ·
+          weiter“. Wenn nicht, „Grenze korrigieren“ oder einen anderen
+          Vorschlag wählen. Mach das, bevor du eine Zahl verwendest. Siehe{" "}
           <A href={sitePath("quick-start", "boundaries")}>Grundstücksgrenzen</A>{" "}
           und <A href={sitePath("quick-start", "review")}>Prüfen und Status</A>.
         </>
       ),
+      figure: REVIEW_FIGURE,
     },
     {
       title: "Ergebnisse lesen",
       text: (
         <>
-          Erkunde Karte und Dashboard und öffne einen Standort, um zu sehen,
-          wie sein Wert berechnet wurde, mit Quellen, Konfidenz und Grenzen.
-          Trage Selbstbehalt und Höchstentschädigung für Nettowerte ein und
-          prüfe Kumulationen und{" "}
-          <A href={sitePath("quick-start", "hail-scenarios")}>Hagelszenarien</A>.
+          Öffne den Standort mit der höchsten Hagel-EAL. Der Reiter „Risiko“
+          zeigt, wie der Wert berechnet ist und was daran unsicher ist; siehe{" "}
+          <A href={sitePath("quick-start", "site-detail")}>Ein Standort im Detail</A>.
+          Trage Selbstbehalt und Höchstentschädigung für Nettowerte ein. Sieh
+          dir dann die Summen im{" "}
+          <A href={sitePath("quick-start", "dashboard")}>Dashboard</A> an, dazu
+          Kumulationen und{" "}
+          <A href={sitePath("quick-start", "hail-scenarios")}>Hagel-Szenarien</A>.
+          Die Zahlen sind Screening-Schätzungen, kein Tarif.
         </>
       ),
+      figure: SITE_FIGURE,
     },
     {
       title: "Weitergeben",
       text: (
         <>
-          Exportiere das Portfolio als PDF, Excel oder CSV, schreibe
-          Standortberichte oder gib eine .drm-Portfoliodatei weiter. Siehe{" "}
+          Wähle im Dashboard „Exportieren“: PDF, Excel, CSV, eine
+          schreibgeschützte HTML-Ansicht oder eine .drm-Portfoliodatei für
+          alle, die auch mit der App arbeiten. Ist noch etwas offen, sagt die
+          App das vorher und weist es im Bericht aus. Siehe{" "}
           <A href={sitePath("quick-start", "reports")}>Berichte und Exporte</A>.
         </>
       ),
+      figure: EXPORT_FIGURE,
     },
   ],
   fr: [
@@ -284,52 +368,73 @@ const QUICK_START: Localized<{ title: string; text: React.ReactNode }[]> = {
       title: "Importer le portefeuille",
       text: (
         <>
-          Chargez un fichier CSV ou Excel, ou ajoutez des sites un par un par
-          adresse. Un aperçu montre chaque ligne avant l’import ; voir le{" "}
-          <A href={sitePath("quick-start", "import-format")}>format d’import</A>.
+          Choisissez « Importer le portefeuille (CSV / Excel) » et votre
+          fichier. L’aperçu montre d’abord seulement les lignes avec une
+          remarque, par exemple un code postal manquant ; un clic sur
+          « Seulement avec remarques » affiche toutes les lignes. Corrigez ce
+          qui est faux, indiquez s’il s’agit de portefeuille existant ou
+          d’affaires nouvelles, puis choisissez « Importer n sites ». Tout sur
+          la fenêtre se trouve sous{" "}
+          <A href={sitePath("quick-start", "import-format")}>Format d’import</A>.
           Pour un essai, prenez les données d’exemple proposées dans la liste
           de sites vide : 10 à 500 vraies concessions, incluses dans
           l’application.
         </>
       ),
+      figure: IMPORT_FIGURE,
     },
     {
-      title: "Lancer l’analyse",
-      text: "Pour chaque site, l’application trouve la limite du terrain, compte les véhicules sur l’image aérienne, détermine la zone de grêle et calcule l’EAL grêle. L’analyse s’exécute en arrière-plan ; vous pouvez l’arrêter et la reprendre plus tard.",
+      title: "Attendre l’analyse",
+      text: "L’analyse démarre d’elle-même après l’import. Pour chaque site, l’application trouve la limite du terrain, compte les véhicules sur l’image aérienne, détermine la zone de grêle et calcule l’EAL grêle. Un site prend en général 10 à 30 secondes. Vous pouvez continuer à travailler, ou arrêter l’analyse et la reprendre plus tard ; les sites terminés sont conservés. Ne citez pas de somme avant que tous les sites soient analysés.",
+      figure: MAP_FIGURE,
     },
     {
       title: "Parcourir la file de vérification",
       text: (
         <>
-          « Vérifier (n) » liste ce qu’une personne devrait regarder, le plus
-          souvent des limites de terrain : confirmer le contour, choisir une
-          autre proposition ou le corriger sur la carte. Voir{" "}
+          « Vérifier (n) » vous guide à travers les sites qu’une personne
+          devrait regarder. Il s’agit le plus souvent de la limite du terrain,
+          car seuls les véhicules à l’intérieur comptent. Le contour
+          correspond-il au terrain ? « Confirmer la limite · suivant ». Sinon,
+          « Corriger la limite » ou choisissez une autre proposition. Faites-le
+          avant d’utiliser un chiffre. Voir{" "}
           <A href={sitePath("quick-start", "boundaries")}>Limites de terrain</A>{" "}
           et <A href={sitePath("quick-start", "review")}>Vérification et statut</A>.
         </>
       ),
+      figure: REVIEW_FIGURE,
     },
     {
       title: "Lire les résultats",
       text: (
         <>
-          Explorez la carte et le tableau de bord, et ouvrez un site pour voir
-          comment son chiffre a été calculé, avec sources, confiance et
-          limites. Saisissez franchise et indemnité maximale pour les chiffres
-          nets, et examinez les cumuls et les{" "}
+          Ouvrez le site avec l’EAL grêle la plus élevée. L’onglet « Risque »
+          montre comment le chiffre est calculé et ce qui reste incertain ;
+          voir{" "}
+          <A href={sitePath("quick-start", "site-detail")}>Un site en détail</A>.
+          Saisissez franchise et indemnité maximale pour les chiffres nets.
+          Regardez ensuite les sommes du{" "}
+          <A href={sitePath("quick-start", "dashboard")}>tableau de bord</A>,
+          les cumuls et les{" "}
           <A href={sitePath("quick-start", "hail-scenarios")}>scénarios de grêle</A>.
+          Les chiffres sont des estimations de screening, pas un tarif.
         </>
       ),
+      figure: SITE_FIGURE,
     },
     {
       title: "Partager",
       text: (
         <>
-          Exportez le portefeuille en PDF, Excel ou CSV, rédigez des rapports
-          de site ou transmettez un fichier de portefeuille .drm. Voir{" "}
+          Choisissez « Exporter » dans le tableau de bord : PDF, Excel, CSV,
+          une vue HTML en lecture seule ou un fichier de portefeuille .drm pour
+          les collègues qui utilisent l’application. S’il reste des points
+          ouverts, l’application le dit avant et le signale dans le rapport.
+          Voir{" "}
           <A href={sitePath("quick-start", "reports")}>Rapports et exports</A>.
         </>
       ),
+      figure: EXPORT_FIGURE,
     },
   ],
 };
@@ -520,6 +625,38 @@ const FURTHER_READING: { path: string; text: Localized }[] = [
     },
   },
   {
+    path: "docs/location-search.md",
+    text: {
+      en: "How the location search finds addresses and dealers",
+      de: "Wie die Standortsuche Adressen und Händler findet",
+      fr: "Comment la recherche trouve adresses et concessionnaires",
+    },
+  },
+  {
+    path: "docs/dealer-directory.md",
+    text: {
+      en: "The dealer directory from Overture Maps",
+      de: "Das Händlerverzeichnis aus Overture Maps",
+      fr: "L’annuaire des concessionnaires d’Overture Maps",
+    },
+  },
+  {
+    path: "docs/performance.md",
+    text: {
+      en: "Speed and memory: measurements",
+      de: "Tempo und Speicher: Messungen",
+      fr: "Vitesse et mémoire : mesures",
+    },
+  },
+  {
+    path: "datasets/README.md",
+    text: {
+      en: "Sample portfolios to try the app",
+      de: "Musterportfolios zum Ausprobieren",
+      fr: "Portefeuilles d’exemple pour essayer l’application",
+    },
+  },
+  {
     path: "PRIVACY.md",
     text: {
       en: "Privacy policy and external services",
@@ -561,6 +698,12 @@ const FURTHER_READING_NOTE: Localized = {
 
 /** Body of each docs page per language; the layout adds title and pager. */
 export const DOC_CONTENT: Record<DocSlug, Localized<React.ReactNode>> = {
+  troubleshooting: TROUBLESHOOTING_PAGE,
+  map: MAP_PAGE,
+  "site-detail": SITE_DETAIL_PAGE,
+  dashboard: DASHBOARD_PAGE,
+  parameters: PARAMETERS_PAGE,
+  traceability: TRACEABILITY_PAGE,
   installation: INSTALLATION,
   "quick-start": {
     en: <Steps steps={QUICK_START.en} />,
@@ -592,7 +735,7 @@ export const DOC_CONTENT: Record<DocSlug, Localized<React.ReactNode>> = {
 function Steps({
   steps,
 }: {
-  steps: { title: string; text: React.ReactNode }[];
+  steps: Step[];
 }): React.JSX.Element {
   return (
     <ol className="space-y-6">
@@ -601,9 +744,10 @@ function Steps({
           <span className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
             {i + 1}
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="font-medium">{step.title}</h2>
             <p className="text-muted-foreground mt-1">{step.text}</p>
+            {step.figure && <DocsFigure {...step.figure} />}
           </div>
         </li>
       ))}
