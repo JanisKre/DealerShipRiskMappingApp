@@ -30,6 +30,7 @@ import hub_publish  # noqa: E402
 import licences  # noqa: E402
 import passport  # noqa: E402
 import release_candidate  # noqa: E402
+import scrub  # noqa: E402
 import snapshot  # noqa: E402
 import stats  # noqa: E402
 import test_ledger  # noqa: E402
@@ -376,6 +377,13 @@ class HubPublish(unittest.TestCase):
     def test_no_other_gate_can_be_waived(self):
         self.assertTrue(any("without a permitted" in p for p in hub_publish.verify(self.hub_with_gate({"gate": "wape", "passed": False, "waived": "why"}, "Documented exception"))))
 
+    def test_a_local_path_is_refused_without_repeating_it(self):
+        hub = make_hub(self.tmp)
+        (hub / "args.yaml").write_text("data: /Users/someone/x/dataset.yaml\n")
+        scrub.write_sums(hub)
+        problems = hub_publish.verify(hub)
+        self.assertEqual(problems, ["local path in args.yaml (run scrub.py on the folder)"])
+
     def test_bundle_round_trip_is_reproducible(self):
         hub = make_hub(self.tmp)
         a = hub_publish.bundle(hub, self.tmp / "a.tar.gz")
@@ -404,6 +412,66 @@ class HubPublish(unittest.TestCase):
         with mock.patch.dict("os.environ", {"HF_TOKEN": "x"}):
             with self.assertRaises(SystemExit):
                 hub_publish.upload(hub, "owner/repo", "model-dealer-vehicles-other-version")
+
+
+class Scrub(unittest.TestCase):
+    REPO = "/Users/someone/GitHub/DealerShipRiskMappingApp"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="scrub-test-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_paths_become_relative_or_lose_the_account(self):
+        cases = {
+            f"trained on {self.REPO}/training/dataset.yaml": "trained on training/dataset.yaml",
+            f'{{"root": "{self.REPO}"}}': '{"root": "."}',
+            f"{self.REPO}/.claude/worktrees/some-name/training/runs": "training/runs",
+            "/home/someone/models/best.pt": "<local>/best.pt",
+            "C:\\Users\\someone\\best.pt": "<local>/best.pt",
+            f"{self.REPO}-old/best.pt": "<local>/best.pt",
+            "https://github.com/JanisKre/DealerShipRiskMappingApp.git": "https://github.com/JanisKre/DealerShipRiskMappingApp.git",
+        }
+        for text, want in cases.items():
+            self.assertEqual(scrub.clean(text), want)
+            self.assertIsNone(scrub.LOCAL_PATH.search(scrub.clean(text)))
+
+    def test_hashes_follow_the_scrubbed_files(self):
+        hub = make_hub(self.tmp)
+        old = f"weights {self.REPO}/training/runs".encode()
+        old_sha = hashlib.sha256(old).hexdigest()
+        (hub / "best.pt").write_bytes(old)
+        (hub / "passport.json").write_text(json.dumps({"lineageSources": ["state-dop"], "weightsSha256": old_sha, "train": {"data": f"{self.REPO}/training/dataset.yaml"}}))
+        (hub / "eval" / "app-test.json").write_text(json.dumps({"sha256": old_sha}))
+        report = json.loads((hub / "eval" / "report.json").read_text())
+        (hub / "eval" / "report.json").write_text(json.dumps({**report, "files": {"best.pt": old_sha, "passport.json": common.sha256_file(hub / "passport.json")}}))
+        rows = "".join(f"| `{n}` | `{common.sha256_file(hub / n)}` |\n" for n in ("best.pt", "passport.json", "eval/report.json"))
+        (hub / "README.md").write_text("---\nlicense: agpl-3.0\nlibrary_name: ultralytics\n---\n" + rows + "\n## Usage\n")
+        fake = lambda path: path.write_bytes(scrub.clean(path.read_text()).encode())  # noqa: E731
+        with mock.patch.dict(scrub.SCRUBBERS, {".pt": fake}):
+            changed = scrub.scrub_hub(hub)
+        scrub.write_sums(hub)
+        self.assertEqual(hub_publish.verify(hub), [])
+        self.assertEqual(changed["best.pt"], {"scored": old_sha, "published": common.sha256_file(hub / "best.pt")})
+        report = json.loads((hub / "eval" / "report.json").read_text())
+        self.assertEqual(report["scrubbed"], changed)
+        card = (hub / "README.md").read_text()
+        for name in ("best.pt", "passport.json", "eval/report.json"):
+            self.assertIn(f"| `{name}` | `{common.sha256_file(hub / name)}` |", card)
+            if name in report["files"]:
+                self.assertEqual(report["files"][name], common.sha256_file(hub / name))
+        self.assertIn(f"scored as `{old_sha}`", card)
+        self.assertEqual(json.loads((hub / "eval" / "app-test.json").read_text())["sha256"], old_sha)
+        self.assertEqual(scrub.scrub_hub(hub), {})  # a second run finds nothing
+
+    def test_a_failed_scrub_leaves_the_folder_alone(self):
+        hub = make_hub(self.tmp)
+        (hub / "best.pt").write_bytes(self.REPO.encode())
+        (hub / "args.yaml").write_text(self.REPO)
+        with mock.patch.dict(scrub.SCRUBBERS, {".pt": lambda path: None}), self.assertRaises(SystemExit):
+            scrub.scrub_hub(hub)
+        self.assertEqual((hub / "args.yaml").read_text(), self.REPO)
 
 
 @unittest.skipUnless(HAS_TORCH, "torch/ultralytics missing")

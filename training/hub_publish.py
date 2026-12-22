@@ -11,15 +11,15 @@ that folder; it only reads it:
 
 `verify` refuses a folder whose SHA256SUMS does not match, that holds files not listed
 there, whose report is not publishable, whose lineage contains a research-only or
-unknown source, whose manifest lacks what the app needs, or whose model card lacks its
-YAML header. `upload` runs `verify` first, needs `huggingface_hub>=1.19.0`
+unknown source, whose manifest lacks what the app needs, whose model card lacks its
+YAML header, or that holds a local path such as /Users/<name> (scrub.py removes them). `upload` runs `verify` first, needs `huggingface_hub>=1.19.0`
 (requirements-publish.txt, hash-pinned) and a token in HF_TOKEN — locally a
 fine-grained write token for that one repo, in CI the short-lived token the "Publish model to Hugging Face"
 workflow gets through Trusted Publishing (OIDC). The repo must already exist: the
 OIDC token is scoped to it and cannot create one. A tag that exists on the Hub is never
 moved; the upload stops instead.
 
-Only the standard library and licences.py are imported at the top, so the CI job does
+Only the standard library, licences.py and scrub.py are imported at the top, so the CI job does
 not need the training environment.
 """
 
@@ -38,6 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from licences import research_only  # noqa: E402
+from scrub import has_local_path  # noqa: E402
 
 MODEL = "dealer_vehicles"
 REQUIRED = (f"{MODEL}.onnx", f"{MODEL}.json", "best.pt", "passport.json", "eval/report.json", "LICENSE", "NOTICE", "CITATION.cff", "README.md")
@@ -96,6 +97,10 @@ def verify(hub: Path) -> list[str]:
     for name in REQUIRED:
         if name not in sums:
             problems.append(f"required file missing: {name}")
+    # Named without the path itself: this output lands in public CI logs.
+    for name in sorted(present):
+        if (hub / name).is_file() and has_local_path(hub / name):
+            problems.append(f"local path in {name} (run scrub.py on the folder)")
     if problems:
         return problems
 

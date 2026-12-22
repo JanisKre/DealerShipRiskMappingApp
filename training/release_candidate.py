@@ -25,6 +25,8 @@ Steps (docs/detection-benchmark.md, "Evaluation protocol (2026-12)"):
 6. The Hub folder export/candidates/<version>/hub: model card (README.md) written
    from the measured numbers, ONNX + manifest, best.pt, args.yaml, passport,
    evaluation JSONs, LICENSE, NOTICE (attribution), CITATION.cff and SHA256SUMS.
+   Local paths are removed from the metadata of these copies (scrub.py). Publish the
+   files in hub/, not those in app/.
 
 Exit code 0 only when every gate passed. The folder is written either way, with
 the failed gates in report.json and at the top of the card.
@@ -45,6 +47,7 @@ from pathlib import Path
 
 import gold as gold_labels
 import passport
+import scrub
 import stats
 import test_ledger
 from common import DATA, EXPORT, RAW, ROOT, RUNS, native_gsd, sha256_file, site_of, test_sites, write_json_atomic
@@ -591,8 +594,8 @@ def main() -> None:
     write_json_atomic(hub / "eval" / "report.json", report, indent=1)
     report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
     (hub / "README.md").write_text(render_card(report, args.repo_id))
-    sums = {str(f.relative_to(hub)): sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
-    (hub / "SHA256SUMS").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
+    scrub.scrub_hub(hub)  # local paths out of the metadata; the scored weights stay the same
+    scrub.write_sums(hub)
     write_json_atomic(out / "report.json", report, indent=1)
 
     print(f"\ntest ({test_sum['sites']} sites, {test_sum['vehicles']} vehicles, conf {conf}): WAPE {test_sum['wape']:.2%} "
@@ -609,7 +612,7 @@ def main() -> None:
     print(f"  python hub_publish.py verify {hub}")
     print(f"  python hub_publish.py bundle {hub}            # → {out / 'hub-bundle.tar.gz'}")
     print(f"  git ls-remote --tags origin refs/tags/{tag}   # must print nothing")
-    print(f'  gh release create {tag} "{app_dir / (MODEL + ".onnx")}" "{app_dir / (MODEL + ".json")}" "{out / "hub-bundle.tar.gz"}" --target "$(git rev-parse origin/main)" --latest=false')
+    print(f'  gh release create {tag} "{hub / (MODEL + ".onnx")}" "{hub / (MODEL + ".json")}" "{out / "hub-bundle.tar.gz"}" --target "$(git rev-parse origin/main)" --latest=false')
     print(f"  then run the 'Publish model to Hugging Face' workflow with tag {tag}, and pin the release in desktop-app/src/shared/model-release.json")
 
 

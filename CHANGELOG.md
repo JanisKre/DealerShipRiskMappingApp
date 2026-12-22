@@ -361,6 +361,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- **No local paths in published models (training tools).** Checkpoint,
+  training arguments, passport and ONNX metadata held absolute paths with
+  the account name. `scrub.py` removes them from the Hub folder without
+  touching the weights, and `hub_publish.py verify` refuses files that
+  still hold one.
 - Deeply nested tags in imported data can no longer break out of the data
   fence in AI prompts.
 - The policy `ai.mode: "off"` also keeps the agent gateway off, unless

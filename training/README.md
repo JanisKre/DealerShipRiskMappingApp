@@ -582,6 +582,13 @@ shipped model on the same sites, checks the gates and writes
 `export/candidates/<version>/hub/` with the ONNX, manifest, `best.pt`,
 passport, evaluation JSONs, licence, NOTICE, CITATION.cff, a generated
 model card and SHA256SUMS. It exits non-zero when a gate fails.
+Ultralytics writes absolute paths, with the account name, into `best.pt`,
+`args.yaml` and the ONNX metadata; `scrub.py` takes them out of the hub
+folder after scoring. It stops if the weights or the ONNX graph changed,
+and the card names the hash that was scored. Publish the files in `hub/`,
+not those in `app/`. A hub folder written before this step:
+`python scrub.py export/candidates/<version>/hub`; `hub_publish.py verify`
+refuses any file that still holds a local path.
 The one documented exception is `gold-labels`: with a measured label error
 it does not block the release, but it stays marked as failed in the report
 and the card (`docs/detection-benchmark.md`).
