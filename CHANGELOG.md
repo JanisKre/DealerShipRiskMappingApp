@@ -416,6 +416,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Choice of vehicle-detection models.** The installation wizard lists the
+  models with their count error on the same 60 test sites: Dealer Vehicles
+  OBB first and recommended (5.2 vehicles per site), YOLO26s-OBB from
+  Hugging Face as an alternative (21.0). Counts made with YOLO26s say that it
+  is a general model that counts too few vehicles
+  ([measurement](./docs/detection-benchmark.md#models-to-choose-from-december-2026)).
 - **Vehicle detector `2026-12-22` as a separate model release.** Its training
   lineage contains no research-only aerial images. On the 60 test sites it
   counts about as well as the previous model, not shown to be better

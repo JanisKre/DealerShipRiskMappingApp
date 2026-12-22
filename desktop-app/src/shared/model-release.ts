@@ -16,8 +16,8 @@ import releaseJson from "./model-release.json";
  *
  * To publish a new model: release it as `training/README.md` describes
  * (GitHub release `model-dealer-vehicles-<version>`, not marked latest,
- * then the Hub upload), then update version, tag, Hub commit and both
- * hashes in `model-release.json` and move the old ONNX hash to `previous`.
+ * then the Hub upload), then update version, tag, Hub commit, test result
+ * and both hashes in `model-release.json` and move the old ONNX hash to `previous`.
  * See docs/detection-benchmark.md, "Shipped model".
  */
 
@@ -32,6 +32,13 @@ export const ModelReleaseSchema = z.object({
     .object({
       repository: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
       revision: z.string().regex(/^[0-9a-f]{40}$/),
+    })
+    .optional(),
+  /** Mean absolute count error per site on the held-out test sites, for the wizard. */
+  test: z
+    .object({
+      sites: z.number().int().positive(),
+      countMae: z.number().nonnegative(),
     })
     .optional(),
   /** ONNX hashes of earlier recommended models. */
@@ -91,17 +98,4 @@ export function modelReleaseUrls(
       : []),
     modelReleaseUrl(release, name),
   ];
-}
-
-/** What a model is to the app, by the ONNX hash its manifest names. */
-export type ModelKind = "recommended" | "previous" | "custom";
-
-export function modelKind(
-  sha256: string | undefined,
-  release: ModelRelease = MODEL_RELEASE,
-): ModelKind {
-  if (sha256 === modelReleaseFile(release, "onnx").sha256) return "recommended";
-  return release.previous.some((p) => p.sha256 === sha256)
-    ? "previous"
-    : "custom";
 }

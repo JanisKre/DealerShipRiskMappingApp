@@ -1,6 +1,14 @@
 import { createHash } from "crypto";
 import { createReadStream, createWriteStream, existsSync } from "fs";
-import { copyFile, mkdir, readFile, rename, stat, unlink } from "fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  rename,
+  stat,
+  unlink,
+  writeFile,
+} from "fs/promises";
 import { extname, join } from "path";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
@@ -12,6 +20,11 @@ import {
   modelReleaseUrls,
   type ModelRelease,
 } from "@shared/model-release";
+import {
+  alternativeModel,
+  type AlternativeModel,
+  type InstallableModelId,
+} from "@shared/model-catalog";
 import {
   bundledModelDirs,
   modelsDir,
@@ -69,7 +82,13 @@ export async function downloadModel(
   const manifestTmp = `${manifestPath}.download`;
 
   try {
-    await downloadVerified(release, manifest, manifestTmp, signal, 30_000);
+    await downloadVerified(
+      modelReleaseUrls(release, manifest.name),
+      manifest,
+      manifestTmp,
+      signal,
+      30_000,
+    );
     const parsed = parseVehicleModelManifest(
       JSON.parse(await readFile(manifestTmp, "utf8")),
     );
@@ -77,7 +96,14 @@ export async function downloadModel(
       throw new Error("Model manifest does not describe the pinned model");
     }
 
-    await downloadVerified(release, onnx, onnxTmp, signal, 120_000, onProgress);
+    await downloadVerified(
+      modelReleaseUrls(release, onnx.name),
+      onnx,
+      onnxTmp,
+      signal,
+      120_000,
+      onProgress,
+    );
 
     await rename(manifestTmp, manifestPath);
     await rename(onnxTmp, onnxPath);
@@ -98,7 +124,7 @@ export async function downloadModel(
  * something else only costs time; an abort stops at once.
  */
 async function downloadVerified(
-  release: ModelRelease,
+  urls: readonly string[],
   file: ModelRelease["files"][number],
   path: string,
   signal: AbortSignal,
@@ -106,7 +132,7 @@ async function downloadVerified(
   onProgress?: (receivedBytes: number, totalBytes: number | null) => void,
 ): Promise<void> {
   let failure: unknown;
-  for (const url of modelReleaseUrls(release, file.name)) {
+  for (const url of urls) {
     try {
       await downloadTo(url, path, signal, timeoutMs, onProgress);
       await verifySha256(path, file.sha256, file.name);
@@ -152,6 +178,55 @@ export async function installRecommendedModel(
     return;
   }
   await downloadModel(onProgress, signal, release, targetDir);
+}
+
+/**
+ * Downloads an alternative model and makes it the active one, under the
+ * name the detector looks for. Its manifest comes from the app
+ * (@shared/model-catalog), the ONNX file must match the pinned hash.
+ */
+export async function installAlternativeModel(
+  model: AlternativeModel,
+  onProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal: AbortSignal,
+  targetDir: string = modelsDir(),
+): Promise<void> {
+  await mkdir(targetDir, { recursive: true });
+  const onnxPath = join(targetDir, TRAINED_MODEL_FILENAME);
+  const manifestPath = onnxPath.replace(/\.onnx$/i, ".json");
+  const onnxTmp = `${onnxPath}.download`;
+  const manifestTmp = `${manifestPath}.download`;
+  try {
+    await downloadVerified(
+      [model.url],
+      { name: TRAINED_MODEL_FILENAME, sha256: model.sha256 },
+      onnxTmp,
+      signal,
+      120_000,
+      onProgress,
+    );
+    await writeFile(manifestTmp, JSON.stringify(model.manifest, null, 2));
+    await rename(manifestTmp, manifestPath);
+    await rename(onnxTmp, onnxPath);
+    resetDetector();
+  } catch (err) {
+    for (const tmp of [onnxTmp, manifestTmp]) {
+      await unlink(tmp).catch(() => {
+        // Never written or already renamed.
+      });
+    }
+    throw err;
+  }
+}
+
+/** Installs the model picked in the wizard's list. */
+export async function installModel(
+  id: InstallableModelId,
+  onProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (id === "recommended") return installRecommendedModel(onProgress, signal);
+  return installAlternativeModel(alternativeModel(id), onProgress, signal);
 }
 
 /** Why an own model was not taken over. */

@@ -7,6 +7,7 @@
     "repository": "JanisKre/dealer-vehicles-obb",
     "revision": "97a59cad2de65528661178bea2edc21d8a6ffc6e"
   },
+  "test": { "sites": 60, "countMae": 5.2 },
   "files": [
     {
       "name": "dealer_vehicles.json",

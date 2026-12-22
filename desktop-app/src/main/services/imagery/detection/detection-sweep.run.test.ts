@@ -42,6 +42,7 @@ import {
   nms,
   nmsOptionsFor,
   planCrops,
+  resampleFactor,
   windowStride,
   type VehicleCandidate,
 } from "./yolo";
@@ -55,6 +56,9 @@ const THRESHOLDS = (process.env.DETECTION_SWEEP_THRESHOLDS ?? "")
 if (THRESHOLDS.length === 0) THRESHOLDS.push(...DEFAULT_THRESHOLDS);
 const SPLIT = process.env.DETECTION_SWEEP_SPLIT === "test" ? "test" : "val";
 
+/** Ground resolution of the training tiles (`TARGET_GSD_M`, training/common.py). */
+const TILE_GSD_M = 0.1;
+
 describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
   it(
     "counts vehicles per held-out site at each base confidence",
@@ -66,6 +70,9 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
         JSON.parse(readFileSync(model.replace(/\.onnx$/, ".json"), "utf8")),
       );
       if (!manifest) throw new Error(`no valid manifest next to ${model}`);
+      // Like the detector, bring the 0.10 m/px tiles to the model's resolution.
+      const factor = resampleFactor(TILE_GSD_M, manifest.gsdM);
+      const metersPerPixel = TILE_GSD_M / factor;
       const session = await ort.InferenceSession.create(model, {
         executionProviders: ["cpu"],
       });
@@ -114,7 +121,12 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
           ]);
         }
 
-        const { data, info } = await sharp(join(imageDir, file))
+        const tile = sharp(join(imageDir, file));
+        if (factor !== 1) {
+          const size = Math.round(640 * factor);
+          tile.resize(size, size, { fit: "fill", kernel: "lanczos3" });
+        }
+        const { data, info } = await tile
           .ensureAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
@@ -124,7 +136,7 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
             width: info.width,
             height: info.height,
             confidenceThreshold: threshold,
-            metersPerPixel: manifest.gsdM,
+            metersPerPixel,
           });
           const counts = predicted.get(threshold)!;
           counts.set(site, (counts.get(site) ?? 0) + detections.length);
@@ -142,11 +154,12 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
         const n = Math.max(...tiles.map((t) => Math.max(t.row, t.col))) + 1;
         if (tiles.length !== n * n) continue;
         mosaicExpected.set(site, countMosaicLabels(siteLabels.get(site) ?? []));
-        const width = n * tilePx;
-        const { data: mosaic } = await sharp({
+        const fullWidth = n * tilePx;
+        const width = Math.round(fullWidth * factor);
+        const { data: stitched } = await sharp({
           create: {
-            width,
-            height: width,
+            width: fullWidth,
+            height: fullWidth,
             channels: 4,
             background: { r: 128, g: 128, b: 128, alpha: 1 },
           },
@@ -160,12 +173,21 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
           )
           .raw()
           .toBuffer({ resolveWithObject: true });
+        const mosaic =
+          factor === 1
+            ? stitched
+            : await sharp(stitched, {
+                raw: { width: fullWidth, height: fullWidth, channels: 4 },
+              })
+                .resize(width, width, { fit: "fill", kernel: "lanczos3" })
+                .raw()
+                .toBuffer();
         const window = manifest.imgsz;
         const crops = planCrops(
           width,
           width,
           window,
-          windowStride(window, manifest.gsdM),
+          windowStride(window, metersPerPixel),
         );
         for (const threshold of THRESHOLDS) {
           const candidates: VehicleCandidate[] = [];
@@ -180,7 +202,7 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
               width: c.w,
               height: c.h,
               confidenceThreshold: threshold,
-              metersPerPixel: manifest.gsdM,
+              metersPerPixel,
             });
             for (const d of detections) {
               candidates.push({ ...d, cx: d.cx + c.cropX, cy: d.cy + c.cropY });

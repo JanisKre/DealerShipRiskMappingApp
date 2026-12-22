@@ -25,6 +25,10 @@ import {
   CUSTOM_MODEL_LIMITATION,
   type VehicleModelManifest,
 } from "@shared/model-manifest";
+import {
+  ALTERNATIVE_MODEL_LIMITATION,
+  ALTERNATIVE_MODELS,
+} from "@shared/model-catalog";
 import { MODEL_RELEASE, modelReleaseFile } from "@shared/model-release";
 import { AREA_ESTIMATE_DETECTOR } from "@shared/risk-math";
 import {
@@ -258,6 +262,18 @@ describe("model provenance", () => {
     expect((await release.detect(image)).evidence?.limitations).not.toContain(
       CUSTOM_MODEL_LIMITATION,
     );
+  });
+
+  it("names an alternative model as a general one, not as an own one", async () => {
+    forkFakes({ init: "ready", infer: "answer" });
+    const [alternative] = ALTERNATIVE_MODELS;
+    const detector = new OnnxYoloDetector("/models/test.onnx", {
+      ...manifest,
+      sha256: alternative.sha256,
+    });
+    const limitations = (await detector.detect(image)).evidence?.limitations;
+    expect(limitations).toContain(ALTERNATIVE_MODEL_LIMITATION);
+    expect(limitations).not.toContain(CUSTOM_MODEL_LIMITATION);
   });
 
   it("knows the release model by its pinned hash", () => {

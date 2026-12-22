@@ -1187,6 +1187,7 @@ def pin_release(source: str) -> dict:
     if not TAG.fullmatch(tag):
         raise ApiError("release_tag_invalid", tag=tag)
     pin["tag"] = tag
+    pin.pop("test", None)  # the old model's test result, shown in the app's model list
     pin["files"] = [
         {"name": f"{MODEL_NAME}.json", "sha256": files["manifestSha256"]},
         {"name": f"{MODEL_NAME}.onnx", "sha256": files["sha256"]},

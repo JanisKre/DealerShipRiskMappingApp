@@ -25,11 +25,14 @@ import {
   type VehicleModelManifest,
 } from "@shared/model-manifest";
 import {
-  MODEL_RELEASE,
+  ALTERNATIVE_MODEL_LIMITATION,
+  ALTERNATIVE_MODELS,
+  installableModelId,
   modelKind,
-  modelReleaseFile,
+  type InstallableModelId,
   type ModelKind,
-} from "@shared/model-release";
+} from "@shared/model-catalog";
+import { MODEL_RELEASE, modelReleaseFile } from "@shared/model-release";
 import type { AerialCapture } from "./tiles.service";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -171,6 +174,18 @@ export function isReleaseModel(
   manifest: Pick<VehicleModelManifest, "sha256">,
 ): boolean {
   return manifest.sha256 === modelReleaseFile(MODEL_RELEASE, "onnx").sha256;
+}
+
+/** What a count says about the model it was made with; nothing for the release model. */
+export function modelLimitations(
+  manifest: Pick<VehicleModelManifest, "sha256">,
+): string[] {
+  if (isReleaseModel(manifest)) return [];
+  return [
+    modelKind(manifest.sha256) === "alternative"
+      ? ALTERNATIVE_MODEL_LIMITATION
+      : CUSTOM_MODEL_LIMITATION,
+  ];
 }
 
 /**
@@ -407,7 +422,6 @@ export class OnnxYoloDetector implements VehicleDetector {
   private readonly workers: InferenceWorker[];
   private readonly threadsPerWorker: number;
   /** The pinned release model; any other model's counts say so. */
-  private readonly releaseModel: boolean;
   private seq = 0;
 
   /**
@@ -424,7 +438,6 @@ export class OnnxYoloDetector implements VehicleDetector {
     this.modelPath = modelPath;
     this.manifest = manifest;
     this.modelName = manifest.name;
-    this.releaseModel = isReleaseModel(manifest);
     const size = inferencePoolSize();
     this.threadsPerWorker = Math.max(1, Math.floor(cpus().length / size));
     this.workers = Array.from({ length: size }, () => ({
@@ -962,7 +975,7 @@ export class OnnxYoloDetector implements VehicleDetector {
           ...captureZoomLimitations(image),
           "Accuracy depends on imagery resolution and capture date",
           "Screening estimate of vehicles visible on the capture date, not a current stock count",
-          ...(this.releaseModel ? [] : [CUSTOM_MODEL_LIMITATION]),
+          ...modelLimitations(this.manifest),
           ...m.limitations,
         ],
       },
@@ -1146,14 +1159,22 @@ export function installedModel(): {
   name: string;
   version: string;
   kind: ModelKind;
+  /** Its entry in the wizard's list; null for an own or earlier model. */
+  id: InstallableModelId | null;
 } | null {
   const model = resolveModel(true);
   if (!model) return null;
   const kind = modelKind(model.manifest.sha256);
+  const id = installableModelId(model.manifest.sha256);
   return {
-    name: kind === "custom" ? model.manifest.name : MODEL_RELEASE.label,
+    name:
+      kind === "custom"
+        ? model.manifest.name
+        : (ALTERNATIVE_MODELS.find((m) => m.id === id)?.label ??
+          MODEL_RELEASE.label),
     version: model.manifest.version,
     kind,
+    id,
   };
 }
 

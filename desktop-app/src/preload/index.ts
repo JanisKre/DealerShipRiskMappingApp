@@ -3,6 +3,7 @@ import { IPC } from "@shared/ipc-channels";
 import type { AgentCommandRequest } from "@shared/agent-control";
 import type { ProxyAuthPush } from "@shared/proxy-auth";
 import type { AnalysisJobEvent } from "@shared/analysis-job";
+import type { InstallableModelId } from "@shared/model-catalog";
 import type {
   DealerDirectoryChunk,
   IpcRequest,
@@ -819,6 +820,7 @@ const api = {
    * aborts the download.
    */
   downloadModel: (
+    model: InstallableModelId,
     onChunk: (chunk: ModelDownloadChunk) => void,
   ): (() => void) => {
     const streamId = globalThis.crypto.randomUUID();
@@ -826,7 +828,7 @@ const api = {
     const listener = (_e: unknown, chunk: ModelDownloadChunk): void =>
       onChunk(chunk);
     ipcRenderer.on(responseChannel, listener);
-    ipcRenderer.send(IPC.modelDownload, { streamId });
+    ipcRenderer.send(IPC.modelDownload, { streamId, model });
     return () => {
       ipcRenderer.removeListener(responseChannel, listener);
       ipcRenderer.send(`${IPC.modelDownload}:cancel`, { streamId });

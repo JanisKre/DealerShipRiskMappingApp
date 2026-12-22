@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INSTALLABLE_MODEL_IDS } from "../model-catalog";
 import { CHAT_TOOL_RESULTS_MAX_CHARS } from "../chat-tools";
 import { isLocalDecisionModel } from "../decision-engines";
 import { OLLAMA_HF_MODEL_PATTERN } from "../llm-config";
@@ -58,6 +59,8 @@ export const LlmStreamEnvelopeSchema = z.object({
 export const StreamCancelSchema = z.object({ streamId: StreamIdSchema });
 export const ModelDownloadEnvelopeSchema = z.object({
   streamId: StreamIdSchema,
+  /** Which model of the wizard's list to install. */
+  model: z.enum(INSTALLABLE_MODEL_IDS).default("recommended"),
 });
 export const OllamaPullEnvelopeSchema = z.object({
   streamId: StreamIdSchema,

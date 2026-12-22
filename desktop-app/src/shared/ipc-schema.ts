@@ -33,6 +33,7 @@ import {
   BuildingOverlaySchema,
 } from "./building-overlay";
 import { CHAT_TOOL_MAX_LOCATIONS, ChatToolCallSchema } from "./chat-tools";
+import { INSTALLABLE_MODEL_IDS } from "./model-catalog";
 import { QUESTION_IDS } from "./dealer-questionnaire";
 import { EventShiftSchema, GeneratedStormSchema } from "./event-export";
 import { EvidenceMemoSchema } from "./evidence-memo";
@@ -800,7 +801,9 @@ export const ipcResponse = {
       .object({
         name: z.string(),
         version: z.string(),
-        kind: z.enum(["recommended", "previous", "custom"]),
+        kind: z.enum(["recommended", "previous", "alternative", "custom"]),
+        /** Its entry in the wizard's list; null for an own or earlier model. */
+        id: z.enum(INSTALLABLE_MODEL_IDS).nullable(),
       })
       .nullable(),
     /** The model the app recommends and the wizard installs. */

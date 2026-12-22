@@ -925,7 +925,8 @@
       "install": "Installer le modèle de détection",
       "manage": "Gérer le modèle",
       "previous": "Une version antérieure est active. Une version recommandée plus récente est disponible.",
-      "custom": "Un modèle personnel est actif. Il n’est pas vérifié, et chaque comptage le signale."
+      "custom": "Un modèle personnel est actif. Il n’est pas vérifié, et chaque comptage le signale.",
+      "alternative": "Un modèle généraliste est actif. Il compte moins précisément que le modèle recommandé, et chaque comptage le signale."
     },
     "dealerDirectory": {
       "title": "Annuaire des concessionnaires (Overture Maps)",
@@ -1111,8 +1112,7 @@
     "title": "Installer le modèle de détection des véhicules",
     "statusTitle": "Modèle de détection des véhicules",
     "description": "Sans ce modèle, l’application estime seulement le nombre de véhicules d’après la surface du terrain, au lieu de compter les véhicules sur l’image aérienne.",
-    "ready": "Le modèle de détection est installé et compte les véhicules sur l’image aérienne sur cet ordinateur.",
-    "idle": "Téléchargé une fois depuis Hugging Face (environ 39 Mo), vérifié par sa somme de contrôle et stocké localement.",
+    "idle": "Téléchargé une fois depuis Hugging Face (environ 40 Mo), vérifié par sa somme de contrôle et stocké localement.",
     "done": "Modèle de détection installé – la détection des véhicules est maintenant active.",
     "downloadFailed": "Échec du téléchargement : {{error}}",
     "unavailable": "Le téléchargement automatique n'est pas encore configuré. Placez manuellement le fichier du modèle ici :",
@@ -1121,13 +1121,13 @@
     "downloading": "Téléchargement…",
     "continue": "Continuer",
     "active": "Modèle actif",
-    "onOffer": "Proposé",
     "kind": {
       "recommended": "Recommandé",
       "previous": "Version antérieure",
-      "custom": "Modèle personnel, non vérifié"
+      "custom": "Modèle personnel, non vérifié",
+      "alternative": "Alternative"
     },
-    "switchDescription": "Le modèle recommandé remplace le modèle actif. Les nombres de véhicules enregistrés restent jusqu’à une nouvelle analyse du site.",
+    "switchDescription": "Le modèle choisi remplace le modèle actif. Les nombres de véhicules enregistrés restent jusqu’à une nouvelle analyse du site.",
     "customHint": "Modèle personnel : un fichier ONNX avec son manifeste (.json) dans le même dossier, par exemple issu du studio d’entraînement.",
     "importOwn": "Charger un modèle personnel…",
     "importDone": "Le modèle personnel {{name}} {{version}} est maintenant actif.",
@@ -1139,7 +1139,15 @@
       "checksumMismatch": "Le fichier du modèle ne correspond pas à la somme de contrôle de son manifeste.",
       "tooLarge": "Le fichier du modèle dépasse 1 Go."
     },
-    "installRecommended": "Installer le modèle recommandé"
+    "installRecommended": "Installer le modèle recommandé",
+    "activeBadge": "Actif",
+    "choose": "Choisir un modèle de détection",
+    "about": {
+      "recommended": "Entraîné pour les concessions sur des images aériennes allemandes.",
+      "yolo26s-obb": "Modèle aérien généraliste d’Ultralytics, non entraîné sur des concessions. Compte plutôt trop peu."
+    },
+    "testError": "Écart moyen de {{error}} véhicules par site ({{sites}} sites de test).",
+    "installSelected": "Installer"
   },
   "dashboard": {
     "title": "Tableau de bord du portefeuille",

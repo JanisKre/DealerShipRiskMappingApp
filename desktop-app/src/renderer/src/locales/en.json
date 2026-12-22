@@ -925,7 +925,8 @@
       "install": "Install detection model",
       "manage": "Manage model",
       "previous": "An earlier version is active. A newer recommended version is available.",
-      "custom": "An own model is active. It is not verified, and every count made with it says so."
+      "custom": "An own model is active. It is not verified, and every count made with it says so.",
+      "alternative": "A general model is active. It counts less accurately than the recommended one, and every count made with it says so."
     },
     "dealerDirectory": {
       "title": "Dealer directory (Overture Maps)",
@@ -1111,8 +1112,7 @@
     "title": "Install vehicle-detection model",
     "statusTitle": "Vehicle-detection model",
     "description": "Without this model, the app only estimates vehicle counts from the lot area instead of counting the vehicles on the aerial image.",
-    "ready": "The detection model is installed and counts the vehicles on the aerial image on this computer.",
-    "idle": "Downloaded once from Hugging Face (approx. 39 MB), checked against its checksum and stored locally.",
+    "idle": "Downloaded once from Hugging Face (approx. 40 MB), checked against its checksum and stored locally.",
     "done": "Detection model installed – vehicle detection is now active.",
     "downloadFailed": "Download failed: {{error}}",
     "unavailable": "Automatic download is not yet set up. Please place the model file here manually:",
@@ -1121,13 +1121,13 @@
     "downloading": "Downloading…",
     "continue": "Continue",
     "active": "Active model",
-    "onOffer": "On offer",
     "kind": {
       "recommended": "Recommended",
       "previous": "Earlier version",
-      "custom": "Own model, not verified"
+      "custom": "Own model, not verified",
+      "alternative": "Alternative"
     },
-    "switchDescription": "The recommended model replaces the active one. Saved vehicle counts stay until you reanalyze a site.",
+    "switchDescription": "The selected model replaces the active one. Saved vehicle counts stay until you reanalyze a site.",
     "customHint": "Own model: an ONNX file with its manifest (.json) in the same folder, for example from the training studio.",
     "importOwn": "Load own model…",
     "importDone": "Own model {{name}} {{version}} is now active.",
@@ -1139,7 +1139,15 @@
       "checksumMismatch": "The model file does not match the checksum in its manifest.",
       "tooLarge": "The model file is larger than 1 GB."
     },
-    "installRecommended": "Install recommended model"
+    "installRecommended": "Install recommended model",
+    "activeBadge": "Active",
+    "choose": "Choose a detection model",
+    "about": {
+      "recommended": "Trained for dealerships on German aerial images.",
+      "yolo26s-obb": "General aerial model by Ultralytics, not trained on dealerships. Tends to count too few."
+    },
+    "testError": "Off by {{error}} vehicles per site on average ({{sites}} test sites).",
+    "installSelected": "Install"
   },
   "dashboard": {
     "title": "Portfolio dashboard",

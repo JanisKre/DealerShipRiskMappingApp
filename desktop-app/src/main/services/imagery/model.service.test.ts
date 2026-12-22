@@ -12,8 +12,13 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  MODEL_RELEASE,
+  ALTERNATIVE_MODELS,
+  installableModelId,
   modelKind,
+} from "@shared/model-catalog";
+import { parseVehicleModelManifest } from "@shared/model-manifest";
+import {
+  MODEL_RELEASE,
   modelReleaseFile,
   modelReleaseUrls,
   type ModelRelease,
@@ -35,6 +40,7 @@ vi.mock("./detection.service", () => ({
 const {
   downloadModel,
   importCustomModel,
+  installAlternativeModel,
   installRecommendedModel,
   MODEL_DOWNLOAD_URL,
   MODEL_INSTALL_FILENAME,
@@ -305,6 +311,73 @@ describe("installRecommendedModel", () => {
     expect(readFileSync(join(dir, "user", "dealer_vehicles.onnx"))).toEqual(
       onnxBytes,
     );
+  });
+});
+
+describe("alternative models", () => {
+  it("are pinned by commit and hash and described by a valid manifest", () => {
+    for (const model of ALTERNATIVE_MODELS) {
+      expect(model.url).toMatch(
+        /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/.+\.onnx$/,
+      );
+      expect(parseVehicleModelManifest(model.manifest)).not.toBeNull();
+      expect(model.manifest.sha256).toBe(model.sha256);
+      expect(modelKind(model.sha256)).toBe("alternative");
+      expect(installableModelId(model.sha256)).toBe(model.id);
+    }
+    expect(installableModelId("0".repeat(64))).toBeNull();
+  });
+
+  it("counts worse than the recommended model on the same test sites", () => {
+    // The wizard recommends the model that counts best.
+    for (const model of ALTERNATIVE_MODELS) {
+      expect(model.test.sites).toBe(MODEL_RELEASE.test?.sites);
+      expect(model.test.countMae).toBeGreaterThan(
+        MODEL_RELEASE.test?.countMae ?? Infinity,
+      );
+    }
+  });
+
+  const fake = {
+    ...ALTERNATIVE_MODELS[0],
+    sha256: sha(onnxBytes),
+    manifest: { ...ALTERNATIVE_MODELS[0].manifest, sha256: sha(onnxBytes) },
+  };
+
+  it("installs the file with the manifest from the app", async () => {
+    serve({ "model.onnx": onnxBytes });
+    await installAlternativeModel(
+      fake,
+      vi.fn(),
+      new AbortController().signal,
+      dir,
+    );
+    expect(readFileSync(join(dir, "dealer_vehicles.onnx"))).toEqual(onnxBytes);
+    expect(
+      parseVehicleModelManifest(
+        JSON.parse(readFileSync(join(dir, "dealer_vehicles.json"), "utf8")),
+      ),
+    ).toEqual(fake.manifest);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe(fake.url);
+    expect(resetDetectorMock).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the active model when the download has other bytes", async () => {
+    writeFileSync(join(dir, "dealer_vehicles.onnx"), "active");
+    writeFileSync(join(dir, "dealer_vehicles.json"), "{}");
+    serve({ "model.onnx": Buffer.from("tampered") });
+    await expect(
+      installAlternativeModel(fake, vi.fn(), new AbortController().signal, dir),
+    ).rejects.toThrow(/pinned checksum/);
+    expect(readdirSync(dir).sort()).toEqual([
+      "dealer_vehicles.json",
+      "dealer_vehicles.onnx",
+    ]);
+    expect(readFileSync(join(dir, "dealer_vehicles.onnx"), "utf8")).toBe(
+      "active",
+    );
+    expect(resetDetectorMock).not.toHaveBeenCalled();
   });
 });
 

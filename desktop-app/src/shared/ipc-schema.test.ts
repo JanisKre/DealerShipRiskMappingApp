@@ -35,9 +35,19 @@ describe("streaming IPC envelopes", () => {
   });
 
   it("validates model-download and cancellation envelopes", () => {
-    expect(ModelDownloadEnvelopeSchema.safeParse({ streamId }).success).toBe(
-      true,
+    expect(ModelDownloadEnvelopeSchema.parse({ streamId }).model).toBe(
+      "recommended",
     );
+    expect(
+      ModelDownloadEnvelopeSchema.parse({ streamId, model: "yolo26s-obb" })
+        .model,
+    ).toBe("yolo26s-obb");
+    expect(
+      ModelDownloadEnvelopeSchema.safeParse({
+        streamId,
+        model: "https://example.com/model.onnx",
+      }).success,
+    ).toBe(false);
     expect(StreamCancelSchema.safeParse({ streamId }).success).toBe(true);
   });
 });

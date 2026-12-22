@@ -18,7 +18,7 @@ import { refreshDealerDirectory } from "../../services/search/dealer-directory.s
 import { explainStream } from "../../services/ai/llm-agents.service";
 import { portfolioChatStream } from "../../services/ai/llm.service";
 import {
-  installRecommendedModel,
+  installModel,
   ModelDownloadUnavailableError,
 } from "../../services/imagery/model.service";
 import {
@@ -229,7 +229,7 @@ function registerModelDownload(): void {
     if (!isTrustedSender(event)) return;
     const parsed = ModelDownloadEnvelopeSchema.safeParse(raw);
     if (!parsed.success) return;
-    const { streamId } = parsed.data;
+    const { streamId, model } = parsed.data;
     const channel = `${IPC.modelDownload}:${streamId}`;
     const controller = new AbortController();
     active.set(streamId, controller);
@@ -238,7 +238,8 @@ function registerModelDownload(): void {
       if (!event.sender.isDestroyed()) event.sender.send(channel, chunk);
     };
 
-    installRecommendedModel(
+    installModel(
+      model,
       (receivedBytes, totalBytes) =>
         send({ type: "progress", receivedBytes, totalBytes }),
       controller.signal,

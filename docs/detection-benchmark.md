@@ -278,6 +278,32 @@ EAL follows the count. Counts remain a screening estimate.
 02 descends from weights trained on it. It is not shown to count better:
 see the paired comparison under Evaluation protocol.
 
+## Models to choose from (December 2026)
+
+The installation wizard lists the recommended model first and public models
+as alternatives (`desktop-app/src/shared/model-catalog.ts`). An alternative
+is pinned by commit and SHA-256; its manifest is part of the app.
+
+**Method.** App mosaic pipeline (`npm run benchmark:detection`), the same 60
+test sites and labels (8,006 vehicles) for both models. The harness now
+resamples the 0.10 m/px tiles to the manifest's `gsdM`, as the detector does.
+YOLO26s-OBB runs at 0.143 m/px, the pixel size of its best input size in the
+[earlier comparison](#comparison-with-public-models-and-a-test-split-2026-11-19)
+(448 px per tile). Its base confidence was chosen on the 28 validation sites
+from 0.05 to 0.40, then it was scored once on test (recorded in the ledger).
+
+| Model | Conf | MAE | WAPE | Bias | Within 10 % |
+|---|---|---|---|---|---|
+| Dealer Vehicles OBB 2026-12-22.2 (recommended) | 0.55 | 5.2 | 3.9 % | −1.3 % | 87 % |
+| YOLO26s-OBB, DOTA v1 (`Younicorn/yolo26s-obb-ONNX`) | 0.05 | 21.0 | 15.7 % | −12.1 % | 52 % |
+
+**Limitations.** 0.05 is the lowest threshold a manifest allows; a lower one
+might miss fewer vehicles. Most test labels are model-assisted and may lean
+towards our models (see Evaluation protocol). The ONNX file is a third
+party's export of the Ultralytics weights; Ultralytics publishes none that
+we found. Counts, and with them the hail EAL, are lower with YOLO26s; every
+count made with it says so.
+
 ## Previous shipped model (2026-11-19, round 02)
 
 **What shipped.** From v0.6.0 to v0.7.0, release installers contained `dealer_vehicles`

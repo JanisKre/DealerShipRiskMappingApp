@@ -1109,6 +1109,14 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    "General aerial vehicle model, not trained on dealerships; it counted 12 % too few vehicles on 60 German test sites",
+    {
+      de: "Allgemeines Luftbildmodell, nicht für Autohäuser trainiert; zählte auf 60 deutschen Teststandorten 12 % zu wenig Fahrzeuge",
+      en: "General aerial model, not trained on dealerships; it counted 12 % too few vehicles on 60 German test sites",
+      fr: "Modèle aérien généraliste, non entraîné sur des concessions ; il a compté 12 % de véhicules en moins sur 60 sites de test allemands",
+    },
+  ],
+  [
     "No aerial image was available for inference",
     {
       de: "Für die Erkennung lag kein Luftbild vor",

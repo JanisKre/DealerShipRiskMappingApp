@@ -2,6 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, FolderOpen, Loader2 } from "lucide-react";
 import type { IpcResponse, ModelDownloadChunk } from "@shared/ipc-schema";
+import {
+  ALTERNATIVE_MODELS,
+  type InstallableModelId,
+} from "@shared/model-catalog";
+import { MODEL_RELEASE } from "@shared/model-release";
+import {
+  ChoiceCards,
+  type Choice,
+} from "@renderer/components/settings/ChoiceCards";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -18,17 +27,17 @@ import { notify } from "@renderer/lib/notify";
 
 type ModelStatus = IpcResponse["model:status"];
 
-type Phase =
-  "ready" | "idle" | "downloading" | "done" | "error" | "unavailable";
+type Phase = "idle" | "downloading" | "done" | "error" | "unavailable";
 
 function mb(bytes: number): string {
   return `${num(bytes / 1024 / 1024, 1)} MB`;
 }
 
 /**
- * Installation wizard for the vehicle detection model: shows the active
- * model, installs the recommended one (downloaded, or the copy that came
- * with the app) and takes over an own model from a file.
+ * Installation wizard for the vehicle detection model: lists the models to
+ * choose from (@shared/model-catalog), the recommended one first and with
+ * the count error each showed on the same test sites, installs the chosen
+ * one and takes over an own model from a file.
  *
  * Opened from Settings → Data sources ("Fahrzeugerkennung"). It no longer
  * opens on its own after start-up: the modal appeared seconds after launch,
@@ -54,6 +63,7 @@ export function ModelInstallWizard({
   };
   const [status, setStatus] = useState<ModelStatus | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [selected, setSelected] = useState<InstallableModelId>("recommended");
   const [progress, setProgress] = useState<{
     received: number;
     total: number | null;
@@ -63,15 +73,8 @@ export function ModelInstallWizard({
   async function loadStatus(): Promise<boolean> {
     const next = await window.api.modelStatus();
     setStatus(next);
-    // Nothing to install only when the recommended model is the active one:
-    // an own or earlier model can be replaced by it.
-    setPhase(
-      next.active?.kind === "recommended"
-        ? "ready"
-        : next.downloadConfigured
-          ? "idle"
-          : "unavailable",
-    );
+    setSelected(next.active?.id ?? "recommended");
+    setPhase(next.downloadConfigured ? "idle" : "unavailable");
     return next.available;
   }
 
@@ -107,6 +110,7 @@ export function ModelInstallWizard({
     setError(null);
     setProgress({ received: 0, total: null });
     cancelDownload.current = window.api.downloadModel(
+      selected,
       (chunk: ModelDownloadChunk) => {
         if (chunk.type !== "progress") cancelDownload.current = null;
         if (chunk.type === "progress") {
@@ -151,12 +155,48 @@ export function ModelInstallWizard({
     setOpen(false);
   }
 
-  // Installed: the dialog is a status view, not an installer.
-  const installed = phase === "ready";
   const active = status?.active ?? null;
   const installDir = status?.installDir ?? "";
-  /** The recommended model is on offer: nothing or another model is active. */
-  const offering = phase === "idle" || phase === "error";
+  const choosing = phase === "idle" || phase === "error";
+  /** The chosen model is the active one: nothing to install. */
+  const installed = active?.id === selected;
+
+  const choice = (
+    id: InstallableModelId,
+    name: string,
+    test: { sites: number; countMae: number } | undefined,
+  ): Choice<InstallableModelId> => ({
+    value: id,
+    title: (
+      <span className="flex flex-wrap items-center gap-2">
+        {name}
+        {id === "recommended" && (
+          <Badge variant="secondary">{t("model.kind.recommended")}</Badge>
+        )}
+        {active?.id === id && (
+          <Badge variant="outline">{t("model.activeBadge")}</Badge>
+        )}
+      </span>
+    ),
+    description: (
+      <>
+        {t(`model.about.${id}`)}
+        {test &&
+          ` ${t("model.testError", {
+            error: num(test.countMae, 1),
+            sites: test.sites,
+          })}`}
+      </>
+    ),
+  });
+  const choices = [
+    choice(
+      "recommended",
+      `${MODEL_RELEASE.label} ${MODEL_RELEASE.version}`,
+      MODEL_RELEASE.test,
+    ),
+    ...ALTERNATIVE_MODELS.map((m) => choice(m.id, m.label, m.test)),
+  ];
 
   const pct =
     progress.total != null && progress.total > 0
@@ -179,51 +219,44 @@ export function ModelInstallWizard({
         // The footer's Close/Continue is the one way out once nothing is
         // left to do; a second "Close" in the corner was redundant (DS-04).
         showCloseButton={
-          !(phase === "ready" || phase === "done" || phase === "unavailable")
+          !(
+            phase === "done" ||
+            phase === "unavailable" ||
+            (choosing && installed)
+          )
         }
       >
         <DialogHeader>
           <DialogTitle>
-            {t(installed || active ? "model.statusTitle" : "model.title")}
+            {t(active ? "model.statusTitle" : "model.title")}
           </DialogTitle>
           <DialogDescription>
-            {installed
-              ? t("model.ready")
-              : active
-                ? t("model.switchDescription")
-                : t("model.description")}
+            {t(active ? "model.switchDescription" : "model.description")}
           </DialogDescription>
         </DialogHeader>
 
-        {active && (
+        {status && choosing && (
+          <ChoiceCards
+            label={t("model.choose")}
+            value={selected}
+            choices={choices}
+            onChange={setSelected}
+            className="sm:grid-cols-1"
+          />
+        )}
+
+        {/* An own or earlier model is not in the list: named below it. */}
+        {active && active.id === null && (
           <div className="space-y-1">
             <p className="text-xs text-muted-foreground">{t("model.active")}</p>
             <p className="flex flex-wrap items-center gap-2 text-sm">
               {active.name} {active.version}
-              <Badge
-                variant={
-                  active.kind === "recommended" ? "secondary" : "warning"
-                }
-              >
-                {t(`model.kind.${active.kind}`)}
-              </Badge>
+              <Badge variant="warning">{t(`model.kind.${active.kind}`)}</Badge>
             </p>
           </div>
         )}
 
-        {status && (offering || phase === "unavailable") && (
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">
-              {t("model.onOffer")}
-            </p>
-            <p className="flex flex-wrap items-center gap-2 text-sm">
-              {status.recommended.name} {status.recommended.version}
-              <Badge variant="secondary">{t("model.kind.recommended")}</Badge>
-            </p>
-          </div>
-        )}
-
-        {(phase === "idle" || phase === "unavailable") && (
+        {((phase === "idle" && !installed) || phase === "unavailable") && (
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{t("model.idle")}</p>
             {phase === "unavailable" && (
@@ -288,13 +321,18 @@ export function ModelInstallWizard({
               {t("model.dismiss")}
             </Button>
           )}
-          {(phase === "idle" || phase === "error") && (
-            <Button size="sm" autoFocus onClick={startDownload}>
+          {choosing && !installed && (
+            <Button
+              size="sm"
+              autoFocus
+              disabled={!status}
+              onClick={startDownload}
+            >
               <Download className="size-4" />
-              {t(active ? "model.installRecommended" : "model.downloadNow")}
+              {t(active ? "model.installSelected" : "model.downloadNow")}
             </Button>
           )}
-          {(phase === "ready" ||
+          {((choosing && installed) ||
             phase === "done" ||
             phase === "unavailable") && (
             <Button size="sm" autoFocus onClick={() => void finish()}>

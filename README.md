@@ -107,7 +107,8 @@ dealership orthophotos, about 39 MB, AGPL-3.0 weights) is not part of the
 repository. It is published on
 [Hugging Face](https://huggingface.co/JanisKre/dealer-vehicles-obb) and as a
 GitHub release. Release installers bundle it; in a development build the
-setup wizard downloads the same file and checks its SHA-256. An own model
+setup wizard downloads the same file and checks its SHA-256. The wizard also
+offers YOLO26s-OBB, a general aerial model, as an alternative. An own model
 (ONNX file with its manifest) can be loaded in Settings → Vehicle detection;
 its counts are marked as not verified. Without a model the app estimates
 vehicle counts from the lot area. See

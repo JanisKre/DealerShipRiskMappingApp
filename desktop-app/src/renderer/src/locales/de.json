@@ -925,7 +925,8 @@
       "install": "Erkennungsmodell installieren",
       "manage": "Modell verwalten",
       "previous": "Aktiv ist eine frühere Version. Eine neuere empfohlene Version steht bereit.",
-      "custom": "Aktiv ist ein eigenes Modell. Es ist nicht geprüft, und jede Zählung damit weist darauf hin."
+      "custom": "Aktiv ist ein eigenes Modell. Es ist nicht geprüft, und jede Zählung damit weist darauf hin.",
+      "alternative": "Aktiv ist ein allgemeines Modell. Es zählt ungenauer als das empfohlene, und jede Zählung damit weist darauf hin."
     },
     "dealerDirectory": {
       "title": "Händlerverzeichnis (Overture Maps)",
@@ -1111,8 +1112,7 @@
     "title": "Fahrzeugerkennungsmodell installieren",
     "statusTitle": "Fahrzeugerkennungsmodell",
     "description": "Ohne dieses Modell schätzt die App die Fahrzeugzahl nur anhand der Grundstücksfläche, statt die Fahrzeuge im Luftbild zu zählen.",
-    "ready": "Das Erkennungsmodell ist installiert und zählt die Fahrzeuge im Luftbild auf diesem Computer.",
-    "idle": "Wird einmalig von Hugging Face geladen (ca. 39 MB), gegen seine Prüfsumme geprüft und lokal gespeichert.",
+    "idle": "Wird einmalig von Hugging Face geladen (ca. 40 MB), gegen seine Prüfsumme geprüft und lokal gespeichert.",
     "done": "Erkennungsmodell installiert – die Fahrzeugerkennung ist jetzt aktiv.",
     "downloadFailed": "Download fehlgeschlagen: {{error}}",
     "unavailable": "Der automatische Download ist noch nicht eingerichtet. Bitte lege die Modelldatei manuell hier ab:",
@@ -1121,13 +1121,13 @@
     "downloading": "Wird heruntergeladen…",
     "continue": "Weiter",
     "active": "Aktives Modell",
-    "onOffer": "Im Angebot",
     "kind": {
       "recommended": "Empfohlen",
       "previous": "Frühere Version",
-      "custom": "Eigenes Modell, nicht geprüft"
+      "custom": "Eigenes Modell, nicht geprüft",
+      "alternative": "Alternative"
     },
-    "switchDescription": "Das empfohlene Modell ersetzt das aktive. Gespeicherte Fahrzeugzahlen bleiben, bis du einen Standort neu analysierst.",
+    "switchDescription": "Das ausgewählte Modell ersetzt das aktive. Gespeicherte Fahrzeugzahlen bleiben, bis du einen Standort neu analysierst.",
     "customHint": "Eigenes Modell: eine ONNX-Datei mit ihrer Manifest-Datei (.json) im selben Ordner, zum Beispiel aus dem Trainingsstudio.",
     "importOwn": "Eigenes Modell laden…",
     "importDone": "Eigenes Modell {{name}} {{version}} ist jetzt aktiv.",
@@ -1139,7 +1139,15 @@
       "checksumMismatch": "Die Modelldatei passt nicht zur Prüfsumme in ihrem Manifest.",
       "tooLarge": "Die Modelldatei ist größer als 1 GB."
     },
-    "installRecommended": "Empfohlenes Modell installieren"
+    "installRecommended": "Empfohlenes Modell installieren",
+    "activeBadge": "Aktiv",
+    "choose": "Erkennungsmodell auswählen",
+    "about": {
+      "recommended": "Für Autohäuser auf deutschen Luftbildern trainiert.",
+      "yolo26s-obb": "Allgemeines Luftbildmodell von Ultralytics, nicht für Autohäuser trainiert. Zählt eher zu wenig."
+    },
+    "testError": "Im Mittel {{error}} Fahrzeuge Abweichung je Standort ({{sites}} Teststandorte).",
+    "installSelected": "Installieren"
   },
   "dashboard": {
     "title": "Portfolio-Dashboard",

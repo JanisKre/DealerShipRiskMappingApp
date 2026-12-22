@@ -83,7 +83,9 @@ export function DetectionModelCard(): React.JSX.Element {
               ? t("settings.detectionModel.previous")
               : active?.kind === "custom"
                 ? t("settings.detectionModel.custom")
-                : t("settings.detectionModel.installed")}
+                : active?.kind === "alternative"
+                  ? t("settings.detectionModel.alternative")
+                  : t("settings.detectionModel.installed")}
         </p>
       )}
       <Button
