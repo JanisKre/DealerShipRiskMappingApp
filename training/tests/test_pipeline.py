@@ -396,6 +396,15 @@ class HubPublish(unittest.TestCase):
     def test_no_other_gate_can_be_waived(self):
         self.assertTrue(any("without a permitted" in p for p in hub_publish.verify(self.hub_with_gate({"gate": "wape", "passed": False, "waived": "why"}, "Documented exception"))))
 
+    def test_a_notice_without_a_year_is_refused(self):
+        hub = make_hub(self.tmp)
+        (hub / "NOTICE").write_text(licences.attribution("BW"))
+        scrub.write_sums(hub)
+        self.assertTrue(any("NOTICE lacks the year" in p for p in hub_publish.verify(hub)))
+        (hub / "NOTICE").write_text(licences.attribution("BW", {"2026"}))
+        scrub.write_sums(hub)
+        self.assertEqual(hub_publish.verify(hub), [])
+
     def test_a_local_path_is_refused_without_repeating_it(self):
         hub = make_hub(self.tmp)
         (hub / "args.yaml").write_text("data: /Users/someone/x/dataset.yaml\n")

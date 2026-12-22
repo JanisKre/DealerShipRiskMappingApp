@@ -39,6 +39,7 @@ import csv
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -508,7 +509,7 @@ def main() -> None:
     ap.add_argument("--partial-test", action="store_true", help="dry run on the finished test sites; never publishable")
     ap.add_argument("--repo-id", default="<owner>/dealer-vehicles-obb", help="Hugging Face repo id written into the card")
     ap.add_argument("--version", help="default: <date>-<run>")
-    ap.add_argument("--render-only", action="store_true", help="rewrite card, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
+    ap.add_argument("--render-only", action="store_true", help="rewrite card, notice, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
     args = ap.parse_args()
 
     if args.render_only:
@@ -519,6 +520,9 @@ def main() -> None:
         report = json.loads((out / "hub" / "eval" / "report.json").read_text())
         if report["run"] != args.run:
             ap.error(f"{args.version} was made from {report['run']}")
+        # The states the notice already names: the dataset on disk may have changed since.
+        named = set(re.findall(r"^- ([A-Z]{2}): ", (out / "hub" / "NOTICE").read_text(), re.M))
+        (out / "hub" / "NOTICE").write_text(notice(named))
         write_hub_texts(out / "hub", report, args.repo_id)
         print(f"card rewritten → {out / 'hub'}")
         return

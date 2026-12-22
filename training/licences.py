@@ -67,9 +67,13 @@ LABEL_TO_SOURCE = {
 }
 
 
+# Stands in for a year nobody recorded; hub_publish.py verify refuses a NOTICE with it.
+MISSING_YEAR = "year of retrieval"
+
+
 def attribution(state: str, years: set[str] | None = None) -> str:
     _, text, _, _ = IMAGERY[state]
-    return text.replace("{year}", "/".join(sorted(years)) if years else "year of retrieval")
+    return text.replace("{year}", "/".join(sorted(years)) if years else MISSING_YEAR)
 
 
 def research_only(sources: list[str]) -> list[str]:

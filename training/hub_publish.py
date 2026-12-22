@@ -37,7 +37,7 @@ import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from licences import research_only  # noqa: E402
+from licences import MISSING_YEAR, research_only  # noqa: E402
 from scrub import has_local_path  # noqa: E402
 
 MODEL = "dealer_vehicles"
@@ -151,6 +151,8 @@ def verify(hub: Path) -> list[str]:
         for key in CARD_KEYS:
             if key not in head[1]:
                 problems.append(f"model card header lacks `{key}`")
+    if MISSING_YEAR in (hub / "NOTICE").read_text():
+        problems.append("NOTICE lacks the year of an imagery source (fetch_tiles.py --backfill-meta, then release_candidate.py --render-only)")
     if "<owner>" in card:
         problems.append("model card still has the <owner> placeholder (pass --repo-id to release_candidate.py)")
     return problems
