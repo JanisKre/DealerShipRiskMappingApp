@@ -167,6 +167,8 @@ export const IPC = {
   modelStatus: "model:status", // invoke -> { available: boolean }
   // Streaming like llm:stream (send/receive), not invoke — long downloads with progress.
   modelDownload: "model:download", // renderer -> main (start)
+  // Takes over an own ONNX model; the main process asks for the file itself.
+  modelImport: "model:import",
 
   // Local Overture Maps car-dealer directory (searched next to OSM/Photon)
   dealerDirectoryStatus: "dealerDirectory:status", // invoke -> status | null

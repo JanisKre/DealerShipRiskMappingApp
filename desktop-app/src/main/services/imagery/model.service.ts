@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
-import { createReadStream, createWriteStream } from "fs";
-import { mkdir, readFile, rename, unlink } from "fs/promises";
-import { join } from "path";
+import { createReadStream, createWriteStream, existsSync } from "fs";
+import { copyFile, mkdir, readFile, rename, stat, unlink } from "fs/promises";
+import { extname, join } from "path";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
 import { parseVehicleModelManifest } from "@shared/model-manifest";
@@ -9,16 +9,23 @@ import {
   MODEL_RELEASE,
   modelReleaseFile,
   modelReleaseUrl,
+  modelReleaseUrls,
   type ModelRelease,
 } from "@shared/model-release";
-import { modelsDir, resetDetector } from "./detection.service";
+import {
+  bundledModelDirs,
+  modelsDir,
+  resetDetector,
+  TRAINED_MODEL_FILENAME,
+} from "./detection.service";
 import { fetchWithResilience } from "../core/http.service";
 
 /**
- * Download source of the vehicle detection model for the installation wizard:
- * the pinned model release (see @shared/model-release). Release builds bundle
- * the same files, so the wizard only downloads in builds without a model.
- * The files land in `userData/models/`, which survives app updates.
+ * GitHub address of the recommended model (see @shared/model-release). The
+ * installation wizard tries the Hugging Face copy first and this one second.
+ * Release builds bundle the same files, so the wizard only downloads in
+ * builds without a model. The files land in `userData/models/`, which
+ * survives app updates.
  */
 export const MODEL_DOWNLOAD_URL = modelReleaseUrl(
   MODEL_RELEASE,
@@ -62,13 +69,7 @@ export async function downloadModel(
   const manifestTmp = `${manifestPath}.download`;
 
   try {
-    await downloadTo(
-      modelReleaseUrl(release, manifest.name),
-      manifestTmp,
-      signal,
-      30_000,
-    );
-    await verifySha256(manifestTmp, manifest.sha256, manifest.name);
+    await downloadVerified(release, manifest, manifestTmp, signal, 30_000);
     const parsed = parseVehicleModelManifest(
       JSON.parse(await readFile(manifestTmp, "utf8")),
     );
@@ -76,14 +77,7 @@ export async function downloadModel(
       throw new Error("Model manifest does not describe the pinned model");
     }
 
-    await downloadTo(
-      modelReleaseUrl(release, onnx.name),
-      onnxTmp,
-      signal,
-      120_000,
-      onProgress,
-    );
-    await verifySha256(onnxTmp, onnx.sha256, onnx.name);
+    await downloadVerified(release, onnx, onnxTmp, signal, 120_000, onProgress);
 
     await rename(manifestTmp, manifestPath);
     await rename(onnxTmp, onnxPath);
@@ -95,6 +89,149 @@ export async function downloadModel(
       });
     }
     throw err;
+  }
+}
+
+/**
+ * Downloads one pinned file, source by source, until one of them serves
+ * the bytes with the pinned hash. A source that is down, slow or serves
+ * something else only costs time; an abort stops at once.
+ */
+async function downloadVerified(
+  release: ModelRelease,
+  file: ModelRelease["files"][number],
+  path: string,
+  signal: AbortSignal,
+  timeoutMs: number,
+  onProgress?: (receivedBytes: number, totalBytes: number | null) => void,
+): Promise<void> {
+  let failure: unknown;
+  for (const url of modelReleaseUrls(release, file.name)) {
+    try {
+      await downloadTo(url, path, signal, timeoutMs, onProgress);
+      await verifySha256(path, file.sha256, file.name);
+      return;
+    } catch (err) {
+      if (signal.aborted) throw err;
+      failure = err;
+      console.warn(
+        `Model download from ${new URL(url).host} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  throw failure;
+}
+
+/**
+ * Makes the recommended model the active one. A build that came with it
+ * only needs the copy in `userData/models/` out of the way (an imported or
+ * earlier model); every other build downloads it.
+ */
+export async function installRecommendedModel(
+  onProgress: (receivedBytes: number, totalBytes: number | null) => void,
+  signal: AbortSignal,
+  release: ModelRelease = MODEL_RELEASE,
+  targetDir: string = modelsDir(),
+  bundledDirs: readonly string[] = bundledModelDirs(),
+): Promise<void> {
+  const onnx = modelReleaseFile(release, "onnx");
+  const manifest = modelReleaseFile(release, "json");
+  for (const dir of bundledDirs) {
+    const bundled = await Promise.all(
+      [onnx, manifest].map((f) => hasSha256(join(dir, f.name), f.sha256)),
+    );
+    if (!bundled.every(Boolean)) continue;
+    // The ONNX file first: a manifest without its model is ignored, a
+    // model without its manifest too, so neither order leaves a half model.
+    for (const name of [onnx.name, manifest.name]) {
+      await unlink(join(targetDir, name)).catch(() => {
+        // Nothing to remove.
+      });
+    }
+    resetDetector();
+    return;
+  }
+  await downloadModel(onProgress, signal, release, targetDir);
+}
+
+/** Why an own model was not taken over. */
+export type ModelImportFailure =
+  | "noManifest"
+  | "invalidManifest"
+  | "noChecksum"
+  | "checksumMismatch"
+  | "tooLarge";
+
+const MAX_IMPORT_ONNX_BYTES = 1024 ** 3;
+const MAX_IMPORT_MANIFEST_BYTES = 1024 ** 2;
+
+/**
+ * Takes over an own model: an ONNX file with its manifest (`<name>.json`)
+ * next to it, as `training/export.py` writes them. The manifest must be
+ * valid and name the checksum of exactly this ONNX file; without that the
+ * app could not tell later whether the file was changed. Both are copied
+ * into `userData/models/` under the name the detector looks for, manifest
+ * first. The model is the user's own: every count made with it says so
+ * (`CUSTOM_MODEL_LIMITATION`).
+ */
+export async function importCustomModel(
+  onnxPath: string,
+  targetDir: string = modelsDir(),
+): Promise<
+  | { ok: true; name: string; version: string }
+  | { ok: false; reason: ModelImportFailure }
+> {
+  const fail = (
+    reason: ModelImportFailure,
+  ): { ok: false; reason: ModelImportFailure } => ({ ok: false, reason });
+  if (extname(onnxPath).toLowerCase() !== ".onnx") return fail("noManifest");
+  const manifestPath = onnxPath.replace(/\.onnx$/i, ".json");
+  if (!existsSync(manifestPath)) return fail("noManifest");
+  if ((await stat(manifestPath)).size > MAX_IMPORT_MANIFEST_BYTES) {
+    return fail("invalidManifest");
+  }
+  if ((await stat(onnxPath)).size > MAX_IMPORT_ONNX_BYTES) {
+    return fail("tooLarge");
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(await readFile(manifestPath, "utf8"));
+  } catch {
+    return fail("invalidManifest");
+  }
+  const manifest = parseVehicleModelManifest(json);
+  if (!manifest) return fail("invalidManifest");
+  if (!manifest.sha256) return fail("noChecksum");
+
+  await mkdir(targetDir, { recursive: true });
+  const onnxTarget = join(targetDir, TRAINED_MODEL_FILENAME);
+  const manifestTarget = onnxTarget.replace(/\.onnx$/i, ".json");
+  const onnxTmp = `${onnxTarget}.import`;
+  const manifestTmp = `${manifestTarget}.import`;
+  try {
+    // The copy is what gets checked and installed, not the file the user
+    // picked: it cannot change between the check and the rename.
+    await copyFile(onnxPath, onnxTmp);
+    if (!(await hasSha256(onnxTmp, manifest.sha256))) {
+      return fail("checksumMismatch");
+    }
+    await copyFile(manifestPath, manifestTmp);
+    if (
+      parseVehicleModelManifest(JSON.parse(await readFile(manifestTmp, "utf8")))
+        ?.sha256 !== manifest.sha256
+    ) {
+      return fail("invalidManifest");
+    }
+    await rename(manifestTmp, manifestTarget);
+    await rename(onnxTmp, onnxTarget);
+    resetDetector();
+    return { ok: true, name: manifest.name, version: manifest.version };
+  } finally {
+    for (const tmp of [onnxTmp, manifestTmp]) {
+      await unlink(tmp).catch(() => {
+        // Already renamed into place or never written.
+      });
+    }
   }
 }
 
@@ -127,14 +264,24 @@ async function downloadTo(
   await pipeline(nodeStream, createWriteStream(path), { signal });
 }
 
+/** Whether the file exists and has this SHA-256. */
+async function hasSha256(path: string, expected: string): Promise<boolean> {
+  if (!existsSync(path)) return false;
+  const hash = createHash("sha256");
+  try {
+    await pipeline(createReadStream(path), hash);
+  } catch {
+    return false;
+  }
+  return hash.digest("hex") === expected;
+}
+
 async function verifySha256(
   path: string,
   expected: string,
   name: string,
 ): Promise<void> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(path), hash);
-  if (hash.digest("hex") !== expected) {
+  if (!(await hasSha256(path, expected))) {
     throw new Error(`Downloaded ${name} does not match its pinned checksum`);
   }
 }

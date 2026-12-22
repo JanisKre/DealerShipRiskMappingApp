@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, Loader2 } from "lucide-react";
-import type { ModelDownloadChunk } from "@shared/ipc-schema";
+import { Download, FolderOpen, Loader2 } from "lucide-react";
+import type { IpcResponse, ModelDownloadChunk } from "@shared/ipc-schema";
+import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
   Dialog,
@@ -13,6 +14,9 @@ import {
 } from "@renderer/components/ui/dialog";
 import { Progress } from "@renderer/components/ui/progress";
 import { num } from "@renderer/lib/format";
+import { notify } from "@renderer/lib/notify";
+
+type ModelStatus = IpcResponse["model:status"];
 
 type Phase =
   "ready" | "idle" | "downloading" | "done" | "error" | "unavailable";
@@ -22,7 +26,9 @@ function mb(bytes: number): string {
 }
 
 /**
- * Installation wizard for the vehicle detection model.
+ * Installation wizard for the vehicle detection model: shows the active
+ * model, installs the recommended one (downloaded, or the copy that came
+ * with the app) and takes over an own model from a file.
  *
  * Opened from Settings → Data sources ("Fahrzeugerkennung"). It no longer
  * opens on its own after start-up: the modal appeared seconds after launch,
@@ -46,7 +52,7 @@ export function ModelInstallWizard({
     if (controlled) onOpenChange?.(next);
     else setAutoOpen(next);
   };
-  const [installDir, setInstallDir] = useState("");
+  const [status, setStatus] = useState<ModelStatus | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<{
     received: number;
@@ -55,16 +61,37 @@ export function ModelInstallWizard({
   const [error, setError] = useState<string | null>(null);
 
   async function loadStatus(): Promise<boolean> {
-    const status = await window.api.modelStatus();
-    setInstallDir(status.installDir);
+    const next = await window.api.modelStatus();
+    setStatus(next);
+    // Nothing to install only when the recommended model is the active one:
+    // an own or earlier model can be replaced by it.
     setPhase(
-      status.available
+      next.active?.kind === "recommended"
         ? "ready"
-        : status.downloadConfigured
+        : next.downloadConfigured
           ? "idle"
           : "unavailable",
     );
-    return status.available;
+    return next.available;
+  }
+
+  /** Takes over an own model; the main process asks for the file. */
+  async function importOwn(): Promise<void> {
+    try {
+      const result = await window.api.importModel();
+      if (result.ok) {
+        notify.success(
+          t("model.importDone", { name: result.name, version: result.version }),
+        );
+        await loadStatus();
+      } else if (result.reason !== "canceled") {
+        notify.error(t("model.importFailedTitle"), {
+          description: t(`model.importFailed.${result.reason}`),
+        });
+      }
+    } catch (cause) {
+      notify.error(t("model.importFailedTitle"), { cause });
+    }
   }
 
   // Opened from Settings: show the current state, never a stale "done".
@@ -89,6 +116,7 @@ export function ModelInstallWizard({
           });
         } else if (chunk.type === "done") {
           setPhase("done");
+          void window.api.modelStatus().then(setStatus);
         } else if (chunk.type === "unavailable") {
           setPhase("unavailable");
         } else if (chunk.type === "error") {
@@ -125,6 +153,10 @@ export function ModelInstallWizard({
 
   // Installed: the dialog is a status view, not an installer.
   const installed = phase === "ready";
+  const active = status?.active ?? null;
+  const installDir = status?.installDir ?? "";
+  /** The recommended model is on offer: nothing or another model is active. */
+  const offering = phase === "idle" || phase === "error";
 
   const pct =
     progress.total != null && progress.total > 0
@@ -152,12 +184,44 @@ export function ModelInstallWizard({
       >
         <DialogHeader>
           <DialogTitle>
-            {t(installed ? "model.statusTitle" : "model.title")}
+            {t(installed || active ? "model.statusTitle" : "model.title")}
           </DialogTitle>
           <DialogDescription>
-            {installed ? t("model.ready") : t("model.description")}
+            {installed
+              ? t("model.ready")
+              : active
+                ? t("model.switchDescription")
+                : t("model.description")}
           </DialogDescription>
         </DialogHeader>
+
+        {active && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">{t("model.active")}</p>
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              {active.name} {active.version}
+              <Badge
+                variant={
+                  active.kind === "recommended" ? "secondary" : "warning"
+                }
+              >
+                {t(`model.kind.${active.kind}`)}
+              </Badge>
+            </p>
+          </div>
+        )}
+
+        {status && (offering || phase === "unavailable") && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">
+              {t("model.onOffer")}
+            </p>
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              {status.recommended.name} {status.recommended.version}
+              <Badge variant="secondary">{t("model.kind.recommended")}</Badge>
+            </p>
+          </div>
+        )}
 
         {(phase === "idle" || phase === "unavailable") && (
           <div className="space-y-2">
@@ -195,7 +259,24 @@ export function ModelInstallWizard({
           </p>
         )}
 
+        {phase !== "downloading" && (
+          <p className="text-xs text-muted-foreground">
+            {t("model.customHint")}
+          </p>
+        )}
+
         <DialogFooter className="gap-2">
+          {phase !== "downloading" && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="sm:mr-auto"
+              onClick={() => void importOwn()}
+            >
+              <FolderOpen />
+              {t("model.importOwn")}
+            </Button>
+          )}
           {/* "Don't show again" only belongs to the first-run prompt. */}
           {!controlled && (
             <Button
@@ -210,7 +291,7 @@ export function ModelInstallWizard({
           {(phase === "idle" || phase === "error") && (
             <Button size="sm" autoFocus onClick={startDownload}>
               <Download className="size-4" />
-              {t("model.downloadNow")}
+              {t(active ? "model.installRecommended" : "model.downloadNow")}
             </Button>
           )}
           {(phase === "ready" ||

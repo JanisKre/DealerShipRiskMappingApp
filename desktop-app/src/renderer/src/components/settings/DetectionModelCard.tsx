@@ -4,6 +4,7 @@ import { Download, ScanSearch } from "lucide-react";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { FoldableCard } from "@renderer/components/common/FoldableCard";
+import type { IpcResponse } from "@shared/ipc-schema";
 import { ModelInstallWizard } from "@renderer/components/model/ModelInstallWizard";
 import { SettingInfo } from "./SettingInfo";
 
@@ -14,12 +15,15 @@ import { SettingInfo } from "./SettingInfo";
 export function DetectionModelCard(): React.JSX.Element {
   const { t } = useTranslation();
   const [available, setAvailable] = useState<boolean | undefined>(undefined);
+  const [active, setActive] =
+    useState<IpcResponse["model:status"]["active"]>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const status = await window.api.modelStatus();
       setAvailable(status.available);
+      setActive(status.active);
     } catch (err) {
       console.warn("Model status unavailable:", err);
       setAvailable(false);
@@ -29,6 +33,8 @@ export function DetectionModelCard(): React.JSX.Element {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  const needsInstall = available === false || active?.kind === "previous";
 
   return (
     <FoldableCard
@@ -42,36 +48,55 @@ export function DetectionModelCard(): React.JSX.Element {
       }
       badge={
         available !== undefined && (
-          <Badge variant={available ? "secondary" : "warning"}>
-            {available
-              ? t("settings.detectionModel.badgeInstalled")
-              : t("settings.detectionModel.badgeMissing")}
+          <Badge
+            variant={
+              available && (!active || active.kind === "recommended")
+                ? "secondary"
+                : "warning"
+            }
+          >
+            {!available
+              ? t("settings.detectionModel.badgeMissing")
+              : active && active.kind !== "recommended"
+                ? t(`model.kind.${active.kind}`)
+                : t("settings.detectionModel.badgeInstalled")}
           </Badge>
         )
       }
       foldId="settings.detectionModel"
-      // Without the model the counts are estimates: show the way to install.
-      defaultOpen={available === false}
-      summary={t("settings.detectionModel.summary")}
+      // Without the model the counts are estimates, and an earlier version
+      // has a successor: both need the user, so the card opens.
+      defaultOpen={available === false || active?.kind === "previous"}
+      summary={
+        active
+          ? `${active.name} ${active.version}`
+          : t("settings.detectionModel.summary")
+      }
       description={t("settings.detectionModel.description")}
       contentClassName="space-y-3 text-sm"
     >
       {available !== undefined && (
         <p className={available ? "" : "text-muted-foreground"}>
-          {available
-            ? t("settings.detectionModel.installed")
-            : t("settings.detectionModel.missing")}
+          {!available
+            ? t("settings.detectionModel.missing")
+            : active?.kind === "previous"
+              ? t("settings.detectionModel.previous")
+              : active?.kind === "custom"
+                ? t("settings.detectionModel.custom")
+                : t("settings.detectionModel.installed")}
         </p>
       )}
       <Button
-        variant={available === false ? "default" : "outline"}
+        variant={needsInstall ? "default" : "outline"}
         size="sm"
         onClick={() => setWizardOpen(true)}
       >
-        {available === false ? <Download /> : <ScanSearch />}
+        {needsInstall ? <Download /> : <ScanSearch />}
         {available === false
           ? t("settings.detectionModel.install")
-          : t("settings.detectionModel.manage")}
+          : active?.kind === "previous"
+            ? t("model.installRecommended")
+            : t("settings.detectionModel.manage")}
       </Button>
       <ModelInstallWizard
         open={wizardOpen}

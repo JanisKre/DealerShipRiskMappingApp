@@ -521,6 +521,7 @@ export const ipcRequest = {
     lon: z.number().finite().min(-180).max(180),
   }),
   "model:status": z.void(),
+  "model:import": z.void(),
   "hailZones:overlay": z.void(),
   "buildings:overlay": BuildingOverlayRequestSchema,
   "dealerDirectory:status": z.void(),
@@ -794,7 +795,33 @@ export const ipcResponse = {
     installDir: z.string(),
     /** Whether a download source is configured (otherwise manual instructions only). */
     downloadConfigured: z.boolean(),
+    /** The model the next count is made with; null without a usable one. */
+    active: z
+      .object({
+        name: z.string(),
+        version: z.string(),
+        kind: z.enum(["recommended", "previous", "custom"]),
+      })
+      .nullable(),
+    /** The model the app recommends and the wizard installs. */
+    recommended: z.object({ name: z.string(), version: z.string() }),
   }),
+  // `canceled`: the file dialog was closed. The other reasons say why the
+  // picked file was not taken over; the window words them.
+  "model:import": z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), name: z.string(), version: z.string() }),
+    z.object({
+      ok: z.literal(false),
+      reason: z.enum([
+        "canceled",
+        "noManifest",
+        "invalidManifest",
+        "noChecksum",
+        "checksumMismatch",
+        "tooLarge",
+      ]),
+    }),
+  ]),
   "update:status": UpdateStatusSchema,
   "update:check": UpdateStatusSchema,
   "app:flushDone": z.object({ ok: z.boolean() }),

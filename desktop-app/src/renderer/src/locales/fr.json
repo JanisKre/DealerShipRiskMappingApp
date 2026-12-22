@@ -923,7 +923,9 @@
       "installed": "Le modèle de détection est installé ; les nouvelles analyses comptent les véhicules sur l’image aérienne. Les sites déjà estimés sont comptés lors d’une nouvelle analyse.",
       "missing": "Aucun modèle de détection installé : les nombres de véhicules sont des estimations fondées sur la surface.",
       "install": "Installer le modèle de détection",
-      "manage": "Afficher l’état du modèle"
+      "manage": "Gérer le modèle",
+      "previous": "Une version antérieure est active. Une version recommandée plus récente est disponible.",
+      "custom": "Un modèle personnel est actif. Il n’est pas vérifié, et chaque comptage le signale."
     },
     "dealerDirectory": {
       "title": "Annuaire des concessionnaires (Overture Maps)",
@@ -1110,14 +1112,34 @@
     "statusTitle": "Modèle de détection des véhicules",
     "description": "Sans ce modèle, l’application estime seulement le nombre de véhicules d’après la surface du terrain, au lieu de compter les véhicules sur l’image aérienne.",
     "ready": "Le modèle de détection est installé et compte les véhicules sur l’image aérienne sur cet ordinateur.",
-    "idle": "Le modèle de détection (environ 39 Mo) sera téléchargé une fois et stocké localement.",
+    "idle": "Téléchargé une fois depuis Hugging Face (environ 39 Mo), vérifié par sa somme de contrôle et stocké localement.",
     "done": "Modèle de détection installé – la détection des véhicules est maintenant active.",
     "downloadFailed": "Échec du téléchargement : {{error}}",
     "unavailable": "Le téléchargement automatique n'est pas encore configuré. Placez manuellement le fichier du modèle ici :",
     "dismiss": "Ne plus afficher",
     "downloadNow": "Télécharger maintenant",
     "downloading": "Téléchargement…",
-    "continue": "Continuer"
+    "continue": "Continuer",
+    "active": "Modèle actif",
+    "onOffer": "Proposé",
+    "kind": {
+      "recommended": "Recommandé",
+      "previous": "Version antérieure",
+      "custom": "Modèle personnel, non vérifié"
+    },
+    "switchDescription": "Le modèle recommandé remplace le modèle actif. Les nombres de véhicules enregistrés restent jusqu’à une nouvelle analyse du site.",
+    "customHint": "Modèle personnel : un fichier ONNX avec son manifeste (.json) dans le même dossier, par exemple issu du studio d’entraînement.",
+    "importOwn": "Charger un modèle personnel…",
+    "importDone": "Le modèle personnel {{name}} {{version}} est maintenant actif.",
+    "importFailedTitle": "Le modèle n’a pas été repris.",
+    "importFailed": {
+      "noManifest": "Aucun fichier manifeste (.json) du même nom ne se trouve à côté du fichier ONNX.",
+      "invalidManifest": "Le fichier manifeste n’est pas une description de modèle valide.",
+      "noChecksum": "Le manifeste n’indique aucune somme de contrôle pour le fichier du modèle.",
+      "checksumMismatch": "Le fichier du modèle ne correspond pas à la somme de contrôle de son manifeste.",
+      "tooLarge": "Le fichier du modèle dépasse 1 Go."
+    },
+    "installRecommended": "Installer le modèle recommandé"
   },
   "dashboard": {
     "title": "Tableau de bord du portefeuille",

@@ -809,6 +809,10 @@ const api = {
   modelStatus: (): Promise<IpcResponse["model:status"]> =>
     ipcRenderer.invoke(IPC.modelStatus),
 
+  /** Lets the user pick an own ONNX model; the main process shows the file dialog. */
+  importModel: (): Promise<IpcResponse["model:import"]> =>
+    ipcRenderer.invoke(IPC.modelImport),
+
   /**
    * Starts the model download for the install wizard. Same streaming pattern
    * as `llmStream`: `onChunk` receives progress/result, the returned function

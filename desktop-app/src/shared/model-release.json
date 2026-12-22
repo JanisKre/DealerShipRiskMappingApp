@@ -1,13 +1,25 @@
 {
+  "label": "Dealer Vehicles OBB",
+  "version": "2026-12-22.2",
   "repository": "JanisKre/DealerShipRiskMappingApp",
-  "tag": "model-dealer-vehicles-2026-11-19-round-02",
+  "tag": "model-dealer-vehicles-2026-12-22.2",
+  "huggingFace": {
+    "repository": "JanisKre/dealer-vehicles-obb",
+    "revision": "97a59cad2de65528661178bea2edc21d8a6ffc6e"
+  },
   "files": [
     {
       "name": "dealer_vehicles.json",
-      "sha256": "990e0783bfaa48396fe52ae5c59dcc793b1beb1a77162866c1b841f477af6571"
+      "sha256": "4120d8c619931e88a251a46f1290a386dcba6399b9e7de61f8d0f71343972267"
     },
     {
       "name": "dealer_vehicles.onnx",
+      "sha256": "f14906ac93c3605ad78bc69964fae4af791a16fe53afece95cebd5f62d660e93"
+    }
+  ],
+  "previous": [
+    {
+      "version": "2026-11-19-round-02",
       "sha256": "aaff961deffabb967ce2595ffd5025506ebd599b19e455af1c85c492cad497d0"
     }
   ]

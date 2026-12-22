@@ -418,8 +418,16 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 - **Vehicle detector `2026-12-22` as a separate model release.** Its training
   lineage contains no research-only aerial images. On the 60 test sites it
-  counts about as well as the model in the app, not shown to be better. The
-  app still ships `2026-11-19-round-02` (`docs/detection-benchmark.md`).
+  counts about as well as the previous model, not shown to be better
+  (`docs/detection-benchmark.md`).
+- **Model choice under Settings → Vehicle detection.** The app recommends
+  Dealer Vehicles OBB `2026-12-22.2` and loads it from Hugging Face, checked
+  against its pinned checksum, with the GitHub release as the second source.
+  "Load own model…" takes over an ONNX file with its manifest; its counts
+  are marked as not verified. The card names the active model and offers the
+  recommended one when an earlier version is installed. With the new model a
+  reanalysed site counts about 2 % fewer vehicles on average (−2.4 % over 60
+  test sites, single sites up to 18 % either way).
 - **Reports carry the contract data.** The portfolio PDF and the site report
   show sum insured, deductible, maximum indemnity, contract number, value per
   vehicle with its origin, image date of the count, confidence and hail

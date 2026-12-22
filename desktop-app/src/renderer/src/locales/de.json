@@ -923,7 +923,9 @@
       "installed": "Das Erkennungsmodell ist installiert; neue Analysen zählen die Fahrzeuge im Luftbild. Bereits geschätzte Standorte werden gezählt, wenn du sie neu analysierst.",
       "missing": "Kein Erkennungsmodell installiert: Fahrzeugzahlen sind flächenbasierte Schätzungen.",
       "install": "Erkennungsmodell installieren",
-      "manage": "Modellstatus anzeigen"
+      "manage": "Modell verwalten",
+      "previous": "Aktiv ist eine frühere Version. Eine neuere empfohlene Version steht bereit.",
+      "custom": "Aktiv ist ein eigenes Modell. Es ist nicht geprüft, und jede Zählung damit weist darauf hin."
     },
     "dealerDirectory": {
       "title": "Händlerverzeichnis (Overture Maps)",
@@ -1110,14 +1112,34 @@
     "statusTitle": "Fahrzeugerkennungsmodell",
     "description": "Ohne dieses Modell schätzt die App die Fahrzeugzahl nur anhand der Grundstücksfläche, statt die Fahrzeuge im Luftbild zu zählen.",
     "ready": "Das Erkennungsmodell ist installiert und zählt die Fahrzeuge im Luftbild auf diesem Computer.",
-    "idle": "Das Erkennungsmodell (ca. 39 MB) wird einmalig heruntergeladen und lokal gespeichert.",
+    "idle": "Wird einmalig von Hugging Face geladen (ca. 39 MB), gegen seine Prüfsumme geprüft und lokal gespeichert.",
     "done": "Erkennungsmodell installiert – die Fahrzeugerkennung ist jetzt aktiv.",
     "downloadFailed": "Download fehlgeschlagen: {{error}}",
     "unavailable": "Der automatische Download ist noch nicht eingerichtet. Bitte lege die Modelldatei manuell hier ab:",
     "dismiss": "Nicht mehr anzeigen",
     "downloadNow": "Jetzt herunterladen",
     "downloading": "Wird heruntergeladen…",
-    "continue": "Weiter"
+    "continue": "Weiter",
+    "active": "Aktives Modell",
+    "onOffer": "Im Angebot",
+    "kind": {
+      "recommended": "Empfohlen",
+      "previous": "Frühere Version",
+      "custom": "Eigenes Modell, nicht geprüft"
+    },
+    "switchDescription": "Das empfohlene Modell ersetzt das aktive. Gespeicherte Fahrzeugzahlen bleiben, bis du einen Standort neu analysierst.",
+    "customHint": "Eigenes Modell: eine ONNX-Datei mit ihrer Manifest-Datei (.json) im selben Ordner, zum Beispiel aus dem Trainingsstudio.",
+    "importOwn": "Eigenes Modell laden…",
+    "importDone": "Eigenes Modell {{name}} {{version}} ist jetzt aktiv.",
+    "importFailedTitle": "Das Modell wurde nicht übernommen.",
+    "importFailed": {
+      "noManifest": "Neben der ONNX-Datei liegt keine Manifest-Datei (.json) mit demselben Namen.",
+      "invalidManifest": "Die Manifest-Datei ist keine gültige Modellbeschreibung.",
+      "noChecksum": "Das Manifest nennt keine Prüfsumme für die Modelldatei.",
+      "checksumMismatch": "Die Modelldatei passt nicht zur Prüfsumme in ihrem Manifest.",
+      "tooLarge": "Die Modelldatei ist größer als 1 GB."
+    },
+    "installRecommended": "Empfohlenes Modell installieren"
   },
   "dashboard": {
     "title": "Portfolio-Dashboard",

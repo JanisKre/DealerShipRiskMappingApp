@@ -104,10 +104,14 @@ when the main checkout has uncommitted changes or is not on `main`.
 
 The vehicle detection model (`dealer_vehicles`, YOLO11s-OBB fine-tuned on
 dealership orthophotos, about 39 MB, AGPL-3.0 weights) is not part of the
-repository. Release installers bundle it from a pinned GitHub release; in a
-development build the setup wizard downloads the same file and checks its
-SHA-256. Without it the app estimates vehicle counts from the lot area. See
-[docs/detection-benchmark.md](./docs/detection-benchmark.md#shipped-model-2026-11-19-round-02)
+repository. It is published on
+[Hugging Face](https://huggingface.co/JanisKre/dealer-vehicles-obb) and as a
+GitHub release. Release installers bundle it; in a development build the
+setup wizard downloads the same file and checks its SHA-256. An own model
+(ONNX file with its manifest) can be loaded in Settings → Vehicle detection;
+its counts are marked as not verified. Without a model the app estimates
+vehicle counts from the lot area. See
+[docs/detection-benchmark.md](./docs/detection-benchmark.md#shipped-model-december-2026)
 and [training/](./training/README.md) for how the model is trained.
 
 The app is built with Electron, React, TypeScript, SQLite (better-sqlite3), Leaflet and onnxruntime-node. See [ARCHITECTURE.md](./ARCHITECTURE.md)

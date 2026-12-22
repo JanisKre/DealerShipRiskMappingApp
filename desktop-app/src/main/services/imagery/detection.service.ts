@@ -24,7 +24,12 @@ import {
   parseVehicleModelManifest,
   type VehicleModelManifest,
 } from "@shared/model-manifest";
-import { MODEL_RELEASE, modelReleaseFile } from "@shared/model-release";
+import {
+  MODEL_RELEASE,
+  modelKind,
+  modelReleaseFile,
+  type ModelKind,
+} from "@shared/model-release";
 import type { AerialCapture } from "./tiles.service";
 import { DETECTION_CONFIDENCE } from "@shared/constants";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -222,16 +227,23 @@ export function modelMatchesManifest(
   }
 }
 
-function resolveModel(verify = false): ResolvedModel | null {
-  // userData/models first: that's where the installation wizard and
-  // `training/export.py --install` place models. Then packaged
-  // extraResources (resources/models) and the repo-local dev copy.
-  const dirs = [
-    modelsDir(),
+/**
+ * Where a model that came with the app lies: packaged extraResources
+ * (resources/models) and the repo-local copy of a development build.
+ */
+export function bundledModelDirs(): string[] {
+  return [
     join(process.resourcesPath ?? "", "models"),
     join(app.getAppPath(), "resources", "models"),
     join(app.getAppPath(), "..", "resources", "models"),
   ];
+}
+
+function resolveModel(verify = false): ResolvedModel | null {
+  // userData/models first: that's where the installation wizard, an
+  // imported model and `training/export.py --install` end up. Then the
+  // models that came with the app.
+  const dirs = [modelsDir(), ...bundledModelDirs()];
   for (const filename of [TRAINED_MODEL_FILENAME, MODEL_FILENAME]) {
     for (const dir of dirs) {
       const path = join(dir, filename);
@@ -1122,6 +1134,27 @@ export function resetDetector(): void {
 export function activeModelId(): string | null {
   const active = getDetector();
   return active instanceof OnnxYoloDetector ? active.modelId : null;
+}
+
+/**
+ * The model the next count is made with, for the settings: its name and
+ * version from the manifest and what it is to the app. Null without a
+ * usable model. Checks the file against its manifest (hashed once per
+ * file version), so a damaged copy is not named as the active model.
+ */
+export function installedModel(): {
+  name: string;
+  version: string;
+  kind: ModelKind;
+} | null {
+  const model = resolveModel(true);
+  if (!model) return null;
+  const kind = modelKind(model.manifest.sha256);
+  return {
+    name: kind === "custom" ? model.manifest.name : MODEL_RELEASE.label,
+    version: model.manifest.version,
+    kind,
+  };
 }
 
 /** Whether a real ONNX model is currently available (for the installation wizard). */

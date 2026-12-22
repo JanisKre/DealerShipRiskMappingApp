@@ -13,13 +13,16 @@ import {
   dealerDirectoryStatus,
 } from "../../services/search/dealer-directory.service";
 import {
+  installedModel,
   isModelAvailable,
   modelsDir,
 } from "../../services/imagery/detection.service";
+import { MODEL_RELEASE } from "@shared/model-release";
 import { exportDiagnostics } from "../../services/core/diagnostics.service";
 import { rememberExport } from "../../services/io/exported-files";
 import { clearGeocodingCache } from "../../services/search/geocoding.service";
 import {
+  importCustomModel,
   MODEL_DOWNLOAD_URL,
   MODEL_INSTALL_FILENAME,
 } from "../../services/imagery/model.service";
@@ -42,7 +45,24 @@ export function registerAppHandlers(): void {
     available: isModelAvailable(),
     installDir: join(modelsDir(), MODEL_INSTALL_FILENAME),
     downloadConfigured: MODEL_DOWNLOAD_URL.length > 0,
+    active: installedModel(),
+    recommended: { name: MODEL_RELEASE.label, version: MODEL_RELEASE.version },
   }));
+  // The window never names a path: the main process asks for the file in a
+  // native dialog and checks it before anything is copied.
+  handle(IPC.modelImport, async () => {
+    const window = mainWindow();
+    const options: Electron.OpenDialogOptions = {
+      properties: ["openFile"],
+      filters: [{ name: "ONNX", extensions: ["onnx"] }],
+    };
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options);
+    const path = picked.filePaths[0];
+    if (picked.canceled || !path) return { ok: false, reason: "canceled" };
+    return importCustomModel(path);
+  });
 
   handle(IPC.dealerDirectoryStatus, () => dealerDirectoryStatus());
   handle(IPC.dealerDirectoryUpdate, () => checkDealerDirectoryUpdate());

@@ -72,7 +72,7 @@ this order:
 1. `dealer_vehicles.onnx` with its manifest `dealer_vehicles.json`, produced
    by `training/` (DOTA-pretrained YOLO-OBB fine-tuned on dealership
    orthophotos). Release installers bundle the shipped version (see
-   [Shipped model](#shipped-model-2026-11-19-round-02)); `training/export.py --install`
+   [Shipped model](#shipped-model-december-2026)); `training/export.py --install`
    puts a locally trained one into `userData/models`, which wins.
 2. A manually placed `yolov26s_aerial_vehicles.onnx` (VisDrone, built-in
    manifest) is no longer loaded: it has no checksum (see below). The app
@@ -237,13 +237,53 @@ the 20 sites.
 **Next.** Once the 60 test sites are labelled, run `compare_models.py`
 again: it then tunes on val and reports on test.
 
-## Shipped model (2026-11-19, round 02)
+## Shipped model (December 2026)
 
-**What ships.** From v0.6.0, release installers contain `dealer_vehicles`
+**What ships.** The app recommends Dealer Vehicles OBB `2026-12-22.2`
+(YOLO11s-OBB, one class `vehicle`, base confidence 0.55 from its manifest).
+`desktop-app/src/shared/model-release.json` pins the SHA-256 of the ONNX
+file and its manifest, and names two copies of them: the Hugging Face repo
+`JanisKre/dealer-vehicles-obb` at a fixed commit, and the GitHub release
+`model-dealer-vehicles-2026-12-22.2` (not marked latest). How it was trained
+and measured is in [Evaluation protocol](#evaluation-protocol-2026-12) below and in the
+model card.
+
+- The release build (`npm run fetch:model`) bundles the files from the
+  GitHub release, as before.
+- The installation wizard (Settings → Vehicle detection) installs the
+  recommended model. A build that came with it only removes the copy in
+  `userData/models`; any other build downloads both files, from the Hugging
+  Face commit first and from the GitHub release if that fails or serves
+  other bytes. Every file must match its pinned hash, whatever the source.
+- "Load own model…" takes over an ONNX file with its manifest
+  (`<name>.json` next to it, as `training/export.py` writes them). The main
+  process asks for the file, requires a valid manifest whose `sha256`
+  matches the file, and copies both into `userData/models`. Counts made
+  with it carry "Custom vehicle model, not the app's release model; not
+  verified".
+- The settings name the active model and its version. A model whose hash is
+  listed under `previous` in `model-release.json` is shown as an earlier
+  version with the recommended one on offer, not as an own model. Its
+  counts still carry the "not verified" line, because the app no longer
+  vouches for it.
+
+**What changes for counts.** On the 60 test sites the new model counts
+7,899 vehicles where round 02 counted 8,092 (−2.4 %; labelled: 8,006).
+39 sites get fewer vehicles, 16 more, 5 the same; the median change per
+site is 3.3 %, 90 % of the sites change by at most 10.4 %, the largest
+change is 18.5 %. Saved counts stay until a site is reanalysed; the hail
+EAL follows the count. Counts remain a screening estimate.
+
+**Why this model.** Its lineage has no research-only DLR 3K imagery; round
+02 descends from weights trained on it. It is not shown to count better:
+see the paired comparison under Evaluation protocol.
+
+## Previous shipped model (2026-11-19, round 02)
+
+**What shipped.** From v0.6.0 to v0.7.0, release installers contained `dealer_vehicles`
 2026-11-19-round-02 (YOLO11s-OBB, one class `vehicle`, base confidence
 0.30) from the GitHub release `model-dealer-vehicles-2026-11-19-round-02`
-(not marked latest). `model-release.json` pins its tag and both hashes; the
-fetch and wizard checks described below are unchanged.
+(not marked latest). `model-release.json` pinned its tag and both hashes.
 
 **How it was trained.** All 80 sample sites (14 federal states, state
 orthophotos at 0.10 or 0.20 m/px) were labelled completely, then audited in

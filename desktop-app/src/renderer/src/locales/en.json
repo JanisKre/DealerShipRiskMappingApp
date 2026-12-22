@@ -923,7 +923,9 @@
       "installed": "The detection model is installed; new analyses count the vehicles on the aerial image. Sites already estimated are counted when you reanalyze them.",
       "missing": "No detection model installed: vehicle counts are area-based estimates.",
       "install": "Install detection model",
-      "manage": "Show model status"
+      "manage": "Manage model",
+      "previous": "An earlier version is active. A newer recommended version is available.",
+      "custom": "An own model is active. It is not verified, and every count made with it says so."
     },
     "dealerDirectory": {
       "title": "Dealer directory (Overture Maps)",
@@ -1110,14 +1112,34 @@
     "statusTitle": "Vehicle-detection model",
     "description": "Without this model, the app only estimates vehicle counts from the lot area instead of counting the vehicles on the aerial image.",
     "ready": "The detection model is installed and counts the vehicles on the aerial image on this computer.",
-    "idle": "The detection model (approx. 39 MB) will be downloaded once and stored locally.",
+    "idle": "Downloaded once from Hugging Face (approx. 39 MB), checked against its checksum and stored locally.",
     "done": "Detection model installed – vehicle detection is now active.",
     "downloadFailed": "Download failed: {{error}}",
     "unavailable": "Automatic download is not yet set up. Please place the model file here manually:",
     "dismiss": "Don't show again",
     "downloadNow": "Download now",
     "downloading": "Downloading…",
-    "continue": "Continue"
+    "continue": "Continue",
+    "active": "Active model",
+    "onOffer": "On offer",
+    "kind": {
+      "recommended": "Recommended",
+      "previous": "Earlier version",
+      "custom": "Own model, not verified"
+    },
+    "switchDescription": "The recommended model replaces the active one. Saved vehicle counts stay until you reanalyze a site.",
+    "customHint": "Own model: an ONNX file with its manifest (.json) in the same folder, for example from the training studio.",
+    "importOwn": "Load own model…",
+    "importDone": "Own model {{name}} {{version}} is now active.",
+    "importFailedTitle": "The model was not taken over.",
+    "importFailed": {
+      "noManifest": "There is no manifest file (.json) with the same name next to the ONNX file.",
+      "invalidManifest": "The manifest file is not a valid model description.",
+      "noChecksum": "The manifest names no checksum for the model file.",
+      "checksumMismatch": "The model file does not match the checksum in its manifest.",
+      "tooLarge": "The model file is larger than 1 GB."
+    },
+    "installRecommended": "Install recommended model"
   },
   "dashboard": {
     "title": "Portfolio dashboard",
