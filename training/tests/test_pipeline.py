@@ -274,7 +274,7 @@ class Gold(unittest.TestCase):
         self.assertEqual(r["comparison"]["primary"]["paired"]["meanAbsErrorDifference"], 10)
         self.assertEqual(r["comparison"]["other"]["paired"]["meanAbsErrorDifference"], -8)
         self.assertEqual(r["tileQualityPrimary"], {"precision": 0.9, "recall": 0.72})
-        self.assertIn("previous model came closer on the best-labelled sites", "\n".join(release_candidate.comparison_lines(r)))
+        self.assertIn("a disadvantage of up to", "\n".join(release_candidate.comparison_lines(r)))
 
     def test_primary_gates_fail_without_gold_sites(self):
         self.assertFalse(any(g["passed"] for g in release_candidate.primary_gates(None)))
@@ -318,7 +318,7 @@ class Gold(unittest.TestCase):
             self.assertIn("Version 2026-12-22 ", (hub / "README.md").read_text())
             self.assertIn("working title `v`", (hub / "README.md").read_text())
             self.assertIn("second/repo", (hub / "README.md").read_text())
-            self.assertEqual((hub / "README.md").read_text().count("`best.pt` was scored as"), 1)
+            self.assertNotIn("was scored as", (hub / "README.md").read_text())
             self.assertNotIn("first/repo", (hub / "README.md").read_text() + (hub / "CITATION.cff").read_text())
             for name, digest in hub_publish.read_sums(hub).items():
                 self.assertEqual(common.sha256_file(hub / name), digest)
@@ -560,6 +560,10 @@ class HubPublish(unittest.TestCase):
             self.assertIn("is not newer", str(e.exception))
             shutil.rmtree(self.tmp / "hub")
 
+    def test_revisions_of_a_day_are_ordered_by_number(self):
+        order = ["2026-11-19-round-02", "2026-12-22", "2026-12-22.1", "2026-12-22.2", "2026-12-22.10", "2027-01-01"]
+        self.assertEqual(sorted(reversed(order), key=hub_publish.version_key), order)
+
     def test_upload_checks_tag_and_token_before_any_network(self):
         hub = make_hub(self.tmp)
         with mock.patch.dict("os.environ", {}, clear=True):
@@ -620,7 +624,7 @@ class Scrub(unittest.TestCase):
             self.assertIn(f"| `{name}` | `{common.sha256_file(hub / name)}` |", card)
             if name in report["files"]:
                 self.assertEqual(report["files"][name], common.sha256_file(hub / name))
-        self.assertIn(f"scored as `{old_sha}`", card)
+        self.assertNotIn(old_sha, card)  # the report keeps the scored hash, the card does not
         self.assertEqual(json.loads((hub / "eval" / "app-test.json").read_text())["sha256"], old_sha)
         self.assertEqual(scrub.scrub_hub(hub), {})  # a second run finds nothing
 

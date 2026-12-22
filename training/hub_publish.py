@@ -313,6 +313,13 @@ def hub_tag_exists(repo_id: str, tag: str, token: str) -> bool:
     return True
 
 
+def version_key(version: str) -> tuple:
+    """Orders versions by date, then by the revision number after the dot (2026-12-22.10 is
+    newer than 2026-12-22.2), then by the rest."""
+    m = re.match(r"(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(.*)", version)
+    return (m[1], int(m[2] or 0), m[3]) if m else ("", 0, version)
+
+
 def hub_version(repo_id: str, token: str) -> str | None:
     """The version now on the Hub repo's main branch, from its eval/report.json."""
     from huggingface_hub import hf_hub_download  # noqa: PLC0415
@@ -358,7 +365,7 @@ def upload(hub: Path, repo_id: str, tag: str, use_oidc: bool = False) -> str:
     # Versions start with their date. Tags can be missing, so this is what keeps a second
     # run, or the run of an older release, from replacing what the Hub shows.
     current = hub_version(repo_id, token)
-    if current and current >= report["version"]:
+    if current and version_key(current) >= version_key(report["version"]):
         raise SystemExit(f"{repo_id} already holds version {current}; {report['version']} is not newer")
     info = api.upload_folder(
         repo_id=repo_id,

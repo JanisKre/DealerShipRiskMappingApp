@@ -9,7 +9,7 @@ runs this on the Hub folder after scoring; the command is for a folder written b
 Only metadata changes. The tensors of best.pt and the graph of the ONNX file are compared
 before and after, and the scrub stops if they differ, so the test score stays valid. The
 file hashes do change: manifest, passport, report, card and SHA256SUMS get the new ones,
-and report.json ("scrubbed") and the card keep the hash of the file that was scored.
+and report.json ("scrubbed") keeps the hash of the file that was scored.
 
 Paths inside the repository become relative to it; other home paths keep the file name.
 hub_publish.py verify refuses a folder that still holds a local path. Only the standard
@@ -35,9 +35,6 @@ _OTHER_PATH = re.compile(rf"(?:{_HOME}|{_WINDOWS_HOME})(?P<rest>{_REST})")
 _LOCAL_BYTES = re.compile(LOCAL_PATH.pattern.encode("latin-1"))
 
 MODEL = "dealer_vehicles"
-README_NOTE = "Local paths were removed from the metadata of the published files after scoring"
-
-
 def clean(text: str) -> str:
     text = _REPO_PATH.sub(lambda m: (m["rest"] or "").strip("/") or ".", text)
     return _OTHER_PATH.sub(lambda m: "<local>/" + re.split(r"[\\/]+", m["rest"])[-1], text)
@@ -102,12 +99,6 @@ def scrub_checkpoint(path: Path) -> None:
 SCRUBBERS = {".onnx": scrub_onnx, ".pt": scrub_checkpoint}
 
 
-def add_readme_note(card: str, changed: dict[str, dict[str, str]]) -> str:
-    scored = "; ".join(f"`{n}` was scored as `{v['scored']}`" for n, v in changed.items())
-    note = f"{README_NOTE}; weights and graph are unchanged ({scored}).\n\n"
-    return card.replace("## Citation\n", note + "## Citation\n", 1) if "## Citation\n" in card else card + "\n" + note
-
-
 def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:
     """Scrubs a Hub folder in place; returns {file: {scored, published}} for the binaries
     that changed. Writes nothing when no file holds a local path."""
@@ -141,8 +132,6 @@ def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:
                     text = text.replace(a, b)
             if name == report:
                 text = json.dumps({**json.loads(text), "scrubbed": changed}, indent=1, ensure_ascii=False)
-            if name == card and changed:
-                text = add_readme_note(text, changed)
             data = text.encode()
             if data != old:
                 new[name] = data

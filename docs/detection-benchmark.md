@@ -497,7 +497,7 @@ labelled when a recognisable part of it lies in the tile.
 
 *Result and relabelling (2026-12).* Against the reconciled labels (3116
 vehicles on the 20 sites) the assisted labels had a miss rate of 7.9 %
-and a count bias of −2.25 % (95 % −3.8 % to −1.2 %), so the check failed
+and a count bias of −2.25 % (95 % −3.8 % to −1.1 %), so the check failed
 again. At any overlap, about 100 vehicles (3.2 %, mostly dark vehicles in
 shadow or under trees) were missing from the assisted labels and 30 of
 their boxes were not vehicles; the rest of the miss rate is box geometry,
@@ -544,7 +544,7 @@ Limits: one person labelled everything, the reconciliation was not
 independent, and 20 sites give wide intervals. The 24 checked tiles make
 those sites slightly better than the measured error suggests.
 
-*Result of `cand-2026-12-s0` (public version `2026-12-22`, scored once, 2026-12-22, confidence 0.55
+*Result of `cand-2026-12-s0` (public version `2026-12-22`; later card revisions such as `.1` share its weights; scored once, 2026-12-22, confidence 0.55
 chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
 (95 % 3.1 to 7.4), count bias −3.7 % (−6.5 to −1.4), MAE 7.1 vehicles. Other
 40 sites: WAPE 3.3 %, bias 0.0 %. All 60: WAPE 3.9 % (3.0 to 4.9), bias
@@ -553,7 +553,8 @@ chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
 the 20 gold sites alone round-02 counted better (WAPE 3.9 %, bias −0.3 %;
 paired +1.50 vehicles per site, −0.35 to +3.35), on the other 40 the new
 model did (−1.38, −2.98 to +0.10); neither difference is certain. The reason
-to publish it is its lineage without research-only imagery. All
+to publish it is its lineage without the research-only DLR 3K imagery
+(its start weights are still DOTA-pretrained). All
 gates pass except the documented `gold-labels` exception. The model
 undercounts. That the assisted sites show no bias fits labels that miss the
 same vehicles as the models, so their lower error should not be quoted

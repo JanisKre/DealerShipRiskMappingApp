@@ -111,6 +111,28 @@ def choose_threshold(val: dict) -> tuple[float, list[dict]]:
 # --- strata, gates, card ----------------------------------------------------------------
 
 
+LINEAGE_OK = "no source classed research-only or unknown (DOTA pretraining of the start weights: see the card)"
+
+
+def exact_strata(stored: dict, expected: dict[str, int], predicted: dict[str, int]) -> dict:
+    """The stored strata with WAPE and bias at full precision where the groups can be rebuilt
+    from the site names and counts, so the card rounds once."""
+    sizes = sorted(expected.values())
+    cuts = (stats.quantile(sizes, 1 / 3), stats.quantile(sizes, 2 / 3))
+    keys = {
+        "state": lambda s: s.split("-", 1)[0],
+        "lotSize": lambda s: "small" if expected[s] <= cuts[0] else "medium" if expected[s] <= cuts[1] else "large",
+    }
+    out = {name: dict(rows) for name, rows in stored.items()}
+    for name, key in keys.items():
+        for group, row in stored.get(name, {}).items():
+            sites = [s for s in expected if key(s) == group]
+            if len(sites) == row["sites"] and sum(expected[s] for s in sites) == row["vehicles"]:
+                m = stats.metrics([(expected[s], predicted[s]) for s in sites])
+                out[name][group] = {**row, "wape": m["wape"], "bias": m["bias"]}
+    return out
+
+
 def strata(expected: dict[str, int], predicted: dict[str, int]) -> dict:
     groups: dict[str, dict[str, list[str]]] = {"state": defaultdict(list), "nativeGsd": defaultdict(list), "lotSize": defaultdict(list)}
     sizes = sorted(expected.values())
@@ -205,7 +227,7 @@ def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: 
     app_sites = sorted(s for s in training_sites() if "-app" in s)
     unverified = sorted(s for s in states if s in IMAGERY and not IMAGERY[s][3])
     out = [
-        {"gate": "lineage", "passed": not bad, "detail": f"research-only or unknown: {', '.join(bad)}" if bad else "open data only"},
+        {"gate": "lineage", "passed": not bad, "detail": f"research-only or unknown: {', '.join(bad)}" if bad else LINEAGE_OK},
         {"gate": "test-complete", "passed": not partial, "detail": "partial test split (dry run)" if partial else f"{test_sum['sites']} test sites"},
         {"gate": "wape", "passed": test_sum["wape"] <= TARGET_WAPE, "detail": f"WAPE {test_sum['wape']:.2%} (target ≤ {TARGET_WAPE:.0%})"},
         {"gate": "bias", "passed": abs(test_sum["bias"]) <= TARGET_BIAS, "detail": f"bias {test_sum['bias']:+.2%} (target |bias| ≤ {TARGET_BIAS:.0%})"},
@@ -248,18 +270,22 @@ def bias_note(t: dict) -> str:
     word = "undercounts" if t["bias"] < 0 else "overcounts"
     return (
         f"- The model {word}: {t['bias'] * 100:+.1f} % on {t['sites']} test sites (95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %). "
-        "This does not average out over many lots. Model-assisted labels hide part of it, because they miss similar vehicles."
+        "This does not average out over many lots. Model-assisted labels hide part of it, probably because they miss similar vehicles."
     )
 
 
 APP_REPO = "https://github.com/JanisKre/DealerShipRiskMappingApp"
 
-COUNT_SNIPPET = '''import numpy as np
+COUNT_SNIPPET = '''import hashlib
+from pathlib import Path
+
+import numpy as np
 from huggingface_hub import hf_hub_download
 from PIL import Image
 from ultralytics import YOLO
 
-model = YOLO(hf_hub_download("{repo}", "{onnx}"{revision}), task="obb")
+path = hf_hub_download("{repo}", "{onnx}"){check}
+model = YOLO(path, task="obb")
 
 STEP, PAD = 448, 96  # 640 px window = 448 px core + 96 px margin on each side
 rgb = np.asarray(Image.open("lot_10cm.png").convert("RGB"))
@@ -319,6 +345,10 @@ def add_comparisons(hub: Path, report: dict) -> None:
         for name, ids in groups.items() if ids
     }
     report["tileQualityPrimary"] = tile_quality_of(tiles, report["conf"], primary)
+    report["strata"] = exact_strata(report.get("strata") or {}, expected, predicted)
+    for g in report.get("gates", []):
+        if g["gate"] == "lineage" and g["detail"] == "open data only":  # wording of earlier reports
+            g["detail"] = LINEAGE_OK
 
 
 def comparison_lines(r: dict) -> list[str]:
@@ -332,16 +362,26 @@ def comparison_lines(r: dict) -> list[str]:
         "",
         f"Same sites, same pipeline, against `{r['baselineName'].split(' at ')[0]}`:",
         "",
-        "| Sites | WAPE: this / previous | Bias: this / previous | Difference in vehicles per site (95 %) |",
+        "| Sites | WAPE: this / previous | Bias: this / previous | Difference in error, vehicles per site (95 %) |",
         "|---|---|---|---|",
     ]
     for key, row in c.items():
         a, b, d = own[key], row["baseline"], row["paired"]
         lines.append(f"| {names[key].format(a['sites'])} | {pct(a['wape'])} / {pct(b['wape'])} | {signed(a['bias'])} / {signed(b['bias'])} | {d['meanAbsErrorDifference']:+.2f} ({d['interval'][0]:+.2f} to {d['interval'][1]:+.2f}) |")
     certain = [d for d in (row["paired"]["interval"] for row in c.values()) if d[0] > 0 or d[1] < 0]
-    lines += ["", "A negative difference means this model has the smaller error." + ("" if certain else " All three intervals include zero: no difference is shown."), ""]
-    if len(c) == 3 and c["primary"]["paired"]["meanAbsErrorDifference"] > 0 > c["other"]["paired"]["meanAbsErrorDifference"]:
-        lines += ["The previous model came closer on the best-labelled sites, this one on the others.", ""]
+    lines += [
+        "",
+        "The difference is this model's average count error per site minus the previous model's, with a percentile bootstrap interval;"
+        " negative means this model has the smaller error." + ("" if certain else " All intervals include zero: no difference is shown."),
+        "",
+    ]
+    if "primary" in c and c["primary"]["paired"]["interval"][1] > 0:
+        text = f"On the {own['primary']['sites']} best-labelled sites alone, a disadvantage of up to {c['primary']['paired']['interval'][1]:.1f} vehicles per site cannot be excluded"
+        lo, hi = c["primary"]["baseline"]["intervals"]["bias"]
+        mine = own["primary"]["intervals"]["bias"]
+        if lo <= 0 <= hi and not mine[0] <= 0 <= mine[1]:
+            text += f", and the previous model shows no clear count bias there ({signed(c['primary']['baseline']['bias'])})"
+        lines += [text + ".", ""]
     if r.get("whyPublished"):
         lines += [r["whyPublished"], ""]
     return lines
@@ -364,7 +404,7 @@ def label_quality_lines(r: dict, waived: list[dict]) -> list[str]:
         f" (95 % {signed(g['countBiasInterval'][0])} to {signed(g['countBiasInterval'][1])})."
     )
     if g.get("absentRate"):
-        text += f" About {pct(g['absentRate'])} of the vehicles had no label at all; most of the rest had a box that did not overlap enough."
+        text += f" At least {pct(g['absentRate'])} of the vehicles had no label at all; most of the rest had a box that did not overlap enough."
     lines = ["### Label quality", "", text, ""]
     if r["testOther"]:
         lines += [
@@ -382,7 +422,8 @@ def render_card(r: dict, repo_id: str) -> str:
     waived = [g for g in r["gates"] if g.get("waived")]
     best = f"{head['sites']} best-labelled test sites" if r["testPrimary"] else f"{head['sites']} test sites"
     proposers = [PROPOSER_NAMES.get(n, n) for n in r["passport"].get("labelProposers") or []]
-    revision = f', revision="{r["hubRevision"]}"' if r.get("hubRevision") else ""
+    onnx_sha = r["files"].get(f"{MODEL}.onnx")
+    check = f'\nassert hashlib.sha256(Path(path).read_bytes()).hexdigest() == "{onnx_sha}"' if onnx_sha else ""
     lines = [
         "---",
         "license: agpl-3.0",
@@ -439,19 +480,26 @@ def render_card(r: dict, repo_id: str) -> str:
         "## Usage",
         "",
         "```bash",
-        "pip install ultralytics onnxruntime huggingface_hub",
+        "pip install ultralytics onnx onnxruntime huggingface_hub",
         "```",
         "",
-        "Resample the image to 0.10 m per pixel first. This counts a whole lot with overlapping 640 px",
-        "windows; each vehicle counts only in the window whose core area holds its centre:",
+        "Tested with Python 3.12.",
+        "",
+        "The image must be 8-bit and resampled to 0.10 m per pixel; at another scale the counts look plausible but are wrong.",
+        "This counts a whole lot with overlapping 640 px windows; each vehicle counts only in the window whose core area holds its centre:",
         "",
         "```python",
-        COUNT_SNIPPET.format(repo=repo_id, onnx=f"{MODEL}.onnx", revision=revision, conf=r["conf"]),
+        COUNT_SNIPPET.format(repo=repo_id, onnx=f"{MODEL}.onnx", check=check, conf=r["conf"]),
         "```",
         "",
         "The published scores come from the app's pipeline, which merges the windows with oriented-box NMS,",
-        f"so counts from this snippet can differ slightly. To run the ONNX file without Ultralytics, see `{MODEL}.json`",
-        "for input size, resolution and threshold; the output is raw, so you apply NMS yourself.",
+        "so counts from this snippet can differ slightly.",
+        "",
+        "**Without Ultralytics:** the input `images` is float32 of shape 1×3×640×640, RGB, values 0 to 1. The output `output0` has shape",
+        "1×6×8400: each of the 8400 columns holds `cx, cy, w, h` in pixels, the score and the angle in radians. Keep columns with a score",
+        f"of at least {r['conf']}, then apply rotated NMS (Ultralytics uses ProbIoU with threshold 0.7).",
+        "",
+        "Hugging Face's \"Use this model\" button shows a generic snippet: replace `<weights>.pt` with `best.pt`, or use the example above.",
         "",
         "## Intended use and limits",
         "",
@@ -472,12 +520,14 @@ def render_card(r: dict, repo_id: str) -> str:
         "## Evaluation",
         "",
         f"{t['sites']} test sites with {t['vehicles']} vehicles, scored through the app's own pipeline at confidence {r['conf']}, which was chosen",
-        "on the validation sites. The results below were not used to change the model.",
-        "",
+        "on the validation sites." + (" The test sites were scored once for this model and once for the previous one; neither result was used to change a model." if r.get("paired") else " The test sites were scored once."),
     ]
+    if r.get("gold"):
+        lines += ["The confidence was chosen for a small count bias on validation labels, which are model-assisted too; that probably adds to the undercount."]
+    lines += [""]
     if r["testPrimary"]:
         lines += [
-            f"The {head['sites']} best-labelled sites are a random sample of the test sites, stratified by state and lot size. They give the headline",
+            f"The {head['sites']} best-labelled sites are a random sample of the test sites, stratified by state and native image resolution (one or two sites per state). They give the headline",
             "result because their labels were corrected in a second pass (see [Label quality](#label-quality)).",
             "",
         ]
@@ -497,7 +547,7 @@ def render_card(r: dict, repo_id: str) -> str:
     if q:
         where = f"the {head['sites']} best-labelled sites" if r.get("tileQualityPrimary") else f"all {t['sites']} sites"
         lines += [
-            f"On single image tiles of {where}: precision {pct(q['precision'])}, recall {pct(q['recall'])} (rotated IoU 0.5, confidence {r['conf']}).",
+            f"On single image tiles of {where}: precision {pct(q['precision'])}, recall {pct(q['recall'])} (probIoU 0.5, confidence {r['conf']}).",
             "None of these numbers is comparable with an mAP or with results on other datasets.",
             "",
         ]
@@ -529,7 +579,7 @@ def render_card(r: dict, repo_id: str) -> str:
         "",
         "- Weights: AGPL-3.0, like the Ultralytics YOLO weights they were fine-tuned from.",
         "- The start weights were pretrained by Ultralytics on DOTA v1, whose images and annotations are for academic use only.",
-        "  Ultralytics reads that restriction as binding the dataset, not trained weights; that reading is not settled. Not legal advice.",
+        "  Ultralytics distributes these weights under AGPL-3.0; whether DOTA's restriction extends to trained weights is not settled. Not legal advice.",
         "- Training images: `NOTICE` lists the attribution each state requires. Site list © OpenStreetMap contributors, ODbL 1.0.",
         "",
         "## Files",
@@ -540,11 +590,15 @@ def render_card(r: dict, repo_id: str) -> str:
     lines += [f"| `{name}` | {FILE_ROLES.get(name, '')} |" for name in r["files"]]
     lines += [
         "",
-        "`SHA256SUMS` holds the checksum of every file. `best.pt` is a Python pickle, and loading a pickle can run code: load it",
-        "only from this repo at a pinned revision, and use the ONNX file unless you want to fine-tune.",
+        f"`SHA256SUMS` holds the checksum of every file; the [GitHub release]({APP_REPO}/releases) of this version shows the same SHA-256 for the ONNX file.",
+        "`best.pt` is a Python pickle, and loading a pickle can run code: use the ONNX file unless you want to fine-tune, and compare",
+        "the checksum before loading it.",
         "",
         "In `eval/`, sites are named by state and public OpenStreetMap id. The card uses the `mosaic` block of the app files; their other",
         "block scores single tiles, where a vehicle cut by a tile edge is counted twice." + (f" The files name this model by its working title `{r['scoredAs']}`." if r.get("scoredAs") else ""),
+        *(["Revisions of a version (`.1`, `.2`, …) share its weights; only the card and the metadata change."] if re.search(r"\.\d+$", r["version"]) else []),
+        *([f"The {head['sites']} best-labelled sites are the keys of `gold.assistedVsGold.perSite` in `eval/report.json`."] if r["testPrimary"] and r.get("gold") else []),
+        *(["The model files were scored before local paths were removed from their metadata; `eval/report.json` (`scrubbed`) maps the scored files to the published ones."] if r.get("scrubbed") else []),
         "",
         "## Citation",
         "",
@@ -572,7 +626,7 @@ EXAMPLE = "example.jpg"
 
 FILE_ROLES = {
     f"{MODEL}.onnx": "the model as ONNX (opset 17)",
-    f"{MODEL}.json": "settings for the ONNX file: output layout, class, resolution, threshold",
+    f"{MODEL}.json": "settings for the ONNX file: class, resolution, threshold",
     "best.pt": "the model as an Ultralytics checkpoint, for fine-tuning",
     "args.yaml": "training arguments",
     "passport.json": "training record: start weights, data sources, label snapshot (not public), code commit",
@@ -621,7 +675,7 @@ def citation(version: str, repo_id: str) -> str:
     )
 
 
-CARD_NOTES = ("hubRevision", "whyPublished", "proposerNote", "absentRate", "example")
+CARD_NOTES = ("whyPublished", "proposerNote", "absentRate", "example")
 
 
 def tile_quality_of(tiles: dict, conf: float, sites: set[str]) -> dict:
@@ -636,6 +690,9 @@ def apply_card_notes(report: dict, notes: dict) -> None:
     """Facts for the card that no score file holds (training/cards/<version>.json)."""
     if unknown := set(notes) - set(CARD_NOTES):
         raise SystemExit(f"unknown card notes: {', '.join(sorted(unknown))}")
+    for key in (*CARD_NOTES, "hubRevision"):  # notes of an earlier rendering do not carry over
+        report.pop(key, None)
+    ((report.get("gold") or {}).get("assistedVsGold") or {}).pop("absentRate", None)
     report.update({k: v for k, v in notes.items() if k != "absentRate"})
     if "absentRate" in notes:
         report["gold"]["assistedVsGold"]["absentRate"] = notes["absentRate"]
@@ -670,7 +727,7 @@ def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
     write_json_atomic(hub / "eval" / "report.json", report, indent=1)
     report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
     card = render_card(report, repo_id)
-    (hub / "README.md").write_text(scrub.add_readme_note(card, report["scrubbed"]) if report.get("scrubbed") else card)
+    (hub / "README.md").write_text(card)
     scrub.write_sums(hub)
 
 
@@ -709,8 +766,7 @@ def main() -> None:
                 ap.error(f"{target} exists")
             rename_version(out / "hub", report, args.rename)
             out = out.rename(target)
-        if args.card_notes:
-            apply_card_notes(report, json.loads(args.card_notes.read_text()))
+        apply_card_notes(report, json.loads(args.card_notes.read_text()) if args.card_notes else {})
         if report.get("example") and not (out / "hub" / EXAMPLE).exists():
             ap.error(f"the card notes describe a picture, but {out / 'hub' / EXAMPLE} is missing")
         write_hub_texts(out / "hub", report, args.repo_id)

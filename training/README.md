@@ -641,8 +641,7 @@ which also gives the command to recompile it.
 **Texts of a scored model.** `release_candidate.py <run> --version <version>
 --render-only` rewrites card, notice, citation and checksums without scoring
 again; `--rename` gives a new version, because a published one never changes.
-`--card-notes cards/<version>.json` adds facts no score file holds: the
-pinned Hub commit of the usage example, why the model is published, label
+`--card-notes cards/<version>.json` adds facts no score file holds: why the model is published, label
 proposers and the example picture (`hub/example.jpg`, never a test site, no
 names or signs). `hub_publish.py verify` also refuses local paths, e-mail
 addresses and unexpected imports in `best.pt`.
