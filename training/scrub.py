@@ -102,6 +102,12 @@ def scrub_checkpoint(path: Path) -> None:
 SCRUBBERS = {".onnx": scrub_onnx, ".pt": scrub_checkpoint}
 
 
+def add_card_note(card: str, changed: dict[str, dict[str, str]]) -> str:
+    scored = "; ".join(f"`{n}` was scored as `{v['scored']}`" for n, v in changed.items())
+    note = f"{CARD_NOTE}; weights and graph are unchanged ({scored}).\n\n"
+    return card.replace("## Usage\n", note + "## Usage\n", 1) if "## Usage\n" in card else card + "\n" + note
+
+
 def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:
     """Scrubs a Hub folder in place; returns {file: {scored, published}} for the binaries
     that changed. Writes nothing when no file holds a local path."""
@@ -136,9 +142,7 @@ def scrub_hub(hub: Path) -> dict[str, dict[str, str]]:
             if name == report:
                 text = json.dumps({**json.loads(text), "scrubbed": changed}, indent=1, ensure_ascii=False)
             if name == card and changed:
-                scored = "; ".join(f"`{n}` was scored as `{v['scored']}`" for n, v in changed.items())
-                note = f"{CARD_NOTE}; weights and graph are unchanged ({scored}).\n\n"
-                text = text.replace("## Usage\n", note + "## Usage\n", 1) if "## Usage\n" in text else text + "\n" + note
+                text = add_card_note(text, changed)
             data = text.encode()
             if data != old:
                 new[name] = data

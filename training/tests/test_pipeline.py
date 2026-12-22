@@ -276,6 +276,25 @@ class Gold(unittest.TestCase):
         self.assertLess(card.index("2 gold sites"), card.index("The other 4 test sites"))
         self.assertIn("-2.2 %", card)
         self.assertIn("On 24 tiles", card)
+        self.assertNotIn("unbiased", card)
+        hub = Path(tempfile.mkdtemp(prefix="hub-texts-"))
+        try:
+            (hub / "eval").mkdir()
+            report["scrubbed"] = {"best.pt": {"scored": "a" * 64, "published": "b" * 64}}
+            for repo in ("first/repo", "second/repo"):
+                release_candidate.write_hub_texts(hub, report, repo)
+            self.assertIn("second/repo", (hub / "README.md").read_text())
+            self.assertEqual((hub / "README.md").read_text().count("`best.pt` was scored as"), 1)
+            self.assertNotIn("first/repo", (hub / "README.md").read_text() + (hub / "CITATION.cff").read_text())
+            for name, digest in hub_publish.read_sums(hub).items():
+                self.assertEqual(common.sha256_file(hub / name), digest)
+        finally:
+            shutil.rmtree(hub, ignore_errors=True)
+
+    def test_a_clear_undercount_is_named(self):
+        note = release_candidate.bias_note({"sites": 20, "bias": -0.0372, "intervals": {"bias": [-0.0645, -0.0137]}})
+        self.assertIn("undercounts: -3.7 %", note)
+        self.assertIn("No clear count bias", release_candidate.bias_note({"sites": 20, "bias": -0.01, "intervals": {"bias": [-0.03, 0.01]}}))
 
     def test_gold_gate_passes_on_a_passing_check_or_a_fully_relabelled_test_split(self):
         failed = {"passed": False, "decision": "label-test-blind", "assistedVsGold": {"missRate": 0.08, "countBias": -0.02}}

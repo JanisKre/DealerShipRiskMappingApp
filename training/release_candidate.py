@@ -240,6 +240,17 @@ def pct(v: float) -> str:
     return f"{v * 100:.1f} %"
 
 
+def bias_note(t: dict) -> str:
+    lo, hi = t["intervals"]["bias"]
+    if lo <= 0 <= hi:
+        return f"- No clear count bias on the {t['sites']} headline sites ({t['bias'] * 100:+.1f} %, 95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %); single sites can still be far off."
+    word = "undercounts" if t["bias"] < 0 else "overcounts"
+    return (
+        f"- The model {word}: {t['bias'] * 100:+.1f} % on the {t['sites']} headline sites (95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %). "
+        "This does not average out over a portfolio. Model-assisted labels hide part of it, because they miss similar vehicles."
+    )
+
+
 def metric_table(t: dict) -> list[str]:
     iv = t["intervals"]
     return [
@@ -335,7 +346,7 @@ def render_card(r: dict, repo_id: str) -> str:
         f"Held-out test sites: {t['sites']} sites, {t['vehicles']} vehicles, never used for training, checkpoint or threshold choice.",
         f"Scored through the app's own pipeline (mosaic of the site, overlapping windows, oriented NMS) at base confidence {r['conf']},",
         "which was chosen on the validation sites. Intervals: 95 %, bootstrap over sites (BCa); within-10 %: exact Clopper–Pearson.",
-        f"The test sites were looked at {r['testLooks']} time(s) in total (test ledger), this model once.",
+        f"The test ledger holds {r['testLooks']} scoring run(s) on the test sites; this model was scored in a single release run (sites and tiles).",
         "",
     ]
     if r["testPrimary"]:
@@ -354,8 +365,9 @@ def render_card(r: dict, repo_id: str) -> str:
         lines += [f"**All {t['sites']} test sites** (mixed label quality):", ""]
     lines += [
         *metric_table(t),
-        f"Per-site relative error over all {t['sites']} sites: median {pct(t['relMedian'])}, 80th percentile {pct(t['relP80'])}, 95th percentile {pct(t['relP95'])}, maximum {pct(t['relMax'])}.",
-        f"Use ±{pct(t['relP80'])} (80 %) and ±{pct(t['relP95'])} (95 %) as a rough prediction interval for one site's count.",
+        f"Per-site relative error on the {head['sites']} headline sites: median {pct(head['relMedian'])}, 80th percentile {pct(head['relP80'])}, 95th percentile {pct(head['relP95'])}, maximum {pct(head['relMax'])}",
+        f"(all {t['sites']} sites: {pct(t['relMedian'])}, {pct(t['relP80'])}, {pct(t['relP95'])}, {pct(t['relMax'])}).",
+        f"Use ±{pct(head['relP80'])} (80 %) and ±{pct(head['relP95'])} (95 %) as a rough prediction interval for one site's count.",
         "",
     ]
     if r.get("tileQuality"):
@@ -403,7 +415,7 @@ def render_card(r: dict, repo_id: str) -> str:
         "- Sites are a convenience sample from OpenStreetMap; every state in the test set also appears in training, so this is in-distribution error.",
         "- Known failure modes: large vehicles (vans, trucks, buses), vehicles cut by the image edge, yellow vans, rows of rooftop solar panels,",
         "  burned-in attribution text of some services. Vehicles under roofs, carports or trees are not counted.",
-        "- The count is unbiased on test only on average; for a portfolio estimate use the per-site error distribution above.",
+        bias_note(head),
         "- Not for tracking people or vehicles, not for engineering, legal or insurance decisions.",
         "",
         "## Licence and attribution",
@@ -470,6 +482,21 @@ def citation(version: str, repo_id: str) -> str:
     )
 
 
+def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
+    """Citation, report, card and checksums of the Hub folder. Uses the stored scores only."""
+    (hub / "CITATION.cff").write_text(citation(report["version"], repo_id))
+    for name in ("README.md", "SHA256SUMS", "eval/report.json"):
+        (hub / name).unlink(missing_ok=True)
+    report.pop("files", None)
+    files = {str(f.relative_to(hub)): sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
+    report["files"] = {k: v for k, v in files.items() if k in FILE_ROLES}
+    write_json_atomic(hub / "eval" / "report.json", report, indent=1)
+    report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
+    card = render_card(report, repo_id)
+    (hub / "README.md").write_text(scrub.add_card_note(card, report["scrubbed"]) if report.get("scrubbed") else card)
+    scrub.write_sums(hub)
+
+
 # --- main -------------------------------------------------------------------------------
 
 
@@ -481,7 +508,20 @@ def main() -> None:
     ap.add_argument("--partial-test", action="store_true", help="dry run on the finished test sites; never publishable")
     ap.add_argument("--repo-id", default="<owner>/dealer-vehicles-obb", help="Hugging Face repo id written into the card")
     ap.add_argument("--version", help="default: <date>-<run>")
+    ap.add_argument("--render-only", action="store_true", help="rewrite card, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
     args = ap.parse_args()
+
+    if args.render_only:
+        out = CANDIDATES / (args.version or "")
+        if not args.version or not (out / "report.json").exists():
+            ap.error("--render-only needs the --version of a scored candidate")
+        # The Hub copy, not out/report.json: its local paths are gone and it names the scored hashes.
+        report = json.loads((out / "hub" / "eval" / "report.json").read_text())
+        if report["run"] != args.run:
+            ap.error(f"{args.version} was made from {report['run']}")
+        write_hub_texts(out / "hub", report, args.repo_id)
+        print(f"card rewritten → {out / 'hub'}")
+        return
 
     p = passport.load(args.run)
     if p is None:
@@ -588,12 +628,7 @@ def main() -> None:
         shutil.copy2(f, hub / "eval" / f.name)
     shutil.copy2(ROOT.parent / "LICENSE", hub / "LICENSE")
     (hub / "NOTICE").write_text(notice(states))
-    (hub / "CITATION.cff").write_text(citation(version, args.repo_id))
-    files = {str(f.relative_to(hub)): sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
-    report["files"] = {k: v for k, v in files.items() if k in FILE_ROLES}
-    write_json_atomic(hub / "eval" / "report.json", report, indent=1)
-    report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
-    (hub / "README.md").write_text(render_card(report, args.repo_id))
+    write_hub_texts(hub, report, args.repo_id)
     scrub.scrub_hub(hub)  # local paths out of the metadata; the scored weights stay the same
     scrub.write_sums(hub)
     write_json_atomic(out / "report.json", report, indent=1)

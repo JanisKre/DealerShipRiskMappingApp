@@ -544,6 +544,17 @@ Limits: one person labelled everything, the reconciliation was not
 independent, and 20 sites give wide intervals. The 24 checked tiles make
 those sites slightly better than the measured error suggests.
 
+*Result of `cand-2026-12-s0` (scored once, 2026-12-22, confidence 0.55
+chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
+(95 % 3.1 to 7.4), count bias −3.7 % (−6.5 to −1.4), MAE 7.1 vehicles. Other
+40 sites: WAPE 3.3 %, bias 0.0 %. All 60: WAPE 3.9 % (3.0 to 4.9), bias
+−1.3 %, MAE 5.2. Against round-02, paired: −0.42 vehicles per site (−1.65 to
++0.82), so not worse by more than 1 vehicle, but no shown improvement. All
+gates pass except the documented `gold-labels` exception. The model
+undercounts. That the assisted sites show no bias fits labels that miss the
+same vehicles as the models, so their lower error should not be quoted
+alone. Small lots are weakest (WAPE 8.1 %, bias −4.9 %).
+
 **Release gates.** `release_candidate.py` writes `report.json` with these
 gates, all of which must pass (documented exception: gold labels, see
 above): open-data lineage (no research-only or
