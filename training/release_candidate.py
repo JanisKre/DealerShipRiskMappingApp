@@ -47,7 +47,7 @@ import gold as gold_labels
 import passport
 import stats
 import test_ledger
-from common import DATA, EXPORT, ROOT, RUNS, native_gsd, sha256_file, site_of, test_sites, write_json_atomic
+from common import DATA, EXPORT, RAW, ROOT, RUNS, native_gsd, sha256_file, site_of, test_sites, write_json_atomic
 from licences import IMAGERY, SOURCES, attribution, research_only
 
 DESKTOP_APP = ROOT.parent / "desktop-app"
@@ -55,6 +55,10 @@ CANDIDATES = EXPORT / "candidates"
 MODEL = "dealer_vehicles"
 TARGET_WAPE = 0.10
 TARGET_BIAS = 0.05
+# Fixed on 2026-12-22, before any candidate was scored on test (docs/detection-benchmark.md,
+# "Analysis fixed before scoring"): this gate may fail without blocking publication, but only
+# with a measured label error, and the report and the card must show the failure.
+WAIVERS = {"gold-labels": "the label error was measured on the gold sites and is published with the results; the owner accepts it for a screening model"}
 FLAT_OPTIMUM = 1.05  # thresholds within 5 % of the lowest validation WAPE count as equally good
 RELEASE_PIN = ROOT.parent / "desktop-app" / "src" / "shared" / "model-release.json"
 
@@ -154,7 +158,40 @@ def gold_gate(gold: dict | None, tests: set[str], relabelled: set[str]) -> dict:
     return {"gate": "gold-labels", "passed": False, "detail": before + (f"; {covered} of {len(tests)} test sites relabelled" if covered else "")}
 
 
-def gates(p: dict, test_sum: dict, partial: bool, paired: dict | None, margin: float, states: set[str]) -> list[dict]:
+def apply_waivers(rows: list[dict], gold: dict | None) -> list[dict]:
+    """Marks failed gates that have a documented exception. They stay failed. Without a
+    measured label error (gold.py compare) there is nothing to disclose, so no exception."""
+    measured = bool((gold or {}).get("assistedVsGold"))
+    return [{**g, "waived": WAIVERS[g["gate"]]} if not g["passed"] and g["gate"] in WAIVERS and measured else g for g in rows]
+
+
+def publishable(rows: list[dict]) -> bool:
+    return all(g["passed"] or g.get("waived") for g in rows)
+
+
+def primary_sites(tests: set[str]) -> set[str]:
+    """The random gold sample whose labels were reconciled (gold.py adopt): the headline sites."""
+    if not gold_labels.GOLD_SITES.exists():
+        return set()
+    return set(gold_labels.gold_sites(gold_labels.GOLD)) & gold_labels.relabelled_test_sites() & tests
+
+
+def subset_summary(expected: dict[str, int], predicted: dict[str, int], sites: set[str]) -> dict | None:
+    rows = sorted(sites & set(expected))
+    return stats.summary(expected, predicted, rows) if rows else None
+
+
+def primary_gates(primary: dict | None) -> list[dict]:
+    if not primary:
+        return [{"gate": g, "passed": False, "detail": "no reconciled gold sites were scored"} for g in ("wape-gold-sites", "bias-gold-sites")]
+    n = primary["sites"]
+    return [
+        {"gate": "wape-gold-sites", "passed": primary["wape"] <= TARGET_WAPE, "detail": f"WAPE {primary['wape']:.2%} on {n} gold sites (target ≤ {TARGET_WAPE:.0%})"},
+        {"gate": "bias-gold-sites", "passed": abs(primary["bias"]) <= TARGET_BIAS, "detail": f"bias {primary['bias']:+.2%} on {n} gold sites (target |bias| ≤ {TARGET_BIAS:.0%})"},
+    ]
+
+
+def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: dict | None, margin: float, states: set[str]) -> list[dict]:
     lineage = p["lineageSources"]
     bad = research_only(lineage) + [s for s in lineage if s == "unknown-ancestry"]
     gold = None
@@ -168,6 +205,7 @@ def gates(p: dict, test_sum: dict, partial: bool, paired: dict | None, margin: f
         {"gate": "test-complete", "passed": not partial, "detail": "partial test split (dry run)" if partial else f"{test_sum['sites']} test sites"},
         {"gate": "wape", "passed": test_sum["wape"] <= TARGET_WAPE, "detail": f"WAPE {test_sum['wape']:.2%} (target ≤ {TARGET_WAPE:.0%})"},
         {"gate": "bias", "passed": abs(test_sum["bias"]) <= TARGET_BIAS, "detail": f"bias {test_sum['bias']:+.2%} (target |bias| ≤ {TARGET_BIAS:.0%})"},
+        *primary_gates(primary),
         {
             "gate": "baseline",
             "passed": paired is None or paired["interval"][1] <= margin,
@@ -177,7 +215,12 @@ def gates(p: dict, test_sum: dict, partial: bool, paired: dict | None, margin: f
         {"gate": "no-app-sites", "passed": not app_sites, "detail": f"{len(app_sites)} app-harvested sites in training" if app_sites else "none"},
         {"gate": "licences-verified", "passed": not unverified, "detail": f"unverified imagery licences: {', '.join(unverified)}" if unverified else "all verified"},
     ]
-    return out
+    return apply_waivers(out, gold)
+
+
+def audited_tiles(sites: set[str]) -> int:
+    """Finished tiles of these sites that went through an audit (review.py --audit)."""
+    return sum(bool(json.loads(f.read_text()).get("auditMerged")) for f in RAW.glob("*.json") if site_of(f) in sites)
 
 
 def test_label_summary() -> dict:
@@ -187,17 +230,33 @@ def test_label_summary() -> dict:
     methods: dict[str, int] = defaultdict(int)
     for site in tests:
         methods[prov[site]["method"] if site in prov else "assisted (model proposals confirmed by a person)"] += 1
-    return {"sites": len(tests), "methods": dict(sorted(methods.items()))}
+    return {"sites": len(tests), "methods": dict(sorted(methods.items())), "auditedTiles": audited_tiles(tests - set(prov))}
 
 
 def pct(v: float) -> str:
     return f"{v * 100:.1f} %"
 
 
+def metric_table(t: dict) -> list[str]:
+    iv = t["intervals"]
+    return [
+        f"| Metric ({t['sites']} sites, {t['vehicles']} vehicles) | Value | 95 % interval |",
+        "|---|---|---|",
+        f"| Pooled relative count error (WAPE) | {pct(t['wape'])} | {pct(iv['wape'][0])} – {pct(iv['wape'][1])} |",
+        f"| Mean per-site relative error (MAPE) | {pct(t['mape'])} | {pct(iv['mape'][0])} – {pct(iv['mape'][1])} |",
+        f"| Pooled count bias | {t['bias'] * 100:+.1f} % | {iv['bias'][0] * 100:+.1f} % – {iv['bias'][1] * 100:+.1f} % |",
+        f"| Per-site MAE (vehicles) | {t['mae']:.1f} | {iv['mae'][0]:.1f} – {iv['mae'][1]:.1f} |",
+        f"| Sites within 10 % | {pct(t['within10'])} | {pct(iv['within10'][0])} – {pct(iv['within10'][1])} |",
+        "",
+    ]
+
+
 def render_card(r: dict, repo_id: str) -> str:
     t = r["test"]
-    iv = t["intervals"]
-    failed = [g for g in r["gates"] if not g["passed"]]
+    head = r["testPrimary"] or t
+    others = r["testOther"]
+    failed = [g for g in r["gates"] if not g["passed"] and not g.get("waived")]
+    waived = [g for g in r["gates"] if g.get("waived")]
     lines = [
         "---",
         "license: agpl-3.0",
@@ -211,11 +270,11 @@ def render_card(r: dict, repo_id: str) -> str:
         f"- name: {MODEL}-{r['version']}",
         "  results:",
         "  - task: {type: object-detection, name: Vehicle counting per site}",
-        f"    dataset: {{name: German dealership orthophotos ({t['sites']} held-out test sites), type: dealership-orthophotos, split: test}}",
+        f"    dataset: {{name: German dealership orthophotos ({head['sites']} held-out test sites), type: dealership-orthophotos, split: test}}",
         "    metrics:",
-        f"    - {{type: wape, name: Pooled relative count error (WAPE), value: {t['wape']}}}",
-        f"    - {{type: mae, name: Per-site count MAE (vehicles), value: {t['mae']}}}",
-        f"    - {{type: bias, name: Pooled count bias, value: {t['bias']}}}",
+        f"    - {{type: wape, name: Pooled relative count error (WAPE), value: {head['wape']}}}",
+        f"    - {{type: mae, name: Per-site count MAE (vehicles), value: {head['mae']}}}",
+        f"    - {{type: bias, name: Pooled count bias, value: {head['bias']}}}",
         "---",
         "",
         f"# Dealership vehicle detector {r['version']}",
@@ -223,6 +282,8 @@ def render_card(r: dict, repo_id: str) -> str:
     ]
     if failed:
         lines += ["> **Not a release:** these gates failed: " + "; ".join(f"{g['gate']} ({g['detail']})" for g in failed) + ".", ""]
+    if waived:
+        lines += ["> **Documented exception:** published although this gate failed: " + "; ".join(f"{g['gate']} ({g['detail']}). Reason: {g['waived']}" for g in waived) + ".", ""]
     lines += [
         "One-class oriented-box vehicle detector for nadir orthophotos at 0.10 m/px, used by the",
         "Dealership Risk Mapping app to count vehicles on car-dealership lots for hail-exposure screening.",
@@ -273,15 +334,24 @@ def render_card(r: dict, repo_id: str) -> str:
         "which was chosen on the validation sites. Intervals: 95 %, bootstrap over sites (BCa); within-10 %: exact Clopper–Pearson.",
         f"The test sites were looked at {r['testLooks']} time(s) in total (test ledger), this model once.",
         "",
-        "| Metric | Value | 95 % interval |",
-        "|---|---|---|",
-        f"| Pooled relative count error (WAPE) | {pct(t['wape'])} | {pct(iv['wape'][0])} – {pct(iv['wape'][1])} |",
-        f"| Mean per-site relative error (MAPE) | {pct(t['mape'])} | {pct(iv['mape'][0])} – {pct(iv['mape'][1])} |",
-        f"| Pooled count bias | {t['bias'] * 100:+.1f} % | {iv['bias'][0] * 100:+.1f} % – {iv['bias'][1] * 100:+.1f} % |",
-        f"| Per-site MAE (vehicles) | {t['mae']:.1f} | {iv['mae'][0]:.1f} – {iv['mae'][1]:.1f} |",
-        f"| Sites within 10 % | {pct(t['within10'])} | {pct(iv['within10'][0])} – {pct(iv['within10'][1])} |",
-        "",
-        f"Per-site relative error: median {pct(t['relMedian'])}, 80th percentile {pct(t['relP80'])}, 95th percentile {pct(t['relP95'])}, maximum {pct(t['relMax'])}.",
+    ]
+    if r["testPrimary"]:
+        lines += [
+            f"**Headline result: {head['sites']} gold sites.** They are a random sample of the test sites, stratified by state and lot size, and their labels are the best we have:",
+            "labelled blind by one person and then reconciled with the earlier, model-assisted labels. The two passes are not independent.",
+            "",
+            *metric_table(head),
+        ]
+        if others:
+            lines += [
+                f"**The other {others['sites']} test sites** have model-assisted labels, whose measured error is given under label quality below. Read these numbers as secondary:",
+                "",
+                *metric_table(others),
+            ]
+        lines += [f"**All {t['sites']} test sites** (mixed label quality):", ""]
+    lines += [
+        *metric_table(t),
+        f"Per-site relative error over all {t['sites']} sites: median {pct(t['relMedian'])}, 80th percentile {pct(t['relP80'])}, 95th percentile {pct(t['relP95'])}, maximum {pct(t['relMax'])}.",
         f"Use ±{pct(t['relP80'])} (80 %) and ±{pct(t['relP95'])} (95 %) as a rough prediction interval for one site's count.",
         "",
     ]
@@ -307,21 +377,15 @@ def render_card(r: dict, repo_id: str) -> str:
             how = f"labelled blind by two people ({adj['a']}, {adj['b']}) and adjudicated"
         else:
             how = f"labelled blind ({r['gold']['gold']})"
-        assisted_left = (r.get("testLabels") or {}).get("methods", {}).get("assisted (model proposals confirmed by a person)")
-        relabelled = (r.get("testLabels") or {}).get("methods", {})
+        tl = r["testLabels"]
         lines += [
             f"Label quality: on {g['sites']} test sites {how}, the assisted test labels missed {pct(g['missRate'])}",
             f"of the vehicles and had a count bias of {g['countBias'] * 100:+.1f} % (95 % {g['countBiasInterval'][0] * 100:+.1f} % to {g['countBiasInterval'][1] * 100:+.1f} %).",
+            "Our own limit for both is 1 %. Labels used for scoring: " + "; ".join(f"{n} sites: {m}" for m, n in tl["methods"].items()) + ".",
         ]
-        if r.get("testLabels") and assisted_left != r["testLabels"]["sites"]:
-            parts = "; ".join(f"{n} sites: {m}" for m, n in relabelled.items())
-            lines += [
-                "The test labels were therefore replaced before scoring the model: " + parts + ".",
-                "Vehicles every pass missed are still missing from them.",
-            ]
-        else:
-            lines.append("Counts measured against these labels inherit that error.")
-        lines.append("")
+        if tl.get("auditedTiles"):
+            lines.append(f"On {tl['auditedTiles']} tiles of the assisted sites a person also checked vehicles that a public model proposed as missing, before the model was scored.")
+        lines += ["Vehicles every pass missed are missing from all labels.", ""]
     lines += ["### By stratum", "", "| Stratum | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
     for name, groups in r["strata"].items():
         for key, row in groups.items():
@@ -431,6 +495,9 @@ def main() -> None:
     if missing and not args.partial_test:
         raise SystemExit(f"{len(missing)} of {len(have) + len(missing)} test sites are not in the dataset (unfinished, or make_dataset.py not run): finish them, or --partial-test for a dry run")
 
+    if not primary_sites(have) and not args.partial_test:
+        raise SystemExit("no reconciled gold sites among the test sites (gold.py adopt): the headline result needs them, and test is scored only once")
+
     app_dir, eval_dir, hub = out / "app", out / "eval", out / "hub"
     subprocess.run([sys.executable, str(ROOT / "export.py"), "--weights", str(weights), "--version", version, "--out-dir", str(app_dir)], check=True, cwd=ROOT)
     onnx = app_dir / f"{MODEL}.onnx"
@@ -476,7 +543,9 @@ def main() -> None:
         baseline_name = f"{bman.get('version')} at {bconf}"
 
     states = {s.split("-", 1)[0] for s in training_sites()}
-    gate_rows = gates(p, test_sum, bool(missing), paired, args.margin, states)
+    primary_ids = primary_sites(set(expected))
+    primary = subset_summary(expected, predicted, primary_ids)
+    gate_rows = gates(p, test_sum, primary, bool(missing), paired, args.margin, states)
     gold_file = DATA / "gold" / "report.json"
     t = p.get("train") or {}
     report = {
@@ -486,6 +555,8 @@ def main() -> None:
         "conf": conf,
         "validation": val_rows,
         "test": test_sum,
+        "testPrimary": primary,
+        "testOther": subset_summary(expected, predicted, set(expected) - primary_ids) if primary else None,
         "testPartial": bool(missing),
         "testLooks": len(test_ledger.entries()),
         "tileQuality": tile_quality,
@@ -495,7 +566,7 @@ def main() -> None:
         "gold": json.loads(gold_file.read_text()) if gold_file.exists() else None,
         "testLabels": test_label_summary(),
         "gates": gate_rows,
-        "publishable": all(g["passed"] for g in gate_rows),
+        "publishable": publishable(gate_rows),
         "passport": p,
         "trainSites": len(training_sites()),
         "trainSummary": f"recipe {t.get('recipe', 'unknown')}, {t.get('epochs', '?')} epochs, seed {t.get('seed', '?')}, imgsz {t.get('imgsz', '?')}, device {t.get('device', '?')}",
@@ -529,7 +600,7 @@ def main() -> None:
     if paired:
         print(f"vs baseline {baseline_name}: {paired['meanAbsErrorDifference']:+.2f} vehicles/site (95 % {paired['interval'][0]:+.2f} … {paired['interval'][1]:+.2f})")
     for g in gate_rows:
-        print(f"  {'PASS' if g['passed'] else 'FAIL'}  {g['gate']:18} {g['detail']}")
+        print(f"  {'PASS' if g['passed'] else 'EXC ' if g.get('waived') else 'FAIL'}  {g['gate']:18} {g['detail']}")
     print(f"→ {out}")
     if not report["publishable"]:
         sys.exit(1)

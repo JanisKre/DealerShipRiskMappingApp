@@ -57,6 +57,9 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+WAIVABLE = {"gold-labels"}
+
+
 def read_sums(hub: Path) -> dict[str, str]:
     sums: dict[str, str] = {}
     for line in (hub / "SHA256SUMS").read_text().splitlines():
@@ -100,6 +103,14 @@ def verify(hub: Path) -> list[str]:
     if not report.get("publishable"):
         failed = [g["gate"] for g in report.get("gates", []) if not g.get("passed")]
         problems.append(f"report is not publishable (failed gates: {', '.join(failed) or 'unknown'})")
+    # A documented exception is possible for the label-quality gate only, and the card must show it.
+    for g in report.get("gates", []):
+        if g.get("passed"):
+            continue
+        if g.get("gate") not in WAIVABLE or not g.get("waived"):
+            problems.append(f"gate failed without a permitted exception: {g.get('gate')}")
+        elif "Documented exception" not in (hub / "README.md").read_text():
+            problems.append(f"the card does not state the exception for {g.get('gate')}")
     if report.get("testPartial"):
         problems.append("scored on a partial test split")
     passport = json.loads((hub / "passport.json").read_text())

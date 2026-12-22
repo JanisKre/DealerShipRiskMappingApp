@@ -582,6 +582,9 @@ shipped model on the same sites, checks the gates and writes
 `export/candidates/<version>/hub/` with the ONNX, manifest, `best.pt`,
 passport, evaluation JSONs, licence, NOTICE, CITATION.cff, a generated
 model card and SHA256SUMS. It exits non-zero when a gate fails.
+The one documented exception is `gold-labels`: with a measured label error
+it does not block the release, but it stays marked as failed in the report
+and the card (`docs/detection-benchmark.md`).
 `--partial-test` is a dry run while test sites are open.
 
 **Publishing.** Releases and their tags cannot be changed afterwards, so

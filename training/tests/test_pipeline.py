@@ -244,6 +244,38 @@ class Gold(unittest.TestCase):
             for suffix in (".jpg", ".json"):
                 (common.RAW / f"{stem}{suffix}").unlink(missing_ok=True)
 
+    def test_only_a_measured_label_error_gets_the_exception_and_stays_failed(self):
+        rows = [{"gate": "gold-labels", "passed": False}, {"gate": "wape", "passed": True}]
+        waived = release_candidate.apply_waivers(rows, {"assistedVsGold": {"missRate": 0.08}})
+        self.assertFalse(waived[0]["passed"])
+        self.assertTrue(release_candidate.publishable(waived))
+        self.assertFalse(release_candidate.publishable(release_candidate.apply_waivers(rows, None)))
+        self.assertFalse(release_candidate.publishable(release_candidate.apply_waivers([{"gate": "bias", "passed": False}], {"assistedVsGold": {"missRate": 0.08}})))
+
+    def test_primary_gates_fail_without_gold_sites(self):
+        self.assertFalse(any(g["passed"] for g in release_candidate.primary_gates(None)))
+
+    def test_card_leads_with_the_gold_sites_and_states_the_exception(self):
+        expected = {f"HE-osm{i}": 100 for i in range(6)}
+        predicted = {s: 100 + i for i, s in enumerate(sorted(expected))}
+        ids = set(sorted(expected)[:2])
+        summ = lambda sites: release_candidate.subset_summary(expected, predicted, sites)  # noqa: E731
+        measured = {"sites": 2, "missRate": 0.0789, "countBias": -0.0225, "countBiasInterval": [-0.0376, -0.0115]}
+        report = {
+            "version": "v", "conf": 0.35, "test": summ(set(expected)), "testPrimary": summ(ids), "testOther": summ(set(expected) - ids),
+            "gates": [{"gate": "gold-labels", "passed": False, "detail": "miss 7.89%", "waived": "measured"}],
+            "files": {}, "passport": {"parent": {"name": "yolo11s-obb", "kind": "public"}, "lineageSources": []}, "trainSummary": "t", "trainSites": 1, "testLooks": 1,
+            "gold": {"assistedVsGold": measured, "adjudication": {"a": "a", "b": "assisted", "independent": False}, "gold": "adjudicated"},
+            "testLabels": {"sites": 6, "methods": {"assisted": 4, "reconciled": 2}, "auditedTiles": 24}, "strata": {},
+        }
+        card = release_candidate.render_card(report, "o/r")
+        self.assertIn("Documented exception", card)
+        self.assertNotIn("Not a release", card)
+        self.assertIn("(2 held-out test sites)", card)
+        self.assertLess(card.index("2 gold sites"), card.index("The other 4 test sites"))
+        self.assertIn("-2.2 %", card)
+        self.assertIn("On 24 tiles", card)
+
     def test_gold_gate_passes_on_a_passing_check_or_a_fully_relabelled_test_split(self):
         failed = {"passed": False, "decision": "label-test-blind", "assistedVsGold": {"missRate": 0.08, "countBias": -0.02}}
         tests = {"HE-osm1", "HE-osm2"}
@@ -325,6 +357,24 @@ class HubPublish(unittest.TestCase):
     def test_unpublishable_report_is_refused(self):
         problems = hub_publish.verify(make_hub(self.tmp, publishable=False))
         self.assertTrue(any("not publishable" in p for p in problems))
+
+    def hub_with_gate(self, gate: dict, card: str) -> Path:
+        hub = make_hub(self.tmp)
+        report = json.loads((hub / "eval" / "report.json").read_text())
+        (hub / "eval" / "report.json").write_text(json.dumps({**report, "gates": [gate]}))
+        (hub / "README.md").write_text("---\nlicense: agpl-3.0\nlibrary_name: ultralytics\n---\n" + card)
+        sums = {str(f.relative_to(hub)): common.sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file() and f.name != "SHA256SUMS"}
+        (hub / "SHA256SUMS").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()))
+        return hub
+
+    def test_a_disclosed_label_exception_passes(self):
+        self.assertEqual(hub_publish.verify(self.hub_with_gate({"gate": "gold-labels", "passed": False, "waived": "why"}, "> **Documented exception:** x")), [])
+
+    def test_a_hidden_label_exception_is_refused(self):
+        self.assertTrue(any("does not state" in p for p in hub_publish.verify(self.hub_with_gate({"gate": "gold-labels", "passed": False, "waived": "why"}, "# card"))))
+
+    def test_no_other_gate_can_be_waived(self):
+        self.assertTrue(any("without a permitted" in p for p in hub_publish.verify(self.hub_with_gate({"gate": "wape", "passed": False, "waived": "why"}, "Documented exception"))))
 
     def test_bundle_round_trip_is_reproducible(self):
         hub = make_hub(self.tmp)

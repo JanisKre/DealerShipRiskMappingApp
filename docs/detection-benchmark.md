@@ -525,9 +525,30 @@ not bring the assisted labels under the 1 % limits. It does not count as
 relabelling: these sites are not recorded in `data/test_labels.json`, and
 the `gold-labels` gate is unchanged.
 
+*Analysis fixed before scoring (2026-12-22).* The candidate has not been
+scored on test yet (empty test ledger). The label limits of 1 % stay, and
+the assisted labels fail them (7.9 % missed, count bias −2.25 %). The owner
+stopped the targeted check after 24 of 144 tiles (6 sites, 30 vehicles
+added) and accepts the label error as a documented exception. Fixed now:
+
+- Headline result: the 20 gold sites, a stratified random sample with
+  reconciled labels. The other 40 sites are reported separately, with the
+  measured error of assisted labels; all 60 are reported as well.
+- WAPE ≤ 10 % and |bias| ≤ 5 % must hold on all 60 sites, as before, and
+  now also on the 20 gold sites. The baseline comparison stays on all 60.
+- `gold-labels` stays a failed gate in the report and the card. It is the
+  only gate that can have an exception, only with a measured error, and
+  `hub_publish.py verify` refuses a card that does not state it.
+
+Limits: one person labelled everything, the reconciliation was not
+independent, and 20 sites give wide intervals. The 24 checked tiles make
+those sites slightly better than the measured error suggests.
+
 **Release gates.** `release_candidate.py` writes `report.json` with these
-gates, all of which must pass: open-data lineage (no research-only or
-unknown source in the model passport), complete test split, WAPE, bias, not
+gates, all of which must pass (documented exception: gold labels, see
+above): open-data lineage (no research-only or
+unknown source in the model passport), complete test split, WAPE and bias
+(on all test sites and on the gold sites), not
 worse than the shipped model (paired upper bound ≤ 1 vehicle per site),
 gold labels, no app-harvested sites in training, and verified imagery
 licences for every state in the training data.
