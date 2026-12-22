@@ -29,6 +29,7 @@ import {
   readSeriesHeader,
   saveScannedScene,
   sessionExists,
+  siteStored,
   type SiteRef,
   writeSeriesHeader,
 } from "../../../db/stock-series.repo";
@@ -78,6 +79,24 @@ export interface ScanRequest extends SiteRef {
    * again: one image is counted in seconds, not after a minute of lookups.
    */
   images?: ImageryCandidate[];
+}
+
+/**
+ * Tells whether the site was deleted during a run: its stored row was seen
+ * and is gone (the delete trigger has dropped its series then). A site never
+ * stored as a row (not saved yet, or kept inline) counts as present. Call it
+ * right before a write, in the same synchronous step: a save that deletes the
+ * site cannot come in between.
+ */
+function deletionWatch(site: SiteRef): () => boolean {
+  let seen = false;
+  return () => {
+    if (siteStored(site)) {
+      seen = true;
+      return false;
+    }
+    return seen;
+  };
 }
 
 /** Site point moves beyond this (metres) make the stored images another lot's. */
@@ -274,6 +293,15 @@ export class StockScanQueue {
     const { request } = job;
     const { lat, lon } = request;
     const site: SiteRef = request;
+    // A site deleted during the scan ends it: nothing is written for it
+    // after the trigger has removed its series (no orphan rows).
+    const deleted = deletionWatch(site);
+    const stopDeleted = (): boolean => {
+      if (!deleted()) return false;
+      this.update(job, { state: "cancelled", current: undefined });
+      return true;
+    };
+    deleted();
     const header = readSeriesHeader(site);
     if (header && movedM(header, { lat, lon }) > ANCHOR_MOVE_M) {
       clearSeries(site);
@@ -283,6 +311,7 @@ export class StockScanQueue {
     footprintsReady.catch(() => undefined);
 
     if (request.images && request.images.length > 0) {
+      if (stopDeleted()) return;
       // Known scenes keep their image: the series' copy is the sharpest.
       const known = new Set(listScenes(site).map((s) => s.key));
       addFoundScenes(
@@ -297,6 +326,7 @@ export class StockScanQueue {
       !request.keys || request.keys.some((key) => !knownKeys.has(key));
     if (lookup) {
       const found = distinctScenes(await this.deps.discover(lat, lon));
+      if (stopDeleted()) return;
       addFoundScenes(
         site,
         found.map((image) => ({
@@ -306,6 +336,7 @@ export class StockScanQueue {
         })),
       );
     }
+    if (stopDeleted()) return;
     writeSeriesHeader(site, {
       lat,
       lon,
@@ -357,6 +388,7 @@ export class StockScanQueue {
         const image = await this.deps.capture(scene.image, lat, lon, radiusM);
         const sweep = await this.deps.sweep(image, request.parameters);
         const stored = storedVehiclesOf(sweep, footprints);
+        if (stopDeleted()) return;
         saveScannedScene(
           site,
           {
@@ -380,6 +412,7 @@ export class StockScanQueue {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(`Counting image ${scene.key} failed:`, error);
+        if (stopDeleted()) return;
         // A recount that fails keeps the count it was to replace.
         if (scene.status !== "done")
           saveScannedScene(

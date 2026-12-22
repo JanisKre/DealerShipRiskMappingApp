@@ -74,7 +74,7 @@
       "filtered_other": "Gefilterte Auswahl ({{count}})",
       "all_one": "Ganzes Portfolio ({{count}})",
       "all_other": "Ganzes Portfolio ({{count}})",
-      "includeNotes": "Notizen und Verlauf in Bericht und Excel aufnehmen"
+      "includeNotes": "Notizen und Verlauf in Bericht, Excel und Portfolio-Datei aufnehmen"
     },
     "table": {
       "columns": "Spalten",
@@ -236,6 +236,9 @@
     "reset": "Auf Standardwerte zurücksetzen",
     "resetDone": "Parameter auf Standardwerte zurückgesetzt",
     "recalculating": "Werte werden neu berechnet…",
+    "rescoreFailed_one": "{{count}} Standort nicht neu berechnet: seine Werte beruhen auf den alten Parametern",
+    "rescoreFailed_other": "{{count}} Standorte nicht neu berechnet: ihre Werte beruhen auf den alten Parametern",
+    "rescoreFailedHint": "Die neuen Parameter sind gespeichert. „Neu berechnen“ versucht es noch einmal.",
     "startHereTitle": "Hier beginnen",
     "startHereDescription": "Für die meisten Portfolios reichen die mit „wichtig“ markierten Felder. Diese beeinflussen direkt Exposure, EAL oder Prüfhinweise; die übrigen Felder sind nur in Sonderfällen nötig. Die Hagel-EAL-Werte sind alle wichtig.",
     "fractionHint": "Anteile werden in Prozent eingegeben (15 = 15 %). Änderungen werden beim Verlassen eines Feldes übernommen.",
@@ -480,7 +483,9 @@
         "sourceMissing": "Quelle nicht angegeben",
         "date": "Stand",
         "datePlaceholder": "Datum wählen",
-        "editedHint": "λ, p oder S weichen von den Standardwerten ab: Sie gelten als eigene Werte, solange nicht „Kalibriert“ gewählt ist."
+        "editedHint": "λ, p oder S weichen von den Standardwerten ab: Sie gelten als eigene Werte, solange nicht „Kalibriert“ gewählt ist.",
+        "needsEvidence": "„Kalibriert“ lässt sich erst wählen, wenn Quelle und Stand der Kalibrierung eingetragen sind.",
+        "editResets": "Wird danach λ, p oder S geändert oder Quelle bzw. Stand gelöscht, gelten die Werte wieder als eigene Werte."
       },
       "meanSeverity": "Erwarteter Schaden je exponiertem Fahrzeug und Ereignis (Σ p·S): {{value}}",
       "frequency": "Häufigkeit λ",
@@ -511,6 +516,7 @@
       "notInteger": "„{{label}}“: {{typed}} ist nicht erlaubt, erlaubt ist {{rule}}. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
       "outOfRange": "„{{label}}“: {{typed}} ist nicht erlaubt, erlaubt ist {{rule}}. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
       "rejected": "„{{label}}“ konnte nicht übernommen werden: {{error}}",
+      "hailShareSumZero": "„{{label}}“: {{typed}} ist nicht erlaubt – dann wären alle drei Anteile p 0 und die Hagel-EAL fiele auf 0 €. Mindestens ein Anteil muss über 0 liegen. Das Feld zeigt wieder den bisherigen Wert {{value}}.",
       "between": "ein Wert zwischen {{min}} und {{max}}",
       "atLeast": "ein Wert ab {{min}}",
       "wholeBetween": "eine ganze Zahl zwischen {{min}} und {{max}}"
@@ -559,7 +565,9 @@
       "locked": "Von deiner IT festgelegt",
       "aiOff": "Deine IT hat die KI-Funktionen auf diesem Rechner abgeschaltet. Alle anderen Funktionen arbeiten wie gewohnt.",
       "aiLocalOnly": "Deine IT erlaubt nur KI-Modelle auf diesem Rechner (lokal). Cloud-Anbieter werden nicht angefragt.",
-      "aiAllowedHosts": "Deine IT erlaubt KI-Anfragen nur an diesen Rechner und an: {{hosts}}"
+      "aiAllowedHosts": "Deine IT erlaubt KI-Anfragen nur an diesen Rechner und an: {{hosts}}",
+      "gatewayAiOff": "Nicht verfügbar: Deine IT hat die KI-Funktionen auf diesem Rechner abgeschaltet, und das Gateway gibt Portfoliodaten an KI-Programme weiter.",
+      "policyInvalid": "Auf diesem Rechner liegt eine Richtliniendatei deiner IT, sie ist aber ungültig und wird ignoriert. Bis sie korrigiert ist, gelten ihre Einschränkungen nicht. Datei: {{path}}. Grund: {{problem}}"
     },
     "backup": {
       "title": "Datensicherung",
@@ -1177,6 +1185,7 @@
       "evidenceFallbackSuffix": " · Ersatzverfahren",
       "riskText": {
         "screeningModel": "Risikomodell {{version}} ist ein Screening-Modell",
+        "natCatScoresOnly": "{{provider}} liefert nur Hazard-Klassen/Scores; die EAL bleibt ohne Frequenz- oder Verlustdaten ein Screening-Modell",
         "hazardProxy": "Gefahrenwerte sind standortbezogene Näherungen und sollten vor Underwriting-Entscheidungen geprüft werden",
         "notEngineeringAssessment": "Kein Katastrophenmodell und keine ingenieurtechnische Bewertung",
         "weatherWindow": "92-Tage-Wetterfenster mit Screening-Näherungen",
@@ -1273,8 +1282,8 @@
         "none": "Noch kein Exposure: keine Fahrzeugzahl und keine Versicherungssumme."
       },
       "countedVsDeclared": {
-        "under": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} mehr gezählt ({{ratio}} der Versicherungssumme) – Hinweis auf mögliche Unterversicherung.",
-        "over": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} weniger gezählt ({{ratio}} der Versicherungssumme) – die Versicherungssumme liegt über dem gezählten Bestand.",
+        "under": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} mehr gezählt ({{share}} der Versicherungssumme) – Hinweis auf mögliche Unterversicherung.",
+        "over": "Gezählt {{counted}} gegenüber angegeben {{declared}}: {{difference}} weniger gezählt ({{share}} der Versicherungssumme) – die Versicherungssumme liegt über dem gezählten Bestand.",
         "match": "Gezählt {{counted}} gegenüber angegeben {{declared}}: im Rahmen (±{{tolerance}}).",
         "note": "Screening-Hinweis aus Zählung und Durchschnittswert je Fahrzeug, keine Feststellung von Unter- oder Überversicherung."
       },
@@ -1410,6 +1419,8 @@
         "boundaryChanged": "Grenze geändert",
         "vehicleCountSet": "Fahrzeugzahl manuell gesetzt: {{from}} → {{to}}",
         "vehicleCountCleared": "Manuelle Fahrzeugzahl entfernt (vorher {{from}})",
+        "vehicleRecount": "Fahrzeuge neu gezählt auf Bild vom {{date}}: {{from}} → {{to}}",
+        "vehicleRecountUndated": "Fahrzeuge neu gezählt auf Bild ohne Datum: {{from}} → {{to}}",
         "vehiclesReviewed": "Fahrzeuge auf der Karte geprüft: {{from}} → {{to}}",
         "markedExisting": "Als Bestandsgeschäft markiert",
         "markedNew": "Als Neugeschäft markiert",
@@ -1612,6 +1623,10 @@
       "accumulationHint_one": "{{count}} Standort · verkettet über Nachbarn ≤ {{radius}} km",
       "accumulationHint_other": "{{count}} Standorte · verkettet über Nachbarn ≤ {{radius}} km",
       "noAccumulation": "keine im {{radius}}-km-Umkreis",
+      "declinedNotCounted_one": "davon {{count}} abgelehnt, nicht in den Summen",
+      "declinedNotCounted_other": "davon {{count}} abgelehnt, nicht in den Summen",
+      "accumulationOutsideFilter_one": "inkl. {{count}} Standort außerhalb des Filters",
+      "accumulationOutsideFilter_other": "inkl. {{count}} Standorte außerhalb des Filters",
       "provisional": "vorläufig · {{analyzed}}/{{total}} analysiert",
       "estimatedSites_one": "davon {{count}} Standort geschätzt",
       "estimatedSites_other": "davon {{count}} Standorte geschätzt",
@@ -1646,7 +1661,11 @@
       "capacityUsed": "{{share}} der Zeichnungskapazität belegt",
       "capacityFree": "frei {{amount}}",
       "capacityOver": "{{amount}} über der Zeichnungskapazität",
-      "capacityProspect": "davon Neugeschäft {{amount}}"
+      "capacityProspect": "davon Neugeschäft {{amount}}",
+      "wholePortfolio": "Gerechnet über das ganze Portfolio: Eine Kumulation reicht über den Filter hinaus.",
+      "declinedNotCounted_one": "{{count}} abgelehnter Standort zählt nicht mit.",
+      "declinedNotCounted_other": "{{count}} abgelehnte Standorte zählen nicht mit.",
+      "outsideFilter": "außerhalb des Filters"
     },
     "asIf": {
       "title": "As-if-Historie",
@@ -1736,6 +1755,14 @@
       "failed_one": "{{count}} Standort konnte nicht neu berechnet werden",
       "failed_other": "{{count}} Standorte konnten nicht neu berechnet werden"
     },
+    "staleParameters": {
+      "title_one": "{{count}} Standort wurde mit anderen Parametern berechnet als den aktuellen.",
+      "title_other": "{{count}} Standorte wurden mit anderen Parametern berechnet als den aktuellen.",
+      "description": "Ihre Neuberechnung nach einer Parameteränderung ist fehlgeschlagen. Bis zur Neuberechnung mischen ihre Werte und die Portfolio-Summen zwei Parameterstände.",
+      "done": "Alle Standorte mit den aktuellen Parametern berechnet",
+      "failed_one": "{{count}} Standort konnte nicht neu berechnet werden; er beruht weiter auf den alten Parametern",
+      "failed_other": "{{count}} Standorte konnten nicht neu berechnet werden; sie beruhen weiter auf den alten Parametern"
+    },
     "hailEalDetail": {
       "title": "So wird gerechnet",
       "vehicles": "Fahrzeuge auf dem Gelände (N)",
@@ -1752,7 +1779,8 @@
       "zoneSource": {
         "postcode": "Hagelzone aus dem eigenen PLZ-Zonierungsmodell (Stand {{date}}) – keine GDV- oder Tarifzone.",
         "provider": "Hagelzone aus dem NatCat-Anbieter-Score abgeleitet.",
-        "estimated": "Hagelzone aus Wetterdaten geschätzt (keine PLZ-Zone)."
+        "estimated": "Hagelzone aus Wetterdaten geschätzt (keine PLZ-Zone).",
+        "placeholder": "Keine Hagelzone verfügbar: Platzhalter-Zone aus einem neutralen Ersatzwert, keine Schätzung (keine PLZ-Zone, keine Wetterdaten)."
       },
       "legacy": "Mit einem älteren Modell berechnet ({{eal}}). Im Dashboard „Neu berechnen“ wählen, um die Hagel-EAL zu erhalten.",
       "severityNote": "λ = Hagelereignisse pro Jahr in der Zone, der Schaden je Fahrzeug ist der erwartete Schaden pro Ereignis.",
@@ -1803,7 +1831,7 @@
       },
       "accumulations": {
         "what": "Gruppen von Standorten, die ein einzelnes Hagelereignis gemeinsam treffen könnte – sortiert nach Exposure.",
-        "how": "Zwei Standorte gehören zusammen, wenn sie höchstens {{radius}} km voneinander entfernt sind; über Nachbarn entstehen Ketten, eine Kumulation kann daher deutlich größer als {{radius}} km sein (Ausdehnung je Zeile). Schadenszenario = Exposure der Kumulation × {{scenario}} Schadenquote. „≈ … geschätzt“ = Anteil des Exposures aus Flächenschätzung oder Ersatzgrenze. Zeichnungskapazität = Exposure der Kumulation im Verhältnis zur Rückversicherungs-Schwelle ({{capacity}}); Bestands- und Neugeschäft zählen beide.",
+        "how": "Zwei Standorte gehören zusammen, wenn sie höchstens {{radius}} km voneinander entfernt sind; über Nachbarn entstehen Ketten, eine Kumulation kann daher deutlich größer als {{radius}} km sein (Ausdehnung je Zeile). Schadenszenario = Exposure der Kumulation × {{scenario}} Schadenquote. „≈ … geschätzt“ = Anteil des Exposures aus Flächenschätzung oder Ersatzgrenze. Zeichnungskapazität = Exposure der Kumulation im Verhältnis zur Rückversicherungs-Schwelle ({{capacity}}); Bestands- und Neugeschäft zählen beide, abgelehnte Standorte (Prüfstatus „Ablehnen“) zählen nicht. Gerechnet wird über das ganze Portfolio; ein Filter wählt nur, welche Kumulationen erscheinen.",
         "limits": "Der Radius ist eine Annahme zur typischen Größe einer Hagelzelle; Zugbahnen und Wetterlagen werden nicht modelliert. Das Schadenszenario ist kein PML aus einem Katastrophenmodell."
       },
       "asIf": {
@@ -2197,6 +2225,10 @@
       "countOnImageCoarse": "Das Bild ist gröber ({{resolution}} m) als die Erkennung verlässlich zählt (bis {{limit}} m); die Zahl fällt eher zu niedrig aus.",
       "countOnImageManualKept": "Deine manuelle Zählung ({{formatted}}) bleibt maßgeblich.",
       "countOnImageFailed": "Zählung auf diesem Bild fehlgeschlagen",
+      "countOnImageSkipped": {
+        "busy": "Für diesen Standort läuft schon eine Zählung. Versuche es danach noch einmal.",
+        "changed": "Zählung nicht übernommen: Grenze oder Zählung des Standorts wurden währenddessen geändert."
+      },
       "imageryVersionShown": "Angezeigt:",
       "boundariesLayerOffHint": "Blende die Ebene „Grundstücksgrenzen“ ein, um Grenzen zu bearbeiten.",
       "detectionNeedsSelectionHint": "Wähle einen Standort auf der Karte oder in der Liste.",
@@ -2478,6 +2510,8 @@
     "accumulation": {
       "noneTitle": "Keine Kumulation in der Nähe",
       "noneDetail": "Kein weiterer Standort im Umkreis von {{radius}} km.",
+      "declinedTitle": "Abgelehnt – zählt in keiner Kumulation",
+      "declinedDetail": "Der Prüfstatus „Ablehnen“ nimmt den Standort aus Kumulation, Zeichnungskapazität und Portfoliosummen. Mit einem anderen Prüfstatus zählt er wieder.",
       "highTitle": "Kumulation über der Schwelle — Rückversicherungsbedarf prüfen",
       "nearbyTitle": "Kumulation in der Nähe",
       "detail_one": "Kumulation aus {{count}} Standort (verkettet über Nachbarn ≤ {{radius}} km, neue Standorte eingerechnet), Exposure {{exposure}}. {{reinsureText}}",
@@ -2560,6 +2594,7 @@
     "portfolioExported": "Portfolio exportiert: {{name}}",
     "viewExported": "Ansicht exportiert: {{name}}",
     "exportFailed": "Export fehlgeschlagen",
+    "exportWhileRecalculating": "Die Werte werden nach der Parameteränderung noch neu berechnet. Exportiere danach noch einmal, damit Parameter und Ergebnisse zusammenpassen.",
     "pdfReport": "PDF-Bericht",
     "portfolioFile": "Portfolio-Datei (.drm)",
     "excelReport": "Excel-Bericht",
@@ -2664,6 +2699,7 @@
       "lat": "Breite",
       "lon": "Länge",
       "assetValue": "Versicherungssumme (€)",
+      "vehicleValueEur": "Wert je Fahrzeug (€)",
       "insured": "Geschäftsart",
       "productLimitEur": "Höchstentschädigung (€)",
       "deductibleEur": "Selbstbehalt (€)",
@@ -2760,6 +2796,8 @@
     "analysisRunning": "Die Analyse läuft im Hintergrund.",
     "analysisDone_one": "„{{name}}“: {{count}} Standort analysiert",
     "analysisDone_other": "„{{name}}“: {{count}} Standorte analysiert",
+    "analysisDonePartial_one": "„{{name}}“: {{analyzed}} von {{count}} Standort analysiert",
+    "analysisDonePartial_other": "„{{name}}“: {{analyzed}} von {{count}} Standorten analysiert",
     "analysisFailedSome_one": "{{count}} Standort ließ sich nicht analysieren – siehe Standortliste.",
     "analysisFailedSome_other": "{{count}} Standorte ließen sich nicht analysieren – siehe Standortliste."
   },
@@ -3287,6 +3325,10 @@
       "drawn": "Eingezeichnetes Hagelunwetter mit typischen Größen, keine Beobachtung."
     },
     "lossNote": "Schaden = Exposure × Schadensatz der Hagelklasse. Stresstest, nicht Teil der Hagel-EAL.",
+    "includeNewBusiness": "Neugeschäft einbeziehen",
+    "newBusinessIncluded": "Neugeschäft eingerechnet. Die Nachricht an die Händler nennt nur Bestandsgeschäft.",
+    "newBusinessLeftOut_one": "{{count}} Standort im Neugeschäft erreicht – nicht gezählt (Details: Neugeschäft einbeziehen).",
+    "newBusinessLeftOut_other": "{{count}} Standorte im Neugeschäft erreicht – nicht gezählt (Details: Neugeschäft einbeziehen).",
     "simNamePortfolio": "Unwetter auf Portfolio #{{seed}}",
     "simNameGermany": "Unwetterlage #{{seed}}",
     "simNamePoint": "Einzelsturm #{{seed}}",
@@ -3320,14 +3362,14 @@
     "corridorBadge": "Korridor",
     "listLoading": "Gespeicherte Ereignisse werden geladen…",
     "libraryList": "Gespeicherte Ereignisse",
-    "deleteEventNamed": "„{{name}}“ löschen",
+    "deleteEventNamed": "Ereignis {{name}} löschen",
     "importInvalidJson": "Die Datei ist kein gültiges JSON.",
     "importNotGeojson": "Erwartet wird eine GeoJSON-FeatureCollection oder ein Feature.",
     "importNoPolygons": "Die Datei enthält keine Polygon-Fußabdrücke in WGS84 (Länge/Breite).",
     "importTooManyPolygons": "Die Datei enthält zu viele Polygone.",
     "intro": "Lass ein Hagelunwetter über die Karte ziehen und sieh, welche Standorte es trifft und was das kostet.",
     "peakClass": "Höchstwert: {{hail}}",
-    "deleteConfirmTitle": "„{{name}}“ löschen?",
+    "deleteConfirmTitle": "Ereignis {{name}} löschen?",
     "deleteConfirmBody": "Das gespeicherte Hagelunwetter wird aus der Liste entfernt. Das lässt sich nicht rückgängig machen.",
     "pathHints": {
       "auto": "Hagelunwetter ziehen über zufällig gewählte Standorte.",

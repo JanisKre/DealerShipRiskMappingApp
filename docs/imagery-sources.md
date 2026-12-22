@@ -465,7 +465,10 @@ seen at, never a URL); `waybackContextCapture` in
   buildings, which on an older image can drop real vehicles; in Frankfurt
   38 of 38 detections on a 2016 image) and an "Undo" that restores the
   previous detection and risk unless the boundary changed since. A count
-  of 0 shows "0 vehicles" in the lists, not "no vehicle count".
+  of 0 shows "0 vehicles" in the lists, not "no vehicle count". The count
+  and its undo each go into the site's change history (old → new count,
+  date of the image counted on, short name), so a switch of image that
+  moves the exposure stays traceable in the history sheet and dialog.
 - **Resolution**: unlike the counts across image dates, a chosen image is
   counted even when it is coarser than 0.25 m. The count then carries the
   detector's limitation ("likely too low"), and the notice says so: on the

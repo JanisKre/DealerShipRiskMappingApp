@@ -28,11 +28,17 @@ export function renderTile(
 ): React.JSX.Element {
   switch (id) {
     case "summary":
-      return <SummaryCards dealerships={props.filtered} />;
+      return (
+        <SummaryCards
+          dealerships={props.filtered}
+          portfolio={props.dealerships}
+        />
+      );
     case "clusters":
       return (
         <AccumulationClusterTable
           dealerships={props.filtered}
+          portfolio={props.dealerships}
           onSelect={props.onSelect}
           onShowOnMap={props.onShowAccumulation}
         />

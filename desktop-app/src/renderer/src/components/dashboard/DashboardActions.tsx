@@ -172,9 +172,12 @@ export function Actions({
 
   async function exportFile(): Promise<void> {
     try {
+      // The scope and the notes choice of this menu apply here too.
+      const siteIds = exportSiteIds();
       const { path } = await window.api.exportPortfolioFile(
         await savedPortfolioId(),
         exportLocale(),
+        { includeNotes, ...(siteIds ? { siteIds } : {}) },
       );
       if (path) notify.exported("ui.portfolioExported", path);
     } catch (err) {

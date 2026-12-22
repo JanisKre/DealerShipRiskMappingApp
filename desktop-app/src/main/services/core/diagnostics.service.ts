@@ -12,6 +12,7 @@ import {
   DIAGNOSTICS_LOG_BYTES,
 } from "./diagnostics-report";
 import { readRecentLog } from "./log.service";
+import { getPolicyStatus } from "./policy.service";
 import { getSettings } from "./settings.service";
 
 /** Record counts per table; null where a table cannot be read. */
@@ -66,6 +67,7 @@ export async function exportDiagnostics(
     : await dialog.showSaveDialog(options);
   if (canceled || !filePath) return null;
 
+  const policy = getPolicyStatus();
   const report = buildDiagnosticsReport({
     generatedAt: now,
     app: {
@@ -88,6 +90,11 @@ export async function exportDiagnostics(
     settings: getSettings(),
     data: dataCounts(),
     detectionModelInstalled: isModelAvailable(),
+    policy: {
+      state: policy.state,
+      path: policy.path,
+      ...(policy.problem ? { problem: policy.problem } : {}),
+    },
     log: readRecentLog(DIAGNOSTICS_LOG_BYTES),
     homeDir: homedir(),
   });

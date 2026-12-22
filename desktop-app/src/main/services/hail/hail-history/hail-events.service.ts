@@ -255,6 +255,24 @@ export function importedClass(props: Record<string, unknown>): RadarHailClass {
   return "hail";
 }
 
+/**
+ * An ISO date-time without a zone ("2026-07-11T15:30", also with a space or
+ * seconds). `Date.parse` reads such a stamp as the machine's local time but a
+ * bare date as UTC; radar and reinsurer footprints usually carry naive UTC.
+ */
+const NAIVE_ISO_DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/;
+
+/** Parses a time string; a date-time without a zone is read as UTC. */
+export function parseImportedTimeString(value: string): number {
+  const trimmed = value.trim();
+  return Date.parse(
+    NAIVE_ISO_DATE_TIME.test(trimmed)
+      ? `${trimmed.replace(" ", "T")}Z`
+      : trimmed,
+  );
+}
+
 function importedTime(props: Record<string, unknown>): number | null {
   for (const key of ["time", "datetime", "timestamp", "start", "date"]) {
     const v = props[key];
@@ -262,7 +280,8 @@ function importedTime(props: Record<string, unknown>): number | null {
       // A number is Unix time in milliseconds, or in seconds when it is too
       // small for that. Anything outside the supported years (nanosecond
       // stamps, a row number) is no time: such an event crashed the page.
-      const raw = typeof v === "number" ? v : Date.parse(v);
+      // A string without a zone is UTC, whether a date or a date-time.
+      const raw = typeof v === "number" ? v : parseImportedTimeString(v);
       const t =
         typeof v === "number" && Math.abs(raw) < 1e11 ? raw * 1000 : raw;
       if (
@@ -314,7 +333,7 @@ function ringsOf(geometry: unknown): number[][][] {
 /**
  * Parses a GeoJSON FeatureCollection (or a single Feature) of hail
  * footprints: Polygon / MultiPolygon features in WGS84 with optional
- * properties `time` (ISO or Unix ms), `track` (features with the same
+ * properties `time` (ISO or Unix ms; ISO without a zone is UTC), `track` (features with the same
  * value form one track) and a class or hail size. Without any time the
  * event is a static footprint. Throws with a readable message on input
  * that is not usable.
@@ -427,6 +446,7 @@ function importEvidence(name: string | null): RiskEvidence {
     fallbackUsed: false,
     limitations: [
       "Supplied by the user and not verified by the app; source and licence are the user's responsibility",
+      "Times without a time zone are read as UTC",
       "Stress test only: not used in the hail EAL and not a catastrophe-model PML",
     ],
   };

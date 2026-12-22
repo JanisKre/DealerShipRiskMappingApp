@@ -504,14 +504,19 @@ const api = {
       id,
     } satisfies IpcRequest["dashboards:delete"]),
 
-  /** Exports the saved portfolio `sessionId` (save it first). */
+  /**
+   * Exports the saved portfolio `sessionId` (save it first), or the sites
+   * `siteIds` of it; notes only with `includeNotes`.
+   */
   exportPortfolioFile: (
     sessionId: string,
     locale?: IpcRequest["portfolio:export"]["locale"],
+    options?: Pick<IpcRequest["portfolio:export"], "includeNotes" | "siteIds">,
   ): Promise<IpcResponse["portfolio:export"]> =>
     ipcRenderer.invoke(IPC.exportPortfolioFile, {
       sessionId,
       locale,
+      ...options,
     } satisfies IpcRequest["portfolio:export"]),
 
   importPortfolioFile: (

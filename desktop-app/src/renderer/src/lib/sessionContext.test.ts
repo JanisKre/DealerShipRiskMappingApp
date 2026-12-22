@@ -46,6 +46,13 @@ describe("buildSessionContext", () => {
     expect(text).toMatch(/Portfolio: 2 locations \(1 insured, 1 prospects/);
   });
 
+  it("gives the stress figure and cluster scenario no PML label (KR-13, AK-8)", () => {
+    // Two sites 0.5° apart (~55 km): one cluster in a 60 km accumulation radius.
+    const text = buildSessionContext([site("a", 100), site("b", 900)]);
+    expect(text).not.toMatch(/PML 100|100-year|modelled cluster loss/);
+    expect(text).toMatch(/Stress figure \(not a PML, no return period\)/);
+  });
+
   it("never includes underwriting notes or the street", () => {
     const text = buildSessionContext([site("a", 1, { notes: "secret note" })]);
     expect(text).not.toContain("secret note");

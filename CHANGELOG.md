@@ -9,6 +9,25 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Declined sites no longer count in the sums.** Sites with the review
+  status "decline" are left out of accumulations, capacity use and the
+  portfolio sums (vehicles, exposure, hail EAL) on the dashboard and in the
+  reports; both say how many. Accumulations are computed over the whole
+  portfolio, also with a filter set, as the export already did.
+- **Hail events count existing business only.** New business the event
+  reaches, including sites without a business type, is reported apart and can
+  be included; the notice to the dealerships never contains it.
+- **Portfolio files follow the export choices.** A `.drm` export contains
+  only the filtered sites, and notes, review reasons, the change history and
+  the parameter log only when "notes and history" is ticked. The file is
+  readable by the own account only.
+- **Results know their parameters.** Every risk result stores an id of the
+  parameters it was computed with. Results left over from other parameters
+  are reported with a button to recalculate, sites analysed during a
+  parameter change are rescored, and an export waits for a running
+  recalculation.
+- **"Calibrated" needs evidence.** The status can only be chosen with a
+  source and a date, and changing λ, p or S afterwards takes it back.
 - **Lot boundaries at the Bavarian border and without a vehicle count.**
   A site in Bayern near the border gets its parcel from Bayern's parcel
   map when the neighbouring state's cadastre has none at the point; a
@@ -336,6 +355,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Deeply nested tags in imported data can no longer break out of the data
+  fence in AI prompts.
+- The policy `ai.mode: "off"` also keeps the agent gateway off, unless
+  `agentGateway: true` is set. An invalid policy file, which is still
+  ignored, is now shown on the settings page.
 - **The main process sends requests only where the app is meant to send
   them.** Every request already went through one function
   (`fetchWithResilience`); it now refuses a host that is neither this
@@ -632,6 +656,22 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The portfolio comparison swapped same-named branches of a chain; it now
+  pairs by contract number, id, address and then name.
+- The change history records counts replaced by a count on another image and
+  changes of the value per vehicle; a reason typed after a review decision no
+  longer adds a second entry. The analysis date in exports no longer moves
+  with a contract edit.
+- An image series scan stayed on "running" after switching portfolios, and
+  could write rows for a deleted site. A cancelled request now stops its
+  download.
+- The database kept aside by a restore is no longer deleted by the rotation
+  of migration backups.
+- The hail history in the site report uses the same station as the dialog;
+  a placeholder hail zone is no longer called "estimated from weather data";
+  the import message counts only sites that were analysed; all hail shares at
+  0 are refused; the follow-up date is the local day; imported storm times
+  without a zone are read as UTC.
 - **Berlin's 2025 aerial image loads again.** The state's service renamed
   the layer of the spring 2025 orthophoto (`dop20_2025` → `dop_2025`) in
   December 2026 and answered the old name with an error document, so the

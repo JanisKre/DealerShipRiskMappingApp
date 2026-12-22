@@ -13,6 +13,7 @@ import { ACCUMULATION_REINSURE_THRESHOLD_EUR } from "./constants";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import type { RiskParameters } from "./types";
 import { EARTH_RADIUS_KM, haversineKm } from "./geo";
+import { withoutDeclined } from "./review-scope";
 
 /** Returns the count used for underwriting, preferring a human adjustment. */
 export function effectiveVehicleCount(
@@ -468,13 +469,16 @@ export function groupSummary(
  * exposure x the medium scenario damage fraction, gross; `natCatKpiNetEur`
  * net of each member's deductible and maximum indemnity). The stable
  * clusterId is derived deterministically from the sorted member IDs. Result
- * sorted descending by the gross scenario (largest first).
+ * sorted descending by the gross scenario (largest first). Sites the
+ * underwriter declined are left out: they neither join nor link an
+ * accumulation (shared/review-scope.ts).
  */
 export function computeAccumulationClusters(
-  dealerships: AnalyzedDealership[],
+  sites: AnalyzedDealership[],
   radiusKm: number,
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): AccumulationCluster[] {
+  const dealerships = withoutDeclined(sites);
   const n = dealerships.length;
   const parent = Array.from({ length: n }, (_, i) => i);
   const find = (i: number): number => {
@@ -753,6 +757,12 @@ export interface DeclaredVsCounted {
   /** countedEur ÷ declaredEur. */
   ratio: number;
   /**
+   * |differenceEur| ÷ declaredEur: the gap as a share of the sum insured,
+   * the figure the "N € more/less counted (x % of the sum insured)" line
+   * quotes (not `ratio`, which is the counted share).
+   */
+  differenceShare: number;
+  /**
    * `under`: more value counted than declared (possible under-insurance);
    * `over`: less counted than declared; `match`: within the tolerance.
    */
@@ -779,6 +789,7 @@ export function declaredVsCounted(
     declaredEur,
     differenceEur: countedEur - declaredEur,
     ratio,
+    differenceShare: Math.abs(countedEur - declaredEur) / declaredEur,
     indication:
       ratio > 1 + DECLARED_VALUE_TOLERANCE
         ? "under"
@@ -857,6 +868,50 @@ export function hailCalibration(
     valuesEdited,
     capsConfidence: status !== "calibrated",
   };
+}
+
+/**
+ * Whether "calibrated" may be chosen: only with the evidence documented,
+ * a source and a date (AK-3). The status is a record, not a switch.
+ */
+export function canMarkCalibrated(
+  parameters: Pick<
+    RiskParameters,
+    "hailCalibrationSource" | "hailCalibrationDate"
+  >,
+): boolean {
+  return (
+    (parameters.hailCalibrationSource ?? "").trim() !== "" &&
+    (parameters.hailCalibrationDate ?? "") !== ""
+  );
+}
+
+/**
+ * A parameter change as it is stored: once λ, p or S are calibrated, a
+ * change to any of them (or removing the source or date) makes them the
+ * underwriter's own values again, so an ad-hoc edit never keeps the
+ * calibration seal and the lifted confidence cap (AK-3). A patch that sets
+ * the status itself (a template, a reset, an undo) is taken as it is.
+ */
+export function withCalibrationFollowingEdit(
+  current: RiskParameters,
+  patch: Partial<RiskParameters>,
+): Partial<RiskParameters> {
+  if (
+    (current.hailCalibrationStatus ?? "placeholder") !== "calibrated" ||
+    patch.hailCalibrationStatus !== undefined
+  )
+    return patch;
+  const valuesChanged = HAIL_EAL_KEYS.some(
+    (key) => patch[key] !== undefined && patch[key] !== current[key],
+  );
+  const evidenceRemoved =
+    (patch.hailCalibrationSource !== undefined ||
+      patch.hailCalibrationDate !== undefined) &&
+    !canMarkCalibrated({ ...current, ...patch });
+  return valuesChanged || evidenceRemoved
+    ? { ...patch, hailCalibrationStatus: "own" }
+    : patch;
 }
 
 // --- Net view: deductible and maximum indemnity -----------------------------

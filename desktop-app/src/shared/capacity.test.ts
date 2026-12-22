@@ -18,6 +18,7 @@ function site(
     exposureEur?: number;
     insured?: boolean;
     hailZone?: HailZone;
+    declined?: boolean;
   } = {},
 ): AnalyzedDealership {
   return {
@@ -27,6 +28,9 @@ function site(
     lon: opts.lon ?? 10,
     insured: opts.insured,
     hailZone: opts.hailZone,
+    ...(opts.declined
+      ? { review: { status: "decline", at: "2026-12-01T00:00:00.000Z" } }
+      : {}),
     risk: {
       overallScore: 0,
       perils: [],
@@ -90,6 +94,23 @@ describe("capacityUse", () => {
     expect(use?.status).toBe("exhausted");
   });
 
+  it("counts a declined site apart, not against the capacity (KR-2)", () => {
+    const use = capacityUse(
+      [
+        site("bound", { exposureEur: 30_000_000, insured: true }),
+        site("declined", { exposureEur: 30_000_000, declined: true }),
+      ],
+      50_000_000,
+    );
+    expect(use).toMatchObject({
+      usedEur: 30_000_000,
+      boundEur: 30_000_000,
+      prospectEur: 0,
+      declinedEur: 30_000_000,
+      status: "partial",
+    });
+  });
+
   it("treats a site without a result as no exposure", () => {
     const pending = { ...site("p"), risk: undefined } as AnalyzedDealership;
     expect(capacityUse([pending], 1_000)?.usedEur).toBe(0);
@@ -132,6 +153,22 @@ describe("zone capacities", () => {
       status: "partial",
     });
     expect(rows[0]).toMatchObject({ count: 0, exposureEur: 0, use: null });
+  });
+
+  it("leaves declined sites out of the zone figures (KR-2)", () => {
+    const rows = zoneCapacities(
+      [
+        site("a", { hailZone: 5, exposureEur: 40_000_000 }),
+        site("x", { hailZone: 5, exposureEur: 70_000_000, declined: true }),
+      ],
+      params({ capacityZone5Eur: 100_000_000 }),
+    );
+    expect(rows[4]).toMatchObject({ count: 1, exposureEur: 40_000_000 });
+    expect(rows[4].use).toMatchObject({
+      usedEur: 40_000_000,
+      declinedEur: 70_000_000,
+      status: "free",
+    });
   });
 });
 
@@ -223,6 +260,26 @@ describe("marginalAccumulation", () => {
         params({ accumulationReinsureThresholdEur: 0 }),
       ),
     ).toBeNull();
+  });
+
+  it("lets a declined site neither add to nor link an accumulation (KR-2)", () => {
+    // n1 and n2 are 11 km apart; the declined site between them links nothing.
+    const declined = site("x", {
+      lat: 51.05,
+      exposureEur: 30_000_000,
+      declined: true,
+    });
+    const n1 = site("n1", { lat: 51, exposureEur: 20_000_000 });
+    const all = [
+      n1,
+      declined,
+      site("n2", { lat: 51.1, exposureEur: 12_000_000 }),
+    ];
+    expect(marginalAccumulation(declined, all, capacity)).toBeNull();
+    expect(marginalAccumulation(n1, all, capacity)).toMatchObject({
+      count: 1,
+      withEur: 20_000_000,
+    });
   });
 
   it("uses the subject passed in, not a stale copy in the list", () => {

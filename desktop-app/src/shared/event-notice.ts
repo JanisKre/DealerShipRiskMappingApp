@@ -12,7 +12,11 @@ import type { RadarHailClass } from "./radar-hail";
 export interface NoticeSite {
   id: string;
   name: string;
-  /** Date the hail reached the site (YYYY-MM-DD, UTC). */
+  /**
+   * Calendar date the hail reached the site (YYYY-MM-DD) in local time, the
+   * same day the map's replay shows. A storm at 00:30 on a German summer
+   * night is still the previous day in UTC: a UTC date was a day early.
+   */
   date: string;
   hailClass: RadarHailClass;
   distanceKm: number;
@@ -21,9 +25,26 @@ export interface NoticeSite {
 /** Sites in the fact list for the AI; the work list itself is never cut. */
 export const NOTICE_FACT_SITES = 30;
 
+/**
+ * YYYY-MM-DD of a moment in a time zone; without one, the machine's local
+ * zone, which the replay's date and clock labels use.
+ */
+export function localDay(ms: number, timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(ms));
+  const part = (type: string): string =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export function noticeSites(
   hits: readonly HailEventHit[],
   names: ReadonlyMap<string, string>,
+  timeZone?: string,
 ): NoticeSite[] {
   return hits.flatMap((hit) => {
     const name = names.get(hit.id);
@@ -32,7 +53,7 @@ export function noticeSites(
       {
         id: hit.id,
         name,
-        date: new Date(hit.firstAt).toISOString().slice(0, 10),
+        date: localDay(hit.firstAt, timeZone),
         hailClass: hit.hailClass,
         distanceKm: hit.distanceKm,
       },

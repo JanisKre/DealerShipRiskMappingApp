@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -134,6 +140,65 @@ describe("dashboard exports", () => {
     const path = target("portfolio.drm");
     expect(await exportPortfolioFile(session)).toBe(path);
     expect(await importPortfolioFile()).toEqual(session);
+  });
+
+  it("writes the portfolio file readable by its owner only", async () => {
+    if (process.platform === "win32") return;
+    const path = target("private.drm");
+    // An existing, world-readable file is tightened when overwritten.
+    writeFileSync(path, "{}", { mode: 0o644 });
+    await exportPortfolioFile(session);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
+  it("keeps the filtered sites and leaves notes out unless asked", async () => {
+    const noted = SessionSchema.parse({
+      ...session,
+      dealerships: session.dealerships.map((d) => ({
+        ...d,
+        notes: `Interne Notiz ${d.id}`,
+        notesUpdatedAt: "2026-12-01T00:00:00Z",
+        review: {
+          status: "conditions",
+          reason: "Makler unzuverlässig",
+          editor: "JK",
+          at: "2026-12-01T00:00:00Z",
+        },
+        history: [{ at: "2026-12-01T00:00:00Z", kind: "boundaryConfirmed" }],
+      })),
+      boundaryEdits: {
+        A: { history: [], unsaved: false },
+        B: { history: [], unsaved: true },
+      },
+      parameterLog: [
+        {
+          at: "2026-12-01T00:00:00Z",
+          editor: "JK",
+          changes: [
+            { key: "vehicleValueCarEur", before: 25_000, after: 30_000 },
+          ],
+          calibrationStatus: "placeholder",
+        },
+      ],
+    });
+    const path = target("selection.drm");
+    expect(await exportPortfolioFile(noted, "de", { siteIds: ["B"] })).toBe(
+      path,
+    );
+    const raw = readFileSync(path, "utf-8");
+    expect(raw).not.toContain("Autohaus A");
+    expect(raw).not.toMatch(/Interne Notiz|Makler|"JK"|boundaryConfirmed/);
+    const imported = await importPortfolioFile();
+    expect(imported?.dealerships.map((d) => d.id)).toEqual(["B"]);
+    expect(imported?.dealerships[0].review).toEqual({
+      status: "conditions",
+      at: "2026-12-01T00:00:00Z",
+    });
+    expect(Object.keys(imported?.boundaryEdits ?? {})).toEqual(["B"]);
+    expect(imported?.parameterLog).toBeUndefined();
+
+    await exportPortfolioFile(noted, "de", { includeNotes: true });
+    expect(await importPortfolioFile()).toEqual(noted);
   });
 
   it("imports a portfolio file saved with a byte order mark", async () => {
@@ -542,5 +607,39 @@ describe("filtered exports: accumulations over the whole portfolio", () => {
     expect(html).toContain("computed over the whole portfolio (3 sites)");
     // The cluster row counts both members, A and B.
     expect(html).toMatch(/<td class="num">2<\/td>/);
+  });
+});
+
+describe("declined sites in exports (KR-2)", () => {
+  const near = (id: string, dLat: number): AnalyzedDealership => ({
+    ...site(id, 100, 3),
+    lat: 51.02 + dLat,
+  });
+  const withDeclined: Session = SessionSchema.parse({
+    id: "s3",
+    name: "Abgelehnt",
+    createdAt: "2026-11-11T00:00:00Z",
+    updatedAt: "2026-11-11T00:00:00Z",
+    dealerships: [
+      near("A", 0),
+      {
+        ...near("B", 0.001),
+        review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+      },
+    ],
+  });
+
+  it("leaves a declined site out of the sums and the accumulations and says so", () => {
+    const html = buildReadonlyHtml(withDeclined, "", "en");
+    // Both sites are listed; the sums and the accumulations count A only.
+    expect(html).toContain("of which 1 declined, not in the sums");
+    expect(html).toContain("€2,500,000");
+    expect(html).not.toContain("€5,000,000");
+    // No accumulation row: the declined neighbour links nothing.
+    expect(html).not.toMatch(/<td class="num">2<\/td>/);
+    expect(html).toContain("Declined sites");
+    expect(html).toContain("here 1");
+    const csv = toCsv(withDeclined);
+    expect(csv.trim().split("\n")).toHaveLength(3);
   });
 });

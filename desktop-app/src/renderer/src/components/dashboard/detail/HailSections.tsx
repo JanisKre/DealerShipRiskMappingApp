@@ -13,6 +13,7 @@ import {
   type HailCalibration,
 } from "@shared/risk-math";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import { hailZoneSourceKey } from "@shared/hail-zone-source";
 import { useAppStore } from "@renderer/store/appStore";
 import { Disclosure } from "./shared";
 
@@ -186,9 +187,12 @@ function HailEalInputs({
         )}
       </li>
       <li>
-        {t(`dashboard.hailEalDetail.zoneSource.${detail.zoneSource}`, {
-          date: HAIL_ZONE_MODEL.stateDate,
-        })}
+        {/* A zone from a neutral placeholder score (weather service off
+            or unreachable) is no estimate from weather data (AK-14). */}
+        {t(
+          `dashboard.hailEalDetail.zoneSource.${hailZoneSourceKey(detail.zoneSource, d.risk?.limitations)}`,
+          { date: HAIL_ZONE_MODEL.stateDate },
+        )}
         {/* The zone itself is the badge in the header; the hazard level
             derived from it is no tariff class (the zones are no GDV or
             tariff zones). */}

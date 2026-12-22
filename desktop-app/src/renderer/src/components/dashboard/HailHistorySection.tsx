@@ -47,6 +47,7 @@ import { isoDate, num, pct, monthName } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import {
   countTicks,
+  defaultHailStation,
   hailFigures,
   hailNotes,
   monthBars,
@@ -147,9 +148,7 @@ export function HailHistorySection({
   const { history, loading, error, retry } = useHailHistory(d.lat, d.lon);
   const [stationId, setStationId] = useState<string | null>(null);
   const stations = history?.stations ?? [];
-  const latest = stations[0]
-    ? (newerStation(stations, stations[0]) ?? stations[0])
-    : null;
+  const latest = defaultHailStation(stations);
   const station =
     stations.find((s) => s.stationId === stationId) ?? latest ?? null;
   const radius = history?.searchRadiusKm ?? 30;

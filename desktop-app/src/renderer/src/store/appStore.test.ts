@@ -1848,6 +1848,48 @@ describe("parameter changes in quick succession", () => {
   });
 });
 
+describe("calibration status after a parameter change (AK-3)", () => {
+  const calibrated = {
+    ...DEFAULT_RISK_PARAMETERS,
+    hailCalibrationStatus: "calibrated" as const,
+    hailCalibrationSource: "Loss data 2019–2025",
+    hailCalibrationDate: "2026-12-01",
+  };
+
+  it("makes calibrated λ, p and S own values again once one is changed", async () => {
+    useAppStore.setState({
+      dealerships: [],
+      sessionId: null,
+      parameters: calibrated,
+    });
+    api.saveSession.mockResolvedValue({ ok: true });
+    await useAppStore.getState().updateParameters({ hailFrequencyZone6: 0.5 });
+    expect(useAppStore.getState().parameters.hailCalibrationStatus).toBe("own");
+  });
+
+  it("keeps the status on other changes and on an explicit status", async () => {
+    useAppStore.setState({
+      dealerships: [],
+      sessionId: null,
+      parameters: calibrated,
+    });
+    api.saveSession.mockResolvedValue({ ok: true });
+    await useAppStore
+      .getState()
+      .updateParameters({ vehicleValueCarEur: 31_000 });
+    expect(useAppStore.getState().parameters.hailCalibrationStatus).toBe(
+      "calibrated",
+    );
+    // A template or an undo brings its own status along.
+    await useAppStore
+      .getState()
+      .updateParameters({ ...calibrated, hailFrequencyZone6: 0.5 });
+    expect(useAppStore.getState().parameters.hailCalibrationStatus).toBe(
+      "calibrated",
+    );
+  });
+});
+
 describe("closing the window during a parameter rescore", () => {
   it("waits for the rescore before the close save", async () => {
     useAppStore.setState({ parametersUpdating: true });
@@ -2077,6 +2119,62 @@ describe("change history", () => {
       reason: "Netz bis Mai",
     });
     expect(api.saveSession).toHaveBeenCalled();
+  });
+
+  it("records a changed value per vehicle (UW-3)", async () => {
+    api.saveSession.mockResolvedValue(undefined);
+    useAppStore.setState({
+      dealerships: [{ ...firstInput, lat: 51, lon: 7 } as AnalyzedDealership],
+    });
+    await useAppStore
+      .getState()
+      .updateDealershipValues("one", { vehicleValueEur: 45_000 });
+    const one = useAppStore.getState().dealerships[0];
+    expect(one.vehicleValueEur).toBe(45_000);
+    expect(one.history).toEqual([
+      expect.objectContaining({
+        kind: "contractChanged",
+        field: "vehicleValueEur",
+        after: 45_000,
+      }),
+    ]);
+  });
+
+  it("completes the decision's entry with a reason typed right after (UW-4)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-21T10:00:00.000Z"));
+      useAppStore.setState({
+        dealerships: [{ ...firstInput, lat: 51, lon: 7 } as AnalyzedDealership],
+      });
+      const { setReviewDecision } = useAppStore.getState();
+      await setReviewDecision(["one"], "conditions", "");
+      vi.setSystemTime(new Date("2026-12-21T10:01:00.000Z"));
+      await setReviewDecision(["one"], "conditions", "Netz bis Mai");
+      let one = useAppStore.getState().dealerships[0];
+      expect(one.history).toHaveLength(1);
+      expect(one.history?.[0]).toMatchObject({
+        at: "2026-12-21T10:01:00.000Z",
+        kind: "reviewStatusChanged",
+        value: "conditions",
+        reason: "Netz bis Mai",
+      });
+      expect(one.review?.at).toBe("2026-12-21T10:01:00.000Z");
+
+      // A reason changed much later is a change of its own.
+      vi.setSystemTime(new Date("2026-12-22T09:00:00.000Z"));
+      await setReviewDecision(["one"], "conditions", "Netz bis Juni");
+      // A new status is always a new entry.
+      await setReviewDecision(["one"], "write", "Netz bis Juni");
+      one = useAppStore.getState().dealerships[0];
+      expect(one.history?.map((h) => [h.value, h.reason])).toEqual([
+        ["conditions", "Netz bis Mai"],
+        ["conditions", "Netz bis Juni"],
+        ["write", "Netz bis Juni"],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps 500 history entries per site", () => {
@@ -2372,6 +2470,16 @@ describe("counting on the image the map shows", () => {
     });
     expect(state.dealerships[0].risk).toEqual({ overallScore: 30 });
     expect(state.detectionUpdateIds).toEqual([]);
+    // The replaced count stays traceable (UW-5): old → new and the image.
+    expect(state.dealerships[0].history).toEqual([
+      expect.objectContaining({
+        kind: "vehicleCountChanged",
+        value: "imagery",
+        from: 12,
+        to: 31,
+        imageDate: "2024-06-01",
+      }),
+    ]);
   });
 
   it("reports the hail EAL change and the roof mask, and undoes the count", async () => {
@@ -2425,14 +2533,51 @@ describe("counting on the image the map shows", () => {
       0,
     );
 
+    if ("skipped" in result) throw new Error("count was not stored");
     const undone = await useAppStore
       .getState()
-      .restoreVehicleCount("one", result!.previous);
+      .restoreVehicleCount("one", result.previous);
 
     expect(undone).toBe(true);
     const restored = useAppStore.getState().dealerships[0];
     expect(restored.detection).toEqual(before);
     expect(restored.risk).toEqual(oldRisk);
+    // Both the recount and its undo are in the history (UW-5).
+    expect(
+      restored.history?.map((h) => [h.kind, h.value, h.from, h.to]),
+    ).toEqual([
+      ["vehicleCountChanged", "imagery", 6, 0],
+      ["vehicleCountChanged", "imagery", 0, 6],
+    ]);
+    expect(restored.history?.[0].imageDate).toBe("2024-06-01");
+    expect(restored.history?.[1]).not.toHaveProperty("imageDate");
+  });
+
+  it("logs no recount when count and image stay the same", async () => {
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...firstInput,
+          boundary,
+          detection: {
+            vehicleCount: 31,
+            confidence: 0.8,
+            model: "test",
+            imagery: pinnedImagery,
+          },
+        } as AnalyzedDealership,
+      ],
+    });
+    api.detectVehicles.mockResolvedValue({
+      vehicleCount: 31,
+      confidence: 0.8,
+      model: "test",
+      imagery: pinnedImagery,
+    });
+    api.scoreRisk.mockResolvedValue({ overallScore: 30 });
+    api.saveSession.mockResolvedValue(undefined);
+    await useAppStore.getState().countVehiclesOnImage("one", version);
+    expect(useAppStore.getState().dealerships[0].history).toBeUndefined();
   });
 
   it("does not undo a count once the boundary changed", async () => {
@@ -3067,6 +3212,54 @@ describe("re-analysis as a job in the main process", () => {
     expect(two.history?.filter((h) => h.kind === "analyzed")).toHaveLength(1);
     await vi.waitFor(() =>
       expect(jobs.state("re-reloaded").outcomes).toEqual([]),
+    );
+  });
+});
+
+describe("a parameter change while a batch analysis runs (DEV-13)", () => {
+  it("rescores a site that finished with the parameters it started with", async () => {
+    const { riskParametersId } = await import("@shared/risk-parameters-id");
+    const riskWith = (p: RiskParameters): AnalyzedDealership["risk"] =>
+      ({
+        overallScore: 10,
+        perils: [],
+        eal: 10 * p.vehicleValueCarEur,
+        parametersId: riskParametersId(p),
+        computedAt: "2026-12-21T00:00:00.000Z",
+      }) as unknown as AnalyzedDealership["risk"];
+    useAppStore.setState({
+      dealerships: [],
+      parameters: DEFAULT_RISK_PARAMETERS,
+      sessionId: null,
+    });
+    api.saveSession.mockResolvedValue({ ok: true });
+    let finish!: (site: AnalyzedDealership) => void;
+    api.analyzeDealership.mockImplementationOnce(
+      (input: DealershipInput) =>
+        new Promise<AnalyzedDealership>((resolve) => {
+          // The site started with the defaults.
+          finish = (site) => resolve({ ...input, ...site });
+        }),
+    );
+    api.scoreRisk.mockImplementation(async (...args: unknown[]) =>
+      riskWith(args[5] as RiskParameters),
+    );
+    const batch = useAppStore.getState().analyzeAll([firstInput]);
+    await vi.waitFor(() => expect(api.analyzeDealership).toHaveBeenCalled());
+    // Changed while the site is in flight: the rescore does not reach it.
+    await useAppStore
+      .getState()
+      .updateParameters({ vehicleValueCarEur: 50_000 });
+    finish({
+      ...firstInput,
+      risk: riskWith(DEFAULT_RISK_PARAMETERS),
+    } as AnalyzedDealership);
+    await batch;
+    await vi.waitFor(() =>
+      expect(useAppStore.getState().dealerships[0]?.risk?.eal).toBe(500_000),
+    );
+    expect(useAppStore.getState().dealerships[0].risk?.parametersId).toBe(
+      riskParametersId(useAppStore.getState().parameters),
     );
   });
 });

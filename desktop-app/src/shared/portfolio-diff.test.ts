@@ -72,6 +72,51 @@ describe("portfolio diff", () => {
     expect(diff.rows.map((r) => r.status)).toEqual(["unchanged", "added"]);
   });
 
+  it("pairs same-named branches of a chain by contract number (KR-1)", () => {
+    const branch = (
+      id: string,
+      contractId: string,
+      address: string,
+      exposureEur: number,
+    ): AnalyzedDealership => {
+      const d = site(id, "Autohaus Müller", 10, 100);
+      return {
+        ...d,
+        contractId,
+        address,
+        risk: { ...d.risk!, exposureEur },
+      };
+    };
+    // Re-import: new ids and the other order.
+    const baseline = [
+      branch("b1", "K-1", "Hauptstr. 1, 10115 Berlin", 1_000_000),
+      branch("b2", "K-2", "Leopoldstr. 5, 80802 München", 9_000_000),
+    ];
+    const current = [
+      branch("n2", "K-2", "Leopoldstr. 5, 80802 München", 9_000_000),
+      branch("n1", "K-1", "Hauptstr. 1, 10115 Berlin", 1_000_000),
+    ];
+    const diff = diffPortfolios(current, baseline);
+    expect(
+      diff.rows.map((r) => [r.id, r.status, r.exposure.from, r.exposure.to]),
+    ).toEqual([
+      ["n2", "unchanged", 9_000_000, 9_000_000],
+      ["n1", "unchanged", 1_000_000, 1_000_000],
+    ]);
+  });
+
+  it("pairs nothing by name when several baseline sites share it", () => {
+    const diff = diffPortfolios(
+      [site("n1", "Autohaus", 10, 100)],
+      [site("b1", "Autohaus", 10, 100), site("b2", "Autohaus", 20, 200)],
+    );
+    expect(diff.rows.map((r) => [r.id, r.status])).toEqual([
+      ["n1", "added"],
+      ["b1", "removed"],
+      ["b2", "removed"],
+    ]);
+  });
+
   it("writes facts with totals and the largest changes first", () => {
     const diff = diffPortfolios(
       [site("1", "Klein", 10, 110), site("2", "Groß", 10, 9_000)],

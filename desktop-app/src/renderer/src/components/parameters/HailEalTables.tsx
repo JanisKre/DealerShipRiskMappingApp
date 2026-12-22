@@ -4,6 +4,7 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
+  canMarkCalibrated,
   hailCalibration,
   meanHailSeverityEur,
   UNCALIBRATED_CONFIDENCE_CAP,
@@ -188,6 +189,7 @@ export function HailCalibrationEditor({
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const calibration = hailCalibration(parameters);
+  const evidenced = canMarkCalibrated(parameters);
   return (
     <div className="space-y-3 rounded-lg border p-4">
       <div className="space-y-1">
@@ -215,11 +217,27 @@ export function HailCalibrationEditor({
         }
       >
         {CALIBRATION_STATUSES.map((status) => (
-          <ToggleGroupItem key={status} value={status} className="px-3">
+          <ToggleGroupItem
+            key={status}
+            value={status}
+            className="px-3"
+            // "Calibrated" is a record of evidence, not a switch (AK-3).
+            disabled={status === "calibrated" && !evidenced}
+          >
             {t(`parameters.hailEal.calibration.${status}`)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {!evidenced && calibration.stored !== "calibrated" && (
+        <p className="text-xs text-muted-foreground">
+          {t("parameters.hailEal.calibration.needsEvidence")}
+        </p>
+      )}
+      {calibration.stored === "calibrated" && (
+        <p className="text-xs text-muted-foreground">
+          {t("parameters.hailEal.calibration.editResets")}
+        </p>
+      )}
       {calibration.stored === "placeholder" && calibration.valuesEdited && (
         <p className="text-xs text-muted-foreground">
           {t("parameters.hailEal.calibration.editedHint")}

@@ -32,39 +32,120 @@ export const useStockScanStore = create<StockScanState>(() => ({
 
 let subscribed = false;
 
+/**
+ * Scans of another portfolio that ended while it was not open, as
+ * `sessionId\0siteId`: their stock range and hand counts are brought up to
+ * date when that portfolio is opened again.
+ */
+const unsettled = new Set<string>();
+
+const scanKey = (sessionId: string, siteId: string): string =>
+  `${sessionId}\u0000${siteId}`;
+
+/** Whether a run counted something the stock range and hand counts read. */
+function countedSomething(progress: StockScanProgress): boolean {
+  return (
+    progress.state === "done" ||
+    (progress.state === "cancelled" && progress.done > 0)
+  );
+}
+
+/**
+ * After a scan: the stock range the hail EAL reads, by the rules it always
+ * had (newest sharp images), and the detector's side of the hand counts.
+ */
+function settleScan(siteId: string): void {
+  void useAppStore
+    .getState()
+    .refreshStockRange(siteId)
+    .catch((error: unknown) =>
+      console.error(`Stock range update failed (${siteId}):`, error),
+    );
+  void syncHandCounts(siteId);
+}
+
+/**
+ * Takes a scan's progress of the open portfolio into the store; a run that
+ * ends here (it was running before) is settled.
+ */
+function applyProgress(progress: StockScanProgress): void {
+  const before = useStockScanStore.getState().progress[progress.siteId];
+  useStockScanStore.setState((s) => ({
+    progress: { ...s.progress, [progress.siteId]: progress },
+    revision: {
+      ...s.revision,
+      [progress.siteId]: (s.revision[progress.siteId] ?? 0) + 1,
+    },
+  }));
+  unsettled.delete(scanKey(progress.sessionId, progress.siteId));
+  if (countedSomething(progress) && before?.state !== progress.state)
+    settleScan(progress.siteId);
+}
+
+/**
+ * Opening another portfolio: the progress shown belonged to the one left
+ * (saved states and imported files share its site ids), and scans of the
+ * opened one that ended meanwhile are settled once its sites are loaded.
+ */
+function onPortfolioChange(sessionId: string | null): void {
+  useStockScanStore.setState({ progress: {} });
+  if (!sessionId) return;
+  const prefix = scanKey(sessionId, "");
+  const ended = [...unsettled]
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length));
+  if (ended.length === 0) return;
+  // `applyLoadedSession` sets the id before the sites: settle after it.
+  setTimeout(() => {
+    const app = useAppStore.getState();
+    if (app.sessionId !== sessionId) return;
+    for (const siteId of ended) {
+      if (!unsettled.delete(scanKey(sessionId, siteId))) continue;
+      if (app.dealerships.some((d) => d.id === siteId)) settleScan(siteId);
+    }
+  }, 0);
+}
+
 /** Listens to the main process once; later calls do nothing. */
 function subscribe(): void {
   if (subscribed || typeof window === "undefined" || !window.api) return;
   subscribed = true;
   window.api.onStockScanProgress((progress) => {
-    if (progress.sessionId !== useAppStore.getState().sessionId) return;
-    const before = useStockScanStore.getState().progress[progress.siteId];
-    useStockScanStore.setState((s) => ({
-      progress: { ...s.progress, [progress.siteId]: progress },
-      revision: {
-        ...s.revision,
-        [progress.siteId]: (s.revision[progress.siteId] ?? 0) + 1,
-      },
-    }));
-    // A scan that counted something feeds the stock range the hail EAL
-    // reads, by the rules it always had (newest sharp images).
-    const ended =
-      progress.state === "done" ||
-      (progress.state === "cancelled" && progress.done > 0);
-    if (ended && before?.state !== progress.state) {
-      void useAppStore
-        .getState()
-        .refreshStockRange(progress.siteId)
-        .catch((error: unknown) =>
-          console.error(
-            `Stock range update failed (${progress.siteId}):`,
-            error,
-          ),
-        );
-      // A recount changes the detector's side of the hand counts.
-      void syncHandCounts(progress.siteId);
+    if (progress.sessionId !== useAppStore.getState().sessionId) {
+      // A scan of a portfolio left meanwhile runs on in main.
+      if (countedSomething(progress))
+        unsettled.add(scanKey(progress.sessionId, progress.siteId));
+      return;
     }
+    applyProgress(progress);
   });
+  useAppStore.subscribe((state, previous) => {
+    if (state.sessionId !== previous.sessionId)
+      onPortfolioChange(state.sessionId);
+  });
+}
+
+/**
+ * Main's state of a site's scan, read with its series: shown when the store
+ * has none, and taken over when the store still shows a run that main has
+ * ended (its last steps came while another portfolio was open). A run that
+ * ended unseen is settled.
+ */
+export function adoptStockJob(job: StockScanProgress): void {
+  if (job.sessionId !== useAppStore.getState().sessionId) return;
+  const shown = useStockScanStore.getState().progress[job.siteId];
+  if (!shown) {
+    useStockScanStore.setState((s) => ({
+      progress: { ...s.progress, [job.siteId]: job },
+    }));
+    if (
+      countedSomething(job) &&
+      unsettled.delete(scanKey(job.sessionId, job.siteId))
+    )
+      settleScan(job.siteId);
+    return;
+  }
+  if (isScanning(shown) && !isScanning(job)) applyProgress(job);
 }
 
 /** The outlines a site's images are counted inside: today's and earlier. */
@@ -199,11 +280,7 @@ export function useStockSeries(d: AnalyzedDealership | null): {
         if (cancelled) return;
         setSeries(next);
         // A scan from before this window opened shows its last state.
-        if (next.job && !useStockScanStore.getState().progress[id]) {
-          useStockScanStore.setState((s) => ({
-            progress: { ...s.progress, [id]: next.job! },
-          }));
-        }
+        if (next.job) adoptStockJob(next.job);
       })
       .catch((error: unknown) => {
         if (!cancelled)

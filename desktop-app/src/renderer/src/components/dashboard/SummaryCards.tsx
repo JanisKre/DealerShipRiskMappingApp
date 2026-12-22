@@ -12,11 +12,11 @@ import type { LucideIcon } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
 import {
   ELEVATED_HAIL_ZONE,
-  computeAccumulationClusters,
   dealershipHailZone,
   effectiveVehicleCount,
   hailCalibration,
 } from "@shared/risk-math";
+import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import { Card, CardContent } from "@renderer/components/ui/card";
 import {
   Tooltip,
@@ -29,6 +29,7 @@ import { useAppStore } from "@renderer/store/appStore";
 import { ealCoverage, estimateReasons, estimatedExposure } from "./estimates";
 import { estimatedShareSuffix } from "./EstimateMark";
 import { TileInfo } from "./TileInfo";
+import { largestAccumulations } from "./AccumulationClusterTable";
 
 type Stat = {
   label: string;
@@ -53,15 +54,23 @@ const toneClasses: Record<
 /**
  * KPI row for the hail underwriting view: locations, vehicles (and how many
  * park in the open), exposure, hail EAL, the largest accumulation, and the
- * locations in elevated hail zones.
+ * locations in elevated hail zones. The sums leave declined sites out
+ * (shared/review-scope.ts) and the location count says how many. The
+ * largest accumulation is computed over the whole `portfolio`, like the
+ * export: an accumulation reaches beyond any filter (KR-6).
  */
 export function SummaryCards({
-  dealerships,
+  dealerships: shown,
+  portfolio,
 }: {
   dealerships: AnalyzedDealership[];
+  /** The whole portfolio when `dealerships` is a filtered selection. */
+  portfolio?: AnalyzedDealership[];
 }): React.JSX.Element {
   const { t } = useTranslation();
   const parameters = useAppStore((s) => s.parameters);
+  const declined = declinedCount(shown);
+  const dealerships = useMemo(() => withoutDeclined(shown), [shown]);
 
   const totalVehicles = dealerships.reduce(
     (a, d) => a + effectiveVehicleCount(d.detection),
@@ -123,26 +132,31 @@ export function SummaryCards({
   const withProvisional = (hint?: string): string | undefined =>
     provisional ? [provisional, hint].filter(Boolean).join(" · ") : hint;
 
-  const largest = useMemo(() => {
-    const located = dealerships.filter((d) => d.lat != null && d.lon != null);
-    return computeAccumulationClusters(
-      located,
-      parameters.accumulationRadiusKm,
-      parameters,
-    )
-      .filter((c) => c.count > 1)
-      .sort((a, b) => b.totalExposureEur - a.totalExposureEur)[0];
-  }, [dealerships, parameters]);
+  const whole = portfolio ?? shown;
+  const largest = useMemo(
+    () => largestAccumulations(whole, parameters, shown)[0],
+    [whole, shown, parameters],
+  );
   const largestEstimatedShare = useMemo(() => {
     if (!largest) return 0;
     const ids = new Set(largest.memberIds);
-    return estimatedExposure(dealerships.filter((d) => ids.has(d.id))).share;
-  }, [dealerships, largest]);
+    return estimatedExposure(whole.filter((d) => ids.has(d.id))).share;
+  }, [whole, largest]);
+  // Members of the largest accumulation that the filter hides.
+  const largestOutside = useMemo(() => {
+    if (!largest) return 0;
+    const shownIds = new Set(shown.map((d) => d.id));
+    return largest.memberIds.filter((id) => !shownIds.has(id)).length;
+  }, [shown, largest]);
 
   const stats: Stat[] = [
     {
       label: t("dashboard.locations"),
-      value: num(dealerships.length),
+      value: num(shown.length),
+      hint:
+        declined > 0
+          ? t("dashboard.kpi.declinedNotCounted", { count: declined })
+          : undefined,
       icon: Building2,
       info: { topic: "locations" },
     },
@@ -214,6 +228,11 @@ export function SummaryCards({
                 count: largest.count,
                 radius: parameters.accumulationRadiusKm,
               }),
+              largestOutside > 0
+                ? t("dashboard.kpi.accumulationOutsideFilter", {
+                    count: largestOutside,
+                  })
+                : "",
               estimatedShareSuffix(t, largestEstimatedShare),
             ]
               .filter(Boolean)

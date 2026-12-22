@@ -46,6 +46,29 @@ beforeEach(() => {
 });
 
 describe("SummaryCards", () => {
+  it("leaves declined sites out of the sums and says how many (KR-2)", () => {
+    const declined = site("x", 51.02, {
+      review: { status: "decline", at: "2026-12-01T00:00:00Z" },
+    });
+    renderWithProviders(
+      <SummaryCards dealerships={[...portfolio, declined]} />,
+    );
+    // Three locations, the sums of two.
+    expect(pageText()).toContain("davon 1 abgelehnt, nicht in den Summen");
+    expect(pageText()).toContain("2.000 €");
+    expect(pageText()).toContain("2.000.000 €");
+    expect(pageText()).not.toContain("3.000.000 €");
+  });
+
+  it("computes the largest accumulation over the whole portfolio (KR-6)", () => {
+    // The filter shows a; its neighbour b is outside the filter.
+    renderWithProviders(
+      <SummaryCards dealerships={[portfolio[0]]} portfolio={portfolio} />,
+    );
+    expect(pageText()).toContain("2.000.000 €");
+    expect(pageText()).toContain("inkl. 1 Standort außerhalb des Filters");
+  });
+
   it("labels the EAL tile per year and shows the sum and its basis", () => {
     renderWithProviders(<SummaryCards dealerships={portfolio} />);
     expect(screen.getByText("Hagel-EAL pro Jahr")).toBeTruthy();

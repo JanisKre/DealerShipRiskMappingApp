@@ -1,10 +1,14 @@
 import { hasEalBasis } from "@shared/estimates";
 import { countedWaybackVersion } from "@shared/imagery-wayback";
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
-import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
-import { scoreStoredSite } from "./recompute";
+import { BOUNDARY_UNDO_LIMIT, IMAGERY_RECOUNT } from "@shared/types";
+import { scoreAndCommit } from "./commit";
 import { withManualCount } from "@shared/recompute-site";
-import type { AnalyzedDealership } from "@shared/types";
+import type {
+  AnalyzedDealership,
+  DealershipChange,
+  DetectionResult,
+} from "@shared/types";
 import { type AppState, type StoreSet } from "./types";
 import { DETECTION_BOUNDARY_ATTEMPTS, saveBoundaryDraft } from "./runtime";
 import { withoutKey, withChange } from "./helpers";
@@ -22,13 +26,58 @@ async function rescoreForBoundary(
   what: string,
 ): Promise<void> {
   try {
-    const risk = await scoreStoredSite(site, get().parameters, { boundary });
-    const latest = get().dealerships.find((x) => x.id === site.id);
-    if (latest && latest.boundary === boundary)
-      get().upsertDealership({ ...latest, risk });
+    // Scored on the newest stored site (a value changed meanwhile counts).
+    await scoreAndCommit(get, site.id, (latest) =>
+      latest.boundary === boundary ? {} : null,
+    );
   } catch (err) {
     console.error(`Rescoring after ${what} failed (${site.id}):`, err);
   }
+}
+
+/** Date of the image a count was made on (ISO date), when known. */
+function countedImageDate(detection: DetectionResult): string | undefined {
+  const chosen = detection.imagery?.chosen;
+  return (chosen?.capturedAt ?? chosen?.wayback?.publishedAt)?.slice(0, 10);
+}
+
+/**
+ * History entry for a detector count replaced by a count on another image
+ * (or put back by its undo): old → new count and the image's date. Null
+ * when neither the count nor the image changed. The exposure follows the
+ * count, so a switch of image must stay traceable in the history.
+ */
+function imageryRecountChange(
+  before: DetectionResult,
+  after: DetectionResult,
+): Omit<DealershipChange, "at"> | null {
+  const imageDate = countedImageDate(after);
+  if (
+    before.vehicleCount === after.vehicleCount &&
+    before.imagery?.chosen.id === after.imagery?.chosen.id &&
+    countedImageDate(before) === imageDate
+  )
+    return null;
+  return {
+    kind: "vehicleCountChanged",
+    value: IMAGERY_RECOUNT,
+    from: before.vehicleCount,
+    to: after.vehicleCount,
+    ...(imageDate ? { imageDate } : {}),
+  };
+}
+
+/** `site` with its new detection and risk, the recount logged when it changed. */
+function withRecount(
+  site: AnalyzedDealership,
+  detection: DetectionResult,
+  risk: AnalyzedDealership["risk"],
+): AnalyzedDealership {
+  const next = { ...site, detection, risk };
+  const change = site.detection
+    ? imageryRecountChange(site.detection, detection)
+    : null;
+  return change ? withChange(next, change) : next;
 }
 
 /** Lot boundaries: edit, confirm, undo, revert, and the recount that follows. */
@@ -135,20 +184,24 @@ export function boundaryActions(
             boundary = before.boundary;
             continue;
           }
-          // Manual counts are read now: they may have been set meanwhile.
-          const detection = withManualCount(detected, before.detection);
-          const risk = await scoreStoredSite(d, get().parameters, {
-            detection,
-            boundary,
-          });
-          const current = get().dealerships.find((x) => x.id === id);
-          if (!current?.boundary) return;
-          if (current.boundary.polygon !== boundary.polygon) {
-            if (attempt >= DETECTION_BOUNDARY_ATTEMPTS) return;
+          // Scored on the newest stored site: manual counts and values are
+          // read when the score starts, and a change during it scores again
+          // (DEV-5: a value edited during the recount is not undone).
+          const outlined = boundary.polygon;
+          const outcome = await scoreAndCommit(get, id, (latest) =>
+            latest.boundary?.polygon === outlined
+              ? { detection: withManualCount(detected, latest.detection) }
+              : null,
+          );
+          if (outcome.status === "declined") {
+            // The outline was edited while the score ran: count it again.
+            const current = get().dealerships.find((x) => x.id === id);
+            if (!current?.boundary || attempt >= DETECTION_BOUNDARY_ATTEMPTS)
+              return;
             boundary = current.boundary;
             continue;
           }
-          get().upsertDealership({ ...current, detection, risk });
+          if (outcome.status !== "committed") return;
           set((s) => ({
             pendingBoundaryDetectionIds: s.pendingBoundaryDetectionIds.filter(
               (pendingId) => pendingId !== id,
@@ -177,7 +230,9 @@ export function boundaryActions(
 
     countVehiclesOnImage: async (id, wayback) => {
       const d = get().dealerships.find((x) => x.id === id);
-      if (!d?.detection || get().detectionUpdateIds.includes(id)) return null;
+      if (!d?.detection) return { skipped: "changed" };
+      // A count already runs for this site (a boundary save, another image).
+      if (get().detectionUpdateIds.includes(id)) return { skipped: "busy" };
       set((s) => ({
         detectionUpdateIds: [...s.detectionUpdateIds, id],
         detectionUpdateErrors: withoutKey(s.detectionUpdateErrors, id),
@@ -190,29 +245,44 @@ export function boundaryActions(
           get().parameters,
           wayback ?? undefined,
         );
-        const before = get().dealerships.find((x) => x.id === id);
-        // A boundary edited meanwhile is recounted by its own save.
-        if (!before?.detection || before.boundary !== d.boundary) return null;
-        // Same lot, so the counts over time still hold.
-        const timeline = before.detection.timeline;
-        const kept = withManualCount(detected, before.detection);
-        const detection = timeline
-          ? attachVehicleTimeline(kept, timeline)
-          : kept;
-        const risk = await scoreStoredSite(d, get().parameters, { detection });
-        const current = get().dealerships.find((x) => x.id === id);
-        if (!current || current.boundary !== d.boundary) return null;
-        get().upsertDealership({ ...current, detection, risk });
+        // A boundary edited meanwhile is recounted by its own save. The
+        // outline decides, not the object: a parameter change replaces the
+        // boundary object when only its review flag changes (DEV-6). The
+        // score runs on the newest stored site (values, manual count).
+        const outlined = d.boundary?.polygon;
+        const outcome = await scoreAndCommit(
+          get,
+          id,
+          (latest) => {
+            if (!latest.detection || latest.boundary?.polygon !== outlined)
+              return null;
+            // Same lot, so the counts over time still hold.
+            const timeline = latest.detection.timeline;
+            const kept = withManualCount(detected, latest.detection);
+            return {
+              detection: timeline
+                ? attachVehicleTimeline(kept, timeline)
+                : kept,
+            };
+          },
+          (site, latest) =>
+            withRecount(
+              { ...site, detection: latest.detection },
+              site.detection!,
+              site.risk,
+            ),
+        );
+        if (outcome.status !== "committed") return { skipped: "changed" };
+        const { site: after, before } = outcome;
         await get().saveSession();
-        const after = { ...current, detection, risk };
         return {
-          from: before.detection.vehicleCount,
+          from: before.detection!.vehicleCount,
           to: detected.vehicleCount,
           ealBefore: hasEalBasis(before) ? (before.risk?.eal ?? null) : null,
-          ealAfter: hasEalBasis(after) ? risk.eal : null,
+          ealAfter: hasEalBasis(after) ? (after.risk?.eal ?? null) : null,
           roofRemoved: detected.roofMask?.removed ?? null,
           previous: {
-            detection: before.detection,
+            detection: before.detection!,
             risk: before.risk,
             boundary: before.boundary,
           },
@@ -230,11 +300,11 @@ export function boundaryActions(
       const current = get().dealerships.find((x) => x.id === id);
       // A boundary changed since was recounted for that boundary.
       if (!current || current.boundary !== previous.boundary) return false;
-      get().upsertDealership({
-        ...current,
-        detection: previous.detection,
-        risk: previous.risk,
-      });
+      get().upsertDealership(
+        previous.detection
+          ? withRecount(current, previous.detection, previous.risk)
+          : { ...current, detection: previous.detection, risk: previous.risk },
+      );
       await get().saveSession();
       return true;
     },

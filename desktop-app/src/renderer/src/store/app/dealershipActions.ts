@@ -1,6 +1,7 @@
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
 import { isUserWebsiteSource, normalizeWebsiteUrl } from "@shared/website";
 import { scoreStoredSite } from "./recompute";
+import { scoreAndCommit } from "./commit";
 import { type AppState, type StoreSet } from "./types";
 import { removedIds } from "./runtime";
 import { withoutKey, withChange, withChanges } from "./helpers";
@@ -8,6 +9,14 @@ import { editHistory } from "@shared/renewal";
 import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
 import { sameHandCounts } from "@shared/review-signals";
+import type { DealershipChange } from "@shared/types";
+
+/**
+ * How long after a review decision a changed reason still belongs to that
+ * decision's history entry (the reason field saves on blur, after the
+ * status click). A later change of the reason gets an entry of its own.
+ */
+export const REVIEW_REASON_MERGE_MS = 15 * 60 * 1000;
 
 /** Single locations: metadata, notes, website, vehicle counts, removal. */
 export function dealershipActions(
@@ -67,24 +76,27 @@ export function dealershipActions(
     updateDealershipValues: async (id, patch) => {
       const current = get().dealerships.find((d) => d.id === id);
       if (!current) return;
-      const next = { ...current, ...patch };
+      // The values are stored at once; the rescore follows on the newest
+      // stored site, so a later edit (or a recount) is never overwritten by
+      // this one's older answer (DEV-6).
+      set((s) => ({
+        dealerships: s.dealerships.map((d) =>
+          d.id === id
+            ? withChanges({ ...d, ...patch }, editHistory(d, patch))
+            : d,
+        ),
+      }));
       // Exposure (declared value or count × vehicle value) and the severity
-      // cap depend on both values: an analysed location is rescored.
-      let risk = current.risk;
-      if (risk) {
+      // cap depend on both values: an analysed location is rescored. A
+      // failed rescore keeps the old risk; its parameter id no longer
+      // matches a changed vehicle value, so it shows as stale.
+      if (current.risk) {
         try {
-          risk = await scoreStoredSite(next, get().parameters);
+          await scoreAndCommit(get, id, (latest) => (latest.risk ? {} : null));
         } catch (err) {
           console.error(`Rescoring after a value change failed (${id}):`, err);
         }
       }
-      set((s) => ({
-        dealerships: s.dealerships.map((d) =>
-          d.id === id
-            ? withChanges({ ...d, ...patch, risk }, editHistory(d, patch))
-            : d,
-        ),
-      }));
       await get().saveSession();
     },
 
@@ -97,23 +109,40 @@ export function dealershipActions(
         dealerships: s.dealerships.map((d) => {
           if (!idSet.has(d.id)) return d;
           if (d.review?.status === status && d.review.reason === text) return d;
-          return withChange(
-            {
-              ...d,
-              review: {
-                status,
-                ...(text ? { reason: text } : {}),
-                ...(editor ? { editor } : {}),
-                at,
-              },
-            },
-            {
-              kind: "reviewStatusChanged",
-              value: status,
+          const next = {
+            ...d,
+            review: {
+              status,
               ...(text ? { reason: text } : {}),
+              ...(editor ? { editor } : {}),
+              at,
             },
-            at,
-          );
+          };
+          const entry: Omit<DealershipChange, "at"> = {
+            kind: "reviewStatusChanged",
+            value: status,
+            ...(text ? { reason: text } : {}),
+          };
+          // A reason typed right after the decision completes its entry
+          // instead of logging the same decision a second time.
+          const history = d.history ?? [];
+          const last = history.at(-1);
+          if (
+            d.review?.status === status &&
+            last?.kind === "reviewStatusChanged" &&
+            last.value === status &&
+            last.editor === editor &&
+            Date.parse(at) - Date.parse(last.at) <= REVIEW_REASON_MERGE_MS
+          ) {
+            return {
+              ...next,
+              history: [
+                ...history.slice(0, -1),
+                { ...entry, at, ...(editor ? { editor } : {}) },
+              ],
+            };
+          }
+          return withChange(next, entry, at);
         }),
       }));
       await get().saveSession();
@@ -254,63 +283,66 @@ export function dealershipActions(
       if (count != null && (!Number.isInteger(count) || count < 0)) return;
       const current = get().dealerships.find((d) => d.id === id);
       if (!current?.detection) return;
-      const detection = {
-        ...current.detection,
-        ...(count == null
-          ? {
-              manualVehicleCount: undefined,
-              manualVehiclePoints: undefined,
-              manualVehicleRemovedPoints: undefined,
-            }
-          : { manualVehicleCount: count }),
-      };
-      const risk = await scoreStoredSite(current, get().parameters, {
-        detection,
-      });
-      const latest = get().dealerships.find((d) => d.id === id);
-      if (latest)
-        get().upsertDealership(
-          withChange(
-            { ...latest, detection, risk },
-            {
-              kind: "vehicleCountChanged",
-              from:
-                current.detection.manualVehicleCount ??
-                current.detection.vehicleCount,
-              ...(count != null ? { to: count } : {}),
-            },
-          ),
-        );
-      await get().saveSession();
+      // Built on the newest stored detection: a recount that finishes
+      // while this scores is kept, with this manual count on top (DEV-6).
+      const outcome = await scoreAndCommit(
+        get,
+        id,
+        (latest) =>
+          latest.detection
+            ? {
+                detection: {
+                  ...latest.detection,
+                  ...(count == null
+                    ? {
+                        manualVehicleCount: undefined,
+                        manualVehiclePoints: undefined,
+                        manualVehicleRemovedPoints: undefined,
+                      }
+                    : { manualVehicleCount: count }),
+                },
+              }
+            : null,
+        (site, before) =>
+          withChange(site, {
+            kind: "vehicleCountChanged",
+            from:
+              before.detection!.manualVehicleCount ??
+              before.detection!.vehicleCount,
+            ...(count != null ? { to: count } : {}),
+          }),
+      );
+      if (outcome.status === "committed") await get().saveSession();
     },
 
     saveManualVehicleDetection: async (id, count, points, removedPoints) => {
       if (!Number.isInteger(count) || count < 0) return;
       const current = get().dealerships.find((d) => d.id === id);
       if (!current?.detection) return;
-      const detection = {
-        ...current.detection,
-        manualVehicleCount: count,
-        manualVehiclePoints: points.length > 0 ? points : undefined,
-        manualVehicleRemovedPoints:
-          removedPoints.length > 0 ? removedPoints : undefined,
-      };
-      const risk = await scoreStoredSite(current, get().parameters, {
-        detection,
-      });
-      const latest = get().dealerships.find((d) => d.id === id);
-      if (latest)
-        get().upsertDealership(
-          withChange(
-            { ...latest, detection, risk },
-            {
-              kind: "vehiclesReviewed",
-              from: current.detection.vehicleCount,
-              to: count,
-            },
-          ),
-        );
-      await get().saveSession();
+      // Built on the newest stored detection (see updateManualVehicleCount).
+      const outcome = await scoreAndCommit(
+        get,
+        id,
+        (latest) =>
+          latest.detection
+            ? {
+                detection: {
+                  ...latest.detection,
+                  manualVehicleCount: count,
+                  manualVehiclePoints: points.length > 0 ? points : undefined,
+                  manualVehicleRemovedPoints:
+                    removedPoints.length > 0 ? removedPoints : undefined,
+                },
+              }
+            : null,
+        (site, before) =>
+          withChange(site, {
+            kind: "vehiclesReviewed",
+            from: before.detection!.vehicleCount,
+            to: count,
+          }),
+      );
+      if (outcome.status === "committed") await get().saveSession();
     },
 
     refreshStockRange: async (id) => {

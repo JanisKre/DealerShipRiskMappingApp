@@ -24,6 +24,7 @@ import {
   isAreaEstimatedDetection,
 } from "@shared/risk-math";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { riskParametersId } from "@shared/risk-parameters-id";
 import type { RiskParameters } from "@shared/types";
 import type { RiskBoundary } from "@shared/recompute-site";
 
@@ -115,6 +116,8 @@ export async function scoreRisk(
     capacityEstimate: Math.round(capacityEstimate),
     confidence,
     modelVersion: RISK_MODEL_VERSION,
+    // The site's parameters (own vehicle value applied by the caller).
+    parametersId: riskParametersId(parameters),
     evidence,
     ...(natCat ? { natCat } : {}),
     limitations: riskLimitations(

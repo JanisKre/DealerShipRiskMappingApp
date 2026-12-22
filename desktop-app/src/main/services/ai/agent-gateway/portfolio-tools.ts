@@ -140,7 +140,7 @@ export function comparePortfolios(
     notListed: Math.max(0, changes.length - max),
     limitations: [
       ...SCREENING_LIMITATIONS,
-      "Locations are matched by id, then by name; a renamed location with a new id shows as removed and added.",
+      "Locations are matched by contract number, then id, address and name; several candidates in one step match nothing, and a renamed location with a new id, a new address and no contract number shows as removed and added.",
       "The comparison uses the stored hail EAL of each side; a location without a vehicle count enters the deltas with 0 EUR.",
     ],
   };

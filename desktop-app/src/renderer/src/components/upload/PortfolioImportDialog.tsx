@@ -67,19 +67,32 @@ export function usePortfolioImport(onImported?: () => void): {
           state.sessionId !== watch.sessionId
         )
           return;
-        const failed = Object.keys(state.analysisErrors).length;
-        notify.success(
-          t("portfolioImport.analysisDone", {
+        // Sites that failed (address not found, analysis error) are not
+        // counted as analyzed: "2 of 4 analyzed", not "4 analyzed" (VB-8).
+        const failed = Math.min(
+          Object.keys(state.analysisErrors).length,
+          watch.count,
+        );
+        if (failed === 0) {
+          notify.success(
+            t("portfolioImport.analysisDone", {
+              count: watch.count,
+              name: watch.name,
+            }),
+          );
+          return;
+        }
+        notify.warning(
+          t("portfolioImport.analysisDonePartial", {
             count: watch.count,
+            analyzed: watch.count - failed,
             name: watch.name,
           }),
-          failed > 0
-            ? {
-                description: t("portfolioImport.analysisFailedSome", {
-                  count: failed,
-                }),
-              }
-            : undefined,
+          {
+            description: t("portfolioImport.analysisFailedSome", {
+              count: failed,
+            }),
+          },
         );
       }),
     [t],

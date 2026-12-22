@@ -475,16 +475,16 @@ const REPORTS: Section[] = [
     title: { en: "Scope and notes", de: "Umfang und Notizen", fr: "Étendue et notes" },
     body: {
       en: [
-        "When a dashboard filter narrows the list, the menu asks for the scope: “Filtered selection” or “Whole portfolio”. Accumulations are always computed over the whole portfolio and shown for the selected sites, and the export says so. The portfolio file always holds everything.",
-        "“Include notes and history in report and Excel” is off by default. Switched on, the exports also carry your notes, review reasons, initials, the change history and the log of parameter changes. The review status itself is always printed.",
+        "When a dashboard filter narrows the list, the menu asks for the scope: “Filtered selection” or “Whole portfolio”. Accumulations are always computed over the whole portfolio and shown for the selected sites, and the export says so. The portfolio file follows the same choice.",
+        "“Include notes and history in report, Excel and portfolio file” is off by default. Switched on, the exports and the portfolio file also carry your notes, review reasons, initials, the change history and the log of parameter changes. The review status itself is always printed.",
       ],
       de: [
-        "Schränkt ein Dashboard-Filter die Liste ein, fragt das Menü nach dem Umfang: „Gefilterte Auswahl“ oder „Ganzes Portfolio“. Kumulationen werden immer über das ganze Portfolio berechnet und für die ausgewählten Standorte gezeigt; der Export sagt das dazu. Die Portfolio-Datei enthält immer alles.",
-        "„Notizen und Verlauf in Bericht und Excel aufnehmen“ ist ab Werk aus. Eingeschaltet enthalten die Exporte auch deine Notizen, Begründungen, Kürzel, den Änderungsverlauf und das Protokoll der Parameteränderungen. Der Prüfstatus selbst wird immer gedruckt.",
+        "Schränkt ein Dashboard-Filter die Liste ein, fragt das Menü nach dem Umfang: „Gefilterte Auswahl“ oder „Ganzes Portfolio“. Kumulationen werden immer über das ganze Portfolio berechnet und für die ausgewählten Standorte gezeigt; der Export sagt das dazu. Die Portfolio-Datei folgt derselben Wahl.",
+        "„Notizen und Verlauf in Bericht, Excel und Portfolio-Datei aufnehmen“ ist ab Werk aus. Eingeschaltet enthalten die Exporte und die Portfolio-Datei auch deine Notizen, Begründungen, Kürzel, den Änderungsverlauf und das Protokoll der Parameteränderungen. Der Prüfstatus selbst wird immer gedruckt.",
       ],
       fr: [
-        "Lorsqu’un filtre du tableau de bord restreint la liste, le menu demande l’étendue : « Sélection filtrée » ou « Portefeuille entier ». Les cumuls sont toujours calculés sur le portefeuille entier et affichés pour les sites sélectionnés ; l’export le précise. Le fichier portefeuille contient toujours tout.",
-        "« Inclure notes et historique dans le rapport et Excel » est désactivé par défaut. Activé, les exports contiennent aussi vos notes, motifs, initiales, l’historique des modifications et celui des paramètres. Le statut d’examen lui-même est toujours imprimé.",
+        "Lorsqu’un filtre du tableau de bord restreint la liste, le menu demande l’étendue : « Sélection filtrée » ou « Portefeuille entier ». Les cumuls sont toujours calculés sur le portefeuille entier et affichés pour les sites sélectionnés ; l’export le précise. Le fichier portefeuille suit le même choix.",
+        "« Inclure notes et historique dans le rapport, Excel et le fichier portefeuille » est désactivé par défaut. Activé, les exports et le fichier portefeuille contiennent aussi vos notes, motifs, initiales, l’historique des modifications et celui des paramètres. Le statut d’examen lui-même est toujours imprimé.",
       ],
     },
   },

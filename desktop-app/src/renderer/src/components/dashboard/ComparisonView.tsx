@@ -103,7 +103,7 @@ export function useSaveSnapshot(onSaved?: () => void): {
  * Compares the active portfolio against a saved snapshot or portfolio (last
  * year's state, for a renewal): per location the change in vehicles,
  * exposure, EAL, zone, declared value, limit, deductible and accumulation
- * (matched by id, otherwise by name), the portfolio totals before and
+ * (matched by contract number, id, address, then name), the portfolio totals before and
  * after, and an Excel export of the whole comparison.
  */
 export function ComparisonView({

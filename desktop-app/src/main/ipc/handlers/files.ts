@@ -52,11 +52,17 @@ export function registerFileHandlers(): void {
   );
 
   // Exports read the saved portfolio; the window saves before it asks.
-  handle(IPC.exportPortfolioFile, async ({ sessionId, locale }) => ({
-    path: rememberExport(
-      await exportPortfolioFile(storedSession(sessionId, true), locale),
-    ),
-  }));
+  handle(
+    IPC.exportPortfolioFile,
+    async ({ sessionId, locale, includeNotes, siteIds }) => ({
+      path: rememberExport(
+        await exportPortfolioFile(storedSession(sessionId, true), locale, {
+          includeNotes,
+          siteIds,
+        }),
+      ),
+    }),
+  );
   handle(IPC.importPortfolioFile, (request) =>
     importPortfolioFile(request?.locale),
   );

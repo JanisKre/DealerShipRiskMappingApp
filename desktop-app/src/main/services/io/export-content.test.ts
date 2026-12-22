@@ -7,6 +7,7 @@ import {
   methodFacts,
   siteCalibrationText,
   siteNetCells,
+  siteProvenance,
   sourceName,
 } from "./export-content";
 import {
@@ -167,5 +168,45 @@ describe("hail zone source", () => {
     expect(exportLabels("de").clusterScenario("15 %")).toBe(
       "Schadenszenario 15 %",
     );
+  });
+});
+
+describe("analysis date (UW-6)", () => {
+  it("stays on the analysis when only contract data changed", () => {
+    // Rescored today after a new sum insured: computedAt moves, the
+    // analysis (lot and count) is from November.
+    const d = site({
+      history: [
+        { at: "2026-11-24T17:34:00.000Z", kind: "analyzed", to: 100 },
+        {
+          at: "2026-12-21T09:00:00.000Z",
+          kind: "contractChanged",
+          field: "assetValue",
+          after: 2_000_000,
+        },
+      ],
+      risk: { ...site().risk!, computedAt: "2026-12-21T09:00:01.000Z" },
+    });
+    expect(siteProvenance(d).analysedAt).toBe("2026-11-24");
+  });
+
+  it("follows a later count, and falls back to the risk timestamp", () => {
+    const counted = site({
+      history: [{ at: "2026-11-24T17:34:00.000Z", kind: "analyzed" }],
+      detection: {
+        ...site().detection!,
+        evidence: {
+          source: "dealer_vehicles",
+          retrievedAt: "2026-11-25T08:00:00.000Z",
+          method: "detector",
+          confidence: 0.8,
+          fallbackUsed: false,
+          limitations: [],
+        },
+      },
+    });
+    expect(siteProvenance(counted).analysedAt).toBe("2026-11-25");
+    // Old portfolios without a dated analysis keep the risk's date.
+    expect(siteProvenance(site()).analysedAt).toBe("2026-12-01");
   });
 });

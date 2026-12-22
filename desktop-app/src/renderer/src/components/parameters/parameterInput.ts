@@ -1,3 +1,5 @@
+import type { RiskParameters } from "@shared/types";
+
 /** Validation rule of one parameter field. */
 export type ParameterInputRule = {
   min: number;
@@ -143,4 +145,29 @@ export function toPercentDisplay(value: number): number {
 /** The stored share for a typed percentage. */
 export function fromPercentDisplay(value: number): number {
   return Math.round((value / 100) * 1e10) / 1e10;
+}
+
+/** The three hail severity class shares p_S, p_M, p_L. */
+const HAIL_SHARE_KEYS = [
+  "hailShareSmall",
+  "hailShareMedium",
+  "hailShareLarge",
+] as const;
+
+/**
+ * Whether setting `key` to `value` leaves all three hail class shares at 0.
+ * The shares are normalized by their sum, so a zero sum is no distribution:
+ * the hail EAL would silently fall to 0 € (QA-3). Other keys never do.
+ */
+export function leavesNoHailShare(
+  parameters: Pick<RiskParameters, (typeof HAIL_SHARE_KEYS)[number]>,
+  key: string,
+  value: number,
+): boolean {
+  if (!(HAIL_SHARE_KEYS as readonly string[]).includes(key)) return false;
+  const sum = HAIL_SHARE_KEYS.reduce(
+    (total, k) => total + (k === key ? value : parameters[k]),
+    0,
+  );
+  return !(sum > 0);
 }

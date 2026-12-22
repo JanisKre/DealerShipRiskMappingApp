@@ -138,6 +138,12 @@ export const RiskAssessmentSchema = z.object({
   /** Overall reliability of the result, separate from hazard severity. */
   confidence: z.number().min(0).max(1).optional(),
   modelVersion: z.string().optional(),
+  /**
+   * Fingerprint of the parameters the result was computed with
+   * (shared/risk-parameters-id.ts). Absent on results stored before it
+   * existed: their parameter set is unknown.
+   */
+  parametersId: z.string().max(40).optional(),
   evidence: z.array(RiskEvidenceSchema).optional(),
   /** Provider assessment used to override the screening hail proxy. */
   natCat: NatCatAssessmentSchema.optional(),

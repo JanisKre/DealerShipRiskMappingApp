@@ -8,6 +8,7 @@ vi.mock("electron", () => ({ app: { getPath: () => tmpdir() } }));
 import Database from "better-sqlite3";
 import {
   MIGRATION_BACKUPS_KEPT,
+  migrationBackupNames,
   migrateDatabase,
   moveApiCache,
   pruneOldBackups,
@@ -45,6 +46,42 @@ describe("pruneOldBackups", () => {
         .map((s) => `dealership-risk.db.backup-${s}`),
     );
     expect(readdirSync(dir)).toContain("other.backup-2020");
+  });
+
+  it("never rotates the restore's kept copy or other files of the prefix", () => {
+    dir = mkdtempSync(join(tmpdir(), "drm-backups-"));
+    const db = join(dir, "dealership-risk.db");
+    writeFileSync(db, "");
+    // The oldest file is the database kept aside by a restore.
+    const kept = `${db}.backup-2025-01-01T00-00-00-000Z-before-restore`;
+    const others = [
+      kept,
+      `${kept}-wal`,
+      `${kept}-shm`,
+      `${db}.backup-restore-pending`,
+      `${db}.backup-restore-candidate`,
+    ];
+    for (const name of others) writeFileSync(name, "");
+    const stamps = [
+      "2026-01-01T00-00-00-000Z",
+      "2026-03-01T00-00-00-000Z",
+      "2026-06-01T00-00-00-000Z",
+      "2026-09-01T00-00-00-000Z",
+    ];
+    for (const s of stamps) writeFileSync(`${db}.backup-${s}`, "");
+
+    expect(migrationBackupNames(db).sort()).toEqual(
+      stamps.map((s) => `dealership-risk.db.backup-${s}`),
+    );
+    expect(pruneOldBackups(db)).toEqual([
+      "dealership-risk.db.backup-2026-01-01T00-00-00-000Z",
+    ]);
+    const left = readdirSync(dir);
+    for (const name of others)
+      expect(left).toContain(name.slice(dir.length + 1));
+    // Not opened for the cache clean-up either (an empty file is no
+    // database, so opening it would have been attempted and logged).
+    expect(stripCacheFromBackups(db)).toEqual([]);
   });
 });
 

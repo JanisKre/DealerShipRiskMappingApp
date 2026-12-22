@@ -30,7 +30,7 @@ import { getSettings } from "./settings.service";
  * native dialog, the app restarts, and the next start swaps the files
  * before the database is opened. The current database is kept as
  * `dealership-risk.db.backup-<time>-before-restore` next to the migration
- * backups.
+ * backups; their rotation leaves it alone (`migrationBackupNames`).
  */
 
 export const DATABASE_FILE = "dealership-risk.db";

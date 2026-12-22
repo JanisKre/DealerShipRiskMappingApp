@@ -265,6 +265,26 @@ export interface ImpactSite {
   exposureEur: number;
 }
 
+/**
+ * Which located sites a hail event's figures, hit list and dealer notice
+ * count (CL-8). Existing business only (`insured === true`, the app's
+ * definition of the book: unset reads as new business, as in the filter):
+ * a claims work list and a notice to the dealerships are for customers.
+ * `includeNewBusiness` adds the rest, for a stress test of the prospects.
+ * `left` are the sites left out, so the card can say how many of them the
+ * event reached.
+ */
+export function eventSiteScope<T extends { insured?: boolean }>(
+  sites: readonly T[],
+  includeNewBusiness: boolean,
+): { counted: T[]; left: T[] } {
+  if (includeNewBusiness) return { counted: [...sites], left: [] };
+  const counted: T[] = [];
+  const left: T[] = [];
+  for (const site of sites) (site.insured === true ? counted : left).push(site);
+  return { counted, left };
+}
+
 /** Damage fraction of the exposure per hail class. */
 export type ClassDamage = Record<RadarHailClass, number>;
 

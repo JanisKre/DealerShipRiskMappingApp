@@ -41,6 +41,25 @@ export interface VehicleRecount {
   };
 }
 
+/**
+ * A count on another image that stored nothing: another count of the site
+ * was running (`busy`), or the site, its outline or its detection changed
+ * while it ran (`changed`; the change is counted and scored by itself).
+ */
+export interface VehicleRecountSkipped {
+  skipped: "busy" | "changed";
+}
+
+/** What a rescore after a parameter change left behind. */
+export interface ParameterRescoreOutcome {
+  /**
+   * Analysed sites that keep a risk computed with other parameters: their
+   * rescore failed. 0 when every site was rescored, or when a newer change
+   * or another portfolio took over (that run reports for itself).
+   */
+  failed: number;
+}
+
 export interface AppState {
   sessionId: string | null;
   sessionName: string;
@@ -175,8 +194,10 @@ export interface AppState {
       log?: ParameterLogEntry[];
     },
   ) => void;
-  updateParameters: (patch: Partial<RiskParameters>) => Promise<void>;
-  resetParameters: () => Promise<void>;
+  updateParameters: (
+    patch: Partial<RiskParameters>,
+  ) => Promise<ParameterRescoreOutcome>;
+  resetParameters: () => Promise<ParameterRescoreOutcome>;
   upsertDealership: (d: AnalyzedDealership) => void;
   updateBoundary: (
     id: string,
@@ -199,12 +220,12 @@ export interface AppState {
    * rescores; a manual count and the counts over time are kept. Returns the
    * model counts and hail EALs before and after (null EAL: none), how many
    * detections the roof mask removed, and the previous state for an undo;
-   * null when the site changed meanwhile.
+   * otherwise why nothing was stored (`VehicleRecountSkipped`).
    */
   countVehiclesOnImage: (
     id: string,
     wayback: WaybackImage | null,
-  ) => Promise<VehicleRecount | null>;
+  ) => Promise<VehicleRecount | VehicleRecountSkipped>;
   /**
    * Undoes `countVehiclesOnImage`: puts the previous detection and risk back,
    * unless the boundary changed since. Returns whether it did.

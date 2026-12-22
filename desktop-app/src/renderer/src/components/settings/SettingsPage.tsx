@@ -46,7 +46,7 @@ import { NatCatSettingsCard } from "./NatCatSettingsCard";
 import { SiteQuestionsSettingsCard } from "./SiteQuestionsSettingsCard";
 import { SettingInfo } from "./SettingInfo";
 import { SettingRow } from "./SettingRow";
-import { AiPolicyNotice } from "./ManagedPolicy";
+import { AiPolicyNotice, PolicyInvalidNotice } from "./ManagedPolicy";
 import { BackupCard } from "./BackupCard";
 import { WeatherServiceCard } from "./WeatherServiceCard";
 
@@ -175,6 +175,9 @@ export function SettingsPage(): React.JSX.Element {
           {t("settings.subtitle")}
         </p>
       </header>
+
+      {/* Above the tabs: an ignored policy file affects every tab. */}
+      <PolicyInvalidNotice />
 
       <Tabs value={section} onValueChange={selectSection}>
         <TabsList className="grid w-full grid-cols-3">

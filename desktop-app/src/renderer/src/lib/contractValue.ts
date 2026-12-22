@@ -13,6 +13,7 @@ export function contractValueText(
     return value ? t("workflow.business.existing") : t("workflow.business.new");
   if (typeof value === "number")
     return field === "assetValue" ||
+      field === "vehicleValueEur" ||
       field === "productLimitEur" ||
       field === "deductibleEur"
       ? eur(value)

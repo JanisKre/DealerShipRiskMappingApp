@@ -13,6 +13,7 @@ import {
 import type { AnalyzedDealership } from "@shared/types";
 import { dealershipHailZone } from "@shared/risk-math";
 import { zoneCapacities } from "@shared/capacity";
+import { declinedCount } from "@shared/review-scope";
 import {
   Card,
   CardContent,
@@ -219,6 +220,15 @@ export function HailZoneDistribution({
           <div className="mt-3 space-y-2 border-t pt-3">
             <div className="text-xs font-medium">
               {t("dashboard.zones.capacityTitle")}
+              {/* Declined sites use no capacity (shared/capacity.ts). */}
+              {declinedCount(dealerships) > 0 && (
+                <span className="font-normal text-muted-foreground">
+                  {" · "}
+                  {t("dashboard.kpi.declinedNotCounted", {
+                    count: declinedCount(dealerships),
+                  })}
+                </span>
+              )}
             </div>
             <ul className="space-y-2">
               {capacities.map(({ zone, use }) => {

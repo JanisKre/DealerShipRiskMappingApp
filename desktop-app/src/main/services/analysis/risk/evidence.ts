@@ -13,6 +13,7 @@ import {
   type HailCalibration,
 } from "@shared/risk-math";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import { HAIL_ZONE_PLACEHOLDER_PREFIX } from "@shared/hail-zone-source";
 import type { RiskBoundary } from "@shared/recompute-site";
 
 export function riskEvidence(
@@ -118,14 +119,19 @@ const NO_WEATHER_SERVICE_SOURCE = "No weather service";
 /** Zone evidence names when no weather data stands behind the zone. */
 export const ZONE_SOURCE_NO_SERVICE = "No postcode zone, no weather service";
 export const ZONE_SOURCE_UNREACHABLE = "Weather service unreachable";
-export const HAIL_ZONE_NO_SERVICE =
-  "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service is switched off";
-export const HAIL_ZONE_UNREACHABLE =
-  "Hail zone is a neutral placeholder, not an estimate: no postcode hail zone and the weather service could not be reached";
+export const HAIL_ZONE_NO_SERVICE = `${HAIL_ZONE_PLACEHOLDER_PREFIX}: no postcode hail zone and the weather service is switched off`;
+export const HAIL_ZONE_UNREACHABLE = `${HAIL_ZONE_PLACEHOLDER_PREFIX}: no postcode hail zone and the weather service could not be reached`;
 export const HAIL_EAL_PLACEHOLDERS =
   "Hail EAL frequency and severity parameters are uncalibrated placeholders";
 export const HAIL_EAL_OWN_VALUES =
   "Hail EAL frequency and severity parameters are own values, not calibrated against loss data";
+/**
+ * Follows the provider name when a NatCat provider returns hazard classes or
+ * scores without frequencies or return periods. Stored in English like every
+ * other limitation and translated in the UI (AK-19).
+ */
+export const NATCAT_SCORES_ONLY_SUFFIX =
+  " provides hazard classes/scores only; without frequency or loss data the EAL remains a screening model";
 /** Prefix of the limitation for calibrated values; source and date follow. */
 export const HAIL_EAL_CALIBRATED_PREFIX = "Hail EAL parameters calibrated: ";
 
@@ -266,9 +272,7 @@ export function riskLimitations(
         hazard.returnPeriodYears == null,
     )
   ) {
-    limitations.push(
-      `${natCat.provider} liefert Hazard-Klassen/Scores; die EAL bleibt ohne Frequenz- oder Verlustdaten ein Screening-Modell`,
-    );
+    limitations.push(`${natCat.provider}${NATCAT_SCORES_ONLY_SUFFIX}`);
   }
   if (boundary?.source === "synthetic")
     limitations.push("Synthetic lot boundary used");

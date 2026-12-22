@@ -26,7 +26,10 @@ import { usePortfolioImport } from "@renderer/components/upload/PortfolioImportD
 import { largestAccumulations } from "@renderer/components/dashboard/AccumulationClusterTable";
 import { DashboardAssistant } from "@renderer/components/dashboard/DashboardAssistant";
 import { DealershipDetailDialog } from "@renderer/components/dashboard/DealershipDetailDialog";
-import { ModelVersionBanner } from "@renderer/components/dashboard/ModelVersionBanner";
+import {
+  ModelVersionBanner,
+  StaleParametersBanner,
+} from "@renderer/components/dashboard/ModelVersionBanner";
 import { PortfolioFilterBar } from "@renderer/components/dashboard/PortfolioFilterBar";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
@@ -261,8 +264,8 @@ export function DashboardPage(): React.JSX.Element {
   // No accumulations: the KPI already says "none", so the empty tile is left
   // out instead of repeating it.
   const hasAccumulations = useMemo(
-    () => largestAccumulations(filtered, parameters).length > 0,
-    [filtered, parameters],
+    () => largestAccumulations(dealerships, parameters, filtered).length > 0,
+    [dealerships, filtered, parameters],
   );
   const visibleTiles = tileOrder.filter(
     (id) => id !== "clusters" || hasAccumulations,
@@ -524,6 +527,7 @@ export function DashboardPage(): React.JSX.Element {
           >
             <DashboardTabPanel className="mt-0 space-y-5 p-4 sm:p-6 lg:p-8">
               <ModelVersionBanner dealerships={dealerships} />
+              <StaleParametersBanner dealerships={dealerships} />
               {/* Follows the filters, like the KPI figures it qualifies. */}
               <DataCompletenessBanner
                 dealerships={filtered}

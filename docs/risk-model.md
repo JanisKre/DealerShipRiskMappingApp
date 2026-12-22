@@ -18,6 +18,40 @@ The orchestration entry point is
 Every new risk result includes a model version, overall confidence, source
 evidence, and limitations.
 
+## Parameter set of a result (December 2026)
+
+A risk result also carries `parametersId`, a fingerprint of the parameters
+it was computed with (`desktop-app/src/shared/risk-parameters-id.ts`). It is
+a short, versioned hash (`p1-…`, djb2) over the parameters the site score
+reads, as they applied to that site: vehicle values (the site's own vehicle
+value included), m² per vehicle, λ per hail zone, p and S per severity
+class, and the calibration status, source and date. Parameters the score
+does not read (accumulation radius, PML fractions, alert and boundary
+settings) are not part of it; a unit test checks that changing any of them
+leaves the score unchanged.
+
+The id is a bookkeeping aid, not part of the methodology: the EAL formula
+and all figures are unchanged. It is used to keep a portfolio from mixing
+two parameter sets without a sign of it:
+
+- A rescore after a parameter change that fails for some sites (or as a
+  whole) reports how many keep the old parameters' risk; the dashboard and
+  the parameters page show a notice with "Recalculate" while any result's
+  id differs from the parameters in force.
+- A site that was being analysed when the parameters changed comes back
+  scored with the parameters it started with; it is scored again with the
+  ones in force before it is kept.
+- A value edit, manual count or recount writes its risk only while the
+  inputs it was computed from, and the parameters, are still the stored
+  ones; otherwise it is computed again on the newest inputs.
+- An export waits for a running parameter rescore (up to 30 s) and refuses
+  otherwise, so a report never pairs new parameters with old EALs.
+
+Limitation: results stored before the id existed have none. Their
+parameter set is unknown, and they are not reported as stale on that
+ground alone; the next parameter change or recalculation gives them one.
+The export does not yet print the id per row.
+
 ## Net view, declared value and calibration status (December 2026)
 
 A review of the underwriting view found four gaps: the EAL and the loss
@@ -72,7 +106,8 @@ L = 500,000 €: gross EAL 20,800 €, net 14,300 €; scenario 375,000 € gros
   rescores the site.
 - **Counted against declared** (`declaredVsCounted`): with a count (manual
   or by the model) and a declared value, the tab shows both, the difference
-  and the ratio. More than 10 % above the declared value is worded as a
+  and the gap as a share of the declared value (|counted − declared| ÷
+  declared, `differenceShare`; not the counted share). More than 10 % above the declared value is worded as a
   hint of possible under-insurance, more than 10 % below as a declared value
   above the counted stock, within ±10 % as matching. The 10 % band
   (`DECLARED_VALUE_TOLERANCE`) is a screening tolerance for an average
@@ -97,6 +132,16 @@ stays "placeholder": the calibrated values are still pending.
 stored "placeholder" with edited λ, p or S counts as "own values", because
 the figures are then no longer the shipped placeholders.
 
+- **"Calibrated" is a record, not a switch.** It can only be chosen once
+  the source and the date of the calibration are entered
+  (`canMarkCalibrated`). Once calibrated, a change to any of λ, p or S, or
+  removing the source or the date, sets the status back to "own values"
+  (`withCalibrationFollowingEdit`, applied to every parameter change in the
+  renderer store), so an ad-hoc edit never keeps the calibration seal and
+  the lifted confidence cap. A change that brings its own status (a
+  template, a reset, an undo) is taken as it is. A status stored as
+  "calibrated" without a source in an older portfolio or template is not
+  rewritten; it is shown as "source not stated".
 - **Limitation text** of every result: the placeholder sentence, "own
   values, not calibrated against loss data (source, date)" or "parameters
   calibrated: source, date" (`hailCalibrationLimitation` in
@@ -273,6 +318,11 @@ Fixtures in `risk.service.test.ts`, `shared/risk-math.test.ts` and
   longer carries the CAPE method, data version and model grid of a real
   answer: method "neutral placeholder after a failed weather lookup",
   spatial resolution "none", no data version.
+- **Placeholder zone in the site detail.** The stored `zoneSource` stays
+  "estimated" for both cases; the detail dialog and the AI context read the
+  zone's limitation (`hailZoneSourceKey` in `shared/hail-zone-source.ts`) and
+  name a zone without weather data a placeholder, not an estimate from
+  weather data. The zone value itself is unchanged.
 - **Radar steps per day** count distinct 5-minute scans with a cell over the
   site; two cells in one scan were counted as two steps.
 
@@ -522,6 +572,12 @@ missing or differ.
   scenario per accumulation is exposure × `scenarioDamageMedium` (15 %); it
   replaces the former PML tile on the dashboard and is not a PML from a
   catastrophe model.
+- **Optional AI chat context**: the figure `computePML` returns (exposure in
+  the densest `pmlClusterRadiusKm` circle × `pmlDamageFraction100`) reaches
+  the assistant as a "stress figure (not a PML, no return period)", and the
+  accumulation line as "loss scenario (exposure × 15 %)"; the assistant is
+  told never to call either a PML or a 100-year loss. No event set or
+  frequency stands behind the `pml*` parameters, whatever their names say.
 - **Review notes** are fixed rules: hail zone ≥ `alertHailZone` (5), share of
   the portfolio EAL ≥ `alertEalPortfolioShare` (20 %), an accumulation with
   exposure ≥ `accumulationReinsureThresholdEur`, and data-quality checks
@@ -550,7 +606,9 @@ result of the risk model and changes no score and no EAL. Code:
 - **Counted against a capacity** is the exposure of every location in the
   accumulation or zone: existing business and new business, including rows
   without a business type. Bound and new are reported separately; they are
-  not weighted differently.
+  not weighted differently. Declined sites count against no capacity (see
+  "Declined sites" below); `capacityUse` reports their exposure apart as
+  `declinedEur`.
 - **Status**: below 50 % free, 50 % to under 100 % partly used, 100 % or
   more exhausted — the same cut points as the pricing hint.
 - **What one location adds** (detail dialog): the accumulation is the chain
@@ -561,6 +619,43 @@ result of the risk model and changes no score and no EAL. Code:
   many groups it joins. Added = with − without; the share of the remainder
   is added ÷ (capacity − without). The note appears from 50 % use, or when
   the location's hail zone has a capacity that is at least half used.
+
+### Declined sites and the basis of the accumulations (December 2026)
+
+Review findings KR-2, UW-18 and KR-6. Code: `shared/review-scope.ts`,
+`computeAccumulationClusters` in `shared/risk-math.ts`, `shared/capacity.ts`.
+
+- **Declined sites** (review status "ablehnen" / decline) are no longer part
+  of the book. They stay in the portfolio (list, map, detail, site rows of
+  every export) but enter no accumulation (they neither join nor link one),
+  use no capacity, raise no accumulation review note, and are left out of
+  the portfolio sums: vehicles, exposure, hail EAL and the sites in elevated
+  hail zones on the dashboard's KPI row, and the summary and methodology
+  figures of PDF, Excel and HTML. The location count still includes them
+  and says "davon n abgelehnt, nicht in den Summen"; the accumulation tile,
+  the zone capacity list and the export's methodology block name the number
+  too. A declined site's detail says it counts in no accumulation instead of
+  "no accumulation nearby", and shows no capacity note. Open, "zeichnen" and
+  "mit Auflagen" count in full. Before this change a declined prospect used
+  capacity and could push a chain over the reinsurance threshold.
+- **Basis of the accumulations with a filter.** An accumulation is physical:
+  a filter (sub-portfolio, sales partner, group) decides which accumulations
+  the dashboard lists (those with a member in the selection), not their
+  sums. The "Largest accumulations" tile, its capacity column and the
+  "largest accumulation" KPI are therefore computed over the whole portfolio
+  (declined sites left out), as the exports already were; members outside
+  the filter are marked "außerhalb des Filters", the KPI says how many of
+  them it includes, and the tile says that it is computed over the whole
+  portfolio. Before, the dashboard computed them over the filtered subset
+  and could show other sums than the PDF of the same selection. The zone
+  capacity list still follows the filter.
+- Limitations: "declined" is the underwriter's own record; the app neither
+  sets nor suggests it. Rows of the comparison (`shared/portfolio-diff.ts`)
+  keep their own totals over all sites of each side; only their
+  accumulation figures leave declined sites out. Deterministic tests:
+  `shared/capacity.test.ts`, `shared/risk-math.test.ts`,
+  `main/services/io/export.service.test.ts` ("declined sites in exports"),
+  `components/dashboard/SummaryCards.test.tsx`.
 
 Limitations: capacities are exposure limits, not loss limits; deductibles,
 maximum indemnities and reinsurance already in place are not netted. The
@@ -597,7 +692,10 @@ names (English and German).
   filled map pin; new business — including rows whose type is unknown — is
   drawn as an outlined pin and is assessed as a prospect. The business type
   does not decide what accumulates: accumulations and capacities count
-  every located site (see "Counted against a capacity" above). Only a
+  every located site that is not declined (see "Counted against a capacity"
+  and "Declined sites" above). A hail event's hit list and dealer notice do
+  use it: existing business only by default (see "Which sites an event
+  counts"). Among the accumulation figures only a
   site's "insured neighbours" line and map layer count existing business
   alone (`nearbyInsured`). Unrecognised values in the
   business-type column are reported in the import report and left
@@ -618,23 +716,40 @@ through the year.
   parser, so the id step only matches files that carry the app's ids. A
   matched site takes the file's declared value, limit, deductible, business
   type, group, sales partner and sub-portfolio (empty cells keep the stored
-  value); boundary, counts, manual corrections, notes and review stay. Each
-  changed field goes into the history old → new; a changed declared value
-  rescores the site on its stored detection and boundary, because it can be
-  the exposure basis. Unmatched rows are added as new sites
+  value; a portfolio file that carries a site's own value per vehicle
+  updates that too); boundary, counts, manual corrections, notes and
+  review stay. Each changed field goes into the history old → new; a
+  changed declared value or value per vehicle rescores the site on its
+  stored detection and boundary, because it sets the exposure. Unmatched
+  rows are added as new sites
   (`shared/renewal.ts`, tests in `shared/renewal.test.ts`).
 - **Comparison with a baseline** (`shared/portfolio-diff.ts`) adds per site
   exposure, declared value, limit, deductible and the exposure of the
   site's accumulation (two or more sites within the accumulation radius of
-  each side's own parameters), and portfolio totals before and after. A
+  each side's own parameters), and portfolio totals before and after. Sites
+  are paired with the renewal's matching (`matchRenewalRows`): contract
+  number, id, address, name, a step with several candidates pairing nothing
+  and each baseline site paired once. Before December 2026 it paired by id,
+  then by the first baseline site of the same name, so two branches of a
+  chain with the same name swapped figures after a re-import (KR-1). A
   contract change alone marks a site as changed. "Als Excel exportieren"
   writes both sheets (`report:comparison`).
 - **Review status** (`review` on a location: offen, zeichnen, mit Auflagen,
   ablehnen) is the underwriter's own decision record with a reason and a
   free-text short name ("Kürzel", settings; the app has no identity). The
   app never sets or suggests it; exports say so. History entries carry the
-  short name and an optional reason, record contract and status changes,
-  and keep the last `DEALERSHIP_HISTORY_MAX` (500) per site.
+  short name and an optional reason, record contract changes (the site's
+  own value per vehicle included, since it moves the exposure), status
+  changes and every replaced vehicle count (manual, or a recount on
+  another aerial image and its undo, with old → new count and the image
+  date), and keep the last `DEALERSHIP_HISTORY_MAX` (500) per site. A
+  reason typed within 15 minutes of a status click completes that
+  decision's entry instead of adding a second one.
+- **Analysis date** in CSV and Excel ("Analysedatum") is the date of the
+  site's analysis: the newer of the last "analyzed" history entry and the
+  vehicle count's run (`detection.evidence.retrievedAt`). A rescore after
+  a contract edit does not move it; `risk.computedAt` is only the fallback
+  for sites without either.
 - **Exports.** The portfolio PDF lists name and address, zone, vehicles
   with their source, boundary, exposure, EAL, limit, accumulation, open
   review points and review status, then a table of accumulations with the
@@ -642,10 +757,12 @@ through the year.
   the screening qualification and its page number. With a dashboard filter
   on, the export menu offers the filtered selection or the whole portfolio;
   the PDF names a selection "n von m Standorten", and accumulations are then
-  computed within the selection. Notes, review reasons, editors and the
-  history enter PDF, Excel, CSV and site reports only with the export
-  option "Notizen und Verlauf in Bericht und Excel aufnehmen" (default
-  off). Site reports for several selected sites go one PDF per site into a
+  computed over the whole portfolio and listed for the selected sites (an
+  accumulation reaches beyond any filter), as on the dashboard. Notes, review reasons, editors and the
+  history enter PDF, Excel, CSV, site reports and the portfolio file
+  (.drm) only with the export option "Notizen und Verlauf in Bericht, Excel
+  und Portfolio-Datei aufnehmen" (default off); the portfolio file also
+  follows the filtered selection and is written readable by the owner only. Site reports for several selected sites go one PDF per site into a
   chosen folder (`report:locations`).
 
 ## Licensed hail providers
@@ -817,6 +934,16 @@ location is reached, the panel names the closest one (distance from the cell
 centres). **A stress test, not the hail EAL and not a catastrophe-model
 PML**; it changes no score.
 
+**Which sites an event counts** (`eventSiteScope`, CL-8). By default only
+existing business (`insured: true`; unset reads as new business, as in the
+filter): the hit list, the figures and the closest miss. New business the
+event reached is not hidden: the card says "n Standorte im Neugeschäft
+erreicht – nicht gezählt", and the switch "Neugeschäft einbeziehen" in the
+details counts it. The notice to the dealerships (location list and AI
+draft) lists existing business only, also with the switch on. Generated
+storms still aim at and search over every located site: their path is a
+question of geography, what they count follows the switch.
+
 **Moving an event.** Drag the handle in the middle of the event; the shift
 is applied in kilometres on the ground at the event's centre latitude and
 the impact is recomputed for the moved cells.
@@ -919,8 +1046,9 @@ the track's last box; one missing step is bridged, matching is one-to-one,
 nearest first. An event ends after 3 hours without any hail cell.
 
 Imports: GeoJSON FeatureCollection of Polygon/MultiPolygon features in
-WGS84, optional properties `time` (ISO or Unix ms; none → a static
-footprint), `track`, and a class (`large`, `hail`, `mixed`, German names
+WGS84, optional properties `time` (ISO or Unix ms; an ISO date or
+date-time without a zone is read as UTC, which the evidence states; none →
+a static footprint), `track`, and a class (`large`, `hail`, `mixed`, German names
 accepted) or a hail size in cm (≥ 3 cm large, ≥ 1 cm hail; an app
 convention). Outer rings only; limits 20 MB and 50,000 polygons. Source and
 licence are the user's responsibility. Generated and drawn storms can be

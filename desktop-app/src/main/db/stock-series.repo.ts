@@ -167,6 +167,20 @@ export function sessionExists(sessionId: string): boolean {
   );
 }
 
+/**
+ * Whether the site has its own row in the stored portfolio. False also for
+ * a site not saved yet and for a portfolio that keeps its sites inline.
+ */
+export function siteStored({ sessionId, siteId }: SiteRef): boolean {
+  return (
+    getDb()
+      .prepare(
+        "SELECT 1 FROM session_sites WHERE session_id = ? AND site_id = ?",
+      )
+      .get(sessionId, siteId) != null
+  );
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);

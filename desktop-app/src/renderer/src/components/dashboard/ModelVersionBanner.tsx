@@ -2,8 +2,14 @@ import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
 import { RISK_MODEL_VERSION } from "@shared/constants";
+import { staleRiskIds } from "@shared/risk-parameters-id";
 import type { AnalyzedDealership } from "@shared/types";
-import { Alert, AlertActions, AlertTitle } from "@renderer/components/ui/alert";
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { useAppStore } from "@renderer/store/appStore";
 
@@ -56,4 +62,46 @@ function countOutdated(dealerships: AnalyzedDealership[]): number {
   return dealerships.filter(
     (d) => d.risk && d.risk.modelVersion !== RISK_MODEL_VERSION,
   ).length;
+}
+
+/**
+ * Shown when locations keep a risk computed with other parameters than the
+ * ones in force (KR-4, KR-5): a rescore after a parameter change failed
+ * for them, or was cut short. Their figures and the portfolio sums mix two
+ * parameter sets until they are recalculated. Results stored before the
+ * parameter id existed are not counted (their parameter set is unknown).
+ */
+export function StaleParametersBanner({
+  dealerships,
+}: Readonly<{ dealerships: AnalyzedDealership[] }>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const parameters = useAppStore((s) => s.parameters);
+  const updating = useAppStore((s) => s.parametersUpdating);
+  const updateParameters = useAppStore((s) => s.updateParameters);
+  // Hidden while a rescore runs: it is about to replace those risks.
+  const stale = updating ? [] : staleRiskIds(dealerships, parameters);
+  if (stale.length === 0) return null;
+
+  async function recalculate(): Promise<void> {
+    const { failed } = await updateParameters({});
+    if (failed === 0) notify.success(t("dashboard.staleParameters.done"));
+    else notify.error(t("dashboard.staleParameters.failed", { count: failed }));
+  }
+
+  return (
+    <Alert variant="warning">
+      <AlertTitle>
+        {t("dashboard.staleParameters.title", { count: stale.length })}
+      </AlertTitle>
+      <AlertDescription>
+        {t("dashboard.staleParameters.description")}
+      </AlertDescription>
+      <AlertActions>
+        <Button size="xs" onClick={() => void recalculate()}>
+          <RefreshCw />
+          {t("dashboard.modelVersion.recalculate")}
+        </Button>
+      </AlertActions>
+    </Alert>
+  );
 }

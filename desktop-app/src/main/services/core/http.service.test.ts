@@ -299,6 +299,53 @@ describe("Electron network transport", () => {
     await expect(response.text()).rejects.toThrow(/stalled/);
   });
 
+  it("stops reading the body when the caller aborts after the headers", async () => {
+    let cancelled = false;
+    // A body that keeps sending slowly, as a large download does.
+    const endless = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        controller.enqueue(new Uint8Array(10));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    setHttpTransport(async () => new Response(endless, { status: 200 }));
+    const caller = new AbortController();
+    const response = await fetchWithResilience(
+      "https://example.test/large",
+      { signal: caller.signal },
+      { bodyIdleTimeoutMs: 60_000 },
+    );
+    const reading = readBodyLimited(response, 10_000_000);
+    setTimeout(() => caller.abort(), 20);
+    await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+    expect(cancelled).toBe(true);
+  });
+
+  it("closes the body of an answer it retries", async () => {
+    let cancelled = false;
+    const busy = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true;
+      },
+    });
+    setHttpTransport(
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(busy, { status: 503 }))
+        .mockResolvedValueOnce(new Response("ok", { status: 200 })),
+    );
+    const response = await fetchWithResilience(
+      "https://example.test/busy",
+      {},
+      { backoffMs: 0 },
+    );
+    expect(await response.text()).toBe("ok");
+    expect(cancelled).toBe(true);
+  });
+
   it("reads Retry-After in seconds and as a date", () => {
     expect(parseRetryAfter("5")).toBe(5_000);
     expect(parseRetryAfter(null)).toBe(0);

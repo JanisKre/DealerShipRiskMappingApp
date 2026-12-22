@@ -63,6 +63,30 @@ describe("buildDiagnosticsReport", () => {
     ]);
     expect(report.data).toEqual({ sessions: 3, databaseBytes: 4096 });
   });
+
+  it("says when a policy file exists but was ignored", () => {
+    const policy = {
+      state: "invalid",
+      path: "/etc/dealership-risk-mapping/policy.json",
+      problem: "ai.mode: Invalid option",
+    };
+    const report = buildDiagnosticsReport({
+      generatedAt: new Date("2026-12-21T10:00:00.000Z"),
+      app: {
+        name: "Dealership Risk Mapping",
+        version: "0.7.0",
+        packaged: true,
+      },
+      runtime: {},
+      os: { platform: "linux", arch: "x64", release: "6", locale: "de" },
+      settings: { language: "de" },
+      data: {},
+      detectionModelInstalled: false,
+      policy,
+      log: "",
+    });
+    expect(report.policy).toEqual(policy);
+  });
 });
 
 describe("diagnosticsFileName", () => {

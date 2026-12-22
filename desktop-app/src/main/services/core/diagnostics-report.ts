@@ -14,6 +14,11 @@ export interface DiagnosticsInput {
   settings: Settings;
   data: Record<string, number | null>;
   detectionModelInstalled: boolean;
+  /**
+   * The machine-wide policy's state: where the app looked, whether it was
+   * applied, and why an existing file was ignored. Not the policy itself.
+   */
+  policy?: { state: string; path: string; problem?: string };
   log: string;
   /**
    * The user's home folder; replaced by "~" everywhere in the report, so
@@ -31,6 +36,7 @@ export interface DiagnosticsReport {
   settings: unknown;
   data: DiagnosticsInput["data"];
   detectionModelInstalled: boolean;
+  policy?: DiagnosticsInput["policy"];
   log: string[];
 }
 
@@ -72,6 +78,7 @@ export function buildDiagnosticsReport(
     settings: withoutHome(redactStrings(input.settings), input.homeDir),
     data: input.data,
     detectionModelInstalled: input.detectionModelInstalled,
+    ...(input.policy ? { policy: input.policy } : {}),
     log: withoutHome(redactSecrets(input.log), input.homeDir)
       .split("\n")
       .filter((line) => line.length > 0),

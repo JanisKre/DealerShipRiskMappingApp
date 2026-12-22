@@ -17,6 +17,7 @@ import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Label } from "@renderer/components/ui/label";
 import { Slider } from "@renderer/components/ui/slider";
+import { Switch } from "@renderer/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -31,6 +32,7 @@ import {
 import { eur, eurCompact, num, uiLocale } from "@renderer/lib/format";
 import {
   useHailEventImpact,
+  useLeftOutHits,
   useNearestMiss,
 } from "@renderer/lib/useHailEventImpact";
 import { useHailSimActions } from "@renderer/lib/useHailSimActions";
@@ -47,7 +49,11 @@ import type { AnalyzedDealership } from "@shared/types";
 import { EventNotice } from "./EventNotice";
 import { HAIL_CLASS_COLOR } from "./HailEventReplayLayer";
 import { INTENSITY_COLOR } from "./HailstormScenarioLayer";
-import { replayClockLabel, replayDateLabel } from "@renderer/lib/hailTime";
+import {
+  replayClockLabel,
+  replayDateLabel,
+  spansLocalDays,
+} from "@renderer/lib/hailTime";
 import { MapCard } from "./MapCard";
 
 /**
@@ -299,7 +305,13 @@ function EventCard(): React.JSX.Element | null {
   const actions = useHailSimActions();
   const impact = useHailEventImpact();
   const nearest = useNearestMiss();
+  // New business the event reached but does not count (CL-8).
+  const leftOut = useLeftOutHits();
   const dealerships = useAppStore((st) => st.dealerships);
+  const hasNewBusiness = useMemo(
+    () => dealerships.some((d) => d.insured !== true),
+    [dealerships],
+  );
   const select = useAppStore((st) => st.select);
   const byId = useMemo(
     () => new Map(dealerships.map((d) => [d.id, d])),
@@ -336,6 +348,8 @@ function EventCard(): React.JSX.Element | null {
   const end = detail?.summary.end ?? 0;
   // The clock runs a few minutes past the last step so the storm fades.
   const stop = end + 5 * 60 * 1000;
+  // A storm across local midnight shows dates with its times.
+  const withDate = spansLocalDays(start, end);
 
   // Clock: advances the replay time on animation frames while playing.
   const timeRef = useRef(s.time);
@@ -547,7 +561,7 @@ function EventCard(): React.JSX.Element | null {
                   key={hit.id}
                   color={HAIL_CLASS_COLOR[hit.hailClass]}
                   name={byId.get(hit.id)?.name ?? hit.id}
-                  detail={`${summary.timed ? `${replayClockLabel(hit.firstAt)} · ` : ""}${eur(hit.lossEur)}`}
+                  detail={`${summary.timed ? `${replayClockLabel(hit.firstAt, withDate)} · ` : ""}${eur(hit.lossEur)}`}
                   dimmed={summary.timed && hit.firstAt > s.time}
                   onSelect={() => select(hit.id)}
                 />
@@ -570,7 +584,11 @@ function EventCard(): React.JSX.Element | null {
               summary.source === "import") && (
               <EventNotice
                 eventName={title ?? ""}
-                hits={impact.hits}
+                // A notice to the dealerships goes to customers only, also
+                // while new business is counted (CL-8).
+                hits={impact.hits.filter(
+                  (h) => byId.get(h.id)?.insured === true,
+                )}
                 radiusKm={impact.radiusKm}
                 names={nameById}
               />
@@ -605,6 +623,31 @@ function EventCard(): React.JSX.Element | null {
               onValueChange={(v) => s.setRadiusKm(v)}
             />
           </div>
+
+          {hasNewBusiness && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  id="hail-new-business-label"
+                  htmlFor="hail-new-business"
+                  className="text-xs"
+                >
+                  {t("hailReplay.includeNewBusiness")}
+                </Label>
+                <Switch
+                  id="hail-new-business"
+                  aria-labelledby="hail-new-business-label"
+                  checked={s.includeNewBusiness}
+                  onCheckedChange={s.setIncludeNewBusiness}
+                />
+              </div>
+              {s.includeNewBusiness && (
+                <p className="text-xs leading-snug text-muted-foreground">
+                  {t("hailReplay.newBusinessIncluded")}
+                </p>
+              )}
+            </div>
+          )}
 
           <p className="text-xs leading-snug text-muted-foreground">
             {searched != null &&
@@ -644,9 +687,9 @@ function EventCard(): React.JSX.Element | null {
               <SkipForward />
             </HintButton>
             <span className="min-w-0 flex-1 truncate text-xs font-medium tabular-nums">
-              {replayClockLabel(Math.min(s.time, end))}
+              {replayClockLabel(Math.min(s.time, end), withDate)}
               <span className="font-normal text-muted-foreground">
-                {` / ${replayClockLabel(end)}`}
+                {` / ${replayClockLabel(end, withDate)}`}
               </span>
             </span>
             <Select
@@ -720,6 +763,15 @@ function EventCard(): React.JSX.Element | null {
           estimatedShare={hitsEstimatedShare}
         />
       </div>
+
+      {leftOut > 0 && (
+        <p
+          className="pt-2 text-xs text-muted-foreground"
+          data-testid="hail-new-business-left-out"
+        >
+          {t("hailReplay.newBusinessLeftOut", { count: leftOut })}
+        </p>
+      )}
 
       {impact.hits.length === 0 && nearest && (
         <p className="pt-2 text-xs text-muted-foreground">

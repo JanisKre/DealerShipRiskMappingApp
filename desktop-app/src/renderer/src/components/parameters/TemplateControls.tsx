@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Save, Trash2 } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
+import { notifyRescoreOutcome } from "@renderer/lib/parameterRescore";
 import {
   DEFAULT_TEMPLATE_ID,
   useParameterTemplates,
@@ -43,7 +44,7 @@ export function TemplateControls({
     const next = parametersOf(id);
     if (!next) return;
     const previous = parameters;
-    await updateParameters(next);
+    const outcome = await updateParameters(next);
     notify.success(
       t("parameters.templates.applied", {
         name:
@@ -52,9 +53,19 @@ export function TemplateControls({
       {
         action: {
           label: t("parameters.resetUndo"),
-          onClick: () => void updateParameters(previous),
+          onClick: () =>
+            void updateParameters(previous).then((undone) =>
+              notifyRescoreOutcome(undone, retry),
+            ),
         },
       },
+    );
+    notifyRescoreOutcome(outcome, retry);
+  }
+  /** Rescores every site with the parameters in force (after a failure). */
+  function retry(): void {
+    void updateParameters({}).then((outcome) =>
+      notifyRescoreOutcome(outcome, retry),
     );
   }
   /** Deletes at once and offers Undo, as the reset to defaults does. */

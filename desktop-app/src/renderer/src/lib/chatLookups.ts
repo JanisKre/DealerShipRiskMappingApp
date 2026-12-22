@@ -14,6 +14,7 @@ import {
 } from "@shared/chat-tools";
 import { newerImageryThan } from "@shared/change-report";
 import { dealershipHailZone } from "@shared/risk-math";
+import { hailZoneSourceKey } from "@shared/hail-zone-source";
 
 /**
  * Renderer side of the optional chat lookups: decides whether a question
@@ -85,7 +86,7 @@ export function formatEvidence(d: AnalyzedDealership): string {
   );
   if (detail) {
     lines.push(
-      `  Inputs: ${round(detail.vehicles)} vehicles (${detail.vehicleSource}), ${round(detail.exposedVehicles)} parked in the open, hail zone ${detail.zone} (${detail.zoneSource}), ${detail.frequency} damaging hail events per year, ${round(detail.meanSeverityEur)} EUR expected loss per exposed vehicle and event.`,
+      `  Inputs: ${round(detail.vehicles)} vehicles (${detail.vehicleSource}), ${round(detail.exposedVehicles)} parked in the open, hail zone ${detail.zone} (${hailZoneSourceKey(detail.zoneSource, d.risk.limitations)}), ${detail.frequency} damaging hail events per year, ${round(detail.meanSeverityEur)} EUR expected loss per exposed vehicle and event.`,
     );
     if (detail.stockRange)
       lines.push(

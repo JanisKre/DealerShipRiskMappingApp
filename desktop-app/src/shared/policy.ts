@@ -82,7 +82,10 @@ export const ManagedPolicySchema = z
       })
       .strict()
       .optional(),
-    /** false: the local agent gateway (MCP, A2A, AG-UI) cannot be started. */
+    /**
+     * false: the local agent gateway (MCP, A2A, AG-UI) cannot be started.
+     * Unset under `ai.mode: "off"`: also off; true: allowed even then.
+     */
     agentGateway: z.boolean().optional(),
     /**
      * false: API keys in environment variables (OPENAI_API_KEY,
@@ -236,4 +239,18 @@ export function aiEndpointAllowed(policy: ManagedPolicy, url: string): boolean {
 /** Whether any AI feature can run at all under the policy. */
 export function aiAllowedAtAll(policy: ManagedPolicy): boolean {
   return policy.ai?.mode !== "off";
+}
+
+/**
+ * Why the policy keeps the local agent gateway off, or null when it may
+ * run. "forbidden": `agentGateway: false`. "aiOff": `ai.mode: "off"`
+ * without an explicit `agentGateway: true`; the gateway hands portfolio
+ * data to whatever AI tool connects, so AI switched off includes it.
+ */
+export function agentGatewayBlock(
+  policy: ManagedPolicy,
+): "forbidden" | "aiOff" | null {
+  if (policy.agentGateway === false) return "forbidden";
+  if (policy.agentGateway === true) return null;
+  return policy.ai?.mode === "off" ? "aiOff" : null;
 }

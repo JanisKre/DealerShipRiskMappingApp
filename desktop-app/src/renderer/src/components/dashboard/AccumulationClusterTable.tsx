@@ -13,6 +13,7 @@ import {
   haversineKm,
 } from "@shared/risk-math";
 import { capacityUse, type CapacityUse } from "@shared/capacity";
+import { declinedCount } from "@shared/review-scope";
 import { Button } from "@renderer/components/ui/button";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { HintButton } from "@renderer/components/ui/hint-button";
@@ -111,19 +112,32 @@ const INITIAL_ROWS = 10;
 /**
  * Accumulations of two or more located sites, largest exposure first. Also
  * used by the dashboard to leave the tile out when there are none (the KPI
- * already says so).
+ * already says so). Computed over the whole portfolio, as in the export: an
+ * accumulation is physical and reaches beyond any filter (KR-6). `shown`
+ * (the filtered sites) only picks which accumulations are listed: those
+ * with at least one member among them. Declined sites are in none
+ * (`computeAccumulationClusters`).
  */
 export function largestAccumulations(
-  dealerships: AnalyzedDealership[],
+  portfolio: readonly AnalyzedDealership[],
   parameters: RiskParameters,
+  shown?: readonly AnalyzedDealership[],
 ): AccumulationCluster[] {
-  const located = dealerships.filter((d) => d.lat != null && d.lon != null);
+  const located = portfolio.filter((d) => d.lat != null && d.lon != null);
+  const shownIds =
+    shown && shown.length !== portfolio.length
+      ? new Set(shown.map((d) => d.id))
+      : null;
   return computeAccumulationClusters(
     located,
     parameters.accumulationRadiusKm,
     parameters,
   )
-    .filter((c) => c.count > 1)
+    .filter(
+      (c) =>
+        c.count > 1 &&
+        (!shownIds || c.memberIds.some((id) => shownIds.has(id))),
+    )
     .sort((a, b) => b.totalExposureEur - a.totalExposureEur);
 }
 
@@ -136,10 +150,14 @@ export function largestAccumulations(
  */
 export function AccumulationClusterTable({
   dealerships,
+  portfolio,
   onSelect,
   onShowOnMap,
 }: Readonly<{
+  /** The sites the filter shows. */
   dealerships: AnalyzedDealership[];
+  /** The whole portfolio the accumulations are computed over. */
+  portfolio?: AnalyzedDealership[];
   onSelect: (d: AnalyzedDealership) => void;
   onShowOnMap: (cluster: AccumulationCluster) => void;
 }>): React.JSX.Element {
@@ -150,13 +168,17 @@ export function AccumulationClusterTable({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
 
-  const byId = useMemo(
-    () => new Map(dealerships.map((d) => [d.id, d])),
+  const whole = portfolio ?? dealerships;
+  const byId = useMemo(() => new Map(whole.map((d) => [d.id, d])), [whole]);
+  const shownIds = useMemo(
+    () => new Set(dealerships.map((d) => d.id)),
     [dealerships],
   );
+  const filtered = whole.length !== dealerships.length;
+  const declined = useMemo(() => declinedCount(whole), [whole]);
   const clusters = useMemo(
-    () => largestAccumulations(dealerships, parameters),
-    [dealerships, parameters],
+    () => largestAccumulations(whole, parameters, dealerships),
+    [whole, dealerships, parameters],
   );
 
   const radius = parameters.accumulationRadiusKm;
@@ -195,12 +217,25 @@ export function AccumulationClusterTable({
           />
         </CardTitle>
         <CardDescription>
-          {clusters.length > 0
-            ? t("dashboard.accumulations.description", {
-                count: clusters.length,
-                radius,
-              })
-            : null}
+          {[
+            clusters.length > 0
+              ? t("dashboard.accumulations.description", {
+                  count: clusters.length,
+                  radius,
+                })
+              : "",
+            // The basis of the sums, when it is not simply what is shown.
+            filtered && clusters.length > 0
+              ? t("dashboard.accumulations.wholePortfolio")
+              : "",
+            declined > 0
+              ? t("dashboard.accumulations.declinedNotCounted", {
+                  count: declined,
+                })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ") || null}
         </CardDescription>
         {activeClusterId && (
           <div>
@@ -430,6 +465,11 @@ export function AccumulationClusterTable({
                                 >
                                   {d.name}
                                 </Button>
+                                {!shownIds.has(d.id) && (
+                                  <span className="block text-xs">
+                                    {t("dashboard.accumulations.outsideFilter")}
+                                  </span>
+                                )}
                                 {d.address && (
                                   <span className="line-clamp-2 break-words text-xs">
                                     {d.address}

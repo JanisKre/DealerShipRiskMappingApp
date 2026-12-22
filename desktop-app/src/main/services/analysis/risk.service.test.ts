@@ -16,6 +16,12 @@ vi.mock("../hail/weather.service", async (importOriginal) => {
 });
 
 import { scoreRisk } from "./risk.service";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import {
+  RISK_SCORE_PARAMETER_KEYS,
+  riskParametersId,
+} from "@shared/risk-parameters-id";
+import type { RiskParameters } from "@shared/types";
 
 const REAL_WEATHER = { hailProbability: 0.2 };
 
@@ -144,5 +150,61 @@ describe("scoreRisk utilisation", () => {
       3,
     );
     expect(result.utilisation).toBe(0.8);
+  });
+});
+
+describe("scoreRisk parameter-set id (KR-5)", () => {
+  const boundary = {
+    source: "alkis",
+    areaSqm: 4_000,
+    confidence: 0.8,
+  } as Parameters<typeof scoreRisk>[4];
+  const detections = [
+    { model: "yolo", vehicleCount: 80, confidence: 0.7 },
+    {
+      model: "yolo",
+      vehicleCount: 80,
+      confidence: 0.7,
+      manualVehicleCount: 50,
+    },
+  ] as Array<Parameters<typeof scoreRisk>[3]>;
+  const perturbed = (value: unknown): unknown =>
+    typeof value === "number" ? value * 2 + 1 : `${String(value)}x`;
+  const withoutTime = (
+    risk: Awaited<ReturnType<typeof scoreRisk>>,
+  ): Omit<typeof risk, "computedAt"> => {
+    const { computedAt: _at, ...rest } = risk;
+    return rest;
+  };
+
+  it("stamps the id of the parameters it was computed with", async () => {
+    const result = await scoreRisk(52.5, 13.4, 0, detections[0], boundary, 3);
+    expect(result.parametersId).toBe(riskParametersId(DEFAULT_RISK_PARAMETERS));
+  });
+
+  it("reads no parameter outside the hashed list", async () => {
+    // Evidence carries retrieval times: one clock for every score.
+    vi.useFakeTimers({ now: new Date("2026-12-21T12:00:00Z") });
+    const hashed = new Set<string>(RISK_SCORE_PARAMETER_KEYS);
+    const others = (
+      Object.keys(DEFAULT_RISK_PARAMETERS) as (keyof RiskParameters)[]
+    ).filter((key) => !hashed.has(key));
+    expect(others.length).toBeGreaterThan(0);
+    for (const detection of detections) {
+      const base = withoutTime(
+        await scoreRisk(52.5, 13.4, 0, detection, boundary, 3),
+      );
+      for (const key of others) {
+        const parameters = {
+          ...DEFAULT_RISK_PARAMETERS,
+          [key]: perturbed(DEFAULT_RISK_PARAMETERS[key]),
+        } as RiskParameters;
+        const changed = withoutTime(
+          await scoreRisk(52.5, 13.4, 0, detection, boundary, 3, parameters),
+        );
+        expect(changed, key).toEqual(base);
+      }
+    }
+    vi.useRealTimers();
   });
 });

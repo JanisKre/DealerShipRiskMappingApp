@@ -150,6 +150,18 @@ describe("gates", () => {
     ]);
   });
 
+  it("keeps the agent gateway off when the policy switches AI off", () => {
+    setPolicyForTests({ ai: { mode: "off" } });
+    expect(agentGatewayAllowed()).toBe(false);
+    // Only an explicit key allows it again.
+    setPolicyForTests({ ai: { mode: "off" }, agentGateway: true });
+    expect(agentGatewayAllowed()).toBe(true);
+    setPolicyForTests({ ai: { mode: "local-only" } });
+    expect(agentGatewayAllowed()).toBe(true);
+    setPolicyForTests({ agentGateway: false });
+    expect(agentGatewayAllowed()).toBe(false);
+  });
+
   it("adds no switches without a proxy policy", () => {
     const switches: string[] = [];
     applyProxyPolicy((name) => switches.push(name));

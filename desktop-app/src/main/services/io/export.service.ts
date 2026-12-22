@@ -1,5 +1,5 @@
 import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
-import { readFile, writeFile } from "fs/promises";
+import { chmod, readFile, writeFile } from "fs/promises";
 import { withPdfSafeText } from "./pdf-text";
 import { jsPDF } from "jspdf";
 // Named import: the CJS build Electron loads exports `autoTable` and a
@@ -19,6 +19,7 @@ import {
 } from "@shared/risk-math";
 import { sessionParameters } from "@shared/parameters";
 import { ealCoverage, estimatedExposure, hasEalBasis } from "@shared/estimates";
+import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import {
   exportLabels,
   methodFacts,
@@ -66,9 +67,91 @@ function clusterAssignment(
  * Format: .drm (JSON). Sharing happens by passing along the file.
  */
 
+/** What a portfolio file carries, as the export menu chose it. */
+export interface PortfolioFileOptions {
+  /**
+   * Keep notes, review reasons, editors, the change history and the
+   * parameter log. Off by default, as in the reports: notes are working
+   * material and leave the app only on request.
+   */
+  includeNotes?: boolean;
+  /** A filtered selection: only these sites (default: all). */
+  siteIds?: readonly string[];
+}
+
+/** A site without notes, review reason, editor and change history. */
+function withoutNotes<
+  T extends Pick<
+    AnalyzedDealership,
+    "notes" | "notesUpdatedAt" | "review" | "history"
+  >,
+>(site: T): T {
+  const {
+    notes: _notes,
+    notesUpdatedAt: _at,
+    history: _history,
+    ...rest
+  } = site;
+  if (!site.review) return rest as T;
+  // The review status stays, as in the reports; the reason and who
+  // decided are notes.
+  const { reason: _reason, editor: _editor, ...review } = site.review;
+  return { ...rest, review } as T;
+}
+
+/**
+ * The session as a portfolio file holds it: the selected sites only (with
+ * their boundary edits and pending inputs), and without notes unless
+ * `includeNotes`. A file with fewer sites is still a complete portfolio and
+ * imports like any other.
+ */
+export function portfolioFileContent(
+  session: Session,
+  options: PortfolioFileOptions = {},
+): Session {
+  let out = session;
+  if (options.siteIds) {
+    const wanted = new Set(options.siteIds);
+    const keep = (id: string): boolean => wanted.has(id);
+    out = {
+      ...out,
+      dealerships: out.dealerships.filter((d) => keep(d.id)),
+      ...(out.pendingAnalysis
+        ? { pendingAnalysis: out.pendingAnalysis.filter((d) => keep(d.id)) }
+        : {}),
+      ...(out.pendingErrors
+        ? {
+            pendingErrors: Object.fromEntries(
+              Object.entries(out.pendingErrors).filter(([id]) => keep(id)),
+            ),
+          }
+        : {}),
+      ...(out.boundaryEdits
+        ? {
+            boundaryEdits: Object.fromEntries(
+              Object.entries(out.boundaryEdits).filter(([id]) => keep(id)),
+            ),
+          }
+        : {}),
+    };
+  }
+  if (!options.includeNotes) {
+    const { parameterLog: _log, ...rest } = out;
+    out = {
+      ...rest,
+      dealerships: out.dealerships.map(withoutNotes),
+      ...(out.pendingAnalysis
+        ? { pendingAnalysis: out.pendingAnalysis.map(withoutNotes) }
+        : {}),
+    };
+  }
+  return out;
+}
+
 export async function exportPortfolioFile(
   session: Session,
   locale: ExportLocale = "en",
+  options: PortfolioFileOptions = {},
 ): Promise<string | null> {
   const L = exportLabels(locale);
   const { canceled, filePath } = await dialog.showSaveDialog({
@@ -77,7 +160,15 @@ export async function exportPortfolioFile(
     filters: [{ name: L.dialog.portfolioFilter, extensions: ["drm", "json"] }],
   });
   if (canceled || !filePath) return null;
-  await writeFile(filePath, JSON.stringify(session, null, 2), "utf-8");
+  const content = JSON.stringify(
+    portfolioFileContent(session, options),
+    null,
+    2,
+  );
+  // Readable by this account only, like a backup: the file holds the whole
+  // portfolio. `mode` applies to a new file; chmod covers an overwritten one.
+  await writeFile(filePath, content, { encoding: "utf-8", mode: 0o600 });
+  if (process.platform !== "win32") await chmod(filePath, 0o600);
   return filePath;
 }
 
@@ -222,6 +313,8 @@ export async function exportReport(
 
 interface PortfolioTotals {
   count: number;
+  /** Declined sites: in `count`, left out of every sum below. */
+  declined: number;
   totalExposure: number;
   /** 0..100, rounded: share of the exposure that is an estimate. */
   exposureEstimatedPct: number;
@@ -233,7 +326,8 @@ interface PortfolioTotals {
 }
 
 function portfolioTotals(session: Session): PortfolioTotals {
-  const ds = session.dealerships;
+  // The sums cover the sites that are not declined (shared/review-scope.ts).
+  const ds = withoutDeclined(session.dealerships);
   const exposure = estimatedExposure(ds);
   const totalEal = ds.reduce(
     (s, d) => s + (hasEalBasis(d) ? (d.risk?.eal ?? 0) : 0),
@@ -243,7 +337,8 @@ function portfolioTotals(session: Session): PortfolioTotals {
     (d) => (dealershipHailZone(d)?.zone ?? 0) >= ELEVATED_HAIL_ZONE,
   ).length;
   return {
-    count: ds.length,
+    count: session.dealerships.length,
+    declined: declinedCount(session.dealerships),
     totalExposure: exposure.totalEur,
     exposureEstimatedPct: Math.round(exposure.share * 100),
     totalEal,
@@ -305,7 +400,11 @@ function summaryLines(
   const f = formatters(locale);
   const t = portfolioTotals(session);
   return [
-    { label: L.locations, value: f.num(t.count) },
+    {
+      label: L.locations,
+      value: f.num(t.count),
+      hint: t.declined > 0 ? L.declinedNotCounted(t.declined) : undefined,
+    },
     {
       label: L.totalExposure,
       value: `${t.exposureEstimatedPct > 0 ? "≈" : ""}${f.eur(t.totalExposure)}`,
@@ -418,7 +517,7 @@ function accumulationRows(
   const parameters = sessionParameters(session);
   const byId = new Map(portfolio.map((d) => [d.id, d]));
   const selected = new Set(session.dealerships.map((d) => d.id));
-  const total = estimatedExposure(portfolio).totalEur;
+  const total = estimatedExposure(withoutDeclined(portfolio)).totalEur;
   return computeAccumulationClusters(
     portfolio.filter((d) => d.lat != null && d.lon != null),
     parameters.accumulationRadiusKm,

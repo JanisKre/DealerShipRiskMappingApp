@@ -12,6 +12,7 @@ import {
   zoneCapacities,
   type CapacityStatus,
 } from "@shared/capacity";
+import { isDeclined } from "@shared/review-scope";
 import { useAppStore } from "@renderer/store/appStore";
 import { eur, num, pct } from "@renderer/lib/format";
 import {
@@ -124,6 +125,15 @@ function accumulationMessage(
   parameters: RiskParameters,
 ): UwMessage {
   const radius = parameters.accumulationRadiusKm;
+  // A declined site is in no accumulation (shared/review-scope.ts): say so
+  // instead of "no accumulation nearby".
+  if (isDeclined(subject)) {
+    return {
+      severity: "ok",
+      title: t("underwriting.accumulation.declinedTitle"),
+      detail: t("underwriting.accumulation.declinedDetail"),
+    };
+  }
   const located = [
     subject,
     ...all.filter(
@@ -186,7 +196,8 @@ function capacityMessage(
   all: AnalyzedDealership[],
   parameters: RiskParameters,
 ): UwMessage | null {
-  if (!subject.risk) return null;
+  // Declined: uses no capacity; the accumulation message says why.
+  if (!subject.risk || isDeclined(subject)) return null;
   const m = marginalAccumulation(subject, all, parameters);
   const zone = dealershipHailZone(subject)?.zone;
   const others = all.filter((d) => d.id !== subject.id);

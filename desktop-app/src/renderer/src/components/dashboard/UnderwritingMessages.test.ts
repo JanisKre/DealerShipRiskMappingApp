@@ -53,6 +53,37 @@ describe("accumulation message", () => {
     expect(message?.detail).toContain("underwriting.reinsure.yes");
   });
 
+  it("names a declined site as counted in no accumulation (KR-2)", () => {
+    const a = site("a", 51.0, 400_000, true);
+    const declined = {
+      ...site("x", 51.04, 900_000, true),
+      review: { status: "decline" as const, at: "2026-12-01T00:00:00Z" },
+    };
+    const own = buildUnderwritingMessages(
+      t,
+      declined,
+      [a, declined],
+      parameters,
+    );
+    expect(
+      own.find((m) => m.title.startsWith("underwriting.accumulation."))?.title,
+    ).toBe("underwriting.accumulation.declinedTitle");
+    expect(own.some((m) => m.title.startsWith("underwriting.capacity."))).toBe(
+      false,
+    );
+    // Its neighbour no longer forms an accumulation with it.
+    const neighbour = buildUnderwritingMessages(
+      t,
+      a,
+      [a, declined],
+      parameters,
+    );
+    expect(
+      neighbour.find((m) => m.title.startsWith("underwriting.accumulation."))
+        ?.title,
+    ).toBe("underwriting.accumulation.noneTitle");
+  });
+
   it("reports no accumulation for a site without neighbors", () => {
     const a = site("a", 51.0, 400_000, true);
     const far = site("far", 53.0, 400_000, true);

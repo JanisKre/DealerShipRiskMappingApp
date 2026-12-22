@@ -264,7 +264,7 @@ function ExposureProvenance({
               counted: eur(comparison.countedEur),
               declared: eur(comparison.declaredEur),
               difference: eur(Math.abs(comparison.differenceEur)),
-              ratio: pct(comparison.ratio),
+              share: pct(comparison.differenceShare),
               tolerance: pct(DECLARED_VALUE_TOLERANCE),
             },
           )}{" "}

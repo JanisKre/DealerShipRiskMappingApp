@@ -231,6 +231,15 @@ export function localizedRiskText(t: TFunction, text: string): string {
           ? t("parameters.hailEal.calibration.sourceMissing")
           : calibrated[1],
     });
+  // A NatCat provider with classes or scores only; the German wording is
+  // how results stored before 21 Dec 2026 phrase it (AK-19).
+  const scoresOnly = text.match(
+    /^(.+?)(?: provides hazard classes\/scores only; without frequency or loss data the EAL remains a screening model| liefert Hazard-Klassen\/Scores; die EAL bleibt ohne Frequenz- oder Verlustdaten ein Screening-Modell)$/,
+  );
+  if (scoresOnly)
+    return t("dashboard.detailDialog.riskText.natCatScoresOnly", {
+      provider: scoresOnly[1],
+    });
   const screening = text.match(/^Risk model (.+) is a screening model$/);
   if (screening)
     return t("dashboard.detailDialog.riskText.screeningModel", {

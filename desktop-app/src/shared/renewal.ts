@@ -10,8 +10,9 @@ import { addressKey, businessNameKey } from "./name-normalize";
 /**
  * Renewal import ("Bestand aktualisieren"): rows of a new file are matched
  * to the sites already in the portfolio, and the matched sites get the
- * file's contract data (declared value, limit, deductible, business type,
- * group, sales partner, sub-portfolio). Boundaries, vehicle counts, manual
+ * file's contract data (declared value, the site's own value per vehicle
+ * where the file carries one, limit, deductible, business type, group,
+ * sales partner, sub-portfolio). Boundaries, vehicle counts, manual
  * corrections, notes and review decisions stay. Pure and deterministic, so
  * the preview and the import read the same result.
  *
@@ -218,7 +219,10 @@ export function applyContractChanges<T extends DealershipInput>(
 
 /** Whether a change needs the hail EAL recomputed (exposure basis). */
 export function changesExposure(changes: ContractFieldChange[]): boolean {
-  return changes.some((change) => change.field === "assetValue");
+  return changes.some(
+    (change) =>
+      change.field === "assetValue" || change.field === "vehicleValueEur",
+  );
 }
 
 export interface RenewalPlan {

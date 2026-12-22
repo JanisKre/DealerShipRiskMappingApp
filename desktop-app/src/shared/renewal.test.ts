@@ -4,6 +4,7 @@ import {
   applyContractChanges,
   changesExposure,
   contractChanges,
+  editHistory,
   matchRenewalRows,
   planRenewal,
   renewalHistory,
@@ -232,6 +233,33 @@ describe("contract changes", () => {
     expect(next.detection?.manualVehicleCount).toBe(12);
     expect(next.name).toBe("A");
     expect(applyContractChanges(stored, [])).toBe(stored);
+  });
+
+  it("logs and rescores a changed value per vehicle (UW-3)", () => {
+    const stored = site("a", "A", "X 1", { vehicleValueEur: 25_000 });
+    // A manual edit of the site's value per vehicle moves the exposure, so
+    // it goes into the history old → new like the declared value.
+    expect(editHistory(stored, { vehicleValueEur: 45_000 })).toEqual([
+      {
+        kind: "contractChanged",
+        field: "vehicleValueEur",
+        before: 25_000,
+        after: 45_000,
+      },
+    ]);
+    expect(editHistory(stored, { vehicleValueEur: undefined })).toEqual([
+      { kind: "contractChanged", field: "vehicleValueEur", before: 25_000 },
+    ]);
+    expect(editHistory(stored, { vehicleValueEur: 25_000 })).toEqual([]);
+    // A file that carries the value rescores the site like the declared value.
+    const changes = contractChanges(
+      stored,
+      row("x", "A", "X 1", { vehicleValueEur: 40_000 }),
+    );
+    expect(changes).toEqual([
+      { field: "vehicleValueEur", before: 25_000, after: 40_000 },
+    ]);
+    expect(changesExposure(changes)).toBe(true);
   });
 
   it("writes one history entry per changed field", () => {

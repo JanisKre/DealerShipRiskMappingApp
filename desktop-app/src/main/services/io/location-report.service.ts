@@ -13,6 +13,7 @@ import type {
 import { outerRings } from "@shared/boundary-geometry-utils";
 import { RISK_MODEL_VERSION, DETECTION_ZOOM } from "@shared/constants";
 import { dealershipHailZone, effectiveVehicleCount } from "@shared/risk-math";
+import { defaultHailStation } from "@shared/hail-history-station";
 import { getHailHistory } from "../hail/hail-history/hail-history.service";
 import {
   aerialImageForBbox,
@@ -1008,7 +1009,9 @@ function drawLocationReport(
   }
 
   section(L.hailHistory);
-  const nearest = history?.stations[0];
+  // The same station the detail dialog opens on (nearest, or a nearby one
+  // whose record ends later), so dialog and report print the same figures.
+  const nearest = history ? defaultHailStation(history.stations) : null;
   if (!history) paragraph(L.hailHistoryFailed, 100);
   else if (!nearest) paragraph(L.hailHistoryNone, 100);
   else {

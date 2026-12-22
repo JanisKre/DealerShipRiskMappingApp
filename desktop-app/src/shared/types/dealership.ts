@@ -37,9 +37,21 @@ export const DealershipChangeKindSchema = z.enum([
 ]);
 export type DealershipChangeKind = z.infer<typeof DealershipChangeKindSchema>;
 
-/** Contract fields whose changes the history records (`contractChanged`). */
+/**
+ * `value` of a `vehicleCountChanged` entry whose detector count was
+ * replaced by a count on another aerial image (or put back by its undo),
+ * as opposed to a manual count, which carries no `value`.
+ */
+export const IMAGERY_RECOUNT = "imagery";
+
+/**
+ * Contract fields whose changes the history records (`contractChanged`).
+ * `vehicleValueEur` (the site's own value per vehicle) is one of them: it
+ * moves the exposure as much as the declared value does.
+ */
 export const CONTRACT_FIELDS = [
   "assetValue",
+  "vehicleValueEur",
   "productLimitEur",
   "deductibleEur",
   "insured",
@@ -68,6 +80,12 @@ export const DealershipChangeSchema = z.object({
   /** Vehicle count before and after. */
   from: z.number().int().nonnegative().optional(),
   to: z.number().int().nonnegative().optional(),
+  /**
+   * For a count made on another aerial image (`vehicleCountChanged` with
+   * `value` "imagery"): the date of the image now counted on (capture
+   * date, or the archive version's date when the capture date is unknown).
+   */
+  imageDate: z.string().max(40).optional(),
   /** The contract field a `contractChanged` entry is about. */
   field: ContractFieldSchema.optional(),
   /** Contract value before and after (absent = not set). */

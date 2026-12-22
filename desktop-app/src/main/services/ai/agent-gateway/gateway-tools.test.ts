@@ -52,7 +52,12 @@ const current: Session = {
       } as unknown as AnalyzedDealership["boundary"],
     }),
     site("b", "Autohaus Beta", 100, 9000, { lat: 52.5, lon: 13.4 }),
-    site("n", "Autohaus Neu", 50, 2000, { lat: 50.1, lon: 8.7 }),
+    // Its own address: the comparison pairs a site at the same address.
+    site("n", "Autohaus Neu", 50, 2000, {
+      lat: 50.1,
+      lon: 8.7,
+      address: "Hauptstraße 9, 60311 Frankfurt",
+    }),
   ],
 };
 

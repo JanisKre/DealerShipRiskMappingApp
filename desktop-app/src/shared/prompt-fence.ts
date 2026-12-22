@@ -31,17 +31,27 @@ const FENCE_TAG_PATTERN = new RegExp(
   "gi",
 );
 
+/**
+ * Rounds of tag removal before the fallback. Ordinary data needs one round;
+ * only deliberately nested tags ("<fa<facts>cts>") need more.
+ */
+const MAX_REMOVAL_ROUNDS = 16;
+
 /** The data without anything that could open or close a fence. */
 export function fenceSafe(text: string): string {
-  // Repeated: removing one tag may join the pieces of another
-  // ("<fa<facts>cts>").
+  // Repeated until nothing changes: removing one tag may join the pieces of
+  // another ("<fa<facts>cts>"), to any depth.
   let out = text;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < MAX_REMOVAL_ROUNDS; i++) {
     const next = out.replace(FENCE_TAG_PATTERN, "");
-    if (next === out) break;
+    if (next === out) return out;
     out = next;
   }
-  return out;
+  // Still changing after the bound: the data is nested on purpose. Rather
+  // than spend quadratic time on it, mask every "<", so no tag of any kind
+  // can remain or form; the text stays readable. This also keeps the
+  // guarantee independent of the round count.
+  return out.replaceAll("<", "‹");
 }
 
 /** `text` wrapped in `<tag>` … `</tag>`, unable to leave it. */

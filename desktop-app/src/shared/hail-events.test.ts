@@ -3,6 +3,7 @@ import {
   classDamageFromParameters,
   computeHailEventImpact,
   distanceToRingsKm,
+  eventSiteScope,
   replayFrame,
   shiftCells,
   upperBoundByTime,
@@ -133,5 +134,25 @@ describe("replay frames", () => {
     const frame = replayFrame(cells, 11 * MIN);
     expect(frame.map((f) => f.cell.track)).toEqual([]);
     expect(replayFrame(cells, 20 * MIN).map((f) => f.cell.track)).toEqual([1]);
+  });
+});
+
+describe("eventSiteScope (CL-8)", () => {
+  const sites = [
+    { id: "bound", insured: true },
+    { id: "new", insured: false },
+    { id: "unset" },
+  ];
+
+  it("counts existing business only by default", () => {
+    const { counted, left } = eventSiteScope(sites, false);
+    expect(counted.map((s) => s.id)).toEqual(["bound"]);
+    expect(left.map((s) => s.id)).toEqual(["new", "unset"]);
+  });
+
+  it("counts every site when new business is included", () => {
+    const { counted, left } = eventSiteScope(sites, true);
+    expect(counted.map((s) => s.id)).toEqual(["bound", "new", "unset"]);
+    expect(left).toEqual([]);
   });
 });

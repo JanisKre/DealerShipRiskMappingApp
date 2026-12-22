@@ -6,6 +6,7 @@ import {
 import { appendParameterLog, parameterLogEntry } from "@shared/parameter-log";
 import { currentEditor } from "@renderer/lib/editorShortName";
 import { boundaryNeedsReview } from "@shared/boundary-review";
+import { withCalibrationFollowingEdit } from "@shared/risk-math";
 import { type AppState, type StoreSet } from "./types";
 import {
   portfolioGeneration,
@@ -42,8 +43,12 @@ export function parameterActions(
     updateParameters: async (patch) => {
       // A value typed now is a choice: 100 m for the circle radius must not
       // jump back to the retuned default because it once was the default.
+      // A change to calibrated λ, p or S makes them own values again (AK-3).
       const parameters = normalizeRiskParameters(
-        { ...get().parameters, ...patch },
+        {
+          ...get().parameters,
+          ...withCalibrationFollowingEdit(get().parameters, patch),
+        },
         { keepRetiredDefaults: true },
       );
       // Portfolio-level change log: who changed which parameter, old → new.
@@ -64,18 +69,31 @@ export function parameterActions(
       const generation = portfolioGeneration();
       const change = ++parameterChangeCounter;
       const superseded = (): boolean => change !== parameterChangeCounter;
+      // Only analysed locations are rescored: a location without a
+      // result has neither boundary nor count, and a risk made from
+      // nothing would count it as analysed.
+      const current = get().dealerships.filter(
+        (d) => d.risk != null && d.lat != null && d.lon != null,
+      );
+      const scored = new Map(current.map((d) => [d.id, d]));
+      // Sites left with a risk of the old parameters (KR-4): reported to
+      // the caller instead of only logged; their `parametersId` marks them.
+      let failed = 0;
       try {
-        // Only analysed locations are rescored: a location without a
-        // result has neither boundary nor count, and a risk made from
-        // nothing would count it as analysed.
-        const current = get().dealerships.filter(
-          (d) => d.risk != null && d.lat != null && d.lon != null,
-        );
         // One call for the whole portfolio, without boxes or outlines.
-        const { risks } = await rescoreSites(current, parameters);
+        const { risks, errors } = await rescoreSites(current, parameters);
         // Another portfolio was opened meanwhile: it has its own parameters.
-        if (generation !== portfolioGeneration() || superseded()) return;
-        const scored = new Map(current.map((d) => [d.id, d]));
+        if (generation !== portfolioGeneration() || superseded())
+          return { failed: 0 };
+        // A failed site whose inputs changed meanwhile was rescored by
+        // that change; the others keep the old parameters' risk. Read
+        // before the review flags below replace boundary objects.
+        const now = new Map(get().dealerships.map((d) => [d.id, d]));
+        failed = [...errors.keys()].filter((id) => {
+          const before = scored.get(id);
+          const site = now.get(id);
+          return before && site && sameScoringInputs(before, site);
+        }).length;
         set((s) => ({
           dealerships: s.dealerships.map((d) => {
             const reviewRequired = d.boundary
@@ -98,6 +116,8 @@ export function parameterActions(
         }));
       } catch (err) {
         console.error("Parameter recalculation failed:", err);
+        if (generation === portfolioGeneration() && !superseded())
+          failed = current.length;
       } finally {
         if (generation === portfolioGeneration() && !superseded()) {
           await get()
@@ -108,10 +128,9 @@ export function parameterActions(
         }
         if (!superseded()) set({ parametersUpdating: false });
       }
+      return { failed };
     },
 
-    resetParameters: async () => {
-      await get().updateParameters(DEFAULT_RISK_PARAMETERS);
-    },
+    resetParameters: () => get().updateParameters(DEFAULT_RISK_PARAMETERS),
   };
 }

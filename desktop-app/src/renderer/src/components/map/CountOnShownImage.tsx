@@ -60,7 +60,11 @@ export function CountOnShownImage({
     setConfirming(false);
     try {
       const result = await countOnImage(target.siteId, target.wayback);
-      if (!result) return;
+      if ("skipped" in result) {
+        // Nothing stored: say why instead of ending the wait silently.
+        notify.info(t(`map.layerPanel.countOnImageSkipped.${result.skipped}`));
+        return;
+      }
       // The new count belongs to the image in view: show its vehicles there.
       if (!detectionsShown) toggleLayer("detections");
       setUseCountedImage(true);

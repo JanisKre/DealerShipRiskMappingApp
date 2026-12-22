@@ -79,6 +79,11 @@ interface HailReplayState {
   shift: EventShift;
   /** A location counts as reached within this distance of a cell. */
   radiusKm: number;
+  /**
+   * The event's figures and hit list also count new business (sites not
+   * marked as existing business). Off: existing business only (CL-8).
+   */
+  includeNewBusiness: boolean;
   mapMode: HailMapMode;
   /** Settings of the next storm, and of the generated storm on the map. */
   sim: SimSettings & { seed: number };
@@ -117,6 +122,7 @@ interface HailReplayState {
   setSpeed: (speed: ReplaySpeed) => void;
   setShift: (shift: EventShift) => void;
   setRadiusKm: (km: number) => void;
+  setIncludeNewBusiness: (include: boolean) => void;
   setMapMode: (mode: HailMapMode) => void;
   setSim: (patch: Partial<HailReplayState["sim"]>) => void;
   /**
@@ -147,6 +153,7 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   speed: "normal",
   shift: NO_SHIFT,
   radiusKm: RADAR_HAIL_RADIUS_KM,
+  includeNewBusiness: false,
   mapMode: null,
   sim: {
     strength: "severe",
@@ -191,6 +198,7 @@ export const useHailReplayStore = create<HailReplayState>((set) => ({
   setSpeed: (speed) => set({ speed }),
   setShift: (shift) => set({ shift }),
   setRadiusKm: (radiusKm) => set({ radiusKm }),
+  setIncludeNewBusiness: (includeNewBusiness) => set({ includeNewBusiness }),
   setMapMode: (mapMode) => set({ mapMode, drawPoints: [] }),
   setSim: (patch) => set((s) => ({ sim: { ...s.sim, ...patch } })),
   tune: (patch) =>

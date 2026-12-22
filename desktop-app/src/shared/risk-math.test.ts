@@ -252,6 +252,22 @@ describe("computeAccumulationClusters", () => {
     expect(multi[0].totalExposureEur).toBe(3_000_000);
   });
 
+  it("leaves declined sites out of every accumulation (KR-2)", () => {
+    const declined = {
+      ...make("x", { lat: 51.02, lon: 10.0, exposureEur: 30_000_000 }),
+      review: { status: "decline" as const, at: "2026-12-01T00:00:00Z" },
+    };
+    const ds = [
+      make("a", { lat: 51.0, lon: 10.0, exposureEur: 15_000_000 }),
+      make("b", { lat: 51.01, lon: 10.0, exposureEur: 15_000_000 }),
+      declined,
+    ];
+    const clusters = computeAccumulationClusters(ds, ACCUMULATION_RADIUS_KM);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0].memberIds).toEqual(["a", "b"]);
+    expect(clusters[0].totalExposureEur).toBe(30_000_000);
+  });
+
   it("finds the same clusters as testing every pair", () => {
     // Deterministic pseudo-random portfolio across Germany.
     let seed = 42;

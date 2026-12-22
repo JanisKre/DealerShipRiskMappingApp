@@ -59,6 +59,7 @@ import {
 } from "@renderer/components/ui/table";
 import { SettingInfo } from "./SettingInfo";
 import { SettingRow } from "./SettingRow";
+import { agentGatewayBlock } from "@shared/policy";
 import { useManagedPolicy } from "./ManagedPolicy";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
@@ -250,8 +251,10 @@ export function AgentGatewayCard({
   onUpdate,
 }: CardProps): React.JSX.Element {
   const { t } = useTranslation();
-  // IT can forbid the gateway machine-wide (policy `agentGateway: false`).
-  const gatewayForbidden = useManagedPolicy().agentGateway === false;
+  // IT can forbid the gateway machine-wide (policy `agentGateway: false`,
+  // or AI switched off without allowing the gateway explicitly).
+  const gatewayBlock = agentGatewayBlock(useManagedPolicy());
+  const gatewayForbidden = gatewayBlock !== null;
   const gateway: AgentGatewaySettings = {
     ...DEFAULT_GATEWAY_SETTINGS,
     ...settings.agentGateway,
@@ -345,11 +348,13 @@ export function AgentGatewayCard({
         <SwitchRow
           label={t("agentGateway.enable")}
           hint={
-            gatewayForbidden
-              ? t("settings.managed.locked")
-              : gateway.enabled
-                ? t("agentGateway.enableHint")
-                : t("agentGateway.enableFirst")
+            gatewayBlock === "aiOff"
+              ? t("settings.managed.gatewayAiOff")
+              : gatewayForbidden
+                ? t("settings.managed.locked")
+                : gateway.enabled
+                  ? t("agentGateway.enableHint")
+                  : t("agentGateway.enableFirst")
           }
           checked={gateway.enabled}
           disabled={gatewayForbidden}

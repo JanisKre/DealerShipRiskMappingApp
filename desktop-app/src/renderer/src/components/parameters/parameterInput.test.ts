@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatParameterValue,
   fromPercentDisplay,
+  leavesNoHailShare,
   toPercentDisplay,
   parameterInputError,
   parseLocaleNumber,
@@ -151,5 +152,19 @@ describe("readableValue", () => {
   });
   it("shows a whole amount without cents", () => {
     expect(readableValue(vehicleValue, 30_000)).not.toMatch(/[.,]00(?!\d)/u);
+  });
+});
+
+describe("leavesNoHailShare (QA-3)", () => {
+  const shares = { hailShareSmall: 0, hailShareMedium: 0, hailShareLarge: 0.1 };
+  it("refuses the edit that sets the last share above 0 to 0", () => {
+    expect(leavesNoHailShare(shares, "hailShareLarge", 0)).toBe(true);
+  });
+  it("allows zeros while another share stays above 0", () => {
+    expect(leavesNoHailShare(shares, "hailShareSmall", 0)).toBe(false);
+    expect(leavesNoHailShare(shares, "hailShareLarge", 0.05)).toBe(false);
+  });
+  it("ignores fields that are no class share", () => {
+    expect(leavesNoHailShare(shares, "hailFrequencyZone1", 0)).toBe(false);
   });
 });

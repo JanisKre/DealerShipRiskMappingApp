@@ -6,6 +6,7 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { hailCalibration } from "@shared/risk-math";
+import { hailZoneSourceKey } from "@shared/hail-zone-source";
 import {
   HAIL_EAL_CALIBRATED_PREFIX,
   HAIL_EAL_OWN_VALUES,
@@ -13,7 +14,10 @@ import {
   HAIL_ZONE_TABLE_VERSION,
   HAIL_VEHICLES_FROM_ASSET_VALUE,
   HAIL_ZONE_ESTIMATED,
+  HAIL_ZONE_NO_SERVICE,
   HAIL_ZONE_REGIONAL,
+  HAIL_ZONE_UNREACHABLE,
+  NATCAT_SCORES_ONLY_SUFFIX,
   overallConfidence,
   riskEvidence,
   riskLimitations,
@@ -169,6 +173,49 @@ describe("hail EAL provenance", () => {
         },
       ).join("|"),
     ).toContain("could not be reached");
+  });
+});
+
+describe("placeholder hail zone in the UI (AK-14)", () => {
+  it("names a zone without weather data a placeholder, not an estimate", () => {
+    expect(hailZoneSourceKey("estimated", [HAIL_ZONE_NO_SERVICE])).toBe(
+      "placeholder",
+    );
+    expect(hailZoneSourceKey("estimated", [HAIL_ZONE_UNREACHABLE])).toBe(
+      "placeholder",
+    );
+  });
+
+  it("keeps a zone estimated from weather data, and the other sources", () => {
+    expect(hailZoneSourceKey("estimated", [HAIL_ZONE_ESTIMATED])).toBe(
+      "estimated",
+    );
+    expect(hailZoneSourceKey("estimated", undefined)).toBe("estimated");
+    expect(hailZoneSourceKey("postcode", [HAIL_ZONE_NO_SERVICE])).toBe(
+      "postcode",
+    );
+    expect(hailZoneSourceKey("provider", [])).toBe("provider");
+  });
+});
+
+describe("NatCat provider with scores only (AK-19)", () => {
+  it("stores the limitation in English like every other one", () => {
+    const limitations = riskLimitations(undefined, undefined, {
+      provider: "munichre-lri",
+      retrievedAt: "2026-12-01T00:00:00Z",
+      hazards: [{ peril: "hail", score: 40, unit: "class" }],
+      attributes: {},
+      evidence: {
+        source: "Munich Re",
+        retrievedAt: "2026-12-01T00:00:00Z",
+        method: "m",
+        confidence: 0.8,
+        fallbackUsed: false,
+        limitations: [],
+      },
+    });
+    expect(limitations).toContain(`munichre-lri${NATCAT_SCORES_ONLY_SUFFIX}`);
+    expect(limitations.join("|")).not.toMatch(/liefert|bleibt/);
   });
 });
 

@@ -74,7 +74,7 @@
       "filtered_other": "Sélection filtrée ({{count}})",
       "all_one": "Portefeuille entier ({{count}})",
       "all_other": "Portefeuille entier ({{count}})",
-      "includeNotes": "Inclure notes et historique dans le rapport et Excel"
+      "includeNotes": "Inclure notes et historique dans le rapport, Excel et le fichier portefeuille"
     },
     "table": {
       "columns": "Colonnes",
@@ -236,6 +236,9 @@
     "reset": "Réinitialiser les valeurs",
     "resetDone": "Paramètres réinitialisés",
     "recalculating": "Recalcul…",
+    "rescoreFailed_one": "{{count}} site non recalculé : ses valeurs reposent sur les anciens paramètres",
+    "rescoreFailed_other": "{{count}} sites non recalculés : leurs valeurs reposent sur les anciens paramètres",
+    "rescoreFailedHint": "Les nouveaux paramètres sont enregistrés. « Recalculer » réessaie.",
     "startHereTitle": "Commencer ici",
     "startHereDescription": "Pour la plupart des portefeuilles, les champs marqués « important » suffisent. Ils influencent directement l’exposition, l’EAL ou les points à vérifier ; les autres ne servent que dans des cas particuliers. Toutes les valeurs de l’EAL grêle sont importantes.",
     "fractionHint": "Les parts sont saisies en pourcentage (15 = 15 %). Les modifications s’appliquent en quittant le champ.",
@@ -480,7 +483,9 @@
         "sourceMissing": "source non indiquée",
         "date": "État au",
         "datePlaceholder": "Choisir une date",
-        "editedHint": "λ, p ou S diffèrent des valeurs par défaut : ils comptent comme valeurs propres tant que « Calibré » n’est pas choisi."
+        "editedHint": "λ, p ou S diffèrent des valeurs par défaut : ils comptent comme valeurs propres tant que « Calibré » n’est pas choisi.",
+        "needsEvidence": "« Calibré » ne peut être choisi qu’une fois la source et la date du calibrage saisies.",
+        "editResets": "Si λ, p ou S changent ensuite, ou si la source ou la date est supprimée, les valeurs comptent de nouveau comme valeurs propres."
       },
       "meanSeverity": "Dommage attendu par véhicule exposé et par événement (Σ p·S) : {{value}}",
       "frequency": "Fréquence λ",
@@ -511,6 +516,7 @@
       "notInteger": "« {{label}} » : {{typed}} n’est pas autorisé, autorisé : {{rule}}. Le champ affiche de nouveau la valeur précédente {{value}}.",
       "outOfRange": "« {{label}} » : {{typed}} n’est pas autorisé, autorisé : {{rule}}. Le champ affiche de nouveau la valeur précédente {{value}}.",
       "rejected": "« {{label}} » n’a pas pu être appliqué : {{error}}",
+      "hailShareSumZero": "« {{label}} » : {{typed}} n’est pas autorisé – les trois parts p seraient à 0 et l’EAL grêle tomberait à 0 €. Au moins une part doit être supérieure à 0. Le champ affiche de nouveau la valeur précédente {{value}}.",
       "between": "une valeur entre {{min}} et {{max}}",
       "atLeast": "une valeur d’au moins {{min}}",
       "wholeBetween": "un nombre entier entre {{min}} et {{max}}"
@@ -559,7 +565,9 @@
       "locked": "Défini par votre service informatique",
       "aiOff": "Votre service informatique a désactivé les fonctions IA sur cet ordinateur. Tout le reste fonctionne normalement.",
       "aiLocalOnly": "Votre service informatique n’autorise que les modèles IA de cet ordinateur (locaux). Aucun fournisseur cloud n’est contacté.",
-      "aiAllowedHosts": "Votre service informatique n’autorise les requêtes IA que vers cet ordinateur et vers : {{hosts}}"
+      "aiAllowedHosts": "Votre service informatique n’autorise les requêtes IA que vers cet ordinateur et vers : {{hosts}}",
+      "gatewayAiOff": "Indisponible : votre service informatique a désactivé les fonctions IA sur cet ordinateur, et la passerelle transmet des données du portefeuille à des outils IA.",
+      "policyInvalid": "Le fichier de règles de votre service informatique sur cet ordinateur n’est pas valide et est ignoré. Tant qu’il n’est pas corrigé, ses restrictions ne s’appliquent pas. Fichier : {{path}}. Motif : {{problem}}"
     },
     "backup": {
       "title": "Sauvegarde",
@@ -1177,6 +1185,7 @@
       "evidenceFallbackSuffix": " · méthode de repli",
       "riskText": {
         "screeningModel": "Le modèle de risque {{version}} est un modèle de présélection",
+        "natCatScoresOnly": "{{provider}} ne fournit que des classes/scores d’aléa ; sans données de fréquence ou de sinistres, l’EAL reste un modèle de présélection",
         "hazardProxy": "Les valeurs d’aléa sont des approximations locales à valider avant toute décision de souscription",
         "notEngineeringAssessment": "Ni modèle de catastrophe ni évaluation technique",
         "weatherWindow": "Fenêtre météo de 92 jours avec approximations de présélection",
@@ -1273,8 +1282,8 @@
         "none": "Pas encore d’exposition : ni nombre de véhicules ni somme assurée."
       },
       "countedVsDeclared": {
-        "under": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de plus compté ({{ratio}} de la somme assurée) – indice d’une possible sous-assurance.",
-        "over": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de moins compté ({{ratio}} de la somme assurée) – la somme assurée dépasse le stock compté.",
+        "under": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de plus compté ({{share}} de la somme assurée) – indice d’une possible sous-assurance.",
+        "over": "Compté {{counted}} contre déclaré {{declared}} : {{difference}} de moins compté ({{share}} de la somme assurée) – la somme assurée dépasse le stock compté.",
         "match": "Compté {{counted}} contre déclaré {{declared}} : dans la marge (±{{tolerance}}).",
         "note": "Indice de screening tiré du comptage et d’une valeur moyenne par véhicule, pas un constat de sous- ou sur-assurance."
       },
@@ -1410,6 +1419,8 @@
         "boundaryChanged": "Limite modifiée",
         "vehicleCountSet": "Nombre de véhicules saisi manuellement : {{from}} → {{to}}",
         "vehicleCountCleared": "Nombre manuel supprimé (avant {{from}})",
+        "vehicleRecount": "Véhicules recomptés sur l’image du {{date}} : {{from}} → {{to}}",
+        "vehicleRecountUndated": "Véhicules recomptés sur une image non datée : {{from}} → {{to}}",
         "vehiclesReviewed": "Véhicules vérifiés sur la carte : {{from}} → {{to}}",
         "markedExisting": "Marqué comme portefeuille",
         "markedNew": "Marqué comme affaire nouvelle",
@@ -1612,6 +1623,10 @@
       "accumulationHint_one": "{{count}} site · chaînés par voisins ≤ {{radius}} km",
       "accumulationHint_other": "{{count}} sites · chaînés par voisins ≤ {{radius}} km",
       "noAccumulation": "aucun dans un rayon de {{radius}} km",
+      "declinedNotCounted_one": "dont {{count}} refusé, hors des totaux",
+      "declinedNotCounted_other": "dont {{count}} refusés, hors des totaux",
+      "accumulationOutsideFilter_one": "y compris {{count}} site hors filtre",
+      "accumulationOutsideFilter_other": "y compris {{count}} sites hors filtre",
       "provisional": "provisoire · {{analyzed}}/{{total}} analysés",
       "estimatedSites_one": "dont {{count}} site estimé",
       "estimatedSites_other": "dont {{count}} sites estimés",
@@ -1646,7 +1661,11 @@
       "capacityUsed": "{{share}} de la capacité de souscription utilisée",
       "capacityFree": "{{amount}} libres",
       "capacityOver": "{{amount}} au-delà de la capacité de souscription",
-      "capacityProspect": "dont affaires nouvelles {{amount}}"
+      "capacityProspect": "dont affaires nouvelles {{amount}}",
+      "wholePortfolio": "Calculé sur l’ensemble du portefeuille : un cumul dépasse le filtre.",
+      "declinedNotCounted_one": "{{count}} site refusé n’est pas compté.",
+      "declinedNotCounted_other": "{{count}} sites refusés ne sont pas comptés.",
+      "outsideFilter": "hors filtre"
     },
     "asIf": {
       "title": "Historique as-if",
@@ -1736,6 +1755,14 @@
       "failed_one": "{{count}} site n’a pas pu être recalculé",
       "failed_other": "{{count}} sites n’ont pas pu être recalculés"
     },
+    "staleParameters": {
+      "title_one": "{{count}} site a été calculé avec d’autres paramètres que les paramètres actuels.",
+      "title_other": "{{count}} sites ont été calculés avec d’autres paramètres que les paramètres actuels.",
+      "description": "Leur recalcul après une modification des paramètres a échoué. Tant qu’ils ne sont pas recalculés, leurs valeurs et les totaux du portefeuille mélangent deux jeux de paramètres.",
+      "done": "Tous les sites ont été calculés avec les paramètres actuels",
+      "failed_one": "{{count}} site n’a pas pu être recalculé ; il repose toujours sur les anciens paramètres",
+      "failed_other": "{{count}} sites n’ont pas pu être recalculés ; ils reposent toujours sur les anciens paramètres"
+    },
     "hailEalDetail": {
       "title": "Mode de calcul",
       "vehicles": "Véhicules sur le terrain (N)",
@@ -1752,7 +1779,8 @@
       "zoneSource": {
         "postcode": "Zone de grêle issue du modèle de zonage propre par code postal (état {{date}}) – ni zone GDV ni zone tarifaire.",
         "provider": "Zone de grêle déduite du score du fournisseur NatCat.",
-        "estimated": "Zone de grêle estimée à partir des données météo (pas de zone par code postal)."
+        "estimated": "Zone de grêle estimée à partir des données météo (pas de zone par code postal).",
+        "placeholder": "Aucune zone de grêle disponible : zone provisoire issue d’une valeur neutre de repli, pas une estimation (pas de zone par code postal, pas de données météo)."
       },
       "legacy": "Calculé avec un ancien modèle ({{eal}}). Choisissez « Recalculer » dans le tableau de bord pour obtenir l’EAL grêle.",
       "severityNote": "λ = événements de grêle par an dans la zone ; le dommage par véhicule est la perte attendue par événement.",
@@ -1803,7 +1831,7 @@
       },
       "accumulations": {
         "what": "Groupes de sites qu’un même événement de grêle pourrait toucher ensemble – triés par exposition.",
-        "how": "Deux sites sont regroupés s’ils sont distants d’au plus {{radius}} km ; les voisins forment des chaînes, un cumul peut donc dépasser largement {{radius}} km (étendue par ligne). Scénario de dommage = exposition du cumul × taux de dommage de {{scenario}}. « ≈ … estimés » = part de l’exposition issue d’une estimation de surface ou d’une limite de repli. Capacité de souscription = exposition du cumul rapportée au seuil de réassurance ({{capacity}}) ; le portefeuille existant et les affaires nouvelles comptent tous deux.",
+        "how": "Deux sites sont regroupés s’ils sont distants d’au plus {{radius}} km ; les voisins forment des chaînes, un cumul peut donc dépasser largement {{radius}} km (étendue par ligne). Scénario de dommage = exposition du cumul × taux de dommage de {{scenario}}. « ≈ … estimés » = part de l’exposition issue d’une estimation de surface ou d’une limite de repli. Capacité de souscription = exposition du cumul rapportée au seuil de réassurance ({{capacity}}) ; le portefeuille existant et les affaires nouvelles comptent tous deux, les sites refusés (statut d’examen « Refuser ») non. Les cumuls sont calculés sur l’ensemble du portefeuille ; un filtre choisit seulement ceux qui sont listés.",
         "limits": "Le rayon est une hypothèse sur la taille typique d’une cellule de grêle ; les trajectoires et les situations météo ne sont pas modélisées. Le scénario de dommage n’est pas un PML issu d’un modèle catastrophe."
       },
       "asIf": {
@@ -2197,6 +2225,10 @@
       "countOnImageCoarse": "L'image est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
       "countOnImageManualKept": "Votre comptage manuel ({{formatted}}) reste déterminant.",
       "countOnImageFailed": "Échec du comptage sur cette image",
+      "countOnImageSkipped": {
+        "busy": "Un comptage est déjà en cours pour ce site. Réessayez une fois terminé.",
+        "changed": "Comptage non repris : la limite ou le comptage du site a changé pendant l’opération."
+      },
       "imageryVersionShown": "Affichée :",
       "boundariesLayerOffHint": "Affichez la couche « Limites de terrain » pour modifier les limites.",
       "detectionNeedsSelectionHint": "Sélectionnez un site sur la carte ou dans la liste.",
@@ -2478,6 +2510,8 @@
     "accumulation": {
       "noneTitle": "Aucun cumul à proximité",
       "noneDetail": "Aucun autre site dans un rayon de {{radius}} km.",
+      "declinedTitle": "Refusé — compté dans aucun cumul",
+      "declinedDetail": "Le statut d’examen « Refuser » retire le site des cumuls, de la capacité de souscription et des totaux du portefeuille. Avec un autre statut, il compte à nouveau.",
       "highTitle": "Cumul au-dessus du seuil — vérifier le besoin de réassurance",
       "nearbyTitle": "Cumul à proximité",
       "detail_one": "Cumul de {{count}} site (chaîné par des voisins ≤ {{radius}} km, nouveaux sites inclus), exposition {{exposure}}. {{reinsureText}}",
@@ -2560,6 +2594,7 @@
     "portfolioExported": "Portefeuille exporté : {{name}}",
     "viewExported": "Vue exportée : {{name}}",
     "exportFailed": "Échec de l'export",
+    "exportWhileRecalculating": "Les valeurs sont encore en cours de recalcul après la modification des paramètres. Exportez à nouveau une fois terminé, pour que paramètres et résultats concordent.",
     "pdfReport": "Rapport PDF",
     "portfolioFile": "Fichier portefeuille (.drm)",
     "excelReport": "Rapport Excel",
@@ -2664,6 +2699,7 @@
       "lat": "Latitude",
       "lon": "Longitude",
       "assetValue": "Somme assurée (€)",
+      "vehicleValueEur": "Valeur par véhicule (€)",
       "insured": "Type d’affaire",
       "productLimitEur": "Indemnité maximale (€)",
       "deductibleEur": "Franchise (€)",
@@ -2760,6 +2796,8 @@
     "analysisRunning": "L’analyse se poursuit en arrière-plan.",
     "analysisDone_one": "« {{name}} » : {{count}} site analysé",
     "analysisDone_other": "« {{name}} » : {{count}} sites analysés",
+    "analysisDonePartial_one": "« {{name}} » : {{analyzed}} sur {{count}} site analysé",
+    "analysisDonePartial_other": "« {{name}} » : {{analyzed}} sur {{count}} sites analysés",
     "analysisFailedSome_one": "{{count}} site n’a pas pu être analysé – voir la liste des sites.",
     "analysisFailedSome_other": "{{count}} sites n’ont pas pu être analysés – voir la liste des sites."
   },
@@ -3287,6 +3325,10 @@
       "drawn": "Orage dessiné aux tailles typiques, pas une observation."
     },
     "lossNote": "Perte = exposition × taux de dommage de la classe de grêle. Test de résistance, hors EAL grêle.",
+    "includeNewBusiness": "Inclure les affaires nouvelles",
+    "newBusinessIncluded": "Affaires nouvelles incluses. Le message aux concessionnaires ne cite que le portefeuille existant.",
+    "newBusinessLeftOut_one": "{{count}} site en affaires nouvelles atteint – non compté (Détails : inclure les affaires nouvelles).",
+    "newBusinessLeftOut_other": "{{count}} sites en affaires nouvelles atteints – non comptés (Détails : inclure les affaires nouvelles).",
     "simNamePortfolio": "Orages sur portefeuille n° {{seed}}",
     "simNameGermany": "Journée orageuse n° {{seed}}",
     "simNamePoint": "Orage isolé n° {{seed}}",
@@ -3320,14 +3362,14 @@
     "corridorBadge": "Corridor",
     "listLoading": "Chargement des événements enregistrés…",
     "libraryList": "Événements enregistrés",
-    "deleteEventNamed": "Supprimer « {{name}} »",
+    "deleteEventNamed": "Supprimer l’événement {{name}}",
     "importInvalidJson": "Le fichier n’est pas un JSON valide.",
     "importNotGeojson": "Une FeatureCollection ou un Feature GeoJSON est attendu.",
     "importNoPolygons": "Le fichier ne contient aucune empreinte polygonale en WGS84 (lon/lat).",
     "importTooManyPolygons": "Le fichier contient trop de polygones.",
     "intro": "Faites passer un orage de grêle sur la carte et voyez quels sites il touche et ce que cela coûte.",
     "peakClass": "Maximum : {{hail}}",
-    "deleteConfirmTitle": "Supprimer « {{name}} » ?",
+    "deleteConfirmTitle": "Supprimer l’événement {{name}} ?",
     "deleteConfirmBody": "L’orage enregistré est retiré de la liste. Cette action est irréversible.",
     "pathHints": {
       "auto": "Des orages de grêle passent sur des sites choisis au hasard.",

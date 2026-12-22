@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
 /**
- * Export option "Notes and history in report and Excel" (settings,
- * `exportIncludeNotes`). Off unless the user turns it on: notes and review
- * reasons are working material and leave the app only on request.
+ * Export option "Notes and history in report, Excel and portfolio file"
+ * (settings, `exportIncludeNotes`). Off unless the user turns it on: notes
+ * and review reasons are working material and leave the app only on request.
  */
 
 export async function exportIncludesNotes(): Promise<boolean> {

@@ -381,6 +381,8 @@ export async function fetchWithResilience(
         `HTTP request failed (${response.status})`,
         { status: response.status },
       );
+      // The discarded answer's body is closed now, not at garbage collection.
+      await response.body?.cancel().catch(() => undefined);
     } catch (error) {
       release?.();
       if (isAbortFromCaller(error, init.signal ?? undefined)) throw error;
@@ -509,20 +511,45 @@ function withUserAgent(init: RequestInit): RequestInit {
 /**
  * The response with a body that aborts the request when the server sends
  * no chunk for `idleMs` while one is awaited, so a stalled server ends in
- * an error instead of a hang.
+ * an error instead of a hang, and when the caller's `signal` aborts while
+ * the body is still being read (a stopped batch, a portfolio switch): the
+ * download ends there with the abort reason instead of running to its end.
  */
 function withBodyIdleTimeout(
   response: Response,
   controller: AbortController,
   idleMs: number,
+  signal?: AbortSignal | null,
 ): Response {
-  if (!response.body || idleMs <= 0) return response;
+  if (!response.body || (idleMs <= 0 && !signal)) return response;
   const reader = response.body.getReader();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stalled = false;
   const stalledError = (): HttpRequestError =>
     new HttpRequestError("HTTP response stalled", { timedOut: true });
+  // Held weakly: a body nobody reads or cancels must not stay in memory
+  // until a long-lived signal (a batch job's) ends.
+  const readerRef = new WeakRef(reader);
+  const controllerRef = new WeakRef(controller);
+  const onCallerAbort = (): void => {
+    clearTimeout(timer);
+    controllerRef.deref()?.abort(signal?.reason);
+    // Ends a pending read even where the abort does not reach the body.
+    void readerRef
+      .deref()
+      ?.cancel(signal?.reason)
+      .catch(() => undefined);
+  };
+  // The caller's abort is watched until the body is read, fails or is
+  // cancelled; after that the listener goes.
+  const finish = (): void => {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onCallerAbort);
+  };
+  if (signal?.aborted) onCallerAbort();
+  else signal?.addEventListener("abort", onCallerAbort, { once: true });
   const arm = (): void => {
+    if (idleMs <= 0) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       stalled = true;
@@ -541,21 +568,31 @@ function withBodyIdleTimeout(
         const { done, value } = await reader.read();
         clearTimeout(timer);
         if (stalled) {
+          finish();
           stream.error(stalledError());
           return;
         }
+        // A cancelled reader reports "done": that is no complete body.
+        if (signal?.aborted) {
+          finish();
+          stream.error(signal.reason);
+          return;
+        }
         if (done) {
+          finish();
           stream.close();
           return;
         }
         stream.enqueue(value);
       } catch (error) {
-        clearTimeout(timer);
-        stream.error(stalled ? stalledError() : error);
+        finish();
+        stream.error(
+          stalled ? stalledError() : signal?.aborted ? signal.reason : error,
+        );
       }
     },
     cancel(reason) {
-      clearTimeout(timer);
+      finish();
       return reader.cancel(reason);
     },
   });
@@ -664,7 +701,14 @@ async function fetchOnce(
       { ...init, signal: controller.signal },
       { holdTimeout: () => timeout.hold() },
     );
-    return withBodyIdleTimeout(response, controller, bodyIdleTimeoutMs);
+    // From here the body watches the caller's abort; the listener for the
+    // headers goes in `finally`.
+    return withBodyIdleTimeout(
+      response,
+      controller,
+      bodyIdleTimeoutMs,
+      init.signal,
+    );
   } catch (error) {
     if (timedOut) {
       throw new HttpRequestError("HTTP request timed out", { timedOut: true });

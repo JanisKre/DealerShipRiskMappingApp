@@ -10,7 +10,9 @@ import {
   type AnalysisJobSummary,
   type AnalysisSiteOutcome,
 } from "@shared/analysis-job";
+import { riskParametersStale } from "@shared/risk-parameters-id";
 import { type AppState, type StoreSet } from "./types";
+import { scoreAndCommit } from "./commit";
 import {
   analyzedChange,
   createCoalescedSaver,
@@ -163,6 +165,32 @@ function applyOutcome(jobId: string, outcome: AnalysisSiteOutcome): void {
     analysisErrors: withoutKey(s.analysisErrors, id),
     failedInputs: withoutKey(s.failedInputs, id),
   }));
+  rescoreIfStale(get, id);
+}
+
+/**
+ * A site that was being analysed when the parameters changed comes back
+ * scored with the parameters it started with: the parameter rescore only
+ * reached sites that had a result then (DEV-13). Its `parametersId` shows
+ * it; it is scored again with the parameters in force, on its stored
+ * count and boundary, and saved. A failing rescore keeps the result, which
+ * stays marked as computed with other parameters.
+ */
+export function rescoreIfStale(get: () => AppState, id: string): void {
+  const stale = (d: AnalyzedDealership): boolean =>
+    d.risk != null && riskParametersStale(d, get().parameters);
+  const site = get().dealerships.find((d) => d.id === id);
+  if (!site || !stale(site)) return;
+  void scoreAndCommit(get, id, (latest) => (stale(latest) ? {} : null))
+    .then((outcome) =>
+      outcome.status === "committed" ? get().saveSessionIfChanged() : undefined,
+    )
+    .catch((err: unknown) => {
+      console.error(
+        `Rescoring with the current parameters failed (${id}):`,
+        err,
+      );
+    });
 }
 
 /**
@@ -212,6 +240,7 @@ export function storeReanalysis(
       analysisErrors: { ...s.analysisErrors, [id]: recountError },
     }));
   }
+  rescoreIfStale(get, id);
 }
 
 /** Progress, sites in flight, and the end of the followed job. */

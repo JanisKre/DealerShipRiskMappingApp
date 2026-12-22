@@ -2,8 +2,12 @@ import { useTranslation } from "react-i18next";
 import { History } from "lucide-react";
 import { EmptyState } from "@renderer/components/common/EmptyState";
 import { type TFunction } from "i18next";
-import { formatDateTime } from "@renderer/lib/format";
-import type { AnalyzedDealership, DealershipChange } from "@shared/types";
+import { formatDateTime, isoDate } from "@renderer/lib/format";
+import {
+  IMAGERY_RECOUNT,
+  type AnalyzedDealership,
+  type DealershipChange,
+} from "@shared/types";
 import { num } from "@renderer/lib/format";
 import { candidateLabel } from "./boundaryText";
 import { Disclosure } from "./shared";
@@ -45,6 +49,17 @@ function changeText(t: TFunction, change: DealershipChange): string {
         .filter(Boolean)
         .join(" · ");
     case "vehicleCountChanged":
+      if (change.value === IMAGERY_RECOUNT)
+        return change.imageDate
+          ? t("dashboard.detailDialog.history.vehicleRecount", {
+              date: isoDate(change.imageDate),
+              from: change.from ?? "—",
+              to: change.to ?? "—",
+            })
+          : t("dashboard.detailDialog.history.vehicleRecountUndated", {
+              from: change.from ?? "—",
+              to: change.to ?? "—",
+            });
       return change.to != null
         ? t("dashboard.detailDialog.history.vehicleCountSet", {
             from: change.from ?? "—",

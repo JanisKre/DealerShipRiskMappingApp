@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import {
   AI_BLOCKED_BY_POLICY,
+  agentGatewayBlock,
   aiEndpointAllowed,
   parsePolicy,
   policyFilePath,
@@ -137,9 +138,12 @@ export function assertAiEndpointAllowed(url: string): void {
   );
 }
 
-/** false when the policy forbids the local agent gateway. */
+/**
+ * false when the policy forbids the local agent gateway, directly or by
+ * switching AI off (`agentGatewayBlock`).
+ */
 export function agentGatewayAllowed(): boolean {
-  return getPolicy().agentGateway !== false;
+  return agentGatewayBlock(getPolicy()) === null;
 }
 
 /** false when the policy forbids reading API keys from the environment. */

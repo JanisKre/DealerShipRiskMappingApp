@@ -363,6 +363,10 @@ export const ipcRequest = {
   "portfolio:export": z.object({
     sessionId: ExportSessionIdSchema,
     locale: ExportLocaleSchema.optional(),
+    /** Include notes, review reasons and the history (opt-in). */
+    includeNotes: z.boolean().optional(),
+    /** A filtered selection: only these sites (default: all). */
+    siteIds: ExportSiteIdsSchema.optional(),
   }),
   /** Optional for callers that predate the localised dialog title. */
   "portfolio:import": z

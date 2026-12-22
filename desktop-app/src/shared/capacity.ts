@@ -1,6 +1,7 @@
 import type { AnalyzedDealership, HailZone, RiskParameters } from "./types";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import { computeAccumulationClusters, dealershipHailZone } from "./risk-math";
+import { isDeclined } from "./review-scope";
 
 /**
  * Capacity per accumulation and per hail zone, and what one location adds
@@ -11,6 +12,8 @@ import { computeAccumulationClusters, dealershipHailZone } from "./risk-math";
  * - Capacity per accumulation is `accumulationReinsureThresholdEur`: the
  *   exposure from which the review notes recommend reinsurance.
  * - Capacity per hail zone is `capacityZone<z>Eur`; 0 means none is set.
+ * - Sites the underwriter declined use no capacity (shared/review-scope.ts);
+ *   their exposure is reported apart as `declinedEur`.
  */
 
 /** Below half: free. Half to full: partly used. Full or above: exhausted. */
@@ -33,6 +36,8 @@ export interface CapacityUse {
   boundEur: number;
   /** Of `usedEur`: new business and rows without a business type. */
   prospectEur: number;
+  /** Exposure of declined sites among the members: not counted. */
+  declinedEur: number;
   /** usedEur / capacityEur; above 1 when the capacity is exceeded. */
   utilisation: number;
   /** capacityEur − usedEur; negative when the capacity is exceeded. */
@@ -55,12 +60,15 @@ export function capacityUse(
   if (!(capacityEur > 0)) return null;
   let boundEur = 0;
   let prospectEur = 0;
+  let declinedEur = 0;
   for (const d of members) {
-    if (d.insured === true) boundEur += exposureOf(d);
+    if (isDeclined(d)) declinedEur += exposureOf(d);
+    else if (d.insured === true) boundEur += exposureOf(d);
     else prospectEur += exposureOf(d);
   }
   boundEur = Math.round(boundEur);
   prospectEur = Math.round(prospectEur);
+  declinedEur = Math.round(declinedEur);
   const usedEur = boundEur + prospectEur;
   const utilisation = usedEur / capacityEur;
   return {
@@ -68,6 +76,7 @@ export function capacityUse(
     usedEur,
     boundEur,
     prospectEur,
+    declinedEur,
     utilisation,
     remainingEur: Math.round(capacityEur - usedEur),
     status: capacityStatus(utilisation),
@@ -94,9 +103,12 @@ export function zoneCapacityEur(
 
 export interface ZoneCapacityRow {
   zone: HailZone;
-  /** Locations in the zone. */
+  /** Locations in the zone, declined sites not counted. */
   count: number;
-  /** Exposure in the zone, whether or not a capacity is set. */
+  /**
+   * Exposure in the zone, whether or not a capacity is set; declined sites
+   * not counted.
+   */
   exposureEur: number;
   /** Null when no capacity is set for the zone. */
   use: CapacityUse | null;
@@ -116,10 +128,11 @@ export function zoneCapacities(
   }
   return ZONES.map((zone) => {
     const members = byZone.get(zone) ?? [];
+    const counted = members.filter((d) => !isDeclined(d));
     return {
       zone,
-      count: members.length,
-      exposureEur: Math.round(members.reduce((s, d) => s + exposureOf(d), 0)),
+      count: counted.length,
+      exposureEur: Math.round(counted.reduce((s, d) => s + exposureOf(d), 0)),
       use: capacityUse(members, zoneCapacityEur(parameters, zone)),
     };
   });
@@ -154,7 +167,8 @@ export interface MarginalAccumulation {
 /**
  * What one location adds to its accumulation (the chain of neighbours
  * within `accumulationRadiusKm`, as on the dashboard), measured against the
- * capacity per accumulation. Null without coordinates or without a capacity.
+ * capacity per accumulation. Null without coordinates or without a
+ * capacity, and for a declined site (it adds nothing to any accumulation).
  */
 export function marginalAccumulation(
   subject: AnalyzedDealership,
@@ -162,7 +176,7 @@ export function marginalAccumulation(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): MarginalAccumulation | null {
   const capacityEur = parameters.accumulationReinsureThresholdEur;
-  if (!(capacityEur > 0)) return null;
+  if (!(capacityEur > 0) || isDeclined(subject)) return null;
   if (!Number.isFinite(subject.lat) || !Number.isFinite(subject.lon))
     return null;
   const located = [

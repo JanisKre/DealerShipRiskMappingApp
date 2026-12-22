@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ManagedPolicy } from "@shared/policy";
+import type { ManagedPolicy, PolicyStatus } from "@shared/policy";
 import { Lock } from "lucide-react";
 import { Alert, AlertDescription } from "@renderer/components/ui/alert";
 import {
@@ -14,32 +14,58 @@ import {
  * by the main process at start-up and never changes while the app runs, so
  * one request serves every settings card.
  */
-let request: Promise<ManagedPolicy> | null = null;
+let request: Promise<PolicyStatus | null> | null = null;
 
-function loadPolicy(): Promise<ManagedPolicy> {
-  request ??= window.api
-    .getPolicy()
-    .then((status) => status.policy)
-    .catch(() => {
-      request = null;
-      return {};
-    });
+function loadPolicyStatus(): Promise<PolicyStatus | null> {
+  request ??= window.api.getPolicy().catch(() => {
+    request = null;
+    return null;
+  });
   return request;
 }
 
-/** The applied policy; `{}` while loading or when there is none. */
-export function useManagedPolicy(): ManagedPolicy {
-  const [policy, setPolicy] = useState<ManagedPolicy>({});
+/** What the main process found at start-up; null while loading. */
+export function useManagedPolicyStatus(): PolicyStatus | null {
+  const [status, setStatus] = useState<PolicyStatus | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void loadPolicy().then((next) => {
-      if (!cancelled) setPolicy(next);
+    void loadPolicyStatus().then((next) => {
+      if (!cancelled) setStatus(next);
     });
     return () => {
       cancelled = true;
     };
   }, []);
-  return policy;
+  return status;
+}
+
+/** One object, so effects that depend on the policy do not re-run. */
+const NO_POLICY: ManagedPolicy = {};
+
+/** The applied policy; `{}` while loading or when there is none. */
+export function useManagedPolicy(): ManagedPolicy {
+  return useManagedPolicyStatus()?.policy ?? NO_POLICY;
+}
+
+/**
+ * A policy file that exists but was ignored (unreadable, invalid, untrusted
+ * owner). The app then runs without any of its restrictions (fail-open, see
+ * docs/admin-guide.md), so the user and IT must be able to see it.
+ */
+export function PolicyInvalidNotice(): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const status = useManagedPolicyStatus();
+  if (status?.state !== "invalid") return null;
+  return (
+    <Alert variant="warning">
+      <AlertDescription className="break-words">
+        {t("settings.managed.policyInvalid", {
+          path: status.path,
+          problem: status.problem ?? "–",
+        })}
+      </AlertDescription>
+    </Alert>
+  );
 }
 
 /**

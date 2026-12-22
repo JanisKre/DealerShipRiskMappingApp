@@ -178,6 +178,40 @@ describe("footprint import (pure)", () => {
     expect(event.cells[0].t).toBe(Date.UTC(2026, 0, 1));
   });
 
+  it("reads times without a zone as UTC, like a bare date", () => {
+    // Date.parse alone reads these as the machine's local time (1-2 h off
+    // in Germany) but a bare date as UTC.
+    expect(events.parseImportedTimeString("2026-12-11T15:30:00")).toBe(
+      Date.UTC(2026, 11, 11, 15, 30),
+    );
+    expect(events.parseImportedTimeString("2026-07-11 15:30")).toBe(
+      Date.UTC(2026, 6, 11, 15, 30),
+    );
+    expect(events.parseImportedTimeString("2026-07-11T15:30:00.250")).toBe(
+      Date.UTC(2026, 6, 11, 15, 30, 0, 250),
+    );
+    expect(events.parseImportedTimeString("2026-07-11")).toBe(
+      Date.UTC(2026, 6, 11),
+    );
+    // An explicit zone or offset is kept.
+    expect(events.parseImportedTimeString("2026-07-11T15:30:00Z")).toBe(
+      Date.UTC(2026, 6, 11, 15, 30),
+    );
+    expect(events.parseImportedTimeString("2026-07-11T15:30:00+02:00")).toBe(
+      Date.UTC(2026, 6, 11, 13, 30),
+    );
+
+    const event = events.parseFootprintGeoJson(
+      JSON.stringify({
+        type: "Feature",
+        properties: { time: "2013-07-28T22:30:00" },
+        geometry: polygon(9, 48),
+      }),
+      "Naive",
+    );
+    expect(event.cells[0].t).toBe(Date.UTC(2013, 6, 28, 22, 30));
+  });
+
   it("rejects what it cannot use", () => {
     expect(() => events.parseFootprintGeoJson("{", "x")).toThrow(/valid JSON/);
     expect(() =>

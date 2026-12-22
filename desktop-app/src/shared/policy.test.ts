@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agentGatewayBlock,
   aiAllowedAtAll,
   aiEndpointAllowed,
   hostMatches,
@@ -169,6 +170,21 @@ describe("AI gate", () => {
     );
     expect(aiEndpointAllowed(policy, "http://localhost:11434")).toBe(true);
     expect(aiEndpointAllowed(policy, "not a url")).toBe(false);
+  });
+});
+
+describe("agent gateway gate", () => {
+  it("says why the policy keeps the gateway off", () => {
+    expect(agentGatewayBlock({})).toBeNull();
+    expect(agentGatewayBlock({ agentGateway: false })).toBe("forbidden");
+    expect(agentGatewayBlock({ ai: { mode: "off" } })).toBe("aiOff");
+    expect(
+      agentGatewayBlock({ ai: { mode: "off" }, agentGateway: false }),
+    ).toBe("forbidden");
+    expect(
+      agentGatewayBlock({ ai: { mode: "off" }, agentGateway: true }),
+    ).toBeNull();
+    expect(agentGatewayBlock({ ai: { mode: "local-only" } })).toBeNull();
   });
 });
 

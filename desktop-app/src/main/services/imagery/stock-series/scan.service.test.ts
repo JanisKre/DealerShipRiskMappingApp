@@ -468,6 +468,43 @@ describe("image series scan", () => {
     expect(resumed.progress(site)).toMatchObject({ done: 2, total: 2 });
   });
 
+  it("stops and writes nothing more once the site is deleted", async () => {
+    const db = memoryDb!;
+    db.prepare(
+      "INSERT INTO session_sites (session_id, site_id, data) VALUES ('s1', 'a', '{}')",
+    ).run();
+    let captures = 0;
+    const queue = queueWith(
+      IMAGES,
+      { 2024: 9, 2021: 6, 2018: 3 },
+      {
+        onCapture: () => {
+          captures++;
+          // A save removes the location while its first image is counted;
+          // the trigger drops its series.
+          if (captures === 1)
+            db.prepare(
+              "DELETE FROM session_sites WHERE session_id = 's1' AND site_id = 'a'",
+            ).run();
+        },
+      },
+    );
+    run(queue);
+    await queue.idle();
+    expect(captures).toBe(1);
+    expect(queue.progress(site)).toMatchObject({ state: "cancelled" });
+    const left = (table: string): number =>
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM ${table} WHERE session_id = 's1' AND site_id = 'a'`,
+          )
+          .get() as { n: number }
+      ).n;
+    expect(left("stock_scenes")).toBe(0);
+    expect(left("stock_series")).toBe(0);
+  });
+
   it("refuses a second scan of a site that is already scanning", () => {
     const queue = queueWith(IMAGES, {});
     run(queue);

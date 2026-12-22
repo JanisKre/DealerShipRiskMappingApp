@@ -20,6 +20,7 @@ import {
   type HailCalibration,
 } from "@shared/risk-math";
 import { HAIL_ZONE_MODEL } from "@shared/hail-zones";
+import { withoutDeclined } from "@shared/review-scope";
 import {
   ealCoverage,
   estimateReasons,
@@ -84,6 +85,10 @@ const LABELS = {
     ealCoverage: (withBasis: number, analyzed: number) =>
       `aus ${withBasis} von ${analyzed} Standorten mit Fahrzeugzahl`,
     estimatedShare: (share: number) => `davon ${share} % geschätzt`,
+    declinedNotCounted: (count: number) =>
+      count === 1
+        ? "davon 1 abgelehnt, nicht in den Summen"
+        : `davon ${count} abgelehnt, nicht in den Summen`,
     noEal: "keine Fahrzeugzahl",
     yes: "ja",
     no: "nein",
@@ -162,6 +167,7 @@ const LABELS = {
       `Hagelzonen: ${m.hailZones}.`,
       `Exposure = Fahrzeuge × Fahrzeugwert. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
       `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
+      `Abgelehnte Standorte (Prüfstatus „Ablehnen“, hier ${m.declined}) zählen in keiner Kumulation und in keiner Portfoliosumme; sie bleiben in der Standorttabelle.`,
       `Datenquellen: ${m.sources}.`,
       `Modellversion: ${m.modelVersions}.`,
     ],
@@ -198,6 +204,8 @@ const LABELS = {
     ealCoverage: (withBasis: number, analyzed: number) =>
       `from ${withBasis} of ${analyzed} sites with a vehicle count`,
     estimatedShare: (share: number) => `${share}% estimated`,
+    declinedNotCounted: (count: number) =>
+      `of which ${count} declined, not in the sums`,
     noEal: "no vehicle count",
     yes: "yes",
     no: "no",
@@ -278,6 +286,7 @@ const LABELS = {
       `Hail zones: ${m.hailZones}.`,
       `Exposure = vehicles × vehicle value. ${m.estimatedShare}% of the exposure rests on estimates (vehicle count from the lot area or an estimated circular boundary) and is flagged "estimated".`,
       `Accumulations: sites chained via neighbours ≤ ${m.radiusKm} km (single linkage); an accumulation can be much larger than ${m.radiusKm} km.`,
+      `Declined sites (review status "decline", here ${m.declined}) count in no accumulation and in no portfolio sum; they stay in the site table.`,
       `Data sources: ${m.sources}.`,
       `Model version: ${m.modelVersions}.`,
     ],
@@ -315,6 +324,10 @@ const LABELS = {
     ealCoverage: (withBasis: number, analyzed: number) =>
       `sur ${withBasis} des ${analyzed} sites avec nombre de véhicules`,
     estimatedShare: (share: number) => `dont ${share} % estimés`,
+    declinedNotCounted: (count: number) =>
+      count === 1
+        ? "dont 1 refusé, hors des totaux"
+        : `dont ${count} refusés, hors des totaux`,
     noEal: "aucun nombre de véhicules",
     yes: "oui",
     no: "non",
@@ -393,6 +406,7 @@ const LABELS = {
       `Zones de grêle : ${m.hailZones}.`,
       `Exposition = véhicules × valeur du véhicule. ${m.estimatedShare} % de l’exposition reposent sur des estimations (nombre de véhicules d’après la surface ou limite circulaire estimée) et sont marqués « estimé ».`,
       `Cumuls : sites chaînés par voisins ≤ ${m.radiusKm} km (single linkage) ; un cumul peut dépasser largement ${m.radiusKm} km.`,
+      `Les sites refusés (statut d’examen « refuser », ici ${m.declined}) ne comptent dans aucun cumul ni aucun total du portefeuille ; ils restent dans le tableau des sites.`,
       `Sources de données : ${m.sources}.`,
       `Version du modèle : ${m.modelVersions}.`,
     ],
@@ -474,6 +488,8 @@ export interface MethodFacts {
   meanSeverity: string;
   estimatedShare: number;
   radiusKm: number;
+  /** Declined sites: left out of accumulations and portfolio sums. */
+  declined: number;
   sources: string;
   modelVersions: string;
   /** The calibration status of λ, p and S as one sentence. */
@@ -537,7 +553,9 @@ export function methodFacts(
   const intl = LABELS[locale].intl;
   const n = (v: number, digits = 3): string =>
     v.toLocaleString(intl, { maximumFractionDigits: digits });
-  const coverage = ealCoverage(session.dealerships);
+  // The sums quoted here cover the sites that are not declined.
+  const counted = withoutDeclined(session.dealerships);
+  const coverage = ealCoverage(counted);
   const sources = new Set<string>();
   const versions = new Set<string>();
   for (const d of session.dealerships) {
@@ -565,10 +583,9 @@ export function methodFacts(
       .map((v) => n(v, 0))
       .join(" / "),
     meanSeverity: n(meanHailSeverityEur(parameters), 0),
-    estimatedShare: Math.round(
-      estimatedExposure(session.dealerships).share * 100,
-    ),
+    estimatedShare: Math.round(estimatedExposure(counted).share * 100),
     radiusKm: parameters.accumulationRadiusKm,
+    declined: session.dealerships.length - counted.length,
     sources: sources.size ? [...sources].sort().join("; ") : "–",
     modelVersions: versions.size
       ? [...versions].sort().join(", ")
@@ -646,12 +663,33 @@ export interface SiteProvenance {
   modelVersion?: string;
   /** Capture date of the image the vehicles were counted on (ISO date). */
   imageDate?: string;
-  /** When the risk was computed (ISO date). */
+  /**
+   * When the site was analysed (ISO date): the vehicle count's run, or the
+   * last analysis in the history. A rescore after a contract edit does not
+   * move it (see `analysisDate`).
+   */
   analysedAt?: string;
   /** Boundary review: confirmed by a person, still open, or not needed. */
   boundaryReview: "confirmed" | "open" | "none";
   /** Whether any source of the result used a fallback. */
   fallbackUsed: boolean;
+}
+
+/**
+ * The date of the site's analysis (lot and vehicle count), ISO date. The
+ * risk's `computedAt` moves with every rescore, a contract edit included,
+ * so it is only the fallback for sites without a dated count or analysis.
+ */
+export function analysisDate(d: AnalyzedDealership): string | undefined {
+  const lastAnalysis = (d.history ?? [])
+    .filter((change) => change.kind === "analyzed")
+    .at(-1)?.at;
+  const counted = d.detection?.evidence?.retrievedAt;
+  const latest = [lastAnalysis, counted]
+    .filter((at): at is string => Boolean(at))
+    .sort()
+    .at(-1);
+  return (latest ?? d.risk?.computedAt)?.slice(0, 10);
 }
 
 export function siteProvenance(d: AnalyzedDealership): SiteProvenance {
@@ -665,7 +703,7 @@ export function siteProvenance(d: AnalyzedDealership): SiteProvenance {
     modelVersion: d.risk?.modelVersion,
     imageDate:
       d.detection?.imagery?.chosen.capturedAt?.slice(0, 10) ?? undefined,
-    analysedAt: d.risk?.computedAt?.slice(0, 10),
+    analysedAt: analysisDate(d),
     boundaryReview: d.boundary?.confirmedAt
       ? "confirmed"
       : d.boundary?.reviewRequired

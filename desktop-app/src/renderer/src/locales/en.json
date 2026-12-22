@@ -74,7 +74,7 @@
       "filtered_other": "Filtered selection ({{count}})",
       "all_one": "Whole portfolio ({{count}})",
       "all_other": "Whole portfolio ({{count}})",
-      "includeNotes": "Include notes and history in report and Excel"
+      "includeNotes": "Include notes and history in report, Excel and portfolio file"
     },
     "table": {
       "columns": "Columns",
@@ -236,6 +236,9 @@
     "reset": "Reset to defaults",
     "resetDone": "Parameters reset to defaults",
     "recalculating": "Recalculating…",
+    "rescoreFailed_one": "{{count}} location not recalculated: its figures use the old parameters",
+    "rescoreFailed_other": "{{count}} locations not recalculated: their figures use the old parameters",
+    "rescoreFailedHint": "The new parameters are saved. \"Recalculate\" tries again.",
     "startHereTitle": "Start here",
     "startHereDescription": "For most portfolios, the fields marked “important” are enough. They directly affect exposure, EAL or review notes; the other fields are only needed in special cases. All hail EAL values are important.",
     "fractionHint": "Shares are entered in percent (15 = 15%). Changes apply when you leave a field.",
@@ -480,7 +483,9 @@
         "sourceMissing": "source not stated",
         "date": "As of",
         "datePlaceholder": "Pick a date",
-        "editedHint": "λ, p or S differ from the defaults: they count as own values unless Calibrated is chosen."
+        "editedHint": "λ, p or S differ from the defaults: they count as own values unless Calibrated is chosen.",
+        "needsEvidence": "Calibrated can be chosen once the source and date of the calibration are entered.",
+        "editResets": "If λ, p or S change afterwards, or the source or date is removed, the values count as own values again."
       },
       "meanSeverity": "Expected loss per exposed vehicle and event (Σ p·S): {{value}}",
       "frequency": "Frequency λ",
@@ -511,6 +516,7 @@
       "notInteger": "“{{label}}”: {{typed}} is not allowed, allowed is {{rule}}. The field shows the previous value {{value}} again.",
       "outOfRange": "“{{label}}”: {{typed}} is not allowed, allowed is {{rule}}. The field shows the previous value {{value}} again.",
       "rejected": "“{{label}}” could not be applied: {{error}}",
+      "hailShareSumZero": "“{{label}}”: {{typed}} is not allowed – all three shares p would be 0 and the hail EAL would drop to €0. At least one share must be above 0. The field shows the previous value {{value}} again.",
       "between": "a value between {{min}} and {{max}}",
       "atLeast": "a value of at least {{min}}",
       "wholeBetween": "a whole number between {{min}} and {{max}}"
@@ -559,7 +565,9 @@
       "locked": "Set by your IT",
       "aiOff": "Your IT has switched off AI features on this computer. Everything else works as usual.",
       "aiLocalOnly": "Your IT allows only AI models on this computer (local). Cloud providers are not contacted.",
-      "aiAllowedHosts": "Your IT allows AI requests only to this computer and to: {{hosts}}"
+      "aiAllowedHosts": "Your IT allows AI requests only to this computer and to: {{hosts}}",
+      "gatewayAiOff": "Unavailable: your IT has switched off AI features on this computer, and the gateway passes portfolio data to AI tools.",
+      "policyInvalid": "Your IT's policy file on this computer is invalid and is being ignored. Until it is fixed, its restrictions do not apply. File: {{path}}. Reason: {{problem}}"
     },
     "backup": {
       "title": "Backup",
@@ -1177,6 +1185,7 @@
       "evidenceFallbackSuffix": " · fallback method",
       "riskText": {
         "screeningModel": "Risk model {{version}} is a screening model",
+        "natCatScoresOnly": "{{provider}} provides hazard classes/scores only; without frequency or loss data the EAL remains a screening model",
         "hazardProxy": "Hazard values are location-level proxies and should be validated before underwriting decisions",
         "notEngineeringAssessment": "Not a catastrophe-model or engineering assessment",
         "weatherWindow": "92-day weather window with screening proxies",
@@ -1273,8 +1282,8 @@
         "none": "No exposure yet: no vehicle count and no sum insured."
       },
       "countedVsDeclared": {
-        "under": "Counted {{counted}} against declared {{declared}}: {{difference}} more counted ({{ratio}} of the sum insured) – a hint of possible under-insurance.",
-        "over": "Counted {{counted}} against declared {{declared}}: {{difference}} less counted ({{ratio}} of the sum insured) – the sum insured exceeds the counted stock.",
+        "under": "Counted {{counted}} against declared {{declared}}: {{difference}} more counted ({{share}} of the sum insured) – a hint of possible under-insurance.",
+        "over": "Counted {{counted}} against declared {{declared}}: {{difference}} less counted ({{share}} of the sum insured) – the sum insured exceeds the counted stock.",
         "match": "Counted {{counted}} against declared {{declared}}: within range (±{{tolerance}}).",
         "note": "A screening hint from the count and an average value per vehicle, not a finding of under- or over-insurance."
       },
@@ -1410,6 +1419,8 @@
         "boundaryChanged": "Boundary changed",
         "vehicleCountSet": "Vehicle count set manually: {{from}} → {{to}}",
         "vehicleCountCleared": "Manual vehicle count removed (was {{from}})",
+        "vehicleRecount": "Vehicles recounted on the image of {{date}}: {{from}} → {{to}}",
+        "vehicleRecountUndated": "Vehicles recounted on an undated image: {{from}} → {{to}}",
         "vehiclesReviewed": "Vehicles reviewed on the map: {{from}} → {{to}}",
         "markedExisting": "Marked as existing business",
         "markedNew": "Marked as new business",
@@ -1612,6 +1623,10 @@
       "accumulationHint_one": "{{count}} location · chained via neighbors ≤ {{radius}} km",
       "accumulationHint_other": "{{count}} locations · chained via neighbors ≤ {{radius}} km",
       "noAccumulation": "none within {{radius}} km",
+      "declinedNotCounted_one": "of which {{count}} declined, not in the sums",
+      "declinedNotCounted_other": "of which {{count}} declined, not in the sums",
+      "accumulationOutsideFilter_one": "incl. {{count}} location outside the filter",
+      "accumulationOutsideFilter_other": "incl. {{count}} locations outside the filter",
       "provisional": "provisional · {{analyzed}}/{{total}} analyzed",
       "estimatedSites_one": "{{count}} site estimated",
       "estimatedSites_other": "{{count}} sites estimated",
@@ -1646,7 +1661,11 @@
       "capacityUsed": "{{share}} of the underwriting capacity used",
       "capacityFree": "{{amount}} free",
       "capacityOver": "{{amount}} over the underwriting capacity",
-      "capacityProspect": "of which new business {{amount}}"
+      "capacityProspect": "of which new business {{amount}}",
+      "wholePortfolio": "Computed over the whole portfolio: an accumulation reaches beyond the filter.",
+      "declinedNotCounted_one": "{{count}} declined location is not counted.",
+      "declinedNotCounted_other": "{{count}} declined locations are not counted.",
+      "outsideFilter": "outside the filter"
     },
     "asIf": {
       "title": "As-if history",
@@ -1736,6 +1755,14 @@
       "failed_one": "{{count}} location could not be recalculated",
       "failed_other": "{{count}} locations could not be recalculated"
     },
+    "staleParameters": {
+      "title_one": "{{count}} location was scored with other parameters than the current ones.",
+      "title_other": "{{count}} locations were scored with other parameters than the current ones.",
+      "description": "Their recalculation after a parameter change failed. Until they are recalculated, their figures and the portfolio totals mix two parameter sets.",
+      "done": "All locations scored with the current parameters",
+      "failed_one": "{{count}} location could not be recalculated; it still uses the old parameters",
+      "failed_other": "{{count}} locations could not be recalculated; they still use the old parameters"
+    },
     "hailEalDetail": {
       "title": "How it is calculated",
       "vehicles": "Vehicles on the lot (N)",
@@ -1752,7 +1779,8 @@
       "zoneSource": {
         "postcode": "Hail zone from the own postcode zoning model (as of {{date}}) – not a GDV or tariff zone.",
         "provider": "Hail zone derived from the NatCat provider score.",
-        "estimated": "Hail zone estimated from weather data (no postcode zone)."
+        "estimated": "Hail zone estimated from weather data (no postcode zone).",
+        "placeholder": "No hail zone available: placeholder zone from a neutral fallback value, not an estimate (no postcode zone, no weather data)."
       },
       "legacy": "Scored with an older model ({{eal}}). Choose “Recalculate” on the dashboard to get the hail EAL.",
       "severityNote": "λ = hail events per year in the zone; damage per vehicle is the expected loss per event.",
@@ -1803,7 +1831,7 @@
       },
       "accumulations": {
         "what": "Groups of locations that a single hail event could hit together – sorted by exposure.",
-        "how": "Two locations belong together when they are at most {{radius}} km apart; neighbors form chains, so an accumulation can be much larger than {{radius}} km (extent per row). Loss scenario = accumulation exposure × {{scenario}} damage ratio. “≈ … estimated” = share of the exposure from an area estimate or fallback boundary. Underwriting capacity = the accumulation's exposure relative to the reinsurance threshold ({{capacity}}); existing and new business both count.",
+        "how": "Two locations belong together when they are at most {{radius}} km apart; neighbors form chains, so an accumulation can be much larger than {{radius}} km (extent per row). Loss scenario = accumulation exposure × {{scenario}} damage ratio. “≈ … estimated” = share of the exposure from an area estimate or fallback boundary. Underwriting capacity = the accumulation's exposure relative to the reinsurance threshold ({{capacity}}); existing and new business both count, declined locations (review status “Decline”) do not. The accumulations are computed over the whole portfolio; a filter only picks which of them are listed.",
         "limits": "The radius is an assumption about the typical size of a hail cell; storm tracks and weather situations are not modeled. The loss scenario is not a PML from a catastrophe model."
       },
       "asIf": {
@@ -2197,6 +2225,10 @@
       "countOnImageCoarse": "The image is coarser ({{resolution}} m) than the detector counts reliably (up to {{limit}} m); the number is likely too low.",
       "countOnImageManualKept": "Your manual count ({{formatted}}) still applies.",
       "countOnImageFailed": "Counting on this image failed",
+      "countOnImageSkipped": {
+        "busy": "A count is already running for this location. Try again once it is done.",
+        "changed": "Count not applied: the location's boundary or count changed while it ran."
+      },
       "imageryVersionShown": "Shown:",
       "boundariesLayerOffHint": "Turn on the “Lot boundaries” layer to edit boundaries.",
       "detectionNeedsSelectionHint": "Select a location on the map or in the list.",
@@ -2478,6 +2510,8 @@
     "accumulation": {
       "noneTitle": "No accumulation nearby",
       "noneDetail": "No other location within {{radius}} km.",
+      "declinedTitle": "Declined — not counted in any accumulation",
+      "declinedDetail": "The review status “Decline” takes the location out of accumulations, underwriting capacity and portfolio sums. With another review status it counts again.",
       "highTitle": "Accumulation above the threshold — check the need for reinsurance",
       "nearbyTitle": "Accumulation nearby",
       "detail_one": "Accumulation of {{count}} location (chained through neighbors ≤ {{radius}} km, new locations included), exposure {{exposure}}. {{reinsureText}}",
@@ -2560,6 +2594,7 @@
     "portfolioExported": "Portfolio exported: {{name}}",
     "viewExported": "View exported: {{name}}",
     "exportFailed": "Export failed",
+    "exportWhileRecalculating": "The values are still being recalculated after the parameter change. Export again once it is done, so parameters and results match.",
     "pdfReport": "PDF Report",
     "portfolioFile": "Portfolio file (.drm)",
     "excelReport": "Excel Report",
@@ -2664,6 +2699,7 @@
       "lat": "Latitude",
       "lon": "Longitude",
       "assetValue": "Sum insured (€)",
+      "vehicleValueEur": "Value per vehicle (€)",
       "insured": "Business type",
       "productLimitEur": "Maximum indemnity (€)",
       "deductibleEur": "Deductible (€)",
@@ -2760,6 +2796,8 @@
     "analysisRunning": "The analysis runs in the background.",
     "analysisDone_one": "“{{name}}”: {{count}} location analyzed",
     "analysisDone_other": "“{{name}}”: {{count}} locations analyzed",
+    "analysisDonePartial_one": "“{{name}}”: {{analyzed}} of {{count}} location analyzed",
+    "analysisDonePartial_other": "“{{name}}”: {{analyzed}} of {{count}} locations analyzed",
     "analysisFailedSome_one": "{{count}} location could not be analyzed – see the location list.",
     "analysisFailedSome_other": "{{count}} locations could not be analyzed – see the location list."
   },
@@ -3287,6 +3325,10 @@
       "drawn": "Drawn storm with typical sizes, not an observation."
     },
     "lossNote": "Loss = exposure × damage rate of the hail class. Stress test, not part of the hail EAL.",
+    "includeNewBusiness": "Include new business",
+    "newBusinessIncluded": "New business included. The message to the dealerships lists existing business only.",
+    "newBusinessLeftOut_one": "{{count}} new-business location reached – not counted (Details: include new business).",
+    "newBusinessLeftOut_other": "{{count}} new-business locations reached – not counted (Details: include new business).",
     "simNamePortfolio": "Storms on portfolio #{{seed}}",
     "simNameGermany": "Storm day #{{seed}}",
     "simNamePoint": "Single storm #{{seed}}",
@@ -3320,14 +3362,14 @@
     "corridorBadge": "Corridor",
     "listLoading": "Loading saved events…",
     "libraryList": "Saved events",
-    "deleteEventNamed": "Delete “{{name}}”",
+    "deleteEventNamed": "Delete event {{name}}",
     "importInvalidJson": "The file is not valid JSON.",
     "importNotGeojson": "Expected a GeoJSON FeatureCollection or Feature.",
     "importNoPolygons": "The file has no polygon footprints in WGS84 (lon/lat).",
     "importTooManyPolygons": "The file has too many polygons.",
     "intro": "Send a hailstorm across the map and see which locations it hits and what that costs.",
     "peakClass": "Peak: {{hail}}",
-    "deleteConfirmTitle": "Delete “{{name}}”?",
+    "deleteConfirmTitle": "Delete event {{name}}?",
     "deleteConfirmBody": "The saved hailstorm is removed from the list. This cannot be undone.",
     "pathHints": {
       "auto": "Hailstorms move across randomly picked locations.",

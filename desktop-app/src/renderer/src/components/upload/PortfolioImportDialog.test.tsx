@@ -214,6 +214,36 @@ describe("portfolio import dialog", () => {
     expect(onImported).toHaveBeenCalledTimes(1);
   });
 
+  it("counts sites that failed as not analyzed once the analysis ends (VB-8)", async () => {
+    mount();
+    chooseFile("haendler.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: /Gesamtes Portfolio ist Neugeschäft/,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "2 Standorte importieren" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    notifyMock.success.mockClear();
+    useAppStore.setState({ analyzing: true, analysisErrors: {} });
+    useAppStore.setState({
+      analyzing: false,
+      analysisErrors: { "2": "Adresse nicht gefunden" },
+    });
+    expect(notifyMock.success).not.toHaveBeenCalled();
+    expect(notifyMock.warning).toHaveBeenCalledTimes(1);
+    expect(notifyMock.warning.mock.calls[0][0]).toMatch(
+      /“: 1 von 2 Standorten analysiert$/,
+    );
+    expect(notifyMock.warning.mock.calls[0][1]).toEqual({
+      description:
+        "1 Standort ließ sich nicht analysieren – siehe Standortliste.",
+    });
+  });
+
   it("imports nothing when the dialog is cancelled", async () => {
     mount();
     chooseFile("haendler.csv");

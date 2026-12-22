@@ -108,7 +108,7 @@ export function buildSessionContext(
   const prospects = dealerships.filter((d) => d.insured === false).length;
   const review = dealerships.filter((d) => d.boundary?.reviewRequired).length;
   const notAnalysed = dealerships.filter((d) => !d.risk).length;
-  const pml100 = computePML(dealerships, 100, parameters);
+  const stress = computePML(dealerships, 100, parameters);
 
   const zones = new Map<string, { n: number; eal: number }>();
   for (const d of dealerships) {
@@ -138,9 +138,9 @@ export function buildSessionContext(
           .map((id) => byId.get(id)?.name ?? id)
           .join(", ")}), ${c.totalVehicles} vehicles, exposure ${round(
           c.totalExposureEur,
-        )} €, hail EAL ${round(c.totalEalEur)} €, modelled cluster loss ${round(
-          c.natCatKpiEur,
-        )} €`,
+        )} €, hail EAL ${round(c.totalEalEur)} €, loss scenario (exposure × ${Math.round(
+          parameters.scenarioDamageMedium * 100,
+        )}%) ${round(c.natCatKpiEur)} €`,
     );
 
   const sorted = [...dealerships].sort(
@@ -155,7 +155,9 @@ export function buildSessionContext(
   const text = [
     `Portfolio: ${count} locations (${insured} insured, ${prospects} prospects, ${count - insured - prospects} status unknown).`,
     `Totals: ${round(totalVehicles)} vehicles, exposure ${round(totalExposure)} € (${Math.round(estimatedExposure(dealerships).share * 100)}% estimated from lot area or fallback boundary), hail EAL ${round(totalEal)} € per year from ${coverage.withBasis} of ${coverage.analyzed} analysed locations with a vehicle count (no vehicle count = no hail EAL).`,
-    `PML 100-year (worst cluster within ${pml100.clusterRadiusKm} km): ${round(pml100.estimatedLossEur)} € across ${pml100.dealershipsInScenario} locations.`,
+    // A deterministic stress figure, no PML: no event set or return period
+    // stands behind it (KR-13, AK-8).
+    `Stress figure (not a PML, no return period): exposure in the densest ${stress.clusterRadiusKm}-km circle × ${Math.round(parameters.pmlDamageFraction100 * 100)}% damage share = ${round(stress.estimatedLossEur)} € across ${stress.dealershipsInScenario} locations.`,
     `Hail zones: ${zoneLine}.`,
     `Needing review: ${review}. Not yet analysed: ${notAnalysed}.`,
     selected

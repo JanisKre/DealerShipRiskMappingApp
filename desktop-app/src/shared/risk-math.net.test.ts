@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AnalyzedDealership, RiskParameters } from "./types";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import {
+  canMarkCalibrated,
   computeAccumulationClusters,
   computeHailEal,
   declaredVsCounted,
@@ -10,6 +11,7 @@ import {
   productLimitBreach,
   siteNetHail,
   siteRiskParameters,
+  withCalibrationFollowingEdit,
 } from "./risk-math";
 
 /**
@@ -169,6 +171,15 @@ describe("declaredVsCounted", () => {
       indication: "under",
     });
     expect(c?.ratio).toBeCloseTo(1.25, 6);
+    expect(c?.differenceShare).toBeCloseTo(0.25, 6);
+  });
+
+  it("quotes the shortfall, not the counted share, as a share of the sum insured", () => {
+    // 2.5 M counted against 15 M declared: 12.5 M less, 83 % of the sum insured.
+    const c = declaredVsCounted(site({ assetValue: 15_000_000 }));
+    expect(c?.indication).toBe("over");
+    expect(c?.ratio).toBeCloseTo(1 / 6, 6);
+    expect(c?.differenceShare).toBeCloseTo(5 / 6, 6);
   });
 
   it("flags less counted than declared, and a match within 10 %", () => {
@@ -237,5 +248,67 @@ describe("hailCalibration", () => {
       date: "2026-12-01",
       capsConfidence: false,
     });
+  });
+  const calibrated = with_({
+    hailCalibrationStatus: "calibrated",
+    hailCalibrationSource: "Loss data 2019–2025",
+    hailCalibrationDate: "2026-12-01",
+  });
+
+  it("allows 'calibrated' only with a source and a date (AK-3)", () => {
+    expect(canMarkCalibrated(calibrated)).toBe(true);
+    expect(
+      canMarkCalibrated(with_({ hailCalibrationDate: "2026-12-01" })),
+    ).toBe(false);
+    expect(
+      canMarkCalibrated(with_({ hailCalibrationSource: "Loss data" })),
+    ).toBe(false);
+    expect(
+      canMarkCalibrated(
+        with_({
+          hailCalibrationSource: "  ",
+          hailCalibrationDate: "2026-12-01",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("drops calibrated λ, p or S back to own values when one changes (AK-3)", () => {
+    const after = (patch: Partial<RiskParameters>): RiskParameters =>
+      with_({
+        ...calibrated,
+        ...withCalibrationFollowingEdit(calibrated, patch),
+      });
+    expect(after({ hailFrequencyZone6: 0.5 }).hailCalibrationStatus).toBe(
+      "own",
+    );
+    expect(hailCalibration(after({ hailShareLarge: 0.2 })).capsConfidence).toBe(
+      true,
+    );
+    expect(after({ hailSeverityLargeEur: 9_000 }).hailCalibrationStatus).toBe(
+      "own",
+    );
+    // Removing the evidence ends the calibration too.
+    expect(after({ hailCalibrationSource: "" }).hailCalibrationStatus).toBe(
+      "own",
+    );
+    // Unchanged values, other parameters, an explicit status: kept.
+    expect(
+      after({ hailFrequencyZone6: calibrated.hailFrequencyZone6 })
+        .hailCalibrationStatus,
+    ).toBe("calibrated");
+    expect(after({ vehicleValueCarEur: 31_000 }).hailCalibrationStatus).toBe(
+      "calibrated",
+    );
+    expect(
+      after({ hailFrequencyZone6: 0.5, hailCalibrationStatus: "calibrated" })
+        .hailCalibrationStatus,
+    ).toBe("calibrated");
+    // Own values or placeholders are left alone.
+    expect(
+      withCalibrationFollowingEdit(DEFAULT_RISK_PARAMETERS, {
+        hailFrequencyZone6: 0.5,
+      }),
+    ).toEqual({ hailFrequencyZone6: 0.5 });
   });
 });

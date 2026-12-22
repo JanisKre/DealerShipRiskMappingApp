@@ -3,6 +3,7 @@ import {
   bboxCenterLat,
   classDamageFromParameters,
   computeHailEventImpact,
+  eventSiteScope,
   shiftCells,
   type HailEventCell,
   type HailEventImpact,
@@ -24,14 +25,23 @@ export function useShiftedEventCells(): HailEventCell[] {
   );
 }
 
-/** Locations of the portfolio with coordinates, as the impact needs them. */
-export function usePortfolioSites(): Array<{
+/** A located site of the portfolio, as the impact needs it. */
+export interface EventSite {
   id: string;
   name: string;
   lat: number;
   lon: number;
   exposureEur: number;
-}> {
+  /** Existing business (`insured === true`). */
+  insured: boolean;
+}
+
+/**
+ * Locations of the portfolio with coordinates, new business included: the
+ * simulations aim at and search over all of them (a stress test is about
+ * geography). What an event counts is `useEventSites`.
+ */
+export function usePortfolioSites(): EventSite[] {
   const dealerships = useAppStore((s) => s.dealerships);
   return useMemo(
     () =>
@@ -43,9 +53,20 @@ export function usePortfolioSites(): Array<{
           lat: d.lat,
           lon: d.lon,
           exposureEur: d.risk?.exposureEur ?? 0,
+          insured: d.insured === true,
         })),
     [dealerships],
   );
+}
+
+/**
+ * The sites an event counts (existing business, or all with "include new
+ * business") and those it leaves out (shared/hail-events `eventSiteScope`).
+ */
+export function useEventSites(): { counted: EventSite[]; left: EventSite[] } {
+  const sites = usePortfolioSites();
+  const include = useHailReplayStore((s) => s.includeNewBusiness);
+  return useMemo(() => eventSiteScope(sites, include), [sites, include]);
 }
 
 /**
@@ -57,7 +78,7 @@ export function useHailEventImpact(): HailEventImpact | null {
   const detail = useHailReplayStore((s) => s.detail);
   const radiusKm = useHailReplayStore((s) => s.radiusKm);
   const cells = useShiftedEventCells();
-  const sites = usePortfolioSites();
+  const sites = useEventSites().counted;
   const parameters = useAppStore((s) => s.parameters);
   return useMemo(() => {
     if (!detail) return null;
@@ -71,13 +92,34 @@ export function useHailEventImpact(): HailEventImpact | null {
 }
 
 /**
+ * How many of the sites the event leaves out (new business, while it is
+ * not included) it reaches: the card says so instead of hiding them.
+ */
+export function useLeftOutHits(): number {
+  const detail = useHailReplayStore((s) => s.detail);
+  const radiusKm = useHailReplayStore((s) => s.radiusKm);
+  const cells = useShiftedEventCells();
+  const { left } = useEventSites();
+  const parameters = useAppStore((s) => s.parameters);
+  return useMemo(() => {
+    if (!detail || left.length === 0) return 0;
+    return computeHailEventImpact(
+      cells,
+      left,
+      classDamageFromParameters(parameters),
+      radiusKm,
+    ).hits.length;
+  }, [detail, cells, left, parameters, radiusKm]);
+}
+
+/**
  * The location closest to the event's cell centres when it reaches none:
  * tells the user how far the storm missed the portfolio.
  */
 export function useNearestMiss(): { name: string; km: number } | null {
   const impact = useHailEventImpact();
   const cells = useShiftedEventCells();
-  const sites = usePortfolioSites();
+  const sites = useEventSites().counted;
   return useMemo(() => {
     if (!impact || impact.hits.length > 0 || cells.length === 0) return null;
     let best: { name: string; km: number } | null = null;

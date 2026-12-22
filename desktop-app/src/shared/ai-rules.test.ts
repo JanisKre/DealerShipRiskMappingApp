@@ -10,7 +10,7 @@ import {
   type SiteFindings,
 } from "./site-check";
 import { groundAnswers } from "./questionnaire-answers";
-import { noticeFacts, noticeSites } from "./event-notice";
+import { localDay, noticeFacts, noticeSites } from "./event-notice";
 import {
   cleanRemoteTools,
   toolResultText,
@@ -207,6 +207,35 @@ describe("event notice", () => {
       "Autohaus A: 2026-06-12, large hail, cell over the site",
     );
     expect(facts).not.toContain("250");
+  });
+
+  it("dates a night hit by the local day, not the UTC day", () => {
+    // 22:30 UTC on 12 July is 00:30 on 13 July in Germany (CEST).
+    const firstAt = Date.UTC(2025, 6, 12, 22, 30);
+    const hit = {
+      id: "a",
+      firstAt,
+      hailClass: "hail" as const,
+      distanceKm: 0,
+      exposureEur: 1,
+      lossEur: 1,
+    };
+    const names = new Map([["a", "Autohaus A"]]);
+    expect(noticeSites([hit], names, "Europe/Berlin")[0].date).toBe(
+      "2025-07-13",
+    );
+    expect(noticeSites([hit], names, "UTC")[0].date).toBe("2025-07-12");
+    // Without a zone: the machine's local calendar day, as the replay shows.
+    const local = new Date(firstAt);
+    const expected = [
+      local.getFullYear(),
+      String(local.getMonth() + 1).padStart(2, "0"),
+      String(local.getDate()).padStart(2, "0"),
+    ].join("-");
+    expect(noticeSites([hit], names)[0].date).toBe(expected);
+    expect(localDay(Date.UTC(2025, 11, 31, 23, 30), "Europe/Berlin")).toBe(
+      "2026-01-01",
+    );
   });
 });
 

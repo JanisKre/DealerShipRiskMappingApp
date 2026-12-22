@@ -4,13 +4,17 @@ import {
   dealershipHailZone,
   effectiveVehicleCount,
 } from "./risk-math";
+import { matchRenewalRows } from "./renewal";
 
 /**
  * Location-by-location comparison of two portfolio states (the active
  * portfolio against a saved snapshot or another portfolio). Locations are
- * matched by id, then by name (case-insensitive), so a re-imported file with
- * new ids still lines up. Pure and deterministic: the comparison table and
- * the optional AI explanation read the same result.
+ * matched like a renewal import (`matchRenewalRows`): contract number, then
+ * id, then address, then name, so a re-imported file with new ids still
+ * lines up. A step with several candidates pairs nothing (a chain's
+ * same-named branches are never swapped by guess), and each baseline
+ * location is paired at most once. Pure and deterministic: the comparison
+ * table and the optional AI explanation read the same result.
  */
 
 export type DiffStatus = "added" | "removed" | "changed" | "unchanged";
@@ -80,10 +84,6 @@ export interface PortfolioDiff {
 export interface DiffOptions {
   currentParameters?: RiskParameters;
   baselineParameters?: RiskParameters;
-}
-
-function nameKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 function vehicles(d: AnalyzedDealership | undefined): number | null {
@@ -169,19 +169,15 @@ export function diffPortfolios(
     d: AnalyzedDealership | undefined,
   ): number | null => (acc && d ? (acc.bySite.get(d.id) ?? null) : null);
   const byId = new Map(baseline.map((d) => [d.id, d]));
-  const byName = new Map<string, AnalyzedDealership>();
-  for (const d of baseline) {
-    const key = nameKey(d.name);
-    if (!byName.has(key)) byName.set(key, d);
-  }
+  // Same pairing as the renewal import: contract number first, so two
+  // branches of a chain with the same name keep their own baseline row.
+  const matches = matchRenewalRows(current, baseline);
   const matched = new Set<AnalyzedDealership>();
 
-  const rows: LocationDiff[] = current.map((d) => {
-    let base = byId.get(d.id);
-    if (!base || matched.has(base)) {
-      const candidate = byName.get(nameKey(d.name));
-      base = candidate && !matched.has(candidate) ? candidate : undefined;
-    }
+  const rows: LocationDiff[] = current.map((d, index) => {
+    const match = matches[index];
+    const base =
+      match.kind === "matched" ? byId.get(match.existingId) : undefined;
     if (base) matched.add(base);
     const vFrom = vehicles(base);
     const vTo = vehicles(d);

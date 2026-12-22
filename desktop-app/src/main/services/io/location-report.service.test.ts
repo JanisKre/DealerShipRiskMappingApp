@@ -396,6 +396,41 @@ describe("location report", () => {
     expect(text).not.toContain("\u00fe\u00ff");
   });
 
+  it("prints the hail history of the station the dialog opens on", () => {
+    // The nearest station stopped in 2004; a farther one observed until 2011.
+    const twoStations: HailHistory = {
+      ...history,
+      stations: [
+        {
+          ...history.stations[0]!,
+          stationId: "03147",
+          name: "Mainburg",
+          distanceKm: 18.8,
+          firstYear: 1978,
+          lastYear: 2004,
+        },
+        {
+          ...history.stations[0]!,
+          stationId: "03158",
+          name: "Mallersdorf",
+          distanceKm: 22.2,
+          firstYear: 2000,
+          lastYear: 2011,
+        },
+      ],
+    };
+    const text = Buffer.from(
+      buildLocationReportPdf(
+        { dealership: site, locale: "de", reviewNotes: [] },
+        null,
+        twoStations,
+        new Date("2026-11-13T00:00:00Z"),
+      ),
+    ).toString("latin1");
+    expect(text).toContain("Mallersdorf");
+    expect(text).not.toContain("Mainburg");
+  });
+
   it("writes the file with image and history, and honours cancel", async () => {
     mocks.next = join(dir, "report.pdf");
     const path = await exportLocationReport({

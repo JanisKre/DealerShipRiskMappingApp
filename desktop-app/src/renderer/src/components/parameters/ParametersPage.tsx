@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, RotateCcw } from "lucide-react";
 import { errorReason, notify } from "@renderer/lib/notify";
+import { notifyRescoreOutcome } from "@renderer/lib/parameterRescore";
+import { StaleParametersBanner } from "@renderer/components/dashboard/ModelVersionBanner";
 import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { useAppStore } from "@renderer/store/appStore";
@@ -19,6 +21,7 @@ import { TileInfo } from "@renderer/components/dashboard/TileInfo";
 import {
   formatParameterValue,
   fromPercentDisplay,
+  leavesNoHailShare,
   parameterInputError,
   parseLocaleNumber,
 } from "./parameterInput";
@@ -89,6 +92,7 @@ function ParametersContent(): React.JSX.Element {
   const parametersUpdating = useAppStore((s) => s.parametersUpdating);
   const updateParameters = useAppStore((s) => s.updateParameters);
   const resetParameters = useAppStore((s) => s.resetParameters);
+  const dealerships = useAppStore((s) => s.dealerships);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Partial<Record<ParameterKey, string>>>(
     {},
@@ -149,13 +153,22 @@ function ParametersContent(): React.JSX.Element {
     source: "blur" | "enter" = "enter",
   ): Promise<void> {
     const error = parameterInputError(raw, displayRule(field), locale);
-    if (error) {
+    const parsed = error ? Number.NaN : parseLocaleNumber(raw, locale);
+    const candidate = isPercent(field) ? fromPercentDisplay(parsed) : parsed;
+    // All three hail class shares at 0 is no distribution: the EAL would
+    // silently fall to 0 € (QA-3). Refused like an invalid number.
+    const invalid =
+      error ??
+      (leavesNoHailShare(parameters, field.key, candidate)
+        ? "hailShareSumZero"
+        : null);
+    if (invalid) {
       // Say, at this field, why it was not taken. Leaving the field puts
       // the stored value back, so field and model never disagree; the
       // message stays (with what was typed). Enter keeps the text to fix.
       setError(
         field.key,
-        t(`parameters.validation.${error}`, {
+        t(`parameters.validation.${invalid}`, {
           label: fieldLabel(field),
           rule: ruleText(field),
           typed: raw.trim(),
@@ -177,8 +190,7 @@ function ParametersContent(): React.JSX.Element {
       return;
     }
     setError(field.key);
-    const typed = parseLocaleNumber(raw, locale);
-    const value = isPercent(field) ? fromPercentDisplay(typed) : typed;
+    const value = candidate;
     // Unchanged ("30000" for 30.000): show it in the usual notation again.
     if (value === parameters[field.key]) {
       revertDraft(field);
@@ -193,7 +205,7 @@ function ParametersContent(): React.JSX.Element {
         : {}),
     } as Partial<RiskParameters>;
     try {
-      await updateParameters(patch);
+      notifyRescoreOutcome(await updateParameters(patch), retryRescore);
     } catch (err) {
       setError(
         field.key,
@@ -228,13 +240,23 @@ function ParametersContent(): React.JSX.Element {
   async function reset(): Promise<void> {
     setConfirmReset(false);
     const previous = parameters;
-    await resetParameters();
+    const outcome = await resetParameters();
     notify.success(t("parameters.resetDone"), {
       action: {
         label: t("parameters.resetUndo"),
-        onClick: () => void updateParameters(previous),
+        onClick: () =>
+          void updateParameters(previous).then((undone) =>
+            notifyRescoreOutcome(undone, retryRescore),
+          ),
       },
     });
+    notifyRescoreOutcome(outcome, retryRescore);
+  }
+  /** Rescores every site with the parameters in force (after a failure). */
+  function retryRescore(): void {
+    void updateParameters({}).then((outcome) =>
+      notifyRescoreOutcome(outcome, retryRescore),
+    );
   }
   const fieldLabel = (field: ParameterField): string =>
     t(`parameters.parameterFields.${field.key}.label`);
@@ -284,6 +306,7 @@ function ParametersContent(): React.JSX.Element {
           </Button>
         </div>
       </div>
+      <StaleParametersBanner dealerships={dealerships} />
       <Alert variant="info">
         <AlertTitle>{t("parameters.startHereTitle")}</AlertTitle>
         <AlertDescription>

@@ -1,10 +1,11 @@
-import type {
-  ContractField,
-  DealershipChange,
-  DealershipChangeKind,
-  ParameterChange,
-  ParameterLogEntry,
-  ReviewStatus,
+import {
+  IMAGERY_RECOUNT,
+  type ContractField,
+  type DealershipChange,
+  type DealershipChangeKind,
+  type ParameterChange,
+  type ParameterLogEntry,
+  type ReviewStatus,
 } from "@shared/types";
 import type { DiffStatus } from "@shared/portfolio-diff";
 import type { ExportLocale } from "./export-content";
@@ -65,9 +66,12 @@ const LABELS = {
         reviewStatusChanged: "Prüfstatus geändert",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "Bestandsaktualisierung",
+      recount: "Neuzählung auf Bild vom {date}",
+      recountUndated: "Neuzählung auf Bild ohne Datum",
     },
     fields: {
       assetValue: "Versicherungssumme",
+      vehicleValueEur: "Wert je Fahrzeug",
       productLimitEur: "Höchstentschädigung",
       deductibleEur: "Selbstbehalt",
       insured: "Geschäftsart",
@@ -185,9 +189,12 @@ const LABELS = {
         reviewStatusChanged: "review status changed",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "renewal import",
+      recount: "recounted on image of {date}",
+      recountUndated: "recounted on an undated image",
     },
     fields: {
       assetValue: "Sum insured",
+      vehicleValueEur: "Value per vehicle",
       productLimitEur: "Maximum indemnity",
       deductibleEur: "Deductible",
       insured: "Business type",
@@ -305,9 +312,12 @@ const LABELS = {
         reviewStatusChanged: "statut d'examen modifié",
       } satisfies Record<DealershipChangeKind, string>,
       renewal: "mise à jour du portefeuille",
+      recount: "recompté sur l’image du {date}",
+      recountUndated: "recompté sur une image non datée",
     },
     fields: {
       assetValue: "Somme assurée",
+      vehicleValueEur: "Valeur par véhicule",
       productLimitEur: "Indemnité maximale",
       deductibleEur: "Franchise",
       insured: "Type d'affaire",
@@ -397,6 +407,7 @@ export function changeValueText(
   if (typeof value === "number") {
     const intl = { de: "de-DE", en: "en-GB", fr: "fr-FR" }[locale];
     return field === "assetValue" ||
+      field === "vehicleValueEur" ||
       field === "productLimitEur" ||
       field === "deductibleEur"
       ? new Intl.NumberFormat(intl, {
@@ -422,7 +433,17 @@ export function historyCells(
         }`
       : change.kind === "contractChanged" && change.value === "renewal"
         ? `${L.history.kinds.contractChanged} (${L.history.renewal})`
-        : L.history.kinds[change.kind];
+        : change.kind === "vehicleCountChanged" &&
+            change.value === IMAGERY_RECOUNT
+          ? `${L.history.kinds.vehicleCountChanged} (${
+              change.imageDate
+                ? L.history.recount.replace(
+                    "{date}",
+                    change.imageDate.slice(0, 10),
+                  )
+                : L.history.recountUndated
+            })`
+          : L.history.kinds[change.kind];
   const from =
     change.before !== undefined
       ? changeValueText(locale, change.field, change.before)

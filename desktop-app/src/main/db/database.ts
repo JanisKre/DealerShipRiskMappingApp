@@ -422,6 +422,24 @@ export function reclaimDatabaseSpace(): void {
   }
 }
 
+/** The time stamp of a migration backup's name (`createDatabaseBackup`). */
+const MIGRATION_BACKUP_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
+
+/**
+ * The migration backups next to `dbPath`: `<db>.backup-<ISO time>` only.
+ * Files that share the prefix are not theirs and are never rotated or
+ * changed: the database kept aside by a restore (`…-before-restore`), the
+ * pending and candidate restore copies, and -wal/-shm companions.
+ */
+export function migrationBackupNames(dbPath: string): string[] {
+  const prefix = `${basename(dbPath)}.backup-`;
+  return readdirSync(dirname(dbPath)).filter(
+    (name) =>
+      name.startsWith(prefix) &&
+      MIGRATION_BACKUP_STAMP.test(name.slice(prefix.length)),
+  );
+}
+
 /**
  * Empties the API cache inside the migration backups of `dbPath`. The
  * table itself stays, so an old backup still migrates; only cached answers
@@ -429,9 +447,8 @@ export function reclaimDatabaseSpace(): void {
  */
 export function stripCacheFromBackups(dbPath: string): string[] {
   const dir = dirname(dbPath);
-  const prefix = `${basename(dbPath)}.backup-`;
   const stripped: string[] = [];
-  for (const name of readdirSync(dir).filter((n) => n.startsWith(prefix))) {
+  for (const name of migrationBackupNames(dbPath)) {
     let backup: Database.Database | null = null;
     try {
       backup = new Database(join(dir, name));
@@ -550,14 +567,14 @@ export function migrateRadarHailCache(database: Database.Database): void {
 /** Pre-migration backups kept; older ones only took up disk space. */
 export const MIGRATION_BACKUPS_KEPT = 3;
 
-/** Deletes all but the newest `MIGRATION_BACKUPS_KEPT` migration backups. */
+/**
+ * Deletes all but the newest `MIGRATION_BACKUPS_KEPT` migration backups; a
+ * restore's kept copy is the user's and stays (`migrationBackupNames`).
+ */
 export function pruneOldBackups(dbPath: string): string[] {
   const dir = dirname(dbPath);
-  const prefix = `${basename(dbPath)}.backup-`;
-  const backups = readdirSync(dir)
-    .filter((name) => name.startsWith(prefix))
-    // ISO timestamps sort chronologically as text.
-    .sort();
+  // ISO timestamps sort chronologically as text.
+  const backups = migrationBackupNames(dbPath).sort();
   const old = backups.slice(
     0,
     Math.max(0, backups.length - MIGRATION_BACKUPS_KEPT),
