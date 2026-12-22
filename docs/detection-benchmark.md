@@ -544,7 +544,7 @@ Limits: one person labelled everything, the reconciliation was not
 independent, and 20 sites give wide intervals. The 24 checked tiles make
 those sites slightly better than the measured error suggests.
 
-*Result of `cand-2026-12-s0` (scored once, 2026-12-22, confidence 0.55
+*Result of `cand-2026-12-s0` (public version `2026-12-22`, scored once, 2026-12-22, confidence 0.55
 chosen on validation).* Headline, 20 gold sites (2880 vehicles): WAPE 4.9 %
 (95 % 3.1 to 7.4), count bias −3.7 % (−6.5 to −1.4), MAE 7.1 vehicles. Other
 40 sites: WAPE 3.3 %, bias 0.0 %. All 60: WAPE 3.9 % (3.0 to 4.9), bias

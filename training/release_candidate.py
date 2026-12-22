@@ -304,6 +304,8 @@ def render_card(r: dict, repo_id: str) -> str:
         "Dealership Risk Mapping app to count vehicles on car-dealership lots for hail-exposure screening.",
         "It is a screening tool: not a basis for engineering, legal or insurance decisions.",
         "",
+        modification_notice(r["passport"]),
+        "",
         "## Files",
         "",
         "| File | What | SHA-256 |",
@@ -371,6 +373,8 @@ def render_card(r: dict, repo_id: str) -> str:
         f"Use ±{pct(head['relP80'])} (80 %) and ±{pct(head['relP95'])} (95 %) as a rough prediction interval for one site's count.",
         "",
     ]
+    if r.get("scoredAs"):
+        lines += [f"The files in `eval/` name this model by its working title `{r['scoredAs']}`.", ""]
     if r.get("tileQuality"):
         q = r["tileQuality"]
         lines += [f"Detection quality on the test tiles (probIoU 0.5): precision {pct(q['precision'])}, recall {pct(q['recall'])}.", ""]
@@ -456,7 +460,8 @@ def notice(states: set[str]) -> str:
     lines = [
         "Attribution",
         "",
-        "Model weights: fine-tuned from Ultralytics YOLO11 OBB (AGPL-3.0), pretrained on DOTA v1 (academic use only).",
+        "Model weights: modified (fine-tuned) from Ultralytics YOLO11 OBB (AGPL-3.0), pretrained on DOTA v1 (academic use only).",
+        "Date and start weights of the modification: see README.md and passport.json. Not an official Ultralytics model.",
         "Site list: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).",
         "",
         "Training imagery (resampled to 0.10 m/px, some tiles degraded on purpose):",
@@ -481,6 +486,23 @@ def citation(version: str, repo_id: str) -> str:
         "authors:\n"
         "  - name: Dealership Risk Mapping contributors\n"
     )
+
+
+def rename_version(hub: Path, report: dict, version: str) -> None:
+    """Gives a scored candidate its public version number: manifest and report. The raw
+    evaluation files keep the name they were scored under, and the card says so."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,40}", version):
+        raise SystemExit(f"invalid version {version!r}")
+    report.setdefault("scoredAs", report["version"])
+    report["version"] = version
+    path = hub / f"{MODEL}.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "version": version}, indent=2) + "\n")
+
+
+def modification_notice(p: dict) -> str:
+    """What was changed, from what, and when (AGPL-3.0, section 5a)."""
+    parent = p["parent"]["name"].removesuffix(".pt")
+    return f"Modified version of Ultralytics `{parent}`: fine-tuned on German dealership orthophotos on {p['created'][:10]}. Not an official Ultralytics model."
 
 
 def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
@@ -510,8 +532,11 @@ def main() -> None:
     ap.add_argument("--repo-id", default="<owner>/dealer-vehicles-obb", help="Hugging Face repo id written into the card")
     ap.add_argument("--version", help="default: <date>-<run>")
     ap.add_argument("--render-only", action="store_true", help="rewrite card, notice, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
+    ap.add_argument("--rename", metavar="VERSION", help="with --render-only: give the candidate this public version (folder, manifest, report, card)")
     args = ap.parse_args()
 
+    if args.rename and not args.render_only:
+        ap.error("--rename needs --render-only")
     if args.render_only:
         out = CANDIDATES / (args.version or "")
         if not args.version or not (out / "report.json").exists():
@@ -523,8 +548,15 @@ def main() -> None:
         # The states the notice already names: the dataset on disk may have changed since.
         named = set(re.findall(r"^- ([A-Z]{2}): ", (out / "hub" / "NOTICE").read_text(), re.M))
         (out / "hub" / "NOTICE").write_text(notice(named))
+        if args.rename and args.rename != args.version:
+            target = CANDIDATES / args.rename
+            if target.exists():
+                ap.error(f"{target} exists")
+            rename_version(out / "hub", report, args.rename)
+            out = out.rename(target)
         write_hub_texts(out / "hub", report, args.repo_id)
-        print(f"card rewritten → {out / 'hub'}")
+        (out / "hub-bundle.tar.gz").unlink(missing_ok=True)  # packed from the old texts
+        print(f"card rewritten → {out / 'hub'}; bundle it again")
         return
 
     p = passport.load(args.run)

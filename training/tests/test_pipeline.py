@@ -265,7 +265,7 @@ class Gold(unittest.TestCase):
         report = {
             "version": "v", "conf": 0.35, "test": summ(set(expected)), "testPrimary": summ(ids), "testOther": summ(set(expected) - ids),
             "gates": [{"gate": "gold-labels", "passed": False, "detail": "miss 7.89%", "waived": "measured"}],
-            "files": {}, "passport": {"parent": {"name": "yolo11s-obb", "kind": "public"}, "lineageSources": []}, "trainSummary": "t", "trainSites": 1, "testLooks": 1,
+            "files": {}, "passport": {"created": "2026-12-14T04:33:00", "parent": {"name": "yolo11s-obb.pt", "kind": "base"}, "lineageSources": []}, "trainSummary": "t", "trainSites": 1, "testLooks": 1,
             "gold": {"assistedVsGold": measured, "adjudication": {"a": "a", "b": "assisted", "independent": False}, "gold": "adjudicated"},
             "testLabels": {"sites": 6, "methods": {"assisted": 4, "reconciled": 2}, "auditedTiles": 24}, "strata": {},
         }
@@ -276,13 +276,21 @@ class Gold(unittest.TestCase):
         self.assertLess(card.index("2 gold sites"), card.index("The other 4 test sites"))
         self.assertIn("-2.2 %", card)
         self.assertIn("On 24 tiles", card)
+        self.assertIn("Modified version of Ultralytics `yolo11s-obb`: fine-tuned on German dealership orthophotos on 2026-12-14", card)
         self.assertNotIn("unbiased", card)
         hub = Path(tempfile.mkdtemp(prefix="hub-texts-"))
         try:
             (hub / "eval").mkdir()
             report["scrubbed"] = {"best.pt": {"scored": "a" * 64, "published": "b" * 64}}
+            (hub / "dealer_vehicles.json").write_text(json.dumps({"version": "v", "sha256": "c" * 64}))
+            release_candidate.rename_version(hub, report, "2026-12-22")
+            with self.assertRaises(SystemExit):
+                release_candidate.rename_version(hub, report, "../x")
             for repo in ("first/repo", "second/repo"):
                 release_candidate.write_hub_texts(hub, report, repo)
+            self.assertEqual(json.loads((hub / "dealer_vehicles.json").read_text()), {"version": "2026-12-22", "sha256": "c" * 64})
+            self.assertIn("# Dealership vehicle detector 2026-12-22\n", (hub / "README.md").read_text())
+            self.assertIn("working title `v`", (hub / "README.md").read_text())
             self.assertIn("second/repo", (hub / "README.md").read_text())
             self.assertEqual((hub / "README.md").read_text().count("`best.pt` was scored as"), 1)
             self.assertNotIn("first/repo", (hub / "README.md").read_text() + (hub / "CITATION.cff").read_text())
