@@ -1,0 +1,9 @@
+{
+  "absentRate": 0.032,
+  "whyPublished": "It is published because, unlike its predecessor, its weights do not descend from a model trained on the research-only DLR 3K data. Its start weights were still pretrained on DOTA v1 (academic use only, see Licence).",
+  "proposerNote": "Some suggestions came from two of our earlier models (`dealer-obb` and `2026-11-19-round-02`), whose training history includes DLR 3K research data. The weights of this model do not descend from either.",
+  "example": {
+    "alt": "Aerial image of rows of parked cars; every detected vehicle has a yellow oriented box",
+    "caption": "Model output at confidence 0.55 on one 64 m tile of a validation site. The tile was picked because it is open and clearly visible, so it is not evidence of accuracy: vehicles under trees or in deep shadow can be missed. Image: Geoportal Berlin / Digitale farbige TrueOrthophotos 2024, dl-de/zero-2-0."
+  }
+}
