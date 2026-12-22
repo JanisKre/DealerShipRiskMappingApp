@@ -304,6 +304,33 @@ party's export of the Ultralytics weights; Ultralytics publishes none that
 we found. Counts, and with them the hail EAL, are lower with YOLO26s; every
 count made with it says so.
 
+### Before and after fine-tuning (2026-12-22)
+
+**Question.** What did the training on dealership orthophotos change?
+Dealer Vehicles OBB was fine-tuned from Ultralytics' public YOLO11s-OBB
+(DOTA v1), so the unchanged start weights are the baseline.
+
+**Method.** Same app mosaic pipeline, 60 test sites and labels (8,006
+vehicles) as above. The official `yolo11s-obb.pt` was exported to ONNX
+(opset 17, 640 px input). Its resolution and base confidence were chosen on
+the 28 validation sites (4,146 vehicles) by the rule of the
+[evaluation protocol](#evaluation-protocol-2026-12), from 0.143 and
+0.10 m/px and 0.05 to 0.40: 0.143 m/px at 0.10 (WAPE 20.5 %, bias −11.7 %).
+Then it was scored once on test (recorded in the ledger).
+
+| Model | Conf | MAE | WAPE | Bias | Within 10 % |
+|---|---|---|---|---|---|
+| YOLO11s-OBB, DOTA v1 (before) | 0.10 | 18.7 | 14.0 % | −8.6 % | 52 % |
+| Dealer Vehicles OBB 2026-12-22.2 (after) | 0.55 | 5.2 | 3.9 % | −1.3 % | 87 % |
+
+On the 20 best-labelled test sites (2,880 vehicles) the WAPE is 12.0 %
+before and 4.9 % after, the bias −9.3 % and −3.7 %.
+
+**Limitations.** Most test labels are model-assisted and may lean towards
+our models; on the 20 best-labelled sites the gap is smaller. The result
+holds for German state orthophotos of dealership lots only. YOLO11s-OBB is
+not offered in the installation wizard.
+
 ## Previous shipped model (2026-11-19, round 02)
 
 **What shipped.** From v0.6.0 to v0.7.0, release installers contained `dealer_vehicles`
