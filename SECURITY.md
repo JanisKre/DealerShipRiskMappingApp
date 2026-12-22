@@ -149,6 +149,11 @@ Hardening of the packaged app and its supply chain:
   workflow fails when a newer Electron of the same major is out. The model
   publishing job installs its Python tools only from a hash-pinned lock
   (`training/requirements-publish.txt`, `--require-hashes`)
+- The public model copy on Hugging Face, which has no branch protection, is
+  compared once a day with the newest immutable model release
+  (`model-watch.yml`); a difference, an extra branch or a finding of the
+  Hub's scanners fails the run. This detects a replaced file, it does not
+  prevent it
 - Repository controls, checked against the GitHub rulesets API on
   2026-12-14 (the reviewed copies are in
   [`.github/rulesets/`](.github/rulesets/README.md)): the repository is

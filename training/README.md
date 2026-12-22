@@ -619,6 +619,15 @@ local upload (`hub_publish.py upload --repo-id … --tag
 every package with its hashes; the ranges live in `requirements-publish.in`,
 which also gives the command to recompile it.
 
+**Watching the Hub copy.** The Hub has no branch protection, so
+`.github/workflows/model-watch.yml` compares the repo once a day with the
+newest model release (`hub_watch.py`: file list and hashes, extra branches,
+findings of the Hub's scanners) and fails on a difference. It also fails
+while a new release is not mirrored yet; run the publishing workflow then.
+If nothing was released, treat a failure as a possible break-in to the
+Hugging Face account: check its tokens, Trusted Publishers and commits. Edit
+the card only through a new release, not on the Hub.
+
 ## Training on the MacBook Air M4 (16 GB)
 
 - Ultralytics trains on the Apple GPU with `device="mps"`. `batch 8` at 640 px

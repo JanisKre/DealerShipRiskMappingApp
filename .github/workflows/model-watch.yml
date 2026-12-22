@@ -1,0 +1,47 @@
+name: Watch the model on Hugging Face
+
+# The Hugging Face Hub has no branch protection and no immutable releases: who
+# gets into the account can replace the weights. This check compares the Hub
+# repo once a day with the newest model release here, which cannot be changed,
+# and fails on any difference, an extra branch or a finding of the Hub's
+# scanners; GitHub then mails the failed run. It detects, it does not prevent.
+#
+# It also fails while a new model release is not mirrored yet: run "Publish
+# model to Hugging Face". No Hub token and no download from the Hub. The repo
+# id is written here on purpose: a repository variable can be changed without
+# a commit.
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HUB_REPO: JanisKre/dealer-vehicles-obb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: training
+      - name: Get the newest model release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 200 --json tagName > "$RUNNER_TEMP/releases.json"
+          tag=$(python3 training/hub_watch.py newest < "$RUNNER_TEMP/releases.json")
+          echo "Reference: $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release" --pattern hub-bundle.tar.gz
+          python3 training/hub_publish.py unpack "$RUNNER_TEMP/release/hub-bundle.tar.gz" "$RUNNER_TEMP/hub"
+      - name: Compare the Hub with it
+        run: |
+          python3 training/hub_watch.py check "$RUNNER_TEMP/hub" --repo-id "$HUB_REPO" || {
+            echo "::error::The Hugging Face repo is not the newest model release. If a release is not mirrored yet, run the publish workflow; otherwise check the Hub account."
+            exit 1
+          }

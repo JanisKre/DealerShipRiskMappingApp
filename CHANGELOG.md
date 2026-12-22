@@ -368,6 +368,9 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- **Daily check of the model on Hugging Face.** A workflow compares the
+  public copy with the newest model release on GitHub and fails when a file
+  was changed, added or removed there.
 - **No local paths in published models (training tools).** Checkpoint,
   training arguments, passport and ONNX metadata held absolute paths with
   the account name. `scrub.py` removes them from the Hub folder without
