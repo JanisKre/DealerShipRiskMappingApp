@@ -6,6 +6,23 @@ single-user Electron app; there is no backend deployment.
 By participating in this project, you agree to abide by the
 [Code of Conduct](./CODE_OF_CONDUCT.md).
 
+## How to contribute
+
+- **Bugs, ideas and questions:** open an
+  [issue](https://github.com/JanisKre/DealerShipRiskMappingApp/issues) with
+  the matching form. Report vulnerabilities privately, see
+  [SECURITY.md](./SECURITY.md).
+- **Changes:** send a pull request against `main`, from a fork or, with write
+  access, from a branch. For larger changes, open an issue first, so that the
+  approach is agreed before you spend time on it.
+- **One topic per pull request.** Fill in the template and say what changes for
+  users, what could go wrong and how you checked it.
+- **Tests:** new functionality comes with automated tests, and a bug fix with a
+  test that fails without it. If something cannot be tested automatically, say
+  so in the pull request. Update the documentation in the same change.
+- **Review:** a pull request is merged once the CI checks pass and the
+  maintainer has approved it.
+
 ## Licence of contributions
 
 The project is licensed under the
