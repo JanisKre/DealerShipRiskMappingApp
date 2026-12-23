@@ -8,6 +8,10 @@
  *   node_modules. MIT, BSD and Apache-2.0 require these notices to travel
  *   with redistributed copies; the renderer bundle and the packaged
  *   node_modules both contain such code.
+ * - `out/licenses/VEHICLE_MODEL_NOTICE.txt`: attribution of the data behind the
+ *   bundled vehicle model (state orthophotos, OpenStreetMap, start weights),
+ *   from `resources/model-notices/<version>.txt`. The build fails when the
+ *   version pinned in src/shared/model-release.json has none.
  *
  * electron-builder copies `out/licenses` into the app's resources folder
  * (see electron-builder.json). Run after `electron-vite build`, which clears
@@ -95,6 +99,33 @@ writeFileSync(
   `${header}\n${sections.join("\n")}`,
 );
 copyFileSync(join(appDir, "..", "LICENSE"), join(outDir, "LICENSE"));
+
+const model = JSON.parse(
+  readFileSync(join(appDir, "src", "shared", "model-release.json"), "utf8"),
+);
+const modelNotice = join(
+  appDir,
+  "resources",
+  "model-notices",
+  `${model.version}.txt`,
+);
+if (!existsSync(modelNotice)) {
+  throw new Error(
+    `no attribution for vehicle model ${model.version}: copy the NOTICE file of its release to ${modelNotice}`,
+  );
+}
+const modelPage = model.huggingFace
+  ? `https://huggingface.co/${model.huggingFace.repository}`
+  : `https://github.com/${model.repository}/releases/tag/${model.tag}`;
+writeFileSync(
+  join(outDir, "VEHICLE_MODEL_NOTICE.txt"),
+  `${model.label} ${model.version}
+Vehicle detection model, licensed under the GNU Affero General Public License,
+version 3 (see LICENSE). Model page: ${modelPage}
+
+${readFileSync(modelNotice, "utf8").trim()}
+`,
+);
 
 const missing = entries.filter((e) => e.files.length === 0).map((e) => e.name);
 console.log(`wrote ${entries.length} third-party notices to ${outDir}`);

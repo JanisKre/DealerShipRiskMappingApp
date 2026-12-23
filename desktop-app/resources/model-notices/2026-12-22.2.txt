@@ -1,0 +1,21 @@
+Attribution
+
+Model weights: modified (fine-tuned) from Ultralytics YOLO11 OBB (AGPL-3.0), pretrained on DOTA v1 (academic use only).
+Date and start weights of the modification: see README.md and passport.json. Not an official Ultralytics model.
+Site list: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).
+
+Training imagery (resampled to 0.10 m/px, some tiles degraded on purpose):
+- BB: © GeoBasis-DE/LGB (2026), dl-de/by-2-0 (Daten geändert) — dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0
+- BE: Geoportal Berlin / Digitale farbige TrueOrthophotos 2024 — dl-de/zero-2-0, https://www.govdata.de/dl-de/zero-2-0
+- BW: LGL-BW (2026), dl-de/by-2-0, www.lgl-bw.de (Daten geändert) — dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0
+- BY: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- HB: © GeoBasis-DE / Landesamt GeoInformation Bremen (2026), CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- HE: Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG) — dl-de/zero-2-0, https://www.govdata.de/dl-de/zero-2-0
+- MV: © GeoBasis-DE/M-V 2026, CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- NI: LGLN (2026), CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- NW: Geobasis NRW — dl-de/zero-2-0, https://www.govdata.de/dl-de/zero-2-0
+- RP: ©GeoBasis-DE / LVermGeoRP (2026), dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet] — dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0
+- SH: © GeoBasis-DE/LVermGeo SH/CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+- SL: © GeoBasis DE/LVGL-SL (2026), dl-de/by-2-0 (Daten geändert) — dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0
+- SN: © GeoSN (2026), dl-de/by-2-0 (Daten geändert) — dl-de/by-2-0, https://www.govdata.de/dl-de/by-2-0
+- TH: © GDI-Th, CC BY 4.0 — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/

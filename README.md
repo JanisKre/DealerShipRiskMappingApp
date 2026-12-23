@@ -178,7 +178,8 @@ Third-party components keep their own licences:
 
 - npm dependencies: `npm run build` writes their licence texts to
   `desktop-app/out/licenses/THIRD_PARTY_NOTICES.txt`, and packaged builds ship
-  them in `resources/licenses/`.
+  them in `resources/licenses/`. The attribution of the data behind the bundled
+  vehicle model is in `VEHICLE_MODEL_NOTICE.txt` in the same folder.
 - Vehicle detection model: the weights are AGPL-3.0 and not part of this
   repository. The data behind them differs by model version (for example DOTA and,
   up to 2026-11-19, DLR 3K Munich) and is partly released for research only;

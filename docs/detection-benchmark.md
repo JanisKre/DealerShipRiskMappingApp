@@ -343,6 +343,9 @@ bias −11.7 %); the test sites were not scored again.
 2026-11-19-round-02 (YOLO11s-OBB, one class `vehicle`, base confidence
 0.30) from the GitHub release `model-dealer-vehicles-2026-11-19-round-02`
 (not marked latest). `model-release.json` pinned its tag and both hashes.
+That release and the v0.7.0 installers were withdrawn on 2026-12-23: the
+model descends from one trained on DLR 3K Munich images, which DLR provides
+for research, and its manifest did not say so. The tags remain.
 
 **How it was trained.** All 80 sample sites (14 federal states, state
 orthophotos at 0.10 or 0.20 m/px) were labelled completely, then audited in

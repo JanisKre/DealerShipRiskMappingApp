@@ -46,6 +46,17 @@ the project follows [Semantic Versioning](https://semver.org/).
   aerial image in the visitor's browser with the app's own counting code; the
   image is not uploaded. It is not part of the installed app.
 
+- **Attribution of the vehicle model in the installer.** The licence folder now
+  holds `VEHICLE_MODEL_NOTICE.txt`: the state surveying offices, OpenStreetMap
+  and the start weights behind the bundled model. Until now this list was only
+  on the model's page.
+
+### Removed
+
+- **Release v0.7.0 and vehicle model 2026-11-19-round-02 withdrawn.** The model
+  descends from one trained on DLR 3K Munich images, which are provided for
+  research. Installed copies keep working; please update to the latest version.
+
 ### Changed
 
 - **macOS update: disk image mounted with `diskutil`.** To copy the new

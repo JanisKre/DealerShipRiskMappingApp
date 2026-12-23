@@ -19,7 +19,9 @@ import releaseJson from "./model-release.json";
  * To publish a new model: release it as `training/README.md` describes
  * (GitHub release `model-dealer-vehicles-<version>`, not marked latest,
  * then the Hub upload), then update version, tag, Hub commit, test result
- * and both hashes in `model-release.json` and move the old ONNX hash to `previous`.
+ * and both hashes in `model-release.json`, move the old ONNX hash to `previous`
+ * and copy the release's NOTICE to `resources/model-notices/<version>.txt`
+ * (the build puts it into the installer and fails without it).
  * See docs/detection-benchmark.md, "Shipped model".
  */
 
