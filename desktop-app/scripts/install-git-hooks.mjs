@@ -21,6 +21,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -47,6 +48,16 @@ function tryGit(cwd, ...args) {
   }
 }
 
+/** The file's text, or null when there is no such file. */
+function readOrNull(path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /** Unsets core.hooksPath in this checkout if it points to a .githooks. */
 function dropHooksPath(checkout) {
   for (const scope of ["--worktree", "--local"]) {
@@ -60,8 +71,8 @@ function dropHooksPath(checkout) {
 function main() {
   const root = tryGit(here, "rev-parse", "--show-toplevel");
   if (!root) return; // no git, or not a checkout
-  const source = join(root, ".githooks", "pre-commit");
-  if (!existsSync(source)) return;
+  const hook = readOrNull(join(root, ".githooks", "pre-commit"));
+  if (hook === null) return;
 
   const worktrees = git(root, "worktree", "list", "--porcelain")
     .split(/\r?\n/)
@@ -70,13 +81,12 @@ function main() {
     .filter((path) => existsSync(path));
   for (const checkout of new Set([root, ...worktrees])) dropHooksPath(checkout);
 
-  const hook = readFileSync(source, "utf8");
   const target = join(
     resolve(root, git(root, "rev-parse", "--git-common-dir")),
     "hooks",
     "pre-commit",
   );
-  const current = existsSync(target) ? readFileSync(target, "utf8") : null;
+  const current = readOrNull(target);
   if (current !== null && !current.includes(MARKER)) {
     console.warn(
       `git hooks: ${target} is another hook and stays; call .githooks/pre-commit from it to check for keys`,
@@ -85,7 +95,10 @@ function main() {
   }
   if (current !== hook) {
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, hook);
+    // Written next to it and renamed: git never sees half a hook.
+    const next = `${target}.new`;
+    writeFileSync(next, hook, { mode: 0o755 });
+    renameSync(next, target);
     console.log(`git hooks: pre-commit secret check installed (${target})`);
   }
   chmodSync(target, 0o755);

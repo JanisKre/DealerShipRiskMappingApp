@@ -1,7 +1,7 @@
 import { countingModel } from "@shared/model-release";
 import { version as APP_VERSION } from "../../../../package.json";
 import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
-import { chmod, readFile, stat, writeFile } from "fs/promises";
+import { chmod, open, writeFile } from "fs/promises";
 import { csvCell } from "./csv-cell";
 import { withPdfSafeText } from "./pdf-text";
 import { jsPDF } from "jspdf";
@@ -226,6 +226,18 @@ export async function exportPortfolioFile(
  */
 export const PORTFOLIO_FILE_MAX_BYTES = 500_000_000;
 
+/** Size check and reading on one open file, so it cannot be swapped between. */
+async function readPortfolioFile(path: string): Promise<string> {
+  const file = await open(path, "r");
+  try {
+    if ((await file.stat()).size > PORTFOLIO_FILE_MAX_BYTES)
+      throw new Error(PORTFOLIO_FILE_TOO_LARGE);
+    return await file.readFile("utf8");
+  } finally {
+    await file.close();
+  }
+}
+
 export async function importPortfolioFile(
   locale: ExportLocale = "en",
 ): Promise<Session | null> {
@@ -236,9 +248,7 @@ export async function importPortfolioFile(
     filters: [{ name: L.dialog.portfolioFilter, extensions: ["drm", "json"] }],
   });
   if (canceled || filePaths.length === 0) return null;
-  if ((await stat(filePaths[0])).size > PORTFOLIO_FILE_MAX_BYTES)
-    throw new Error(PORTFOLIO_FILE_TOO_LARGE);
-  const raw = await readFile(filePaths[0], "utf-8");
+  const raw = await readPortfolioFile(filePaths[0]);
   let session: Session;
   try {
     // Editors on Windows may save the file with a byte order mark.
