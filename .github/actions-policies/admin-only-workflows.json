@@ -1,0 +1,29 @@
+{
+  "name": "Workflows: release and publishing by admins only",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [
+        ".github/workflows/*"
+      ],
+      "exclude": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/dependency-review.yml",
+        ".github/workflows/pages.yml"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_actions_actors",
+      "parameters": {
+        "allowed_actors": [
+          {
+            "id": 5,
+            "type": "RepositoryRole"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -30,20 +30,35 @@ gh api -X PUT repos/JanisKre/DealerShipRiskMappingApp/rulesets/<id> --input .git
 A new ruleset is created with `-X POST` on `.../rulesets`. The files can also
 be imported under Settings → Rules → Rulesets → Import a ruleset.
 
+## Actions policies
+
+Who may start a workflow, and by which event (Settings → Actions → Policies).
+The reviewed copies are in `.github/actions-policies/`:
+
+| File                        | What it enforces                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `allowed-events.json`       | Workflows start only by `push`, `pull_request`, `schedule` or `workflow_dispatch`                                         |
+| `admin-only-workflows.json` | Only repository admins start a workflow, except CI, Dependency Review and Pages, which pull requests of contributors need |
+
+A new workflow file is therefore admin-only until it is added to the
+exceptions. Apply a change like a ruleset, with
+`gh api -X PUT repos/JanisKre/DealerShipRiskMappingApp/actions/policies/<id> --input <file>`
+(`-X POST` on `.../actions/policies` for a new one).
+
 ## Settings outside the rulesets
 
 These live in the repository settings and are not stored as files:
 
 - Actions: only GitHub-owned actions and `ossf/scorecard-action`, pinned to a
-  full commit SHA; the default `GITHUB_TOKEN` is read-only and cannot create
-  or approve pull requests.
+  commit (by `.github/workflows/actions.lock`); the default `GITHUB_TOKEN` is
+  read-only and cannot create or approve pull requests.
 - Workflows of pull requests from forks run only after the maintainer
   approves them ("Require approval for all external contributors").
 - Releases are immutable: once published, the tag and the assets are locked.
 - Environment `release`: the maintainer approves each publication; only `v*`
   tags and `main` may deploy to it.
 - Environment `model-publish`: the maintainer approves each upload to the
-  Hugging Face Hub; only `main` may deploy to it.
+  Hugging Face Hub, without an admin bypass; only `main` may deploy to it.
 - Environment `github-pages`: only `main` may deploy.
 - Pull requests merge by squash only.
 - Secret scanning with push protection, Dependabot alerts and security
@@ -55,8 +70,9 @@ These live in the repository settings and are not stored as files:
 - An admin can edit or disable a ruleset. A token that carries the
   repository's Administration permission can do the same, so day-to-day
   tokens should not carry it.
-- Anyone with write access can start a workflow from their own branch,
-  including a changed one, and give it a write token and an OIDC token.
+- Anyone with write access can still change one of the three workflows that
+  are open to contributors (CI, Dependency Review, Pages) on their own branch
+  and give it a write token and an OIDC token.
   Environments protect the workflows on `main`, not that, so write access
   goes only to people the maintainer trusts (the current collaborators are),
   and a release attestation is checked against its tag (`--source-ref`),

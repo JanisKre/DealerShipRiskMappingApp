@@ -25,8 +25,12 @@ description: Review npm and GitHub Actions dependency changes and Dependabot upd
   (`training/requirements-publish.in` → `requirements-publish.txt`, compiled
   with pip-compile as that file describes).
 - Keep dependency-review checks on incoming PRs.
-- GitHub Actions must be pinned to full commit SHAs and granted the minimum
-  permissions they need. The repository enforces SHA pinning and allows only
+- GitHub Actions are referenced by full version tag and locked to a commit in
+  `.github/workflows/actions.lock`. After changing any `uses:`, run
+  `gh actions-lock` (extension `github/gh-actions-lock`), commit both files
+  together and never edit the lockfile by hand; review a changed commit like
+  any dependency update. Grant actions the minimum
+  permissions they need. The repository enforces pinning and allows only
   GitHub-owned actions plus `ossf/scorecard-action`; a new third-party action
   has to be added to that allowlist in the repository settings first.
 - Dependabot version and security updates are enabled

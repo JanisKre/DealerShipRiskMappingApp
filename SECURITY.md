@@ -151,9 +151,13 @@ Hardening of the packaged app and its supply chain:
   tokens), tokens, URL credentials and keys in query strings; diagnostics
   exports contain no portfolios (the log can name analysed locations)
 - CodeQL (GitHub default setup) and the OpenSSF Scorecard run on every
-  push to `main` and weekly; GitHub Actions are pinned to commit SHAs, and
-  the repository only allows GitHub-owned actions and the Scorecard action,
-  with SHA pinning enforced
+  push to `main` and weekly; every GitHub Action, including the ones an
+  action uses itself, is locked to a commit in
+  `.github/workflows/actions.lock`, and the repository only allows
+  GitHub-owned actions and the Scorecard action, with pinning enforced
+- Actions policies (`.github/actions-policies/`) limit which events start a
+  workflow and let only admins start the release, model and maintenance
+  workflows
 - Dependencies: CI, release and site builds install with `npm ci
   --ignore-scripts` from lockfiles and run `npm audit signatures` (registry
   signatures and provenance attestations) and `npm audit`; Dependabot

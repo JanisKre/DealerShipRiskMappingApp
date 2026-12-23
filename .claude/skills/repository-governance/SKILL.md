@@ -17,7 +17,7 @@ templates, or pull-request workflows.
 - Change a ruleset in `.github/rulesets/` first, then apply it on GitHub, and
   only when the owner asks for it. Read the live state back afterwards.
 - Workflows of fork pull requests need the maintainer's approval, actions are
-  allowlisted and pinned to a commit SHA, and the default `GITHUB_TOKEN` is
+  allowlisted and locked to a commit (`.github/workflows/actions.lock`), and the default `GITHUB_TOKEN` is
   read-only. Do not loosen these settings. Do not add `pull_request_target`
   or `workflow_run` triggers, and give every job a `timeout-minutes`.
 - Keep CODEOWNERS, issue forms, `SUPPORT.md`, `SECURITY.md`, and the PR template

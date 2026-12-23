@@ -1,0 +1,25 @@
+{
+  "name": "Workflows: allowed events",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [
+        ".github/workflows/*"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": [
+          "push",
+          "pull_request",
+          "schedule",
+          "workflow_dispatch"
+        ]
+      }
+    }
+  ]
+}
