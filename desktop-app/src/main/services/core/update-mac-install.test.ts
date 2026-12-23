@@ -129,13 +129,15 @@ describe.skipIf(process.platform === "win32")("replaceableBundle", () => {
 
 describe("stageFromDiskImage", () => {
   /**
-   * Stands in for hdiutil, ditto and plutil: "mounting" fills the mount
-   * point with `image`, "unmounting" empties it again.
+   * Stands in for diskutil, hdiutil, ditto and plutil: "mounting" fills the
+   * mount point with `image`, "unmounting" empties it again. With
+   * `oldMacOs`, diskutil knows neither `image attach` nor `eject force`.
    */
   function fakeTools(options: {
     image: (mount: string) => void;
     plist?: Record<string, string>;
     failCopy?: boolean;
+    oldMacOs?: boolean;
   }): { run: CommandRunner; calls: string[][] } {
     const calls: string[][] = [];
     const plist = {
@@ -145,12 +147,14 @@ describe("stageFromDiskImage", () => {
     };
     const run: CommandRunner = async (file, args) => {
       calls.push([file, ...args]);
-      if (file.endsWith("hdiutil") && args[0] === "attach") {
+      if (file.endsWith("diskutil") && options.oldMacOs)
+        throw new Error("diskutil: did not recognize verb");
+      if (isAttach([file, ...args])) {
         options.image(String(args.at(-2)));
         return "";
       }
-      if (file.endsWith("hdiutil") && args[0] === "detach") {
-        const mount = String(args[1]);
+      if (isDetach([file, ...args])) {
+        const mount = String(file.endsWith("diskutil") ? args[2] : args[1]);
         for (const entry of readdirSync(mount))
           rmSync(join(mount, entry), { recursive: true, force: true });
         return "";
@@ -166,6 +170,15 @@ describe("stageFromDiskImage", () => {
     };
     return { run, calls };
   }
+
+  const isAttach = (call: readonly string[]): boolean =>
+    call[0] === "/usr/sbin/diskutil"
+      ? call[1] === "image" && call[2] === "attach"
+      : call[0] === "/usr/bin/hdiutil" && call[1] === "attach";
+  const isDetach = (call: readonly string[]): boolean =>
+    call[0] === "/usr/sbin/diskutil"
+      ? call[1] === "eject"
+      : call[0] === "/usr/bin/hdiutil" && call[1] === "detach";
 
   const releaseImage = (mount: string): void => {
     makeBundle(join(mount, APP), "new");
@@ -197,6 +210,31 @@ describe("stageFromDiskImage", () => {
     expect(markerOf(staged)).toBe("new");
     expect(readdirSync(join(root, "staged"))).toEqual([APP]);
     const attach = calls[0] ?? [];
+    expect(attach.slice(0, 6)).toEqual([
+      "/usr/sbin/diskutil",
+      "image",
+      "attach",
+      "--readOnly",
+      "--nobrowse",
+      "--mountPoint",
+    ]);
+    expect(attach.at(-1)).toBe(join(root, "update.dmg"));
+    const eject = calls.find(isDetach) ?? [];
+    expect(eject.slice(0, 3)).toEqual(["/usr/sbin/diskutil", "eject", "force"]);
+    expect(eject.at(-1)).toBe(attach.at(-2));
+    // The command macOS reports as deprecated is not needed.
+    expect(calls.some((call) => call[0] === "/usr/bin/hdiutil")).toBe(false);
+    expect(mountFolders()).toEqual([]);
+  });
+
+  it("falls back to hdiutil where diskutil cannot mount images", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { run, calls } = fakeTools({ image: releaseImage, oldMacOs: true });
+
+    const staged = await stage(run);
+
+    expect(markerOf(staged)).toBe("new");
+    const attach = calls.filter(isAttach).at(-1) ?? [];
     expect(attach.slice(0, 5)).toEqual([
       "/usr/bin/hdiutil",
       "attach",
@@ -205,7 +243,20 @@ describe("stageFromDiskImage", () => {
       "-noautoopen",
     ]);
     expect(attach.at(-1)).toBe(join(root, "update.dmg"));
-    expect(calls.some((call) => call[1] === "detach")).toBe(true);
+    expect(calls.filter(isDetach).at(-1)?.slice(0, 2)).toEqual([
+      "/usr/bin/hdiutil",
+      "detach",
+    ]);
+    expect(mountFolders()).toEqual([]);
+  });
+
+  it("fails when neither tool can mount the image", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const run: CommandRunner = async (file) => {
+      throw new Error(`${file}: image not recognized`);
+    };
+    await expect(stage(run)).rejects.toThrow(/hdiutil: image not recognized/);
+    expect(existsSync(join(root, "staged"))).toBe(false);
     expect(mountFolders()).toEqual([]);
   });
 
@@ -239,14 +290,14 @@ describe("stageFromDiskImage", () => {
       },
     });
     await expect(stage(two.run)).rejects.toThrow(/one app/);
-    expect(two.calls.some((call) => call[1] === "detach")).toBe(true);
+    expect(two.calls.some(isDetach)).toBe(true);
     expect(mountFolders()).toEqual([]);
   });
 
   it("unmounts the image when the copy fails", async () => {
     const { run, calls } = fakeTools({ image: releaseImage, failCopy: true });
     await expect(stage(run)).rejects.toThrow(/disk full/);
-    expect(calls.some((call) => call[1] === "detach")).toBe(true);
+    expect(calls.some(isDetach)).toBe(true);
     expect(mountFolders()).toEqual([]);
   });
 
@@ -254,7 +305,7 @@ describe("stageFromDiskImage", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const tools = fakeTools({ image: releaseImage });
     const run: CommandRunner = async (file, args, timeout) => {
-      if (args[0] === "detach") throw new Error("hdiutil: resource busy");
+      if (isDetach([file, ...args])) throw new Error("resource busy");
       return tools.run(file, args, timeout);
     };
     await stage(run);

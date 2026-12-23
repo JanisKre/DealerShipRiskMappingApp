@@ -34,6 +34,7 @@ import { basename, dirname, join } from "path";
 /** `appId` in electron-builder.json; update-mac-install.test.ts compares. */
 export const APP_BUNDLE_ID = "io.github.janiskre.dealership-risk-mapping";
 
+const DISKUTIL = "/usr/sbin/diskutil";
 const HDIUTIL = "/usr/bin/hdiutil";
 const DITTO = "/usr/bin/ditto";
 const PLUTIL = "/usr/bin/plutil";
@@ -113,6 +114,70 @@ export function replaceableBundle(
   return { bundle };
 }
 
+const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Mounts `diskImage` at `mount`: read-only and hidden, so no Finder window
+ * opens and nothing shows on the desktop.
+ *
+ * `diskutil image` is the command macOS names for this; `hdiutil` still
+ * works but is reported as deprecated. Older macOS versions do not have
+ * `diskutil image`, so `hdiutil` stays as the second try. When both fail,
+ * the error of the second one is thrown and the caller falls back to
+ * handing the disk image to the user.
+ */
+async function attachDiskImage(
+  run: CommandRunner,
+  diskImage: string,
+  mount: string,
+): Promise<void> {
+  try {
+    await run(
+      DISKUTIL,
+      [
+        "image",
+        "attach",
+        "--readOnly",
+        "--nobrowse",
+        "--mountPoint",
+        mount,
+        diskImage,
+      ],
+      ATTACH_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.info(
+      `Mounting the update image with diskutil failed (${reasonOf(error)}); trying hdiutil`,
+    );
+    await run(
+      HDIUTIL,
+      [
+        "attach",
+        "-nobrowse",
+        "-readonly",
+        "-noautoopen",
+        "-mountpoint",
+        mount,
+        diskImage,
+      ],
+      ATTACH_TIMEOUT_MS,
+    );
+  }
+}
+
+/** Unmounts what `attachDiskImage` mounted, with the same two tries. */
+async function detachDiskImage(
+  run: CommandRunner,
+  mount: string,
+): Promise<void> {
+  try {
+    await run(DISKUTIL, ["eject", "force", mount], SHORT_TIMEOUT_MS);
+  } catch {
+    await run(HDIUTIL, ["detach", mount, "-force"], SHORT_TIMEOUT_MS);
+  }
+}
+
 async function plistValue(
   run: CommandRunner,
   plist: string,
@@ -149,19 +214,7 @@ export async function stageFromDiskImage(options: {
   const mount = await mkdtemp(join(mountRoot, "dealership-risk-mount-"));
   let staged: string;
   try {
-    await run(
-      HDIUTIL,
-      [
-        "attach",
-        "-nobrowse",
-        "-readonly",
-        "-noautoopen",
-        "-mountpoint",
-        mount,
-        diskImage,
-      ],
-      ATTACH_TIMEOUT_MS,
-    );
+    await attachDiskImage(run, diskImage, mount);
     try {
       // The image also holds a link to /Applications; a link is no folder.
       const apps = (await readdir(mount, { withFileTypes: true })).filter(
@@ -175,9 +228,8 @@ export async function stageFromDiskImage(options: {
       // ditto keeps the bundle's links, attributes and ad-hoc signature.
       await run(DITTO, [join(mount, app.name), staged], COPY_TIMEOUT_MS);
     } finally {
-      await run(HDIUTIL, ["detach", mount, "-force"], SHORT_TIMEOUT_MS).catch(
-        (error: unknown) =>
-          console.warn("Unmounting the update image failed:", error),
+      await detachDiskImage(run, mount).catch((error: unknown) =>
+        console.warn("Unmounting the update image failed:", error),
       );
     }
   } finally {

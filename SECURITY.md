@@ -139,9 +139,10 @@ Hardening of the packaged app and its supply chain:
   user owns the app and may write its folder, it then mounts the image
   hidden, copies the app out (it must carry this app's bundle id and the
   offered version) and, on "Restart and install", swaps its own bundle for
-  the copy while quitting. It starts three system tools for that
-  (`hdiutil`, `ditto`, `plutil`) by absolute path, without a shell and
-  without elevation; the window passes neither a URL nor a path in. For
+  the copy while quitting. It starts system tools for that (`diskutil`,
+  `ditto`, `plutil`, and `hdiutil` where `diskutil` cannot mount disk
+  images) by absolute path, without a shell and without elevation; the
+  window passes neither a URL nor a path in. For
   other installs (standard users, packages rolled out by an MDM) and when
   a step fails, the checked image is opened and the user replaces the app
   by hand. Linux builds, and macOS when a release lists no checksum, only

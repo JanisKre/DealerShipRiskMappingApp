@@ -28,6 +28,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   - The simulation runs in its own process with a thread pool and keeps the
     results per location on disk.
 
+### Changed
+
+- **macOS update: disk image mounted with `diskutil`.** To copy the new
+  app out of the downloaded disk image, the app mounted it with `hdiutil`,
+  which macOS 27 reports as deprecated. It now uses `diskutil image attach`
+  and `diskutil eject`, and `hdiutil` only where that fails, as on older
+  macOS versions without `diskutil image`. Nothing changes in what you see.
+
 ## [0.8.1] – 2026-12-23
 
 From this version on the app updates itself on macOS as well. The step to
