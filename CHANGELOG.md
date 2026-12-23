@@ -65,6 +65,9 @@ the project follows [Semantic Versioning](https://semver.org/).
   They are now handled as a cloud provider everywhere, and the settings say
   where the data goes. If you used such a model, its earlier entries in the
   record book still say "local".
+- **Electron 45.8.2** (Chromium 156.0.8078.159, Node.js 24.24.0; before
+  45.7.0). It brings the fixes Electron took over from Chromium, V8, ANGLE,
+  Dawn, PDFium and Skia since 9 December.
 
 ### Removed
 

@@ -117,7 +117,7 @@
     "axe-core": "4.14.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "electron-builder": "26.18.1",
     "electron-vite": "6.0.0",
     "eslint": "10.16.0",
