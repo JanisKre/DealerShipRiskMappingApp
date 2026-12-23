@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   FileDown,
+  FolderOpen,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -29,6 +30,11 @@ import { Progress } from "@renderer/components/ui/progress";
 import { Switch } from "@renderer/components/ui/switch";
 import { SettingRow } from "./SettingRow";
 import { ManagedLock, useManagedPolicy } from "./ManagedPolicy";
+
+/** An update the user can act on: offered, or downloaded and waiting. */
+export function isUpdateWaiting(status: UpdateStatus | null): boolean {
+  return status?.state === "available" || status?.state === "ready";
+}
 
 /** Live update status: initial value from main, then pushed changes. */
 export function useUpdateStatus(): UpdateStatus | null {
@@ -71,8 +77,9 @@ export function AppSupportCard({
 
   const supported = status !== null && status.state !== "unsupported";
   const busy = status?.state === "checking" || status?.state === "downloading";
-  const updateWaiting =
-    status?.state === "available" || status?.state === "ready";
+  const updateWaiting = isUpdateWaiting(status);
+  // Windows installs by itself, macOS downloads a disk image to install.
+  const canDownload = Boolean(status?.canAutoInstall || status?.canDownload);
 
   async function run(action: () => Promise<unknown>): Promise<void> {
     try {
@@ -118,8 +125,12 @@ export function AppSupportCard({
           date: status.checkedAt ? formatDateTime(status.checkedAt) : "",
         });
       case "available":
-        return status.canAutoInstall
-          ? t("settings.support.update.availableInstall", {
+        if (status.canAutoInstall)
+          return t("settings.support.update.availableInstall", {
+            version: status.latestVersion,
+          });
+        return status.canDownload
+          ? t("settings.support.update.availableDownload", {
               version: status.latestVersion,
             })
           : t("settings.support.update.availableManual", {
@@ -130,9 +141,13 @@ export function AppSupportCard({
           pct: Math.round((status.progress ?? 0) * 100),
         });
       case "ready":
-        return t("settings.support.update.ready", {
-          version: status.latestVersion,
-        });
+        return status.canAutoInstall
+          ? t("settings.support.update.ready", {
+              version: status.latestVersion,
+            })
+          : t("settings.support.update.readyManual", {
+              version: status.latestVersion,
+            });
       case "error":
         return t("settings.support.update.error", {
           message: status.message ?? "",
@@ -182,7 +197,7 @@ export function AppSupportCard({
           className={
             status?.state === "error"
               ? "text-sm text-destructive"
-              : status?.state === "available" || status?.state === "ready"
+              : updateWaiting
                 ? "text-xs font-medium"
                 : "text-xs text-muted-foreground"
           }
@@ -217,7 +232,7 @@ export function AppSupportCard({
               {t("settings.support.update.checkNow")}
             </Button>
           </ManagedLock>
-          {status?.state === "available" && status.canAutoInstall && (
+          {status?.state === "available" && canDownload && (
             <Button
               size="sm"
               onClick={() => void run(() => window.api.downloadUpdate())}
@@ -226,10 +241,16 @@ export function AppSupportCard({
               {t("settings.support.update.download")}
             </Button>
           )}
-          {status?.state === "available" &&
-            !status.canAutoInstall &&
-            status.releaseUrl && (
-              <Button size="sm" asChild>
+          {/* The way out when the app cannot fetch the update itself, or
+              the download failed. */}
+          {status?.releaseUrl &&
+            ((status.state === "available" && !canDownload) ||
+              status.state === "error") && (
+              <Button
+                size="sm"
+                variant={status.state === "error" ? "outline" : "default"}
+                asChild
+              >
                 <a href={status.releaseUrl} target="_blank" rel="noreferrer">
                   <ExternalLink />
                   {t("settings.support.update.openRelease")}
@@ -241,8 +262,10 @@ export function AppSupportCard({
               size="sm"
               onClick={() => void run(() => window.api.installUpdate())}
             >
-              <RotateCcw />
-              {t("settings.support.update.restart")}
+              {status.canAutoInstall ? <RotateCcw /> : <FolderOpen />}
+              {status.canAutoInstall
+                ? t("settings.support.update.restart")
+                : t("settings.support.update.openDiskImage")}
             </Button>
           )}
         </div>

@@ -132,8 +132,20 @@ Hardening of the packaged app and its supply chain:
 - Updates come only from this repository's GitHub releases. On Windows,
   electron-updater verifies the installer's SHA-512 from the release's
   `latest.yml` before installing it; the builds are not code-signed yet, so
-  there is no publisher check. Unsigned macOS builds cannot update
-  themselves and only link to the release page
+  there is no publisher check. macOS builds are not signed either, and
+  Electron's own updater installs signed updates only. The app therefore
+  downloads the disk image for its architecture from the release and
+  checks its size and SHA-256 against GitHub's release listing. Where the
+  user owns the app and may write its folder, it then mounts the image
+  hidden, copies the app out (it must carry this app's bundle id and the
+  offered version) and, on "Restart and install", swaps its own bundle for
+  the copy while quitting. It starts three system tools for that
+  (`hdiutil`, `ditto`, `plutil`) by absolute path, without a shell and
+  without elevation; the window passes neither a URL nor a path in. For
+  other installs (standard users, packages rolled out by an MDM) and when
+  a step fails, the checked image is opened and the user replaces the app
+  by hand. Linux builds, and macOS when a release lists no checksum, only
+  link to the release page
 - The local log file masks API keys (incl. Google `AIza…` and GitHub
   tokens), tokens, URL credentials and keys in query strings; diagnostics
   exports contain no portfolios (the log can name analysed locations)
@@ -197,8 +209,13 @@ Hardening of the packaged app and its supply chain:
 ## Known limitations
 
 - **Builds are not code-signed.** The Windows updater checks the installer
-  against the SHA-512 in the same GitHub release, so whoever controls the
-  maintainer's GitHub account (or the release workflow) can ship an update.
+  against the SHA-512 in the same GitHub release, and the macOS download is
+  checked against the SHA-256 GitHub lists for that release. Both checks
+  prove that the file is the one in the release, not who built it, so
+  whoever controls the maintainer's GitHub account (or the release
+  workflow) can ship an update, on macOS too since the app replaces itself
+  there. A signed macOS build would use Electron's updater, which checks
+  the publisher, instead of the app's own swap.
   Until Windows code signing and macOS notarization are in place, that
   account needs a phishing-resistant second factor (passkey or security
   key); release tags can only be created by admins ("Protect release tags"

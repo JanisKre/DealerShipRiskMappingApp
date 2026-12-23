@@ -27,6 +27,41 @@ the project follows [Semantic Versioning](https://semver.org/).
   - The simulation runs in its own process with a thread pool and keeps the
     results per location on disk.
 
+## [0.8.1] – 2026-12-23
+
+From this version on the app updates itself on macOS as well. The step to
+0.8.1 itself still goes through the release page on a Mac: the version
+that updates has to bring the function along.
+
+### Added
+
+- **macOS: update in the app.** Until now a Mac only got a link to the
+  release page. The app now downloads the disk image for its architecture
+  and checks its size and SHA-256 against GitHub's listing of the release.
+  An app you installed yourself from the disk image then updates like on
+  Windows: "Download", then "Restart and install"; no Finder window, no
+  dragging. Where the app cannot replace itself (it belongs to another
+  user, as after a PKG or MDM install, or its folder is not writable), it
+  opens the checked disk image and you drag the app into your Applications
+  folder. An Intel build running under Rosetta gets the Apple silicon
+  build. This works from this version on: 0.8.0 and older still show the
+  link. Linux, and a release without a listed checksum, keep the link.
+- **A waiting update stays visible.** The sidebar shows "Update to …
+  available" above the settings until the update is installed; before, only
+  a 15-second notice at start-up pointed to it.
+
+### Security
+
+- **The macOS app replaces itself without a publisher check.** The builds
+  are not signed, so the update is only checked against the checksum in
+  the same GitHub release, as on Windows. Whoever controls the release can
+  ship an update (SECURITY.md, known limitations).
+
+### Changed
+
+- After a failed update download, the settings offer the release page as a
+  way out (Windows and macOS).
+
 ## [0.8.0] – 2026-12-23
 
 If you use 0.7.0, please update: it connects to Microsoft telemetry through
@@ -2688,7 +2723,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1
 [0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.6.0

@@ -1042,16 +1042,20 @@
         "upToDate": "The app is up to date (checked {{date}}).",
         "availableInstall": "Version {{version}} is available and can be installed right away.",
         "availableManual": "Version {{version}} is available. Download it from the release page (this build is unsigned and cannot update itself).",
+        "availableDownload": "Version {{version}} is available. The app downloads the disk image and checks it; you then drag the app into your Applications folder.",
         "downloading": "Downloading the update… {{pct}}%",
         "ready": "Version {{version}} is downloaded and installs on restart",
+        "readyManual": "Version {{version}} is downloaded and checked. Quit the app, then drag it from the opened disk image into your Applications folder.",
         "error": "Update check failed: {{message}}",
         "progressLabel": "Update download progress",
         "checkNow": "Check now",
         "download": "Download",
         "openRelease": "Open release page",
+        "openDiskImage": "Open disk image",
         "restart": "Restart and install",
         "toast": "Version {{version}} is available",
-        "toastAction": "View"
+        "toastAction": "View",
+        "sidebarHint": "Update to {{version}} available"
       },
       "diagnostics": {
         "title": "Export diagnostics",
