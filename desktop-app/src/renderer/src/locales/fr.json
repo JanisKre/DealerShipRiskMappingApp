@@ -3515,6 +3515,20 @@
       "none": "Aucune affirmation étayée par une citation n'a été trouvée dans la réponse.",
       "disclaimer": "Résumé par l'IA. Seules les réponses dont la citation figure mot pour mot dans le texte collé sont affichées. Vérifiez chaque résumé à l'aide de sa citation.",
       "noteHeading": "Réponses du concessionnaire (attribuées par l'IA {{model}}) :"
+    },
+    "photos": {
+      "description": "Ajoutez des photos de la réponse du concessionnaire (JPEG, PNG ou WebP, 4 au maximum) : l’IA décrit ce qu’elles montrent sur la protection contre la grêle, les places couvertes et les transformations. Les photos sont réduites et envoyées au fournisseur d’IA sans lieu de prise de vue ni données de l’appareil. N’utilisez pas de photos avec des personnes ou des plaques reconnaissables.",
+      "add": "Ajouter des photos",
+      "read": "Analyser les photos",
+      "photo": "Photo {{number}}",
+      "remove": "Retirer la photo {{number}}",
+      "visible": "Visible : {{visible}}",
+      "uncertain": "incertain",
+      "nothing": "Rien d’exploitable pour les questions n’a été trouvé sur cette photo.",
+      "unusable": "Au moins un fichier n’est pas une photo lisible. Formats possibles : JPEG, PNG et WebP jusqu’à 15 Mo.",
+      "tooMany": "{{max}} photos au maximum peuvent être analysées.",
+      "disclaimer": "Suggestion de l’IA, à vérifier sur la photo. Une photo ne montre qu’une partie, et l’application ne vérifie pas si elle provient de ce site. Le calcul ne change pas.",
+      "noteHeading": "Photos du concessionnaire (décrites par l’IA {{model}}) :"
     }
   },
   "hailReplay": {

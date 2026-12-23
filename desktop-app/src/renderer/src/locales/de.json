@@ -3515,6 +3515,20 @@
       "none": "In der Antwort wurde keine belegbare Aussage zu den Fragen gefunden.",
       "disclaimer": "Zusammenfassung durch die KI. Angezeigt werden nur Antworten, deren Zitat wörtlich in der eingefügten Antwort steht. Die Zusammenfassung selbst bitte am Zitat prüfen.",
       "noteHeading": "Antworten des Händlers (von der KI {{model}} zugeordnet):"
+    },
+    "photos": {
+      "description": "Fotos aus der Antwort des Händlers hinzufügen (JPEG, PNG oder WebP, bis zu 4): Die KI beschreibt, was darauf zu Hagelschutz, überdachten Plätzen und Umbauten zu sehen ist. Die Fotos werden verkleinert und ohne Aufnahmeort und Gerätedaten an den KI-Anbieter gesendet. Bitte keine Fotos mit erkennbaren Personen oder Kennzeichen verwenden.",
+      "add": "Fotos hinzufügen",
+      "read": "Fotos auswerten",
+      "photo": "Foto {{number}}",
+      "remove": "Foto {{number}} entfernen",
+      "visible": "Zu sehen: {{visible}}",
+      "uncertain": "unsicher",
+      "nothing": "Auf diesem Foto wurde nichts Verwertbares zu den Fragen gefunden.",
+      "unusable": "Mindestens eine Datei ist kein lesbares Foto. Möglich sind JPEG, PNG und WebP bis 15 MB.",
+      "tooMany": "Es können höchstens {{max}} Fotos ausgewertet werden.",
+      "disclaimer": "Vorschlag der KI, bitte am Foto prüfen. Ein Foto zeigt nur einen Ausschnitt, und ob es von diesem Standort stammt, prüft die App nicht. An der Berechnung ändert sich nichts.",
+      "noteHeading": "Fotos des Händlers (von der KI {{model}} beschrieben):"
     }
   },
   "hailReplay": {

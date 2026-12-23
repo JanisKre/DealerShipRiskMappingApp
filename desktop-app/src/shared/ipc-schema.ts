@@ -75,6 +75,11 @@ import {
   QuestionnaireAnswerSchema,
   REPLY_MAX_CHARS,
 } from "./questionnaire-answers";
+import {
+  PhotoFindingSchema,
+  REPLY_PHOTOS_MAX,
+  ReplyPhotoSchema,
+} from "./reply-photos";
 import { RadarHailResultSchema } from "./radar-hail";
 import { RiskBoundarySchema, SiteRiskInputsSchema } from "./recompute-site";
 import {
@@ -663,6 +668,22 @@ export const ipcRequest = {
     /** Names the request for its cancel button (`llm:cancel`). */
     requestId: LlmRequestIdSchema.optional(),
   }),
+  "llm:replyPhotos": z.object({
+    /** The location, for the AI record book. */
+    siteId: z.string().max(200).optional(),
+    questions: z
+      .array(
+        z.object({
+          id: z.enum(QUESTION_IDS),
+          text: z.string().min(1).max(600),
+        }),
+      )
+      .min(1)
+      .max(QUESTION_IDS.length),
+    photos: z.array(ReplyPhotoSchema).min(1).max(REPLY_PHOTOS_MAX),
+    /** Names the request for its cancel button (`llm:cancel`). */
+    requestId: LlmRequestIdSchema.optional(),
+  }),
   /** Aborts a running AI request started with this `requestId`. */
   "llm:cancel": z.object({ requestId: LlmRequestIdSchema }),
   // A chat question over the whole portfolio; the app computes the answer.
@@ -943,6 +964,10 @@ export const ipcResponse = {
   }),
   "llm:questionnaireAnswers": z.object({
     answers: z.array(QuestionnaireAnswerSchema),
+    model: z.string().max(200).optional(),
+  }),
+  "llm:replyPhotos": z.object({
+    findings: z.array(PhotoFindingSchema),
     model: z.string().max(200).optional(),
   }),
   // false: nothing with this id was running (already done or cancelled).

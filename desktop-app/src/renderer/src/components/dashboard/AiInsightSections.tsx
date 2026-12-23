@@ -22,7 +22,6 @@ import {
   useCancellableAiRequest,
 } from "@renderer/components/ai/useCancellableAiRequest";
 import type { AnalyzedDealership } from "@shared/types";
-import { DEALERSHIP_NOTES_MAX_LENGTH } from "@shared/constants";
 import {
   challengeAssumptions,
   challengeFacts,
@@ -54,25 +53,10 @@ import { Textarea } from "@renderer/components/ui/textarea";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useAppStore } from "@renderer/store/appStore";
 import { Disclosure } from "./detail/shared";
+import { useAppendNote } from "./useAppendNote";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** Appends a dated line to the location's notes (the existing notes field). */
-function useAppendNote(d: AnalyzedDealership): (text: string) => void {
-  const { t } = useTranslation();
-  const updateNotes = useAppStore((s) => s.updateDealershipNotes);
-  return (text) => {
-    const next = [d.notes?.trim(), text].filter(Boolean).join("\n\n");
-    if (next.length > DEALERSHIP_NOTES_MAX_LENGTH) {
-      notify.error(t("aiInsight.notesFull"));
-      return;
-    }
-    void updateNotes(d.id, next)
-      .then(() => notify.success(t("aiInsight.addedToNotes")))
-      .catch((error: unknown) => notify.failed(error, t("common.saveFailed")));
-  };
 }
 
 // --- Weakest assumptions ("Advocatus Diaboli") --------------------------------

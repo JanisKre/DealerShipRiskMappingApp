@@ -11,6 +11,7 @@ import {
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { Button } from "@renderer/components/ui/button";
 import { QuestionnaireAnswersSection } from "./AiInsightSections";
+import { ReplyPhotosSection } from "./ReplyPhotosSection";
 
 /** Plain text of the questionnaire: a greeting line and numbered questions. */
 export function questionnaireText(
@@ -69,6 +70,7 @@ export function QuestionnaireSection({
         label={t("questionnaire.reword")}
       />
       <QuestionnaireAnswersSection d={d} questions={questions} />
+      <ReplyPhotosSection d={d} questions={questions} />
     </div>
   );
 }

@@ -1159,6 +1159,14 @@ const api = {
       IPC.llmQuestionnaireAnswers,
       request satisfies IpcRequest["llm:questionnaireAnswers"],
     ),
+  /** Says what the photos of a dealership's reply show, per question. */
+  readReplyPhotos: (
+    request: IpcRequest["llm:replyPhotos"],
+  ): Promise<IpcResponse["llm:replyPhotos"]> =>
+    ipcRenderer.invoke(
+      IPC.llmReplyPhotos,
+      request satisfies IpcRequest["llm:replyPhotos"],
+    ),
 };
 
 export type DrmApi = typeof api;

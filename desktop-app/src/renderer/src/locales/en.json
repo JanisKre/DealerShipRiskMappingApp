@@ -3515,6 +3515,20 @@
       "none": "No statement on the questions could be found and backed by a quote in the reply.",
       "disclaimer": "Summarized by the AI. Only answers whose quote appears word for word in the pasted reply are shown. Please check each summary against its quote.",
       "noteHeading": "Dealership's answers (assigned by the AI {{model}}):"
+    },
+    "photos": {
+      "description": "Add photos from the dealership’s reply (JPEG, PNG or WebP, up to 4): the AI describes what they show about hail protection, covered spaces and alterations. The photos are scaled down and sent to the AI provider without location and device data. Please do not use photos with recognisable people or number plates.",
+      "add": "Add photos",
+      "read": "Evaluate photos",
+      "photo": "Photo {{number}}",
+      "remove": "Remove photo {{number}}",
+      "visible": "Visible: {{visible}}",
+      "uncertain": "uncertain",
+      "nothing": "Nothing usable for the questions was found in this photo.",
+      "unusable": "At least one file is not a readable photo. JPEG, PNG and WebP up to 15 MB are possible.",
+      "tooMany": "At most {{max}} photos can be evaluated.",
+      "disclaimer": "Suggestion by the AI; please check it against the photo. A photo shows only a part, and the app does not check whether it was taken at this location. The calculation does not change.",
+      "noteHeading": "Photos from the dealership (described by the AI {{model}}):"
     }
   },
   "hailReplay": {

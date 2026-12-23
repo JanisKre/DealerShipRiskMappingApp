@@ -255,6 +255,7 @@ export const IPC = {
   decisionsSetExample: "decisions:setExample", // keep a location as the example
   decisionsRemoveExample: "decisions:removeExample", // forget an example
   llmEvidenceMemo: "llm:evidenceMemo", // note whose figures are checked against the facts
+  llmReplyPhotos: "llm:replyPhotos", // photos of a dealership reply -> findings per question
   llmQuestionnaireAnswers: "llm:questionnaireAnswers", // dealership reply -> answers with quotes
   llmCancel: "llm:cancel", // aborts an invoke-based AI request by its request id
   llmPortfolioQuery: "llm:portfolioQuery", // chat question -> validated filter/aggregation

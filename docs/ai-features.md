@@ -52,6 +52,7 @@ Rules every AI layer follows:
 | Site questions                 | A checklist per location (hail nets, canopies, parking deck, share in the open, boundary, construction, dealership visible), answered by the underwriter or as the dealer states; filter, export and dealer questions use it ([site-questions.md](./site-questions.md)) | `decisions:answer`: a decision API (OpenAI, Google, SystemOne) or an open model in a local Ollama answers with probabilities; the AI model answers in words. Probabilities are shown only after thresholds were measured on your own answers              | The aerial image of the lot with the boundary drawn on it. No name, no address. Nothing with a local engine                               |
 | Boundary second opinion        | Boundary review flags and manual correction on the map                                                                                                                                                                                                                  | `llm:boundaryOpinion` (vision model): plausible, too large, too small, wrong place                                                                                                                                                                        | The aerial image with the boundary drawn on it                                                                                            |
 | Dealership reply               | The underwriter reads the reply and writes notes                                                                                                                                                                                                                        | `llm:questionnaireAnswers` assigns passages to the questions; only answers whose quote is literally in the reply are shown (`shared/questionnaire-answers.ts`)                                                                                            | The questions asked and the pasted reply                                                                                                  |
+| Photos in the reply            | The underwriter looks at the photos                                                                                                                                                                                                                                     | `llm:replyPhotos` says per photo what it shows about hail protection, covered spaces and changes (`shared/reply-photos.ts`); up to four photos, needs image input                                                                                         | The fitting questions and the photos, scaled down and without metadata (place, time, device)                                              |
 | Event watch                    | Locations a real hail event reached, as a list to copy (`shared/event-notice.ts`) with address, contract number, time and distance, and as an Excel or CSV file                                                                                                         | "Draft a message to the dealerships" (`llm:stream`, `explain`/`eventNotice`)                                                                                                                                                                              | Event name, location names, dates, hail class, distance. No amounts, addresses or contract numbers                                        |
 | External lookups in the chat   | —                                                                                                                                                                                                                                                                       | With a connected MCP server, `mcp:chatLookup` picks up to two read-only tools                                                                                                                                                                             | The question and the tool descriptions to the AI provider; the tool arguments to that server                                              |
 | Portfolio questions            | Dashboard filters and the table give counts and sums over every location                                                                                                                                                                                                | For a question over the whole portfolio, `llm:portfolioQuery` translates it into a validated filter and aggregation; the app computes it over every location, shows it as chips with the figures and flags numbers in the answer the result does not back | The question, the number of locations and the listed sales partners, sub-portfolios, groups and towns (fenced). No amounts                |
@@ -271,6 +272,22 @@ memo and the dealership-reply notes name it in their heading.
   long identical prefixes on its own; the chat prompt therefore puts the
   stable part first. Local and custom servers get nothing extra.
 
+## Photos in a dealership's reply
+
+Under the pasted reply, up to four photos (JPEG, PNG, WebP, 15 MB each) can
+be added. The main process decodes them, turns them upright, scales them to
+at most 1 568 pixels and writes them anew, so the metadata of the file is not
+sent. The content decides whether a file is a photo, not its name or type.
+
+`groundPhotoFindings` keeps a finding only if it names a photo that was sent
+and one of the questions a photo can speak to, and drops any with a digit in
+it: a photo shows a part of the lot, so a count would mislead. Each finding
+stands next to its photo with what is visible and, if the model was not
+sure, "uncertain". It can be added to the notes; it answers no site question
+and changes no figure. The photos themselves are not stored. Limits: the
+app does not check where or when a photo was taken, and the quality of the
+findings has not been measured on real photos.
+
 ## Providers and models
 
 | Provider | Address                                                   | Key from the environment                    |
@@ -313,8 +330,8 @@ result with the model (`llmCapabilities` in the settings):
 
 The chat's portfolio context is sized to the window (fewer locations and a
 shorter text for a 4 096-token model; numbers still come from the app).
-Features the model cannot serve (aerial image check and boundary opinion
-without image input; memo, dealership reply and column suggestion without
+Features the model cannot serve (aerial image check, boundary opinion and
+reply photos without image input; memo, dealership reply and column suggestion without
 JSON) are hidden; Settings → AI shows the probe result under the
 connection test and names the hidden features in one line each. "Unknown"
 never hides a feature. The deterministic function of each feature stays.

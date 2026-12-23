@@ -135,6 +135,7 @@ export const AGENT_PROMPT_IDS = {
   scenarioDraft: "scenarioDraft@1",
   evidenceMemo: "evidenceMemo@1",
   questionnaireAnswers: "questionnaireAnswers@1",
+  replyPhotos: "replyPhotos@1",
   portfolioQuery: "portfolioQuery@1",
 } as const;
 

@@ -28,6 +28,7 @@ import {
   translatePortfolioQuery,
   writeEvidenceMemo,
 } from "../../services/ai/llm-agents.service";
+import { readReplyPhotos } from "../../services/ai/reply-photos.service";
 import {
   cancelLlmRequest,
   withCancellable,
@@ -175,6 +176,19 @@ export function registerAiHandlers(): void {
         ),
       );
       return { answers: result, ...(model ? { model } : {}) };
+    },
+  );
+  handle(
+    IPC.llmReplyPhotos,
+    async ({ siteId, questions, photos, requestId }) => {
+      const { result, model } = await captureAiModel(() =>
+        withAiSite(siteId, () =>
+          withCancellable(requestId, (signal) =>
+            readReplyPhotos(questions, photos, signal),
+          ),
+        ),
+      );
+      return { findings: result, ...(model ? { model } : {}) };
     },
   );
   handle(IPC.llmPortfolioQuery, async ({ question, context, requestId }) => ({

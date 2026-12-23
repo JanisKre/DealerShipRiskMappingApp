@@ -24,6 +24,12 @@ the project follows [Semantic Versioning](https://semver.org/).
   provider's list and warn when the provider switches the chosen one off, with
   the date and the replacement. OpenAI ends GPT-4o and GPT-4.1 on
   14 January 2027, Anthropic Claude Opus 4.5 on 22 January 2027.
+- **Photos in a dealership's reply.** With a model that reads images, up to four
+  photos can be added below the reply. The AI says per photo what it shows about
+  hail protection, covered spaces and alterations, next to the photo and with
+  "uncertain" where it is not sure. Place, time and device are removed before
+  a photo is sent. The result is a suggestion for the notes and changes no
+  figure.
 - **Waiting for the AI is visible.** Chat, explanations, the memo and the
   dealership reply show how long the request has been running, and that the
   model is thinking where the provider reports it.
