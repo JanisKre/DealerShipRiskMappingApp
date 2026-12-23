@@ -288,7 +288,11 @@ export function OsmDetailsSection({
             size="inline"
             className="justify-start gap-1.5 font-normal"
           >
-            <a href={`mailto:${details.email}`}>
+            <a
+              href={`mailto:${details.email}`}
+              target="_blank"
+              rel="noreferrer"
+            >
               <Mail className="size-3.5 shrink-0 text-muted-foreground" />
               {details.email}
             </a>

@@ -89,6 +89,25 @@ type Migration = (
   context: MigrationContext,
 ) => void;
 
+/** The settings table; a restored backup gets it anew (restore-cleanup.ts). */
+export const SETTINGS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );`;
+
+/** Schema version that added the app's only trigger. */
+export const SCHEMA_WITH_SITE_TRIGGER = 7;
+export const SITE_REMOVED_TRIGGER_SQL = `CREATE TRIGGER IF NOT EXISTS stock_series_site_removed
+      AFTER DELETE ON session_sites
+    BEGIN
+      DELETE FROM stock_series
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+      DELETE FROM stock_scenes
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+      DELETE FROM stock_scene_reviews
+        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
+    END;`;
+
 const MIGRATIONS: Record<number, Migration> = {
   1: (database) =>
     database.exec(`
@@ -100,10 +119,7 @@ const MIGRATIONS: Record<number, Migration> = {
       data       TEXT NOT NULL           -- JSON: AnalyzedDealership[]
     );
 
-    CREATE TABLE IF NOT EXISTS settings (
-      key   TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
+    ${SETTINGS_TABLE_SQL}
 
     CREATE TABLE IF NOT EXISTS conversations (
       id         TEXT PRIMARY KEY,
@@ -265,16 +281,7 @@ const MIGRATIONS: Record<number, Migration> = {
       data       TEXT NOT NULL,          -- JSON: StockSceneReview
       PRIMARY KEY (session_id, site_id, scene_key)
     );
-    CREATE TRIGGER IF NOT EXISTS stock_series_site_removed
-      AFTER DELETE ON session_sites
-    BEGIN
-      DELETE FROM stock_series
-        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
-      DELETE FROM stock_scenes
-        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
-      DELETE FROM stock_scene_reviews
-        WHERE session_id = OLD.session_id AND site_id = OLD.site_id;
-    END;
+    ${SITE_REMOVED_TRIGGER_SQL}
   `),
   // AI record book fit for model governance (shared/ai-log.ts): what kind
   // of entry (model request or gateway tool call), the model the provider

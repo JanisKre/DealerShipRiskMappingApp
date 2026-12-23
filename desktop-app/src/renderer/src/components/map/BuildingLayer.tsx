@@ -6,6 +6,7 @@ import type {
   BuildingOverlayBuilding,
   BuildingOverlayRole,
 } from "@shared/building-overlay";
+import { escapeHtml } from "@renderer/lib/escapeHtml";
 import { useMap } from "./leaflet-react";
 
 const PANE = "building-pane";
@@ -96,7 +97,8 @@ export function BuildingLayer({
           pane: PANE,
           interactive,
         });
-        if (interactive) polygon.bindTooltip(label(b), { sticky: true });
+        if (interactive)
+          polygon.bindTooltip(escapeHtml(label(b)), { sticky: true });
         return polygon;
       }),
     ).addTo(map);
@@ -104,7 +106,7 @@ export function BuildingLayer({
       ...(overlay.buildings.some((b) => b.source === "osm")
         ? [t("map.buildings.osmAttribution")]
         : []),
-      ...overlay.attributions,
+      ...overlay.attributions.map(escapeHtml),
     ];
     for (const a of attributions) map.attributionControl?.addAttribution(a);
     return () => {

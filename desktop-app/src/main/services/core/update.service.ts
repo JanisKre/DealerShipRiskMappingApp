@@ -15,6 +15,7 @@ import {
 import {
   evaluateLatestRelease,
   LATEST_RELEASE_API,
+  releaseDownloadBase,
   type MacArch,
   type ReleaseInstaller,
 } from "./update-release";
@@ -299,9 +300,16 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   configureUpdater();
   setStatus({ ...current, state: "downloading", progress: 0 });
   try {
+    // The files of the release that was checked and offered, not of whatever
+    // is the latest one by now.
+    autoUpdater.setFeedURL({
+      provider: "generic",
+      url: releaseDownloadBase(current.latestVersion ?? ""),
+      useMultipleRangeRequest: false,
+    });
     const result = await autoUpdater.checkForUpdates();
     const offered = result?.updateInfo.version;
-    // electron-updater reads latest.yml itself; it must agree with the API.
+    // electron-updater reads latest.yml itself; it must name that version.
     if (!offered || offered !== current.latestVersion) {
       throw new Error(
         `Release metadata does not match (${offered ?? "none"} vs ${current.latestVersion})`,

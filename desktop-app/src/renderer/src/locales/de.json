@@ -618,7 +618,7 @@
       },
       "restore": {
         "title": "Backup wiederherstellen",
-        "hint": "Ersetzt alle Daten durch ein Backup dieser App. Die aktuelle Datenbank bleibt als Kopie im Datenordner, die App startet neu.",
+        "hint": "Ersetzt Portfolios, Chats und Dashboards durch ein Backup dieser App. API-Keys, Serveradressen und die KI-Einstellungen bleiben, wie sie auf diesem Rechner sind. Die aktuelle Datenbank bleibt als Kopie im Datenordner, die App startet neu.",
         "button": "Wiederherstellen",
         "rejected": "Backup nicht wiederhergestellt",
         "failed": "Wiederherstellen fehlgeschlagen",

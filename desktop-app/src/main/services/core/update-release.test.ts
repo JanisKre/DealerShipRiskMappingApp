@@ -66,6 +66,9 @@ describe("evaluateLatestRelease", () => {
       evaluateLatestRelease("0.4.0", { tag_name: "v0.5.0", prerelease: true }),
     ).toBeNull();
     expect(evaluateLatestRelease("0.4.0", { tag_name: "nightly" })).toBeNull();
+    // Only `v<version>` is a tag of the release workflow.
+    for (const tag_name of ["0.5.0", "v0.05.0", " v0.5.0", "V0.5.0"])
+      expect(evaluateLatestRelease("0.4.0", { tag_name }), tag_name).toBeNull();
     expect(evaluateLatestRelease("0.4.0", { message: "Not Found" })).toBeNull();
     expect(evaluateLatestRelease("0.4.0", null)).toBeNull();
   });

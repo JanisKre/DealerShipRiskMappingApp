@@ -59,6 +59,11 @@ export function isNewerVersion(candidate: string, current: string): boolean {
   return false;
 }
 
+/** Folder of a release's files; ends with a slash, as a base URL has to. */
+export function releaseDownloadBase(version: string): string {
+  return `${RELEASES_PAGE}/download/v${version}/`;
+}
+
 /** A release file the app may download itself. */
 export interface ReleaseInstaller {
   /** The release it belongs to, `1.2.3`. */
@@ -105,7 +110,7 @@ function macDiskImages(
     found[arch] = {
       version,
       name,
-      url: `${RELEASES_PAGE}/download/v${version}/${name}`,
+      url: `${releaseDownloadBase(version)}${name}`,
       size: parsed.data.size,
       sha256: parsed.data.digest.slice("sha256:".length),
     };
@@ -115,7 +120,7 @@ function macDiskImages(
 
 /**
  * Evaluates the GitHub API response. Returns null for drafts, pre-releases
- * and tags that are no plain version, so they are never offered.
+ * and tags other than `v<version>`, so they are never offered.
  */
 export function evaluateLatestRelease(
   currentVersion: string,
@@ -128,6 +133,9 @@ export function evaluateLatestRelease(
   const version = parseVersion(release.tag_name);
   if (!version) return null;
   const latestVersion = version.join(".");
+  // Exactly the tag this repository's release workflow publishes. `0.9.0`
+  // or `v0.09.0` would name a release that nobody built from a `v` tag.
+  if (release.tag_name !== `v${latestVersion}`) return null;
   const tagPage = `${RELEASES_PAGE}/tag/v${latestVersion}`;
   return {
     latestVersion,

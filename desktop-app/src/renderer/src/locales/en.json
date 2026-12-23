@@ -618,7 +618,7 @@
       },
       "restore": {
         "title": "Restore backup",
-        "hint": "Replaces all data with a backup of this app. The current database is kept as a copy in the data folder; the app restarts.",
+        "hint": "Replaces portfolios, chats and dashboards with a backup of this app. API keys, server addresses and the AI settings stay as they are on this computer. The current database is kept as a copy in the data folder; the app restarts.",
         "button": "Restore",
         "rejected": "Backup not restored",
         "failed": "Restore failed",

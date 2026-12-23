@@ -17,3 +17,12 @@ export function attributionHtml(raw: string): string {
   const label = name || new globalThis.URL(url).hostname;
   return `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>`;
 }
+
+/**
+ * Credit line of an Esri image, always with one © in front. Escaped: a
+ * saved count carries its image's credit line, so it can come from a
+ * portfolio file somebody else made.
+ */
+export function esriCreditHtml(raw: string): string {
+  return `&copy; ${escapeHtml(raw.replace(/^© /, ""))}`;
+}

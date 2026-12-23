@@ -280,11 +280,11 @@ function createWindow(): BrowserWindow {
   const rendererUrl = !app.isPackaged
     ? process.env["ELECTRON_RENDERER_URL"]
     : undefined;
+  // The page never navigates away, and nothing opens because it tried: a
+  // redirect in injected markup needs no click. Links use target="_blank"
+  // and go through the handler above.
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (isRendererUrl(url, rendererUrl)) return;
-    event.preventDefault();
-    const target = externalUrl(url);
-    if (target) void shell.openExternal(target);
+    if (!isRendererUrl(url, rendererUrl)) event.preventDefault();
   });
 
   if (!app.isPackaged && process.env["ELECTRON_RENDERER_URL"]) {

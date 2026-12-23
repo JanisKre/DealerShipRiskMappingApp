@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { closeDb, getDb, SCHEMA_VERSION } from "../../db/database";
+import { cleanRestoredDatabase, readLocalSettings } from "./restore-cleanup";
 import { getSettings } from "./settings.service";
 
 /**
@@ -30,7 +31,8 @@ import { getSettings } from "./settings.service";
  * native dialog, the app restarts, and the next start swaps the files
  * before the database is opened. The current database is kept as
  * `dealership-risk.db.backup-<time>-before-restore` next to the migration
- * backups; their rotation leaves it alone (`migrationBackupNames`).
+ * backups; their rotation leaves it alone (`migrationBackupNames`). The
+ * backup is foreign input: restore-cleanup.ts says what is taken from it.
  */
 
 export const DATABASE_FILE = "dealership-risk.db";
@@ -203,8 +205,9 @@ export interface RestoreOutcome {
 
 /**
  * Runs a restore scheduled by the previous session, before the database is
- * opened. The pending file is checked once more; the current database (with
- * its -wal/-shm files, so it stays consistent) is renamed, not deleted.
+ * opened. The pending file is checked once more and cleaned; the current
+ * database (with its -wal/-shm files, so it stays consistent) is renamed,
+ * not deleted.
  */
 export function applyPendingRestore(
   userDataDir: string,
@@ -215,13 +218,20 @@ export function applyPendingRestore(
   // A candidate left by a crash between check and confirmation goes.
   discardRestoreCandidate(userDataDir);
   if (!existsSync(pending)) return { applied: false };
-  const check = checkBackupFile(pending, supportedVersion);
-  if (!check.ok) {
+  const drop = (problem: BackupProblem): RestoreOutcome => {
     rmSync(pending, { force: true });
     removeCompanions(pending);
-    return { applied: false, problem: check.problem };
-  }
+    return { applied: false, problem };
+  };
+  const check = checkBackupFile(pending, supportedVersion);
+  if (!check.ok) return drop(check.problem);
   const current = join(userDataDir, DATABASE_FILE);
+  try {
+    cleanRestoredDatabase(pending, readLocalSettings(current));
+  } catch (error) {
+    console.error("Cleaning the database backup failed:", error);
+    return drop("damaged");
+  }
   const keptAs = `${current}.backup-${now.toISOString().replace(/[:.]/g, "-")}-before-restore`;
   try {
     if (existsSync(current)) {
@@ -278,19 +288,19 @@ const RESTORE_TEXT = {
   de: {
     message: "Backup wiederherstellen?",
     detail: (n: number) =>
-      `Das Backup enthält ${n} Portfolio(s). Es ersetzt alle Portfolios, Chats, Dashboards und Einstellungen. Deine aktuelle Datenbank bleibt als Kopie im Datenordner erhalten. Die App startet danach neu.`,
+      `Das Backup enthält ${n} Portfolio(s). Es ersetzt alle Portfolios, Chats und Dashboards. API-Schlüssel, Serveradressen und die KI-Einstellungen bleiben, wie sie auf diesem Rechner sind. Deine aktuelle Datenbank bleibt als Kopie im Datenordner erhalten. Die App startet danach neu.`,
     buttons: ["Abbrechen", "Wiederherstellen und neu starten"],
   },
   en: {
     message: "Restore the backup?",
     detail: (n: number) =>
-      `The backup holds ${n} portfolio(s). It replaces all portfolios, chats, dashboards and settings. Your current database is kept as a copy in the data folder. The app restarts afterwards.`,
+      `The backup holds ${n} portfolio(s). It replaces all portfolios, chats and dashboards. API keys, server addresses and the AI settings stay as they are on this computer. Your current database is kept as a copy in the data folder. The app restarts afterwards.`,
     buttons: ["Cancel", "Restore and restart"],
   },
   fr: {
     message: "Restaurer la sauvegarde ?",
     detail: (n: number) =>
-      `La sauvegarde contient ${n} portefeuille(s). Elle remplace tous les portefeuilles, conversations, tableaux de bord et réglages. La base de données actuelle est conservée en copie dans le dossier de données. L’application redémarre ensuite.`,
+      `La sauvegarde contient ${n} portefeuille(s). Elle remplace tous les portefeuilles, conversations et tableaux de bord. Les clés API, les adresses de serveurs et les réglages IA restent ceux de cet ordinateur. La base de données actuelle est conservée en copie dans le dossier de données. L’application redémarre ensuite.`,
     buttons: ["Annuler", "Restaurer et redémarrer"],
   },
 } as const;

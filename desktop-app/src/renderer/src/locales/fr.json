@@ -618,7 +618,7 @@
       },
       "restore": {
         "title": "Restaurer une sauvegarde",
-        "hint": "Remplace toutes les données par une sauvegarde de cette application. La base actuelle est conservée en copie dans le dossier de données ; l’application redémarre.",
+        "hint": "Remplace les portefeuilles, conversations et tableaux de bord par une sauvegarde de cette application. Les clés API, les adresses de serveurs et les réglages IA restent ceux de cet ordinateur. La base actuelle est conservée en copie dans le dossier de données ; l’application redémarre.",
         "button": "Restaurer",
         "rejected": "Sauvegarde non restaurée",
         "failed": "Échec de la restauration",

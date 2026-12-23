@@ -105,6 +105,14 @@ export function MapContainer({
         : {}),
       ...initialOptions,
     });
+    // Leaflet's own link has no target; the app opens only links that ask
+    // for a new window (main/index.ts, will-navigate).
+    const prefix = L.Control.Attribution.prototype.options.prefix;
+    if (typeof prefix === "string") {
+      instance.attributionControl?.setPrefix(
+        prefix.replace("<a ", '<a target="_blank" rel="noreferrer" '),
+      );
+    }
     setMap(instance);
     return () => {
       removeMap(instance);

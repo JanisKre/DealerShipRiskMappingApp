@@ -36,7 +36,13 @@ Relevant security properties already in place:
 - All IPC payloads are validated at the boundary with Zod
 - IPC requests are accepted only from the top frame of the app's trusted
   `BrowserWindow` while it shows the app's own `app://bundle` page
-- Renderer navigation and external links are restricted to approved origins
+- The renderer never navigates away from the app's page, and an attempt opens
+  nothing. A clicked link opens in the system's browser or mail program,
+  over `https:` or `mailto:` only
+- A restored backup is treated as foreign input
+  (`src/main/services/core/restore-cleanup.ts`): triggers and views are
+  dropped; keys, tokens and server addresses stay those of this computer
+- The app offers updates only from releases tagged `v<version>`
 - Session permission requests are denied by default
 - A restrictive Content Security Policy blocks object embeds, framing, and
   non-self scripts

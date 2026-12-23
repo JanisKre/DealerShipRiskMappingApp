@@ -7,6 +7,8 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.2] – 2026-12-23
+
 ### Added
 
 - **Site questions: criteria, example images and newer models**
@@ -100,6 +102,17 @@ the project follows [Semantic Versioning](https://semver.org/).
   They are now handled as a cloud provider everywhere, and the settings say
   where the data goes. If you used such a model, its earlier entries in the
   record book still say "local".
+- **Restoring a backup keeps this computer's connections.** API keys, tokens,
+  server addresses, MCP servers, the agent gateway and the other AI and
+  network settings stay as they are on this computer; the backup's are not
+  taken over. Portfolios, chats, dashboards, parameter templates and display
+  settings come from the backup. Database triggers and views in the file are
+  dropped. On a new computer, enter keys and own server addresses again.
+- **Portfolio files cannot open web pages.** The credit line of a saved image
+  is shown on the map as text, not as HTML, and the window opens an address
+  only when a link is clicked.
+- **Updates only from `v<version>` tags.** The app ignores releases under any
+  other tag, and on Windows it downloads from exactly the release it offered.
 - **Electron 45.8.2** (Chromium 156.0.8078.159, Node.js 24.24.0; before
   45.7.0). It brings the fixes Electron took over from Chromium, V8, ANGLE,
   Dawn, PDFium and Skia since 9 December.
@@ -2850,7 +2863,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.2
 [0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1
 [0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.7.0

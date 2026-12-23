@@ -28,7 +28,13 @@ const electron = vi.hoisted(() => ({
   shell: { openPath: vi.fn(async () => "") },
 }));
 vi.mock("electron", () => electron);
-vi.mock("electron-updater", () => ({ autoUpdater: { on: vi.fn() } }));
+const autoUpdater = vi.hoisted(() => ({
+  on: vi.fn(),
+  setFeedURL: vi.fn(),
+  checkForUpdates: vi.fn(),
+  downloadUpdate: vi.fn(),
+}));
+vi.mock("electron-updater", () => ({ autoUpdater }));
 vi.mock("./policy.service", () => ({ updateChecksPolicy: () => undefined }));
 vi.mock("./settings.service", () => ({ getSettings: () => ({}) }));
 const downloadInstaller = vi.hoisted(() => vi.fn());
@@ -268,5 +274,49 @@ describe("update service on macOS", () => {
     expect(offered).toMatchObject({ state: "available", canDownload: false });
     expect((await service.downloadUpdate()).state).toBe("available");
     expect(downloadInstaller).not.toHaveBeenCalled();
+  });
+});
+
+describe("update service on Windows", () => {
+  const original = process.platform;
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    // By name: the service also sets plain options on this object.
+    autoUpdater.setFeedURL.mockReset();
+    autoUpdater.checkForUpdates.mockReset();
+    autoUpdater.downloadUpdate.mockReset();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(process, "platform", { value: original });
+  });
+
+  it("downloads from the release it offered", async () => {
+    latestRelease([]);
+    autoUpdater.checkForUpdates.mockResolvedValue({
+      updateInfo: { version: "0.9.0" },
+    });
+    const service = await loadService("win32", "x64");
+    expect((await service.checkForUpdates()).state).toBe("available");
+    expect((await service.downloadUpdate()).state).toBe("ready");
+    expect(autoUpdater.setFeedURL).toHaveBeenCalledExactlyOnceWith({
+      provider: "generic",
+      url: "https://github.com/JanisKre/DealerShipRiskMappingApp/releases/download/v0.9.0/",
+      useMultipleRangeRequest: false,
+    });
+    expect(autoUpdater.setFeedURL.mock.invocationCallOrder[0]).toBeLessThan(
+      autoUpdater.checkForUpdates.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("downloads nothing when the files name another version", async () => {
+    latestRelease([]);
+    autoUpdater.checkForUpdates.mockResolvedValue({
+      updateInfo: { version: "0.9.1" },
+    });
+    const service = await loadService("win32", "x64");
+    await service.checkForUpdates();
+    expect((await service.downloadUpdate()).state).toBe("error");
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
   });
 });

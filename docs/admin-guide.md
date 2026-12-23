@@ -20,9 +20,9 @@ shasum -a 256 -c SHA256SUMS-windows-2022.txt --ignore-missing
 gh attestation verify dealership-risk-desktop-win-x64.msi \
   --repo JanisKre/DealerShipRiskMappingApp \
   --signer-workflow JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.8.1 \
+  --source-ref refs/tags/v0.8.2 \
   --deny-self-hosted-runners
-gh release verify-asset v0.8.1 dealership-risk-desktop-win-x64.msi \
+gh release verify-asset v0.8.2 dealership-risk-desktop-win-x64.msi \
   --repo JanisKre/DealerShipRiskMappingApp
 ```
 
@@ -371,8 +371,13 @@ nothing: a version it does not know is deleted and rebuilt.
   version supports, SQLite `quick_check`), asks once more in a native
   dialog, then restarts. At the next start the current database is
   renamed to `dealership-risk.db.backup-<time>-before-restore` and the
-  backup takes its place; an older schema is migrated as usual. Keys from
-  another machine or user cannot be decrypted and must be entered again.
+  backup takes its place; an older schema is migrated as usual. The file is
+  treated as foreign input: its triggers and views are dropped, and only
+  portfolios, chats, dashboards, the other data tables, the language, the
+  editor's short name, parameter templates, table columns and the wizard
+  state are taken from it. Keys, tokens, server addresses, MCP servers, the
+  agent gateway and all other settings stay as they are on this computer. On
+  a new computer they have to be entered again.
 
 For central backups, back up the data folder while the app is closed, or
 use the in-app backup; copying `dealership-risk.db` while the app runs can

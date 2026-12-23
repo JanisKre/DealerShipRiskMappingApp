@@ -11,6 +11,7 @@ import { useImageryTimeline } from "@renderer/lib/useImageryTimeline";
 import { useWaybackVersionImage } from "@renderer/lib/useWaybackVersionImage";
 import { validateTileTemplate } from "@shared/tile-template";
 import { escapeHtml } from "@renderer/lib/escapeHtml";
+import { esriCreditHtml } from "./attributionHtml";
 import {
   CUSTOM_IMAGERY_LABEL,
   IMAGERY_MIN_SELECTION_ZOOM,
@@ -414,24 +415,26 @@ export function useMapImagery({
       tileAttribution = custom.attribution;
     } else if (archiveService && pinnedArchive) {
       tileUrl = stateTileTemplate(archiveService);
-      tileAttribution = pinnedArchive.attribution;
+      tileAttribution = escapeHtml(pinnedArchive.attribution);
       stateMaxZoom = archiveService.maxZoom;
     } else if (pinnedWayback) {
       tileUrl = waybackTileTemplate(pinnedWayback.release);
-      tileAttribution = `&copy; ${(pinnedCandidate?.attribution ?? WAYBACK_ATTRIBUTION).replace(/^© /, "")}`;
+      tileAttribution = esriCreditHtml(
+        pinnedCandidate?.attribution ?? WAYBACK_ATTRIBUTION,
+      );
     } else if (countedService && countedOn) {
       tileUrl = stateTileTemplate(countedService);
-      tileAttribution = countedOn.attribution;
+      tileAttribution = escapeHtml(countedOn.attribution);
       stateMaxZoom = countedService.maxZoom;
     } else if (countedOn?.kind === "esri-wayback" && countedOn.wayback) {
       tileUrl = waybackTileTemplate(countedOn.wayback.release);
-      tileAttribution = `&copy; ${countedOn.attribution.replace(/^© /, "")}`;
+      tileAttribution = esriCreditHtml(countedOn.attribution);
     } else if (service && chosen) {
       tileUrl = stateTileTemplate(service);
-      tileAttribution = chosen.attribution;
+      tileAttribution = escapeHtml(chosen.attribution);
       stateMaxZoom = service.maxZoom;
     } else if (chosen?.kind === "esri") {
-      tileAttribution = `&copy; ${chosen.attribution.replace(/^© /, "")}`;
+      tileAttribution = esriCreditHtml(chosen.attribution);
     }
   }
 
