@@ -1669,7 +1669,9 @@
         "rowDescription": "{{name}} wird danach analysiert. Alle übrigen Angaben aus der Datei bleiben.",
         "rowApply": "Analysieren",
         "noPosition": "noch keine Position"
-      }
+      },
+      "attentionSharedLotTitle": "Gleiches Gelände wie ein anderer Standort",
+      "attentionSharedLotDetail": "Die Grenze überdeckt sich weitgehend mit: {{names}}. Dieselben Fahrzeuge zählen dadurch in den Summen mehrfach. Korrigiere die Grenzen oder trage bei beiden Standorten die eigene Fahrzeugzahl ein."
     },
     "hailEal": "Hagel-EAL",
     "noMatchTitle": "Kein Standort passt zu den Filtern",
@@ -1705,7 +1707,9 @@
         "partial": "teils unveränderte Standardwerte"
       },
       "assumedLots_one": "{{count}} Standort ohne Zählung und echte Grenze nicht mitgezählt",
-      "assumedLots_other": "{{count}} Standorte ohne Zählung und echte Grenze nicht mitgezählt"
+      "assumedLots_other": "{{count}} Standorte ohne Zählung und echte Grenze nicht mitgezählt",
+      "sharedLots_one": "{{sites}} Standorte teilen sich ein Gelände, {{count}} Fahrzeug doppelt gezählt",
+      "sharedLots_other": "{{sites}} Standorte teilen sich ein Gelände, {{count}} Fahrzeuge doppelt gezählt"
     },
     "accumulations": {
       "title": "Größte Kumulationen",
@@ -2891,7 +2895,9 @@
         "assetValue": "Versicherungssumme {{value}} unplausibel – fehlt eine Einheit (T€, Mio.)?",
         "vehicleValueEur": "Wert je Fahrzeug {{value}} unplausibel – Spalte und Einheit prüfen",
         "declaredVehicles": "{{value}} gemeldete Fahrzeuge unplausibel – Spalte prüfen"
-      }
+      },
+      "mergedAmount": "Verbundene Zelle: Der Betrag zählt nur in Zeile {{value}}, hier bleibt er leer.",
+      "mergedVehicles": "Verbundene Zelle: Die Fahrzeugzahl zählt nur in Zeile {{value}}, hier bleibt sie leer."
     },
     "notExcel": "Die Datei ist keine gültige Excel-Datei (.xlsx)",
     "notText": "Die Datei ist keine CSV- oder Textdatei",
@@ -2920,7 +2926,14 @@
     "analysisDonePartial_one": "„{{name}}“: {{analyzed}} von {{count}} Standort analysiert",
     "analysisDonePartial_other": "„{{name}}“: {{analyzed}} von {{count}} Standorten analysiert",
     "analysisFailedSome_one": "{{count}} Standort ließ sich nicht analysieren – siehe Standortliste.",
-    "analysisFailedSome_other": "{{count}} Standorte ließen sich nicht analysieren – siehe Standortliste."
+    "analysisFailedSome_other": "{{count}} Standorte ließen sich nicht analysieren – siehe Standortliste.",
+    "sheets": {
+      "title": "Die Datei hat {{count}} Tabellenblätter mit Standorten",
+      "hint": "Es wird nur das gewählte Blatt importiert. Importiere die anderen danach einzeln.",
+      "label": "Tabellenblatt",
+      "option_one": "{{name}} ({{count}} Zeile)",
+      "option_other": "{{name}} ({{count}} Zeilen)"
+    }
   },
   "places": {
     "inPortfolio": "Im Portfolio: {{portfolio}}",
@@ -3023,7 +3036,8 @@
       "boundaryAi": "Grenze passt laut Bildprüfung nicht",
       "noImage": "Kein Luftbild: Fahrzeuge nicht gezählt",
       "imageUnusableAi": "Luftbild unbrauchbar",
-      "handCount": "Abweichung zur Handzählung"
+      "handCount": "Abweichung zur Handzählung",
+      "sharedLot": "Gelände mehrfach vergeben"
     },
     "aiObservation": "KI-Beobachtung von {{model}}, {{date}}",
     "unknownModel": "unbekanntes Modell",

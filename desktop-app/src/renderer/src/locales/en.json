@@ -1669,7 +1669,9 @@
         "rowDescription": "{{name}} is then analyzed. Everything else from the file stays.",
         "rowApply": "Analyze",
         "noPosition": "no position yet"
-      }
+      },
+      "attentionSharedLotTitle": "Same lot as another location",
+      "attentionSharedLotDetail": "The boundary largely overlaps with: {{names}}. The same vehicles therefore count more than once in the totals. Correct the boundaries or enter each location’s own vehicle count."
     },
     "hailEal": "Hail EAL",
     "noMatchTitle": "No locations match the filters",
@@ -1705,7 +1707,9 @@
         "partial": "partly unchanged default values"
       },
       "assumedLots_one": "{{count}} location without a count or a real boundary not included",
-      "assumedLots_other": "{{count}} locations without a count or a real boundary not included"
+      "assumedLots_other": "{{count}} locations without a count or a real boundary not included",
+      "sharedLots_one": "{{sites}} locations share a lot, {{count}} vehicle counted twice",
+      "sharedLots_other": "{{sites}} locations share a lot, {{count}} vehicles counted twice"
     },
     "accumulations": {
       "title": "Largest accumulations",
@@ -2891,7 +2895,9 @@
         "assetValue": "Sum insured {{value}} implausible – is a unit missing (thousand, million)?",
         "vehicleValueEur": "Value per vehicle {{value}} implausible – check column and unit",
         "declaredVehicles": "{{value}} declared vehicles implausible – check the column"
-      }
+      },
+      "mergedAmount": "Merged cell: the amount counts in row {{value}} only and stays empty here.",
+      "mergedVehicles": "Merged cell: the vehicle count counts in row {{value}} only and stays empty here."
     },
     "notExcel": "The file is not a valid Excel workbook (.xlsx)",
     "notText": "The file is not a CSV or text file",
@@ -2920,7 +2926,14 @@
     "analysisDonePartial_one": "“{{name}}”: {{analyzed}} of {{count}} location analyzed",
     "analysisDonePartial_other": "“{{name}}”: {{analyzed}} of {{count}} locations analyzed",
     "analysisFailedSome_one": "{{count}} location could not be analyzed – see the location list.",
-    "analysisFailedSome_other": "{{count}} locations could not be analyzed – see the location list."
+    "analysisFailedSome_other": "{{count}} locations could not be analyzed – see the location list.",
+    "sheets": {
+      "title": "The file has {{count}} sheets with locations",
+      "hint": "Only the selected sheet is imported. Import the others one by one afterwards.",
+      "label": "Sheet",
+      "option_one": "{{name}} ({{count}} row)",
+      "option_other": "{{name}} ({{count}} rows)"
+    }
   },
   "places": {
     "inPortfolio": "In portfolio: {{portfolio}}",
@@ -3023,7 +3036,8 @@
       "boundaryAi": "Boundary does not fit according to the image check",
       "noImage": "No aerial image: vehicles not counted",
       "imageUnusableAi": "Aerial image unusable",
-      "handCount": "Deviation from the hand count"
+      "handCount": "Deviation from the hand count",
+      "sharedLot": "Lot assigned more than once"
     },
     "aiObservation": "AI observation by {{model}}, {{date}}",
     "unknownModel": "unknown model",

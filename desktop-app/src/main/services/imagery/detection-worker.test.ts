@@ -157,6 +157,18 @@ afterEach(() => {
 });
 
 describe("inference process lifecycle", () => {
+  it("starts with the telemetry of ONNX Runtime switched off", async () => {
+    forkFakes({ init: "ready", infer: "answer" });
+    await new OnnxYoloDetector("/models/test.onnx", manifest).warmUp();
+    const calls = vi.mocked(utilityProcess.fork).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [, , options] of calls)
+      expect(options?.env).toMatchObject({
+        PATH: process.env.PATH,
+        ORT_DISABLE_TELEMETRY: "1",
+      });
+  });
+
   it("fails the count when the process dies while loading, and retries on the next one", async () => {
     forkFakes(
       { init: "exit", infer: "answer" },

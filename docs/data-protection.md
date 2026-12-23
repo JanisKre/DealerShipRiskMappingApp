@@ -132,7 +132,10 @@ services must be addressed to those services.
 
 What the software provides:
 
-- Local processing only; no maintainer backend, no telemetry.
+- Local processing only; no maintainer backend, no telemetry. The bundled
+  ONNX Runtime has its own telemetry to Microsoft, on by default; the app
+  starts it with `ORT_DISABLE_TELEMETRY=1`. Version 0.7.0 did not yet do so
+  and connects to `*.events.data.microsoft.com` when the model loads.
 - Electron security baseline: sandboxed renderer, context isolation, no
   Node integration, validated IPC, restricted navigation, CSP; release
   checksums, SBOM and build-provenance attestations (builds are not

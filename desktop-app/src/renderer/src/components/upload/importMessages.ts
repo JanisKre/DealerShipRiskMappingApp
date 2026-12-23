@@ -29,6 +29,14 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/^Invalid number '(.*)' ignored$/, "portfolioImport.issue.invalidNumber"],
   [/^Invalid amount '(.*)' ignored$/, "portfolioImport.issue.invalidAmount"],
   [
+    /^Merged cell for assetValue counted in row (\d+) only$/,
+    "portfolioImport.issue.mergedAmount",
+  ],
+  [
+    /^Merged cell for declaredVehicles counted in row (\d+) only$/,
+    "portfolioImport.issue.mergedVehicles",
+  ],
+  [
     /^Unrecognised business type '(.*)' left unclassified$/,
     "portfolioImport.issue.unknownBusiness",
   ],

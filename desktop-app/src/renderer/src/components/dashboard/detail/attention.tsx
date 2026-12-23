@@ -18,6 +18,7 @@ import {
   isCountUnavailable,
 } from "@shared/risk-math";
 import { hasEalBasis } from "@shared/estimates";
+import { sharedLots } from "@shared/shared-lots";
 import type { HailVehicleSource } from "@shared/risk-math";
 import { buildUnderwritingMessages } from "../UnderwritingMessages";
 import { boundaryReviewText } from "./boundaryText";
@@ -158,6 +159,21 @@ export function buildAttention(
       detail: because
         ? `${because.replace(/([^.!?])$/u, "$1.")} ${t("dashboard.detailDialog.attentionBoundaryDetail")}`
         : t("dashboard.detailDialog.attentionBoundaryDetail"),
+      action: {
+        label: t("dashboard.detailDialog.attentionBoundaryAction"),
+        run: openSite,
+      },
+    });
+  }
+  const onSameLot = sharedLots(dealerships).get(d.id);
+  if (onSameLot) {
+    items.push({
+      key: "sharedLot",
+      tone: "warning",
+      title: t("dashboard.detailDialog.attentionSharedLotTitle"),
+      detail: t("dashboard.detailDialog.attentionSharedLotDetail", {
+        names: onSameLot.map((other) => other.name).join(", "),
+      }),
       action: {
         label: t("dashboard.detailDialog.attentionBoundaryAction"),
         run: openSite,

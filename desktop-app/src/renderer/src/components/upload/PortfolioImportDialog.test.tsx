@@ -92,6 +92,7 @@ beforeEach(() => {
   importPortfolio.mockImplementation(async () => 0);
   useAppStore.setState({
     dealerships: [],
+    pendingAnalysis: [],
     analyzing: false,
     importPortfolio,
   });
@@ -365,5 +366,68 @@ describe("portfolio import dialog", () => {
     chooseFile("haendler.csv");
     await waitFor(() => expect(notifyMock.error).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("where the rows go and which sheet is read", () => {
+  it("asks for the destination when the portfolio only has waiting rows", async () => {
+    useAppStore.setState({
+      sessionName: "Makler A",
+      pendingAnalysis: [{ id: "w", name: "Wartend", address: "Weg 9" }],
+    });
+    mount();
+    chooseFile("makler-b.csv");
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("radio", { name: /Makler A/ }),
+    ).toBeTruthy();
+    // Nothing located yet: there is no site a renewal could update.
+    expect(
+      within(dialog).queryByRole("radio", { name: /aktualisieren/ }),
+    ).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: /Gesamtes Portfolio ist Bestandsgeschäft/,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /importieren/ }),
+    );
+    await waitFor(() =>
+      expect(importPortfolio).toHaveBeenCalledWith(
+        expect.objectContaining({ target: "new", name: "makler-b" }),
+      ),
+    );
+  });
+
+  it("offers the other sheets of a workbook", async () => {
+    const tables = [
+      { name: "Süd", rows: 2 },
+      { name: "Nord", rows: 12 },
+    ];
+    const parseXlsx = vi.fn(
+      async (_file: string, _columns?: unknown, sheet = "Süd") => ({
+        ...twoRows,
+        report: { ...twoRows.report, sheet: { name: sheet, tables } },
+      }),
+    );
+    renderWithProviders(<Harness />, {
+      api: { parseXlsx, listSessions: async () => [] },
+    });
+    chooseFile("bestand.xlsx");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/2 Tabellenblätter/)).toBeTruthy();
+    fireEvent.keyDown(
+      within(dialog).getByRole("combobox", { name: "Tabellenblatt" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(screen.getByRole("option", { name: "Nord (12 Zeilen)" }));
+    await waitFor(() =>
+      expect(parseXlsx).toHaveBeenLastCalledWith(
+        expect.any(String),
+        {},
+        "Nord",
+      ),
+    );
   });
 });

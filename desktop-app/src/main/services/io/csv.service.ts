@@ -18,6 +18,7 @@ import type {
   DealershipInput,
   ImportResult,
   ImportReport,
+  ImportSheet,
 } from "@shared/types";
 
 /**
@@ -53,59 +54,111 @@ export function parseCsvWithReport(
   );
 }
 
-/** XLSX import: first worksheet, same column heuristic as CSV. */
+/** XLSX import: the sheet with the clearest header, same heuristic as CSV. */
 export async function parseXlsx(base64: string): Promise<DealershipInput[]> {
   return (await parseXlsxWithReport(base64)).rows;
 }
 
-/** Reads a workbook into the rows of its best sheet (see readXlsxMatrix). */
-export type XlsxMatrixReader = (xlsx: Buffer) => Promise<string[][] | null>;
+/** One worksheet as cell texts, and what else the workbook holds. */
+export interface XlsxSheet {
+  /** Rows at their sheet row numbers, blank ones included. */
+  matrix: string[][];
+  name: string;
+  /** Every sheet that reads as an import table, this one included. */
+  tables: ImportSheet[];
+  /**
+   * Cells that repeat a merged cell from a row above, as "row:column"
+   * (0-based) → row number of the merged cell. The sheet shows the value
+   * once, so an amount must not count again in each row.
+   */
+  repeated: Record<string, number>;
+}
+
+/** Reads one sheet of a workbook: the named one, or the best (readXlsxSheet). */
+export type XlsxSheetReader = (
+  xlsx: Buffer,
+  sheet?: string,
+) => Promise<XlsxSheet | null>;
 
 /**
  * XLSX import with the same diagnostics as CSV/TSV. The app reads the
- * workbook in a separate process (`xlsx-import.service.ts`); `readMatrix`
+ * workbook in a separate process (`xlsx-import.service.ts`); `readSheet`
  * defaults to reading it here, for tests and the worker itself.
  */
 export async function parseXlsxWithReport(
   base64: string,
   overrides?: ColumnOverrides,
-  readMatrix: XlsxMatrixReader = readXlsxMatrix,
+  readSheet: XlsxSheetReader = readXlsxSheet,
+  sheet?: string,
 ): Promise<ImportResult> {
-  const matrix = await readMatrix(Buffer.from(base64, "base64"));
-  if (!matrix) return emptyResult("xlsx");
-  return rowsFromMatrix(matrix, "xlsx", overrides);
+  const read = await readSheet(Buffer.from(base64, "base64"), sheet);
+  if (!read) return emptyResult("xlsx");
+  const result = rowsFromMatrix(
+    read.matrix,
+    "xlsx",
+    overrides,
+    false,
+    read.repeated,
+  );
+  return {
+    ...result,
+    report: {
+      ...result.report,
+      sheet: { name: read.name, tables: read.tables },
+    },
+  };
 }
 
+/** Known column names that make a further sheet an import table. */
+const MIN_TABLE_FIELDS = 2;
+
 /**
- * The cell texts of the workbook's sheet with the clearest header (a
- * "Notes" sheet may come first), rows at their sheet row numbers, blank
- * ones included; null for a workbook without sheets.
+ * The cell texts of the named sheet, or of the one with the clearest header
+ * (a "Notes" sheet may come first); null for a workbook without sheets.
  */
-export async function readXlsxMatrix(xlsx: Buffer): Promise<string[][] | null> {
+export async function readXlsxSheet(
+  xlsx: Buffer,
+  sheet?: string,
+): Promise<XlsxSheet | null> {
   const wb = new ExcelJS.Workbook();
   // exceljs typings expect an older Buffer type → cast at the boundary.
   // Files with namespace-prefixed XML (Open XML SDK) are rewritten first.
   await wb.xlsx.load(normalizeXlsx(xlsx) as unknown as ArrayBuffer);
-  let best: { matrix: string[][]; score: number } | null = null;
+  let best: (Omit<XlsxSheet, "tables"> & { score: number }) | null = null;
+  const tables: ImportSheet[] = [];
   for (const ws of wb.worksheets) {
     const matrix: string[][] = [];
+    const repeated: Record<string, number> = {};
     ws.eachRow({ includeEmpty: true }, (row, rowNumber) => {
       const cells: string[] = [];
       // values[0] is reserved; the real columns start at index 1.
       const values = row.values as unknown[];
       for (let i = 1; i < values.length; i++) {
+        const cell = row.getCell(i);
         cells.push(
-          percentCellText(values[i], () => row.getCell(i).numFmt) ??
+          percentCellText(values[i], () => cell.numFmt) ??
             cellToString(values[i]),
         );
+        const mergedRow = cell.isMerged ? Number(cell.master.row) : rowNumber;
+        if (mergedRow < rowNumber)
+          repeated[`${rowNumber - 1}:${i - 1}`] = mergedRow;
       }
       matrix[rowNumber - 1] = cells;
     });
     for (let i = 0; i < matrix.length; i++) matrix[i] ??= [];
     const score = headerScore(matrix);
-    if (!best || score > best.score) best = { matrix, score };
+    const rows = matrix
+      .slice(findHeaderRow(matrix) + 1)
+      .filter((cells) => cells.some((cell) => cell.trim())).length;
+    if (score >= MIN_TABLE_FIELDS && rows > 0)
+      tables.push({ name: ws.name.slice(0, 200), rows });
+    const wins =
+      sheet === undefined ? !best || score > best.score : ws.name === sheet;
+    if (wins) best = { matrix, name: ws.name, repeated, score };
   }
-  return best?.matrix ?? null;
+  if (!best) return null;
+  const { matrix, name, repeated } = best;
+  return { matrix, name, tables, repeated };
 }
 
 /**
@@ -177,7 +230,25 @@ export const HEADER_ALIASES = {
     "entreprise",
   ],
   addr: ["address", "adresse", "anschrift", "location"],
-  street: ["street", "strasse", "streetname", "rue", "voie"],
+  // With or without the house number in the same cell.
+  street: [
+    "street",
+    "strasse",
+    "streetname",
+    "strassehausnummer",
+    "strasseundhausnummer",
+    "strassehausnr",
+    "strasseundhausnr",
+    "strassenr",
+    "strasseundnr",
+    "strassenummer",
+    "strasseundnummer",
+    "streetandnumber",
+    "streetaddress",
+    "rue",
+    "rueetnumero",
+    "voie",
+  ],
   houseNumber: [
     "housenumber",
     "hausnummer",
@@ -191,10 +262,26 @@ export const HEADER_ALIASES = {
     "zip",
     "zipcode",
     "plz",
+    "postleitzahl",
     "codepostal",
     "cp",
   ],
-  city: ["city", "ort", "stadt", "town", "gemeinde", "ville", "commune"],
+  city: [
+    "city",
+    "ort",
+    "stadt",
+    "town",
+    "gemeinde",
+    "ville",
+    "commune",
+    // Postcode and city in one cell read as the city part of the address.
+    "plzort",
+    "plzundort",
+    "plzstadt",
+    "postleitzahlort",
+    "postleitzahlundort",
+    "codepostalville",
+  ],
   lat: ["lat", "latitude", "breite", "breitengrad"],
   lon: ["lon", "lng", "longitude", "laenge", "laengengrad"],
   val: [
@@ -221,6 +308,9 @@ export const HEADER_ALIASES = {
     "vsumme",
     "vs",
     "vssumme",
+    "gesamtvs",
+    "vsgesamt",
+    "versicherungssummegesamt",
     "insuredvalue",
     "totalinsuredvalue",
     "tiv",
@@ -618,6 +708,8 @@ function rowsFromMatrix(
   format: ImportReport["format"],
   overrides: ColumnOverrides = {},
   commaSeparated = false,
+  /** Cells of a merged area below its first row (see XlsxSheet). */
+  repeated: Record<string, number> = {},
 ): ImportResult {
   if (matrix.length === 0) return emptyResult(format);
   // Title or note lines above the column names are skipped.
@@ -668,7 +760,18 @@ function rowsFromMatrix(
   const addrIdx = idx("address");
   // Split address columns, combined when there is no single address column.
   const streetIdx = idx("street");
-  const houseNumberIdx = idx("houseNumber");
+  let houseNumberIdx = idx("houseNumber");
+  // "Straße | Nr.": a bare number column right behind the street holds the
+  // house number; anywhere else it is a running number.
+  if (
+    houseNumberIdx < 0 &&
+    streetIdx >= 0 &&
+    BARE_NUMBER_HEADERS.has(header[streetIdx + 1]) &&
+    !claimed.has(streetIdx + 1)
+  ) {
+    houseNumberIdx = streetIdx + 1;
+    claimed.add(houseNumberIdx);
+  }
   const postalCodeIdx = idx("postalCode");
   const cityIdx = idx("city");
   const latIdx = idx("lat");
@@ -814,10 +917,26 @@ function rowsFromMatrix(
       continue;
     }
 
+    // A figure in a cell merged over several rows stands there once: it
+    // counts in its first row, the others are reported.
+    const once = (
+      column: number,
+      field: "assetValue" | "declaredVehicles",
+    ): string | undefined => {
+      const mergedRow = repeated[`${i}:${column}`];
+      if (mergedRow == null || !cols[column]?.trim()) return cols[column];
+      issues.push({
+        row: rowNumber,
+        field,
+        severity: "warning",
+        message: `Merged cell for ${field} counted in row ${mergedRow} only`,
+      });
+      return undefined;
+    };
     const latCell = readNumber(cols[latIdx], "lat", rowNumber, issues);
     const lonCell = readNumber(cols[lonIdx], "lon", rowNumber, issues);
     const valueCell = readAmount(
-      cols[valIdx],
+      once(valIdx, "assetValue"),
       "assetValue",
       rowNumber,
       issues,
@@ -856,7 +975,7 @@ function rowsFromMatrix(
       headerFactors[vehicleValueIdx],
     );
     const declaredVehicles = readVehicleCount(
-      cols[declaredVehiclesIdx],
+      once(declaredVehiclesIdx, "declaredVehicles"),
       rowNumber,
       issues,
     );
@@ -1509,6 +1628,9 @@ function containsWordSequence(words: string[], part: string[]): boolean {
 function normalise(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
+
+/** Bare number columns: a house number right behind the street, else an id. */
+const BARE_NUMBER_HEADERS = new Set(["nr", "no", "nummer"]);
 
 /** Row-number columns that must never become the location name. */
 const ID_HEADERS = new Set([

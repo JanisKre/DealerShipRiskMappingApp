@@ -773,6 +773,21 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **No connection to Microsoft telemetry.** ONNX Runtime, the library that
+  runs the vehicle detection, sends usage data to Microsoft by default and
+  did so in 0.7.0, against the app's own privacy notice. It is now switched
+  off before the library loads. What it sent is not known; there is no sign
+  that it included portfolio data.
+- **Vehicles on a lot shared by two sites are no longer counted twice without
+  a word.** Both sites enter the review queue, and the dashboard and the
+  reports say how many vehicles are counted more than once
+  (`docs/risk-model.md`). The sums themselves stay until you correct them.
+- Import: a workbook with several sheets of locations says so and lets you
+  pick the sheet; an amount or vehicle count in a cell merged over several
+  rows counts once; "Nr." behind the street, "Postleitzahl", "Straße und
+  Hausnummer", "PLZ / Ort" and "Gesamt-VS" are recognized; and an import asks
+  where to go when the open portfolio only holds rows without a position,
+  instead of joining and renaming it.
 - Import: "2,698 Mio" is read as 2,698,000, a running number ("Lfd. Nr.") is
   no longer taken for the site ID, "Kunde" is recognized as a name, and a
   column recognized wrongly can be assigned to another field.

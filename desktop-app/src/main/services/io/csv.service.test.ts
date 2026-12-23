@@ -825,3 +825,85 @@ describe("broker lists: hail protection, units, terms", () => {
     ]);
   });
 });
+
+describe("workbooks and headers from the field", () => {
+  async function workbook(
+    build: (wb: ExcelJS.Workbook) => void,
+  ): Promise<string> {
+    const wb = new ExcelJS.Workbook();
+    build(wb);
+    return Buffer.from(await wb.xlsx.writeBuffer()).toString("base64");
+  }
+
+  it("names every sheet with locations and reads the one asked for", async () => {
+    const file = await workbook((wb) => {
+      wb.addWorksheet("Hinweise").addRow(["Stand 2026"]);
+      const south = wb.addWorksheet("Süd");
+      south.addRow(["Name", "PLZ", "Ort", "VS"]);
+      south.addRow(["A", "80331", "München", 1_000_000]);
+      const north = wb.addWorksheet("Nord");
+      north.addRow(["Name", "PLZ", "Ort"]);
+      north.addRow(["B", "20095", "Hamburg"]);
+      north.addRow(["C", "24103", "Kiel"]);
+    });
+    const first = await parseXlsxWithReport(file);
+    expect(first.report.sheet).toEqual({
+      name: "Süd",
+      tables: [
+        { name: "Süd", rows: 1 },
+        { name: "Nord", rows: 2 },
+      ],
+    });
+    const north = await parseXlsxWithReport(file, {}, undefined, "Nord");
+    expect(north.report.sheet?.name).toBe("Nord");
+    expect(north.rows.map((r) => r.name)).toEqual(["B", "C"]);
+  });
+
+  it("counts an amount in a merged cell once and says so", async () => {
+    const file = await workbook((wb) => {
+      const ws = wb.addWorksheet("Liste");
+      ws.addRow(["Name", "Ort", "Versicherungssumme", "Anzahl Fahrzeuge"]);
+      ws.addRow(["A", "Köln", 3_000_000, 90]);
+      ws.addRow(["B", null, null, null]);
+      ws.addRow(["C", "Bonn", 500_000, 20]);
+      for (const range of ["B2:B3", "C2:C3", "D2:D3"]) ws.mergeCells(range);
+    });
+    const { rows, report } = await parseXlsxWithReport(file);
+    expect(rows.map((r) => r.assetValue)).toEqual([
+      3_000_000,
+      undefined,
+      500_000,
+    ]);
+    expect(rows.map((r) => r.declaredVehicles)).toEqual([90, undefined, 20]);
+    // A merged city is meant for every row.
+    expect(rows[1].address).toBe("Köln");
+    expect(report.issues.map((i) => [i.row, i.message])).toEqual([
+      [3, "Merged cell for assetValue counted in row 2 only"],
+      [3, "Merged cell for declaredVehicles counted in row 2 only"],
+    ]);
+  });
+
+  it.each([
+    ["Name;Straße;Nr.;PLZ;Ort", "A;Domstr.;12;50667;Köln"],
+    ["Name;Straße und Hausnummer;Postleitzahl;Ort", "A;Domstr. 12;50667;Köln"],
+    ["Name;Straße / Nr.;PLZ / Ort", "A;Domstr. 12;50667 Köln"],
+  ])("reads the full address from %s", (header, row) => {
+    const { rows } = parseCsvWithReport(`${header}\n${row}`);
+    expect(rows[0]).toMatchObject({
+      name: "A",
+      address: "Domstr. 12, 50667 Köln",
+    });
+  });
+
+  it("keeps a leading Nr. column a running number", () => {
+    const { rows, report } = parseCsvWithReport(
+      "Nr.;Autohaus;Straße;PLZ;Ort;Gesamt-VS\n7;A;Domstr. 12;50667;Köln;1.500.000",
+    );
+    expect(rows[0]).toMatchObject({
+      name: "A",
+      address: "Domstr. 12, 50667 Köln",
+      assetValue: 1_500_000,
+    });
+    expect(report.columns?.[0]).toMatchObject({ name: "Nr.", field: null });
+  });
+});

@@ -354,7 +354,10 @@ export function analysisActions(
         const trimmed = name.trim();
         set({ sessionName: trimmed || DEFAULT_PORTFOLIO_NAME });
         get().setParameters(parameters);
-      } else if (get().dealerships.length === 0) {
+      } else if (
+        get().dealerships.length === 0 &&
+        get().pendingAnalysis.length === 0
+      ) {
         // The first import into the empty start portfolio names it, as the
         // dialog's name field promises; otherwise it stayed "New Portfolio".
         if (name.trim()) set({ sessionName: name.trim() });

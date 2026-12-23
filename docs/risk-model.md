@@ -433,6 +433,18 @@ formula are unchanged (`shared/estimates.ts`).
   An accumulation above the threshold whose exposure is more than
   `ESTIMATED_EXPOSURE_REVIEW_SHARE` (50 %) estimated is listed as "Prüfen –
   Datenbasis geschätzt" (a data check), not "Kritisch".
+- **Lots shared by several sites are named, not divided.** Two dealers at
+  neighbouring addresses can both get the parcel they stand on and with it the
+  same vehicles; each figure is right for its site, but every sum over both
+  (vehicles, exposure, hail EAL, accumulations, scenarios) counts the lot
+  twice. `shared/shared-lots.ts` compares the boundaries: from
+  `SHARED_LOT_MIN_SHARE` (50 %) of the smaller lot on, both sites enter the
+  review queue, and the dashboard and the reports say how many vehicles are
+  counted more than once (per group, everything beyond its largest count). No
+  sum changes: which site the vehicles belong to is not visible from above.
+  Correcting the boundaries, or entering a count by hand at both sites, ends
+  the notice. Declined sites and fallback circles are left out. The 50 % is an
+  assumption, not calibrated. Tests: `shared/shared-lots.test.ts`.
 - **Doubly assumed sites are in no sum.** Where nothing was counted and the
   lot is the fallback circle, the figure follows from the assumed radius
   alone (150 m make ≈2,896 vehicles and 72.4 M€) and could outweigh the rest

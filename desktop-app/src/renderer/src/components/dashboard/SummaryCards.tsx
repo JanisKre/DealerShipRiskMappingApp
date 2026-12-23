@@ -20,6 +20,7 @@ import {
   hasHailDefaults,
 } from "@shared/risk-math";
 import { declinedCount, withoutDeclined } from "@shared/review-scope";
+import { sharedLotTotals } from "@shared/shared-lots";
 import { Card, CardContent } from "@renderer/components/ui/card";
 import {
   Tooltip,
@@ -142,6 +143,15 @@ export function SummaryCards({
   // Neither a count nor a real lot: their assumed figures are in no sum.
   const leftOutHint =
     leftOut > 0 ? t("dashboard.kpi.assumedLots", { count: leftOut }) : "";
+  // The same lot at several sites: its vehicles are in the sums twice.
+  const shared = useMemo(() => sharedLotTotals(dealerships), [dealerships]);
+  const sharedHint =
+    shared.vehicles > 0
+      ? t("dashboard.kpi.sharedLots", {
+          sites: shared.sites,
+          count: shared.vehicles,
+        })
+      : "";
   const withProvisional = (hint?: string): string | undefined =>
     provisional ? [provisional, hint].filter(Boolean).join(" · ") : hint;
 
@@ -177,7 +187,8 @@ export function SummaryCards({
       label: t("common.vehicles"),
       value: num(totalVehicles),
       hint: withProvisional(
-        [estimatedHint, leftOutHint].filter(Boolean).join(" · ") || undefined,
+        [estimatedHint, leftOutHint, sharedHint].filter(Boolean).join(" · ") ||
+          undefined,
       ),
       icon: Car,
       info: { topic: "vehicles" },
@@ -189,6 +200,7 @@ export function SummaryCards({
         [
           estimatedShareSuffix(t, exposureEstimatedShare),
           leftOutHint,
+          sharedHint,
           declaredExposure > 0 && totalExposure > 0
             ? t("dashboard.kpi.declaredShare", {
                 share: pct(declaredExposure / totalExposure),

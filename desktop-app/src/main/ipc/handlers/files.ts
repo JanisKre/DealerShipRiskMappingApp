@@ -56,8 +56,8 @@ export function registerFileHandlers(): void {
     parseCsvWithReport(content, overrides),
   );
   // Read in a separate process: a crafted workbook cannot hang the app.
-  handle(IPC.parseXlsx, ({ base64, overrides }) =>
-    parseXlsxIsolated(base64, overrides),
+  handle(IPC.parseXlsx, ({ base64, overrides, sheet }) =>
+    parseXlsxIsolated(base64, overrides, sheet),
   );
 
   // Exports read the saved portfolio; the window saves before it asks.

@@ -13,6 +13,14 @@ export const ImportIssueSchema = z.object({
 });
 export type ImportIssue = z.infer<typeof ImportIssueSchema>;
 
+/** A worksheet that reads as an import table. */
+export const ImportSheetSchema = z.object({
+  name: z.string().max(200),
+  /** Filled rows below the header. */
+  rows: z.number().int().nonnegative(),
+});
+export type ImportSheet = z.infer<typeof ImportSheetSchema>;
+
 export const ImportReportSchema = z.object({
   format: z.enum(["csv", "tsv", "xlsx"]),
   totalRows: z.number().int().nonnegative(),
@@ -25,6 +33,16 @@ export const ImportReportSchema = z.object({
    * feeds. Missing in reports from before manual column assignment.
    */
   columns: z.array(ImportColumnSchema).max(500).optional(),
+  /**
+   * XLSX: the sheet the rows come from and every sheet that reads as a
+   * table. Only one is read per import; the dialog offers the others.
+   */
+  sheet: z
+    .object({
+      name: z.string().max(200),
+      tables: z.array(ImportSheetSchema).max(1000),
+    })
+    .optional(),
   issues: z.array(ImportIssueSchema),
   warnings: z.array(z.string()),
   createdAt: z.string(),

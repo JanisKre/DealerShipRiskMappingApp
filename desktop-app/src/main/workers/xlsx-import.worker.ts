@@ -1,4 +1,4 @@
-import { readXlsxMatrix } from "../services/io/csv.service";
+import { readXlsxSheet } from "../services/io/csv.service";
 
 /**
  * Reads an imported workbook in an Electron utilityProcess. A spreadsheet
@@ -7,16 +7,23 @@ import { readXlsxMatrix } from "../services/io/csv.service";
  * database and every open request. One file per process; the parent kills
  * it after the answer or a timeout.
  *
- *   → { type: 'read', data: Uint8Array }
- *   ← { type: 'result', matrix: string[][] | null } | { type: 'error', error }
+ *   → { type: 'read', data: Uint8Array, sheet?: string }
+ *   ← { type: 'result', sheet: XlsxSheet | null } | { type: 'error', error }
  */
 const port = process.parentPort;
 
 port.on("message", (event: { data: unknown }) => {
-  const data = event.data as { type?: unknown; data?: unknown } | null;
+  const data = event.data as {
+    type?: unknown;
+    data?: unknown;
+    sheet?: unknown;
+  } | null;
   if (data?.type !== "read" || !(data.data instanceof Uint8Array)) return;
-  readXlsxMatrix(Buffer.from(data.data))
-    .then((matrix) => port.postMessage({ type: "result", matrix }))
+  readXlsxSheet(
+    Buffer.from(data.data),
+    typeof data.sheet === "string" ? data.sheet : undefined,
+  )
+    .then((sheet) => port.postMessage({ type: "result", sheet }))
     .catch((err: unknown) =>
       port.postMessage({
         type: "error",

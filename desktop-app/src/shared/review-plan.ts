@@ -15,10 +15,12 @@ import { containsFigure } from "./a2ui";
  * `imageUnusableAi` from a stored AI observation on the aerial image, turned
  * into a review point by fixed rules (shared/review-signals.ts); `handCount`
  * from the user's own hand counts, without any AI; `noImage` when no aerial
- * image could be loaded, so nothing was counted.
+ * image could be loaded, so nothing was counted; `sharedLot` when another
+ * site has the same lot, so its vehicles count twice (shared/shared-lots.ts).
  */
 export const REVIEW_REASONS = [
   "boundary",
+  "sharedLot",
   "noImage",
   "imagery",
   "underwriting",

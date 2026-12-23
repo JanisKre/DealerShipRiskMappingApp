@@ -23,6 +23,7 @@ import {
   isImageMissing,
   siteNetHail,
 } from "@shared/risk-math";
+import { sharedLotTotals } from "@shared/shared-lots";
 import { sessionParameters } from "@shared/parameters";
 import {
   countedNoVehicles,
@@ -375,6 +376,8 @@ interface PortfolioTotals {
   exposureEstimatedPct: number;
   /** Sites in no sum: neither a count nor a real boundary (estimates.ts). */
   assumedLots: number;
+  /** Sites on the same lot and their vehicles counted more than once. */
+  sharedLots: { sites: number; vehicles: number };
   totalEal: number;
   /** Net of each site's deductible and maximum indemnity. */
   totalEalNet: number;
@@ -406,6 +409,7 @@ function portfolioTotals(session: Session): PortfolioTotals {
     declined: declinedCount(session.dealerships),
     totalExposure: exposure.totalEur,
     assumedLots: exposure.leftOut,
+    sharedLots: sharedLotTotals(ds),
     exposureEstimatedPct: Math.round(exposure.share * 100),
     totalEal,
     totalEalNet,
@@ -484,6 +488,9 @@ function summaryLines(
             ? L.estimatedShare(t.exposureEstimatedPct)
             : "",
           t.assumedLots > 0 ? L.assumedLots(t.assumedLots) : "",
+          t.sharedLots.vehicles > 0
+            ? L.sharedLots(t.sharedLots.sites, t.sharedLots.vehicles)
+            : "",
         ]
           .filter(Boolean)
           .join("; ") || undefined,

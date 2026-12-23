@@ -21,13 +21,14 @@ import {
   newestSignalAt,
   type AiObservation,
 } from "@shared/review-signals";
+import { sharedLots } from "@shared/shared-lots";
 import { isoDate } from "@renderer/lib/format";
 import { buildUnderwritingMessages } from "./UnderwritingMessages";
 import { estimateReasons } from "./estimates";
 
 /**
  * The underwriter's review queue: locations with an open point that needs
- * a human look (boundary to check, no aerial image to count on, outdated
+ * a human look (boundary to check, a lot shared with another site, no aerial image to count on, outdated
  * aerial image, a warning or
  * critical underwriting notice, a stored AI observation that the boundary
  * does not fit or the image cannot be judged, a detector count off the
@@ -60,6 +61,7 @@ export function reviewReasons(
 ): ReviewReason[] {
   const reasons: ReviewReason[] = [];
   if (d.boundary?.reviewRequired) reasons.push("boundary");
+  if (sharedLots(dealerships).has(d.id)) reasons.push("sharedLot");
   if (isCountUnavailable(d.detection)) reasons.push("noImage");
   const capturedAt = countedImageDate(d.detection);
   const age = capturedAt ? imageryAgeYears(capturedAt) : null;
@@ -212,7 +214,11 @@ export function recommendedActions(
   d?: AnalyzedDealership,
 ): ReviewAction[] {
   const actionFor = (reason: ReviewReason): ReviewAction => {
-    if (reason === "boundary" || reason === "boundaryAi")
+    if (
+      reason === "boundary" ||
+      reason === "boundaryAi" ||
+      reason === "sharedLot"
+    )
       return "correctBoundary";
     if (reason === "underwriting") return "readUnderwriting";
     if (reason === "handCount") return "checkHandCount";

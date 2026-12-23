@@ -32,10 +32,12 @@ const api = {
   parseXlsx: (
     base64: string,
     overrides?: IpcRequest["xlsx:parse"]["overrides"],
+    sheet?: IpcRequest["xlsx:parse"]["sheet"],
   ): Promise<IpcResponse["xlsx:parse"]> =>
     ipcRenderer.invoke(IPC.parseXlsx, {
       base64,
       overrides,
+      sheet,
     } satisfies IpcRequest["xlsx:parse"]),
 
   geocode: (

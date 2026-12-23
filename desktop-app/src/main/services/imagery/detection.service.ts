@@ -290,6 +290,15 @@ function resolveModel(verify = false): ResolvedModel | null {
   return null;
 }
 
+/**
+ * Environment of the inference processes. ONNX Runtime ships with usage
+ * telemetry to Microsoft that is on by default and starts when the native
+ * library loads; the app promises none, so it is switched off before that.
+ */
+export function inferenceWorkerEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, ORT_DISABLE_TELEMETRY: "1" };
+}
+
 function resolveWorkerPath(): string {
   return join(__dirname, "onnx-inference.worker.cjs");
 }
@@ -504,7 +513,9 @@ export class OnnxYoloDetector implements VehicleDetector {
   private start(worker: InferenceWorker): Promise<void> {
     if (worker.ready) return worker.ready;
     worker.ready = new Promise<void>((resolve, reject) => {
-      const proc = utilityProcess.fork(resolveWorkerPath());
+      const proc = utilityProcess.fork(resolveWorkerPath(), [], {
+        env: inferenceWorkerEnv(),
+      });
       worker.proc = proc;
       let settled = false;
       // Settles the start once: ready, a load error, the process ending

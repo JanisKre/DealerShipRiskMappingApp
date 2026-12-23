@@ -120,6 +120,7 @@ describe("one run at a time", () => {
         ids: ["a"],
         byReason: {
           boundary: 1,
+          sharedLot: 0,
           noImage: 0,
           imagery: 0,
           underwriting: 0,

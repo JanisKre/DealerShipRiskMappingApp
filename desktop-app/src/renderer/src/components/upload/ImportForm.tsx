@@ -24,6 +24,13 @@ import {
   DialogTitle,
 } from "@renderer/components/ui/dialog";
 import { Input } from "@renderer/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@renderer/components/ui/select";
 import { Label } from "@renderer/components/ui/label";
 import { cn } from "@renderer/lib/utils";
 import { type ImportBusinessMode, useAppStore } from "@renderer/store/appStore";
@@ -92,11 +99,14 @@ function hasLocationColumn(mapping: Record<string, string | null>): boolean {
 export function ImportForm({
   pending,
   onRemap,
+  onSheet,
   onClose,
   onDone,
 }: {
   pending: PendingImport;
   onRemap: (overrides: ColumnOverrides) => Promise<void>;
+  /** Reads another sheet of the workbook. */
+  onSheet: (sheet: string) => Promise<void>;
   onClose: () => void;
   /** After a confirmed import: the portfolio and rows to report on. */
   onDone: (imported: {
@@ -113,6 +123,10 @@ export function ImportForm({
   const currentParameters = useAppStore((s) => s.parameters);
   const [assumptions, setAssumptions] = useState(currentParameters);
   const currentCount = existing.length;
+  // Rows still waiting for a position belong to the open portfolio too: with
+  // only such rows the import must ask where to go, not join them silently.
+  const waitingCount = useAppStore((s) => s.pendingAnalysis.length);
+  const occupied = currentCount > 0 || waitingCount > 0;
   const { result, fileName } = pending;
   const { report, rows } = result;
   const businessColumn = report.columnMapping.insured ?? null;
@@ -139,7 +153,7 @@ export function ImportForm({
     };
   }, []);
   const renewing = currentCount > 0 && target === "renew";
-  const intoCurrent = currentCount > 0 && (target === "current" || renewing);
+  const intoCurrent = occupied && (target === "current" || renewing);
   // A filled portfolio keeps its parameters; a new or empty one starts
   // from what the assumptions step says.
   const assumptionsEditable = !intoCurrent;
@@ -226,7 +240,7 @@ export function ImportForm({
     return column ? [{ field, column }] : [];
   });
 
-  const showTarget = currentCount > 0;
+  const showTarget = occupied;
   const intoNew = target === "new" || !showTarget;
   const nameTaken =
     intoNew &&
@@ -268,7 +282,7 @@ export function ImportForm({
     try {
       const skipped = await importPortfolio({
         rows: selected.map((row) => row.row),
-        target: currentCount === 0 ? "current" : target,
+        target: occupied ? target : "current",
         ...(renewing
           ? {
               renewMatches: Object.fromEntries(
@@ -362,6 +376,40 @@ export function ImportForm({
           </Alert>
         )}
 
+        {report.sheet && report.sheet.tables.length > 1 && (
+          <Alert variant="warning">
+            <AlertTitle>
+              {t("portfolioImport.sheets.title", {
+                count: report.sheet.tables.length,
+              })}
+            </AlertTitle>
+            <AlertDescription>
+              {t("portfolioImport.sheets.hint")}
+            </AlertDescription>
+            <Select
+              value={report.sheet.name}
+              onValueChange={(sheet) => void onSheet(sheet)}
+            >
+              <SelectTrigger
+                className="mt-2 max-w-full"
+                aria-label={t("portfolioImport.sheets.label")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {report.sheet.tables.map((sheet) => (
+                  <SelectItem key={sheet.name} value={sheet.name}>
+                    {t("portfolioImport.sheets.option", {
+                      name: sheet.name,
+                      count: sheet.rows,
+                    })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Alert>
+        )}
+
         <div className="space-y-1.5">
           <div className="text-sm font-semibold">
             {t("portfolioImport.detectedColumns")}
@@ -426,14 +474,17 @@ export function ImportForm({
                   name: portfolioName(currentName, t),
                 })}
               />
-              <OptionCard
-                id="portfolio-import-target-renew"
-                value="renew"
-                selected={target === "renew"}
-                icon={<RefreshCw className="size-4" />}
-                title={t("workflow.renewal.target")}
-                description={t("workflow.renewal.targetDesc")}
-              />
+              {/* Only located sites can be matched and updated. */}
+              {currentCount > 0 && (
+                <OptionCard
+                  id="portfolio-import-target-renew"
+                  value="renew"
+                  selected={target === "renew"}
+                  icon={<RefreshCw className="size-4" />}
+                  title={t("workflow.renewal.target")}
+                  description={t("workflow.renewal.targetDesc")}
+                />
+              )}
             </RadioGroup>
           </div>
         )}

@@ -318,7 +318,7 @@ const T: Localized<{
 }> = {
   en: {
     files:
-      "The app reads CSV, TSV and TXT files (comma, semicolon or tab, detected automatically) and Excel workbooks (.xlsx). The header row is found among the first 20 rows, so title rows above it do no harm; in a workbook, the sheet with the clearest header is read.",
+      "The app reads CSV, TSV and TXT files (comma, semicolon or tab, detected automatically) and Excel workbooks (.xlsx). The header row is found among the first 20 rows, so title rows above it do no harm; in a workbook, the sheet with the clearest header is read, and if others hold locations too, the dialog lets you pick one.",
     columnsTitle: "Columns",
     columns:
       "Headers are matched without regard to case, spaces or punctuation, in English, German and French. A column the app does not recognize can be assigned by hand in the import dialog.",
@@ -350,7 +350,7 @@ const T: Localized<{
   },
   de: {
     files:
-      "Die App liest CSV-, TSV- und TXT-Dateien (Komma, Semikolon oder Tab, automatisch erkannt) und Excel-Arbeitsmappen (.xlsx). Die Kopfzeile wird unter den ersten 20 Zeilen gesucht, Titelzeilen darüber stören also nicht; aus einer Arbeitsmappe wird das Blatt mit der eindeutigsten Kopfzeile gelesen.",
+      "Die App liest CSV-, TSV- und TXT-Dateien (Komma, Semikolon oder Tab, automatisch erkannt) und Excel-Arbeitsmappen (.xlsx). Die Kopfzeile wird unter den ersten 20 Zeilen gesucht, Titelzeilen darüber stören also nicht; aus einer Arbeitsmappe wird das Blatt mit der eindeutigsten Kopfzeile gelesen; enthalten weitere Blätter Standorte, kannst du im Dialog eines auswählen.",
     columnsTitle: "Spalten",
     columns:
       "Überschriften werden ohne Rücksicht auf Groß- und Kleinschreibung, Leerzeichen und Satzzeichen zugeordnet, auf Englisch, Deutsch und Französisch. Eine Spalte, die die App nicht erkennt, lässt sich im Importdialog von Hand zuordnen.",
@@ -382,7 +382,7 @@ const T: Localized<{
   },
   fr: {
     files:
-      "L’application lit les fichiers CSV, TSV et TXT (virgule, point-virgule ou tabulation, détectés automatiquement) et les classeurs Excel (.xlsx). La ligne d’en-tête est cherchée parmi les 20 premières lignes ; les lignes de titre au-dessus ne gênent donc pas. Dans un classeur, la feuille dont l’en-tête est le plus clair est lue.",
+      "L’application lit les fichiers CSV, TSV et TXT (virgule, point-virgule ou tabulation, détectés automatiquement) et les classeurs Excel (.xlsx). La ligne d’en-tête est cherchée parmi les 20 premières lignes ; les lignes de titre au-dessus ne gênent donc pas. Dans un classeur, la feuille dont l’en-tête est le plus clair est lue ; si d’autres feuilles contiennent des sites, vous pouvez en choisir une dans la boîte de dialogue.",
     columnsTitle: "Colonnes",
     columns:
       "Les en-têtes sont reconnus sans tenir compte de la casse, des espaces ni de la ponctuation, en anglais, en allemand et en français. Une colonne que l’application ne reconnaît pas peut être attribuée à la main dans la boîte de dialogue d’import.",

@@ -180,6 +180,8 @@ export const ipcRequest = {
   "xlsx:parse": z.object({
     base64: z.string().max(IMPORT_BASE64_MAX_CHARS),
     overrides: ColumnOverridesSchema.optional(),
+    /** Sheet to read; the one with the clearest header without it. */
+    sheet: z.string().max(200).optional(),
   }),
   "geocode:search": z.object({
     query: z.string().min(1),

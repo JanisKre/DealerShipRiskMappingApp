@@ -107,6 +107,8 @@ const LABELS = {
     preliminaryValue: (analyzed: number, total: number) =>
       `${analyzed} von ${total} Standorten analysiert`,
     preliminaryHint: "alle Summen sind unvollständig",
+    sharedLots: (sites: number, vehicles: number) =>
+      `${sites} Standorte teilen sich ein Gelände, ${vehicles} Fahrzeuge doppelt gezählt`,
     assumedLots: (count: number) =>
       count === 1
         ? "1 Standort ohne Zählung und ohne echte Grenze nicht mitgezählt"
@@ -259,6 +261,8 @@ const LABELS = {
     preliminaryValue: (analyzed: number, total: number) =>
       `${analyzed} of ${total} sites analyzed`,
     preliminaryHint: "all totals are incomplete",
+    sharedLots: (sites: number, vehicles: number) =>
+      `${sites} locations share a lot, ${vehicles} vehicles counted twice`,
     assumedLots: (count: number) =>
       count === 1
         ? "1 site without a count or a real boundary not included"
@@ -412,6 +416,8 @@ const LABELS = {
     preliminaryValue: (analyzed: number, total: number) =>
       `${analyzed} sites analysés sur ${total}`,
     preliminaryHint: "tous les totaux sont incomplets",
+    sharedLots: (sites: number, vehicles: number) =>
+      `${sites} sites partagent un terrain, ${vehicles} véhicules comptés deux fois`,
     assumedLots: (count: number) =>
       count === 1
         ? "1 site sans comptage ni limite réelle non compris"

@@ -2,7 +2,7 @@ import { utilityProcess } from "electron";
 import { join } from "node:path";
 import type { ColumnOverrides } from "@shared/import-fields";
 import type { ImportResult } from "@shared/types";
-import { parseXlsxWithReport } from "./csv.service";
+import { parseXlsxWithReport, type XlsxSheet } from "./csv.service";
 
 /**
  * XLSX import with the workbook read in its own process
@@ -15,7 +15,10 @@ import { parseXlsxWithReport } from "./csv.service";
 export const XLSX_READ_TIMEOUT_MS = 60_000;
 export const XLSX_WORKER_HEAP_MB = 1024;
 
-function readXlsxMatrixIsolated(xlsx: Buffer): Promise<string[][] | null> {
+function readXlsxSheetIsolated(
+  xlsx: Buffer,
+  sheet?: string,
+): Promise<XlsxSheet | null> {
   return new Promise((resolve, reject) => {
     const proc = utilityProcess.fork(
       join(__dirname, "xlsx-import.worker.cjs"),
@@ -44,10 +47,10 @@ function readXlsxMatrixIsolated(xlsx: Buffer): Promise<string[][] | null> {
       "message",
       (
         msg:
-          | { type: "result"; matrix: string[][] | null }
+          | { type: "result"; sheet: XlsxSheet | null }
           | { type: "error"; error: string },
       ) => {
-        if (msg.type === "result") finish(() => resolve(msg.matrix));
+        if (msg.type === "result") finish(() => resolve(msg.sheet));
         else finish(() => reject(new Error(msg.error)));
       },
     );
@@ -58,13 +61,14 @@ function readXlsxMatrixIsolated(xlsx: Buffer): Promise<string[][] | null> {
         ),
       ),
     );
-    proc.postMessage({ type: "read", data: new Uint8Array(xlsx) });
+    proc.postMessage({ type: "read", data: new Uint8Array(xlsx), sheet });
   });
 }
 
 export function parseXlsxIsolated(
   base64: string,
   overrides?: ColumnOverrides,
+  sheet?: string,
 ): Promise<ImportResult> {
-  return parseXlsxWithReport(base64, overrides, readXlsxMatrixIsolated);
+  return parseXlsxWithReport(base64, overrides, readXlsxSheetIsolated, sheet);
 }

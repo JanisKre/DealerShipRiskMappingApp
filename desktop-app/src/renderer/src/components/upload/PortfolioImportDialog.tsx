@@ -28,9 +28,10 @@ async function csvSource(file: File): Promise<PendingImport["source"] | null> {
 function parseSource(
   source: PendingImport["source"],
   overrides?: ColumnOverrides,
+  sheet?: string,
 ): Promise<ImportResult> {
   return source.kind === "xlsx"
-    ? window.api.parseXlsx(source.base64, overrides)
+    ? window.api.parseXlsx(source.base64, overrides, sheet)
     : window.api.parseCsv(source.content, overrides);
 }
 
@@ -178,11 +179,17 @@ export function usePortfolioImport(onImported?: () => void): {
     }
   }
 
-  /** Parses the file again with the assigned columns; edits in the preview start over. */
-  async function remap(overrides: ColumnOverrides): Promise<void> {
+  /**
+   * Parses the file again with the assigned columns or another sheet; edits
+   * in the preview start over.
+   */
+  async function remap(
+    overrides: ColumnOverrides,
+    sheet = pending?.result.report.sheet?.name,
+  ): Promise<void> {
     if (!pending) return;
     try {
-      const result = await parseSource(pending.source, overrides);
+      const result = await parseSource(pending.source, overrides, sheet);
       setPending({ ...pending, result, overrides });
     } catch (error) {
       notify.error(t("portfolioImport.parseFailedTitle"), { cause: error });
@@ -204,9 +211,14 @@ export function usePortfolioImport(onImported?: () => void): {
       >
         {pending && (
           <ImportForm
-            key={JSON.stringify(pending.overrides)}
+            key={JSON.stringify([
+              pending.overrides,
+              pending.result.report.sheet?.name,
+            ])}
             pending={pending}
-            onRemap={remap}
+            onRemap={(overrides) => remap(overrides)}
+            // Another sheet has its own columns: assignments start over.
+            onSheet={(sheet) => remap({}, sheet)}
             onClose={() => setPending(null)}
             onDone={(imported) => {
               setPending(null);

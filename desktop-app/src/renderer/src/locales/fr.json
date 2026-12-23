@@ -1669,7 +1669,9 @@
         "rowDescription": "{{name}} est ensuite analysé. Toutes les autres données du fichier sont conservées.",
         "rowApply": "Analyser",
         "noPosition": "pas encore de position"
-      }
+      },
+      "attentionSharedLotTitle": "Même terrain qu’un autre site",
+      "attentionSharedLotDetail": "La limite recouvre en grande partie : {{names}}. Les mêmes véhicules comptent donc plusieurs fois dans les totaux. Corrigez les limites ou saisissez le nombre de véhicules propre à chaque site."
     },
     "hailEal": "EAL grêle",
     "noMatchTitle": "Aucun site ne correspond aux filtres",
@@ -1705,7 +1707,9 @@
         "partial": "en partie valeurs par défaut inchangées"
       },
       "assumedLots_one": "{{count}} site sans comptage ni limite réelle non compris",
-      "assumedLots_other": "{{count}} sites sans comptage ni limite réelle non compris"
+      "assumedLots_other": "{{count}} sites sans comptage ni limite réelle non compris",
+      "sharedLots_one": "{{sites}} sites partagent un terrain, {{count}} véhicule compté deux fois",
+      "sharedLots_other": "{{sites}} sites partagent un terrain, {{count}} véhicules comptés deux fois"
     },
     "accumulations": {
       "title": "Plus grands cumuls",
@@ -2891,7 +2895,9 @@
         "assetValue": "Somme assurée {{value}} peu plausible – une unité manque-t-elle (k€, M€) ?",
         "vehicleValueEur": "Valeur par véhicule {{value}} peu plausible – vérifiez la colonne et l’unité",
         "declaredVehicles": "{{value}} véhicules déclarés peu plausible – vérifiez la colonne"
-      }
+      },
+      "mergedAmount": "Cellule fusionnée : le montant ne compte qu’à la ligne {{value}} et reste vide ici.",
+      "mergedVehicles": "Cellule fusionnée : le nombre de véhicules ne compte qu’à la ligne {{value}} et reste vide ici."
     },
     "notExcel": "Le fichier n’est pas un classeur Excel valide (.xlsx)",
     "notText": "Le fichier n’est pas un fichier CSV ou texte",
@@ -2920,7 +2926,14 @@
     "analysisDonePartial_one": "« {{name}} » : {{analyzed}} sur {{count}} site analysé",
     "analysisDonePartial_other": "« {{name}} » : {{analyzed}} sur {{count}} sites analysés",
     "analysisFailedSome_one": "{{count}} site n’a pas pu être analysé – voir la liste des sites.",
-    "analysisFailedSome_other": "{{count}} sites n’ont pas pu être analysés – voir la liste des sites."
+    "analysisFailedSome_other": "{{count}} sites n’ont pas pu être analysés – voir la liste des sites.",
+    "sheets": {
+      "title": "Le fichier contient {{count}} feuilles avec des sites",
+      "hint": "Seule la feuille choisie est importée. Importez ensuite les autres une par une.",
+      "label": "Feuille",
+      "option_one": "{{name}} ({{count}} ligne)",
+      "option_other": "{{name}} ({{count}} lignes)"
+    }
   },
   "places": {
     "inPortfolio": "Dans le portefeuille : {{portfolio}}",
@@ -3023,7 +3036,8 @@
       "boundaryAi": "La limite ne correspond pas selon le contrôle de l’image",
       "noImage": "Pas d’image aérienne : véhicules non comptés",
       "imageUnusableAi": "Image aérienne inutilisable",
-      "handCount": "Écart avec le comptage à la main"
+      "handCount": "Écart avec le comptage à la main",
+      "sharedLot": "Terrain attribué plusieurs fois"
     },
     "aiObservation": "observation IA de {{model}}, {{date}}",
     "unknownModel": "modèle inconnu",

@@ -193,6 +193,7 @@ export function DealershipDetailDialog({
 /** Review reasons checked on the site tab. */
 const SITE_TAB_REASONS: ReadonlySet<ReviewReason> = new Set([
   "boundary",
+  "sharedLot",
   "noImage",
   "boundaryAi",
   "imagery",
