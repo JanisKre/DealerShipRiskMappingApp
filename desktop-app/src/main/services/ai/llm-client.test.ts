@@ -635,3 +635,48 @@ describe("a model the vendor has switched off", () => {
     await expect(ask()).rejects.toThrow(/^Claude 404/);
   });
 });
+
+describe("reasoning before the answer", () => {
+  async function run(
+    provider: "claude" | "local",
+    events: unknown[],
+  ): Promise<{ text: string; thinking: number }> {
+    mocks.settings = { language: "en", llm: { provider, model: "m-1" } };
+    fetchMock.mockResolvedValueOnce(sse(events));
+    let thinking = 0;
+    let text = "";
+    for await (const token of chatCompleteStream(
+      [{ role: "user", content: "q" }],
+      undefined,
+      100,
+      { onThinking: () => thinking++ },
+    ))
+      text += token;
+    return { text, thinking };
+  }
+
+  it("is reported by Claude when the block starts, without its text", async () => {
+    const result = await run("claude", [
+      { type: "message_start", message: { model: "m-1" } },
+      { type: "content_block_start", content_block: { type: "thinking" } },
+      {
+        type: "content_block_delta",
+        delta: { type: "thinking_delta", thinking: "about 7,777 euros" },
+      },
+      { type: "content_block_start", content_block: { type: "text" } },
+      { type: "content_block_delta", delta: { type: "text_delta", text: "A" } },
+      { type: "message_delta", delta: { stop_reason: "end_turn" } },
+    ]);
+    expect(result).toEqual({ text: "A", thinking: 1 });
+  });
+
+  it("is reported by local servers in either field", async () => {
+    const result = await run("local", [
+      { choices: [{ delta: { reasoning: "hm" } }] },
+      { choices: [{ delta: { reasoning_content: "hm" } }] },
+      { choices: [{ delta: { content: "A" } }] },
+      "[DONE]",
+    ]);
+    expect(result).toEqual({ text: "A", thinking: 2 });
+  });
+});

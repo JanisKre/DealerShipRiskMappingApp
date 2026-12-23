@@ -863,6 +863,7 @@ export function portfolioChatStream(
   sessionContext: string | undefined,
   signal?: AbortSignal,
   toolResults?: string,
+  onThinking?: () => void,
 ): AsyncGenerator<string, StreamResult, unknown> {
   // The renderer is untrusted: only the conversation itself is taken from it,
   // never a system message. Providers get plain role/content pairs; replies
@@ -886,6 +887,10 @@ export function portfolioChatStream(
     [{ role: "system", content: stable + perQuestion }, ...conversation],
     signal,
     CHAT_MAX_TOKENS,
-    { cachePrefixChars: stable.length, promptId: PORTFOLIO_CHAT_PROMPT_ID },
+    {
+      cachePrefixChars: stable.length,
+      promptId: PORTFOLIO_CHAT_PROMPT_ID,
+      onThinking,
+    },
   );
 }

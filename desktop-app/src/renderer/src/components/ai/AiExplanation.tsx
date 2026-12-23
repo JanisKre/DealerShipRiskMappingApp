@@ -7,6 +7,7 @@ import { Button } from "@renderer/components/ui/button";
 import { Alert } from "@renderer/components/ui/alert";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useLlmStream } from "@renderer/lib/useLlmStream";
+import { AiWaiting } from "./AiWaiting";
 import { LlmErrorMessage } from "./LlmSetupNotice";
 import { Markdown } from "./Markdown";
 
@@ -35,7 +36,8 @@ export function AiExplanation({
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const ready = useLlmReady();
-  const { text, streaming, error, start, cancel, reset } = useLlmStream();
+  const { text, streaming, thinking, error, start, cancel, reset } =
+    useLlmStream();
 
   useEffect(() => reset(), [facts, reset]);
 
@@ -72,6 +74,7 @@ export function AiExplanation({
             <Square /> {t("ai.explain.stop")}
           </Button>
         )}
+        {streaming && !text && <AiWaiting thinking={thinking} />}
       </div>
       {error && <LlmErrorMessage error={error} className="mt-2" />}
       {checked && (

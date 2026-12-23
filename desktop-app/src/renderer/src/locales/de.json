@@ -2714,7 +2714,13 @@
       "removed_one": "{{count}} Satz mit einer Zahl, die nicht aus der App stammt, wurde weggelassen.",
       "removed_other": "{{count}} Sätze mit Zahlen, die nicht aus der App stammen, wurden weggelassen."
     },
-    "emptyAnswer": "Das Modell hat keine Antwort geschrieben. Bitte noch einmal versuchen oder ein anderes Modell wählen."
+    "emptyAnswer": "Das Modell hat keine Antwort geschrieben. Bitte noch einmal versuchen oder ein anderes Modell wählen.",
+    "waiting": {
+      "waiting": "Wartet auf die Antwort.",
+      "thinking": "Das Modell denkt nach.",
+      "long": "Große und lokale Modelle brauchen oft länger.",
+      "seconds": "{{seconds}} s"
+    }
   },
   "risk": {
     "LOW": "Niedrig",

@@ -2714,7 +2714,13 @@
       "removed_one": "{{count}} sentence with a figure that does not come from the app was left out.",
       "removed_other": "{{count}} sentences with figures that do not come from the app were left out."
     },
-    "emptyAnswer": "The model wrote no answer. Please try again or choose another model."
+    "emptyAnswer": "The model wrote no answer. Please try again or choose another model.",
+    "waiting": {
+      "waiting": "Waiting for the answer.",
+      "thinking": "The model is thinking.",
+      "long": "Large and local models often take longer.",
+      "seconds": "{{seconds}} s"
+    }
   },
   "risk": {
     "LOW": "Low",

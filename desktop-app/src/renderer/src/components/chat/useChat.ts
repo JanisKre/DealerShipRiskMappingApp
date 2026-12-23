@@ -80,6 +80,8 @@ export interface UseChat {
   streamingText: string;
   /** True while lookups run or the answer streams. */
   streaming: boolean;
+  /** The provider reported that the model is reasoning before it answers. */
+  thinking: boolean;
   /** True while the optional lookups for the question run. */
   lookingUp: boolean;
   /** Lookups behind the latest answer; null when none ran. */
@@ -112,7 +114,8 @@ export function useChat(): UseChat {
   const selectedId = useAppStore((s) => s.selectedId);
   const messages = useConversationStore((s) => s.messages);
   const activeId = useConversationStore((s) => s.activeId);
-  const { text, streaming, error, start, cancel, model } = useLlmStream();
+  const { text, streaming, thinking, error, start, cancel, model } =
+    useLlmStream();
   const committedRef = useRef(true);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookups, setLookups] = useState<LookupRun["done"] | null>(null);
@@ -376,6 +379,7 @@ export function useChat(): UseChat {
     activeId,
     streamingText: text,
     streaming: busy,
+    thinking,
     lookingUp,
     lookups,
     externalLookups,

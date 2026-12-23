@@ -77,6 +77,8 @@ export const OllamaPullEnvelopeSchema = z.object({
 /** A single chunk that the main process sends over the stream response channel. */
 export const LlmStreamChunkSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("token"), token: z.string() }),
+  // The model reasons before it answers; its reasoning is not sent along.
+  z.object({ type: z.literal("thinking") }),
   // `model`: the model id the provider reported for the answer, if any.
   z.object({ type: z.literal("done"), model: z.string().max(200).optional() }),
   z.object({ type: z.literal("error"), message: z.string() }),

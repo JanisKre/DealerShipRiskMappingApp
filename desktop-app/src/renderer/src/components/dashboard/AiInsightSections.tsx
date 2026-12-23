@@ -45,6 +45,7 @@ import {
   type QuestionnaireAnswer,
 } from "@shared/questionnaire-answers";
 import type { Question } from "@shared/dealer-questionnaire";
+import { AiWaiting } from "@renderer/components/ai/AiWaiting";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { LlmErrorMessage } from "@renderer/components/ai/LlmSetupNotice";
 import { Badge } from "@renderer/components/ui/badge";
@@ -247,6 +248,7 @@ export function EvidenceMemoSection({
                 <Square /> {t("common.cancel")}
               </Button>
             )}
+            {busy && <AiWaiting />}
           </div>
         )}
         {ready && (
@@ -650,6 +652,7 @@ export function QuestionnaireAnswersSection({
             <Square /> {t("common.cancel")}
           </Button>
         )}
+        {busy && <AiWaiting />}
       </div>
       {error && <LlmErrorMessage error={error} />}
       {answers && answers.length === 0 && (

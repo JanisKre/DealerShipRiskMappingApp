@@ -24,6 +24,9 @@ the project follows [Semantic Versioning](https://semver.org/).
   provider's list and warn when the provider switches the chosen one off, with
   the date and the replacement. OpenAI ends GPT-4o and GPT-4.1 on
   14 January 2027, Anthropic Claude Opus 4.5 on 22 January 2027.
+- **Waiting for the AI is visible.** Chat, explanations, the memo and the
+  dealership reply show how long the request has been running, and that the
+  model is thinking where the provider reports it.
 - **AI answers in a fixed format.** OpenAI, Claude, Gemini and local Ollama models get
   the expected answer format with the request, which makes unreadable answers
   rarer. The app still checks every answer itself. Short tasks ask OpenAI,

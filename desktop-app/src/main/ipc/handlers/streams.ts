@@ -196,6 +196,13 @@ async function runStream(
   signal: AbortSignal,
   send: (chunk: LlmStreamChunk) => void,
 ): Promise<void> {
+  // Once per answer: the window only shows that the model is reasoning.
+  let thinking = false;
+  const onThinking = (): void => {
+    if (thinking) return;
+    thinking = true;
+    send({ type: "thinking" });
+  };
   const stream =
     req.kind === "chat"
       ? portfolioChatStream(
@@ -203,8 +210,9 @@ async function runStream(
           req.sessionContext,
           signal,
           req.toolResults,
+          onThinking,
         )
-      : explainStream(req.topic, req.facts, signal, req.siteId);
+      : explainStream(req.topic, req.facts, signal, req.siteId, onThinking);
   // Read by hand: the stream's return value names the model that answered.
   for (;;) {
     const step = await stream.next();

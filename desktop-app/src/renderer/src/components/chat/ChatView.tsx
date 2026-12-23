@@ -12,6 +12,7 @@ import {
   LlmErrorMessage,
   LlmSetupNotice,
 } from "@renderer/components/ai/LlmSetupNotice";
+import { AiWaiting } from "@renderer/components/ai/AiWaiting";
 import { LocationLinkContext } from "@renderer/components/ai/Markdown";
 import { TileInfo } from "@renderer/components/dashboard/TileInfo";
 import { Button } from "@renderer/components/ui/button";
@@ -98,6 +99,7 @@ export function ChatView({
     activeId,
     streamingText,
     streaming,
+    thinking,
     lookingUp,
     lookups,
     externalLookups,
@@ -534,7 +536,11 @@ export function ChatView({
                   }
                   pending
                   pendingLabel={
-                    lookingUp ? t("chat.lookups.running") : undefined
+                    lookingUp ? (
+                      t("chat.lookups.running")
+                    ) : (
+                      <AiWaiting thinking={thinking} />
+                    )
                   }
                 />
               )}

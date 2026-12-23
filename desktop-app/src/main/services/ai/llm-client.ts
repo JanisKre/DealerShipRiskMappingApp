@@ -175,6 +175,12 @@ export interface CompletionOptions {
    * to OpenAI, Claude and Gemini; without it the model's own default holds.
    */
   effort?: ReasoningEffort;
+  /**
+   * Streams: called when the provider shows that the model is reasoning
+   * before it answers. The reasoning itself is not passed on: its figures
+   * are not checked against the app's data.
+   */
+  onThinking?: () => void;
 }
 
 /** Low temperature for answers parsed as JSON (column mapping, plans …). */
@@ -1022,7 +1028,13 @@ async function* openAiStream(
     const json = parseSseJson<{
       model?: unknown;
       choices?: Array<{
-        delta?: { content?: string };
+        // Local servers send reasoning in a field of its own (Ollama:
+        // `reasoning`, llama.cpp and LM Studio: `reasoning_content`).
+        delta?: {
+          content?: string;
+          reasoning?: unknown;
+          reasoning_content?: unknown;
+        };
         finish_reason?: string | null;
       }>;
       usage?: unknown;
@@ -1035,6 +1047,8 @@ async function* openAiStream(
     if (json.usage) usage = openAiUsage(json.usage) ?? usage;
     const choice = json.choices?.[0];
     if (choice?.finish_reason === "length") truncated = true;
+    if (choice?.delta?.reasoning || choice?.delta?.reasoning_content)
+      options.onThinking?.();
     if (choice?.delta?.content) yield choice.delta.content;
   }
   return { truncated, model, usage };
@@ -1082,6 +1096,7 @@ async function* claudeStream(
     const json = parseSseJson<{
       type?: string;
       message?: { model?: unknown; usage?: unknown };
+      content_block?: { type?: string };
       delta?: { type?: string; text?: string; stop_reason?: string };
       usage?: { output_tokens?: unknown };
       error?: { type?: string; message?: string };
@@ -1104,6 +1119,12 @@ async function* claudeStream(
         throw new Error(CLAUDE_DECLINED);
       if (json.delta?.stop_reason === "max_tokens") truncated = true;
     }
+    // The block starts at once; its text is empty by default.
+    if (
+      json.type === "content_block_start" &&
+      json.content_block?.type === "thinking"
+    )
+      options.onThinking?.();
     if (json.type === "content_block_delta" && json.delta?.text)
       yield json.delta.text;
   }

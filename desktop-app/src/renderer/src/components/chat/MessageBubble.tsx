@@ -55,7 +55,7 @@ export function MessageBubble({
   content: string;
   pending?: boolean;
   /** Shown next to the spinner while an app action runs. */
-  pendingLabel?: string;
+  pendingLabel?: React.ReactNode;
   /** Check of the answer's figures, stored with the message. */
   numberCheck?: ChatMessage["numberCheck"];
   /** Latest answer: its actions stay visible instead of hover-only. */
@@ -87,7 +87,12 @@ export function MessageBubble({
     <div className="group/message min-w-0 break-words text-sm [overflow-wrap:anywhere]">
       {content === "" && pending ? (
         <span
-          role="status"
+          // A label that is an element announces itself.
+          role={
+            pendingLabel == null || typeof pendingLabel === "string"
+              ? "status"
+              : undefined
+          }
           className="flex items-center gap-2 text-muted-foreground"
         >
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />

@@ -30,6 +30,12 @@ Rules every AI layer follows:
   for once more with 12 288 more (`chatComplete`/`chatCompleteStream` in
   `src/main/services/ai/llm.service.ts`). A Claude refusal ends the request
   with an error, so the fixed result stays.
+- **Waiting is visible.** While a request runs, chat, explanations, memo and
+  dealership reply show the seconds. "The model is thinking" appears in
+  streamed answers when the provider reports reasoning (Claude, Ollama,
+  LM Studio, llama.cpp); OpenAI and Gemini do not report it on the interface
+  the app uses. The reasoning itself is never shown: its figures are not
+  checked against the app's data.
 
 | Feature                        | Without AI                                                                                                                                                                                                                                                              | Optional AI layer                                                                                                                                                                                                                                         | Sent to the provider                                                                                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |

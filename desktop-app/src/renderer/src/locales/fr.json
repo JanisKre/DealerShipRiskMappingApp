@@ -2714,7 +2714,13 @@
       "removed_one": "{{count}} phrase contenant un chiffre qui ne vient pas de l’application a été omise.",
       "removed_other": "{{count}} phrases contenant des chiffres qui ne viennent pas de l’application ont été omises."
     },
-    "emptyAnswer": "Le modèle n’a écrit aucune réponse. Réessayez ou choisissez un autre modèle."
+    "emptyAnswer": "Le modèle n’a écrit aucune réponse. Réessayez ou choisissez un autre modèle.",
+    "waiting": {
+      "waiting": "En attente de la réponse.",
+      "thinking": "Le modèle réfléchit.",
+      "long": "Les grands modèles et les modèles locaux prennent souvent plus de temps.",
+      "seconds": "{{seconds}} s"
+    }
   },
   "risk": {
     "LOW": "Faible",

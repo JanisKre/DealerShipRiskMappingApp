@@ -109,6 +109,7 @@ export function explainStream(
   signal?: AbortSignal,
   /** The location the explanation is about (AI record book). */
   siteId?: string,
+  onThinking?: () => void,
 ): AsyncGenerator<string, StreamResult, unknown> {
   const messages: ChatMessage[] = [
     { role: "system", content: explainSystemPrompt(topic) },
@@ -117,6 +118,7 @@ export function explainStream(
   return chatCompleteStream(messages, signal, EXPLAIN_MAX_TOKENS, {
     promptId: `explain/${topic}@1`,
     effort: "medium",
+    onThinking,
     ...(siteId ? { siteId } : {}),
   });
 }
