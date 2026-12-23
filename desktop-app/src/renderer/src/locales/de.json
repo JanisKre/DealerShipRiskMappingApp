@@ -234,7 +234,10 @@
       "PORTFOLIO_NOT_SAVED": "Das Portfolio ist noch nicht gespeichert.",
       "SERVICE_TIMEOUT": "Der Dienst hat nicht rechtzeitig geantwortet.",
       "SERVICE_UNREACHABLE": "Der Dienst ist nicht erreichbar.",
-      "SERVICE_FAILED": "Der Dienst hat mit einem Fehler geantwortet (HTTP {{status}})."
+      "SERVICE_FAILED": "Der Dienst hat mit einem Fehler geantwortet (HTTP {{status}}).",
+      "HAIL_MODEL_MISSING": "Es ist kein Hagelmodell installiert.",
+      "HAIL_MODEL_INVALID": "Der Ordner enthält kein nutzbares Hagelmodell: Eine Datei fehlt, ist beschädigt oder hat ein anderes Format.",
+      "HAIL_ENGINE_STOPPED": "Die Hagelberechnung wurde unerwartet beendet. Bitte erneut versuchen."
     },
     "pickDate": "Datum wählen",
     "loading": "Lädt…",
@@ -533,7 +536,8 @@
       "frequencyOrder_other": "λ in den Zonen {{zones}} ist kleiner als in der jeweils niedrigeren Zone – bitte prüfen.",
       "frequencyHigh_one": "λ in Zone {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
       "frequencyHigh_other": "λ in den Zonen {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
-      "severityCapped": "Schadenhöhen über dem Wert je Fahrzeug werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert."
+      "severityCapped": "Schadenhöhen über dem Wert je Fahrzeug werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert.",
+      "hailModel": "Ein Hagelmodell ({{version}}) ist installiert: Standorte in seinem Gebiet verwenden dessen Häufigkeit, Anteile und Schadenhöhen. Die Werte auf dieser Seite gelten für alle übrigen Standorte."
     },
     "resetUndo": "Rückgängig",
     "resetNothing": "Alle Werte entsprechen bereits den Standardwerten",
@@ -1057,7 +1061,7 @@
       "diagnosticsSaved": "Diagnose gespeichert: {{name}}",
       "reset": {
         "title": "Alle Daten löschen",
-        "hint": "Entfernt Portfolios, Chats, Dashboards, Einstellungen, gespeicherte API-Keys, Caches und Protokolle von diesem Rechner. Das Erkennungsmodell bleibt erhalten.",
+        "hint": "Entfernt Portfolios, Chats, Dashboards, Einstellungen, gespeicherte API-Keys, das installierte Hagelmodell, Caches und Protokolle von diesem Rechner. Das Erkennungsmodell bleibt erhalten.",
         "button": "Alle Daten löschen",
         "confirmTitle": "Wirklich alle lokalen Daten löschen?",
         "confirmText": "Alle Portfolios, Chats, Dashboards, Einstellungen, API-Keys, Caches und Protokolle werden endgültig gelöscht. Das lässt sich nicht rückgängig machen – exportiere vorher, was du behalten möchtest. Die App startet danach neu.",
@@ -1208,7 +1212,8 @@
       "topLocations": "Top-Standorte nach Hagel-EAL",
       "changes": "Änderungen seit der Analyse",
       "stockTrend": "Bestand über die Zeit",
-      "seriesRanking": "Bestand auf Archivbildern"
+      "seriesRanking": "Bestand auf Archivbildern",
+      "hailEngine": "Hagelkumulation (Sturmmodell)"
     },
     "detailDialog": {
       "imageryCountedOn": "Fahrzeuge gezählt auf",
@@ -1704,7 +1709,8 @@
       "ealCalibration": {
         "placeholder": "nicht kalibrierte Standardwerte",
         "own": "eigene, nicht kalibrierte Parameter",
-        "partial": "teils unveränderte Standardwerte"
+        "partial": "teils unveränderte Standardwerte",
+        "hailModel": "aus dem Hagelmodell"
       },
       "assumedLots_one": "{{count}} Standort ohne Zählung und echte Grenze nicht mitgezählt",
       "assumedLots_other": "{{count}} Standorte ohne Zählung und echte Grenze nicht mitgezählt",
@@ -1826,7 +1832,9 @@
       "recalculate": "Neu berechnen",
       "done": "Alle Standorte mit dem aktuellen Modell berechnet",
       "failed_one": "{{count}} Standort konnte nicht neu berechnet werden",
-      "failed_other": "{{count}} Standorte konnten nicht neu berechnet werden"
+      "failed_other": "{{count}} Standorte konnten nicht neu berechnet werden",
+      "hailModel_one": "{{count}} Standort wurde ohne das installierte Hagelmodell ({{version}}) berechnet. Neu berechnen, um es zu verwenden.",
+      "hailModel_other": "{{count}} Standorte wurden ohne das installierte Hagelmodell ({{version}}) berechnet. Neu berechnen, um es zu verwenden."
     },
     "staleParameters": {
       "title_one": "{{count}} Standort wurde mit anderen Parametern berechnet als den aktuellen.",
@@ -1890,7 +1898,10 @@
         "postcode": "λ ist der Wert der Postleitzahl aus der PLZ-Schadentabelle. Er kann über oder unter dem Mittel der Hagelzone liegen; die Gefährdungsstufe beschreibt nur die Zone.",
         "zone": "λ ist der Wert der Hagelzone aus den Parametern.",
         "provider": "λ stammt vom gewählten Hagel-Anbieter."
-      }
+      },
+      "formulaModel": "{{vehicles}} Fahrzeuge × {{frequency}} Hagelereignisse pro Jahr am Standort × {{severity}} = {{eal}}.",
+      "screeningShortModel": "Schätzung aus dem installierten Hagelmodell – keine Tarif- oder Zeichnungsentscheidung.",
+      "hailModel": "λ, Klassenanteile und Schadenhöhen stammen aus dem Hagelmodell {{version}}. Ereignisse pro Jahr an diesem Standort: leicht {{lambdaS}}, mittel {{lambdaM}}, schwer {{lambdaL}}; Anteile {{pS}} / {{pM}} / {{pL}}. Mittlerer Schaden je Fahrzeug auf dem Gelände und Ereignis: {{sS}} / {{sM}} / {{sL}}."
     },
     "info": {
       "label": "Was bedeutet das?",
@@ -1972,6 +1983,11 @@
         "what": "Standorte in Hagelzone {{zone}} oder höher und ihr Anteil am Exposure.",
         "how": "Hagelzone aus der PLZ-Hagelzonentabelle, sonst aus dem wetterbasierten Hagel-Score geschätzt. Anteil = Exposure dieser Standorte ÷ Exposure aller Standorte.",
         "limits": "Hagelzonen beschreiben die regionale Gefährdung, nicht den Zustand des einzelnen Standorts."
+      },
+      "hailEngine": {
+        "what": "Welche Bestandsstandorte dieselben Hagelunwetter treffen, wie groß der Schaden eines Hagelunwetters werden kann und was jeder Standort im Neugeschäft dazu beiträgt.",
+        "how": "Die Standorte durchlaufen einen Katalog simulierter Hagelunwetter. Ein Hagelunwetter beschädigt ein Gelände mit einer Wahrscheinlichkeit, die von seiner Stärke am Gelände und von der Platzgröße abhängt; der Schaden ist Fahrzeuge × mittlerer Schaden je Fahrzeug, abzüglich Selbstbehalt, bis zur Höchstentschädigung. Standorte, die überwiegend dieselben Hagelunwetter treffen, bilden ein Cluster. Klasse: mittlerer Schaden des Clusters in den schlechtesten {{tail}} der Jahre gegen den des ganzen Portfolios (mittel ab {{mid}}, hoch ab {{high}}). Neugeschäft wird Standort für Standort geprüft: rot = hohe Hagelgefährdung und hohe Kumulation, gelb = eines von beiden, grün = keines. Abgelehnte Standorte zählen nicht. {{model}}",
+        "limits": "Das Modell beruht auf einer kurzen Radarreihe, regionale Unterschiede sind daher unsicher. Die Klassen sind relativ zu diesem Portfolio, keine festen Euro-Grenzen. Screening-Hinweise, keine Zeichnungs- oder Preisentscheidung."
       }
     },
     "table": {
@@ -2109,6 +2125,65 @@
         "copies_one": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paar, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
         "copies_other": "Dieselbe Befliegung zweimal (Landesbild und Esri-Kopie): {{count}} Paare, mittlere Differenz {{diff}} Fahrzeuge, {{within}} innerhalb 20 %.",
         "hint": "Abweichung = Fahrzeugerkennung minus Handzählung, summiert über die Bilder einer Gruppe. Eine Gruppe erfüllt die Schwelle ab {{sites}} Standorten mit höchstens ±10 % Abweichung und 80 % ihrer Bilder innerhalb 20 %. Grobe Bilder bleiben aus den Kennzahlen, bis eine Methodikänderung sie aufnimmt."
+      }
+    },
+    "hailEngine": {
+      "title": "Hagelkumulation (Sturmmodell)",
+      "notInstalled": "Kein Hagelmodell installiert",
+      "notInstalledHint": "Mit einem Hagelmodell berechnet die App, welche Standorte dieselben Hagelunwetter treffen und was Neugeschäft dazu beiträgt. Die Modelldateien werden nicht mit der App geliefert.",
+      "invalid": "Das installierte Hagelmodell ist nicht nutzbar",
+      "install": "Hagelmodell installieren …",
+      "installed": "Hagelmodell {{version}} installiert",
+      "installFailed": "Hagelmodell nicht installiert",
+      "model": "Installiert: {{version}}, {{storms}} simulierte Hagelunwetter in {{seasons}} Saisons.",
+      "description": "{{book}} Standorte im Bestandsgeschäft, {{candidates}} im Neugeschäft.",
+      "capped_one": "Geprüft wird nur der mit der höchsten Hagel-EAL.",
+      "capped_other": "Geprüft werden die {{count}} mit der höchsten Hagel-EAL.",
+      "calculate": "Kumulation berechnen",
+      "recalculate": "Kumulation neu berechnen",
+      "failed": "Hagelkumulation nicht berechnet",
+      "stale": "Standorte haben sich seit der letzten Berechnung geändert.",
+      "noBook": "Bestandsgeschäft markieren, um dessen Kumulation zu berechnen.",
+      "progress": "Bestandsgeschäft: {{done}} von {{total}} Standorten. Die erste Berechnung kann Minuten dauern.",
+      "progressNew": "Neugeschäft: {{done}} von {{total}} Standorten.",
+      "kpi": {
+        "annualMean": "Erwarteter Schaden pro Jahr, netto",
+        "oep200": "Größtes Hagelunwetter, einmal in 200 Jahren",
+        "aep200": "Schaden eines Jahres, einmal in 200 Jahren",
+        "tail": "Größtes Hagelunwetter, Mittel der schlechtesten {{tail}} der Jahre"
+      },
+      "classes": "Cluster nach Klasse: {{high}} hoch, {{mid}} mittel, {{low}} niedrig.",
+      "comparison": "{{storm}} Cluster haben zwei oder mehr Standorte; nach Entfernung (≤ {{radius}} km) sind es {{distance}}.",
+      "offGrid_one": "{{count}} Standort liegt außerhalb des Modellgebiets.",
+      "offGrid_other": "{{count}} Standorte liegen außerhalb des Modellgebiets.",
+      "cluster": "Cluster (größter Standort)",
+      "stormsPerYear": "Schadenträchtige Hagelunwetter pro Jahr",
+      "oep200": "Größtes Hagelunwetter, einmal in 200 Jahren",
+      "share": "Anteil an den schlechtesten {{tail}} der Jahre",
+      "classLabel": "Klasse",
+      "newBusiness": "Neugeschäft gegen das Bestandsgeschäft",
+      "site": "Standort",
+      "events": "Hagelereignisse pro Jahr",
+      "mix": "Leicht / mittel / schwer",
+      "joins": "Gehört zum Cluster von",
+      "ownCluster": "keinem",
+      "classChange": "Clusterklasse",
+      "shareAfter": "dann {{share}} des Portfolios",
+      "tailChange": "Änderung des größten Hagelunwetters, Mittel der schlechtesten {{tail}} der Jahre",
+      "check": "Prüfung",
+      "outside": "Außerhalb des Gebiets des Hagelmodells",
+      "hazardFlag": "hohe Hagelgefährdung ({{index}} × Mittel)",
+      "accumulationFlag": "hohe Kumulation",
+      "noFlag": "unauffällig",
+      "class": {
+        "low": "niedrig",
+        "mid": "mittel",
+        "high": "hoch"
+      },
+      "light": {
+        "green": "grün",
+        "amber": "gelb",
+        "red": "rot"
       }
     }
   },

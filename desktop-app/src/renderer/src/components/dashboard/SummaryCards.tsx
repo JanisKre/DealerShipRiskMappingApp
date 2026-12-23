@@ -32,6 +32,7 @@ import { cn } from "@renderer/lib/utils";
 import { useAppStore } from "@renderer/store/appStore";
 import {
   ealCoverage,
+  hasEalBasis,
   estimateReasons,
   estimatedExposure,
   hasDeclaredExposure,
@@ -94,6 +95,13 @@ export function SummaryCards({
   // Without a vehicle count a site has no hail EAL (N = 0 by design), so the
   // sum covers only the counted sites — say how many.
   const coverage = ealCoverage(dealerships);
+  const allFromHailModel =
+    coverage.withBasis > 0 &&
+    dealerships.every(
+      (d) =>
+        !hasEalBasis(d) ||
+        d.risk?.ealBreakdown?.hailDetail?.frequencySource === "hailModel",
+    );
   // Locations with a stock count over time contribute the EAL at their lowest
   // and highest archived count, the others their point EAL (docs/risk-model.md,
   // "Stock range"). This is NOT a range around the figure above: the figure
@@ -232,14 +240,17 @@ export function SummaryCards({
                 count: withRange.length,
               })
             : undefined,
-          // Calibration status of λ, p and S (hailCalibration).
-          hailCalibration(parameters).status === "calibrated"
-            ? hasHailDefaults(hailCalibration(parameters).defaults)
-              ? t("dashboard.kpi.ealCalibration.partial")
-              : undefined
-            : t(
-                `dashboard.kpi.ealCalibration.${hailCalibration(parameters).status}`,
-              ),
+          // Calibration status of λ, p and S (hailCalibration); it does not
+          // apply when the hail model gave them for every site in the sum.
+          allFromHailModel
+            ? t("dashboard.kpi.ealCalibration.hailModel")
+            : hailCalibration(parameters).status === "calibrated"
+              ? hasHailDefaults(hailCalibration(parameters).defaults)
+                ? t("dashboard.kpi.ealCalibration.partial")
+                : undefined
+              : t(
+                  `dashboard.kpi.ealCalibration.${hailCalibration(parameters).status}`,
+                ),
         ]
           .filter(Boolean)
           .join(" · ") || undefined,

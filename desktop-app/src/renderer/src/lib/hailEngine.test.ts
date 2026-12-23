@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { HAIL_MAX_CANDIDATES } from "@shared/hail-engine/contract";
+import type { AnalyzedDealership } from "@shared/types";
+import { hailEngineSplit, hailSiteInput } from "./hailEngine";
+
+const site = (
+  id: string,
+  extra: Partial<AnalyzedDealership> = {},
+): AnalyzedDealership =>
+  ({ id, name: id, lat: 48.4, lon: 9.9, ...extra }) as AnalyzedDealership;
+const ids = (sites: { id: string }[]): string[] => sites.map((s) => s.id);
+
+describe("hail engine inputs", () => {
+  it("takes the counted vehicles, deductible and maximum indemnity", () => {
+    const detection = { vehicleCount: 40, manualVehicleCount: 55 };
+    expect(
+      hailSiteInput(
+        site("a", {
+          detection: detection as AnalyzedDealership["detection"],
+          deductibleEur: 1_000,
+          productLimitEur: 200_000,
+        }),
+      ),
+    ).toEqual({
+      id: "a",
+      lat: 48.4,
+      lon: 9.9,
+      outdoorVehicles: 55,
+      deductibleEur: 1_000,
+      maxPayoutEur: 200_000,
+    });
+  });
+
+  it("treats a missing count as unknown, not as an empty lot", () => {
+    expect(hailSiteInput(site("a"))?.outdoorVehicles).toBeNull();
+  });
+
+  it("counts unmarked sites as new business and leaves declined ones out", () => {
+    const declined = { status: "decline" } as AnalyzedDealership["review"];
+    const split = hailEngineSplit([
+      site("book", { insured: true }),
+      site("new", { insured: false }),
+      site("unmarked"),
+      site("declined", { insured: false, review: declined }),
+      site("declined-book", { insured: true, review: declined }),
+    ]);
+    expect(ids(split.book)).toEqual(["book"]);
+    expect(ids(split.candidates).sort()).toEqual(["new", "unmarked"]);
+  });
+
+  it("assesses the new business with the highest hail EAL when there is too much", () => {
+    const many = Array.from({ length: HAIL_MAX_CANDIDATES + 5 }, (_, k) =>
+      site(`n${k}`, { risk: { eal: k } as AnalyzedDealership["risk"] }),
+    );
+    const split = hailEngineSplit(many);
+    expect(split.candidateTotal).toBe(HAIL_MAX_CANDIDATES + 5);
+    expect(split.candidates).toHaveLength(HAIL_MAX_CANDIDATES);
+    expect(split.candidates[0].id).toBe(`n${HAIL_MAX_CANDIDATES + 4}`);
+  });
+});

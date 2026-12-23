@@ -5,6 +5,10 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 import type { RiskParameters } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
+  selectHailModelVersion,
+  useHailModelStore,
+} from "@renderer/store/hailModelStore";
+import {
   canMarkCalibrated,
   hailCalibration,
   meanHailSeverityEur,
@@ -94,6 +98,7 @@ export function HailEalNotice({
 }: Readonly<{ parameters: RiskParameters }>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
+  const hailModel = useHailModelStore(selectHailModelVersion);
   const shareSum =
     parameters.hailShareSmall +
     parameters.hailShareMedium +
@@ -138,6 +143,11 @@ export function HailEalNotice({
         <WarningLine className="font-medium">
           {calibrationNotice(t, calibration)}
         </WarningLine>
+      )}
+      {hailModel && (
+        <p className="font-medium">
+          {t("parameters.hailEal.hailModel", { version: hailModel })}
+        </p>
       )}
       <p className="text-xs text-muted-foreground">
         {t("parameters.hailEal.meanSeverity", { value: eur(mean) })}

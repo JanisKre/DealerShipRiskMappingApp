@@ -4,6 +4,7 @@ import { type TFunction } from "i18next";
 import type {
   AnalyzedDealership,
   EalBreakdown,
+  HailEalDetail,
   HailRiskTier,
 } from "@shared/types";
 import { eur, num, pct } from "@renderer/lib/format";
@@ -27,6 +28,13 @@ const SCREENING_KEYS: Record<HailCalibration["status"], string> = {
   own: "dashboard.hailEalDetail.screeningShortOwn",
   calibrated: "dashboard.hailEalDetail.screeningShortCalibrated",
 };
+
+/** The hail model's λ counts events at the lot, not hits per vehicle. */
+function formulaKey(detail: HailEalDetail): string {
+  return detail.hailModel
+    ? "dashboard.hailEalDetail.formulaModel"
+    : "dashboard.hailEalDetail.formula";
+}
 
 /** Locale keys for the stored (English) hail risk tier values. */
 const RISK_TIER_KEYS: Record<HailRiskTier, string> = {
@@ -63,7 +71,7 @@ export function HailOverview({
         <>
           {detail.vehicles > 0 ? (
             <p className="rounded-md bg-muted/40 px-3 py-2 font-medium tabular-nums">
-              {t("dashboard.hailEalDetail.formula", {
+              {t(formulaKey(detail), {
                 vehicles: num(detail.vehicles),
                 frequency: num(detail.frequency, 5),
                 severity: eur(detail.meanSeverityEur),
@@ -96,7 +104,11 @@ export function HailOverview({
           {/* λ, p and S are uncalibrated defaults (UX-06): the
               qualification stays in view, the long form is below. */}
           <p className="text-xs text-muted-foreground">
-            {t(SCREENING_KEYS[calibration.status])}
+            {t(
+              detail.hailModel
+                ? "dashboard.hailEalDetail.screeningShortModel"
+                : SCREENING_KEYS[calibration.status],
+            )}
           </p>
           {/* A range counted over archived images is a result, not a
               footnote: it stays in view once it exists. */}
@@ -228,16 +240,35 @@ function HailEalInputs({
             ),
           })}.`}
       </li>
-      <li>
-        {t("dashboard.hailEalDetail.severityNote")}
-        {detail.frequencySource &&
-          ` ${t(`dashboard.hailEalDetail.frequencySource.${detail.frequencySource}`)}`}
-      </li>
-      <li>
-        {[calibrationText(t, calibration), hailDefaultsNote(t, calibration)]
-          .filter(Boolean)
-          .join(" ")}
-      </li>
+      {detail.hailModel ? (
+        <li>
+          {t("dashboard.hailEalDetail.hailModel", {
+            version: detail.hailModelVersion ?? "–",
+            lambdaS: num(detail.hailModel.lambdaS, 4),
+            lambdaM: num(detail.hailModel.lambdaM, 4),
+            lambdaL: num(detail.hailModel.lambdaL, 4),
+            pS: pct(detail.hailModel.pS),
+            pM: pct(detail.hailModel.pM),
+            pL: pct(detail.hailModel.pL),
+            sS: eur(detail.hailModel.severityEur.S),
+            sM: eur(detail.hailModel.severityEur.M),
+            sL: eur(detail.hailModel.severityEur.L),
+          })}
+        </li>
+      ) : (
+        <>
+          <li>
+            {t("dashboard.hailEalDetail.severityNote")}
+            {detail.frequencySource &&
+              ` ${t(`dashboard.hailEalDetail.frequencySource.${detail.frequencySource}`)}`}
+          </li>
+          <li>
+            {[calibrationText(t, calibration), hailDefaultsNote(t, calibration)]
+              .filter(Boolean)
+              .join(" ")}
+          </li>
+        </>
+      )}
       <li>{t("dashboard.hailEalDetail.net.method")}</li>
       {!detail.stockRange && (
         <li>{t("dashboard.hailEalDetail.stockRangeMissing")}</li>

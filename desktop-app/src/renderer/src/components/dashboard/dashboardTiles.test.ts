@@ -35,6 +35,7 @@ describe("tile layout storage", () => {
     expect(parseTileLayout(raw)).toEqual([
       "summary",
       "table",
+      "hailEngine",
       "clusters",
       "topLocations",
       "insights",
@@ -43,6 +44,14 @@ describe("tile layout storage", () => {
       "stockTrend",
       "seriesRanking",
     ]);
+  });
+
+  it("puts the hail tile into an untouched layout, but not back after it was hidden", () => {
+    const before = DEFAULT_TILE_ORDER.filter((id) => id !== "hailEngine");
+    expect(
+      parseTileLayout(JSON.stringify({ order: before, known: before })),
+    ).toEqual(DEFAULT_TILE_ORDER);
+    expect(parseTileLayout(serializeTileLayout(before))).toEqual(before);
   });
 
   it("moves a never customized layout to the new default order", () => {

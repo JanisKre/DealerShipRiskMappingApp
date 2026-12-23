@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { RISK_MODEL_VERSION } from "@shared/constants";
+import type { AnalyzedDealership } from "@shared/types";
+import { hasOldRiskModel, missesHailModel } from "./riskOutdated";
+
+const scored = (
+  hailModelVersion?: string,
+  modelVersion = RISK_MODEL_VERSION,
+): AnalyzedDealership =>
+  ({
+    id: "a",
+    name: "A",
+    risk: { modelVersion, ealBreakdown: { hailDetail: { hailModelVersion } } },
+  }) as unknown as AnalyzedDealership;
+const unscored = { id: "b", name: "B" } as unknown as AnalyzedDealership;
+
+describe("outdated results", () => {
+  it("finds results of an older risk model", () => {
+    expect(hasOldRiskModel(scored(undefined, "screening-0.5.3"))).toBe(true);
+    expect(hasOldRiskModel(scored())).toBe(false);
+    expect(hasOldRiskModel(unscored)).toBe(false);
+  });
+
+  it("asks for a recalculation after a hail model was installed or replaced", () => {
+    expect(missesHailModel(scored(), "m-1")).toBe(true);
+    expect(missesHailModel(scored("m-0"), "m-1")).toBe(true);
+    expect(missesHailModel(scored("m-1"), "m-1")).toBe(false);
+  });
+
+  it("does not ask without an installed model or without a result", () => {
+    expect(missesHailModel(scored("m-1"), null)).toBe(false);
+    expect(missesHailModel(unscored, "m-1")).toBe(false);
+  });
+});

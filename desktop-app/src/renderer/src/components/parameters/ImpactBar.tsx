@@ -1,12 +1,16 @@
 import { summedExposureEur } from "@shared/risk-math";
 import { useEffect, useState } from "react";
-import { RISK_MODEL_VERSION } from "@shared/constants";
 import { useTranslation } from "react-i18next";
 import type { AnalyzedDealership } from "@shared/types";
 import { ealCoverage, hasEalBasis } from "@shared/estimates";
 import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import { eur } from "@renderer/lib/format";
 import { useAppStore } from "@renderer/store/appStore";
+import {
+  selectHailModelVersion,
+  useHailModelStore,
+} from "@renderer/store/hailModelStore";
+import { hasOldRiskModel, missesHailModel } from "@renderer/lib/riskOutdated";
 
 /** What the edited parameters change in the portfolio's totals. */
 
@@ -51,8 +55,11 @@ export function ImpactBar(): React.JSX.Element | null {
   // Results of an older risk model are not what these values give; they are
   // recalculated with the first change. A change against them would show
   // the model update as the effect of the edit.
+  const hailModel = useHailModelStore(selectHailModelVersion);
+  const refresh = useHailModelStore((s) => s.refresh);
+  useEffect(() => void refresh(), [refresh]);
   const stale = dealerships.some(
-    (d) => d.risk && d.risk.modelVersion !== RISK_MODEL_VERSION,
+    (d) => hasOldRiskModel(d) || missesHailModel(d, hailModel),
   );
   const [baseline, setBaseline] = useState({ totals, stale });
   useEffect(() => {

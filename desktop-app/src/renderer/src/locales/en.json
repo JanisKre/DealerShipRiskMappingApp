@@ -234,7 +234,10 @@
       "PORTFOLIO_NOT_SAVED": "The portfolio is not saved yet.",
       "SERVICE_TIMEOUT": "The service did not answer in time.",
       "SERVICE_UNREACHABLE": "The service cannot be reached.",
-      "SERVICE_FAILED": "The service answered with an error (HTTP {{status}})."
+      "SERVICE_FAILED": "The service answered with an error (HTTP {{status}}).",
+      "HAIL_MODEL_MISSING": "No hail model is installed.",
+      "HAIL_MODEL_INVALID": "The folder holds no usable hail model: a file is missing, damaged or of another format.",
+      "HAIL_ENGINE_STOPPED": "The hail calculation ended unexpectedly. Please try again."
     },
     "pickDate": "Pick a date",
     "loading": "Loading…",
@@ -533,7 +536,8 @@
       "frequencyOrder_other": "λ in zones {{zones}} is lower than in the zone below each – please check.",
       "frequencyHigh_one": "λ in zone {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
       "frequencyHigh_other": "λ in zones {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
-      "severityCapped": "Severities above the value per vehicle are capped at {{value}} – Σ p·S above uses the capped value."
+      "severityCapped": "Severities above the value per vehicle are capped at {{value}} – Σ p·S above uses the capped value.",
+      "hailModel": "A hail model ({{version}}) is installed: locations it covers use its frequency, shares and loss amounts. The values on this page apply to all other locations."
     },
     "resetUndo": "Undo",
     "resetNothing": "All values already match the defaults",
@@ -1057,7 +1061,7 @@
       "diagnosticsSaved": "Diagnostics saved: {{name}}",
       "reset": {
         "title": "Delete all data",
-        "hint": "Removes portfolios, chats, dashboards, settings, saved API keys, caches and logs from this computer. The detection model is kept.",
+        "hint": "Removes portfolios, chats, dashboards, settings, saved API keys, the installed hail model, caches and logs from this computer. The detection model is kept.",
         "button": "Delete all data",
         "confirmTitle": "Delete all local data?",
         "confirmText": "All portfolios, chats, dashboards, settings, API keys, caches and logs are deleted permanently. This cannot be undone, so export anything you want to keep first. The app restarts afterwards.",
@@ -1208,7 +1212,8 @@
       "topLocations": "Top locations by hail EAL",
       "changes": "Changes since analysis",
       "stockTrend": "Stock over time",
-      "seriesRanking": "Stock on archived images"
+      "seriesRanking": "Stock on archived images",
+      "hailEngine": "Hail accumulation (storm model)"
     },
     "detailDialog": {
       "imageryCountedOn": "Vehicles counted on",
@@ -1704,7 +1709,8 @@
       "ealCalibration": {
         "placeholder": "uncalibrated default values",
         "own": "own, uncalibrated parameters",
-        "partial": "partly unchanged default values"
+        "partial": "partly unchanged default values",
+        "hailModel": "from the hail model"
       },
       "assumedLots_one": "{{count}} location without a count or a real boundary not included",
       "assumedLots_other": "{{count}} locations without a count or a real boundary not included",
@@ -1826,7 +1832,9 @@
       "recalculate": "Recalculate",
       "done": "All locations scored with the current model",
       "failed_one": "{{count}} location could not be recalculated",
-      "failed_other": "{{count}} locations could not be recalculated"
+      "failed_other": "{{count}} locations could not be recalculated",
+      "hailModel_one": "{{count}} location was scored without the installed hail model ({{version}}). Recalculate to use it.",
+      "hailModel_other": "{{count}} locations were scored without the installed hail model ({{version}}). Recalculate to use it."
     },
     "staleParameters": {
       "title_one": "{{count}} location was scored with other parameters than the current ones.",
@@ -1890,7 +1898,10 @@
         "postcode": "λ is the value of the postcode in the postcode loss table. It can lie above or below the average of the hail zone; the hazard level describes the zone only.",
         "zone": "λ is the value of the hail zone in the parameters.",
         "provider": "λ comes from the selected hail provider."
-      }
+      },
+      "formulaModel": "{{vehicles}} vehicles × {{frequency}} hail events per year at the lot × {{severity}} = {{eal}}.",
+      "screeningShortModel": "Estimate from the installed hail model – not a pricing or underwriting decision.",
+      "hailModel": "λ, class shares and loss amounts come from the hail model {{version}}. Events per year at this lot: light {{lambdaS}}, medium {{lambdaM}}, severe {{lambdaL}}; shares {{pS}} / {{pM}} / {{pL}}. Average loss per vehicle on the lot and event: {{sS}} / {{sM}} / {{sL}}."
     },
     "info": {
       "label": "What does this mean?",
@@ -1972,6 +1983,11 @@
         "what": "Locations in hail zone {{zone}} or higher and their share of the exposure.",
         "how": "Hail zone from the postcode hail-zone table, otherwise estimated from the weather-based hail score. Share = exposure of these locations ÷ total exposure.",
         "limits": "Hail zones describe regional hazard, not the condition of the individual site."
+      },
+      "hailEngine": {
+        "what": "Which existing locations the same hailstorms hit, how large the loss of one hailstorm can get, and what each location of new business adds to it.",
+        "how": "The locations run through a catalog of simulated hailstorms. A hailstorm damages a lot with a probability that depends on its strength at the lot and on the lot size; the loss is vehicles × average loss per vehicle, less the deductible, up to the maximum indemnity. Locations that mostly the same hailstorms hit form a cluster. Class: the cluster's average loss in the worst {{tail}} of years against the whole portfolio's (medium from {{mid}}, high from {{high}}). New business is checked one location at a time: red = high hail hazard and high accumulation, amber = one of the two, green = neither. Declined locations do not count. {{model}}",
+        "limits": "The model rests on a short radar record, so regional differences are uncertain. The classes are relative to this portfolio, not fixed EUR limits. Screening notes, not an underwriting or pricing decision."
       }
     },
     "table": {
@@ -2109,6 +2125,65 @@
         "copies_one": "Same flight twice (state image and Esri copy): {{count}} pair, mean difference {{diff}} vehicles, {{within}} within 20 %.",
         "copies_other": "Same flight twice (state image and Esri copy): {{count}} pairs, mean difference {{diff}} vehicles, {{within}} within 20 %.",
         "hint": "Bias = vehicle detection minus hand count, summed over a group’s images. A group meets the bar from {{sites}} sites with at most ±10 % bias and 80 % of its images within 20 %. Coarse images stay out of the figures until a methodology change admits them."
+      }
+    },
+    "hailEngine": {
+      "title": "Hail accumulation (storm model)",
+      "notInstalled": "No hail model installed",
+      "notInstalledHint": "With a hail model, the app calculates which locations the same hailstorms hit and what new business adds. The model files do not come with the app.",
+      "invalid": "The installed hail model cannot be used",
+      "install": "Install hail model …",
+      "installed": "Hail model {{version}} installed",
+      "installFailed": "Hail model not installed",
+      "model": "Installed: {{version}}, {{storms}} simulated hailstorms in {{seasons}} seasons.",
+      "description": "{{book}} existing locations, {{candidates}} locations of new business.",
+      "capped_one": "Only the one with the highest hail EAL is checked.",
+      "capped_other": "The {{count}} with the highest hail EAL are checked.",
+      "calculate": "Calculate accumulation",
+      "recalculate": "Recalculate accumulation",
+      "failed": "Hail accumulation not calculated",
+      "stale": "Locations have changed since the last calculation.",
+      "noBook": "Mark existing business to calculate its accumulation.",
+      "progress": "Existing business: {{done}} of {{total}} locations. The first calculation can take minutes.",
+      "progressNew": "New business: {{done}} of {{total}} locations.",
+      "kpi": {
+        "annualMean": "Expected loss per year, net",
+        "oep200": "Largest hailstorm, once in 200 years",
+        "aep200": "Loss of a year, once in 200 years",
+        "tail": "Largest hailstorm, average of the worst {{tail}} of years"
+      },
+      "classes": "Clusters by class: {{high}} high, {{mid}} medium, {{low}} low.",
+      "comparison": "{{storm}} clusters have two or more locations; by distance (≤ {{radius}} km) there are {{distance}}.",
+      "offGrid_one": "{{count}} location lies outside the model area.",
+      "offGrid_other": "{{count}} locations lie outside the model area.",
+      "cluster": "Cluster (largest location)",
+      "stormsPerYear": "Damaging hailstorms per year",
+      "oep200": "Largest hailstorm, once in 200 years",
+      "share": "Share of the worst {{tail}} of years",
+      "classLabel": "Class",
+      "newBusiness": "New business against the existing business",
+      "site": "Location",
+      "events": "Hail events per year",
+      "mix": "Light / medium / severe",
+      "joins": "Joins the cluster of",
+      "ownCluster": "none",
+      "classChange": "Cluster class",
+      "shareAfter": "then {{share}} of the portfolio",
+      "tailChange": "Change of the largest hailstorm, average of the worst {{tail}} of years",
+      "check": "Check",
+      "outside": "Outside the area of the hail model",
+      "hazardFlag": "high hail hazard ({{index}} × average)",
+      "accumulationFlag": "high accumulation",
+      "noFlag": "nothing conspicuous",
+      "class": {
+        "low": "low",
+        "mid": "medium",
+        "high": "high"
+      },
+      "light": {
+        "green": "green",
+        "amber": "amber",
+        "red": "red"
       }
     }
   },

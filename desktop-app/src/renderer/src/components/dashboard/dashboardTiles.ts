@@ -1,5 +1,6 @@
 export type DashboardTileId =
   | "summary"
+  | "hailEngine"
   | "clusters"
   | "asIf"
   | "stockTrend"
@@ -18,6 +19,7 @@ export type DashboardTileId =
 export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
   "summary",
   "table",
+  "hailEngine",
   "clusters",
   "topLocations",
   "zones",
@@ -29,24 +31,40 @@ export const DEFAULT_TILE_ORDER: DashboardTileId[] = [
 ];
 
 /**
- * The default order before the table moved up. A stored layout that is
- * exactly this one was never customized and follows the new default.
+ * Earlier default orders: before the table moved up, and before the hail
+ * accumulation tile. A stored layout that is exactly one of them was never
+ * customized and follows the new default.
  */
-const PREVIOUS_DEFAULT_ORDER: readonly string[] = [
-  "summary",
-  "clusters",
-  "zones",
-  "topLocations",
-  "insights",
-  "changes",
-  "asIf",
-  "stockTrend",
-  "seriesRanking",
-  "table",
+const PREVIOUS_DEFAULT_ORDERS: ReadonlyArray<readonly string[]> = [
+  [
+    "summary",
+    "clusters",
+    "zones",
+    "topLocations",
+    "insights",
+    "changes",
+    "asIf",
+    "stockTrend",
+    "seriesRanking",
+    "table",
+  ],
+  [
+    "summary",
+    "table",
+    "clusters",
+    "topLocations",
+    "zones",
+    "insights",
+    "changes",
+    "asIf",
+    "stockTrend",
+    "seriesRanking",
+  ],
 ];
 
 const WIDE_TILES: ReadonlySet<DashboardTileId> = new Set([
   "summary",
+  "hailEngine",
   "clusters",
   "topLocations",
   "asIf",
@@ -100,6 +118,7 @@ export const TILE_DEFINITIONS: Array<{
   labelKey: string;
 }> = [
   { id: "summary", labelKey: "dashboard.tiles.summary" },
+  { id: "hailEngine", labelKey: "dashboard.tiles.hailEngine" },
   { id: "clusters", labelKey: "dashboard.tiles.clusters" },
   { id: "zones", labelKey: "dashboard.tiles.zones" },
   { id: "topLocations", labelKey: "dashboard.tiles.topLocations" },
@@ -154,9 +173,14 @@ export function parseTileLayout(raw: string | null): DashboardTileId[] {
     return DEFAULT_TILE_ORDER;
   }
   const visible = [...new Set(order.filter(isTile))];
+  // With the hail tile in `known` the user hid it, that is a choice.
   if (
-    visible.length === PREVIOUS_DEFAULT_ORDER.length &&
-    visible.every((id, index) => id === PREVIOUS_DEFAULT_ORDER[index])
+    (Array.isArray(stored) || !known.has("hailEngine")) &&
+    PREVIOUS_DEFAULT_ORDERS.some(
+      (previous) =>
+        visible.length === previous.length &&
+        visible.every((id, index) => id === previous[index]),
+    )
   )
     return DEFAULT_TILE_ORDER;
   return [
@@ -212,6 +236,10 @@ const TILE_ALIASES: Array<{ id: DashboardTileId; words: string[] }> = [
   {
     id: "summary",
     words: ["kpi", "kpis", "summary", "zusammenfassung", "kennzahlen"],
+  },
+  {
+    id: "hailEngine",
+    words: ["hagelmodell", "hail model", "modele grele", "sturmmodell"],
   },
   {
     id: "clusters",
