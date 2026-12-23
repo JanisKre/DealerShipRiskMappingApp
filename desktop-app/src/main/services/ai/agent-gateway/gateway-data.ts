@@ -20,6 +20,11 @@ export interface GatewayData {
   hailEvents?(): HailEventSummary[];
   /** One event with its cells; null when it is gone. */
   hailEvent?(id: string): HailEventDetail | null;
+  /**
+   * How far the local radar archive reaches (Unix ms; null: empty) and
+   * whether it is being updated. Absent: no hail events over MCP.
+   */
+  radarArchive?(): { to: number | null; syncing: boolean };
 }
 
 /**

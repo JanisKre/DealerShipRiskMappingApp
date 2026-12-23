@@ -1002,6 +1002,10 @@ const api = {
     ipcRenderer.invoke(IPC.gatewayCopySetup, {
       text,
     } satisfies IpcRequest["gateway:copySetup"]),
+  /** Saves the extension file for Claude Desktop through a save dialog. */
+  saveClaudeDesktopPackage: (): Promise<
+    IpcResponse["gateway:saveDesktopPackage"]
+  > => ipcRenderer.invoke(IPC.gatewaySaveDesktopPackage),
   /**
    * Calls `onCommand` for every remote-control command the main process
    * validated and passed on (only while the user has remote control

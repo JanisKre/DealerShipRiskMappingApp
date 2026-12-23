@@ -4100,8 +4100,10 @@
         "hint": "Run once in the terminal; Claude Code then knows the app in this folder."
       },
       "desktop": {
-        "title": "Entry for Claude Desktop",
-        "hint": "Paste in Claude Desktop under Settings → Developer → Edit Config and restart Claude. Needs Node.js; the “mcp-remote” bridge is downloaded on first start."
+        "title": "Extension for Claude Desktop",
+        "hint": "Save the file and double-click it. Claude Desktop then asks for the token: get it above with “Copy token” and paste it. The file itself contains no token.",
+        "save": "Save extension",
+        "saved": "Extension saved: {{name}}"
       }
     },
     "summary": "Let other AI programs on this computer access the portfolio."

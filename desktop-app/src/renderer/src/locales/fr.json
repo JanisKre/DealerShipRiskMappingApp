@@ -4100,8 +4100,10 @@
         "hint": "À exécuter une fois dans le terminal ; Claude Code connaît ensuite l'application dans ce dossier."
       },
       "desktop": {
-        "title": "Entrée pour Claude Desktop",
-        "hint": "À coller dans Claude Desktop sous Paramètres → Développeur → Modifier la configuration, puis redémarrer Claude. Nécessite Node.js ; le pont « mcp-remote » est téléchargé au premier démarrage."
+        "title": "Extension pour Claude Desktop",
+        "hint": "Enregistrez le fichier et double-cliquez dessus. Claude Desktop demande alors le jeton : copiez-le ci-dessus et collez-le. Le fichier lui-même ne contient pas de jeton.",
+        "save": "Enregistrer l’extension",
+        "saved": "Extension enregistrée : {{name}}"
       }
     },
     "summary": "Permettre à d’autres programmes d’IA sur cet ordinateur d’accéder au portefeuille."

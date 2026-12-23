@@ -231,6 +231,8 @@ export const IPC = {
   gatewayRotateToken: "gateway:rotateToken",
   // Copies setup text with the token filled in; the token stays in main.
   gatewayCopySetup: "gateway:copySetup",
+  // Writes the extension file for Claude Desktop (.mcpb, without the token).
+  gatewaySaveDesktopPackage: "gateway:saveDesktopPackage",
   // Remote control through the gateway's MCP server (off by default): the
   // main process sends a validated command (`agent:command`, main ->
   // renderer); the window carries it out and answers over

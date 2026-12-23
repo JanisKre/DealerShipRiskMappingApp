@@ -3,6 +3,7 @@ import { equirectangularKm } from "@shared/geo";
 import type { RiskEvidence } from "@shared/types";
 import type { RadarHailClass } from "@shared/radar-hail";
 import {
+  EVENT_GAP_MS,
   HAIL_EVENT_TIME_MAX_MS,
   HAIL_EVENT_TIME_MIN_MS,
   HailEventCellSchema,
@@ -43,8 +44,6 @@ import {
 export const TRACK_MAX_GAP_MS = 10 * 60 * 1000;
 /** A cell continues a track when it lies this close to the predicted spot. */
 export const TRACK_LINK_KM = 12;
-/** Hail-free time that separates two events. */
-export const EVENT_GAP_MS = 3 * 60 * 60 * 1000;
 
 /**
  * Cell-to-track distance: the planar approximation, not the haversine; it

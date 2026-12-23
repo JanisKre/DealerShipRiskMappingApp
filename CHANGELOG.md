@@ -24,6 +24,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   provider's list and warn when the provider switches the chosen one off, with
   the date and the replacement. OpenAI ends GPT-4o and GPT-4.1 on
   14 January 2027, Anthropic Claude Opus 4.5 on 22 January 2027.
+- **Extension for Claude Desktop.** Settings → AI saves a file that connects
+  Claude Desktop with a double click; Claude asks for the token once. It
+  replaces the configuration entry that needed Node.js and downloaded a
+  third-party bridge.
+- **Hail events for connected AI programs (beta).** An AI program that supports
+  MCP Events can ask whether hail from the local radar archive reached a
+  portfolio. Only the number of locations is passed on, without names.
 - **Photos in a dealership's reply.** With a model that reads images, up to four
   photos can be added below the reply. The AI says per photo what it shows about
   hail protection, covered spaces and alterations, next to the photo and with
@@ -117,8 +124,7 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Current AI interfaces.** Claude is called with API version 2026-10-21.
   The connection test reads the context window an Ollama model is really
   loaded with, and LM Studio's current interface. The example models in the
-  settings are ones that still exist, and the Claude Desktop entry uses
-  `mcp-remote` 0.19.0.
+  settings are ones that still exist.
 - **macOS update: disk image mounted with `diskutil`.** To copy the new
   app out of the downloaded disk image, the app mounted it with `hdiutil`,
   which macOS 27 reports as deprecated. It now uses `diskutil image attach`

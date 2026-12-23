@@ -579,6 +579,7 @@ export const ipcRequest = {
   "aiLog:export": z.object({ format: z.enum(["json", "csv"]) }).optional(),
   "gateway:status": z.void(),
   "gateway:rotateToken": z.void(),
+  "gateway:saveDesktopPackage": z.void(),
   "gateway:copySetup": z.object({
     text: z
       .string()
@@ -918,6 +919,8 @@ export const ipcResponse = {
   "aiLog:export": z.object({ path: z.string().nullable() }),
   "gateway:status": AgentGatewayStatusSchema,
   "gateway:rotateToken": AgentGatewayStatusSchema,
+  // null: the save dialog was cancelled.
+  "gateway:saveDesktopPackage": z.object({ path: z.string().nullable() }),
   "gateway:copySetup": z.object({ ok: z.boolean() }),
   "agent:commandResult": z.object({ ok: z.boolean() }),
   "proxy:authAnswer": z.object({ ok: z.boolean() }),

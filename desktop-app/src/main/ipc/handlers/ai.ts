@@ -6,6 +6,7 @@ import {
   answerAgentCommand,
   copyGatewaySetup,
   rotateAgentGatewayToken,
+  saveClaudeDesktopPackage,
 } from "../../services/ai/agent-gateway/gateway.service";
 import { exportAiLog } from "../../services/ai/ai-log-export.service";
 import { withAiSite } from "../../services/ai/ai-log.service";
@@ -103,6 +104,9 @@ export function registerAiHandlers(): void {
   handle(IPC.gatewayStatus, () => agentGatewayStatus());
   handle(IPC.gatewayRotateToken, () => rotateAgentGatewayToken());
   handle(IPC.gatewayCopySetup, ({ text }) => ({ ok: copyGatewaySetup(text) }));
+  handle(IPC.gatewaySaveDesktopPackage, async () => ({
+    path: rememberExport(await saveClaudeDesktopPackage(mainWindow())),
+  }));
   handle(IPC.agentCommandResult, ({ id, result }) => ({
     ok: answerAgentCommand(id, result),
   }));

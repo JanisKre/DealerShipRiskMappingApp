@@ -64,6 +64,11 @@ import {
   PORTFOLIO_SUMMARY_UI_URI,
 } from "./mcp-app";
 import {
+  MCP_EVENTS_EXTENSION_ID,
+  MCP_EVENT_TYPES,
+  pollEvents,
+} from "./mcp-events";
+import {
   MCP_TASKS_EXTENSION_ID,
   type AnalysisTaskStore,
   type TaskToolResult,
@@ -82,7 +87,8 @@ import {
  * handshake, `server/discover`, `resultType` on every result, caching
  * hints, HTTP status per error). Everything else is legacy and starts with
  * `initialize`, as before. Only a modern host that declares the tasks
- * extension gets a task from `start_analysis` (mcp-tasks.ts).
+ * extension gets a task from `start_analysis` (mcp-tasks.ts). Hail events
+ * can be polled in the modern era only (mcp-events.ts).
  */
 
 /** Newest first; `initialize` echoes the client's version when it is in this list. */
@@ -772,7 +778,7 @@ function nameInBody(
   params: Record<string, unknown>,
 ): string | undefined {
   const value =
-    method === "tools/call"
+    method === "tools/call" || method === "events/poll"
       ? params.name
       : method === "resources/read"
         ? params.uri
@@ -826,13 +832,17 @@ function declaresTasks(meta: Record<string, unknown>): boolean {
   return isRecord(capabilities.extensions[MCP_TASKS_EXTENSION_ID]);
 }
 
-function serverCapabilities(withTasks: boolean): Record<string, unknown> {
+function serverCapabilities(
+  withTasks: boolean,
+  withEvents: boolean,
+): Record<string, unknown> {
   return {
     tools: { listChanged: false },
     resources: { listChanged: false, subscribe: false },
     extensions: {
       [MCP_APP_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] },
       ...(withTasks ? TASKS_CAPABILITY.extensions : {}),
+      ...(withEvents ? { [MCP_EVENTS_EXTENSION_ID]: {} } : {}),
     },
   };
 }
@@ -928,7 +938,7 @@ export async function answerMcpRequest(
         : MCP_LEGACY_VERSIONS[0];
       return ok({
         protocolVersion: version,
-        capabilities: serverCapabilities(false),
+        capabilities: serverCapabilities(false, false),
         serverInfo: {
           name: MCP_SERVER_NAME,
           title: "Dealership Risk Mapping",
@@ -941,7 +951,10 @@ export async function answerMcpRequest(
       return ok(
         {
           supportedVersions: [...MCP_PROTOCOL_VERSIONS],
-          capabilities: serverCapabilities(tasks != null),
+          capabilities: serverCapabilities(
+            tasks != null,
+            data.radarArchive != null,
+          ),
           _meta: {
             [META_SERVER_INFO]: {
               name: MCP_SERVER_NAME,
@@ -1045,6 +1058,38 @@ export async function answerMcpRequest(
         },
         TTL_RESOURCES_MS,
       );
+    }
+    case "events/list":
+      // Events need the modern era: older hosts have no such extension.
+      if (!modern || !data.radarArchive) return notFound();
+      return ok({ events: MCP_EVENT_TYPES }, TTL_RESOURCES_MS);
+    case "events/poll": {
+      if (!modern || !data.radarArchive) return notFound();
+      const startedAt = Date.now();
+      const outcome = pollEvents(params, data);
+      if ("error" in outcome) {
+        const { code, message, data: detail } = outcome.error;
+        return fail(200, code, message, detail);
+      }
+      // Filed when something was passed on, not for every empty poll.
+      if (outcome.result.events.length > 0) {
+        try {
+          context.onToolCall?.({
+            route: "gateway:mcp",
+            tool: "events/poll",
+            argsSummary: summarizeToolArgs(params.arguments),
+            caller: callerOf(
+              meta[META_CLIENT_INFO],
+              context.headers?.userAgent,
+            ),
+            resultChars: JSON.stringify(outcome.result).length,
+            startedAt,
+          });
+        } catch {
+          // Recording never fails a call.
+        }
+      }
+      return ok({ ...outcome.result });
     }
     case "tasks/get":
     case "tasks/update":

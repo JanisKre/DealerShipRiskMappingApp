@@ -10,7 +10,6 @@ import {
   DEFAULT_GATEWAY_SETTINGS,
   GATEWAY_TOKEN_PLACEHOLDER,
   claudeCodeCommand,
-  claudeDesktopConfig,
   gatewayBaseUrl,
   maskToken,
   type AgentGatewaySettings,
@@ -305,6 +304,14 @@ export function AgentGatewayCard({
       .catch((error: unknown) =>
         notify.error(t("common.copyFailed"), { cause: error }),
       );
+  async function saveDesktopPackage(): Promise<void> {
+    try {
+      const { path } = await window.api.saveClaudeDesktopPackage();
+      if (path) notify.exported("agentGateway.claude.desktop.saved", path);
+    } catch (error) {
+      notify.failed(error, t("ui.exportFailed"));
+    }
+  }
   const activePort = status?.port ?? gateway.port;
   const claudeCommand = claudeCodeCommand(activePort, token);
   const snippets = [
@@ -313,7 +320,6 @@ export function AgentGatewayCard({
       text: t("agentGateway.claudePrompt", { command: claudeCommand }),
     },
     { key: "command", text: claudeCommand },
-    { key: "desktop", text: claudeDesktopConfig(activePort, token) },
   ] as const;
 
   return (
@@ -455,6 +461,24 @@ export function AgentGatewayCard({
             <p className="text-xs text-muted-foreground">
               {t("agentGateway.claude.description")}
             </p>
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {t("agentGateway.claude.desktop.title")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("agentGateway.claude.desktop.hint")}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => void saveDesktopPackage()}
+            >
+              <FileDown /> {t("agentGateway.claude.desktop.save")}
+            </Button>
           </div>
           {snippets.map((snippet) => (
             <div key={snippet.key} className="space-y-1.5">

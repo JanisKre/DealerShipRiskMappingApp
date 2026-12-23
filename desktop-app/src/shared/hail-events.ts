@@ -100,6 +100,9 @@ export const HailEventDetailSchema = z.object({
 });
 export type HailEventDetail = z.infer<typeof HailEventDetailSchema>;
 
+/** A hail spell ends after this long without a hail cell. */
+export const EVENT_GAP_MS = 3 * 60 * 60 * 1000;
+
 /** Most cells one event may carry (import limit and IPC guard). */
 export const MAX_EVENT_CELLS = 50_000;
 /** Largest GeoJSON file accepted for an import. */

@@ -63,6 +63,14 @@ module.exports = tseslint.config(
     },
   },
   {
+    // Shipped as it is to run on Claude Desktop's Node.js: plain CommonJS.
+    files: ["src/main/services/ai/agent-gateway/claude-desktop-bridge.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/explicit-function-return-type": "off",
+    },
+  },
+  {
     rules: {
       // Prefix convention for deliberately unused parameters/variables (e.g. callback signatures).
       "@typescript-eslint/no-unused-vars": [

@@ -4100,8 +4100,10 @@
         "hint": "Einmal im Terminal ausführen; danach kennt Claude Code die App in diesem Ordner."
       },
       "desktop": {
-        "title": "Eintrag für Claude Desktop",
-        "hint": "In Claude Desktop unter Einstellungen → Entwickler → Konfiguration bearbeiten einfügen und Claude neu starten. Braucht Node.js; die Brücke „mcp-remote“ wird beim ersten Start geladen."
+        "title": "Erweiterung für Claude Desktop",
+        "hint": "Datei speichern und doppelklicken. Claude Desktop fragt dann nach dem Token: oben mit „Token kopieren“ holen und einfügen. Die Datei selbst enthält kein Token.",
+        "save": "Erweiterung speichern",
+        "saved": "Erweiterung gespeichert: {{name}}"
       }
     },
     "summary": "Andere KI-Programme auf diesem Computer auf das Portfolio zugreifen lassen."

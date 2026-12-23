@@ -107,17 +107,55 @@ Connect Claude Code (the settings card copies this command with the token):
 claude mcp add --transport http dealership-risk http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
 ```
 
-The settings card ("Connect to Claude") offers three texts to copy, each
-with the token filled in (hidden on screen): a prompt to paste into Claude
-Code, which then runs the command itself and shows a first summary; the
-command above; and an entry for Claude Desktop's configuration file. Claude
-Desktop only starts local programs (stdio), so that entry runs the
-`mcp-remote` bridge through `npx` (needs Node.js), pinned to one version
-(`MCP_REMOTE_PACKAGE`) so a newly published release never receives the
-token unreviewed, pointed at the same URL,
-with the header passed in an environment variable and `--no-oauth`, because
-the token is the only sign-in. The Claude Desktop entry
-has not been tested against Claude Desktop.
+The settings card ("Connect to Claude") offers two texts to copy, each with
+the token filled in (hidden on screen): a prompt to paste into Claude Code,
+which then runs the command itself and shows a first summary, and the
+command above.
+
+### Claude Desktop extension
+
+Claude Desktop only starts local programs (stdio). The same card therefore
+saves an extension file, `dealership-risk-mapping.mcpb` (MCP bundle,
+manifest version 0.3). A double click opens Claude Desktop, which asks for
+the token and the port and stores the token as a sensitive setting. The file
+holds no token.
+
+Inside is a manifest and one small program
+(`agent-gateway/claude-desktop-bridge.js`) that runs on the Node.js Claude
+Desktop brings. It passes messages between Claude Desktop and
+`127.0.0.1:<port>/mcp`, has no dependencies, downloads nothing and writes
+nothing. It replaces the earlier configuration entry that ran the
+third-party `mcp-remote` bridge through `npx`. If the app is closed when
+Claude starts, the bridge offers no tools, looks for the app every three
+seconds and then announces that the tool list has changed. A closed app or a
+wrong token is answered with what the user has to do.
+
+After "New token" the new one has to be entered in the extension's settings
+in Claude Desktop. The manifest was checked against the published schema and
+the bridge is tested against the real gateway server; installing it in
+Claude Desktop has not been tested.
+
+### Hail events (beta)
+
+The server offers the extension `io.modelcontextprotocol/events` (SEP-3415,
+final as a proposal, beta as an extension) to hosts that speak revision
+2026-07-28. There is one event type, `hail.reached_portfolio`, with poll
+delivery only: the host asks with `events/poll`, the server keeps no
+subscription and downloads nothing.
+
+- An event is passed on when it is over (three hours without a hail cell in
+  the archive) and a hail cell passed within `radiusKm` (default 1) of at
+  least one location of the portfolio. While the archive is being updated
+  nothing is passed on.
+- The payload holds ids, times, hail class and the number of locations, no
+  names. `event_exposure` with the `hailEventId` gives the locations.
+- Imported footprints, historic days and scenarios are not reported.
+- A poll that passed something on is filed in the AI record book, an empty
+  one is not.
+- Limits: the archive covers only the time the app ran, so hail during a
+  longer pause is missing without a sign. Radar shows where hail was likely,
+  not damage. Few hosts support the extension yet, and it has not been tried
+  with one.
 
 ### Remote control
 

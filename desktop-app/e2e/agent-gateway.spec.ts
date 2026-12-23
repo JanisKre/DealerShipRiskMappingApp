@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
+import { readZipEntries } from "../src/main/services/io/zip";
 import type { DrmApi } from "../src/preload";
 import { dismissModelWizard, launchApp, type LaunchedApp } from "./app";
 
@@ -242,7 +243,7 @@ test("AG-UI: without an AI provider the run ends with RUN_ERROR", async () => {
   expect(events.at(-1)?.type).toBe("RUN_ERROR");
 });
 
-test("the settings offer a prompt, a command and a Claude Desktop entry to copy", async () => {
+test("the settings offer a prompt and a command to copy, and the Claude Desktop extension", async () => {
   await page.getByRole("link", { name: "Einstellungen" }).click();
   await page.getByRole("tab", { name: "KI" }).click();
   // Only the AI assistant starts open on the AI tab.
@@ -254,19 +255,48 @@ test("the settings offer a prompt, a command and a Claude Desktop entry to copy"
     .click();
   await expect(page.getByText("In Claude einbinden")).toBeVisible();
   const shown = await page.locator("pre").allInnerTexts();
-  expect(shown).toHaveLength(3);
+  expect(shown).toHaveLength(2);
   expect(shown[0]).toContain("Binde die Desktop-App");
   expect(shown[1]).toContain(
     `claude mcp add --transport http dealership-risk ${BASE}/mcp`,
   );
-  expect(shown[2]).toContain('"mcp-remote@');
-  // The token is hidden on screen in all three.
+  await expect(page.getByText("Erweiterung für Claude Desktop")).toBeVisible();
+  // The token is hidden on screen in both.
   expect(shown.join("\n")).not.toContain(token);
   expect(shown[1]).toContain("Bearer ••••••••");
   const dir = process.env.DRM_E2E_SCREENSHOTS;
   if (dir) {
     await page.getByText("In Claude einbinden").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${dir}/gateway-connect-claude.png` });
+  }
+});
+
+test("the Claude Desktop extension is saved without the token", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "drm-mcpb-"));
+  const file = join(dir, "app.mcpb");
+  // The native dialog cannot be driven: it answers with a path.
+  await launched.app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = () =>
+      Promise.resolve({ canceled: false, filePath });
+  }, file);
+  try {
+    await page.getByRole("button", { name: "Erweiterung speichern" }).click();
+    await expect(page.getByText("Erweiterung gespeichert")).toBeVisible();
+    const entries = new Map(
+      readZipEntries(readFileSync(file)).map((e) => [
+        e.name,
+        e.read().toString("utf8"),
+      ]),
+    );
+    const manifest = JSON.parse(entries.get("manifest.json")!) as {
+      user_config: { port: { default: number } };
+    };
+    expect(manifest.user_config.port.default).toBe(PORT);
+    // Bundled into the build as text, not as a path.
+    expect(entries.get("server/index.js")).toContain('host: "127.0.0.1"');
+    expect([...entries.values()].join()).not.toContain(token);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

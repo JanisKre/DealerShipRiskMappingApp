@@ -1,4 +1,6 @@
-import { app, clipboard, type BrowserWindow } from "electron";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { app, clipboard, dialog, type BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc-channels";
 import {
   DEFAULT_GATEWAY_SETTINGS,
@@ -30,6 +32,7 @@ import {
   getSettings,
   hasGatewayToken,
 } from "../../core/settings.service";
+import { claudeDesktopPackage } from "./claude-desktop-package";
 import { WindowAppControl } from "./app-control";
 import { AnalysisTaskStore } from "./mcp-tasks";
 import { AgentGatewayServer } from "./server";
@@ -149,6 +152,13 @@ export async function syncAgentGateway(restart = false): Promise<void> {
         radarHail: archivedRadarHail,
         hailEvents: storedHailEvents,
         hailEvent: hailEventDetail,
+        radarArchive: () => {
+          const { to } = archiveSpan();
+          return {
+            to: to ? Date.parse(to) : null,
+            syncing: radarHailSyncing(),
+          };
+        },
       },
       token: ensureGatewayToken(),
       appVersion: app.getVersion(),
@@ -192,6 +202,25 @@ export function copyGatewaySetup(text: string): boolean {
   if (!token || !text.includes(GATEWAY_TOKEN_PLACEHOLDER)) return false;
   clipboard.writeText(text.split(GATEWAY_TOKEN_PLACEHOLDER).join(token));
   return true;
+}
+
+/** Asks where to save the extension file for Claude Desktop; null: cancelled. */
+export async function saveClaudeDesktopPackage(
+  win: BrowserWindow | null,
+): Promise<string | null> {
+  const options = {
+    defaultPath: join(app.getPath("downloads"), "dealership-risk-mapping.mcpb"),
+    filters: [{ name: "Claude Desktop", extensions: ["mcpb"] }],
+  };
+  const { canceled, filePath } = win
+    ? await dialog.showSaveDialog(win, options)
+    : await dialog.showSaveDialog(options);
+  if (canceled || !filePath) return null;
+  await writeFile(
+    filePath,
+    claudeDesktopPackage(agentGatewayStatus().port, app.getVersion()),
+  );
+  return filePath;
 }
 
 /** New token; running clients must be given the new one. */
