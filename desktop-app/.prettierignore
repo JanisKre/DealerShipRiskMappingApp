@@ -1,1 +1,3 @@
 src/demo/public/
+# Generated test data, compared number by number (docs/risk-model.md, "Hail engine")
+src/shared/hail-engine/__fixtures__/**/*.json
