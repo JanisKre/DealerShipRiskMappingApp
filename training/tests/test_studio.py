@@ -157,7 +157,7 @@ class ReviewServer(unittest.TestCase):
         policy = headers["Content-Security-Policy"]
         self.assertIn("frame-ancestors 'none'", policy)
         nonce = re.search(r"script-src 'nonce-([\w-]+)'", policy)[1]
-        self.assertEqual(re.findall(r"<script[^>]*>", page), [f'<script nonce="{nonce}">'])
+        self.assertEqual(re.findall(r"<script[^>]*>", page, re.IGNORECASE), [f'<script nonce="{nonce}">'])
         self.assertIn('content="right-token"', page)
         self.assertNotIn("__REVIEW_", page)
         self.assertNotIn(nonce, self.request("GET", "/")[1]["Content-Security-Policy"])
