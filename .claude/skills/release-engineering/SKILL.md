@@ -11,11 +11,16 @@ description: Prepare trustworthy Electron releases and release metadata without 
   delete them ("Release tags: immutable"). The workflow must not create tags
   itself.
 - Releases are immutable: a published release keeps its tag and its assets.
-  The workflow therefore builds into a draft, and the `publish-release` job
-  waits in the `release` environment for the maintainer's approval. A faulty
+  The build jobs therefore have a read-only token and only hand over workflow
+  artifacts. The `publish-release` job waits in the `release` environment for
+  the maintainer's approval, then checks, attests and publishes them with
+  `scripts/publish-release.mjs`. It installs no packages. A faulty
   release is fixed with a new version, never by replacing assets.
 - Release jobs do not use the npm cache, and checkouts set
-  `persist-credentials: false`.
+  `persist-credentials: false` and no `ref`: every job works on the commit
+  that started the run and checks that.
+- Only the push of a tag publishes. A run started by hand is a dry run. Do not
+  add inputs that choose another ref.
 - Build platform artifacts with `electron-builder`, then generate SHA-256
   checksums and a CycloneDX SBOM.
 - Generate GitHub build provenance attestations when the repository supports

@@ -58,8 +58,8 @@ These live in the repository settings and are not stored as files:
 - Workflows of pull requests from forks run only after the maintainer
   approves them ("Require approval for all external contributors").
 - Releases are immutable: once published, the tag and the assets are locked.
-- Environment `release`: the maintainer approves each publication; only `v*`
-  tags and `main` may deploy to it.
+- Environment `release`: the maintainer approves each run of the job that
+  creates and publishes a release; only `v*` tags and `main` may deploy to it.
 - Environment `model-publish`: the maintainer approves each upload to the
   Hugging Face Hub, without an admin bypass; only `main` may deploy to it.
 - Environment `github-pages`: only `main` may deploy.

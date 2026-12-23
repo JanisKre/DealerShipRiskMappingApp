@@ -217,17 +217,19 @@ Hardening of the packaged app and its supply chain:
   against the SHA-512 in the same GitHub release, and the macOS download is
   checked against the SHA-256 GitHub lists for that release. Both checks
   prove that the file is the one in the release, not who built it, so
-  whoever controls the maintainer's GitHub account (or the release
-  workflow) can ship an update, on macOS too since the app replaces itself
+  whoever controls the maintainer's GitHub account (or another one that may
+  write releases, or the release workflow) can ship an update, on macOS too since the app replaces itself
   there. A signed macOS build would use Electron's updater, which checks
   the publisher, instead of the app's own swap.
   Until Windows code signing and macOS notarization are in place, that
   account needs a phishing-resistant second factor (passkey or security
   key); release tags can only be created by admins ("Protect release tags"
   ruleset, active) and can be neither moved nor deleted ("Release tags:
-  immutable", active, no bypass), a release is published
-  only after the maintainer approves it and is immutable from then on (tag
-  and assets are locked), and every release carries checksums, an SBOM and a
+  immutable", active, no bypass). The release workflow builds the commit of
+  the tag with a read-only token; after the maintainer's approval a separate
+  job checks the files against the build, creates the release and publishes
+  it. It is immutable from then on (tag and assets are locked), and every
+  release carries checksums, an SBOM and a
   build-provenance attestation (`gh attestation verify <file> --repo
 JanisKre/DealerShipRiskMappingApp --signer-workflow
 JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml --source-ref

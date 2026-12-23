@@ -22,11 +22,14 @@ gh attestation verify dealership-risk-desktop-win-x64.msi \
   --signer-workflow JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml \
   --source-ref refs/tags/v0.8.1 \
   --deny-self-hosted-runners
+gh release verify-asset v0.8.1 dealership-risk-desktop-win-x64.msi \
+  --repo JanisKre/DealerShipRiskMappingApp
 ```
 
-Use the tag of the release you downloaded in `--source-ref`. Release tags
-can only be created by the maintainer and never moved, so this rejects an
-attestation that a workflow on any other branch could have produced.
+Use the tag of the release you downloaded in both commands. The first shows
+which workflow and tag the installer was built from, the second that it is
+one of the files locked in that release. Release tags can only be created by
+the maintainer and never moved.
 
 | Platform | File                                         | Scope                         | Use for                                             |
 | -------- | -------------------------------------------- | ----------------------------- | --------------------------------------------------- |

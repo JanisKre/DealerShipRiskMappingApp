@@ -68,6 +68,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Electron 45.8.2** (Chromium 156.0.8078.159, Node.js 24.24.0; before
   45.7.0). It brings the fixes Electron took over from Chromium, V8, ANGLE,
   Dawn, PDFium and Skia since 9 December.
+- **Release workflow split into building and publishing.** The build runs with
+  a read-only token on the commit of the tag and hands its files over as
+  workflow artifacts. After approval, a separate job that installs no packages
+  checks the file list and checksums, attests the installers, creates the
+  release itself and compares every uploaded file before it publishes. A run
+  started by hand only builds.
 
 ### Removed
 

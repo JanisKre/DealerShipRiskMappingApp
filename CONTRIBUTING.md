@@ -98,10 +98,21 @@ git push origin v0.2.0
 ```
 
 Only repository admins can push a `v*` tag, and a pushed tag can be neither
-moved nor deleted. The workflow builds into a draft release; the maintainer
-then approves the `publish-release` job (environment `release`). Published
-releases are immutable: the tag and the assets are locked, so a faulty
-release is followed by a new version.
+moved nor deleted. The workflow builds the installers and keeps them as
+artifacts of the run (`installers-…`), where they can be inspected; it stops
+early if the tag is not the version in `package.json`. The maintainer then
+approves the `publish-release` job (environment `release`):
+it checks the file list and checksums, attests the installers, creates the
+release and publishes it (`desktop-app/scripts/publish-release.mjs`). The job
+never takes over an existing release or draft; if it reports one, check where
+it comes from, delete the draft and run the failed job again. A new installer
+target has to be added to the file list in that script; a test compares it
+with `electron-builder.json`. Published releases are immutable: the tag and
+the assets are locked, so a faulty release is followed by a new version.
+
+Starting the workflow by hand is a dry run: it builds the chosen branch,
+checks the resulting files and publishes nothing. Do one before a tag when the
+workflow, the script or an installer target changed.
 
 Branch and tag rules are documented in
 [`.github/rulesets/README.md`](.github/rulesets/README.md).

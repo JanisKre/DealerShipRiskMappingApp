@@ -4,17 +4,9 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # A run started by hand is a dry run: it builds and keeps the installers as
+  # workflow artifacts. Only the push of a tag publishes.
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish the built artifacts to the GitHub release"
-        required: false
-        default: false
-        type: boolean
-      release_tag:
-        description: "Existing tag to build and publish (for example v0.2.0)"
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -28,20 +20,27 @@ env:
   # GPU/CUDA execution-provider binaries, which errors on some platforms.
   # This app only uses the bundled CPU execution provider, so skip it.
   ONNXRUNTIME_NODE_INSTALL: skip
-  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # No `ref`: checkout then takes the exact ref and commit that started the
+      # run. The step after it makes sure every job works on that commit.
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ env.RELEASE_TAG }}
+      - name: Check that this is the commit of the run
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
+      # A pushed tag cannot be moved: stop here if the version was not raised.
+      - name: Check that the tag is the version of the app
+        if: github.ref_type == 'tag'
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       # Dependency install scripts stay off. CI's npm 10 does not read the
       # allowScripts list in package.json, so every script in the tree would
       # run here, with this job's token. None is needed: better-sqlite3 loads
@@ -66,35 +65,10 @@ jobs:
       # overrides in package.json where upstream lags.
       - run: npm audit --omit=dev --audit-level=high
 
-  prepare-release:
+  # Builds with a read-only token: the many packages that run here can neither
+  # touch a release nor sign a provenance statement.
+  build:
     needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ env.RELEASE_TAG }}
-      - name: Ensure one draft release exists
-        if: github.event_name == 'push' || inputs.publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: .
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" --draft --title "Dealership Risk Mapping $RELEASE_TAG"
-          else
-            gh release create "$RELEASE_TAG" --draft --title "Dealership Risk Mapping $RELEASE_TAG" --generate-notes
-          fi
-
-  release:
-    needs: [verify, prepare-release]
-    permissions:
-      contents: write
-      attestations: write
-      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +82,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ env.RELEASE_TAG }}
+      - name: Check that this is the commit of the run
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
@@ -143,67 +119,102 @@ jobs:
           RELEASE_PLATFORM: ${{ matrix.os }}
         run: npm sbom --sbom-format cyclonedx --sbom-type application --omit dev > "release/SBOM-${RELEASE_PLATFORM}.cdx.json"
 
-      - name: Attest release artifacts
-        uses: actions/attest-build-provenance@v4.2.2
-        with:
-          subject-path: ${{ matrix.os == 'macos-latest' && 'desktop-app/release/*.dmg,desktop-app/release/*.pkg' || 'desktop-app/release/*.exe,desktop-app/release/*.msi' }}
-
-      - name: Upload checksums and SBOM
-        if: github.event_name == 'push' || inputs.publish
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_PLATFORM: ${{ matrix.os }}
-        run: gh release upload "$RELEASE_TAG" "release/SHA256SUMS-${RELEASE_PLATFORM}.txt" "release/SBOM-${RELEASE_PLATFORM}.cdx.json" --clobber
-
-      - name: Upload platform artifacts
-        if: github.event_name == 'push' || inputs.publish
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          shopt -s nullglob
-          files=(release/*.dmg release/*.dmg.blockmap release/*.pkg release/*.exe release/*.exe.blockmap release/*.msi release/latest*.yml)
-          ((${#files[@]})) || { echo "No platform artifacts found" >&2; exit 1; }
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
-
-      # A dry run (workflow_dispatch without publish) keeps the installers
-      # as workflow artifacts for a week, so a new target such as MSI or PKG
-      # can be installed and checked before a tag is pushed.
-      - name: Keep dry-run artifacts
-        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+      # The publish job takes exactly these files. A dry run keeps them for a
+      # week, so a new target can be installed and checked before a tag.
+      - name: Keep the built files
         uses: actions/upload-artifact@v7.0.2
         with:
           name: installers-${{ matrix.os }}
           path: |
             desktop-app/release/*.dmg
+            desktop-app/release/*.dmg.blockmap
             desktop-app/release/*.pkg
             desktop-app/release/*.exe
+            desktop-app/release/*.exe.blockmap
             desktop-app/release/*.msi
+            desktop-app/release/latest*.yml
             desktop-app/release/SHA256SUMS-*.txt
             desktop-app/release/SBOM-*.cdx.json
           if-no-files-found: error
-          retention-days: 7
+          # A job that is run again replaces the files of its first attempt.
+          overwrite: true
+          # An approval can wait for up to 30 days.
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
-  publish-release:
-    needs: release
-    if: github.event_name == 'push' || inputs.publish
+  # Also part of a dry run, so that a wrong file list shows before a tag is
+  # pushed and before anyone approves.
+  check-files:
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # The "release" environment requires the maintainer's approval and only
-    # accepts v* tags and main. Until then the release stays a draft, so the
-    # built artifacts can be inspected first. Publishing is final: releases
-    # are immutable, the tag and the assets cannot be changed afterwards.
-    environment: release
+    timeout-minutes: 10
     permissions:
-      contents: write
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ env.RELEASE_TAG }}
-      - name: Publish release
+      - name: Check that this is the commit of the run
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      - name: Fetch the files built by this run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: .
-        run: gh release edit "$RELEASE_TAG" --draft=false --title "Dealership Risk Mapping $RELEASE_TAG"
+        run: |
+          for os in macos-latest windows-2022; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "installers-$os" --dir release
+          done
+      - name: Check the file list and checksums
+        run: node scripts/publish-release.mjs check release
+
+  publish-release:
+    needs: check-files
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The "release" environment requires the maintainer's approval and only
+    # accepts v* tags and main. Until then there is no release and no draft;
+    # the built files can be inspected as artifacts of the run. Publishing is
+    # final: releases are immutable, the tag and the assets cannot be changed
+    # afterwards.
+    environment: release
+    permissions:
+      actions: read
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that this is the commit of the run
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      # Installs no packages: this job may write releases.
+      - name: Fetch the files built by this run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for os in macos-latest windows-2022; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "installers-$os" --dir release
+          done
+      - name: Check the file list and checksums
+        run: node scripts/publish-release.mjs check release
+      - name: Attest release artifacts
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: |
+            desktop-app/release/*.dmg
+            desktop-app/release/*.pkg
+            desktop-app/release/*.exe
+            desktop-app/release/*.msi
+      - name: Create, check and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: RELEASE_COMMIT="$(git rev-parse HEAD)" node scripts/publish-release.mjs publish release
