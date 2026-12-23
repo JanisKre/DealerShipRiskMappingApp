@@ -1,12 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateStatus } from "@shared/ipc-schema";
 
+// A folder that does not exist: the service clears its update folder after
+// a swap, and a test must not delete anything real.
+const TEMP = "/nonexistent-drm-update-test";
+const BUNDLE = "/Applications/Dealership Risk Mapping.app";
+const STAGED = `${TEMP}/dealership-risk-update/staged/Dealership Risk Mapping.app`;
+
 const electron = vi.hoisted(() => ({
   app: {
     isPackaged: true,
     runningUnderARM64Translation: false,
     getVersion: () => "0.8.0",
-    getPath: () => "/tmp",
+    getPath: (name: string) =>
+      name === "exe"
+        ? "/Applications/Dealership Risk Mapping.app/Contents/MacOS/Dealership Risk Mapping"
+        : "/nonexistent-drm-update-test",
+    once: vi.fn(),
+    relaunch: vi.fn(),
+    quit: vi.fn(),
   },
   shell: { openPath: vi.fn(async () => "") },
 }));
@@ -16,6 +28,12 @@ vi.mock("./policy.service", () => ({ updateChecksPolicy: () => undefined }));
 vi.mock("./settings.service", () => ({ getSettings: () => ({}) }));
 const downloadInstaller = vi.hoisted(() => vi.fn());
 vi.mock("./update-download", () => ({ downloadInstaller }));
+const macInstall = vi.hoisted(() => ({
+  replaceableBundle: vi.fn(),
+  stageFromDiskImage: vi.fn(),
+  swapBundle: vi.fn(),
+}));
+vi.mock("./update-mac-install", () => macInstall);
 
 const SHA = "54ce7adcfe701e66e13d8f0e5f92a4625c1dca5e18482697b4f70ed74efa6c3a";
 const asset = (
@@ -49,7 +67,18 @@ describe("update service on macOS", () => {
   beforeEach(() => {
     electron.app.runningUnderARM64Translation = false;
     electron.shell.openPath.mockClear();
+    electron.app.once.mockReset();
+    electron.app.relaunch.mockReset();
+    electron.app.quit.mockReset();
     downloadInstaller.mockReset();
+    macInstall.stageFromDiskImage.mockReset();
+    macInstall.swapBundle.mockReset();
+    // The disk-image tests: an app the user may not replace.
+    macInstall.replaceableBundle.mockReset();
+    macInstall.replaceableBundle.mockReturnValue({
+      reason: "the app belongs to another user",
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -64,7 +93,7 @@ describe("update service on macOS", () => {
         onProgress(0.004);
         onProgress(0.5);
         onProgress(1);
-        return "/tmp/dealership-risk-update/checked.dmg";
+        return `${TEMP}/dealership-risk-update/checked.dmg`;
       },
     );
     const service = await loadService("darwin");
@@ -87,10 +116,10 @@ describe("update service on macOS", () => {
       sha256: SHA,
     });
     expect(downloadInstaller.mock.calls[0]?.[1]).toBe(
-      "/tmp/dealership-risk-update",
+      `${TEMP}/dealership-risk-update`,
     );
     expect(electron.shell.openPath).toHaveBeenCalledExactlyOnceWith(
-      "/tmp/dealership-risk-update/checked.dmg",
+      `${TEMP}/dealership-risk-update/checked.dmg`,
     );
     // Progress below one percent is not worth a status message.
     expect(
@@ -131,7 +160,6 @@ describe("update service on macOS", () => {
     downloadInstaller.mockRejectedValue(
       new Error("The download does not match the release's checksum"),
     );
-    vi.spyOn(console, "warn").mockImplementation(() => {});
     const service = await loadService("darwin");
     await service.checkForUpdates();
     const failed = await service.downloadUpdate();
@@ -144,6 +172,94 @@ describe("update service on macOS", () => {
     });
     expect(electron.shell.openPath).not.toHaveBeenCalled();
     expect(service.installUpdate()).toBe(false);
+  });
+
+  it("prepares the new app and swaps it in when the app quits", async () => {
+    latestRelease([asset("arm64")]);
+    macInstall.replaceableBundle.mockReturnValue({ bundle: BUNDLE });
+    macInstall.stageFromDiskImage.mockResolvedValue(STAGED);
+    downloadInstaller.mockResolvedValue(
+      `${TEMP}/dealership-risk-update/checked.dmg`,
+    );
+    const service = await loadService("darwin");
+
+    expect(await service.checkForUpdates()).toMatchObject({
+      state: "available",
+      canAutoInstall: true,
+    });
+    expect(await service.downloadUpdate()).toMatchObject({
+      state: "ready",
+      canAutoInstall: true,
+    });
+    expect(macInstall.stageFromDiskImage).toHaveBeenCalledExactlyOnceWith({
+      diskImage: `${TEMP}/dealership-risk-update/checked.dmg`,
+      version: "0.9.0",
+      stagingDir: `${TEMP}/dealership-risk-update/staged`,
+      mountRoot: TEMP,
+    });
+    // No Finder window: the image is not opened.
+    expect(electron.shell.openPath).not.toHaveBeenCalled();
+    // Nothing is swapped before the user asks for the restart.
+    expect(electron.app.once).not.toHaveBeenCalled();
+
+    expect(service.installUpdate()).toBe(true);
+    // A second click does not set up a second swap.
+    expect(service.installUpdate()).toBe(true);
+    expect(electron.app.relaunch).toHaveBeenCalledTimes(1);
+    expect(electron.app.once).toHaveBeenCalledExactlyOnceWith(
+      "quit",
+      expect.any(Function),
+    );
+    expect(macInstall.swapBundle).not.toHaveBeenCalled();
+
+    const atQuit = electron.app.once.mock.calls[0]?.[1] as () => void;
+    atQuit();
+    expect(macInstall.swapBundle).toHaveBeenCalledExactlyOnceWith(
+      BUNDLE,
+      STAGED,
+      `${TEMP}/dealership-risk-update/replaced/Dealership Risk Mapping.app`,
+    );
+  });
+
+  it("starts unchanged when the swap fails at quit", async () => {
+    latestRelease([asset("arm64")]);
+    macInstall.replaceableBundle.mockReturnValue({ bundle: BUNDLE });
+    macInstall.stageFromDiskImage.mockResolvedValue(STAGED);
+    macInstall.swapBundle.mockImplementation(() => {
+      throw new Error("EACCES");
+    });
+    downloadInstaller.mockResolvedValue("/x.dmg");
+    const service = await loadService("darwin");
+    await service.checkForUpdates();
+    await service.downloadUpdate();
+    service.installUpdate();
+    const atQuit = electron.app.once.mock.calls[0]?.[1] as () => void;
+    expect(() => atQuit()).not.toThrow();
+    // The relauncher still starts the app, which is the old one.
+    expect(electron.app.relaunch).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the disk image when the new app cannot be prepared", async () => {
+    latestRelease([asset("arm64")]);
+    macInstall.replaceableBundle.mockReturnValue({ bundle: BUNDLE });
+    macInstall.stageFromDiskImage.mockRejectedValue(
+      new Error("hdiutil: attach failed"),
+    );
+    downloadInstaller.mockResolvedValue("/x.dmg");
+    const service = await loadService("darwin");
+    await service.checkForUpdates();
+
+    expect(await service.downloadUpdate()).toMatchObject({
+      state: "ready",
+      canAutoInstall: false,
+      canDownload: true,
+    });
+    expect(electron.shell.openPath).toHaveBeenCalledExactlyOnceWith("/x.dmg");
+    // "Open disk image" opens it again; nothing restarts.
+    expect(service.installUpdate()).toBe(true);
+    expect(electron.shell.openPath).toHaveBeenCalledTimes(2);
+    expect(electron.app.relaunch).not.toHaveBeenCalled();
+    expect(electron.app.once).not.toHaveBeenCalled();
   });
 
   it("offers no in-app download on Linux", async () => {

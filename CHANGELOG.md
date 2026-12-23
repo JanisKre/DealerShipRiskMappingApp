@@ -9,16 +9,27 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **macOS: download the update in the app.** Until now a Mac only got a
-  link to the release page. The app now downloads the disk image for its
-  architecture, checks its size and SHA-256 against GitHub's listing of the
-  release and opens it; you drag the app into your Applications folder. An
-  Intel build running under Rosetta gets the Apple silicon build. This
-  works from this version on: 0.8.0 and older still show the link. Linux,
-  and a release without a listed checksum, keep the link.
+- **macOS: update in the app.** Until now a Mac only got a link to the
+  release page. The app now downloads the disk image for its architecture
+  and checks its size and SHA-256 against GitHub's listing of the release.
+  An app you installed yourself from the disk image then updates like on
+  Windows: "Download", then "Restart and install"; no Finder window, no
+  dragging. Where the app cannot replace itself (it belongs to another
+  user, as after a PKG or MDM install, or its folder is not writable), it
+  opens the checked disk image and you drag the app into your Applications
+  folder. An Intel build running under Rosetta gets the Apple silicon
+  build. This works from this version on: 0.8.0 and older still show the
+  link. Linux, and a release without a listed checksum, keep the link.
 - **A waiting update stays visible.** The sidebar shows "Update to …
   available" above the settings until the update is installed; before, only
   a 15-second notice at start-up pointed to it.
+
+### Security
+
+- **The macOS app replaces itself without a publisher check.** The builds
+  are not signed, so the update is only checked against the checksum in
+  the same GitHub release, as on Windows. Whoever controls the release can
+  ship an update (SECURITY.md, known limitations).
 
 ### Changed
 

@@ -31,7 +31,7 @@ attestation that a workflow on any other branch could have produced.
 | Platform | File                                         | Scope                         | Use for                                             |
 | -------- | -------------------------------------------- | ----------------------------- | --------------------------------------------------- |
 | Windows  | `dealership-risk-desktop-win-x64.msi`        | per machine                   | Software distribution (Intune, SCCM/MECM, GPO)      |
-| Windows  | `dealership-risk-desktop-win-x64.exe` (NSIS) | per user                      | Single installs; the only build that updates itself |
+| Windows  | `dealership-risk-desktop-win-x64.exe` (NSIS) | per user                      | Single installs; updates itself                     |
 | macOS    | `dealership-risk-desktop-mac-<arch>.pkg`     | per machine (`/Applications`) | MDM (Jamf, Intune, Kandji)                          |
 | macOS    | `dealership-risk-desktop-mac-<arch>.dmg`     | drag and drop                 | Single installs                                     |
 | Linux    | AppImage, built from source (`npm run dist`) | per user                      | Not published as a release file                     |
@@ -64,11 +64,13 @@ user next to the MSI. Roll new versions out as MSI instead.
 sudo installer -pkg dealership-risk-desktop-mac-arm64.pkg -target /
 ```
 
-Unsigned macOS builds cannot install an update themselves. The app offers
-to download the disk image (DMG) of the new version, checks it and opens
-it; the user then drags the app into the Applications folder, which needs
-administrator rights where the PKG installed it. For managed Macs, set
-`"updateChecks": false` in the policy and roll updates out through the MDM.
+An app installed from the PKG belongs to root, so it does not replace
+itself: the app offers to download the disk image (DMG) of the new
+version, checks it and opens it, and the user drags the app into the
+Applications folder, which needs administrator rights. For managed Macs,
+set `"updateChecks": false` in the policy and roll updates out through the
+MDM. An app the user dragged in from the DMG belongs to that user and
+updates itself, see [Updates and rollback](#updates-and-rollback).
 
 ### Unsigned builds
 
@@ -315,8 +317,12 @@ quietly.
   off. Only the NSIS build on Windows downloads and installs an update
   (SHA-512 from `latest.yml`). macOS builds download the DMG for their
   architecture from `github.com` (size and SHA-256 from the release
-  listing), keep it in the user's temporary folder and open it; the user
-  installs it. Linux builds link to the release page.
+  listing) into the user's temporary folder. If the app belongs to the
+  user, lies in a folder that user may write and on the same volume as the
+  temporary folder, it copies the new app out of the image and swaps
+  itself for it on "Restart and install", without administrator rights;
+  otherwise it opens the image and the user installs it. Linux builds link
+  to the release page.
 - A new version may update the database schema. Before it does, the app
   copies `dealership-risk.db` to
   `dealership-risk.db.backup-<UTC time>` in the data folder and keeps the
