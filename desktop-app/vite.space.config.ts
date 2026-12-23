@@ -2,10 +2,11 @@ import { appendFileSync, copyFileSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import release from "./src/shared/model-release.json";
 import tailwindcss from "@tailwindcss/vite";
 
-// The page may load its own files and, for the model, Hugging Face and its
-// download hosts. Images stay on the page. Build only: the dev server injects
+// The page may load its own files and, for the model, its repo on Hugging Face
+// and their download hosts. Images stay on the page. Build only: the dev server injects
 // an inline React Refresh preamble.
 const CSP = [
   "default-src 'self'",
@@ -13,7 +14,7 @@ const CSP = [
   "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob:",
-  "connect-src 'self' https://huggingface.co https://*.hf.co",
+  `connect-src 'self' https://huggingface.co/${release.huggingFace.repository}/ https://*.hf.co`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

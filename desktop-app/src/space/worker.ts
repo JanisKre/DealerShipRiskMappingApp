@@ -42,6 +42,8 @@ function openSession(runtime: Blob): Promise<ort.InferenceSession> {
 }
 
 self.onmessage = async (event: MessageEvent<CountRequest>): Promise<void> => {
+  // Messages of the page that started this worker carry no origin.
+  if (event.origin !== "") return;
   const { runtime, image, metersPerPixel } = event.data;
   let step: "model" | "count" = "model";
   try {
