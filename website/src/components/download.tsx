@@ -57,7 +57,7 @@ export function DownloadCards(): React.JSX.Element {
   const detected = detectPlatform(navigator.userAgent);
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2">
       {DOWNLOADS.map((d) => {
         const Icon = d.os === "macOS" ? Laptop : Monitor;
         const recommended = d.platform === detected;

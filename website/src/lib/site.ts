@@ -57,7 +57,7 @@ export const SAMPLE_DATASETS: SampleDataset[] = [
   xlsx: `${DATASET_FILE_BASE}${d.locations}.xlsx`,
 }));
 
-export type Platform = "mac-arm64" | "mac-x64" | "win-x64";
+export type Platform = "mac-arm64" | "win-x64";
 
 export interface DownloadOption {
   platform: Platform;
@@ -76,24 +76,12 @@ export const DOWNLOADS: DownloadOption[] = [
     os: "macOS",
     label: "Apple Silicon",
     detail: {
-      en: "M1 and newer · .dmg",
-      de: "M1 und neuer · .dmg",
-      fr: "M1 et plus récents · .dmg",
+      en: "M1 and newer, no Intel Macs · .dmg",
+      de: "M1 und neuer, keine Intel-Macs · .dmg",
+      fr: "M1 et plus récents, pas de Mac Intel · .dmg",
     },
     file: "dealership-risk-desktop-mac-arm64.dmg",
     href: `${DOWNLOAD_BASE}/dealership-risk-desktop-mac-arm64.dmg`,
-  },
-  {
-    platform: "mac-x64",
-    os: "macOS",
-    label: "Intel",
-    detail: {
-      en: "Intel Macs · .dmg",
-      de: "Intel-Macs · .dmg",
-      fr: "Mac Intel · .dmg",
-    },
-    file: "dealership-risk-desktop-mac-x64.dmg",
-    href: `${DOWNLOAD_BASE}/dealership-risk-desktop-mac-x64.dmg`,
   },
   {
     platform: "win-x64",
@@ -114,7 +102,8 @@ export const MAC_QUARANTINE_COMMAND =
 
 /**
  * Best guess from the user agent. Browsers hide the Mac CPU type, so every
- * Mac maps to Apple Silicon; the Intel build stays one click away.
+ * Mac maps to Apple Silicon. The Intel build is not offered: the files of
+ * v0.8.0 and v0.8.1 lack native modules for Intel.
  */
 export function detectPlatform(userAgent: string): Platform | null {
   if (/Windows/i.test(userAgent)) return "win-x64";

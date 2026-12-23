@@ -13,8 +13,10 @@ locally for a single user and is open source (AGPL-3.0).
 ## Download
 
 - [macOS, Apple Silicon](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/dealership-risk-desktop-mac-arm64.dmg)
-- [macOS, Intel](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/dealership-risk-desktop-mac-x64.dmg)
 - [Windows x64](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/dealership-risk-desktop-win-x64.exe)
+
+There is currently no working build for Intel Macs: the `mac-x64` files of
+v0.8.0 and v0.8.1 lack native modules for Intel and most likely do not start.
 
 The builds are not code-signed yet. On macOS the app is reported as damaged.
 Move it to Applications and clear the quarantine flag:
@@ -27,8 +29,8 @@ On Windows, SmartScreen warns about an unknown publisher. Click "More info",
 then "Run anyway". For Linux, build an AppImage from source with `npm run dist`.
 
 For managed rollouts there are per-machine installers: a Windows MSI
-(`dealership-risk-desktop-win-x64.msi`) and macOS packages
-(`dealership-risk-desktop-mac-arm64.pkg`, `…-mac-x64.pkg`) on the
+(`dealership-risk-desktop-win-x64.msi`) and a macOS package
+(`dealership-risk-desktop-mac-arm64.pkg`, Apple Silicon only) on the
 [releases page](https://github.com/JanisKre/DealerShipRiskMappingApp/releases),
 from the first release after December 2026. The
 [administrator guide](./docs/admin-guide.md) covers silent installation,

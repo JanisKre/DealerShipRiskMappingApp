@@ -36,8 +36,10 @@ attestation that a workflow on any other branch could have produced.
 | macOS    | `dealership-risk-desktop-mac-<arch>.dmg`     | drag and drop                 | Single installs                                     |
 | Linux    | AppImage, built from source (`npm run dist`) | per user                      | Not published as a release file                     |
 
-`<arch>` is `arm64` (Apple silicon) or `x64` (Intel). The MSI and PKG targets
-were added in December 2026; check that the release you deploy carries them.
+`<arch>` is `arm64` (Apple silicon). Do not deploy the `x64` (Intel) files of
+v0.8.0 and v0.8.1: they lack native modules for Intel and most likely do not
+start. The MSI and PKG targets were added in December 2026; check that the
+release you deploy carries them.
 
 ### Windows (MSI)
 

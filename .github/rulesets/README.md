@@ -9,16 +9,19 @@ apply it, so that a change to the rules shows up in the history.
 | `main-integrity.json`     | Main: integrity (no bypass)         | nobody      | No force-push, no deletion, linear history on `main`                                            |
 | `main-review-and-ci.json` | Main: review and CI                 | repo admins | Pull request, code-owner approval, required checks, CodeQL results, signed commits, squash only |
 | `tags-immutable.json`     | Release tags: immutable (no bypass) | nobody      | `v*` and `model-*` tags cannot be moved or deleted                                              |
-| `tags-creation.json`      | Protect release tags                | repo admins | Only admins create `v*` and `model-*` tags, and the tags must be signed                         |
+| `tags-creation.json`      | Protect release tags                | repo admins | Only admins create tags, whatever their name, and the tags must be signed                       |
 
 Both rulesets that carry an admin bypass also require signatures
-(`required_signatures`: signed commits on `main`, signed tags for `v*` and
-`model-*`), as the JSON files and the live rulesets on GitHub say. A bypass
-applies to the whole ruleset, the signature rule included.
+(`required_signatures`: signed commits on `main`, signed tags), as the JSON
+files and the live rulesets on GitHub say. A bypass applies to the whole
+ruleset, the signature rule included.
 
 The split is deliberate. The maintainer pushes to `main` directly, so the
 review and CI rules carry an admin bypass. The rules that protect history do
 not: they bind the maintainer, every coding agent and every token alike.
+
+Tag creation covers every name, not only `v*` and `model-*`: the app's update
+check also reads a release tagged `1.2.3` without the `v`.
 
 ## Apply a change
 
