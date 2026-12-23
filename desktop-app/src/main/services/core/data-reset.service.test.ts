@@ -31,7 +31,14 @@ function userData(): string {
   ]) {
     writeFileSync(join(dir, file), "x");
   }
-  for (const folder of ["hail-zones", "logs", "models", "Local Storage"]) {
+  for (const folder of [
+    "hail-zones",
+    "hail-model",
+    "hail-model-cache",
+    "logs",
+    "models",
+    "Local Storage",
+  ]) {
     mkdirSync(join(dir, folder));
     writeFileSync(join(dir, folder, "file"), "x");
   }
@@ -65,6 +72,8 @@ describe("data reset", () => {
       "dealership-risk-cache.db",
       "dealership-risk-cache.db-wal",
       "hail-zones",
+      "hail-model",
+      "hail-model-cache",
       "logs",
       RESET_MARKER_FILE,
     ]) {
@@ -87,6 +96,8 @@ describe("data reset", () => {
       "dealership-risk.db-shm",
       "dealership-risk.db-wal",
       "dealership-risk.db.backup-2026-11-01T10-00-00-000Z",
+      "hail-model",
+      "hail-model-cache",
       "hail-zones",
       "logs",
     ]);

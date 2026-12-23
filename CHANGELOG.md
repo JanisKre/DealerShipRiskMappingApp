@@ -7,6 +7,27 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Hail model: events per location and storm-based accumulation**
+  (docs/risk-model.md, "Hail engine"). Without an installed model nothing
+  changes.
+  - With one, the hail EAL takes the frequency, class shares and loss amounts
+    of the model together, by location and lot size. Installing or replacing a
+    model offers a recalculation; reports, exports and the assistant say where
+    it was used. The tile's menu replaces or removes the model; after a
+    recalculation without it the app's own values apply again.
+  - New dashboard tile: loss levels of the existing business (annual mean,
+    largest hailstorm and year once in 200 years), clusters of locations hit
+    by the same hailstorms with a class, and each location of new business
+    against them. The accumulations by distance stay as the comparison.
+  - The model files are installed from a folder and checked against their
+    SHA-256; they are not shipped with the app. docs/risk-model.md,
+    "Open-data hail model", describes a model built only from public data, with
+    every parameter; the tile names the sources of the installed model.
+  - The simulation runs in its own process with a thread pool and keeps the
+    results per location on disk.
+
 ## [0.8.1] – 2026-12-23
 
 From this version on the app updates itself on macOS as well. The step to

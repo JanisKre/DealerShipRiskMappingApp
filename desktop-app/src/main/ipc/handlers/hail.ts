@@ -14,10 +14,25 @@ import {
 import { getHailHistory } from "../../services/hail/hail-history/hail-history.service";
 import { radarHailAt } from "../../services/hail/hail-history/radar-hail.service";
 import { getHailZoneOverlay } from "../../services/hail/hail-zone-overlay/overlay.service";
+import {
+  hailAssess,
+  hailModelStatus,
+  hailPortfolio,
+  installHailModel,
+  removeHailModel,
+} from "../../services/hail/hail-model/hail-model.service";
 import { fetchWeather } from "../../services/hail/weather.service";
-import { handle } from "../handle";
+import type { HailProgress } from "@shared/hail-engine/contract";
+import { handle, mainWindow } from "../handle";
 
-/** Weather, observed hail history, radar hail events and the zone overlay. */
+/** Progress of the hail engine to the window (one simulation at a time). */
+function sendHailProgress(progress: HailProgress): void {
+  const window = mainWindow();
+  if (window && !window.webContents.isDestroyed())
+    window.webContents.send(IPC.hailModelProgress, progress);
+}
+
+/** Weather, hail history, radar hail events, hail model and zone overlay. */
 export function registerHailHandlers(): void {
   handle(IPC.fetchWeather, ({ lat, lon }) => fetchWeather(lat, lon));
   handle(IPC.hailHistory, ({ lat, lon }) => getHailHistory(lat, lon));
@@ -35,4 +50,13 @@ export function registerHailHandlers(): void {
     saveScenario(name, source, cells),
   );
   handle(IPC.hailZoneOverlay, () => getHailZoneOverlay());
+  handle(IPC.hailModelStatus, () => hailModelStatus());
+  handle(IPC.hailModelInstall, () => installHailModel(mainWindow()));
+  handle(IPC.hailModelRemove, () => removeHailModel());
+  handle(IPC.hailModelPortfolio, ({ sites }) =>
+    hailPortfolio(sites, sendHailProgress),
+  );
+  handle(IPC.hailModelAssess, ({ book, candidates }) =>
+    hailAssess(book, candidates, sendHailProgress),
+  );
 }

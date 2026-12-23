@@ -38,6 +38,16 @@ export const IPC = {
   // Days worth loading for the as-if history (DWD station hail days)
   hailEventsSuggestDays: "hailEvents:suggestDays",
 
+  // Hail model (λ, p and S per location, storm-based accumulation); its files
+  // are installed from a folder into userData, never shipped with the app
+  hailModelStatus: "hailModel:status",
+  hailModelInstall: "hailModel:install", // opens a folder dialog in main
+  hailModelRemove: "hailModel:remove",
+  hailModelPortfolio: "hailModel:portfolio", // the existing business
+  hailModelAssess: "hailModel:assess", // new business against it
+  // Simulation progress (main -> renderer)
+  hailModelProgress: "hailModel:progress",
+
   // Vehicle detection
   detectVehicles: "detect:vehicles",
   detectVehiclesSweep: "detect:vehiclesSweep",

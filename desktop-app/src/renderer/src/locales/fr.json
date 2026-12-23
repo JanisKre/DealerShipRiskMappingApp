@@ -234,7 +234,10 @@
       "PORTFOLIO_NOT_SAVED": "Le portefeuille n’est pas encore enregistré.",
       "SERVICE_TIMEOUT": "Le service n’a pas répondu à temps.",
       "SERVICE_UNREACHABLE": "Le service est injoignable.",
-      "SERVICE_FAILED": "Le service a répondu par une erreur (HTTP {{status}})."
+      "SERVICE_FAILED": "Le service a répondu par une erreur (HTTP {{status}}).",
+      "HAIL_MODEL_MISSING": "Aucun modèle grêle n’est installé.",
+      "HAIL_MODEL_INVALID": "Le dossier ne contient pas de modèle grêle utilisable : un fichier manque, est endommagé ou d’un autre format.",
+      "HAIL_ENGINE_STOPPED": "Le calcul de grêle s’est arrêté de façon inattendue. Veuillez réessayer."
     },
     "pickDate": "Choisir une date",
     "loading": "Chargement…",
@@ -533,7 +536,8 @@
       "frequencyOrder_other": "λ dans les zones {{zones}} est inférieur à celui de la zone précédente – à vérifier.",
       "frequencyHigh_one": "λ en zone {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
       "frequencyHigh_other": "λ en zones {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
-      "severityCapped": "Les sévérités supérieures à la valeur par véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée."
+      "severityCapped": "Les sévérités supérieures à la valeur par véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée.",
+      "hailModel": "Un modèle grêle ({{version}}) est installé : les sites de sa zone utilisent sa fréquence, ses parts et ses dommages. Les valeurs de cette page valent pour tous les autres sites."
     },
     "resetUndo": "Annuler",
     "resetNothing": "Toutes les valeurs correspondent déjà aux valeurs par défaut",
@@ -1061,7 +1065,7 @@
       "diagnosticsSaved": "Diagnostic enregistré : {{name}}",
       "reset": {
         "title": "Supprimer toutes les données",
-        "hint": "Supprime de cet ordinateur les portefeuilles, conversations, tableaux de bord, réglages, clés API enregistrées, caches et journaux. Le modèle de détection est conservé.",
+        "hint": "Supprime de cet ordinateur les portefeuilles, conversations, tableaux de bord, réglages, clés API enregistrées, modèle grêle installé, caches et journaux. Le modèle de détection est conservé.",
         "button": "Supprimer toutes les données",
         "confirmTitle": "Supprimer toutes les données locales ?",
         "confirmText": "Tous les portefeuilles, conversations, tableaux de bord, réglages, clés API, caches et journaux seront définitivement supprimés. Cette action est irréversible : exportez d’abord ce que vous souhaitez conserver. L’application redémarre ensuite.",
@@ -1212,7 +1216,8 @@
       "topLocations": "Principaux sites par EAL grêle",
       "changes": "Changements depuis l’analyse",
       "stockTrend": "Stock dans le temps",
-      "seriesRanking": "Stock sur images d’archive"
+      "seriesRanking": "Stock sur images d’archive",
+      "hailEngine": "Cumul grêle (modèle de tempêtes)"
     },
     "detailDialog": {
       "imageryCountedOn": "Véhicules comptés sur",
@@ -1708,7 +1713,8 @@
       "ealCalibration": {
         "placeholder": "valeurs par défaut non calibrées",
         "own": "paramètres propres non calibrés",
-        "partial": "en partie valeurs par défaut inchangées"
+        "partial": "en partie valeurs par défaut inchangées",
+        "hailModel": "d’après le modèle grêle"
       },
       "assumedLots_one": "{{count}} site sans comptage ni limite réelle non compris",
       "assumedLots_other": "{{count}} sites sans comptage ni limite réelle non compris",
@@ -1830,7 +1836,11 @@
       "recalculate": "Recalculer",
       "done": "Tous les sites ont été calculés avec le modèle actuel",
       "failed_one": "{{count}} site n’a pas pu être recalculé",
-      "failed_other": "{{count}} sites n’ont pas pu être recalculés"
+      "failed_other": "{{count}} sites n’ont pas pu être recalculés",
+      "hailModel_one": "{{count}} site a été évalué sans le modèle grêle installé ({{version}}). Recalculez pour l’utiliser.",
+      "hailModel_other": "{{count}} sites ont été évalués sans le modèle grêle installé ({{version}}). Recalculez pour l’utiliser.",
+      "hailModelRemoved_one": "{{count}} site a été évalué avec un modèle grêle qui n’est plus installé. Recalculez pour utiliser les valeurs de l’application.",
+      "hailModelRemoved_other": "{{count}} sites ont été évalués avec un modèle grêle qui n’est plus installé. Recalculez pour utiliser les valeurs de l’application."
     },
     "staleParameters": {
       "title_one": "{{count}} site a été calculé avec d’autres paramètres que les paramètres actuels.",
@@ -1894,7 +1904,10 @@
         "postcode": "λ est la valeur du code postal dans le tableau de sinistres par code postal. Elle peut être supérieure ou inférieure à la moyenne de la zone de grêle ; le niveau d’aléa ne décrit que la zone.",
         "zone": "λ est la valeur de la zone de grêle dans les paramètres.",
         "provider": "λ provient du fournisseur de grêle choisi."
-      }
+      },
+      "formulaModel": "{{vehicles}} véhicules × {{frequency}} événements de grêle par an sur le site × {{severity}} = {{eal}}.",
+      "screeningShortModel": "Estimation du modèle grêle installé – pas une décision de tarification ou de souscription.",
+      "hailModel": "λ, parts de classes et dommages proviennent du modèle grêle {{version}}. Événements par an sur ce site : légers {{lambdaS}}, moyens {{lambdaM}}, graves {{lambdaL}} ; parts {{pS}} / {{pM}} / {{pL}}. Dommage moyen par véhicule du parc et par événement : {{sS}} / {{sM}} / {{sL}}."
     },
     "info": {
       "label": "Qu’est-ce que cela signifie ?",
@@ -1976,6 +1989,11 @@
         "what": "Sites en zone de grêle {{zone}} ou plus et leur part de l’exposition.",
         "how": "Zone de grêle d’après la table par code postal, sinon estimée à partir du score de grêle météorologique. Part = exposition de ces sites ÷ exposition totale.",
         "limits": "Les zones de grêle décrivent l’aléa régional, pas l’état du site individuel."
+      },
+      "hailEngine": {
+        "what": "Quels sites existants les mêmes orages de grêle touchent, quel dommage un orage peut causer et ce que chaque site d’affaires nouvelles y ajoute.",
+        "how": "Les sites parcourent un catalogue d’orages de grêle simulés. Un orage endommage un parc avec une probabilité qui dépend de sa force sur le parc et de la taille du parc ; le dommage est véhicules × dommage moyen par véhicule, moins la franchise, jusqu’à l’indemnité maximale. Les sites que touchent surtout les mêmes orages forment un cluster. Classe : dommage moyen du cluster dans les {{tail}} pires années face à celui de tout le portefeuille (moyen dès {{mid}}, élevé dès {{high}}). Les affaires nouvelles sont vérifiées site par site : rouge = aléa grêle élevé et cumul élevé, orange = l’un des deux, vert = aucun. Les sites refusés ne comptent pas. {{model}}",
+        "limits": "Le modèle repose sur une série radar courte, les différences régionales sont donc incertaines. Les classes sont relatives à ce portefeuille, pas des limites fixes en euros. Indications de criblage, pas une décision de souscription ou de prix."
       }
     },
     "table": {
@@ -2113,6 +2131,74 @@
         "copies_one": "Même vol deux fois (image du Land et copie Esri) : {{count}} paire, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
         "copies_other": "Même vol deux fois (image du Land et copie Esri) : {{count}} paires, écart moyen {{diff}} véhicules, {{within}} à 20 % près.",
         "hint": "Biais = détection des véhicules moins comptage à la main, additionné sur les images d’un groupe. Un groupe atteint le seuil à partir de {{sites}} sites avec un biais d’au plus ±10 % et 80 % de ses images à 20 % près. Les images grossières restent hors des chiffres jusqu’à ce qu’un changement de méthodologie les admette."
+      }
+    },
+    "hailEngine": {
+      "title": "Cumul grêle (modèle de tempêtes)",
+      "notInstalled": "Aucun modèle grêle installé",
+      "notInstalledHint": "Avec un modèle grêle, l’application calcule quels sites les mêmes orages de grêle touchent et ce que les affaires nouvelles y ajoutent. Les fichiers du modèle ne sont pas livrés avec l’application.",
+      "invalid": "Le modèle grêle installé est inutilisable",
+      "install": "Installer le modèle grêle…",
+      "installed": "Modèle grêle {{version}} installé",
+      "installFailed": "Modèle grêle non installé",
+      "manage": "Gérer le modèle grêle",
+      "replace": "Remplacer le modèle grêle…",
+      "remove": "Supprimer le modèle grêle…",
+      "removeTitle": "Supprimer le modèle grêle ?",
+      "removeText": "Le modèle grêle {{version}} et ses résultats de cumul sont supprimés de cet ordinateur. Les sites évalués avec ce modèle gardent leurs valeurs jusqu’au prochain calcul. Vous pouvez réinstaller le modèle depuis son dossier.",
+      "removeConfirm": "Supprimer",
+      "removed": "Modèle grêle supprimé",
+      "removeFailed": "Modèle grêle non supprimé",
+      "model": "Installé : {{version}}, {{storms}} orages de grêle simulés sur {{seasons}} saisons.",
+      "sources": "Sources du modèle : {{sources}}",
+      "description": "{{book}} sites existants, {{candidates}} sites d’affaires nouvelles.",
+      "capped_one": "Seul celui dont l’EAL grêle est la plus élevée est vérifié.",
+      "capped_other": "Les {{count}} dont l’EAL grêle est la plus élevée sont vérifiés.",
+      "calculate": "Calculer le cumul",
+      "recalculate": "Recalculer le cumul",
+      "failed": "Cumul grêle non calculé",
+      "stale": "Des sites ont changé depuis le dernier calcul.",
+      "noBook": "Marquez les affaires existantes pour calculer leur cumul.",
+      "progress": "Affaires existantes : {{done}} sites sur {{total}}. Le premier calcul peut durer plusieurs minutes.",
+      "progressNew": "Affaires nouvelles : {{done}} sites sur {{total}}.",
+      "kpi": {
+        "annualMean": "Dommage attendu par an, net",
+        "oep200": "Plus grand orage de grêle, une fois en 200 ans",
+        "aep200": "Dommage d’une année, une fois en 200 ans",
+        "tail": "Plus grand orage de grêle, moyenne des {{tail}} pires années"
+      },
+      "classes": "Clusters par classe : {{high}} élevés, {{mid}} moyens, {{low}} faibles.",
+      "comparison": "{{storm}} clusters comptent deux sites ou plus ; selon la distance (≤ {{radius}} km), il y en a {{distance}}.",
+      "offGrid_one": "{{count}} site se trouve hors de la zone du modèle.",
+      "offGrid_other": "{{count}} sites se trouvent hors de la zone du modèle.",
+      "cluster": "Cluster (plus grand site)",
+      "stormsPerYear": "Orages de grêle dommageables par an",
+      "oep200": "Plus grand orage de grêle, une fois en 200 ans",
+      "share": "Part des {{tail}} pires années",
+      "classLabel": "Classe",
+      "newBusiness": "Affaires nouvelles face aux affaires existantes",
+      "site": "Site",
+      "events": "Événements de grêle par an",
+      "mix": "Légers / moyens / graves",
+      "joins": "Rejoint le cluster de",
+      "ownCluster": "aucun",
+      "classChange": "Classe du cluster",
+      "shareAfter": "puis {{share}} du portefeuille",
+      "tailChange": "Variation du plus grand orage de grêle, moyenne des {{tail}} pires années",
+      "check": "Vérification",
+      "outside": "Hors de la zone du modèle grêle",
+      "hazardFlag": "aléa grêle élevé ({{index}} × moyenne)",
+      "accumulationFlag": "cumul élevé",
+      "noFlag": "rien à signaler",
+      "class": {
+        "low": "faible",
+        "mid": "moyen",
+        "high": "élevé"
+      },
+      "light": {
+        "green": "vert",
+        "amber": "orange",
+        "red": "rouge"
       }
     }
   },

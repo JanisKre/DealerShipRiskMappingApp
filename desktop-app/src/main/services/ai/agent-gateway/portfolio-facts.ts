@@ -35,7 +35,7 @@ import {
 export const SCREENING_LIMITATIONS = [
   "Hail EAL = vehicles counted on the lot × damaging hail events per year in the hail zone × expected loss per vehicle and event.",
   "All amounts are screening estimates, not an insurance, engineering or legal decision.",
-  "Hail frequency and loss per vehicle are default values from a postcode loss table without a documented data source, unless the user calibrated them.",
+  "Hail frequency and loss per vehicle are default values from a postcode loss table without a documented data source, unless the user calibrated them or frequencySource is hailModel (then damagesPerVehicleYear counts events at the lot and lossPerDamagedVehicleEur is the average over all vehicles on it).",
   "A location without a vehicle count has no hail EAL (not 0 EUR) and is left out of totals.",
 ] as const;
 
@@ -214,6 +214,8 @@ export interface LocationEvidence {
     hailZone: number;
     hailZoneSource: string;
     damagesPerVehicleYear: number;
+    /** hailModel, postcode, zone or provider; null on older results. */
+    frequencySource: string | null;
     lossPerDamagedVehicleEur: number;
     stockRange: {
       images: number;
@@ -276,6 +278,7 @@ export function locationEvidence(
           hailZone: detail.zone,
           hailZoneSource: detail.zoneSource,
           damagesPerVehicleYear: detail.frequency,
+          frequencySource: detail.frequencySource ?? null,
           lossPerDamagedVehicleEur: detail.meanSeverityEur,
           stockRange: detail.stockRange
             ? {

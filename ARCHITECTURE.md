@@ -165,7 +165,7 @@ dealership-risk-desktop/
 │  │  ├─ ipc/                  # handle.ts: validated wrapper; handlers/: per domain
 │  │  ├─ services/             # boundary, detection, risk, … (map: services/README.md)
 │  │  ├─ db/                   # database.ts, versioned migrations, *.repo.ts
-│  │  └─ workers/              # onnx-inference, overture-dealers (utilityProcess)
+│  │  └─ workers/              # onnx-inference, overture-dealers, hail-engine (utilityProcess)
 │  ├─ preload/
 │  │  ├─ index.ts              # contextBridge → window.api
 │  │  └─ index.d.ts

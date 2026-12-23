@@ -718,20 +718,34 @@ export function hailFrequencyForZone(
  */
 export function meanHailSeverityEur(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  model?: HailModelSeverity,
 ): number {
-  return hailSeverityClasses(parameters).reduce(
+  return hailSeverityClasses(parameters, model).reduce(
     (sum, c) => sum + c.weight * c.lossEur,
     0,
   );
 }
 
 /**
+ * Class shares and severities of the hail model at a location. They replace
+ * those of the parameters where its λ is used (`HailEalDetail.hailModel`).
+ */
+export interface HailModelSeverity {
+  pS: number;
+  pM: number;
+  pL: number;
+  severityEur: { S: number; M: number; L: number };
+}
+
+/**
  * The three severity classes as normalized weights (p_k / Σ p) and loss
  * per vehicle S_k, each S_k capped at the vehicle value. Empty when the
- * shares sum to zero.
+ * shares sum to zero. `model`: the hail model's shares and severities
+ * instead of the parameters'.
  */
 export function hailSeverityClasses(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
+  model?: HailModelSeverity,
 ): Array<{ weight: number; lossEur: number }> {
   // A loss per vehicle above the vehicle's value is not possible; an edited
   // severity is capped there (no cap without a vehicle value).
@@ -739,11 +753,17 @@ export function hailSeverityClasses(
     parameters.vehicleValueCarEur > 0
       ? parameters.vehicleValueCarEur
       : Number.POSITIVE_INFINITY;
-  const classes = [
-    [parameters.hailShareSmall, parameters.hailSeveritySmallEur],
-    [parameters.hailShareMedium, parameters.hailSeverityMediumEur],
-    [parameters.hailShareLarge, parameters.hailSeverityLargeEur],
-  ] as const;
+  const classes: ReadonlyArray<readonly [number, number]> = model
+    ? [
+        [model.pS, model.severityEur.S],
+        [model.pM, model.severityEur.M],
+        [model.pL, model.severityEur.L],
+      ]
+    : [
+        [parameters.hailShareSmall, parameters.hailSeveritySmallEur],
+        [parameters.hailShareMedium, parameters.hailSeverityMediumEur],
+        [parameters.hailShareLarge, parameters.hailSeverityLargeEur],
+      ];
   const shareSum = classes.reduce((sum, [share]) => sum + share, 0);
   if (shareSum <= 0) return [];
   return classes.map(([share, loss]) => ({
@@ -1093,7 +1113,11 @@ export function siteNetHail(
   let ealGrossEur: number | null = null;
   let ealNetEur: number | null = null;
   if (detail && detail.exposedVehicles > 0) {
-    const classes = hailSeverityClasses(siteRiskParameters(d, parameters));
+    // λ and S belong together: a λ of the hail model goes with its classes.
+    const classes = hailSeverityClasses(
+      siteRiskParameters(d, parameters),
+      detail.hailModel,
+    );
     const n = detail.exposedVehicles;
     ealGrossEur =
       detail.frequency *
@@ -1288,10 +1312,13 @@ export function computeHailEal(
     vehicles: number;
     zone: HailZone;
     /**
-     * λ from the postcode loss table or a licensed provider (annual
-     * exceedance probability or 1 / return period). Replaces the zone's λ.
+     * λ from the hail model, the postcode loss table or a licensed provider
+     * (annual exceedance probability or 1 / return period). Replaces the
+     * zone's λ.
      */
     frequency?: number;
+    /** Class shares and severities that go with a λ of the hail model. */
+    severity?: HailModelSeverity;
   },
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
 ): {
@@ -1305,7 +1332,7 @@ export function computeHailEal(
     input.frequency != null && Number.isFinite(input.frequency)
       ? Math.max(0, Math.min(1, input.frequency))
       : hailFrequencyForZone(input.zone, parameters);
-  const meanSeverityEur = meanHailSeverityEur(parameters);
+  const meanSeverityEur = meanHailSeverityEur(parameters, input.severity);
   return {
     eal: exposedVehicles * frequency * meanSeverityEur,
     exposedVehicles,

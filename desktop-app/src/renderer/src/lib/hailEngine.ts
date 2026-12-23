@@ -1,0 +1,60 @@
+import { HAIL_MAX_CANDIDATES } from "@shared/hail-engine/contract";
+import type { HailSiteInput } from "@shared/hail-engine/sites";
+import { withoutDeclined } from "@shared/review-scope";
+import { hailVehicleBasis } from "@shared/risk-math";
+import type { AnalyzedDealership } from "@shared/types";
+
+/**
+ * A location as the hail engine takes it: vehicles counted on the lot (none
+ * counted: unknown), deductible and maximum indemnity per event. Null
+ * without coordinates.
+ */
+export function hailSiteInput(d: AnalyzedDealership): HailSiteInput | null {
+  if (d.lat == null || d.lon == null) return null;
+  const basis = hailVehicleBasis(d.detection);
+  return {
+    id: d.id,
+    lat: d.lat,
+    lon: d.lon,
+    outdoorVehicles: basis.source === "none" ? null : basis.vehicles,
+    deductibleEur: d.deductibleEur ?? null,
+    maxPayoutEur: d.productLimitEur ?? null,
+  };
+}
+
+/**
+ * Existing business and new business for the engine. As everywhere in the
+ * app a site not marked as existing is new business, and declined sites do
+ * not count. New business is assessed site by site, highest hail EAL first,
+ * up to `HAIL_MAX_CANDIDATES`; `candidateTotal` says how many there are.
+ */
+export function hailEngineSplit(dealerships: readonly AnalyzedDealership[]): {
+  book: HailSiteInput[];
+  candidates: HailSiteInput[];
+  candidateTotal: number;
+} {
+  const inputs = (sites: AnalyzedDealership[]): HailSiteInput[] =>
+    sites.map(hailSiteInput).filter((s): s is HailSiteInput => s != null);
+  const counted = withoutDeclined(dealerships);
+  const candidates = inputs(
+    counted
+      .filter((d) => d.insured !== true)
+      .sort(
+        (a, b) =>
+          (b.risk?.eal ?? 0) - (a.risk?.eal ?? 0) || (a.id < b.id ? -1 : 1),
+      ),
+  );
+  return {
+    book: inputs(counted.filter((d) => d.insured === true)),
+    candidates: candidates.slice(0, HAIL_MAX_CANDIDATES),
+    candidateTotal: candidates.length,
+  };
+}
+
+/** Changes whenever an input of the engine changes. */
+export function hailEngineInputKey(
+  book: HailSiteInput[],
+  candidates: HailSiteInput[],
+): string {
+  return JSON.stringify([book, candidates]);
+}

@@ -351,6 +351,7 @@ const SOURCES: Rule[] = [
     "Postcode hail zones",
     { de: "PLZ-Hagelzonen", fr: "Zones de grêle par code postal" },
   ],
+  ["Hail model", { de: "Hagelmodell", fr: "Modèle grêle" }],
   [
     "No postcode zone, no weather service",
     {
@@ -630,6 +631,13 @@ const METHODS: Rule[] = [
     },
   ],
   [
+    "hail events per year at the lot from a storm catalogue, by lot size",
+    {
+      de: "Hagelereignisse pro Jahr am Standort aus einem Sturmkatalog, nach Platzgröße",
+      fr: "événements de grêle par an sur le site d’après un catalogue de tempêtes, selon la taille du parc",
+    },
+  ],
+  [
     "postcode hail-zone lookup",
     {
       de: "Hagelzonen-Abfrage per PLZ",
@@ -792,6 +800,20 @@ const LIMITATIONS: Rule[] = [
     {
       de: "Häufigkeit und Schadenhöhe der Hagel-EAL sind Standardwerte aus einer PLZ-Schadentabelle (Preisstand 2025), deren Datenquelle nicht dokumentiert ist; nicht als kalibriert bestätigt",
       fr: "La fréquence et le dommage de l’EAL grêle sont des valeurs par défaut issues d’un tableau de sinistres par code postal (niveau de prix 2025) dont la source de données n’est pas documentée ; non confirmées comme calibrées",
+    },
+  ],
+  [
+    "Hail EAL frequency, class shares and loss amounts come from the installed hail model; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it",
+    {
+      de: "Häufigkeit, Klassenanteile und Schadenhöhen der Hagel-EAL stammen aus dem installierten Hagelmodell; die Häufigkeit zählt Ereignisse am Standort, die Schadenhöhen sind Mittelwerte über alle Fahrzeuge auf dem Gelände",
+      fr: "La fréquence, les parts de classes et les dommages de l’EAL grêle proviennent du modèle grêle installé ; la fréquence compte les événements sur le site, les dommages sont des moyennes sur tous les véhicules du parc",
+    },
+  ],
+  [
+    "The hail model rests on a short radar record; regional differences are uncertain",
+    {
+      de: "Das Hagelmodell beruht auf einer kurzen Radarreihe; regionale Unterschiede sind unsicher",
+      fr: "Le modèle grêle repose sur une série radar courte ; les différences régionales sont incertaines",
     },
   ],
   [

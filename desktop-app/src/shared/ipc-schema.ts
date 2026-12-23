@@ -46,6 +46,13 @@ import {
   MAX_FOOTPRINT_BYTES,
 } from "./hail-events";
 import {
+  HAIL_MAX_CANDIDATES,
+  HailAssessmentResultSchema,
+  HailModelStatusSchema,
+  HailPortfolioSummarySchema,
+  HailSitesSchema,
+} from "./hail-engine/contract";
+import {
   ImageryCandidateSchema,
   ImagerySelectionSchema,
   ImageryViewRequestSchema,
@@ -257,6 +264,14 @@ export const ipcRequest = {
   }),
   "hailEvents:asIf": AsIfRequestSchema,
   "hailEvents:suggestDays": CandidateDaysRequestSchema,
+  "hailModel:status": z.void(),
+  "hailModel:install": z.void(),
+  "hailModel:remove": z.void(),
+  "hailModel:portfolio": z.object({ sites: HailSitesSchema }),
+  "hailModel:assess": z.object({
+    book: HailSitesSchema,
+    candidates: HailSitesSchema.max(HAIL_MAX_CANDIDATES),
+  }),
   "detect:vehicles": DetectVehiclesRequestSchema,
   "detect:vehiclesSweep": DetectVehiclesRequestSchema,
   "stockSeries:scan": StockScanRequestSchema,
@@ -672,6 +687,11 @@ export const ipcResponse = {
   "hailEvents:save": HailEventSummarySchema,
   "hailEvents:asIf": AsIfHistorySchema,
   "hailEvents:suggestDays": CandidateDaysSchema,
+  "hailModel:status": HailModelStatusSchema,
+  "hailModel:install": HailModelStatusSchema.nullable(),
+  "hailModel:remove": HailModelStatusSchema,
+  "hailModel:portfolio": HailPortfolioSummarySchema,
+  "hailModel:assess": HailAssessmentResultSchema,
   "detect:vehicles": DetectionResultSchema,
   "detect:vehiclesSweep": VehicleSweepSchema,
   "stockSeries:scan": StockScanProgressSchema,

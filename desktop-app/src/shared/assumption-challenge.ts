@@ -170,7 +170,10 @@ export function challengeAssumptions(
     });
   }
 
-  if (usesPlaceholderHailParameters(parameters)) {
+  if (
+    detail?.frequencySource !== "hailModel" &&
+    usesPlaceholderHailParameters(parameters)
+  ) {
     found.push({
       kind: "placeholderParameters",
       severity: 2,

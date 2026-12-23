@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, RefreshCw } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
@@ -12,11 +13,17 @@ import {
 } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { useAppStore } from "@renderer/store/appStore";
+import {
+  selectHailModelVersion,
+  useHailModelStore,
+} from "@renderer/store/hailModelStore";
+import { hasOldRiskModel, missesHailModel } from "@renderer/lib/riskOutdated";
 
 /**
  * Shown when locations were scored with an older risk model (e.g. the
- * multi-peril scores before screening-0.5.0). Recalculating reuses the
- * parameter rescore path, so boundaries and vehicle counts are kept.
+ * multi-peril scores before screening-0.5.0), before the hail model that is
+ * installed now, or with one that was removed since. Recalculating reuses the parameter rescore path, so
+ * boundaries and vehicle counts are kept.
  */
 export function ModelVersionBanner({
   dealerships,
@@ -24,14 +31,21 @@ export function ModelVersionBanner({
   const { t } = useTranslation();
   const updating = useAppStore((s) => s.parametersUpdating);
   const updateParameters = useAppStore((s) => s.updateParameters);
-  const outdated = countOutdated(dealerships);
+  const hailModel = useHailModelStore(selectHailModelVersion);
+  const refresh = useHailModelStore((s) => s.refresh);
+  useEffect(() => void refresh(), [refresh]);
+  const old = dealerships.some(hasOldRiskModel);
+  const outdated = countOutdated(dealerships, hailModel);
   if (outdated === 0) return null;
 
   async function recalculate(): Promise<void> {
     // updateParameters logs and swallows rescoring errors, so check the
     // result instead of relying on a rejection.
     await updateParameters({});
-    const remaining = countOutdated(useAppStore.getState().dealerships);
+    const remaining = countOutdated(
+      useAppStore.getState().dealerships,
+      hailModel,
+    );
     if (remaining === 0) notify.success(t("dashboard.modelVersion.done"));
     else notify.error(t("dashboard.modelVersion.failed", { count: remaining }));
   }
@@ -39,10 +53,19 @@ export function ModelVersionBanner({
   return (
     <Alert variant="warning">
       <AlertTitle>
-        {t("dashboard.modelVersion.outdated", {
-          count: outdated,
-          version: RISK_MODEL_VERSION,
-        })}
+        {old
+          ? t("dashboard.modelVersion.outdated", {
+              count: outdated,
+              version: RISK_MODEL_VERSION,
+            })
+          : hailModel
+            ? t("dashboard.modelVersion.hailModel", {
+                count: outdated,
+                version: hailModel,
+              })
+            : t("dashboard.modelVersion.hailModelRemoved", {
+                count: outdated,
+              })}
       </AlertTitle>
       <AlertActions>
         <Button
@@ -58,9 +81,12 @@ export function ModelVersionBanner({
   );
 }
 
-function countOutdated(dealerships: AnalyzedDealership[]): number {
+function countOutdated(
+  dealerships: AnalyzedDealership[],
+  hailModel: string | null | undefined,
+): number {
   return dealerships.filter(
-    (d) => d.risk && d.risk.modelVersion !== RISK_MODEL_VERSION,
+    (d) => hasOldRiskModel(d) || missesHailModel(d, hailModel),
   ).length;
 }
 

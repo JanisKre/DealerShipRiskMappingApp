@@ -30,6 +30,12 @@ export const DOMAIN_ERROR_CODES = [
   "DETECTOR_MISSING",
   /** The stored count has no vehicle positions to compare. */
   "NO_VEHICLE_POSITIONS",
+  /** The step needs the hail model and none is installed. */
+  "HAIL_MODEL_MISSING",
+  /** A hail model file is missing, damaged or of another format. */
+  "HAIL_MODEL_INVALID",
+  /** The hail engine's process ended before it answered. */
+  "HAIL_ENGINE_STOPPED",
   /** The step reads the stored portfolio, and there is none. */
   "PORTFOLIO_NOT_SAVED",
   /** A service did not answer in time. */

@@ -174,6 +174,31 @@ describe("calibration status in exports", () => {
     expect(text).toContain("0,5 / 0,39975 / 0,10025");
   });
 
+  it.each([
+    ["de", "aus dem installierten Hagelmodell (model-x)"],
+    ["en", "from the installed hail model (model-x)"],
+    ["fr", "du modèle grêle installé (model-x)"],
+  ] as const)(
+    "says in %s where the hail model gave λ, p and S",
+    (locale, text) => {
+      const scored = site();
+      const plain = structuredClone(scored);
+      const detail = scored.risk!.ealBreakdown!.hailDetail!;
+      detail.frequencySource = "hailModel";
+      detail.hailModelVersion = "model-x";
+      expect(siteCalibrationText(scored, locale)).toContain(text);
+      const session = (dealerships: AnalyzedDealership[]): Session =>
+        ({ id: "p", name: "P", dealerships }) as unknown as Session;
+      const facts = (sites: AnalyzedDealership[]): string =>
+        methodFacts(session(sites), DEFAULT_RISK_PARAMETERS, locale)
+          .calibration;
+      expect(facts([scored, plain])).toContain(text);
+      // The status of the parameters still follows, for the other sites.
+      expect(facts([scored, plain])).toContain(facts([plain]));
+      expect(facts([plain])).not.toContain("model-x");
+    },
+  );
+
   it("reads a site's status back from its stored limitations", () => {
     const withLine = (line: string): AnalyzedDealership =>
       site({ risk: { ...site().risk!, limitations: [line] } });

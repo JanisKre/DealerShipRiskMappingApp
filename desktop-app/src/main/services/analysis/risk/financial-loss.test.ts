@@ -81,6 +81,60 @@ describe("computeEalBreakdown", () => {
     expect(eb.hailDetail?.zoneSource).toBe("provider");
   });
 
+  describe("with an installed hail model", () => {
+    const natCat = {
+      hazards: [
+        { peril: "hail", score: 40, annualExceedanceProbability: 0.02 },
+      ],
+    } as unknown as NatCatAssessment;
+    const site = {
+      lambdaS: 0.025,
+      lambdaM: 0.015,
+      lambdaL: 0.01,
+      lambda: 0.05,
+      pS: 0.5,
+      pM: 0.3,
+      pL: 0.2,
+      severityEur: { S: 100, M: 1_000, L: 10_000 },
+    };
+
+    it("takes λ, p and S from it, before a provider, an edited zone and the postcode", () => {
+      const edited = { ...DEFAULT_RISK_PARAMETERS, hailFrequencyZone6: 0.5 };
+      const eb = computeEalBreakdown(
+        DETECTION,
+        perils(40),
+        6,
+        edited,
+        natCat,
+        "01067",
+        { modelVersion: "test-model", site },
+      );
+      // 100 vehicles × λ 0.05 × (0.5·100 + 0.3·1,000 + 0.2·10,000 = 2,350)
+      expect(eb.hail).toBe(11_750);
+      const { lambda: _lambda, ...expected } = site;
+      expect(eb.hailDetail).toMatchObject({
+        frequency: 0.05,
+        frequencySource: "hailModel",
+        hailModelVersion: "test-model",
+        meanSeverityEur: 2_350,
+        hailModel: expected,
+      });
+    });
+
+    it("scores as without it outside its area, but records its version", () => {
+      const outside = { modelVersion: "test-model", site: null };
+      const args = [DETECTION, perils(0), 6, undefined, undefined] as const;
+      const without = computeEalBreakdown(...args, "01067");
+      const eb = computeEalBreakdown(...args, "01067", outside);
+      expect(eb.hail).toBe(without.hail);
+      expect(eb.hailDetail).toEqual({
+        ...without.hailDetail,
+        hailModelVersion: "test-model",
+      });
+      expect(eb.hailDetail?.frequencySource).toBe("postcode");
+    });
+  });
+
   it("takes λ as 1 / return period when no probability is given", () => {
     const natCat = {
       hazards: [{ peril: "hail", score: 40, returnPeriodYears: 50 }],

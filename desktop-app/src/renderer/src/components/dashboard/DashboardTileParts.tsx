@@ -6,6 +6,7 @@ import { DealershipTable } from "@renderer/components/dashboard/DealershipTable"
 import { AsIfHistoryPanel } from "@renderer/components/dashboard/AsIfHistoryPanel";
 import { PortfolioStockTrendPanel } from "@renderer/components/dashboard/PortfolioStockTrendPanel";
 import { SeriesRankingPanel } from "@renderer/components/dashboard/SeriesRankingPanel";
+import { HailEnginePanel } from "./HailEnginePanel";
 import { HailZoneDistribution } from "@renderer/components/dashboard/HailZoneDistribution";
 import { InsightsPanel } from "@renderer/components/dashboard/InsightsPanel";
 import { ChangeReportPanel } from "@renderer/components/dashboard/ChangeReportPanel";
@@ -32,6 +33,14 @@ export function renderTile(
         <SummaryCards
           dealerships={props.filtered}
           portfolio={props.dealerships}
+        />
+      );
+    case "hailEngine":
+      return (
+        <HailEnginePanel
+          portfolio={props.dealerships}
+          onSelect={props.onSelect}
+          onShowLocations={props.onShowLocations}
         />
       );
     case "clusters":

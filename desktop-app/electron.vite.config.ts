@@ -1,13 +1,13 @@
-import { readFileSync } from 'fs'
-import { resolve } from 'path'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import { searchForWorkspaceRoot } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { readFileSync } from "fs";
+import { resolve } from "path";
+import { defineConfig, externalizeDepsPlugin } from "electron-vite";
+import { searchForWorkspaceRoot } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 const { version } = JSON.parse(
-  readFileSync(resolve(__dirname, 'package.json'), 'utf-8')
-) as { version: string }
+  readFileSync(resolve(__dirname, "package.json"), "utf-8"),
+) as { version: string };
 
 export default defineConfig({
   main: {
@@ -15,47 +15,55 @@ export default defineConfig({
     // requiring it at runtime.
     plugins: [
       externalizeDepsPlugin({
-        exclude: ['hyparquet', 'hyparquet-compressors']
-      })
+        exclude: ["hyparquet", "hyparquet-compressors"],
+      }),
     ],
     build: {
       rollupOptions: {
         input: {
-          index: resolve(__dirname, 'src/main/index.ts'),
-          'onnx-inference.worker': resolve(
+          index: resolve(__dirname, "src/main/index.ts"),
+          "onnx-inference.worker": resolve(
             __dirname,
-            'src/main/workers/onnx-inference.worker.ts'
+            "src/main/workers/onnx-inference.worker.ts",
           ),
-          'overture-dealers.worker': resolve(
+          "overture-dealers.worker": resolve(
             __dirname,
-            'src/main/workers/overture-dealers.worker.ts'
+            "src/main/workers/overture-dealers.worker.ts",
           ),
-          'xlsx-import.worker': resolve(
+          "xlsx-import.worker": resolve(
             __dirname,
-            'src/main/workers/xlsx-import.worker.ts'
-          )
+            "src/main/workers/xlsx-import.worker.ts",
+          ),
+          "hail-engine.worker": resolve(
+            __dirname,
+            "src/main/workers/hail-engine.worker.ts",
+          ),
+          "hail-sim.thread": resolve(
+            __dirname,
+            "src/main/workers/hail-sim.thread.ts",
+          ),
         },
-        output: { format: 'cjs', entryFileNames: '[name].cjs' }
-      }
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
     },
     resolve: {
-      alias: { '@shared': resolve('src/shared') }
-    }
+      alias: { "@shared": resolve("src/shared") },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') },
-        output: { format: 'cjs', entryFileNames: '[name].cjs' }
-      }
+        input: { index: resolve(__dirname, "src/preload/index.ts") },
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
     },
     resolve: {
-      alias: { '@shared': resolve('src/shared') }
-    }
+      alias: { "@shared": resolve("src/shared") },
+    },
   },
   renderer: {
-    root: resolve(__dirname, 'src/renderer'),
+    root: resolve(__dirname, "src/renderer"),
     // Shown in the sidebar footer; always the package.json version.
     define: { __APP_VERSION__: JSON.stringify(version) },
     build: {
@@ -65,33 +73,33 @@ export default defineConfig({
       // function names and line numbers.
       minify: false,
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') },
+        input: { index: resolve(__dirname, "src/renderer/index.html") },
         output: {
           minify: {
             compress: true,
             mangle: false,
-            codegen: { removeWhitespace: false }
-          }
-        }
-      }
+            codegen: { removeWhitespace: false },
+          },
+        },
+      },
     },
     resolve: {
       alias: {
-        '@renderer': resolve('src/renderer/src'),
-        '@shared': resolve('src/shared'),
+        "@renderer": resolve("src/renderer/src"),
+        "@shared": resolve("src/shared"),
         // The sample portfolios (lib/sampleDatasets.ts), outside desktop-app/.
-        '@datasets': resolve(__dirname, '../datasets/data')
-      }
+        "@datasets": resolve(__dirname, "../datasets/data"),
+      },
     },
     // The dev server serves files outside the project only when allowed.
     server: {
       fs: {
         allow: [
           searchForWorkspaceRoot(process.cwd()),
-          resolve(__dirname, '../datasets/data')
-        ]
-      }
+          resolve(__dirname, "../datasets/data"),
+        ],
+      },
     },
-    plugins: [react(), tailwindcss()]
-  }
-})
+    plugins: [react(), tailwindcss()],
+  },
+});

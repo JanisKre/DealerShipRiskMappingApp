@@ -71,6 +71,22 @@ export function riskEvidence(
     });
   }
 
+  if (hailDetail?.frequencySource === "hailModel") {
+    evidence.push({
+      source: HAIL_MODEL_SOURCE,
+      retrievedAt: now,
+      dataVersion: hailDetail.hailModelVersion,
+      spatialResolution: "2 km grid",
+      method:
+        "hail events per year at the lot from a storm catalogue, by lot size",
+      // At the cap for uncalibrated values: the model must not raise the
+      // confidence of a result; no measurement stands behind a higher value.
+      confidence: UNCALIBRATED_CONFIDENCE_CAP,
+      fallbackUsed: false,
+      limitations: [HAIL_MODEL_SHORT_RECORD],
+    });
+  }
+
   if (boundary) {
     evidence.push(
       boundary.evidence ?? {
@@ -129,6 +145,13 @@ export const HAIL_EAL_PLACEHOLDERS =
 /** λ of the postcode: what the number is, next to a site's own exposure. */
 export const HAIL_FREQUENCY_FROM_TABLE =
   "Hail frequency is the postcode's average damage rate per vehicle, not a rate for vehicles on a dealer's lot";
+/** Evidence name of the installed hail model (shared/hail-engine). */
+export const HAIL_MODEL_SOURCE = "Hail model";
+export const HAIL_MODEL_SHORT_RECORD =
+  "The hail model rests on a short radar record; regional differences are uncertain";
+/** Replaces the calibration line where the hail model gave λ, p and S. */
+export const HAIL_EAL_MODEL =
+  "Hail EAL frequency, class shares and loss amounts come from the installed hail model; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it";
 export const HAIL_EAL_OWN_VALUES =
   "Hail EAL frequency and severity parameters are own values, not calibrated against loss data";
 /**
@@ -196,6 +219,7 @@ export const PLACEHOLDER_CONFIDENCE_CAP = UNCALIBRATED_CONFIDENCE_CAP;
 const HAIL_CHAIN_SOURCES = new Set([
   "Open-Meteo",
   "Postcode hail zones",
+  HAIL_MODEL_SOURCE,
   ZONE_SOURCE_NO_SERVICE,
   ZONE_SOURCE_UNREACHABLE,
 ]);
@@ -278,8 +302,14 @@ export function riskLimitations(
   const limitations = [
     `Risk model ${RISK_MODEL_VERSION} is a screening model`,
     "Hazard values are location-level proxies and should be validated before underwriting decisions",
-    hailCalibrationLimitation(calibration),
-    ...hailDefaultLimitations(calibration, hailDetail),
+    // The status of the parameters says nothing about a result that does
+    // not use them.
+    ...(hailDetail?.frequencySource === "hailModel"
+      ? [HAIL_EAL_MODEL]
+      : [
+          hailCalibrationLimitation(calibration),
+          ...hailDefaultLimitations(calibration, hailDetail),
+        ]),
   ];
   if (hailDetail?.zoneSource === "estimated")
     limitations.push(

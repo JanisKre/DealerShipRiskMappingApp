@@ -16,7 +16,9 @@ import { hailZoneSourceKey } from "@shared/hail-zone-source";
 import {
   HAIL_EAL_CALIBRATED_PREFIX,
   HAIL_EAL_OWN_VALUES,
+  HAIL_EAL_MODEL,
   HAIL_EAL_PLACEHOLDERS,
+  HAIL_MODEL_SOURCE,
   HAIL_ZONE_TABLE_VERSION,
   HAIL_VEHICLES_FROM_ASSET_VALUE,
   HAIL_ZONE_ESTIMATED,
@@ -90,6 +92,29 @@ describe("hail EAL provenance", () => {
     expect(riskLimitations(undefined, undefined)).toContain(
       HAIL_EAL_PLACEHOLDERS,
     );
+  });
+
+  it("names the hail model instead of the parameters' status where it was used", () => {
+    const fromModel = {
+      ...detail,
+      vehicleSource: "detected" as const,
+      zoneSource: "postcode" as const,
+      frequencySource: "hailModel" as const,
+      hailModelVersion: "test-model",
+    };
+    const limitations = riskLimitations(
+      undefined,
+      undefined,
+      undefined,
+      fromModel,
+    );
+    expect(limitations).toContain(HAIL_EAL_MODEL);
+    expect(limitations).not.toContain(HAIL_EAL_PLACEHOLDERS);
+    const evidence = riskEvidence(undefined, undefined, undefined, fromModel);
+    expect(evidence.find((e) => e.source === HAIL_MODEL_SOURCE)).toMatchObject({
+      dataVersion: "test-model",
+      fallbackUsed: false,
+    });
   });
 
   it("flags an estimated hail zone and an asset-value vehicle count", () => {

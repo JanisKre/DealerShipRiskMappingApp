@@ -9,15 +9,21 @@ import { join } from "node:path";
  * Removed: the database (portfolios, chats, dashboards, settings, encrypted
  * API keys, dealer directory) with its WAL files and migration backups, the
  * cache database (API answers, imagery tiles), the cached hail-zone
- * outlines and the log files. Kept: the
- * downloaded detection model (`models/`), which holds no user data.
+ * outlines, the installed hail model (may hold confidential calibration) with its
+ * results per site, and the log files. Kept: the downloaded detection model
+ * (`models/`), which holds no user data.
  */
 
 export const RESET_MARKER_FILE = ".reset-pending";
 
 const DATABASE_FILE = "dealership-risk.db";
 const CACHE_FILE = "dealership-risk-cache.db";
-const REMOVED_DIRECTORIES = ["hail-zones", "logs"] as const;
+const REMOVED_DIRECTORIES = [
+  "hail-zones",
+  "hail-model",
+  "hail-model-cache",
+  "logs",
+] as const;
 
 export function scheduleDataReset(userDataDir: string): void {
   writeFileSync(
