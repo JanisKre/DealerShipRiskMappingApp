@@ -227,7 +227,7 @@ Hardening of the packaged app and its supply chain:
   first installation, and a file from the release page proves by itself only
   that it is in that release. Check it with the commands in
   docs/admin-guide.md. The update signature protects updates inside the app
-  from the first version that contains it; v0.8.1 and older check only that
+  from the first version that contains it; v0.8.2 and older check only that
   the file is the one in the GitHub release. Limits of the signature: it
   confirms that the maintainer released this build, not that the build is
   harmless. Code that reached `main` or the build tools before is signed with

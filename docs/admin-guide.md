@@ -92,7 +92,7 @@ notarised). Effects:
   only signed packages.
 - Updates inside the app carry the maintainer's own signature instead of a
   code signature: the app installs only a file whose size and SHA-256 the
-  maintainer signed. v0.8.1 and older check only that the file is the one in
+  maintainer signed. v0.8.2 and older check only that the file is the one in
   the GitHub release.
 
 ### Signing in-house
