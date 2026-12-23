@@ -7,14 +7,16 @@ export function hasOldRiskModel(d: AnalyzedDealership): boolean {
 }
 
 /**
- * Scored without the hail model that is installed now, or with another
- * version of it. `installed`: the installed model's version, null for none.
- * Results of a model that was removed since stay as they are.
+ * Scored with another state of the hail model than the one installed now:
+ * without it, with another version, or with a model that was removed since.
+ * `installed`: the installed model's version, null for none, undefined when
+ * it is not known (nothing is asked then).
  */
 export function missesHailModel(
   d: AnalyzedDealership,
-  installed: string | null,
+  installed: string | null | undefined,
 ): boolean {
-  if (installed == null || d.risk == null) return false;
-  return d.risk.ealBreakdown?.hailDetail?.hailModelVersion !== installed;
+  if (installed === undefined || d.risk == null) return false;
+  const used = d.risk.ealBreakdown?.hailDetail?.hailModelVersion ?? null;
+  return used !== installed;
 }

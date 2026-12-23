@@ -144,5 +144,6 @@ describe("hail engine parity with the Python reference (synthetic fixture)", () 
       close(got[k].portfolioTailChangeEur, after - portfolioTail(pf), 1e-6);
     });
     expect(got.some((g) => g.portfolioTailChangeEur > 0)).toBe(true);
-  });
+    // Rebuilds the portfolio per candidate: seconds under coverage.
+  }, 30_000);
 });

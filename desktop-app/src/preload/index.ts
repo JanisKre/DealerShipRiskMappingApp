@@ -268,6 +268,8 @@ const api = {
     ipcRenderer.invoke(IPC.hailModelStatus),
   hailModelInstall: (): Promise<IpcResponse["hailModel:install"]> =>
     ipcRenderer.invoke(IPC.hailModelInstall),
+  hailModelRemove: (): Promise<IpcResponse["hailModel:remove"]> =>
+    ipcRenderer.invoke(IPC.hailModelRemove),
   hailModelPortfolio: (
     sites: IpcRequest["hailModel:portfolio"]["sites"],
   ): Promise<IpcResponse["hailModel:portfolio"]> =>

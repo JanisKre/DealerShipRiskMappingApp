@@ -23,6 +23,14 @@ export const useHailModelStore = create<HailModelState>((set) => ({
   },
 }));
 
-/** Version of the installed hail model; null without one. */
-export const selectHailModelVersion = (s: HailModelState): string | null =>
-  s.status?.installed ? s.status.modelVersion : null;
+/**
+ * Version of the installed hail model; null without one. Undefined while the
+ * status is unknown or the installed model cannot be used: neither says that
+ * there is none.
+ */
+export const selectHailModelVersion = (
+  s: HailModelState,
+): string | null | undefined => {
+  if (!s.status || s.status.error) return undefined;
+  return s.status.installed ? s.status.modelVersion : null;
+};

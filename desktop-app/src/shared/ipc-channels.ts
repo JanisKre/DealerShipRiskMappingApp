@@ -42,6 +42,7 @@ export const IPC = {
   // are installed from a folder into userData, never shipped with the app
   hailModelStatus: "hailModel:status",
   hailModelInstall: "hailModel:install", // opens a folder dialog in main
+  hailModelRemove: "hailModel:remove",
   hailModelPortfolio: "hailModel:portfolio", // the existing business
   hailModelAssess: "hailModel:assess", // new business against it
   // Simulation progress (main -> renderer)

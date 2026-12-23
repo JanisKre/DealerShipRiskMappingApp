@@ -19,6 +19,7 @@ import {
   hailModelStatus,
   hailPortfolio,
   installHailModel,
+  removeHailModel,
 } from "../../services/hail/hail-model/hail-model.service";
 import { fetchWeather } from "../../services/hail/weather.service";
 import type { HailProgress } from "@shared/hail-engine/contract";
@@ -51,6 +52,7 @@ export function registerHailHandlers(): void {
   handle(IPC.hailZoneOverlay, () => getHailZoneOverlay());
   handle(IPC.hailModelStatus, () => hailModelStatus());
   handle(IPC.hailModelInstall, () => installHailModel(mainWindow()));
+  handle(IPC.hailModelRemove, () => removeHailModel());
   handle(IPC.hailModelPortfolio, ({ sites }) =>
     hailPortfolio(sites, sendHailProgress),
   );

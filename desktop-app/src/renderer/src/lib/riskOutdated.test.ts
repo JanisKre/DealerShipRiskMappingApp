@@ -27,8 +27,15 @@ describe("outdated results", () => {
     expect(missesHailModel(scored("m-1"), "m-1")).toBe(false);
   });
 
-  it("does not ask without an installed model or without a result", () => {
-    expect(missesHailModel(scored("m-1"), null)).toBe(false);
+  it("asks for a recalculation after the hail model was removed", () => {
+    expect(missesHailModel(scored("m-1"), null)).toBe(true);
+    expect(missesHailModel(scored(), null)).toBe(false);
+  });
+
+  it("does not ask without a result or while the model's state is unknown", () => {
     expect(missesHailModel(unscored, "m-1")).toBe(false);
+    expect(missesHailModel(unscored, null)).toBe(false);
+    expect(missesHailModel(scored("m-1"), undefined)).toBe(false);
+    expect(missesHailModel(scored(), undefined)).toBe(false);
   });
 });

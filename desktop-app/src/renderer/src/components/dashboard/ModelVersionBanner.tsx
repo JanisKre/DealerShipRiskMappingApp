@@ -21,8 +21,8 @@ import { hasOldRiskModel, missesHailModel } from "@renderer/lib/riskOutdated";
 
 /**
  * Shown when locations were scored with an older risk model (e.g. the
- * multi-peril scores before screening-0.5.0), or before the hail model that
- * is installed now. Recalculating reuses the parameter rescore path, so
+ * multi-peril scores before screening-0.5.0), before the hail model that is
+ * installed now, or with one that was removed since. Recalculating reuses the parameter rescore path, so
  * boundaries and vehicle counts are kept.
  */
 export function ModelVersionBanner({
@@ -58,10 +58,14 @@ export function ModelVersionBanner({
               count: outdated,
               version: RISK_MODEL_VERSION,
             })
-          : t("dashboard.modelVersion.hailModel", {
-              count: outdated,
-              version: hailModel,
-            })}
+          : hailModel
+            ? t("dashboard.modelVersion.hailModel", {
+                count: outdated,
+                version: hailModel,
+              })
+            : t("dashboard.modelVersion.hailModelRemoved", {
+                count: outdated,
+              })}
       </AlertTitle>
       <AlertActions>
         <Button
@@ -79,7 +83,7 @@ export function ModelVersionBanner({
 
 function countOutdated(
   dealerships: AnalyzedDealership[],
-  hailModel: string | null,
+  hailModel: string | null | undefined,
 ): number {
   return dealerships.filter(
     (d) => hasOldRiskModel(d) || missesHailModel(d, hailModel),

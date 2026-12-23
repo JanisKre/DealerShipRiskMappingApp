@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
@@ -35,14 +35,26 @@ export const HAIL_MODEL_DISK_FILES = [
   ...HAIL_MODEL_FILES.map(hailModelDiskName),
 ];
 
+/**
+ * Text of the manifest. Size and content come from the same open file, so
+ * the path cannot point to another file in between.
+ */
+async function readManifestText(path: string): Promise<string> {
+  const file = await open(path, "r");
+  try {
+    if ((await file.stat()).size > MANIFEST_MAX_BYTES)
+      throw new Error("hail model: manifest.json is too large");
+    return await file.readFile("utf8");
+  } finally {
+    await file.close();
+  }
+}
+
 export async function readHailManifest(
   dir: string,
 ): Promise<HailModelManifest> {
-  const path = join(dir, HAIL_MODEL_MANIFEST);
-  if ((await stat(path)).size > MANIFEST_MAX_BYTES)
-    throw new Error("hail model: manifest.json is too large");
   return HailModelManifestSchema.parse(
-    JSON.parse(await readFile(path, "utf8")),
+    JSON.parse(await readManifestText(join(dir, HAIL_MODEL_MANIFEST))),
   );
 }
 

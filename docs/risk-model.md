@@ -67,8 +67,9 @@ while a model is installed.
 
 `hailDetail.hailModelVersion` records which model was installed at the time,
 also for a location outside its area. The dashboard offers a recalculation
-when it differs from the installed one, so installing a model never leaves
-older results unnoticed. The result carries the model as evidence ("Hail
+when it differs from the installed one, so installing, replacing or removing a
+model never leaves older results unnoticed. It does not ask while an installed
+model cannot be used (a damaged file). The result carries the model as evidence ("Hail
 model") and its own limitation instead of the calibration status of the
 parameters; reports, exports, the assumption check and the assistant say so.
 The confidence cap of 0.6 stays for these results, also when the parameters
@@ -101,11 +102,19 @@ Model files are **never committed** and not shipped with the app: a model can
 be calibrated on confidential claims. The model for public use is the
 [open-data hail model](#open-data-hail-model); like the detection model it is
 meant to be published as a release asset (tag `model-hail-open-1`), not in
-the repository. "Install hail model …" on the dashboard tile asks for
+the repository. "Install hail model…" on the dashboard tile asks for
 the folder, checks every file against its SHA-256 (also after copying) and
 replaces `userData/hail-model`. The decompressed templates are limited to
 the size the manifest declares. A file that fails its checksum is rejected;
 the tile then shows the error.
+
+The tile's menu replaces the model with another folder or removes it. The new
+model is checked before the old one is touched, and the old one stays when the
+swap fails. The engine process ends first; each process has its own list of
+requests, so one that ends late cannot fail the requests of the next. Replacing
+the model with a different one, or removing it, also deletes the results per
+site in `userData/hail-model-cache`. After a removal the app's own values
+apply again, once the locations are recalculated.
 
 ### Method
 
@@ -173,8 +182,8 @@ simulate new or moved sites.
   folder.
 - `main/services/hail/hail-model/hail-model.service.ts`: install, status, λ
   lookup for the EAL, engine client.
-- IPC: `hailModel:status`, `hailModel:install`, `hailModel:portfolio`,
-  `hailModel:assess`; progress over `hailModel:progress`.
+- IPC: `hailModel:status`, `hailModel:install`, `hailModel:remove`,
+  `hailModel:portfolio`, `hailModel:assess`; progress over `hailModel:progress`.
 - Renderer: `HailEnginePanel.tsx` (dashboard tile "Hail accumulation (storm
   model)"), `HailSections.tsx` (λ and shares in the EAL detail).
 
@@ -190,7 +199,10 @@ simulate new or moved sites.
 - `site-cache.test.ts`: the cache format round-trips exactly.
 - `e2e/hail-engine.spec.ts`: model in the profile, engine process, threads,
   disk cache across a restart, IPC; a corrupted file is rejected; the tile;
-  installing a model, the recalculation it asks for and the resulting EAL.
+  installing a model, the recalculation it asks for and the resulting EAL;
+  replacing and removing it.
+- `hail-model.service.test.ts`: replacing and removing the model, its cache,
+  and requests while the engine process changes.
 - `risk/financial-loss.test.ts`, `shared/risk-math.net.test.ts`: λ, p and S
   come from one source, gross and net.
 - Local only, with the real model (environment variables, nothing

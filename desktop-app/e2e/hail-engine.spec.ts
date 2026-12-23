@@ -210,7 +210,7 @@ test("shows the accumulation and the candidates on the dashboard", async () => {
   }
 });
 
-test("installing a model asks for a recalculation and feeds the EAL", async () => {
+test("installing, replacing and removing a model asks for a recalculation each time", async () => {
   test.setTimeout(120_000);
   const expected = JSON.parse(
     readFileSync(join(FIXTURE, "expected.json"), "utf8"),
@@ -293,6 +293,59 @@ test("installing a model asks for a recalculation and feeds the EAL", async () =
         s.lookup_lambda_L * severity.L;
       expect(risk.eal).toBeCloseTo((r.outdoor_vehicles ?? 0) * perCar, 1);
     }
+
+    // Replaced from the tile's menu: the results are of the older model.
+    const other = join(userData, "other-model");
+    cpSync(join(FIXTURE, "model"), other, { recursive: true });
+    const manifestFile = join(other, "manifest.json");
+    writeFileSync(
+      manifestFile,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(manifestFile, "utf8")),
+        modelVersion: "synthetic-fixture-2",
+      }),
+    );
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = () =>
+        Promise.resolve({ canceled: false, filePaths: [dir] });
+    }, other);
+    const menu = page.getByRole("button", { name: "Hagelmodell verwalten" });
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Hagelmodell ersetzen" }).click();
+    await expect(prompt).toContainText("synthetic-fixture-2");
+
+    // Removed: results of a model that is gone ask for a recalculation too,
+    // and then come from the app's own values.
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Hagelmodell entfernen" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("synthetic-fixture-2");
+    await dialog.getByRole("button", { name: "Entfernen" }).click();
+    await expect(install).toBeVisible();
+    const removed = page
+      .locator('[data-slot="alert"]')
+      .filter({ hasText: "das nicht mehr installiert ist" });
+    await expect(removed).toBeVisible();
+    await removed.getByRole("button", { name: "Neu berechnen" }).click();
+    await expect(removed).toHaveCount(0);
+    const without = await page.evaluate(
+      ({ lat, lon, detection }) =>
+        (window as unknown as { api: DrmApi }).api.scoreRisk(
+          lat,
+          lon,
+          0,
+          detection as never,
+          undefined,
+          undefined,
+          undefined,
+          3,
+        ),
+      dealerships[0],
+    );
+    expect(without.ealBreakdown?.hailDetail?.frequencySource).not.toBe(
+      "hailModel",
+    );
+    expect(without.ealBreakdown?.hailDetail?.hailModelVersion).toBeUndefined();
     await closeApp();
   } finally {
     rmSync(userData, { recursive: true, force: true });

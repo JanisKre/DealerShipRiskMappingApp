@@ -4,9 +4,12 @@ import {
   ChevronRight,
   CircleCheck,
   CloudHail,
+  FolderInput,
   Loader2,
   MapPin,
+  MoreHorizontal,
   OctagonAlert,
+  Trash2,
   TriangleAlert,
 } from "lucide-react";
 import type {
@@ -20,6 +23,21 @@ import { EmptyState } from "@renderer/components/common/EmptyState";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@renderer/components/ui/dropdown-menu";
 import {
   Card,
   CardContent,
@@ -119,6 +137,8 @@ export function HailEnginePanel({
   const setStatus = useHailModelStore((s) => s.setStatus);
   const refreshStatus = useHailModelStore((s) => s.refresh);
   const [installing, setInstalling] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<HailProgress | null>(null);
   const [assessed, setAssessed] = useState<number | null>(null);
@@ -167,6 +187,21 @@ export function HailEnginePanel({
       notify.failed(error, t("dashboard.hailEngine.installFailed"));
     } finally {
       setInstalling(false);
+    }
+  }
+
+  async function remove(): Promise<void> {
+    setRemoving(true);
+    try {
+      setStatus(await window.api.hailModelRemove());
+      setResult(null);
+      notify.success(t("dashboard.hailEngine.removed"));
+    } catch (error) {
+      notify.failed(error, t("dashboard.hailEngine.removeFailed"));
+      await refreshStatus();
+    } finally {
+      setRemoving(false);
+      setConfirmRemove(false);
     }
   }
 
@@ -335,6 +370,33 @@ export function HailEnginePanel({
               ? t("dashboard.hailEngine.recalculate")
               : t("dashboard.hailEngine.calculate")}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <HintButton
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("dashboard.hailEngine.manage")}
+                disabled={running || installing || removing}
+              >
+                {installing ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <MoreHorizontal />
+                )}
+              </HintButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void install()}>
+                <FolderInput /> {t("dashboard.hailEngine.replace")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onSelect={() => setConfirmRemove(true)}
+              >
+                <Trash2 /> {t("dashboard.hailEngine.remove")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {(split.book.length === 0 || (stale && !running)) && (
             <p className="text-sm text-muted-foreground">
               {t(
@@ -543,6 +605,31 @@ export function HailEnginePanel({
           </>
         )}
       </CardContent>
+      <Dialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("dashboard.hailEngine.removeTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("dashboard.hailEngine.removeText", {
+                version: status.modelVersion,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">{t("common.cancel")}</Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => void remove()}
+              disabled={removing}
+            >
+              {removing ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              {t("dashboard.hailEngine.removeConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

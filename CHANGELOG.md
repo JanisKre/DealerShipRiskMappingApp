@@ -15,7 +15,8 @@ the project follows [Semantic Versioning](https://semver.org/).
   - With one, the hail EAL takes the frequency, class shares and loss amounts
     of the model together, by location and lot size. Installing or replacing a
     model offers a recalculation; reports, exports and the assistant say where
-    it was used.
+    it was used. The tile's menu replaces or removes the model; after a
+    recalculation without it the app's own values apply again.
   - New dashboard tile: loss levels of the existing business (annual mean,
     largest hailstorm and year once in 200 years), clusters of locations hit
     by the same hailstorms with a class, and each location of new business

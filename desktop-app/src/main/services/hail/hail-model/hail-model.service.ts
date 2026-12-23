@@ -19,14 +19,20 @@ import {
 import { hailFrequency } from "@shared/hail-engine/frequency";
 import type { HailGridModel } from "@shared/hail-engine/model";
 import { prepareSite, type HailSiteInput } from "@shared/hail-engine/sites";
-import { HAIL_MODEL_DISK_FILES, loadHailGrid, loadHailModel } from "./load";
+import {
+  HAIL_MODEL_DISK_FILES,
+  loadHailGrid,
+  loadHailModel,
+  readHailManifest,
+} from "./load";
 import { DomainError } from "@shared/domain-errors";
 import type { HailModelLookup } from "../../analysis/risk/financial-loss";
 
 /**
  * The hail model (methods: docs/risk-model.md, "Hail engine"). Its files
  * can be calibrated on confidential data and are never shipped with the app; a user
- * installs them from a folder into `userData/hail-model`. The main process
+ * installs them from a folder into `userData/hail-model`, and replaces or
+ * removes them there. The main process
  * keeps only the cell table for the λ/p lookup in the EAL; the storm
  * simulation for accumulation runs in the hail engine utilityProcess.
  */
@@ -37,6 +43,16 @@ export function hailModelDir(): string {
 
 function hailCacheDir(): string {
   return join(app.getPath("userData"), "hail-model-cache");
+}
+
+/** Copies of a new model until they are checked. */
+function stagingDir(): string {
+  return `${hailModelDir()}.staging`;
+}
+
+/** The replaced model until the new one is in place. */
+function previousDir(): string {
+  return `${hailModelDir()}.previous`;
 }
 
 let grid: Promise<HailGridModel | null> | null = null;
@@ -135,21 +151,71 @@ export async function installHailModel(
     throw invalidModel(err);
   });
   const target = hailModelDir();
-  const staging = `${target}.staging`;
-  const previous = `${target}.previous`;
+  const staging = stagingDir();
+  const previous = previousDir();
   await rm(staging, { recursive: true, force: true });
-  await mkdir(staging, { recursive: true });
-  for (const name of HAIL_MODEL_DISK_FILES)
-    await copyFile(join(source, name), join(staging, name));
-  // The copies are checked again before they replace the installed model.
-  await loadHailModel(staging);
-  await rm(previous, { recursive: true, force: true });
-  await rename(target, previous).catch((err: unknown) => {
-    if (!isMissing(err)) throw err;
-  });
-  await rename(staging, target);
-  await rm(previous, { recursive: true, force: true });
-  resetHailEngine();
+  try {
+    await mkdir(staging, { recursive: true });
+    for (const name of HAIL_MODEL_DISK_FILES)
+      await copyFile(join(source, name), join(staging, name));
+    // The copies are checked again before they replace the installed model.
+    await loadHailModel(staging);
+    const sameModel = await isInstalledModel(staging);
+    await stopHailEngine();
+    await rm(previous, { recursive: true, force: true });
+    await rename(target, previous).catch((err: unknown) => {
+      if (!isMissing(err)) throw err;
+    });
+    try {
+      await rename(staging, target);
+    } catch (err) {
+      // The model that worked until now stays installed.
+      await rename(previous, target).catch(() => undefined);
+      throw err;
+    }
+    await rm(previous, { recursive: true, force: true });
+    // Results per site belong to one model; the same model keeps its own.
+    if (!sameModel) await rm(hailCacheDir(), { recursive: true, force: true });
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+    // Also drops what a request read while the folders were swapped.
+    await stopHailEngine();
+  }
+  return hailModelStatus();
+}
+
+/** Whether the model in `dir` is the one installed now. */
+async function isInstalledModel(dir: string): Promise<boolean> {
+  try {
+    const [a, b] = await Promise.all([
+      readHailManifest(dir),
+      readHailManifest(hailModelDir()),
+    ]);
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    // None installed, or a damaged one.
+    return false;
+  }
+}
+
+/**
+ * Removes the installed model and its results per site. The app then takes
+ * the hail EAL from its own values again; stored results change only when
+ * they are recalculated.
+ */
+export async function removeHailModel(): Promise<HailModelStatus> {
+  await stopHailEngine();
+  try {
+    for (const dir of [
+      hailModelDir(),
+      stagingDir(),
+      previousDir(),
+      hailCacheDir(),
+    ])
+      await rm(dir, { recursive: true, force: true });
+  } finally {
+    await stopHailEngine();
+  }
   return hailModelStatus();
 }
 
@@ -170,66 +236,90 @@ interface Pending {
 /** Heap of the engine process: a large book's exposure lists need room. */
 const HAIL_ENGINE_HEAP_MB = 4096;
 
-let proc: UtilityProcess | null = null;
-let ready: Promise<void> | null = null;
-const pending = new Map<string, Pending>();
+/** How long a stopped engine may take to end before the app goes on. */
+const ENGINE_EXIT_TIMEOUT_MS = 5_000;
+
+/**
+ * One engine process with its own requests. A process that ends late (after
+ * its model was replaced) can only reject what was sent to itself.
+ */
+interface Engine {
+  proc: UtilityProcess;
+  ready: Promise<void>;
+  exited: Promise<void>;
+  pending: Map<string, Pending>;
+  /** Rejects the start and every open request. */
+  fail: (err: Error) => void;
+}
+
+let engine: Engine | null = null;
 let seq = 0;
 
-function startEngine(): Promise<void> {
-  if (ready) return ready;
-  ready = new Promise<void>((resolve, reject) => {
-    const child = utilityProcess.fork(
-      join(__dirname, "hail-engine.worker.cjs"),
-      [],
-      {
-        serviceName: "Hail engine",
-        execArgv: [`--max-old-space-size=${HAIL_ENGINE_HEAP_MB}`],
-      },
-    );
-    proc = child;
-    let initialized = false;
-    child.on("message", (msg: WorkerMessage) => {
-      if (msg.type === "ready") {
-        initialized = true;
-        resolve();
-      } else if (msg.type === "error") {
-        if (!initialized) reject(invalidModel(msg.error));
-      } else if (msg.type === "progress") {
-        pending.get(msg.id)?.onProgress?.({ done: msg.done, total: msg.total });
-      } else if (msg.type === "result") {
-        const entry = pending.get(msg.id);
-        if (!entry) return;
-        pending.delete(msg.id);
-        if (msg.error != null) entry.reject(new Error(msg.error));
-        else entry.resolve(msg.result);
-      }
-    });
-    child.on("exit", (code) => {
-      if (proc === child) {
-        proc = null;
-        ready = null;
-      }
-      if (!initialized)
-        reject(
-          engineStopped(`Hail engine exited (${code}) before it was ready`),
-        );
-      for (const entry of pending.values())
-        entry.reject(engineStopped(`Hail engine exited (${code})`));
+function startEngine(): Engine {
+  if (engine) return engine;
+  const proc = utilityProcess.fork(
+    join(__dirname, "hail-engine.worker.cjs"),
+    [],
+    {
+      serviceName: "Hail engine",
+      execArgv: [`--max-old-space-size=${HAIL_ENGINE_HEAP_MB}`],
+    },
+  );
+  const pending = new Map<string, Pending>();
+  const start = Promise.withResolvers<void>();
+  const exit = Promise.withResolvers<void>();
+  const started: Engine = {
+    proc,
+    ready: start.promise,
+    exited: exit.promise,
+    pending,
+    fail: (err) => {
+      // A failed start is retried on the next request, not cached.
+      if (engine === started) engine = null;
+      start.reject(err);
+      for (const entry of pending.values()) entry.reject(err);
       pending.clear();
-    });
-    child.postMessage({
-      type: "init",
-      modelDir: hailModelDir(),
-      cacheDir: hailCacheDir(),
-    });
+    },
+  };
+  engine = started;
+  // Every request awaits `ready`; this one only keeps a start nobody waits
+  // for any more from counting as unhandled.
+  start.promise.catch(() => undefined);
+  let initialized = false;
+  proc.on("message", (msg: WorkerMessage) => {
+    if (msg.type === "ready") {
+      initialized = true;
+      start.resolve();
+    } else if (msg.type === "error") {
+      if (initialized) return;
+      started.fail(invalidModel(msg.error));
+      proc.kill();
+    } else if (msg.type === "progress") {
+      pending.get(msg.id)?.onProgress?.({ done: msg.done, total: msg.total });
+    } else if (msg.type === "result") {
+      const entry = pending.get(msg.id);
+      if (!entry) return;
+      pending.delete(msg.id);
+      if (msg.error != null) entry.reject(new Error(msg.error));
+      else entry.resolve(msg.result);
+    }
   });
-  // A failed start is retried on the next request, not cached.
-  ready.catch(() => {
-    ready = null;
-    proc?.kill();
-    proc = null;
+  proc.on("exit", (code) => {
+    exit.resolve();
+    started.fail(
+      engineStopped(
+        initialized
+          ? `Hail engine exited (${code})`
+          : `Hail engine exited (${code}) before it was ready`,
+      ),
+    );
   });
-  return ready;
+  proc.postMessage({
+    type: "init",
+    modelDir: hailModelDir(),
+    cacheDir: hailCacheDir(),
+  });
+  return started;
 }
 
 async function request(
@@ -240,11 +330,17 @@ async function request(
     throw gridError
       ? invalidModel(gridError)
       : new DomainError("HAIL_MODEL_MISSING", "No hail model is installed");
-  await startEngine();
+  const current = startEngine();
+  await current.ready;
   const id = `${seq++}`;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, onProgress });
-    proc!.postMessage({ ...msg, id });
+    // Stopped between "ready" and here: nobody would answer.
+    if (engine !== current) {
+      reject(engineStopped("Hail engine was stopped"));
+      return;
+    }
+    current.pending.set(id, { resolve, reject, onProgress });
+    current.proc.postMessage({ ...msg, id });
   });
 }
 
@@ -269,11 +365,23 @@ export async function hailAssess(
   );
 }
 
-/** Drops the loaded model and stops the engine (after an install). */
-export function resetHailEngine(): void {
+/**
+ * Drops the loaded model and stops the engine: open requests fail at once,
+ * and the process has ended (it writes no more results) when this resolves.
+ */
+async function stopHailEngine(): Promise<void> {
   grid = null;
   gridError = null;
-  proc?.kill();
-  proc = null;
-  ready = null;
+  const current = engine;
+  if (!current) return;
+  current.fail(engineStopped("Hail engine was stopped"));
+  current.proc.kill();
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    current.exited,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ENGINE_EXIT_TIMEOUT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
 }

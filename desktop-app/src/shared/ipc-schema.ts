@@ -266,6 +266,7 @@ export const ipcRequest = {
   "hailEvents:suggestDays": CandidateDaysRequestSchema,
   "hailModel:status": z.void(),
   "hailModel:install": z.void(),
+  "hailModel:remove": z.void(),
   "hailModel:portfolio": z.object({ sites: HailSitesSchema }),
   "hailModel:assess": z.object({
     book: HailSitesSchema,
@@ -688,6 +689,7 @@ export const ipcResponse = {
   "hailEvents:suggestDays": CandidateDaysSchema,
   "hailModel:status": HailModelStatusSchema,
   "hailModel:install": HailModelStatusSchema.nullable(),
+  "hailModel:remove": HailModelStatusSchema,
   "hailModel:portfolio": HailPortfolioSummarySchema,
   "hailModel:assess": HailAssessmentResultSchema,
   "detect:vehicles": DetectionResultSchema,
