@@ -32,7 +32,8 @@
           { "context": "secrets", "integration_id": 15368 },
           { "context": "platforms (macos-latest)", "integration_id": 15368 },
           { "context": "platforms (windows-2022)", "integration_id": 15368 },
-          { "context": "dependency-review", "integration_id": 15368 }
+          { "context": "dependency-review", "integration_id": 15368 },
+          { "context": "licence-confirmation", "integration_id": 15368 }
         ]
       }
     },

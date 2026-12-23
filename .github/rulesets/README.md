@@ -16,6 +16,11 @@ Both rulesets that carry an admin bypass also require signatures
 files and the live rulesets on GitHub say. A bypass applies to the whole
 ruleset, the signature rule included.
 
+One of the required checks, `licence-confirmation`, looks for the ticked licence
+line of the pull request template. It lets the maintainer's and Dependabot's
+pull requests pass without it. It is a job of the Dependency Review workflow,
+which contributors may start.
+
 The split is deliberate. The maintainer pushes to `main` directly, so the
 review and CI rules carry an admin bypass. The rules that protect history do
 not: they bind the maintainer, every coding agent and every token alike.

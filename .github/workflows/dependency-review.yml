@@ -3,6 +3,8 @@ name: Dependency Review
 on:
   pull_request:
     branches: [main]
+    # "edited": the licence job runs again once the box is ticked.
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read
@@ -16,3 +18,31 @@ jobs:
         uses: actions/dependency-review-action@v5.0.1
         with:
           fail-on-severity: high
+
+  # The contributor has to tick the licence line of the pull request template
+  # (terms: CONTRIBUTING.md). Lives here because contributors may start this
+  # workflow. The description is foreign input: it is only read as an
+  # environment variable, never put into the script.
+  licence-confirmation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the licence line of the description
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          case "$AUTHOR" in
+            JanisKre | 'dependabot[bot]')
+              echo "Not needed for $AUTHOR."
+              exit 0
+              ;;
+          esac
+          line='^[[:space:]]*[-*+][[:space:]]+\[[xX]\][[:space:]]+I have the right to submit this contribution, and I agree to the \[?licence of contributions'
+          if grep -Eq "$line" <<<"$BODY"; then
+            echo "The licence of contributions is confirmed."
+            exit 0
+          fi
+          echo "::error title=Licence not confirmed::Edit the pull request description and tick the line \"I have the right to submit this contribution, and I agree to the licence of contributions\". If it is missing, copy it from .github/PULL_REQUEST_TEMPLATE.md. The check then runs again by itself."
+          exit 1

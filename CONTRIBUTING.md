@@ -18,6 +18,10 @@ non-exclusive, royalty-free licence to use, change, sublicense and
 distribute it under AGPL-3.0 and under any other terms,
 including commercial licences. You keep the copyright in your contribution.
 
+Confirm this by ticking the licence line in the pull request template. The
+required check `licence-confirmation` stays red until the line is ticked, and
+runs again when you edit the description.
+
 ## Setup
 
 Requires: **Node.js ≥ 22**.
