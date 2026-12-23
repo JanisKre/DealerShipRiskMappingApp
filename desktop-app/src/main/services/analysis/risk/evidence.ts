@@ -151,7 +151,7 @@ export const HAIL_MODEL_SHORT_RECORD =
   "The hail model rests on a short radar record; regional differences are uncertain";
 /** Replaces the calibration line where the hail model gave λ, p and S. */
 export const HAIL_EAL_MODEL =
-  "Hail EAL frequency, class shares and loss amounts come from the installed hail model, calibrated on insurer claims; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it";
+  "Hail EAL frequency, class shares and loss amounts come from the installed hail model; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it";
 export const HAIL_EAL_OWN_VALUES =
   "Hail EAL frequency and severity parameters are own values, not calibrated against loss data";
 /**

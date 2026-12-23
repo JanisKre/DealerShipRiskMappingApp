@@ -25,7 +25,7 @@ import type { HailModelLookup } from "../../analysis/risk/financial-loss";
 
 /**
  * The hail model (methods: docs/risk-model.md, "Hail engine"). Its files
- * are calibrated on insurer data and are never shipped with the app; a user
+ * can be calibrated on confidential data and are never shipped with the app; a user
  * installs them from a folder into `userData/hail-model`. The main process
  * keeps only the cell table for the λ/p lookup in the EAL; the storm
  * simulation for accumulation runs in the hail engine utilityProcess.
@@ -83,6 +83,7 @@ export async function hailModelStatus(): Promise<HailModelStatus> {
     directory: hailModelDir(),
     modelVersion: m?.modelVersion ?? null,
     created: m?.created ?? null,
+    provenance: m?.provenance ?? null,
     storms: m?.counts.storms ?? null,
     seasons: m?.counts.seasons ?? null,
     error: gridError,

@@ -251,11 +251,20 @@ export function HailEnginePanel({
           high: pct(summary?.classThresholds.high ?? 0.05),
           model:
             status?.installed === true
-              ? t("dashboard.hailEngine.model", {
-                  version: status.modelVersion,
-                  storms: num(status.storms),
-                  seasons: num(status.seasons),
-                })
+              ? [
+                  t("dashboard.hailEngine.model", {
+                    version: status.modelVersion,
+                    storms: num(status.storms),
+                    seasons: num(status.seasons),
+                  }),
+                  // Attribution the licences of the source data ask for.
+                  status.provenance &&
+                    t("dashboard.hailEngine.sources", {
+                      sources: status.provenance,
+                    }),
+                ]
+                  .filter(Boolean)
+                  .join(" ")
               : "",
         }}
       />

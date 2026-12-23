@@ -803,10 +803,10 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
-    "Hail EAL frequency, class shares and loss amounts come from the installed hail model, calibrated on insurer claims; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it",
+    "Hail EAL frequency, class shares and loss amounts come from the installed hail model; the frequency counts events at the lot, the loss amounts are averages over all vehicles on it",
     {
-      de: "Häufigkeit, Klassenanteile und Schadenhöhen der Hagel-EAL stammen aus dem installierten Hagelmodell, kalibriert an Versicherungsschäden; die Häufigkeit zählt Ereignisse am Standort, die Schadenhöhen sind Mittelwerte über alle Fahrzeuge auf dem Gelände",
-      fr: "La fréquence, les parts de classes et les dommages de l’EAL grêle proviennent du modèle grêle installé, calibré sur des sinistres d’assureur ; la fréquence compte les événements sur le site, les dommages sont des moyennes sur tous les véhicules du parc",
+      de: "Häufigkeit, Klassenanteile und Schadenhöhen der Hagel-EAL stammen aus dem installierten Hagelmodell; die Häufigkeit zählt Ereignisse am Standort, die Schadenhöhen sind Mittelwerte über alle Fahrzeuge auf dem Gelände",
+      fr: "La fréquence, les parts de classes et les dommages de l’EAL grêle proviennent du modèle grêle installé ; la fréquence compte les événements sur le site, les dommages sont des moyennes sur tous les véhicules du parc",
     },
   ],
   [

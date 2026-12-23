@@ -2136,6 +2136,7 @@
       "installed": "Hagelmodell {{version}} installiert",
       "installFailed": "Hagelmodell nicht installiert",
       "model": "Installiert: {{version}}, {{storms}} simulierte Hagelunwetter in {{seasons}} Saisons.",
+      "sources": "Quellen des Modells: {{sources}}",
       "description": "{{book}} Standorte im Bestandsgeschäft, {{candidates}} im Neugeschäft.",
       "capped_one": "Geprüft wird nur der mit der höchsten Hagel-EAL.",
       "capped_other": "Geprüft werden die {{count}} mit der höchsten Hagel-EAL.",

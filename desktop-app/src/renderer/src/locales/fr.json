@@ -2136,6 +2136,7 @@
       "installed": "Modèle grêle {{version}} installé",
       "installFailed": "Modèle grêle non installé",
       "model": "Installé : {{version}}, {{storms}} orages de grêle simulés sur {{seasons}} saisons.",
+      "sources": "Sources du modèle : {{sources}}",
       "description": "{{book}} sites existants, {{candidates}} sites d’affaires nouvelles.",
       "capped_one": "Seul celui dont l’EAL grêle est la plus élevée est vérifié.",
       "capped_other": "Les {{count}} dont l’EAL grêle est la plus élevée sont vérifiés.",

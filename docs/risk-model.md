@@ -97,9 +97,11 @@ The model is a folder (format `hail-model`, version 1):
 | `storm_*.{u16,i16,f64}` | per simulated storm: template, shift in cells, season, storm factor Z                              |
 | `season_S.f64`          | season factor per simulated season                                                                 |
 
-The files contain parameters calibrated on insurer claims and storm
-footprints derived from DWD KONRAD3D; they are **never committed** and not
-shipped with the app. "Install hail model …" on the dashboard tile asks for
+Model files are **never committed** and not shipped with the app: a model can
+be calibrated on confidential claims. The model for public use is the
+[open-data hail model](#open-data-hail-model); like the detection model it is
+meant to be published as a release asset (tag `model-hail-open-1`), not in
+the repository. "Install hail model …" on the dashboard tile asks for
 the folder, checks every file against its SHA-256 (also after copying) and
 replaces `userData/hail-model`. The decompressed templates are limited to
 the size the manifest declares. A file that fails its checksum is rejected;
@@ -202,8 +204,9 @@ simulate new or moved sites.
 
 - Storm footprints: DWD KONRAD3D (CC BY 4.0), seven seasons 2018–24. The
   record is short; regional differences carry sampling error.
-- Rates, lot-size factors, field and severities are calibrated on insurer
-  claims; their values are only in the model files.
+- Rates, lot-size factors, field and severities depend on the installed
+  model. For the open-data model they are listed below; a model calibrated on
+  own claims keeps its values in its files only.
 - No trend: the model represents 2018–24 and the price level named in its
   manifest.
 - Classes are relative to the portfolio, not absolute EUR limits.
@@ -214,6 +217,65 @@ simulate new or moved sites.
   unknown count). The accumulation uses the portfolio factor for existing
   business.
 - A model estimate, not a pricing or underwriting decision.
+
+### Open-data hail model
+
+`hail-engine-open-1.0` is a model for the hail engine built only from public
+data, so it can be published with this repository. No insurer data, no
+licensed hazard data and no value from this app's postcode tables went into
+its numbers.
+
+| Source                                                                                | Licence                    | Used for                                                        |
+| ------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------- |
+| DWD KONRAD3D ([doi:10.5281/zenodo.18087045](https://doi.org/10.5281/zenodo.18087045)) | CC BY 4.0                  | storm footprints, seasons 2018–24                               |
+| DWD WarnWetter user reports ([opendata.dwd.de](https://opendata.dwd.de))              | CC BY 4.0                  | hail probability per radar cell, hit rates, storm factor, field |
+| GDV, Datenservice zum Naturgefahrenreport 2024 (published statistics)                 | cited figures              | national level, loss per car, year-to-year spread; map as test  |
+| OpenStreetMap addresses (© OpenStreetMap contributors)                                | ODbL, only used as weights | where cars and people are                                       |
+| GeoNames postcode centroids                                                           | CC BY 4.0                  | area of Germany, regions                                        |
+
+**Parameters**
+
+| Parameter                               | Value                                                       | Derivation                                                                                                                                                           |
+| --------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Footprint                               | cell outline at half, its inner quarter at full probability | predicts reports of left-out seasons better than the plain outline (log-likelihood +872, 95 % 677 to 1,089)                                                          |
+| Storms                                  | 317 footprints of 72 h, 45.3 per season, 10,000 seasons     | every 72 h block with a probability of hail ≥ 2 cm of at least 5 % somewhere in Germany; number per season Poisson                                                   |
+| Shift of a storm                        | 20 km (standard deviation per axis)                         | best of 10, 20 and 40 km on reports of left-out seasons                                                                                                              |
+| Hit rate per storm, S / M / L           | 0.00074 / 0.0101 / 0.0274                                   | ratios from 7,291 reports of hail ≥ 2 cm (April 2021 to June 2025, one per 100 m and day) per address; level from the national frequency below                       |
+| Events outside footprints               | 7.4 % of all, evenly spread                                 | share of the reports outside every footprint                                                                                                                         |
+| Local field                             | σ² 0.88, range 6.3 km                                       | how much closer reports of one day lie than the footprints explain                                                                                                   |
+| Storm factor Z                          | Gamma, shape 4.8                                            | reports per storm against the expected number, each season scaled to its own total because the use of the app grew                                                   |
+| Season factor S                         | Gamma, shape 7.3                                            | the national total varies from year to year as much as GDV's claim frequency 1984–2023 (coefficient of variation 0.49)                                               |
+| National frequency                      | 5.2 damaged cars per 1,000 and year                         | GDV mean 2018–23 for storm, hail and lightning (6.07 ‰) × 86 % of the yearly amount in April to September, read from GDV's monthly chart                             |
+| Loss per damaged car                    | €3,448 (prices of 2023)                                     | GDV mean cost per insured car ÷ mean frequency, 2018–23                                                                                                              |
+| Share of cars damaged when a lot is hit | 0.5, **assumption**                                         | no public figure. λ is the national frequency ÷ 0.5 and S = €1,724 (0.5 × €3,448) in every class, so this share does not change the gross EAL, only the accumulation |
+| Lot-size factor                         | 1 for every size, **assumption**                            | no public figure                                                                                                                                                     |
+| Missing deductible / maximum indemnity  | none                                                        | as in the net view                                                                                                                                                   |
+
+**Checks** (rules fixed before the results):
+
+| Check                                                                                                        | Result                                                  |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Hit rates rise from S to L on the reports of 2023 alone, which did not train the hail probability            | 283 / 4,119 / 11,559 times the rate outside: passed     |
+| The hazard map predicts where the reports of a left-out season lie, better than an even spread per address   | log-likelihood +536 (95 % 276 to 811): passed           |
+| Independent: hazard index against GDV's map of regional claim frequency 1984–2023 (p. 14), used nowhere else | Spearman 0.63 (95 % 0.51 to 0.72; required 0.5): passed |
+| Season exceeded once in 40 years ÷ mean, against GDV's largest of 40 years                                   | 2.21 against 2.43: passed                               |
+| λ table against the simulation, 400 postcodes                                                                | total +0.07 %, correlation 0.9997: passed               |
+| TypeScript against Python, 300 postcodes                                                                     | λ within 1e-9, all 33,666 events identical: passed      |
+
+**Limits, beyond those above**
+
+- The level is that of the average insured private car. Cars on a dealer's lot
+  always stand in the open, so λ and the EAL are probably **too low** for
+  dealers. Use the model to compare locations and to show the method, not for
+  amounts.
+- GDV's figures include wind and lightning. April to September is an
+  approximation of hail, based on amounts instead of claim counts, and after
+  the deductible of private policies.
+- Reports come from people with the app, more often in towns and by day, and
+  DWD filters them by radar. This lowers the share outside footprints.
+- The footprint grading was first chosen in the thesis with other data; the
+  public reports confirm it. The loss per car is the same in every class, so
+  the class shares p carry no information about the amount.
 
 ## Parameter set of a result (December 2026)
 

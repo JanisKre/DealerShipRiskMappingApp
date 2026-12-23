@@ -38,6 +38,8 @@ export const HailModelStatusSchema = z.object({
   directory: z.string(),
   modelVersion: z.string().nullable(),
   created: z.string().nullable(),
+  /** Data sources and attribution, from the manifest. */
+  provenance: z.string().nullable(),
   storms: z.number().int().nonnegative().nullable(),
   seasons: z.number().int().nonnegative().nullable(),
   /** Why an installed model could not be used (checksum, format). */

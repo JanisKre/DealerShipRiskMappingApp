@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * The hail model files (format "hail-model", version 1): storm catalogue,
  * per-cell frequency table and parameters, exported from the thesis engine.
- * The files contain parameters calibrated on insurer claims and are never
+ * A model can be calibrated on confidential claims, so model files are never
  * committed; the app loads them from the user data folder. Methodology:
  * docs/risk-model.md, "Hail engine".
  */

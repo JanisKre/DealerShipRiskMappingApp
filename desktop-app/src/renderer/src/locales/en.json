@@ -2136,6 +2136,7 @@
       "installed": "Hail model {{version}} installed",
       "installFailed": "Hail model not installed",
       "model": "Installed: {{version}}, {{storms}} simulated hailstorms in {{seasons}} seasons.",
+      "sources": "Sources of the model: {{sources}}",
       "description": "{{book}} existing locations, {{candidates}} locations of new business.",
       "capped_one": "Only the one with the highest hail EAL is checked.",
       "capped_other": "The {{count}} with the highest hail EAL are checked.",

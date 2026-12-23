@@ -10,9 +10,9 @@ import { prepareSite, type HailSiteInput } from "@shared/hail-engine/sites";
 import { loadHailGrid, loadHailModel } from "./load";
 
 /**
- * Parity with the Python engine on the real model (check E6) and timing
- * (E7). The model and the sample are calibrated on insurer data and never
- * part of the repository, so this suite only runs when both are given:
+ * Parity with the Python engine on a full model (check E6) and timing (E7).
+ * Model files and samples are not part of the repository, so this suite only
+ * runs when both are given:
  *
  *   HAIL_MODEL_DIR=<model dir> HAIL_E6_SAMPLE=<sample.json> npx vitest run real-model
  */
