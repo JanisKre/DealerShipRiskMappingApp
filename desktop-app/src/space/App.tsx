@@ -25,6 +25,7 @@ import {
   suspiciousLength,
 } from "./count";
 import { MANIFEST, MODEL_PAGE, SOURCE_PAGE } from "./model";
+import { loadRuntime } from "./runtime";
 import type { CountMessage, CountRequest } from "./worker";
 
 interface Picture {
@@ -65,15 +66,15 @@ function resample(
   return context.getImageData(0, 0, width, height).data;
 }
 
-function busyState(message: CountMessage): State | null {
+function busyState(message: CountMessage, file = "model"): State | null {
   switch (message.type) {
     case "download": {
       const mb = (n: number): string => (n / 1e6).toFixed(0);
       return {
         step: "busy",
         label: message.total
-          ? `Downloading the model: ${mb(message.loaded)} of ${mb(message.total)} MB`
-          : `Downloading the model: ${mb(message.loaded)} MB`,
+          ? `Downloading the ${file}: ${mb(message.loaded)} of ${mb(message.total)} MB`
+          : `Downloading the ${file}: ${mb(message.loaded)} MB`,
         percent: message.total ? (100 * message.loaded) / message.total : null,
       };
     }
@@ -99,6 +100,7 @@ export function App(): React.JSX.Element {
   const [state, setState] = useState<State>({ step: "ready" });
   const [dragging, setDragging] = useState(false);
   const worker = useRef<Worker | null>(null);
+  const download = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const loads = useRef(0);
 
@@ -126,13 +128,16 @@ export function App(): React.JSX.Element {
     }
   }, []);
 
+  const stop = useCallback((): void => {
+    download.current?.abort();
+    worker.current?.terminate();
+    worker.current = null;
+  }, []);
+
   useEffect(() => {
     void open(null);
-    return () => {
-      worker.current?.terminate();
-      worker.current = null;
-    };
-  }, [open]);
+    return stop;
+  }, [open, stop]);
 
   const busy = state.step === "busy";
   const scaleCm = parseScale(scale);
@@ -152,25 +157,29 @@ export function App(): React.JSX.Element {
         )
       : null;
 
-  const count = (): void => {
+  const count = async (): Promise<void> => {
     if (!picture || !plan || plan.tooLarge) return;
     setState({ step: "busy", label: "Preparing the image", percent: null });
-    const failed = (detail: string, step?: "model" | "count"): void =>
+    const failed = (message: string, step: "model" | "count"): void => {
+      // A runtime that failed to start stays broken: the next try gets a new worker.
+      stop();
       setState({
         step: "failed",
         title:
           step === "model"
             ? "The model could not be loaded"
             : "Counting did not work",
-        detail,
+        detail: `${message.trim().replace(/\.+$/, "")}. Try again in a moment.`,
       });
+    };
     worker.current ??= new Worker(new URL("./worker.ts", import.meta.url), {
       type: "module",
     });
-    worker.current.onmessage = (event: MessageEvent<CountMessage>): void => {
+    const current = worker.current;
+    current.onmessage = (event: MessageEvent<CountMessage>): void => {
       const message = event.data;
       if (message.type === "error") {
-        failed(`${message.message}. Try again in a moment.`, message.step);
+        failed(message.message, message.step);
       } else if (message.type === "done") {
         setState({
           step: "done",
@@ -191,27 +200,34 @@ export function App(): React.JSX.Element {
         if (next) setState(next);
       }
     };
-    worker.current.onerror = (event): void => {
-      worker.current?.terminate();
-      worker.current = null;
-      failed(event.message || "The browser stopped the calculation.");
-    };
+    current.onerror = (event): void =>
+      failed(event.message || "The browser stopped the calculation", "count");
+    let step: "model" | "count" = "model";
+    const abort = new AbortController();
+    download.current = abort;
     try {
+      const runtime = await loadRuntime((loaded, total) => {
+        const next = busyState({ type: "download", loaded, total }, "runtime");
+        if (next && !abort.signal.aborted) setState(next);
+      }, abort.signal);
+      if (abort.signal.aborted) return;
+      step = "count";
       const data = resample(picture.bitmap, plan.width, plan.height);
       const request: CountRequest = {
+        runtime,
         image: { data, width: plan.width, height: plan.height },
         metersPerPixel: plan.metersPerPixel,
       };
-      worker.current.postMessage(request, [data.buffer]);
+      current.postMessage(request, [data.buffer]);
     } catch (e) {
-      failed(e instanceof Error ? e.message : String(e));
+      if (abort.signal.aborted) return;
+      failed(e instanceof Error ? e.message : String(e), step);
     }
   };
 
   const cancel = (): void => {
     loads.current++; // a picture still being opened is dropped
-    worker.current?.terminate();
-    worker.current = null;
+    stop();
     setState({ step: "ready" });
   };
 
@@ -359,7 +375,7 @@ export function App(): React.JSX.Element {
                 size="lg"
                 className="self-start"
                 disabled={!plan || plan.tooLarge}
-                onClick={count}
+                onClick={() => void count()}
               >
                 Count vehicles
               </Button>

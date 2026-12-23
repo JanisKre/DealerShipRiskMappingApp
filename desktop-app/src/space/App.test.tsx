@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { loadRuntime } from "./runtime";
 import type { CountMessage, CountRequest } from "./worker";
+
+vi.mock("./runtime", () => ({ loadRuntime: vi.fn() }));
 
 class FakeWorker {
   static last: FakeWorker | null = null;
@@ -46,6 +49,9 @@ let bitmaps: (() => Promise<unknown>)[];
 beforeEach(() => {
   bitmaps = [];
   FakeWorker.last = null;
+  vi.mocked(loadRuntime)
+    .mockReset()
+    .mockResolvedValue(new Blob(["runtime"]));
   vi.stubGlobal("Worker", FakeWorker);
   vi.stubGlobal(
     "fetch",
@@ -84,6 +90,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Clicks the button and waits until the request is with the worker. */
+async function count(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(button("Count vehicles"));
+  });
+}
+
 async function open(): Promise<void> {
   render(<App />);
   await screen.findByRole("button", { name: "Count vehicles" });
@@ -92,7 +105,7 @@ async function open(): Promise<void> {
 describe("vehicle counter page (browser demo)", () => {
   it("counts the example and draws one box per vehicle", async () => {
     await open();
-    fireEvent.click(button("Count vehicles"));
+    await count();
     const worker = FakeWorker.last!;
     expect(worker.requests[0].image).toMatchObject({ width: 640, height: 320 });
     worker.send({ type: "download", loaded: 20e6, total: 39e6 });
@@ -110,7 +123,7 @@ describe("vehicle counter page (browser demo)", () => {
     fireEvent.change(screen.getByLabelText(/^Scale/), {
       target: { value: "20" },
     });
-    fireEvent.click(button("Count vehicles"));
+    await count();
     expect(FakeWorker.last!.requests[0].image.width).toBe(1280);
     FakeWorker.last!.send({ type: "done", vehicles: [car] });
     const xs = document
@@ -130,7 +143,7 @@ describe("vehicle counter page (browser demo)", () => {
     });
     expect(screen.queryByRole("button", { name: "Count vehicles" })).toBeNull();
     await act(async () => finish({ width: 1920, height: 1920 }));
-    fireEvent.click(button("Count vehicles"));
+    await count();
     expect(FakeWorker.last!.requests[0].image.width).toBe(1920);
   });
 
@@ -151,7 +164,7 @@ describe("vehicle counter page (browser demo)", () => {
 
   it("says when a file cannot be read and when the model does not load", async () => {
     await open();
-    fireEvent.click(button("Count vehicles"));
+    await count();
     FakeWorker.last!.send({
       type: "error",
       step: "model",
@@ -169,11 +182,45 @@ describe("vehicle counter page (browser demo)", () => {
 
   it("stops the worker on cancel and starts a new one afterwards", async () => {
     await open();
-    fireEvent.click(button("Count vehicles"));
+    await count();
     const first = FakeWorker.last!;
     fireEvent.click(button("Cancel"));
     expect(first.terminate).toHaveBeenCalled();
-    fireEvent.click(button("Count vehicles"));
+    await count();
     expect(FakeWorker.last).not.toBe(first);
+  });
+
+  it("gives the worker the runtime, which the page itself downloads", async () => {
+    await open();
+    await count();
+    expect(FakeWorker.last!.requests[0].runtime).toBeInstanceOf(Blob);
+  });
+
+  it("starts over after a failed runtime download", async () => {
+    await open();
+    vi.mocked(loadRuntime).mockRejectedValueOnce(
+      new Error("Hugging Face answered 401"),
+    );
+    await count();
+    expect(screen.getByText("The model could not be loaded")).toBeTruthy();
+    expect(screen.getByText(/answered 401\. Try again/)).toBeTruthy();
+    const first = FakeWorker.last!;
+    expect(first.terminate).toHaveBeenCalled();
+    await count();
+    expect(FakeWorker.last).not.toBe(first);
+    expect(FakeWorker.last!.requests).toHaveLength(1);
+  });
+
+  it("sends nothing to the worker when cancelled during the download", async () => {
+    await open();
+    let finish = (_: Blob): void => undefined;
+    vi.mocked(loadRuntime).mockReturnValueOnce(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    await count();
+    fireEvent.click(button("Cancel"));
+    await act(async () => finish(new Blob(["runtime"])));
+    expect(FakeWorker.last!.requests).toHaveLength(0);
+    expect(button("Count vehicles").disabled).toBe(false);
   });
 });

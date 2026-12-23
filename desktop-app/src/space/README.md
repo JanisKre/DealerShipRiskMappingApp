@@ -16,6 +16,8 @@ visitor's browser. Static Spaces are free.
 
 ## Rules
 
+- The page fetches the runtime's WebAssembly file and hands it to the worker
+  (`runtime.ts`). A private Space refuses the worker's own requests to it.
 - The image never leaves the page. The policy allows requests only to the
   page's own files, `huggingface.co` and its download hosts (`*.hf.co`).
 - One thread, WebAssembly only. Several threads need a cross-origin isolated

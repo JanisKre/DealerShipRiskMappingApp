@@ -36,7 +36,7 @@ async function openCache(): Promise<Cache | null> {
   }
 }
 
-async function readAll(
+export async function readAll(
   response: Response,
   onProgress: (loaded: number, total: number) => void,
 ): Promise<ArrayBuffer> {

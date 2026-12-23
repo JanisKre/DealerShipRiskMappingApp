@@ -1,5 +1,4 @@
 import * as ort from "onnxruntime-web/wasm";
-import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import type * as ortNode from "onnxruntime-node";
 import type { VehicleCandidate } from "../main/services/imagery/detection/yolo";
 import { countVehicles, type Pixels } from "./count";
@@ -8,6 +7,8 @@ import { loadModel, MANIFEST } from "./model";
 /** Inference off the page's thread, so the page stays responsive. */
 
 export interface CountRequest {
+  /** ONNX Runtime's WebAssembly file (see runtime.ts). */
+  runtime: Blob;
   image: Pixels;
   metersPerPixel: number;
 }
@@ -22,17 +23,17 @@ export type CountMessage =
 // One thread: more need a cross-origin isolated page, which a page embedded
 // by huggingface.co is not.
 ort.env.wasm.numThreads = 1;
-ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, import.meta.url).href };
 
 const post = (message: CountMessage): void => self.postMessage(message);
 
 let session: Promise<ort.InferenceSession> | null = null;
 
-function openSession(): Promise<ort.InferenceSession> {
+function openSession(runtime: Blob): Promise<ort.InferenceSession> {
   session ??= loadModel((loaded, total) =>
     post({ type: "download", loaded, total }),
-  ).then((bytes) => {
+  ).then(async (bytes) => {
     post({ type: "start" });
+    ort.env.wasm.wasmBinary = await runtime.arrayBuffer();
     return ort.InferenceSession.create(bytes, {
       executionProviders: ["wasm"],
     });
@@ -41,10 +42,10 @@ function openSession(): Promise<ort.InferenceSession> {
 }
 
 self.onmessage = async (event: MessageEvent<CountRequest>): Promise<void> => {
-  const { image, metersPerPixel } = event.data;
+  const { runtime, image, metersPerPixel } = event.data;
   let step: "model" | "count" = "model";
   try {
-    const model = await openSession();
+    const model = await openSession(runtime);
     step = "count";
     const vehicles = await countVehicles(
       // Same API in both packages; only the backends differ.
@@ -57,7 +58,6 @@ self.onmessage = async (event: MessageEvent<CountRequest>): Promise<void> => {
     );
     post({ type: "done", vehicles });
   } catch (e) {
-    if (step === "model") session = null; // the next try downloads again
     post({
       type: "error",
       step,
