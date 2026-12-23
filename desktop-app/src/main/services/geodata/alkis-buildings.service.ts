@@ -5,7 +5,8 @@ import {
 } from "@shared/cadastre-sources";
 import type { GermanState } from "@shared/imagery-sources";
 import { cacheGet, cacheSet, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readTextLimited } from "../core/http.service";
+import { wfsMembers } from "./xml-elements";
 import type { LonLat } from "../boundary/boundary-geometry";
 import { createCircuitBreaker } from "../boundary/circuit-breaker";
 import { parsePolygons, statesForPoint, toUtm32 } from "./alkis.service";
@@ -201,7 +202,7 @@ const PARKING_FUNCTION_TEXT = /parkhaus|parkdeck|tiefgarage|zum parken/i;
 const UNDERGROUND_CODE = "1200";
 
 function tagValues(xml: string, names: string): string[] {
-  const re = new RegExp(`<(?:[\\w.-]+:)?(?:${names})\\b[^>]*>([^<]*)<`, "gi");
+  const re = new RegExp(`<(?:[\\w.-]+:)?(?:${names})\\b[^<>]*>([^<]*)<`, "gi");
   return [...xml.matchAll(re)].map((m) => m[1].trim()).filter(Boolean);
 }
 
@@ -233,15 +234,12 @@ export function classifyBuilding(featureXml: string): {
 /** Splits a WFS 2.0 response into features and reads ring and function. */
 export function parseOfficialBuildings(xml: string): OfficialBuilding[] {
   const buildings: OfficialBuilding[] = [];
-  for (const member of xml.matchAll(
-    /<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g,
-  )) {
-    const { parkingRoof, underground, functionKnown } = classifyBuilding(
-      member[1],
-    );
+  for (const member of wfsMembers(xml)) {
+    const { parkingRoof, underground, functionKnown } =
+      classifyBuilding(member);
     // An underground structure has no roof in the image.
     if (underground) continue;
-    for (const { exterior, interiors } of parsePolygons(member[1])) {
+    for (const { exterior, interiors } of parsePolygons(member)) {
       if (exterior.length >= 4)
         buildings.push({
           ring: exterior,
@@ -332,7 +330,7 @@ async function lookup(
         { timeoutMs: BUILDING_TIMEOUT_MS, retries: 0 },
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      xml = await res.text();
+      xml = await readTextLimited(res);
       if (xml.includes("ExceptionReport")) throw new Error("WFS exception");
     } catch {
       // A failed request says nothing about the location: not cached.

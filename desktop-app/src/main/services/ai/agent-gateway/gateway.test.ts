@@ -39,7 +39,12 @@ import {
   portfolioSummary,
   summaryText,
 } from "./portfolio-facts";
-import { AgentGatewayServer, RunLimiter } from "./server";
+import {
+  AgentGatewayServer,
+  GATEWAY_MAX_TOOL_CALLS,
+  RunLimiter,
+} from "./server";
+import type { ToolCallRecord } from "../ai-log.service";
 
 function site(
   id: string,
@@ -1221,10 +1226,13 @@ describe("gateway HTTP server", () => {
   });
 
   const controlled: AgentCommand[] = [];
+  const recorded: ToolCallRecord[] = [];
   async function start(
     overrides: Partial<typeof DEFAULT_GATEWAY_SETTINGS> = {},
+    served: GatewayData = data,
   ): Promise<string> {
     controlled.length = 0;
+    recorded.length = 0;
     server = new AgentGatewayServer(
       {
         ...DEFAULT_GATEWAY_SETTINGS,
@@ -1234,8 +1242,9 @@ describe("gateway HTTP server", () => {
         ...overrides,
       },
       {
-        data,
+        data: served,
         token: "secret",
+        recordToolCall: (call) => void recorded.push(call),
         appVersion: "0.5.0",
         chat: async function* (messages) {
           yield `echo:${messages.at(-1)?.content}`;
@@ -1356,6 +1365,103 @@ describe("gateway HTTP server", () => {
     expect(preflight.headers.get("access-control-allow-headers")).toContain(
       "Mcp-Method",
     );
+  });
+
+  it("tells a client in a loop to wait, over MCP and A2A alike", async () => {
+    const url = await start();
+    const call = async (): Promise<unknown> =>
+      (
+        await fetch(`${url}/mcp`, {
+          method: "POST",
+          headers: auth,
+          body: rpc("tools/call", { name: "list_portfolios" }),
+        })
+      ).json();
+    for (let i = 0; i < GATEWAY_MAX_TOOL_CALLS; i++) await call();
+    expect(recorded).toHaveLength(GATEWAY_MAX_TOOL_CALLS);
+    for (let i = 0; i < 3; i++) {
+      expect(await call()).toMatchObject({
+        result: {
+          isError: true,
+          content: [{ text: expect.stringMatching(/Wait \d+ s/) }],
+        },
+      });
+    }
+    const a2a = await fetch(`${url}/a2a`, {
+      method: "POST",
+      headers: { ...auth, "A2A-Version": "1.0" },
+      body: rpc("SendMessage", {
+        message: { messageId: "m", parts: [{ text: "summary" }] },
+      }),
+    });
+    expect(await a2a.json()).toMatchObject({
+      error: { data: { retryAfterS: expect.any(Number) } },
+    });
+    // Everything but tool calls still answers, and one entry tells the user.
+    const listed = await fetch(`${url}/mcp`, {
+      method: "POST",
+      headers: auth,
+      body: rpc("tools/list"),
+    });
+    expect(await listed.json()).toHaveProperty("result.tools");
+    expect(recorded).toHaveLength(GATEWAY_MAX_TOOL_CALLS + 1);
+    expect(recorded.at(-1)).toMatchObject({
+      tool: "rate-limit",
+      error: expect.stringContaining("refused"),
+    });
+  });
+
+  it("answers a tool named like an object member as unknown", async () => {
+    const url = await start({ control: true });
+    for (const name of ["constructor", "__proto__", "toString"]) {
+      const res = await fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: auth,
+        body: rpc("tools/call", { name }),
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        result: { isError: true, content: [{ text: `Unknown tool: ${name}` }] },
+      });
+    }
+  });
+
+  it("passes names on as one bounded line and finds them again", async () => {
+    const url = await start(
+      {},
+      {
+        ...data,
+        loadPortfolio: () => ({
+          ...session,
+          dealerships: [
+            site("x", `Autohaus\nX ${"lang ".repeat(400)}`, 1000, 2),
+          ],
+        }),
+      },
+    );
+    const tool = async (
+      name: string,
+      args: unknown,
+    ): Promise<{ [key: string]: unknown }> => {
+      const res = await fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: auth,
+        body: rpc("tools/call", { name, arguments: args }),
+      });
+      const json = (await res.json()) as {
+        result: { structuredContent: { [key: string]: unknown } };
+      };
+      return json.result.structuredContent;
+    };
+    const { locations } = (await tool("list_locations", {})) as {
+      locations: Array<{ name: string }>;
+    };
+    const { name } = locations[0];
+    expect(name).toMatch(/^Autohaus X lang/);
+    expect(name).toHaveLength(200);
+    expect(await tool("get_location", { locationId: name })).toMatchObject({
+      location: { id: "x" },
+    });
   });
 
   it("refuses foreign origins and sends no CORS header to them", async () => {

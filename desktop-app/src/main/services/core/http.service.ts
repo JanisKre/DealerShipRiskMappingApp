@@ -6,7 +6,11 @@
  * requests opt out by default so they are never duplicated accidentally.
  */
 
-import { EGRESS_BLOCKED } from "@shared/egress-hosts";
+import {
+  EGRESS_BLOCKED,
+  REDIRECT_REFUSED,
+  mayFollowRedirect,
+} from "@shared/egress-hosts";
 import { HTTP_FAILED, HTTP_TIMED_OUT } from "@shared/domain-errors";
 import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import { currentAbortSignal } from "../analysis/job-signal";
@@ -86,6 +90,25 @@ export class EgressBlockedError extends HttpRequestError {
       `${EGRESS_BLOCKED}: ${host} is not a service of this app or an address from the settings.`,
     );
     this.name = "EgressBlockedError";
+    this.host = host;
+  }
+}
+
+/**
+ * The server answered with a redirect, and the request must not follow one
+ * (`withRedirectPolicy`). Nothing was sent to the new address, and nothing
+ * is retried: the answer would be the same. The message starts with
+ * `REDIRECT_REFUSED`, which the window translates (`errorReason` in
+ * renderer/lib/notify.ts).
+ */
+export class RedirectRefusedError extends HttpRequestError {
+  readonly host: string;
+
+  constructor(host: string) {
+    super(
+      `${REDIRECT_REFUSED}: ${host} answered with a redirect, which the app does not follow; enter the final address in the settings.`,
+    );
+    this.name = "RedirectRefusedError";
     this.host = host;
   }
 }
@@ -350,6 +373,7 @@ export async function fetchWithResilience(
   let lastError: unknown;
 
   const gate = hostGateFor(input);
+  const outgoing = withUserAgent(withRedirectPolicy(requestUrl(input), init));
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     const release = gate ? await gate.acquire() : null;
@@ -358,7 +382,7 @@ export async function fetchWithResilience(
       init.signal?.throwIfAborted();
       const response = await fetchOnce(
         input,
-        withUserAgent(withCredentialRedirectPolicy(init)),
+        outgoing,
         options.timeoutMs,
         options.bodyIdleTimeoutMs,
       );
@@ -388,6 +412,8 @@ export async function fetchWithResilience(
       if (isAbortFromCaller(error, init.signal ?? undefined)) throw error;
       // Sending it again would only ask the user again.
       if (error instanceof ProxyAuthError) throw error;
+      if (outgoing.redirect === "error" && isRefusedRedirect(error))
+        throw new RedirectRefusedError(new URL(requestUrl(input)).host);
       lastError = error;
       if (attempt === retries) throw error;
       if (options.retryTimeouts === false && ranOutOfTime(error)) throw error;
@@ -438,12 +464,28 @@ export async function readBodyLimited(
   return Buffer.concat(chunks);
 }
 
-/** `readBodyLimited` as UTF-8 text. */
+/**
+ * Longest answer of a map, cadastre or search service. The largest real
+ * ones (a cadastre page with every layer, a dense Overpass box) stay under
+ * a few dozen MB; without a limit a server decides how much memory the
+ * main process fills.
+ */
+export const SERVICE_MAX_BYTES = 64 * 1024 * 1024;
+
+/** `readBodyLimited` as UTF-8 text, decoded like `response.text()`. */
 export async function readTextLimited(
   response: Response,
-  maxBytes: number,
+  maxBytes: number = SERVICE_MAX_BYTES,
 ): Promise<string> {
-  return (await readBodyLimited(response, maxBytes)).toString("utf8");
+  return new TextDecoder().decode(await readBodyLimited(response, maxBytes));
+}
+
+/** `readBodyLimited` in place of `response.json()`. */
+export async function readJsonLimited(
+  response: Response,
+  maxBytes: number = SERVICE_MAX_BYTES,
+): Promise<unknown> {
+  return JSON.parse(await readTextLimited(response, maxBytes)) as unknown;
 }
 
 /** Headers that carry a credential: such a request never follows a redirect. */
@@ -464,16 +506,31 @@ function headerNames(headers: RequestInit["headers"]): string[] {
 }
 
 /**
- * A request with a key or token refuses redirects unless the caller chose
- * otherwise: a redirect to another host would hand that host the key
- * (Chromium keeps custom headers such as `x-api-key` across hosts).
+ * Refuses redirects unless the caller chose otherwise, for
+ * - a request with a key or token: a redirect to another host would hand
+ *   that host the key (Chromium keeps custom headers such as `x-api-key`
+ *   across hosts), and
+ * - a request to anything but a public service built into the app
+ *   (`mayFollowRedirect`): the new address is not checked again.
  */
-function withCredentialRedirectPolicy(init: RequestInit): RequestInit {
+function withRedirectPolicy(url: string, init: RequestInit): RequestInit {
   if (init.redirect !== undefined) return init;
   const names = headerNames(init.headers);
-  return names.some((name) => CREDENTIAL_HEADERS.includes(name))
+  return names.some((name) => CREDENTIAL_HEADERS.includes(name)) ||
+    !mayFollowRedirect(url)
     ? { ...init, redirect: "error" }
     : init;
+}
+
+/**
+ * Whether the transport failed because of a redirect it was told to refuse.
+ * Electron says so in the message ("Attempted to redirect, but redirect
+ * policy was 'error'"), Node's fetch in the cause ("unexpected redirect").
+ */
+function isRefusedRedirect(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const cause = error.cause instanceof Error ? error.cause.message : "";
+  return /\bredirect\b/i.test(`${error.message} ${cause}`);
 }
 
 /** Pause for a host that answered 429/403 (when it sends no Retry-After). */

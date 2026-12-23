@@ -11,6 +11,10 @@ import { z } from "zod";
  * Retention: entries kept unless the user sets another limit. Model
  * governance needs a longer history than a few days of use, so the default
  * is generous; each entry is at most two clipped texts of 20 000 characters.
+ *
+ * Calls of other agents through the gateway are counted on their own, with
+ * the same limit: how often they call is not in the user's hand, and they
+ * must never push out the record of what the app itself sent.
  */
 export const AI_LOG_DEFAULT_MAX_ENTRIES = 5_000;
 /** Bounds of the entry limit the user can set. */
@@ -21,7 +25,7 @@ export const AI_LOG_MAX_DAYS_LIMIT = 3_650;
 
 /** How long the record book keeps entries (Settings → AI → AI record book). */
 export const AiLogRetentionSchema = z.object({
-  /** Newest entries kept; older ones are pruned on insert. */
+  /** Newest entries kept, gateway calls counted apart; pruned on insert. */
   maxEntries: z
     .number()
     .int()
@@ -52,11 +56,17 @@ export const AiLogStatusSchema = z.enum(["ok", "error", "aborted"]);
 export type AiLogStatus = z.infer<typeof AiLogStatusSchema>;
 
 /**
- * What an entry records: a request to an AI model, or a tool call another
- * agent made through the local agent gateway (MCP).
+ * What an entry records: a request to an AI model, or a tool call. The
+ * provider tells the two kinds of tool call apart: one another agent made
+ * through the local agent gateway, or one the app sent to a connected MCP
+ * server.
  */
 export const AiLogKindSchema = z.enum(["model", "tool"]);
 export type AiLogKind = z.infer<typeof AiLogKindSchema>;
+/** `provider` of a call that came in through the agent gateway. */
+export const GATEWAY_LOG_PROVIDER = "agent-gateway";
+/** `provider` of a call that went to an MCP server the user connected. */
+export const MCP_SERVER_LOG_PROVIDER = "mcp-server";
 
 const TokenCount = z.number().int().nonnegative();
 

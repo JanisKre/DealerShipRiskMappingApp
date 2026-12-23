@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfiguredEgressHosts, setEgressEnforced } from "./egress";
 import {
@@ -6,7 +8,9 @@ import {
   fetchWithResilience,
   parseRetryAfter,
   readBodyLimited,
+  readJsonLimited,
   readTextLimited,
+  SERVICE_MAX_BYTES,
   setHttpTransport,
   setUserAgent,
 } from "./http.service";
@@ -393,17 +397,80 @@ describe("requests that carry a key", () => {
     expect(fetchMock.mock.calls[0][1]?.redirect).toBe("error");
   });
 
-  it("leave other requests and an explicit choice alone", async () => {
+  it("leave public services and an explicit choice alone", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () => new Response("ok"));
-    await fetchWithResilience("https://tiles.example.test/1/1/1");
+    await fetchWithResilience("https://nominatim.openstreetmap.org/search");
     await fetchWithResilience("https://api.example.test", {
       headers: { Authorization: "Bearer k" },
       redirect: "manual",
     });
     expect(fetchMock.mock.calls[0][1]?.redirect).toBeUndefined();
     expect(fetchMock.mock.calls[1][1]?.redirect).toBe("manual");
+  });
+});
+
+describe("requests without a key", () => {
+  it.each([
+    "https://ai.corp.example/v1/chat/completions",
+    "https://mcp.corp.example/mcp",
+    "http://127.0.0.1:11434/api/chat",
+    "https://api.openai.com/v1/models",
+  ])("refuse redirects to anything but a public service (%s)", async (url) => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("ok"));
+    await fetchWithResilience(url, { method: "POST", body: "{}" });
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe("error");
+  });
+
+  it.each([
+    // Electron's net.fetch, then Node's fetch.
+    new Error("Attempted to redirect, but redirect policy was 'error'"),
+    new TypeError("fetch failed", {
+      cause: new Error("unexpected redirect"),
+    }),
+  ])("say so once, without a retry (%#)", async (failure) => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValue(failure);
+    await expect(
+      fetchWithResilience("https://ai.corp.example/v1", {}, { retries: 2 }),
+    ).rejects.toThrow(
+      /^REDIRECT_REFUSED: ai\.corp\.example answered with a redirect/,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("answers of the map and cadastre services", () => {
+  it("are read nowhere in the main process without a limit", () => {
+    const root = resolve(__dirname, "../..");
+    const unlimited = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
+      .filter((file) =>
+        /\b(?:res|response)\.(?:text|json|arrayBuffer|blob)\(\)/.test(
+          // Without comments, which may name these methods.
+          readFileSync(join(root, file), "utf8").replace(
+            /^\s*(?:\/\/|\/?\*).*$/gm,
+            "",
+          ),
+        ),
+      );
+    expect(unlimited).toEqual([]);
+  });
+
+  it("are read as text and JSON up to a limit", async () => {
+    expect(await readTextLimited(new Response("\uFEFFhällo"))).toBe("hällo");
+    expect(await readJsonLimited(Response.json({ a: 1 }))).toEqual({ a: 1 });
+    const declared = (): Response =>
+      new Response("x", {
+        headers: { "content-length": String(SERVICE_MAX_BYTES + 1) },
+      });
+    await expect(readTextLimited(declared())).rejects.toThrow("too large");
+    await expect(readJsonLimited(declared())).rejects.toThrow("too large");
+    await expect(readJsonLimited(new Response("[1,2,3]"), 3)).rejects.toThrow(
+      "too large",
+    );
   });
 });
 

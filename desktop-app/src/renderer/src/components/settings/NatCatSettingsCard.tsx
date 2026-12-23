@@ -16,6 +16,7 @@ import {
   sourceLabel,
   type NatCatCatalogEntry,
 } from "@shared/natcat-catalog";
+import { urlOrigin } from "@shared/llm-config";
 import {
   DEFAULT_NAT_CAT_ROUTING,
   effectiveNatCatRouting,
@@ -66,7 +67,8 @@ export function NatCatSettingsCard({
   );
   const isDefault = isDefaultRouting(routing);
 
-  async function save(partial: Partial<NatCatSettings>): Promise<void> {
+  /** False when the settings could not be saved (the user was told). */
+  async function save(partial: Partial<NatCatSettings>): Promise<boolean> {
     try {
       const next = await window.api.setSettings({
         natCat: {
@@ -80,9 +82,11 @@ export function NatCatSettingsCard({
       });
       onSettingsChange(next);
       markAutosaved();
+      return true;
     } catch (err) {
       console.error("Saving NatCat settings failed:", err);
       notify.failed(err, t("common.saveFailed"));
+      return false;
     }
   }
 
@@ -190,20 +194,22 @@ export function NatCatSettingsCard({
                   : false
               }
               onSave={async (provider, endpoint, apiKey) => {
-                if (apiKey) {
-                  try {
-                    await window.api.setNatCatApiKey(provider, apiKey);
-                  } catch (err) {
-                    notify.failed(err, t("common.saveFailed"));
-                    return;
-                  }
-                }
-                await save({
+                // The address first: the key is stored for it and is
+                // sent nowhere else.
+                const saved = await save({
                   connectors: {
                     ...routing.connectors,
                     [provider]: { endpoint },
                   },
                 });
+                if (!saved || !apiKey) return;
+                try {
+                  await window.api.setNatCatApiKey(provider, apiKey);
+                  // The settings say which providers have a key.
+                  onSettingsChange(await window.api.getSettings());
+                } catch (err) {
+                  notify.failed(err, t("common.saveFailed"));
+                }
               }}
               onDisconnect={(provider) => void disconnect(provider)}
             />
@@ -327,6 +333,11 @@ function CatalogRow({
       : !hasApiKey && !draftKey.trim()
         ? t("settings.natCat.connector.needKey")
         : null;
+  // A stored key stays with the address it was saved for.
+  const keyHost =
+    hasApiKey && endpoint && typedEndpoint && !liveProblem && !draftKey.trim()
+      ? hostOfOtherOrigin(endpoint, typedEndpoint)
+      : null;
   const shownEndpointError =
     endpointError ??
     (liveProblem ? t(`settings.natCat.connector.${liveProblem}`) : null);
@@ -470,12 +481,19 @@ function CatalogRow({
               type="password"
               value={draftKey}
               placeholder={
-                hasApiKey
+                hasApiKey && !keyHost
                   ? t("settings.natCat.keySet")
                   : t("settings.natCat.keyUnset")
               }
               onChange={(e) => setDraftKey(e.target.value)}
             />
+            {keyHost && (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.natCat.connector.keyOtherAddress", {
+                  host: keyHost,
+                })}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -542,6 +560,12 @@ function CatalogRow({
       )}
     </li>
   );
+}
+
+/** The host of `saved` when `typed` is on another origin, else null. */
+function hostOfOtherOrigin(saved: string, typed: string): string | null {
+  const from = urlOrigin(saved);
+  return from && from !== urlOrigin(typed) ? new URL(saved).host : null;
 }
 
 /** Why an endpoint cannot be used, as a text key; null when it can. */

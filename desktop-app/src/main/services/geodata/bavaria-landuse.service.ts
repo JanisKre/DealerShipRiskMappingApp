@@ -1,7 +1,11 @@
 import { degreesAround } from "@shared/geo";
-import sharp from "sharp";
 import { cacheGet, cacheSet } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import {
+  fetchWithResilience,
+  readBodyLimited,
+  SERVICE_MAX_BYTES,
+} from "../core/http.service";
+import { decodeNetworkImage } from "../imagery/network-image";
 import type { LonLat } from "../boundary/boundary-geometry";
 import { isInBavariaBox } from "./bavaria-lod2.service";
 
@@ -113,7 +117,7 @@ export async function maskFromPng(
   png: Buffer,
   box: { west: number; south: number; east: number; north: number },
 ): Promise<StreetMask> {
-  const { data, info } = await sharp(png)
+  const { data, info } = await decodeNetworkImage(png)
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -169,7 +173,10 @@ export function bavariaStreetMask(
       ) {
         return null;
       }
-      const mask = await maskFromPng(Buffer.from(await res.arrayBuffer()), box);
+      const mask = await maskFromPng(
+        await readBodyLimited(res, SERVICE_MAX_BYTES),
+        box,
+      );
       const empty = !mask.cells.some((v) => v === 1);
       cacheSet(
         key,

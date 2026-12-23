@@ -1250,7 +1250,19 @@ function tokenize(text: string, delimiter: string): string[][] | null {
   let line = 0;
   let startLine = 0;
   const endCell = (): void => {
-    row.push(cell.replace(/[ \t]*\n[ \t]*/g, ", "));
+    // Split, not replaced with a pattern around the line break: such a
+    // pattern takes quadratic time on a long run of spaces.
+    const lines = cell.split("\n");
+    row.push(
+      lines.length === 1
+        ? cell
+        : lines
+            .map((part, i) => {
+              const from = i === 0 ? part : part.replace(/^[ \t]+/, "");
+              return i === lines.length - 1 ? from : trimBlanksEnd(from);
+            })
+            .join(", "),
+    );
     cell = "";
   };
   for (let i = 0; i < text.length; i++) {
@@ -1289,6 +1301,13 @@ function tokenize(text: string, delimiter: string): string[][] | null {
   records[startLine] = row;
   for (let i = 0; i < records.length; i++) records[i] ??= [];
   return records;
+}
+
+/** `text` without the spaces and tabs at its end, in one pass. */
+function trimBlanksEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  return text.slice(0, end);
 }
 
 function readNumber(
@@ -1358,17 +1377,30 @@ const HEADER_UNIT = new RegExp(
   "i",
 );
 
+/** A column name is short; what is longer is a cell of text. */
+const HEADER_MAX_CHARS = 200;
+
+/**
+ * The column name as `HEADER_UNIT` reads it: runs of white space as one
+ * space, and no longer than a name is. The pattern can divide a run of
+ * spaces behind a unit between two of its parts in every way, so thousands
+ * of them in one cell would hold the main process.
+ */
+function headerText(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, HEADER_MAX_CHARS);
+}
+
 /** What the amounts of a column are counted in (1, 1 000 or 1 000 000 €). */
 function headerFactor(name: string): number {
-  const unit = HEADER_UNIT.exec(name.trim());
+  const unit = HEADER_UNIT.exec(headerText(name));
   return unit?.[1] ? 1_000_000 : unit?.[2] ? 1_000 : 1;
 }
 
 /** A column name for the alias lookup, without its unit ("VS in T€"). */
 function headerKey(name: string): string {
+  const text = headerText(name);
   return (
-    normaliseHeader(name.trim().replace(HEADER_UNIT, "")) ||
-    normaliseHeader(name)
+    normaliseHeader(text.replace(HEADER_UNIT, "")) || normaliseHeader(text)
   );
 }
 

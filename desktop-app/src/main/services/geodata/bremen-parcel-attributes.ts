@@ -9,6 +9,7 @@ import {
   type AttributeLayers,
   type LandUseArea,
 } from "./parcel-attributes";
+import { xmlElements } from "./xml-elements";
 
 /**
  * Address and land use for Bremen's parcels. The full-ALKIS service that
@@ -60,13 +61,15 @@ export function parseBremenAddresses(
   xml: string,
 ): Array<AddressPoint & { postcode?: string }> {
   const points: Array<AddressPoint & { postcode?: string }> = [];
-  for (const [member] of xml.matchAll(
-    /<(?:\w+:)?AX_GeoreferenzierteGebaeudeadresse\s[\s\S]*?<\/(?:\w+:)?AX_GeoreferenzierteGebaeudeadresse>/g,
+  for (const { outer: member } of xmlElements(
+    xml,
+    /<(?:\w+:)?AX_GeoreferenzierteGebaeudeadresse\s/g,
+    /<\/(?:\w+:)?AX_GeoreferenzierteGebaeudeadresse>/g,
   )) {
     const street = field(member, "strassenname");
     const number = field(member, "hausnummer");
     const suffix = field(member, "adressierungszusatz") ?? "";
-    const pos = /<gml:pos\b[^>]*>\s*([-\d.]+)\s+([-\d.]+)/.exec(member);
+    const pos = /<gml:pos\b[^<>]*>\s*([-\d.]+)\s+([-\d.]+)/.exec(member);
     if (!street || !number || !pos) continue;
     const lat = Number(pos[1]);
     const lon = Number(pos[2]);
@@ -85,10 +88,29 @@ export function parseBremenAddresses(
 /** Land-use areas, the class read from the feature type. */
 export function parseBremenLandUse(xml: string): LandUseArea[] {
   const areas: LandUseArea[] = [];
-  for (const match of xml.matchAll(
-    /<(?:\w+:)?AX_(\w+)\s+gml:id=[\s\S]*?<\/(?:\w+:)?AX_\1>/g,
-  )) {
-    areas.push(...landUseAreasOf(match[0], classifyLandUse(match[1])));
+  // Where each type's elements end, in order: a feature runs to the next
+  // closing tag of its own type (its attributes are AX_ elements as well).
+  const ends = new Map<string, number[]>();
+  for (const close of xml.matchAll(/<\/(?:\w+:)?AX_(\w+)>/g)) {
+    const list = ends.get(close[1]) ?? [];
+    list.push(close.index + close[0].length);
+    ends.set(close[1], list);
+  }
+  let after = 0;
+  const next = new Map<string, number>();
+  for (const open of xml.matchAll(/<(?:\w+:)?AX_(\w+)\s+gml:id=/g)) {
+    // Inside the feature read last.
+    if (open.index < after) continue;
+    const type = open[1];
+    const list = ends.get(type) ?? [];
+    let i = next.get(type) ?? 0;
+    while (i < list.length && list[i] <= open.index) i++;
+    next.set(type, i);
+    if (i === list.length) continue;
+    after = list[i];
+    areas.push(
+      ...landUseAreasOf(xml.slice(open.index, after), classifyLandUse(type)),
+    );
   }
   return areas;
 }

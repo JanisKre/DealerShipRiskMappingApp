@@ -32,6 +32,10 @@ describe("validateTileTemplate", () => {
     ["https://t.example.com/{z}/{x}.png", "missing-placeholders"],
     ["https://t.example.com/tile.png", "missing-placeholders"],
     ["not a url {z}/{x}/{y}", "invalid-url"],
+    ["https://localhost/{z}/{x}/{y}.png", "local-address"],
+    ["https://127.1/{z}/{x}/{y}.png", "local-address"],
+    ["https://[::ffff:127.0.0.1]/{z}/{x}/{y}.png", "local-address"],
+    ["https://169.254.169.254/{z}/{x}/{y}.png", "local-address"],
   ])("rejects %s (%s)", (template, problem) => {
     expect(validateTileTemplate(template)).toEqual({ ok: false, problem });
   });

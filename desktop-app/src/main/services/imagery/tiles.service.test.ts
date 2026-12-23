@@ -84,15 +84,17 @@ function selectionOf(chosen: Partial<ImageryCandidate>): ImagerySelection {
   };
 }
 
+/** Starts like a JPEG; the pixels come from the mocked decoder. */
+const tileResponse = (): Response =>
+  new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
+
 describe("aerial tile mosaics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSettings.mockReturnValue({ satelliteProvider: "esri" });
     mocks.selectImageryForDetection.mockResolvedValue(selectionOf({}));
     mocks.cacheGet.mockReturnValue(null);
-    mocks.fetchWithResilience.mockImplementation(
-      async () => new Response("tile"),
-    );
+    mocks.fetchWithResilience.mockImplementation(async () => tileResponse());
     mocks.sharpChain.toBuffer.mockResolvedValue(
       Buffer.alloc(TILE_SIZE * TILE_SIZE * 3, 96),
     );
@@ -108,7 +110,7 @@ describe("aerial tile mosaics", () => {
       peak = Math.max(peak, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 0));
       inFlight -= 1;
-      return new Response("tile");
+      return tileResponse();
     });
 
     const capture = await aerialImageForBbox([7, 51, 7.004, 51.004], 18);
@@ -163,7 +165,7 @@ describe("aerial tile mosaics", () => {
     mocks.fetchWithResilience.mockImplementation((url: string) =>
       url.includes("/20/")
         ? Promise.resolve({ ok: false, status: 404 })
-        : Promise.resolve(new Response("tile")),
+        : Promise.resolve(tileResponse()),
     );
 
     const capture = await aerialImageForBbox([7, 51, 7.0001, 51.0001], 20);
@@ -261,6 +263,10 @@ describe("aerial tile mosaics", () => {
         resolutionM: 0.2,
       }),
     );
+    // The composed tile is decoded like a downloaded one.
+    const composed = Buffer.alloc(TILE_SIZE * TILE_SIZE * 3, 96);
+    composed.set([0xff, 0xd8, 0xff]);
+    mocks.sharpChain.toBuffer.mockResolvedValue(composed);
 
     const capture = await aerialImageForBbox(
       [13.7735, 51.0137, 13.7737, 51.0139],
@@ -325,9 +331,7 @@ describe("aerialImageForContext", () => {
     mocks.getSettings.mockReturnValue({ satelliteProvider: "esri" });
     mocks.selectImageryForDetection.mockResolvedValue(selectionOf({}));
     mocks.cacheGet.mockReturnValue(null);
-    mocks.fetchWithResilience.mockImplementation(
-      async () => new Response("tile"),
-    );
+    mocks.fetchWithResilience.mockImplementation(async () => tileResponse());
     mocks.sharpChain.toBuffer.mockResolvedValue(
       Buffer.alloc(TILE_SIZE * TILE_SIZE * 3, 96),
     );

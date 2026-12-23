@@ -85,6 +85,7 @@ Every feature works without AI (docs/ai-features.md); these add to it.
 | File                                                                        | What it does                                                     |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `llm-client.ts`, `llm.service.ts`, `llm-agents.service.ts`, `llm-cancel.ts` | Provider-agnostic client, chat, agents and request cancel.       |
+| `ai-body.ts`                                                                | Reads AI answers up to a size limit.                             |
 | `ai-log.service.ts`, `ai-log-export.service.ts`                             | The local AI record book and its export.                         |
 | `address-repair.service.ts`, `site-check.service.ts`, `decision.service.ts` | AI address repair, image check and site-question engines.        |
 | `huggingface.service.ts`, `ollama.service.ts`                               | Local model discovery and install.                               |

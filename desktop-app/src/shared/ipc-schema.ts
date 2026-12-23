@@ -931,6 +931,7 @@ export const ipcResponse = {
     used: z.array(
       z.object({ server: z.string(), tool: z.string(), ok: z.boolean() }),
     ),
+    needsApproval: z.array(z.object({ server: z.string(), tool: z.string() })),
   }),
   "llm:siteCheck": SiteCheckResultSchema,
   "llm:boundaryOpinion": BoundaryOpinionSchema,

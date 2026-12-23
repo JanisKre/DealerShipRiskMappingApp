@@ -3,8 +3,10 @@ import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 /**
  * Minimal ZIP reader and writer: DWD station archives (hail history) and
  * XLSX packages (spreadsheet import). The reader uses the central directory,
- * so it does not depend on local-header sizes, and caps the inflated size so
- * a malformed or hostile archive cannot exhaust memory.
+ * so it does not depend on local-header sizes. It caps the inflated size of
+ * each entry, of all entries together and their number, so a malformed or
+ * hostile archive cannot exhaust memory: several entries may name the same
+ * compressed block, which makes a small file unpack to gigabytes.
  */
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -12,18 +14,29 @@ const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
 /** End-of-central-directory record plus the longest possible comment. */
 const EOCD_SEARCH_BYTES = 22 + 0xffff;
+/** One entry, unless the caller expects larger ones. */
 export const ZIP_MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+/** All entries of one archive together, as they are read. */
+export const ZIP_MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+/** A workbook has a few dozen parts, one with many pictures some hundred. */
+export const ZIP_MAX_ENTRIES = 5_000;
 
 export interface ZipEntry {
   name: string;
   read: () => Buffer;
 }
 
-export function readZipEntries(zip: Buffer): ZipEntry[] {
+export function readZipEntries(
+  zip: Buffer,
+  maxEntryBytes: number = ZIP_MAX_ENTRY_BYTES,
+): ZipEntry[] {
   const eocd = findEndOfCentralDirectory(zip);
   const count = zip.readUInt16LE(eocd + 10);
+  if (count > ZIP_MAX_ENTRIES)
+    throw new Error(`The archive holds too many files (${count})`);
   let offset = zip.readUInt32LE(eocd + 16);
   const entries: ZipEntry[] = [];
+  let unpacked = 0;
   for (let i = 0; i < count; i++) {
     if (
       offset + 46 > zip.length ||
@@ -41,7 +54,22 @@ export function readZipEntries(zip: Buffer): ZipEntry[] {
     offset += 46 + nameLength + extraLength + commentLength;
     entries.push({
       name,
-      read: () => readEntry(zip, localOffset, method, compressedSize, size),
+      read: () => {
+        const data = readEntry(
+          zip,
+          localOffset,
+          method,
+          compressedSize,
+          size,
+          maxEntryBytes,
+        );
+        unpacked += data.length;
+        if (unpacked > ZIP_MAX_TOTAL_BYTES)
+          throw new Error(
+            `The archive is too large once unpacked (over ${ZIP_MAX_TOTAL_BYTES} bytes)`,
+          );
+        return data;
+      },
     });
   }
   return entries;
@@ -61,8 +89,9 @@ function readEntry(
   method: number,
   compressedSize: number,
   size: number,
+  maxBytes: number,
 ): Buffer {
-  if (size > ZIP_MAX_ENTRY_BYTES) throw new Error("ZIP entry too large");
+  if (size > maxBytes) throw new Error("ZIP entry too large");
   if (
     localOffset + 30 > zip.length ||
     zip.readUInt32LE(localOffset) !== LOCAL_SIGNATURE
@@ -77,8 +106,7 @@ function readEntry(
   if (end > zip.length) throw new Error("Truncated ZIP entry");
   const data = zip.subarray(start, end);
   if (method === 0) return Buffer.from(data);
-  if (method === 8)
-    return inflateRawSync(data, { maxOutputLength: ZIP_MAX_ENTRY_BYTES });
+  if (method === 8) return inflateRawSync(data, { maxOutputLength: maxBytes });
   throw new Error(`Unsupported ZIP compression method ${method}`);
 }
 

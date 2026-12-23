@@ -7,6 +7,7 @@ import {
   type AttributeLayers,
   type LandUseArea,
 } from "./parcel-attributes";
+import { wfsMembers } from "./xml-elements";
 
 /**
  * Address and land use for Berlin's parcels: the address service
@@ -21,9 +22,7 @@ const ADDRESS_WFS = "https://gdi.berlin.de/services/wfs/adressen_berlin";
 /** Land-use areas, the class read from `bezeich` ("AX_Wohnbauflaeche"). */
 export function parseBerlinLandUse(xml: string): LandUseArea[] {
   const areas: LandUseArea[] = [];
-  for (const [, member] of xml.matchAll(
-    /<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g,
-  )) {
+  for (const member of wfsMembers(xml)) {
     const type = /<alkis:bezeich>AX_([^<]+)</.exec(member)?.[1];
     if (type) areas.push(...landUseAreasOf(member, classifyLandUse(type)));
   }

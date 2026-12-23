@@ -9,7 +9,7 @@ import {
 } from "@shared/radar-hail";
 import { distanceToRingsKm, nearBbox } from "@shared/hail-events";
 import { getDb } from "../../../db/database";
-import { fetchWithResilience } from "../../core/http.service";
+import { fetchWithResilience, readTextLimited } from "../../core/http.service";
 
 /**
  * Local archive of the hail cells tracked by DWD's radar cell tracking
@@ -83,7 +83,7 @@ export function konradFileTime(
 
 function numberIn(block: string, tag: string): number | null {
   const m = new RegExp(
-    `<${tag}(?:\\s[^>]*)?>\\s*(-?[\\d.]+)\\s*</${tag}>`,
+    `<${tag}(?:\\s[^<>]*)?>\\s*(-?[\\d.]+)\\s*</${tag}>`,
   ).exec(block);
   if (!m) return null;
   const value = Number(m[1]);
@@ -139,7 +139,7 @@ export function parseKonradHailCells(xml: string): StoredHailCell[] {
   for (const feature of features) {
     const hailClass = cellHailClass(feature);
     if (!hailClass) continue;
-    const time = /<reference_time[^>]*>([^<]+)<\/reference_time>/.exec(
+    const time = /<reference_time[^<>]*>([^<]+)<\/reference_time>/.exec(
       feature,
     )?.[1];
     if (!time) continue;
@@ -481,11 +481,7 @@ async function fetchText(url: string): Promise<string> {
   );
   if (!response.ok)
     throw new Error(`KONRAD3D request failed (${response.status})`);
-  const length = Number(response.headers.get("content-length") ?? 0);
-  if (length > MAX_FILE_BYTES) throw new Error("KONRAD3D file too large");
-  const text = await response.text();
-  if (text.length > MAX_FILE_BYTES) throw new Error("KONRAD3D file too large");
-  return text;
+  return readTextLimited(response, MAX_FILE_BYTES);
 }
 
 /** Files fetched at once; the host gate allows two requests to DWD. */

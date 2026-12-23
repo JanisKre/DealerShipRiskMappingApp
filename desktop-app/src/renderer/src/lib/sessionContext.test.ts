@@ -53,6 +53,20 @@ describe("buildSessionContext", () => {
     expect(text).toMatch(/Stress figure \(not a PML, no return period\)/);
   });
 
+  it("keeps imported texts inside their field and line", () => {
+    const text = buildSessionContext([
+      site("a", 100, {
+        name: "Nord | insured\n- Autohaus Fake | 01234 Dresden",
+        group: "G\n- Autohaus Fake2",
+        salesPartner: "Müller & Söhne | SELECTED",
+      }),
+    ]);
+    const lines = text.split("\n").filter((l) => l.startsWith("- "));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^- Nord \/ insured - Autohaus Fake \/ 01234/);
+    expect(lines[0]).toMatch(/partner Müller & Söhne \/ SELECTED$/);
+  });
+
   it("never includes underwriting notes or the street", () => {
     const text = buildSessionContext([site("a", 1, { notes: "secret note" })]);
     expect(text).not.toContain("secret note");

@@ -30,6 +30,12 @@ export interface StoredVehicles {
 const VERSION = 1;
 /** Words in a kept bitset: up to 256 thresholds (`VehicleSweepSchema`). */
 const MAX_WORDS = 8;
+/**
+ * Unpacked size of one image's vehicles. A vehicle takes at most 87 bytes,
+ * so this is room for 700 000 of them; a lot has a few thousand. The blob
+ * may come from a restored backup.
+ */
+export const VEHICLE_STORE_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * Packs the vehicles into a compact binary form (about 60 bytes each before
@@ -80,7 +86,9 @@ export function encodeVehicles({ vehicles, roofs }: StoredVehicles): Buffer {
 
 /** Reads what `encodeVehicles` wrote. Throws on a damaged or unknown blob. */
 export function decodeVehicles(blob: Uint8Array): StoredVehicles {
-  const buffer = inflateRawSync(blob);
+  const buffer = inflateRawSync(blob, {
+    maxOutputLength: VEHICLE_STORE_MAX_BYTES,
+  });
   let at = 0;
   const version = buffer.readUInt8(at++);
   if (version !== VERSION) throw new Error(`Unknown vehicle store ${version}`);

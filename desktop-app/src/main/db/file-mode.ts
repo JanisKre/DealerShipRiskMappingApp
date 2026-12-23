@@ -11,7 +11,13 @@ import { join } from "node:path";
 
 const DATA_FILE =
   /^dealership-risk(?:-cache)?\.db(?:-wal|-shm|-journal|\.backup-.+)?$/;
-const PRIVATE_DIRECTORIES = ["logs", "models"];
+const PRIVATE_DIRECTORIES = [
+  "logs",
+  "models",
+  "hail-model",
+  "hail-model-cache",
+  "hail-zones",
+];
 
 export function restrictDataFiles(userDataDir: string): void {
   if (process.platform === "win32" || !existsSync(userDataDir)) return;

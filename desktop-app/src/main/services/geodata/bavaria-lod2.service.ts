@@ -1,5 +1,6 @@
 import { cacheGet, cacheSet } from "../core/cache.service";
 import { fetchWithResilience } from "../core/http.service";
+import { xmlElements } from "./xml-elements";
 import type { LonLat } from "../boundary/boundary-geometry";
 import { toUtm32 } from "./alkis.service";
 import type { OfficialBuilding } from "./alkis-buildings.service";
@@ -117,12 +118,20 @@ function parseBuilding(xml: string): CompactFootprint[] {
   const code = xml.match(/<bldg:function>(?:\d+_)?(\d+)</)?.[1];
   const parking: 0 | 1 = code && PARKING_FUNCTION_CODES.has(code) ? 1 : 0;
   const out: CompactFootprint[] = [];
-  for (const ground of xml.matchAll(
-    /<bldg:GroundSurface\b[\s\S]*?<\/bldg:GroundSurface>/g,
+  for (const ground of xmlElements(
+    xml,
+    /<bldg:GroundSurface\b/g,
+    /<\/bldg:GroundSurface>/g,
   )) {
-    for (const list of ground[0].matchAll(
-      /<gml:exterior>[\s\S]*?<gml:posList[^>]*>([^<]+)<\/gml:posList>/g,
+    for (const exterior of xmlElements(
+      ground.inner,
+      /<gml:exterior>/g,
+      /<\/gml:exterior>/g,
     )) {
+      const list = /<gml:posList[^<>]*>([^<]+)<\/gml:posList>/.exec(
+        exterior.inner,
+      );
+      if (!list) continue;
       const nums = list[1].trim().split(/\s+/).map(Number);
       // 3D coordinates: east north height.
       const ring: number[] = [];
@@ -175,6 +184,12 @@ export function fromUtm32(east: number, north: number): LonLat {
   return [9 + (lam * 180) / Math.PI, (phi * 180) / Math.PI];
 }
 
+/**
+ * Text kept while one building is still open. A tile is streamed, so its
+ * size does not matter; a building takes a few hundred kB at most.
+ */
+const MAX_BUILDING_CHARS = 16 * 1024 * 1024;
+
 const inFlight = new Map<string, Promise<CompactFootprint[] | null>>();
 
 function cacheKey(tile: string): string {
@@ -206,6 +221,8 @@ async function downloadTile(tile: string): Promise<CompactFootprint[] | null> {
         const parsed = parseLod2Chunk(buffer);
         footprints.push(...parsed.footprints);
         buffer = parsed.rest;
+        if (buffer.length > MAX_BUILDING_CHARS)
+          throw new Error("LoD2 tile without the end of a building");
       }
       footprints.push(...parseLod2Chunk(buffer + decoder.decode()).footprints);
       return footprints;

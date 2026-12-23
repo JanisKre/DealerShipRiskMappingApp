@@ -12,9 +12,11 @@ import {
   RPC_INVALID_PARAMS,
   RPC_INVALID_REQUEST,
   RPC_METHOD_NOT_FOUND,
+  RPC_RATE_LIMITED,
   asJsonRpcRequest,
   rpcError,
   rpcResult,
+  waitText,
   type JsonRpcResponse,
 } from "./json-rpc";
 import {
@@ -219,6 +221,8 @@ export class A2aAgent {
     private readonly data: GatewayData,
     /** Files every skill run (AI record book); absent, nothing is filed. */
     private readonly onToolCall: ToolCallRecorder | null = null,
+    /** Seconds to wait when there were too many calls; absent, no limit. */
+    private readonly toolCallWait: (() => number | null) | null = null,
   ) {}
 
   handle(raw: unknown, versionHeader: string | undefined): JsonRpcResponse {
@@ -242,6 +246,12 @@ export class A2aAgent {
         const parsed = SendMessageParamsSchema.safeParse(params);
         if (!parsed.success) {
           return rpcError(id, RPC_INVALID_PARAMS, "Invalid SendMessage params");
+        }
+        const wait = this.toolCallWait?.() ?? null;
+        if (wait !== null) {
+          return rpcError(id, RPC_RATE_LIMITED, waitText(wait), {
+            retryAfterS: wait,
+          });
         }
         return rpcResult(id, { task: this.run(parsed.data.message) });
       }

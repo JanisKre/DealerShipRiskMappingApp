@@ -43,6 +43,7 @@ import type { BoundaryResult, Settings } from "@shared/types";
 import { recordAiCall } from "./ai-log.service";
 import { answerJsonSchema, type JsonSchema } from "./answer-schema";
 import { fetchWithResilience } from "../core/http.service";
+import { aiJson, aiText } from "./ai-body";
 import type { LlmImage } from "./llm-client";
 import { completeJson } from "./llm-agents.service";
 import {
@@ -631,7 +632,7 @@ async function postDecision(
         timeoutMs: target.timeoutMs,
       },
     );
-    const text = await res.text();
+    const text = await aiText(res);
     if (!res.ok) {
       throw new Error(`Decisions ${res.status}: ${text.slice(0, 300)}`);
     }
@@ -855,7 +856,7 @@ export async function localDecisionModels(): Promise<{
       { retries: 0, timeoutMs: 2_000 },
     );
     if (!res.ok) return { reachable: false, installed: [], remote: [] };
-    const data = (await res.json()) as { models?: Array<{ name?: unknown }> };
+    const data = (await aiJson(res)) as { models?: Array<{ name?: unknown }> };
     const models = (data.models ?? [])
       .flatMap((m) =>
         typeof m.name === "string"

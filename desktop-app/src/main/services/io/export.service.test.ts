@@ -3,12 +3,14 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyzedDealership, Session } from "@shared/types";
+import { PORTFOLIO_FILE_TOO_LARGE } from "@shared/constants";
 import { SessionSchema } from "@shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "drm-export-"));
@@ -39,6 +41,7 @@ import {
   READONLY_VIEW_CSP,
   exportReport,
   importPortfolioFile,
+  PORTFOLIO_FILE_MAX_BYTES,
   toCsv,
   buildComparisonWorkbook,
   buildReportPdf,
@@ -207,6 +210,16 @@ describe("dashboard exports", () => {
     await exportPortfolioFile(session);
     writeFileSync(path, `\uFEFF${readFileSync(path, "utf-8")}`);
     expect(await importPortfolioFile()).toEqual(session);
+  });
+
+  it("refuses a portfolio file over the size limit unread", async () => {
+    mocks.next = join(dir, "huge.drm");
+    writeFileSync(mocks.next, "");
+    // A sparse file: the size is there, the blocks are not.
+    truncateSync(mocks.next, PORTFOLIO_FILE_MAX_BYTES + 1);
+    await expect(importPortfolioFile()).rejects.toThrow(
+      PORTFOLIO_FILE_TOO_LARGE,
+    );
   });
 
   it("does nothing when the save dialog is cancelled", async () => {

@@ -1,4 +1,4 @@
-import { fenced } from "@shared/prompt-fence";
+import { fenced, singleLine, stripInvisible } from "@shared/prompt-fence";
 import type { z } from "zod";
 import type { ChatMessage } from "@shared/types";
 import {
@@ -326,7 +326,10 @@ export async function planChatTools(
 ): Promise<ChatToolCall[]> {
   const known = new Set(locations.map((l) => l.id));
   const list = locations
-    .map((l) => `${l.id}\t${l.name}${l.id === selectedId ? "\tSELECTED" : ""}`)
+    .map(
+      (l) =>
+        `${l.id}\t${singleLine(l.name)}${l.id === selectedId ? "\tSELECTED" : ""}`,
+    )
     .join("\n");
   try {
     const answer = await withAiPrompt(AGENT_PROMPT_IDS.chatTools, () =>
@@ -466,7 +469,8 @@ export async function extractQuestionnaireAnswers(
   /** Aborts the request (the cancel button). */
   signal?: AbortSignal,
 ): Promise<QuestionnaireAnswer[]> {
-  const text = reply.slice(0, REPLY_MAX_CHARS);
+  // As the model reads it, so a quote is found in it again.
+  const text = stripInvisible(reply.slice(0, REPLY_MAX_CHARS));
   const answer = await withAiPrompt(AGENT_PROMPT_IDS.questionnaireAnswers, () =>
     completeJson(
       [

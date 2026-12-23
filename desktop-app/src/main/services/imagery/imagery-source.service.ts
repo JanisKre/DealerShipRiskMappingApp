@@ -31,7 +31,11 @@ import {
 import { isUsableTileTemplate } from "@shared/tile-template";
 import { cached, cacheKeyFragment, TTL } from "../core/cache.service";
 import { customImageryCoverage } from "./custom-imagery.service";
-import { fetchWithResilience } from "../core/http.service";
+import {
+  fetchWithResilience,
+  readJsonLimited,
+  readTextLimited,
+} from "../core/http.service";
 import { getEsriImageryMetadata } from "./imagery-metadata.service";
 import { getSettings } from "../core/settings.service";
 
@@ -82,7 +86,7 @@ export async function getBkgFlightInfo(
       });
       const res = await fetchWithResilience(`${BKG_INFO_URL}?${params}`, {});
       if (!res.ok) throw new Error(`BKG DOP info ${res.status}`);
-      return parseBkgFlightInfo(await res.json());
+      return parseBkgFlightInfo(await readJsonLimited(res));
     });
   } catch {
     return null;
@@ -160,7 +164,7 @@ export async function getStateFlightDate(
       const sep = info.url.includes("?") ? "&" : "?";
       const res = await fetchWithResilience(`${info.url}${sep}${params}`);
       if (!res.ok) throw new Error(`${state} DOP info ${res.status}`);
-      return parseStateFlightDate(await res.text());
+      return parseStateFlightDate(await readTextLimited(res));
     });
   } catch {
     return null;
@@ -188,7 +192,7 @@ export async function stateArchiveCandidates(
           );
           if (!res.ok)
             throw new Error(`${archive.state} archive ${res.status}`);
-          return parseArchiveFlights(archive, await res.text());
+          return parseArchiveFlights(archive, await readTextLimited(res));
         });
         return flights.map((f) => archiveCandidate(archive, f, zoom));
       } catch {

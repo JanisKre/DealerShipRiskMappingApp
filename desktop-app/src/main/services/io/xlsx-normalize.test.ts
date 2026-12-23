@@ -5,7 +5,7 @@ import {
   normalizeSpreadsheetXml,
   normalizeXlsx,
 } from "./xlsx-normalize";
-import { readZipEntries, writeZip } from "./zip";
+import { readZipEntries, writeZip, ZIP_MAX_ENTRY_BYTES } from "./zip";
 
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL =
@@ -104,7 +104,7 @@ describe("spreadsheets written with namespace prefixes", () => {
     ).toBe(`<Relationship Target="xl/workbook.xml"/>`);
   });
 
-  it("leaves regular files and non-ZIP data untouched", () => {
+  it("leaves regular files untouched and refuses non-ZIP data", () => {
     const regular = writeZip([
       {
         name: "xl/workbook.xml",
@@ -112,9 +112,19 @@ describe("spreadsheets written with namespace prefixes", () => {
       },
     ]);
     expect(normalizeXlsx(regular)).toBe(regular);
-    const junk = Buffer.from("not a zip");
-    expect(normalizeXlsx(junk)).toBe(junk);
+    // Handed on, exceljs would unpack it without the reader's limits.
+    expect(() => normalizeXlsx(Buffer.from("not a zip"))).toThrow();
     expect(readZipEntries(normalizeXlsx(openXmlSdkWorkbook())).length).toBe(6);
+  });
+
+  it("reads a long table, whose sheet is larger than other archives' files", () => {
+    const long = writeZip([
+      {
+        name: "xl/worksheets/sheet1.xml",
+        data: Buffer.alloc(ZIP_MAX_ENTRY_BYTES + 1, " "),
+      },
+    ]);
+    expect(normalizeXlsx(long)).toBe(long);
   });
 
   it("imports such a workbook: right sheet, header below a title, real row numbers", async () => {

@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   cache: new Map<string, unknown>(),
 }));
-vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: mocks.fetch,
+}));
 vi.mock("../core/cache.service", () => ({
   cacheGet: (key: string) => mocks.cache.get(key),
   cacheSet: (key: string, value: unknown) => mocks.cache.set(key, value),

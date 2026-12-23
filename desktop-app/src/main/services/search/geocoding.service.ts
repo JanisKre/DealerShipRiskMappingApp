@@ -1,5 +1,5 @@
 import { cached, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readJsonLimited } from "../core/http.service";
 import { geocodingCacheDays, nominatimSearchUrl } from "../core/policy.service";
 import { getCacheDb } from "../../db/cache-database";
 import { matchesSite } from "../boundary/site-membership";
@@ -141,9 +141,10 @@ export async function geocodeCandidates(
     ttl,
     async () => {
       const url = `${nominatimUrl()}?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query)}`;
-      const res = await fetchWithResilience(url);
+      // A company's own geocoder (managed policy) may redirect as well.
+      const res = await fetchWithResilience(url, { redirect: "follow" });
       if (!res.ok) throw new Error(`Nominatim ${res.status}`);
-      const data = (await res.json()) as Array<{
+      const data = (await readJsonLimited(res)) as Array<{
         display_name: string;
         lat: string;
         lon: string;

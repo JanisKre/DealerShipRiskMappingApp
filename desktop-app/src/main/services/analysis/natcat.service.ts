@@ -12,7 +12,11 @@ import {
   type NatCatAssessment,
 } from "@shared/types";
 import { fetchHazardApiAssessment } from "./hazard-api.service";
-import { getNatCatApiKey, getSettings } from "../core/settings.service";
+import {
+  getNatCatApiKey,
+  getSettings,
+  natCatKeyOtherOrigin,
+} from "../core/settings.service";
 
 /**
  * Resolves the hail assessment of one location from the NatCat source chosen
@@ -72,7 +76,14 @@ async function lookup(
   const endpoint = routing.connectors[provider]?.endpoint;
   if (!endpoint) throw new Error(`${provider} is not connected`);
   const apiKey = getNatCatApiKey(provider);
-  if (!apiKey) throw new Error(`${provider} API key is not configured`);
+  if (!apiKey) {
+    const other = natCatKeyOtherOrigin(provider);
+    throw new Error(
+      other
+        ? `${provider} API key was saved for ${other}; enter the key for the new address in the settings`
+        : `${provider} API key is not configured`,
+    );
+  }
   return fetchHazardApiAssessment(lat, lon, { provider, endpoint, apiKey }, [
     ...PERILS,
   ]);

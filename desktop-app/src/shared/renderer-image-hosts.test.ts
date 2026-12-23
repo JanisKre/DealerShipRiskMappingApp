@@ -73,4 +73,12 @@ describe("hosts the window may load images from", () => {
       ]),
     ).toBe(true);
   });
+  it("never adds a tile server on this computer", () => {
+    expect(
+      customTemplateHost("https://[::ffff:127.0.0.1]/{z}/{x}/{y}"),
+    ).toBeNull();
+    expect(customTemplateHost("https://tiles.example/{z}/{x}/{y}")).toBe(
+      "tiles.example",
+    );
+  });
 });

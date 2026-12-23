@@ -4,7 +4,10 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   cache: new Map<string, unknown>(),
 }));
-vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: mocks.fetch,
+}));
 vi.mock("../core/cache.service", () => ({
   cached: async (
     key: string,
@@ -207,8 +210,7 @@ describe("matchAddress", () => {
 });
 
 describe("officialHouseCoordinate", () => {
-  const ok = (body: string): Response =>
-    ({ ok: true, status: 200, text: () => Promise.resolve(body) }) as Response;
+  const ok = (body: string): Response => new Response(body);
   const DRESDEN = { lat: 51.013, lon: 13.793 };
 
   beforeEach(() => {

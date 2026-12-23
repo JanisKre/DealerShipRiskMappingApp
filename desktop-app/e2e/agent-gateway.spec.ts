@@ -257,6 +257,8 @@ test("the settings offer a prompt and a command to copy, and the Claude Desktop 
   const shown = await page.locator("pre").allInnerTexts();
   expect(shown).toHaveLength(2);
   expect(shown[0]).toContain("Binde die Desktop-App");
+  // Meant for a chat: a placeholder, also in what is copied.
+  expect(shown[0]).toContain("Bearer YOUR_TOKEN");
   expect(shown[1]).toContain(
     `claude mcp add --transport http dealership-risk ${BASE}/mcp`,
   );

@@ -7,6 +7,7 @@ import {
   type AttributeLayers,
   type LandUseArea,
 } from "./parcel-attributes";
+import { wfsMembers } from "./xml-elements";
 
 /**
  * Address and land use for Baden-Württemberg parcels. The INSPIRE parcels
@@ -22,8 +23,6 @@ import {
 export const BW_NORA_WFS =
   "https://owsproxy.lgl-bw.de/owsproxy/wfs/WFS_LGL-BW_ALKIS";
 
-const MEMBER = /<wfs:member>([\s\S]*?)<\/wfs:member>/g;
-
 function field(body: string, name: string): string | undefined {
   const m = new RegExp(`<nora:${name}>([^<]*)</nora:${name}>`).exec(body);
   const text = m?.[1].trim();
@@ -33,11 +32,10 @@ function field(body: string, name: string): string | undefined {
 /** Address points with a house number (lat lon order in EPSG:4258). */
 export function parseBwAddressPoints(xml: string): AddressPoint[] {
   const points: AddressPoint[] = [];
-  for (const m of xml.matchAll(MEMBER)) {
-    const body = m[1];
+  for (const body of wfsMembers(xml)) {
     const street = field(body, "lagebezeichnung");
     const number = field(body, "hausnummer");
-    const pos = /<gml:pos[^>]*>\s*([-\d.]+)\s+([-\d.]+)\s*<\/gml:pos>/.exec(
+    const pos = /<gml:pos[^<>]*>\s*([-\d.]+)\s+([-\d.]+)\s*<\/gml:pos>/.exec(
       body,
     );
     if (!street || !number || !pos) continue;
@@ -52,10 +50,10 @@ export function parseBwAddressPoints(xml: string): AddressPoint[] {
 /** Land use polygons with their class (from `objektname`). */
 export function parseBwLandUse(xml: string): LandUseArea[] {
   const uses: LandUseArea[] = [];
-  for (const m of xml.matchAll(MEMBER)) {
-    const name = field(m[1], "objektname");
+  for (const body of wfsMembers(xml)) {
+    const name = field(body, "objektname");
     if (!name) continue;
-    uses.push(...landUseAreasOf(m[1], classifyLandUse(name)));
+    uses.push(...landUseAreasOf(body, classifyLandUse(name)));
   }
   return uses;
 }

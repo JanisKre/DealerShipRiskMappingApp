@@ -146,6 +146,13 @@ export const GATEWAY_SETUP_MAX_CHARS = 8_000;
 /** Name under which the app is registered as an MCP server in a host. */
 export const MCP_HOST_SERVER_NAME = "dealership-risk";
 
+/**
+ * Stands for the token in text meant for an AI assistant. Such a text ends
+ * up in a chat and its history, so it never carries the token: the user puts
+ * it in where the command runs.
+ */
+export const GATEWAY_TOKEN_SLOT = "YOUR_TOKEN";
+
 /** Shell command that registers the gateway's MCP server in Claude Code. */
 export function claudeCodeCommand(port: number, token: string): string {
   return `claude mcp add --transport http ${MCP_HOST_SERVER_NAME} ${gatewayBaseUrl(port)}/mcp --header "Authorization: Bearer ${token}"`;

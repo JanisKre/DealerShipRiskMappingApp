@@ -9,7 +9,7 @@ import {
   type HailEventSummary,
 } from "@shared/hail-events";
 import { cached } from "../../core/cache.service";
-import { fetchWithResilience } from "../../core/http.service";
+import { fetchWithResilience, readBodyLimited } from "../../core/http.service";
 
 /**
  * Historic storm days from the DWD radar climatology RADKLIM (YW, version
@@ -334,10 +334,8 @@ async function fetchRange(
   );
   if (response.status !== 206 && response.status !== 200)
     throw new Error(`RADKLIM request failed (${response.status})`);
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.length > end - start + 1 + 1024)
-    throw new Error("RADKLIM server ignored the range");
-  return buffer;
+  // More than asked for: the server ignored the range.
+  return readBodyLimited(response, end - start + 1 + 1024);
 }
 
 export function monthTarUrl(day: string): string {
@@ -493,7 +491,7 @@ export async function loadRadklimDay(
   );
   if (response.status !== 206)
     throw new Error(`RADKLIM download failed (${response.status}).`);
-  const tgz = Buffer.from(await response.arrayBuffer());
+  const tgz = await readBodyLimited(response, entry.size);
   if (tgz.length !== entry.size)
     throw new Error("The RADKLIM download was incomplete.");
   return dayEvent(day, await coresOfDayArchive(tgz), linkTracks);

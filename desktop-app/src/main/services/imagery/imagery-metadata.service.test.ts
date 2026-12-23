@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   fetchWithResilience: vi.fn(),
 }));
 
-vi.mock("../core/http.service", () => ({
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
   fetchWithResilience: mocks.fetchWithResilience,
 }));
 // Pass-through cache: these tests cover the lookup, not persistence.
@@ -22,9 +23,8 @@ describe("getEsriImageryMetadata", () => {
   });
 
   it("resolves the Esri capture date for the requested zoom", async () => {
-    mocks.fetchWithResilience.mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    mocks.fetchWithResilience.mockResolvedValue(
+      Response.json({
         results: [
           {
             layerId: 8,
@@ -37,7 +37,7 @@ describe("getEsriImageryMetadata", () => {
           },
         ],
       }),
-    });
+    );
 
     const meta = await getEsriImageryMetadata(52, 13.2, 20);
 

@@ -4,7 +4,10 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   cache: new Map<string, unknown>(),
 }));
-vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: mocks.fetch,
+}));
 vi.mock("../core/cache.service", () => ({
   cacheGet: (key: string) => mocks.cache.get(key) ?? null,
   cacheSet: (key: string, value: unknown) => {
@@ -25,8 +28,7 @@ import {
  */
 const POINT = { lat: 52.3782, lon: 9.0026 };
 
-const ok = (body: string): Response =>
-  ({ ok: true, status: 200, text: () => Promise.resolve(body) }) as Response;
+const ok = (body: string): Response => new Response(body);
 
 /** A square parcel of about 2a × 2a degrees around a centre. */
 function parcel(lat: number, lon: number, half = 0.0003): string {

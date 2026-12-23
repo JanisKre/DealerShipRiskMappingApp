@@ -30,6 +30,17 @@ describe("externalUrl", () => {
     );
   });
 
+  it("keeps address, subject and text of a mail link and nothing else", () => {
+    expect(
+      externalUrl(
+        "mailto:info@example.org?subject=Ihre%20Anfrage&attach=/etc/hosts&bcc=x@example.com&Body=a%20b+c#x",
+      ),
+    ).toBe("mailto:info@example.org?subject=Ihre%20Anfrage&Body=a%20b+c");
+    expect(externalUrl("mailto:info@example.org?cc=x@example.com")).toBe(
+      "mailto:info@example.org",
+    );
+  });
+
   it("refuses every other scheme, credentials and broken addresses", () => {
     for (const url of [
       "file:///etc/passwd",

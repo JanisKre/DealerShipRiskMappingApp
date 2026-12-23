@@ -231,7 +231,7 @@ test("the chat builds a dashboard whose figures the app computes", async () => {
 
   // The model got the catalog and the portfolio shape, no figures.
   expect(requests[0].system).toContain(CATALOG);
-  expect(requests[0].user).toContain("Portfolio: 3 locations.");
+  expect(requests[0].user).toContain("Locations: 3");
   expect(requests[0].user).not.toContain("1000");
 });
 

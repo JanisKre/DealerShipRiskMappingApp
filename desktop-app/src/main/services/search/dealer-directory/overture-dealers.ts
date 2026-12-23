@@ -19,7 +19,11 @@
 import { parquetMetadataAsync, parquetReadObjects } from "hyparquet";
 import type { AsyncBuffer, FileMetaData } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
-import { fetchWithResilience } from "../../core/http.service";
+import {
+  fetchWithResilience,
+  readBodyLimited,
+  readJsonLimited,
+} from "../../core/http.service";
 
 export const STAC_ROOT = "https://stac.overturemaps.org/catalog.json";
 /** West, south, east, north — generous enough to include border towns. */
@@ -113,7 +117,7 @@ async function defaultFetchJson(url: string): Promise<unknown> {
     },
   );
   if (!res.ok) throw new Error(`Overture STAC ${res.status}: ${url}`);
-  return res.json();
+  return readJsonLimited(res);
 }
 
 interface StacLink {
@@ -225,7 +229,9 @@ export function rangeBuffer(
       if (res.status !== 206) {
         throw new Error(`Overture range request failed (${res.status})`);
       }
-      return res.arrayBuffer();
+      // The range asked for and not a byte more.
+      const bytes = await readBodyLimited(res, last - start + 1);
+      return new Uint8Array(bytes).buffer;
     },
   };
 }

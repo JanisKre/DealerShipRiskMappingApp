@@ -19,6 +19,7 @@ import {
 } from "../core/cache.service";
 import { reclaimCacheSpace } from "../../db/cache-database";
 import { fetchCustomTile } from "./custom-tile-fetch";
+import { decodeNetworkImage } from "./network-image";
 import { fetchWithResilience, readBodyLimited } from "../core/http.service";
 
 /** Larger than any real tile; a bigger answer is refused while it streams. */
@@ -128,7 +129,7 @@ async function composeTileParts(
       const bytes = await readBodyLimited(res, TILE_MAX_BYTES);
       const left = Math.max(0, part.dx);
       const top = Math.max(0, part.dy);
-      const input = await sharp(bytes)
+      const input = await decodeNetworkImage(bytes)
         .resize(TILE_SIZE, TILE_SIZE, { fit: "fill" })
         .extract({
           left: left - part.dx,
@@ -214,7 +215,7 @@ async function loadTileRgb(
 /** Tile bytes as raw RGB at tile size; null when they are not an image. */
 async function decodeTile(bytes: Buffer): Promise<Buffer | null> {
   try {
-    return await sharp(bytes)
+    return await decodeNetworkImage(bytes)
       .resize(TILE_SIZE, TILE_SIZE, { fit: "fill" })
       .removeAlpha()
       .raw()

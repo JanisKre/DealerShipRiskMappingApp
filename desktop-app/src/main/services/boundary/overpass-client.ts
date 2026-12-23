@@ -1,4 +1,4 @@
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readJsonLimited } from "../core/http.service";
 import { createCircuitBreaker } from "./circuit-breaker";
 
 /**
@@ -146,7 +146,7 @@ async function readJsonWithin<T>(res: Response, timeoutMs: number): Promise<T> {
     }, timeoutMs);
   });
   try {
-    return await Promise.race([res.json() as Promise<T>, timeout]);
+    return await Promise.race([readJsonLimited(res) as Promise<T>, timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -172,10 +172,12 @@ export async function fetchOverpass<T>(
       try {
         const res = await fetchWithResilience(
           useGet ? `${url}?${new URLSearchParams({ data: query })}` : url,
+          // Map data for an area: an own server may redirect like the mirrors.
           useGet
-            ? { method: "GET" }
+            ? { method: "GET", redirect: "follow" }
             : {
                 method: "POST",
+                redirect: "follow",
                 headers: { "Content-Type": "text/plain" },
                 body: query,
               },

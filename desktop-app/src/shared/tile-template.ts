@@ -1,9 +1,12 @@
+import { isForbiddenTileHost } from "./tile-address";
+
 /**
  * Validation of the user-defined satellite tile template (settings →
  * satellite source → custom). The main process fetches tiles from it for
  * vehicle detection and the renderer draws it as the basemap, so only a
  * fixed HTTPS host with the placeholders the app actually fills is
- * accepted. Anything else falls back to Esri (buildTileUrl).
+ * accepted, and none on this computer or in a reserved range
+ * (tile-address.ts). Anything else falls back to Esri (buildTileUrl).
  */
 
 export const TILE_TEMPLATE_MAX_LENGTH = 2048;
@@ -24,6 +27,7 @@ export type TileTemplateProblem =
   | "invalid-url"
   | "not-https"
   | "credentials"
+  | "local-address"
   | "placeholder-in-host"
   | "unknown-placeholder"
   | "missing-placeholders";
@@ -74,6 +78,9 @@ export function validateTileTemplate(value: string): TileTemplateValidation {
   if (url.protocol !== "https:") return { ok: false, problem: "not-https" };
   if (url.username || url.password) {
     return { ok: false, problem: "credentials" };
+  }
+  if (isForbiddenTileHost(url.hostname)) {
+    return { ok: false, problem: "local-address" };
   }
   return { ok: true, template };
 }

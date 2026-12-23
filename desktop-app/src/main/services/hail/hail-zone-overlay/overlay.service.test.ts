@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ dir: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => state.dir } }));
 const fetchMock = vi.hoisted(() => vi.fn());
-vi.mock("../../core/http.service", () => ({ fetchWithResilience: fetchMock }));
+vi.mock("../../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../core/http.service")>()),
+  fetchWithResilience: fetchMock,
+}));
 
 import { getHailZoneOverlay, hailZoneAreaAt } from "./overlay.service";
 
@@ -123,7 +126,7 @@ describe("getHailZoneOverlay", () => {
         headers: { "content-length": String(200 * 1024 * 1024) },
       }),
     );
-    await expect(getHailZoneOverlay()).rejects.toThrow("unexpectedly large");
+    await expect(getHailZoneOverlay()).rejects.toThrow("too large");
   });
 });
 

@@ -3,7 +3,8 @@ import { haversineMeters } from "@shared/dedupe";
 import { postcodeOf, streetAndNumbers } from "@shared/address-parts";
 import { cached, TTL } from "../core/cache.service";
 import { firstAccepted } from "./first-answer";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readTextLimited } from "../core/http.service";
+import { wfsMembers } from "../geodata/xml-elements";
 import { statesForPoint } from "../geodata/alkis-endpoints";
 
 /**
@@ -187,14 +188,8 @@ export function addressFilter(
   );
 }
 
-function members(xml: string): string[] {
-  return [...xml.matchAll(/<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g)].map(
-    (m) => m[1],
-  );
-}
-
 function position(xml: string): { lat: number; lon: number } | null {
-  const pos = xml.match(/<gml:pos\b[^>]*>\s*([-\d.]+)\s+([-\d.]+)/);
+  const pos = xml.match(/<gml:pos\b[^<>]*>\s*([-\d.]+)\s+([-\d.]+)/);
   if (!pos) return null;
   const lat = Number(pos[1]);
   const lon = Number(pos[2]);
@@ -211,7 +206,7 @@ function linkedId(href: string, type: string): string | undefined {
 /** INSPIRE `ad:Address` members: position, number, postcode, street link. */
 export function parseInspireAddresses(xml: string): AddressCandidate[] {
   const out: AddressCandidate[] = [];
-  for (const member of members(xml)) {
+  for (const member of wfsMembers(xml)) {
     const pos = position(member);
     if (!pos) continue;
     const designators = [
@@ -220,7 +215,7 @@ export function parseInspireAddresses(xml: string): AddressCandidate[] {
       ),
     ].map((m) => m[1].trim().toLowerCase());
     const links = [
-      ...member.matchAll(/<(?:[\w-]+:)?component\b[^>]*xlink:href="([^"]+)"/g),
+      ...member.matchAll(/<(?:[\w-]+:)?component\b[^<>]*xlink:href="([^"]+)"/g),
     ].map((m) => m[1].replace(/&amp;/g, "&"));
     const streetLink = links.find((l) => /ThoroughfareName/.test(l));
     const postcode = links
@@ -241,7 +236,7 @@ export function parseInspireAddresses(xml: string): AddressCandidate[] {
 /** Berlin's `adressen_berlin` members carry street and postcode inline. */
 export function parseBerlinAddresses(xml: string): AddressCandidate[] {
   const out: AddressCandidate[] = [];
-  for (const member of members(xml)) {
+  for (const member of wfsMembers(xml)) {
     const pos = position(member);
     const field = (name: string): string | undefined =>
       member
@@ -264,7 +259,7 @@ export function parseBerlinAddresses(xml: string): AddressCandidate[] {
 /** `gml:id` → street name of resolved INSPIRE ThoroughfareName features. */
 export function parseThoroughfareNames(xml: string): Map<string, string> {
   const names = new Map<string, string>();
-  for (const member of members(xml)) {
+  for (const member of wfsMembers(xml)) {
     const id = member.match(/gml:id="([^"]+)"/)?.[1];
     const localId = member.match(
       /<(?:[\w-]+:)?localId>([^<]+)<\/(?:[\w-]+:)?localId>/,
@@ -310,7 +305,7 @@ async function getXml(url: string): Promise<string> {
     { timeoutMs: REQUEST_TIMEOUT_MS, retries: 0 },
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const xml = await res.text();
+  const xml = await readTextLimited(res);
   if (xml.includes("ExceptionReport")) throw new Error("WFS exception");
   return xml;
 }

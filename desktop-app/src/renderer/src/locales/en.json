@@ -145,6 +145,7 @@
       "importFile": "Open saved portfolio (.drm)…",
       "importFailed": "Could not read the portfolio file",
       "importInvalid": "The file is not a readable portfolio file (damaged, empty or another format). Nothing was changed.",
+      "importTooLarge": "The file is too large for a portfolio.",
       "importFound_one": "“{{name}}”: {{count}} location, {{edited}} with manually edited boundaries or vehicle counts.",
       "importFound_other": "“{{name}}”: {{count}} locations, {{edited}} with manually edited boundaries or vehicle counts.",
       "importMerge": "Merge into this portfolio",
@@ -221,6 +222,7 @@
     "aiBlockedByPolicy": "Your IT does not allow this AI request on this computer (policy).",
     "proxyAuthMissing": "Proxy sign-in missing or cancelled.",
     "egressBlocked": "Request not sent: the server is neither one of the app’s services nor an address from the settings.",
+    "redirectRefused": "The server redirects to another address, which the app does not follow. Enter the final address in the settings.",
     "domainErrors": {
       "GEOCODE_NOT_FOUND": "Address not found: {{address}}",
       "ADDRESS_PO_BOX": "The address is a post-office box and names no site: {{address}}",
@@ -737,7 +739,8 @@
         "fixEndpoint": "Correct the address above to save.",
         "needEndpoint": "Enter the endpoint address to save.",
         "noCredentials": "The address must not contain a user name or password; the key belongs in the \"API key\" field.",
-        "saveBeforeTest": "Save first – the test checks the saved address."
+        "saveBeforeTest": "Save first – the test checks the saved address.",
+        "keyOtherAddress": "The stored API key is only used for {{host}}. Enter a key for the new address."
       }
     },
     "satelliteSource": {
@@ -800,6 +803,7 @@
         "not-https": "Only HTTPS addresses are allowed.",
         "credentials": "Credentials in the URL are not allowed.",
         "placeholder-in-host": "Placeholders are only allowed in the path or query, not in the server name.",
+        "local-address": "The address is on this computer or in a reserved range. Servers on the internet and in the company network are allowed.",
         "unknown-placeholder": "Unknown placeholder. Allowed are {z}, {x}, {y}, {bbox-epsg-3857} and {time}.",
         "missing-placeholders": "{z}/{x}/{y} or {bbox-epsg-3857} is missing."
       }
@@ -3132,6 +3136,7 @@
       "running": "Looking up evidence…",
       "used": "Evidence looked up:",
       "external": "External source (connected MCP server):",
+      "needsApproval": "Not used until you allow it again (Settings → AI → MCP): {{tools}}",
       "failed": "failed",
       "tool": {
         "evidence": "Where the figures come from",
@@ -3960,7 +3965,7 @@
   },
   "aiLog": {
     "title": "AI record book",
-    "description": "Every request the app sends to an AI provider: when, for what, to which model, with which text and which answer. The record stays on this computer.",
+    "description": "Every request the app sends to an AI provider: when, for what, to which model, with which text and which answer. Calls to data sources you connected are recorded too. The record stays on this computer.",
     "enable": "Keep the record",
     "enableHint": "Requests are kept as set below. Images are counted, not stored.",
     "feature": {
@@ -3983,6 +3988,7 @@
       "hailNet": "Hail-net check",
       "other": "Other request",
       "gatewayTool": "Agent access: {{tool}}",
+      "mcpTool": "Own data source: {{tool}}",
       "aiLog_clear": "Record cleared"
     },
     "empty": "No AI request recorded yet.",
@@ -4009,7 +4015,7 @@
     "clearDescription": "All stored requests and answers are deleted; one entry notes that the record was cleared. This cannot be undone.",
     "retention": {
       "entries": "Entries kept",
-      "entriesHint": "Beyond that, the oldest go.",
+      "entriesHint": "Beyond that, the oldest go. Access by other AI tools is counted separately, with the same limit.",
       "days": "Maximum age",
       "daysHint": "Older entries are deleted.",
       "noLimit": "No limit",
@@ -4048,6 +4054,12 @@
     "allowTool": "Allow {{tool}} in the chat",
     "allowedSummary": "Allowed in the chat: {{tools}}",
     "noneAllowed": "No tool allowed yet. “Test connection” lists the tools to choose from.",
+    "approvalChanged": "Changed",
+    "approvalChangedHint": "The description or the inputs are no longer what you allowed. The chat does not use this tool until you check it and tick it again.",
+    "approvalUnconfirmed": "Please confirm",
+    "approvalUnconfirmedHint": "Allowed in an earlier version of the app. An allowance now applies to exactly this description and these inputs: check them and tick the tool once.",
+    "unconfirmedSummary": "Not used in the chat until you confirm them: {{tools}}. “Test connection” shows the tools.",
+    "toolInputs": "Inputs: {{names}}",
     "namePlaceholder": "Name",
     "urlLabel": "MCP server address",
     "add": "Add",
@@ -4088,17 +4100,17 @@
     "tokenRotated": "New token created",
     "tokenRotatedHint": "The old one no longer works.",
     "privacy": "Passed on: names, postcode and town, hail zone, vehicle counts, EAL, exposure and source details. Never passed on: notes, street addresses, coordinates and lot boundaries. A connected tool may send this data to its own AI model.",
-    "claudePrompt": "Connect the desktop app “Dealership Risk Mapping” as an MCP server. Run this command in the terminal:\n\n{{command}}\n\nThen check with “claude mcp list” that “dealership-risk” is connected. Call the tool portfolio_summary and summarize my portfolio in three sentences. The app must be open while you do this. All amounts are screening estimates, not an underwriting decision.",
+    "claudePrompt": "Connect the desktop app “Dealership Risk Mapping” as an MCP server. First check with “claude mcp list” whether “dealership-risk” is already connected. If it is missing, show me this command; I run it myself in a terminal and put my token in place of {{slot}}:\n\n{{command}}\n\nDo not ask me for the token and do not look for it: it does not belong in this chat. Tell me if a new session is needed afterward. Once “dealership-risk” is connected, call the tool portfolio_summary and summarize my portfolio in three sentences. The app must be open while you do this. All amounts are screening estimates, not an underwriting decision.",
     "claude": {
       "title": "Connect to Claude",
-      "description": "Three ways, depending on what you work with. The copied text contains the token; on screen it is hidden. Pass it only to programs you want to show your portfolio to.",
+      "description": "Three ways, depending on what you work with. Only the command for the terminal contains the token once copied; on screen it is hidden. Do not paste that command into a chat with an AI.",
       "prompt": {
         "title": "Prompt for Claude Code",
-        "hint": "Paste into Claude Code. Claude sets up the connection itself and shows a first summary."
+        "hint": "Paste into Claude Code. It contains no token: Claude shows you the command, and you put the token (“Copy token” above) in place of {{slot}} in the terminal."
       },
       "command": {
         "title": "Command for the terminal",
-        "hint": "Run once in the terminal; Claude Code then knows the app in this folder."
+        "hint": "Run once in the terminal; Claude Code then knows the app in this folder. Contains your token."
       },
       "desktop": {
         "title": "Extension for Claude Desktop",

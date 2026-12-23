@@ -1,10 +1,10 @@
-import sharp from "sharp";
 import { buildTileUrl } from "@shared/constants";
 import { lat2tile, lon2tile, type OwnSourceGap } from "@shared/imagery-sources";
 import type { ImagerySourceTest } from "@shared/ipc-schema";
 import { isUsableTileTemplate } from "@shared/tile-template";
 import { cached, cacheKeyFragment } from "../core/cache.service";
 import { CUSTOM_TILE_MAX_BYTES, fetchCustomTile } from "./custom-tile-fetch";
+import { decodeNetworkImage } from "./network-image";
 import { getSettings } from "../core/settings.service";
 
 /**
@@ -79,7 +79,7 @@ async function probeTile(
   });
   if (bytes.length === 0 || bytes.length > MAX_TILE_BYTES) return notAnImage();
   try {
-    const { channels } = await sharp(bytes).stats();
+    const { channels } = await decodeNetworkImage(bytes).stats();
     // One flat colour is what services answer outside their coverage (and
     // below their scale limit): reachable, but no image for this place.
     const flat = channels.slice(0, 3).every((c) => c.stdev < BLANK_STDEV);
@@ -108,7 +108,7 @@ export async function testCustomImagery(
   const latencyMs = Date.now() - started;
   const preview = probe.image
     ? `data:image/png;base64,${(
-        await sharp(probe.image)
+        await decodeNetworkImage(probe.image)
           .resize(256, 256, { fit: "fill" })
           .removeAlpha()
           .png()

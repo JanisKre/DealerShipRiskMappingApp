@@ -61,7 +61,10 @@ import {
 } from "@renderer/lib/portfolioSessions";
 import { Alert } from "@renderer/components/ui/alert";
 import { Badge } from "@renderer/components/ui/badge";
-import { PORTFOLIO_FILE_INVALID } from "@shared/constants";
+import {
+  PORTFOLIO_FILE_INVALID,
+  PORTFOLIO_FILE_TOO_LARGE,
+} from "@shared/constants";
 
 /**
  * The portfolio title, merged with everything else portfolio-scoped: start
@@ -160,6 +163,10 @@ export function PortfolioSwitcher({
       if (errorReason(err).includes(PORTFOLIO_FILE_INVALID))
         notify.error(t("shell.portfolioSwitcher.importFailed"), {
           description: t("shell.portfolioSwitcher.importInvalid"),
+        });
+      else if (errorReason(err).includes(PORTFOLIO_FILE_TOO_LARGE))
+        notify.error(t("shell.portfolioSwitcher.importFailed"), {
+          description: t("shell.portfolioSwitcher.importTooLarge"),
         });
       else
         notify.error(t("shell.portfolioSwitcher.importFailed"), { cause: err });

@@ -2,6 +2,7 @@ import { utilityProcess } from "electron";
 import { join } from "node:path";
 import type { ColumnOverrides } from "@shared/import-fields";
 import type { ImportResult } from "@shared/types";
+import { workerHeapArgs } from "../core/worker-heap";
 import { parseXlsxWithReport, type XlsxSheet } from "./csv.service";
 
 /**
@@ -9,7 +10,8 @@ import { parseXlsxWithReport, type XlsxSheet } from "./csv.service";
  * (`xlsx-import.worker.ts`): the main process only turns the cell texts
  * into rows. A file that hangs the reader is stopped after
  * `XLSX_READ_TIMEOUT_MS`, one that needs more than `XLSX_WORKER_HEAP_MB` of
- * memory ends the worker.
+ * heap ends the worker. What the archive unpacks to is limited where it is
+ * read (zip.ts), since buffers do not count towards the heap.
  */
 
 export const XLSX_READ_TIMEOUT_MS = 60_000;
@@ -25,7 +27,7 @@ function readXlsxSheetIsolated(
       [],
       {
         serviceName: "Spreadsheet import",
-        execArgv: [`--max-old-space-size=${XLSX_WORKER_HEAP_MB}`],
+        execArgv: workerHeapArgs(XLSX_WORKER_HEAP_MB),
       },
     );
     let settled = false;

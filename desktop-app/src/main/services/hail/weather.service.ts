@@ -1,5 +1,5 @@
 import { cached, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readJsonLimited } from "../core/http.service";
 import type { HazardProvider } from "../analysis/hazard-provider";
 import type { WeatherMetrics } from "../analysis/risk/hazard-models";
 import type { RiskEvidence } from "@shared/types";
@@ -162,7 +162,7 @@ async function fetchOpenMeteoWeather(
     const url = openMeteoUrl(service, lat, lon, first, last);
     const res = await fetchWithResilience(url);
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-    const data = (await res.json()) as {
+    const data = (await readJsonLimited(res)) as {
       hourly?: { time?: string[]; cape?: Array<number | null> };
     };
     const cape = dailyMaxCape(data.hourly?.time, data.hourly?.cape);

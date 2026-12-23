@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { app } from "electron";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { restrictDataFiles } from "./file-mode";
 
 /**
  * Second SQLite file for everything that can be fetched again: API answers
@@ -41,6 +42,9 @@ export function cacheDatabasePath(): string {
 export function getCacheDb(): Database.Database {
   if (cacheDb) return cacheDb;
   cacheDb = openCacheDatabase(cacheDatabasePath());
+  // Created on the first request, after the start-up check of the profile:
+  // it holds addresses, so nobody else may read it from the first run on.
+  restrictDataFiles(app.getPath("userData"));
   return cacheDb;
 }
 

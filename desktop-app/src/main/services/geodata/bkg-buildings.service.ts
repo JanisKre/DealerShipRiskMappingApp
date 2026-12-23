@@ -1,7 +1,7 @@
 import { degreesAround } from "@shared/geo";
 import { gunzipSync } from "node:zlib";
 import { cacheGet, cacheSet, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readBodyLimited } from "../core/http.service";
 import type { LonLat } from "../boundary/boundary-geometry";
 import {
   boundsOverlap,
@@ -390,8 +390,7 @@ function loadTile(z: number, x: number, y: number): Promise<BkgTile | null> {
         return none;
       }
       if (!res.ok) return null;
-      let data = new Uint8Array(await res.arrayBuffer());
-      if (data.length > MAX_TILE_BYTES) return null;
+      let data = new Uint8Array(await readBodyLimited(res, MAX_TILE_BYTES));
       if (data[0] === 0x1f && data[1] === 0x8b) {
         data = new Uint8Array(
           gunzipSync(data, { maxOutputLength: MAX_TILE_BYTES }),

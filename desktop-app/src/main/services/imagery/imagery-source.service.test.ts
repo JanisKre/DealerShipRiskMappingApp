@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../core/settings.service", () => ({ getSettings: mocks.getSettings }));
-vi.mock("../core/http.service", () => ({
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
   fetchWithResilience: mocks.fetchWithResilience,
 }));
 vi.mock("./custom-imagery.service", () => ({
@@ -51,14 +52,11 @@ function esriMeta(
   };
 }
 
-function bkgResponse(land: string, bildflug: string): unknown {
-  return {
-    ok: true,
-    json: async () => ({
-      type: "FeatureCollection",
-      features: [{ properties: { land, bildflug, truedop: 1 } }],
-    }),
-  };
+function bkgResponse(land: string, bildflug: string): Response {
+  return Response.json({
+    type: "FeatureCollection",
+    features: [{ properties: { land, bildflug, truedop: 1 } }],
+  });
 }
 
 describe("parseBkgFlightInfo", () => {
@@ -96,7 +94,7 @@ describe("selectImageryForDetection", () => {
           ? esriMeta(20, "2023-06-01", 0.1)
           : esriMeta(19, "2025-06-18", 0.34),
     );
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("NW", "2025-04-07"),
     );
   });
@@ -129,7 +127,7 @@ describe("selectImageryForDetection", () => {
           ? emptyImageryMetadata("esri", 20)
           : esriMeta(19, "2025-06-22", 0.5),
     );
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("BY", "2024-08-24"),
     );
 
@@ -162,7 +160,7 @@ describe("selectImageryForDetection", () => {
 
   it("withholds a BKG date the pinned state service does not serve", async () => {
     // BKG lists a 2026 flight; Berlin publishes 2024 and 2025 only.
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("BE", "2026-04-12"),
     );
 
@@ -175,7 +173,7 @@ describe("selectImageryForDetection", () => {
   });
 
   it("falls back to Esri where the state has no open service", async () => {
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("HH", "2024-05-08"),
     );
     const selection = await selectImageryForDetection(53.55, 9.99);
@@ -276,7 +274,7 @@ describe("selectImageryForView", () => {
     mocks.getEsriImageryMetadata.mockResolvedValue(
       esriMeta(17, "2025-06-18", 0.34),
     );
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("NW", "2025-04-07"),
     );
   });
@@ -322,7 +320,7 @@ describe("selectImageryForView", () => {
   it("shows the image detection counts on, not a newer coarse scene", async () => {
     // Esri is two years newer but 0.34 m: too coarse to count cars on, so
     // detection takes the orthophoto and the map must show the same image.
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("NW", "2023-04-07"),
     );
     const view = await selectImageryForView(51.2, 6.8, 18);
@@ -337,7 +335,7 @@ describe("selectImageryForView", () => {
     mocks.getEsriImageryMetadata.mockResolvedValue(
       esriMeta(19, "2025-06-18", 0.15),
     );
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("NW", "2023-04-07"),
     );
     const view = await selectImageryForView(51.2, 6.8, 19);
@@ -347,7 +345,7 @@ describe("selectImageryForView", () => {
 
   it("stays on Esri below the zoom a state service draws at", async () => {
     // Hessen's WMS answers with blank tiles up to z15.
-    mocks.fetchWithResilience.mockResolvedValue(
+    mocks.fetchWithResilience.mockImplementation(async () =>
       bkgResponse("HE", "2025-04-07"),
     );
     const overview = await selectImageryForView(50.11, 8.68, 15);

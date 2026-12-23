@@ -2,6 +2,7 @@ import { withoutDeclined } from "@shared/review-scope";
 import { siteLimitations } from "@shared/provenance-text";
 import { resolveAll } from "@shared/site-questions";
 import { postcodeAndTown } from "@shared/address-parts";
+import { listField, singleLine } from "@shared/prompt-fence";
 import type { AnalyzedDealership, Session } from "@shared/types";
 import { lastAnalyzedOn } from "@shared/change-report";
 import {
@@ -62,7 +63,8 @@ export interface LocationRow {
 }
 
 function placeOf(address: string | undefined): string | null {
-  return postcodeAndTown(address) ?? null;
+  const place = postcodeAndTown(address);
+  return place ? singleLine(place) : null;
 }
 
 export function locationRow(d: AnalyzedDealership): LocationRow {
@@ -353,8 +355,8 @@ export function portfolioContextText(
   const { locations } = listLocations(session, { limit: maxLocations });
   const line = (row: LocationRow): string =>
     [
-      row.name,
-      row.place,
+      listField(row.name),
+      row.place && listField(row.place),
       row.status,
       row.hailZone != null
         ? `hail zone ${row.hailZone} (${row.hailZoneSource})`

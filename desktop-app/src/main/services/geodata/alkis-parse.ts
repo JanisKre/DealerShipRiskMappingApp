@@ -4,6 +4,7 @@ import { type LonLat } from "../boundary/boundary-geometry";
 import { fromUtm } from "../boundary/utm";
 import { type LandUseSection } from "../parcels/parcel-sections";
 import { type LandUseArea } from "./parcel-attributes";
+import { xmlElements } from "./xml-elements";
 
 /** Reading the cadastre services' WFS answers: parcels with their use and attributes, land-use sections, polygon rings in UTM and lon/lat. */
 
@@ -126,8 +127,14 @@ function decodeXmlText(text: string): string {
     .trim();
 }
 
-const MEMBER_RE =
-  /<(?:[\w.-]+:)?(?:member|featureMember)>([\s\S]*?)<\/(?:[\w.-]+:)?(?:member|featureMember)>/g;
+/** The content of every `member` or `featureMember` element. */
+function memberBodies(xml: string): string[] {
+  return xmlElements(
+    xml,
+    /<(?:[\w.-]+:)?(?:member|featureMember)>/g,
+    /<\/(?:[\w.-]+:)?(?:member|featureMember)>/g,
+  ).map((member) => member.inner);
+}
 
 function xmlField(body: string, name: string): string | undefined {
   const hit = body.match(
@@ -158,13 +165,12 @@ function ringWithHoles({
 export function parseParcelFeatures(
   xml: string,
 ): Array<{ ring: [number, number][] } & ParcelAttributes> {
-  const members = [...xml.matchAll(MEMBER_RE)];
+  const members = memberBodies(xml);
   if (members.length === 0) {
     return parsePolygons(xml).map(ringWithHoles);
   }
   const features: Array<{ ring: [number, number][] } & ParcelAttributes> = [];
-  for (const member of members) {
-    const body = member[1];
+  for (const body of members) {
     const lage = xmlField(body, "lagebeztxt");
     // Sachsen writes "ohne Lage" for plots without an address.
     const address = lage && !/^ohne lage$/i.test(lage) ? lage : undefined;
@@ -187,8 +193,7 @@ export function parseParcelFeatures(
  */
 export function parseLandUseSections(xml: string): LandUseSection[] {
   const sections: LandUseSection[] = [];
-  for (const member of xml.matchAll(MEMBER_RE)) {
-    const body = member[1];
+  for (const body of memberBodies(xml)) {
     const name = xmlField(body, "nutzart");
     if (!name) continue;
     const use = classifyLandUse(name);
@@ -315,15 +320,15 @@ export function onlyFeatureMembers(
   element: string,
   areas?: string,
 ): string {
-  const featuresOf = (name: string): RegExp =>
-    new RegExp(
-      `<(?:[\\w.-]+:)?${name}\\s+gml:id=[\\s\\S]*?</(?:[\\w.-]+:)?${name}>`,
-      "g",
-    );
-  const pattern = featuresOf(element);
-  const head = /<wfs:FeatureCollection\b[^>]*>/.exec(xml)?.[0] ?? "";
-  const features = [...xml.matchAll(pattern)].map(
-    (m) => `<wfs:member>${m[0]}</wfs:member>`,
+  const featuresOf = (name: string): string[] =>
+    xmlElements(
+      xml,
+      new RegExp(`<(?:[\\w.-]+:)?${name}\\s+gml:id=`, "g"),
+      new RegExp(`</(?:[\\w.-]+:)?${name}>`, "g"),
+    ).map((feature) => feature.outer);
+  const head = /<wfs:FeatureCollection\b[^<>]*>/.exec(xml)?.[0] ?? "";
+  const features = featuresOf(element).map(
+    (feature) => `<wfs:member>${feature}</wfs:member>`,
   );
   // The outer collection counts every layer; the parcels are what is left.
   const count = String(features.length);
@@ -333,9 +338,7 @@ export function onlyFeatureMembers(
         .replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`)
     : "<wfs:FeatureCollection>";
   const uses = areas
-    ? [...xml.matchAll(featuresOf(areas))].map(
-        (m) => `<landUseArea>${m[0]}</landUseArea>`,
-      )
+    ? featuresOf(areas).map((area) => `<landUseArea>${area}</landUseArea>`)
     : [];
   return `${opening}${features.join("")}${uses.join("")}</wfs:FeatureCollection>`;
 }
@@ -343,11 +346,15 @@ export function onlyFeatureMembers(
 /** The land-use areas `onlyFeatureMembers` kept, in the answer's own CRS. */
 export function parseLandUseAreas(xml: string): LandUseArea[] {
   const areas: LandUseArea[] = [];
-  for (const match of xml.matchAll(/<landUseArea>([\s\S]*?)<\/landUseArea>/g)) {
-    const name = xmlField(match[1], "nutzart");
+  for (const { inner } of xmlElements(
+    xml,
+    /<landUseArea>/g,
+    /<\/landUseArea>/g,
+  )) {
+    const name = xmlField(inner, "nutzart");
     if (!name) continue;
     const use = classifyLandUse(name);
-    for (const { exterior, interiors } of parsePolygons(match[1])) {
+    for (const { exterior, interiors } of parsePolygons(inner)) {
       areas.push({
         ring: exterior,
         ...(interiors.length > 0 ? { holes: interiors } : {}),
@@ -395,20 +402,26 @@ export function parsePolygons(
     exterior: [number, number][];
     interiors: [number, number][][];
   }> = [];
-  const polygonRe =
-    /<(?:[\w.-]+:)?(?:PolygonPatch|Polygon)\b[\s\S]*?<\/(?:[\w.-]+:)?(?:PolygonPatch|Polygon)>/g;
-  for (const match of xml.matchAll(polygonRe)) {
-    const exterior = match[0].match(
-      /<(?:[\w.-]+:)?exterior>([\s\S]*?)<\/(?:[\w.-]+:)?exterior>/,
+  for (const polygon of xmlElements(
+    xml,
+    /<(?:[\w.-]+:)?(?:PolygonPatch|Polygon)\b/g,
+    /<\/(?:[\w.-]+:)?(?:PolygonPatch|Polygon)>/g,
+  )) {
+    const [exterior] = xmlElements(
+      polygon.inner,
+      /<(?:[\w.-]+:)?exterior>/g,
+      /<\/(?:[\w.-]+:)?exterior>/g,
     );
     if (!exterior) continue;
-    const ring = ringFromGml(exterior[1]);
+    const ring = ringFromGml(exterior.inner);
     if (!ring) continue;
     const interiors: [number, number][][] = [];
-    for (const interior of match[0].matchAll(
-      /<(?:[\w.-]+:)?interior>([\s\S]*?)<\/(?:[\w.-]+:)?interior>/g,
+    for (const interior of xmlElements(
+      polygon.inner,
+      /<(?:[\w.-]+:)?interior>/g,
+      /<\/(?:[\w.-]+:)?interior>/g,
     )) {
-      const hole = ringFromGml(interior[1]);
+      const hole = ringFromGml(interior.inner);
       if (hole) interiors.push(hole);
     }
     polygons.push({ exterior: ring, interiors });
@@ -423,10 +436,12 @@ export function parsePolygons(
  */
 function ringFromGml(gml: string): [number, number][] | null {
   const ring: [number, number][] = [];
-  for (const list of gml.matchAll(
-    /<(?:[\w.-]+:)?posList[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?posList>/g,
+  for (const list of xmlElements(
+    gml,
+    /<(?:[\w.-]+:)?posList[^<>]*>/g,
+    /<\/(?:[\w.-]+:)?posList>/g,
   )) {
-    const nums = list[1].trim().split(/\s+/).map(Number);
+    const nums = list.inner.trim().split(/\s+/).map(Number);
     for (let i = 0; i + 1 < nums.length; i += 2) {
       const la = nums[i];
       const lo = nums[i + 1];

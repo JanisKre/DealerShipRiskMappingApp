@@ -23,13 +23,26 @@ import {
  * needs an entry here; `egress-hosts.test.ts` fails when the code names a
  * host that is neither listed nor marked as not requested.
  *
- * Redirects are not checked again: a listed service may send the request
- * on to its own storage (GitHub release assets, Hugging Face). Requests
- * that carry a key never follow a redirect (http.service.ts).
+ * Redirects are not checked again, so only a public service built into the
+ * app may send a request on (GitHub release assets, Hugging Face). AI
+ * providers, this computer and every configured address may not
+ * (`mayFollowRedirect`), and requests that carry a key never follow one
+ * (http.service.ts).
  */
 
 /** Message prefix of a refused request; the window translates it. */
 export const EGRESS_BLOCKED = "EGRESS_BLOCKED";
+
+/** Message prefix of a refused redirect; the window translates it. */
+export const REDIRECT_REFUSED = "REDIRECT_REFUSED";
+
+/** AI providers with a fixed address: they receive portfolio data. */
+const AI_PROVIDER_HOSTS: readonly string[] = [
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "api.typesafe.ai",
+];
 
 /** Built-in services, HTTPS on the default port, matched by exact host. */
 export const BUILT_IN_EGRESS_HOSTS: readonly string[] = [
@@ -83,10 +96,7 @@ export const BUILT_IN_EGRESS_HOSTS: readonly string[] = [
   "api.github.com",
   "github.com",
   // AI providers with a fixed address, and the model catalogue.
-  "api.openai.com",
-  "api.anthropic.com",
-  "generativelanguage.googleapis.com",
-  "api.typesafe.ai",
+  ...AI_PROVIDER_HOSTS,
   "huggingface.co",
 ];
 
@@ -136,6 +146,22 @@ export function isBuiltInEgressUrl(rawUrl: string): boolean {
     return true;
   return BUILT_IN_EGRESS_PATHS.some(
     (entry) => entry.host === host && url.pathname.startsWith(entry.pathPrefix),
+  );
+}
+
+/**
+ * Whether a request to `rawUrl` follows a redirect when its caller does not
+ * say. The target of a redirect is not held against the host list and may
+ * be plain HTTP, so an AI server, an MCP server or any other configured
+ * address could otherwise pass the data it was sent on to a host nobody
+ * chose. The public services built into the app keep their redirects.
+ */
+export function mayFollowRedirect(rawUrl: string): boolean {
+  const host = parse(rawUrl)?.hostname.toLowerCase();
+  return (
+    host !== undefined &&
+    isBuiltInEgressUrl(rawUrl) &&
+    !AI_PROVIDER_HOSTS.includes(host)
   );
 }
 

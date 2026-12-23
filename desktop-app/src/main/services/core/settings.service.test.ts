@@ -18,13 +18,16 @@ vi.mock("electron", () => ({ safeStorage: mocks.safeStorage }));
 vi.mock("../../db/database", () => ({ getDb: () => mocks.db }));
 
 import { setPolicyForTests } from "./policy.service";
+import type { NatCatApiProvider, Settings } from "@shared/types";
 import { getSettings } from "./settings.service";
 import {
   KEYCHAIN_WEAK,
   ensureGatewayToken,
   getDecisionApiKey,
   getLlmApiKey,
+  deleteNatCatApiKey,
   getNatCatApiKey,
+  natCatKeyOtherOrigin,
   deleteLlmApiKey,
   setLlmApiKey,
   setMcpServerToken,
@@ -63,6 +66,28 @@ function useStore(initial: Record<string, string>): Map<string, string> {
   return store;
 }
 
+/** Saved settings in which one hazard API provider has an endpoint. */
+function natCatSettings(provider: NatCatApiProvider): string {
+  return JSON.stringify({
+    language: "de",
+    natCat: {
+      provider: "screening",
+      connectors: {
+        [provider]: { endpoint: `https://${provider}.example/v1` },
+      },
+    },
+  });
+}
+
+function connectNatCat(
+  provider: NatCatApiProvider,
+  endpoint: string,
+): Settings {
+  return setSettings({
+    natCat: { provider: "screening", connectors: { [provider]: { endpoint } } },
+  });
+}
+
 describe("settings persistence", () => {
   beforeEach(() => {
     mocks.db.prepare.mockImplementation(() => mocks.statement);
@@ -80,7 +105,12 @@ describe("settings persistence", () => {
       "app.settings": JSON.stringify({
         language: "en",
         llm: { provider: "openai", model: "test-model" },
-        natCat: { provider: "screening" },
+        natCat: {
+          provider: "screening",
+          connectors: {
+            "swissre-catnet": { endpoint: "https://catnet.example/v1" },
+          },
+        },
       }),
       "llm.apikey.openai": "enc",
       "natcat.apikey.swissre-catnet": "enc",
@@ -505,7 +535,7 @@ describe("settings persistence", () => {
     const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
     Object.defineProperty(process, "platform", { value: "linux" });
     try {
-      const store = useStore({ "app.settings": settingsJson({}) });
+      const store = useStore({ "app.settings": natCatSettings("verisk-li") });
       mocks.safeStorage.getSelectedStorageBackend.mockReturnValue("basic_text");
       expect(() => setLlmApiKey("openai", "k")).toThrow(KEYCHAIN_WEAK);
       expect(() => setNatCatApiKey("verisk-li", "k")).toThrow(KEYCHAIN_WEAK);
@@ -529,18 +559,61 @@ describe("settings persistence", () => {
       "cannot be empty",
     );
 
+    useStore({ "app.settings": natCatSettings("swissre-catnet") });
     mocks.safeStorage.encryptString.mockReturnValue(Buffer.from("catnet"));
     setNatCatApiKey("swissre-catnet", "catnet-key");
     expect(mocks.safeStorage.encryptString).toHaveBeenCalledWith("catnet-key");
   });
 
   it("stores one key per hazard API provider", () => {
+    const store = useStore({ "app.settings": natCatSettings("verisk-li") });
     mocks.safeStorage.encryptString.mockReturnValue(Buffer.from("verisk"));
     setNatCatApiKey("verisk-li", "verisk-key");
-    expect(mocks.statement.run).toHaveBeenCalledWith(
-      "natcat.apikey.verisk-li",
+    expect(store.get("natcat.apikey.verisk-li")).toBe(
       Buffer.from("verisk").toString("base64"),
     );
+  });
+
+  it("sends a hazard API key only to the address it was saved for", () => {
+    const store = useStore({ "app.settings": natCatSettings("verisk-li") });
+    expect(() => setNatCatApiKey("munichre-lri", "k")).toThrow(
+      "endpoint before its API key",
+    );
+    setNatCatApiKey("verisk-li", "verisk-key");
+    expect(getNatCatApiKey("verisk-li")).toBe("verisk-key");
+
+    // Another path of the same server keeps the key, another server does not.
+    connectNatCat("verisk-li", "https://verisk-li.example/v2");
+    expect(getNatCatApiKey("verisk-li")).toBe("verisk-key");
+    const moved = connectNatCat("verisk-li", "https://other.example/v1");
+    expect(moved.natCat?.connectors?.["verisk-li"]?.hasApiKey).toBe(false);
+    expect(getNatCatApiKey("verisk-li")).toBeNull();
+    expect(natCatKeyOtherOrigin("verisk-li")).toBe("https://verisk-li.example");
+
+    // Back at its own address the key works again.
+    connectNatCat("verisk-li", "https://verisk-li.example/v1");
+    expect(getNatCatApiKey("verisk-li")).toBe("verisk-key");
+    expect(natCatKeyOtherOrigin("verisk-li")).toBeNull();
+
+    deleteNatCatApiKey("verisk-li");
+    expect([...store.keys()].filter((k) => k.startsWith("natcat."))).toEqual(
+      [],
+    );
+  });
+
+  it("keeps a hazard API key from an earlier version at its address", () => {
+    const store = useStore({
+      "app.settings": natCatSettings("verisk-li"),
+      "natcat.apikey.verisk-li": Buffer.from("old-key").toString("base64"),
+      // Saved without ever having an address: no server may inherit it.
+      "natcat.apikey.munichre-lri": Buffer.from("loose").toString("base64"),
+    });
+    expect(getNatCatApiKey("verisk-li")).toBe("old-key");
+
+    connectNatCat("verisk-li", "https://other.example/v1");
+    expect(getNatCatApiKey("verisk-li")).toBeNull();
+    expect(natCatKeyOtherOrigin("verisk-li")).toBe("https://verisk-li.example");
+    expect(store.has("natcat.apikey.munichre-lri")).toBe(false);
   });
 
   it("uses the CatNet environment fallback only for CatNet", () => {

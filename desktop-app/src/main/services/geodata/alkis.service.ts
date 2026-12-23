@@ -1,7 +1,7 @@
 import { degreesAround } from "@shared/geo";
 import type { SourceStatus } from "@shared/types";
 import { cacheGet, cacheSet, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readTextLimited } from "../core/http.service";
 import { checkRing, ringAreaSqm } from "../boundary/boundary-geometry";
 import { createCircuitBreaker } from "../boundary/circuit-breaker";
 import { firstAccepted } from "../search/first-answer";
@@ -727,7 +727,7 @@ async function fetchAlkisXml(
     // timeouts per endpoint (90 s with a fallback) for the same "error".
     const res = await fetchWithResilience(url, {}, { retryTimeouts: false });
     if (!res.ok) return "error";
-    const text = await res.text();
+    const text = await readTextLimited(res);
     if (text.includes("ExceptionReport")) return "error";
     return endpoint.featureElement
       ? onlyFeatureMembers(

@@ -1,5 +1,5 @@
 import { degreesAround } from "@shared/geo";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readTextLimited } from "../core/http.service";
 import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { point as turfPoint, polygon as turfPolygon } from "@turf/helpers";
 import type { LonLat } from "../boundary/boundary-geometry";
@@ -190,7 +190,7 @@ export async function readWfs(
   try {
     const res = await fetchWithResilience(url, init, { retryTimeouts: false });
     if (!res.ok) return null;
-    const text = await res.text();
+    const text = await readTextLimited(res);
     return text.includes("ExceptionReport") ? null : text;
   } catch {
     return null;

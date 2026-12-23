@@ -10,6 +10,7 @@ import {
   validateOllamaOrigin,
 } from "@shared/decision-engines";
 import { fetchWithResilience } from "../core/http.service";
+import { aiText, streamLimit } from "./ai-body";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 import { getSettings } from "../core/settings.service";
 
@@ -99,7 +100,7 @@ export async function pullOllamaModel(
     throw new OllamaUnreachableError(origin);
   }
   if (!res.ok || !res.body) {
-    throw new Error(`Ollama ${res.status}: ${await res.text()}`);
+    throw new Error(`Ollama ${res.status}: ${await aiText(res)}`);
   }
 
   let lastSent = 0;
@@ -162,6 +163,7 @@ async function* ndjsonLines(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  const within = streamLimit();
   // The HTTP layer only links the caller's signal until the headers arrive;
   // cancel the body explicitly so an abort also closes the connection.
   const onAbort = (): void => void reader.cancel().catch(() => undefined);
@@ -170,6 +172,7 @@ async function* ndjsonLines(
     while (!signal.aborted) {
       const { done, value } = await reader.read();
       if (done) break;
+      within(value);
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";

@@ -23,6 +23,14 @@ export const RPC_METHOD_NOT_FOUND = -32601;
 export const RPC_INVALID_PARAMS = -32602;
 export const RPC_INTERNAL_ERROR = -32603;
 
+/** Too many calls: a server-defined code, there is no standard one. */
+export const RPC_RATE_LIMITED = -32029;
+
+/** What a caller that hit the limit is told. */
+export function waitText(seconds: number): string {
+  return `Too many calls in one minute. Wait ${seconds} s before the next one.`;
+}
+
 export function rpcResult(id: JsonRpcId, result: unknown): JsonRpcResponse {
   return { jsonrpc: "2.0", id, result };
 }

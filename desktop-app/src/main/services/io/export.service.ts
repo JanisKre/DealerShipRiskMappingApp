@@ -1,7 +1,8 @@
 import { countingModel } from "@shared/model-release";
 import { version as APP_VERSION } from "../../../../package.json";
 import { BrowserWindow, ClipboardItem, clipboard, dialog } from "electron";
-import { chmod, readFile, writeFile } from "fs/promises";
+import { chmod, readFile, stat, writeFile } from "fs/promises";
+import { csvCell } from "./csv-cell";
 import { withPdfSafeText } from "./pdf-text";
 import { jsPDF } from "jspdf";
 // Named import: the CJS build Electron loads exports `autoTable` and a
@@ -11,7 +12,10 @@ import ExcelJS from "exceljs";
 import type { AnalyzedDealership, Session } from "@shared/types";
 import type { ThresholdTable } from "@shared/site-questions";
 import { SessionSchema } from "@shared/types";
-import { PORTFOLIO_FILE_INVALID } from "@shared/constants";
+import {
+  PORTFOLIO_FILE_INVALID,
+  PORTFOLIO_FILE_TOO_LARGE,
+} from "@shared/constants";
 import {
   computeAccumulationClusters,
   countedVehicles,
@@ -215,6 +219,13 @@ export async function exportPortfolioFile(
   return filePath;
 }
 
+/**
+ * Largest portfolio file that is read. An analysed location takes 50 to
+ * 200 kB, so thousands of them fit; a longer text could not be parsed
+ * anyway, since V8 ends a string at 512 MB.
+ */
+export const PORTFOLIO_FILE_MAX_BYTES = 500_000_000;
+
 export async function importPortfolioFile(
   locale: ExportLocale = "en",
 ): Promise<Session | null> {
@@ -225,6 +236,8 @@ export async function importPortfolioFile(
     filters: [{ name: L.dialog.portfolioFilter, extensions: ["drm", "json"] }],
   });
   if (canceled || filePaths.length === 0) return null;
+  if ((await stat(filePaths[0])).size > PORTFOLIO_FILE_MAX_BYTES)
+    throw new Error(PORTFOLIO_FILE_TOO_LARGE);
   const raw = await readFile(filePaths[0], "utf-8");
   let session: Session;
   try {
@@ -1656,7 +1669,7 @@ export function toCsv(
     c.hailFrequency,
     c.hailFrequencySource,
   ];
-  const cell = (v: string): string => csv(v, sep);
+  const cell = (v: string): string => csvCell(v, sep);
   const lines = [header.map(cell).join(sep)];
   for (const d of session.dealerships) {
     const p = siteProvenance(d);
@@ -1792,15 +1805,6 @@ export function toCsv(
   }
   const body = lines.join("\n");
   return sep === ";" ? `\uFEFF${body}` : body;
-}
-
-/** One CSV cell, quoted and safe against formula injection. */
-export function csv(s: string, sep = ","): string {
-  // A cell starting like a formula is run by Excel/LibreOffice on opening
-  // (CSV injection); the leading apostrophe keeps it text.
-  const text = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  const special = sep === ";" ? /[";\n\r]/ : /[",\n\r]/;
-  return special.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 // --- Portfolio comparison (Excel) ---------------------------------------------

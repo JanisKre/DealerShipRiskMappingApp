@@ -19,6 +19,7 @@ describe.skipIf(process.platform === "win32")("restrictDataFiles", () => {
       writeFileSync(join(dir, name), "x", { mode: 0o644 });
     }
     mkdirSync(join(dir, "logs"), { mode: 0o755 });
+    mkdirSync(join(dir, "hail-model"), { mode: 0o755 });
     writeFileSync(join(dir, "logs", "main.log"), "x", { mode: 0o644 });
 
     restrictDataFiles(dir);
@@ -30,6 +31,7 @@ describe.skipIf(process.platform === "win32")("restrictDataFiles", () => {
     ).toBe(0o600);
     expect(mode(join(dir, "dealership-risk-cache.db"))).toBe(0o600);
     expect(mode(join(dir, "logs"))).toBe(0o700);
+    expect(mode(join(dir, "hail-model"))).toBe(0o700);
     expect(mode(join(dir, "logs", "main.log"))).toBe(0o600);
     expect(mode(join(dir, "Preferences"))).toBe(0o644);
   });

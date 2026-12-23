@@ -33,6 +33,7 @@ import {
   fetchWithResilience,
   HttpRequestError,
   ProxyAuthError,
+  readJsonLimited,
 } from "../core/http.service";
 import { photonApiUrl } from "../core/policy.service";
 import {
@@ -222,7 +223,8 @@ async function photonFetch(
   try {
     res = await fetchWithResilience(
       `${photonApiUrl(PUBLIC_PHOTON_URL)}?${params}`,
-      {},
+      // A company's own geocoder (managed policy) may redirect as well.
+      { redirect: "follow" },
       { retries: 0, timeoutMs: PHOTON_TIMEOUT_MS },
     );
   } catch (err) {
@@ -235,7 +237,7 @@ async function photonFetch(
     }
     throw new HttpRequestError(`Photon ${res.status}`, { status: res.status });
   }
-  const data = (await res.json()) as {
+  const data = (await readJsonLimited(res)) as {
     features?: Array<{
       geometry?: { coordinates?: [number, number] };
       properties?: PhotonProps;

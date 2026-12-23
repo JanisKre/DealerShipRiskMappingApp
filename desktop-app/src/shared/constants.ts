@@ -207,3 +207,6 @@ export function buildTileUrl(
  * (damaged, empty, another format). The window shows its own sentence.
  */
 export const PORTFOLIO_FILE_INVALID = "PORTFOLIO_FILE_INVALID";
+
+/** Error code of `portfolio:import` for a file over the size limit. */
+export const PORTFOLIO_FILE_TOO_LARGE = "PORTFOLIO_FILE_TOO_LARGE";

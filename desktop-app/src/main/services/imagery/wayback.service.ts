@@ -23,7 +23,7 @@ import {
   type WaybackRelease,
 } from "@shared/imagery-wayback";
 import { cached, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readJsonLimited } from "../core/http.service";
 
 /**
  * Dated history of the Esri World Imagery basemap at a point (Wayback).
@@ -57,7 +57,7 @@ export async function getWaybackReleases(): Promise<WaybackRelease[]> {
       headers: HEADERS,
     });
     if (!res.ok) throw new Error(`Wayback config ${res.status}`);
-    const releases = parseWaybackConfig(await res.json());
+    const releases = parseWaybackConfig(await readJsonLimited(res));
     if (releases.length === 0) throw new Error("Wayback config is empty");
     return releases;
   });
@@ -79,7 +79,7 @@ async function tilemapAt(
         { headers: HEADERS },
       );
       if (!res.ok) throw new Error(`Wayback tilemap ${res.status}`);
-      return parseWaybackTilemap(await res.json());
+      return parseWaybackTilemap(await readJsonLimited(res));
     },
   );
 }
@@ -111,7 +111,7 @@ function waybackMetadata(
       { headers: HEADERS },
     );
     if (!res.ok) throw new Error(`Wayback metadata ${res.status}`);
-    return parseEsriIdentify(await res.json(), zoom, layerId);
+    return parseEsriIdentify(await readJsonLimited(res), zoom, layerId);
   })
     .catch(() => emptyImageryMetadata("esri", zoom))
     .finally(() => metadataLookups.delete(key));

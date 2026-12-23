@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   MCP_CLIENT_RESULT_MAX_CHARS,
   cleanRemoteTools,
   isToolAllowed,
+  toolApproval,
+  toolFingerprint,
   toolResultText,
   validateMcpServerUrl,
   type McpRemoteTool,
@@ -22,6 +25,7 @@ import {
 } from "@shared/mcp-protocol";
 import { fenced } from "@shared/prompt-fence";
 import { fetchWithResilience, readTextLimited } from "../core/http.service";
+import { recordExternalToolCall } from "./ai-log.service";
 import { completeJson } from "./llm-agents.service";
 import { encodeHeaderValue, headerParams, paramHeaders } from "./mcp-headers";
 import { assertAiEndpointAllowed } from "../core/policy.service";
@@ -329,7 +333,12 @@ async function connect(server: McpServerConfig): Promise<{
  * a tool whose header annotations are invalid.
  */
 async function listTools(connection: Connection): Promise<McpRemoteTool[]> {
-  const tools = cleanRemoteTools(await request(connection, "tools/list", {}));
+  const tools = cleanRemoteTools(
+    await request(connection, "tools/list", {}),
+  ).map((tool) => ({
+    ...tool,
+    digest: createHash("sha256").update(toolFingerprint(tool)).digest("hex"),
+  }));
   if (!connection.modern) return tools;
   return tools.filter((tool) => {
     if (headerParams(tool.inputSchema)) return true;
@@ -364,9 +373,10 @@ export async function listMcpServerTools(
 
 /**
  * Calls one tool. Refused unless the server lists the tool as read-only
- * and the user allowed it by name: the read-only mark is only the
+ * and the user allowed it as it is now: the read-only mark is only the
  * server's claim, and the app never triggers an action on someone else's
- * system that the user did not approve.
+ * system that the user did not approve. Every call that is sent is filed
+ * in the AI record book with its arguments and the answer.
  */
 export async function callMcpServerTool(
   serverId: string,
@@ -383,16 +393,34 @@ export async function callMcpServerTool(
     throw new Error("Only tools marked read-only by the server are called");
   }
   if (!isToolAllowed(server, tool)) {
-    throw new Error("This tool has not been allowed in the settings");
+    throw new Error(
+      toolApproval(server, tool) === "none"
+        ? "This tool has not been allowed in the settings"
+        : "This tool has to be allowed again in the settings",
+    );
   }
-  return toolResultText(
-    await request(
-      connection,
-      "tools/call",
-      { name: toolName, arguments: args },
-      paramHeaders(tool.inputSchema, args),
-    ),
-  );
+  const call = { tool: toolName, url: connection.url, args };
+  const startedAt = Date.now();
+  try {
+    const result = toolResultText(
+      await request(
+        connection,
+        "tools/call",
+        { name: toolName, arguments: args },
+        paramHeaders(tool.inputSchema, args),
+      ),
+    );
+    recordExternalToolCall({
+      ...call,
+      startedAt,
+      response: result.text,
+      ...(result.isError ? { error: "The tool reported an error" } : {}),
+    });
+    return result;
+  } catch (error) {
+    recordExternalToolCall({ ...call, startedAt, error });
+    throw error;
+  }
 }
 
 // --- Chat: optional lookups on connected servers ----------------------------
@@ -425,6 +453,8 @@ export interface McpChatLookup {
   /** Fenced results for the chat model; empty when nothing was called. */
   results: string;
   used: Array<{ server: string; tool: string; ok: boolean }>;
+  /** Tools allowed earlier that are not called until allowed again. */
+  needsApproval: Array<{ server: string; tool: string }>;
 }
 
 /**
@@ -433,15 +463,19 @@ export interface McpChatLookup {
  * answers without it.
  */
 export async function mcpChatLookup(question: string): Promise<McpChatLookup> {
-  const none: McpChatLookup = { results: "", used: [] };
+  const needsApproval: McpChatLookup["needsApproval"] = [];
+  const none: McpChatLookup = { results: "", used: [], needsApproval };
   const servers = (getSettings().mcpServers ?? []).filter((s) => s.enabled);
   if (servers.length === 0) return none;
   const offered: Array<{ server: McpServerConfig; tool: McpRemoteTool }> = [];
   for (const server of servers) {
     try {
       const { tools } = await listMcpServerTools(server.id);
-      for (const tool of tools)
+      for (const tool of tools) {
         if (isToolAllowed(server, tool)) offered.push({ server, tool });
+        else if (toolApproval(server, tool) !== "none")
+          needsApproval.push({ server: server.name, tool: tool.name });
+      }
     } catch (error) {
       console.warn(`MCP server "${server.name}" is not reachable:`, error);
     }
@@ -502,5 +536,5 @@ export async function mcpChatLookup(question: string): Promise<McpChatLookup> {
       });
     }
   }
-  return { results: blocks.join("\n\n"), used };
+  return { results: blocks.join("\n\n"), used, needsApproval };
 }

@@ -1,4 +1,5 @@
 import { postcodeAndTown } from "@shared/address-parts";
+import { listField } from "@shared/prompt-fence";
 import { ealCoverage, estimatedExposure, hasEalBasis } from "@shared/estimates";
 import { isDeclined, withoutDeclined } from "@shared/review-scope";
 import type { AnalyzedDealership, RiskParameters } from "@shared/types";
@@ -59,12 +60,16 @@ function vehiclesField(d: AnalyzedDealership): string {
   return `${parts[0]} (${parts.slice(1).join(", ")})`;
 }
 
-/** One compact line per location; fields are explained in the system prompt. */
+/**
+ * One compact line per location; fields are explained in the system prompt.
+ * Imported texts stay inside their field, so none can pass for another
+ * field or location.
+ */
 export function locationLine(d: AnalyzedDealership, selected: boolean): string {
   const zone = dealershipHailZone(d);
   const fields = [
-    d.name,
-    postcodeAndTown(d.address),
+    listField(d.name),
+    listField(postcodeAndTown(d.address) ?? ""),
     status(d),
     zone ? `hail zone ${zone.zone} (${zone.source})` : "hail zone n/a",
     vehiclesField(d),
@@ -81,8 +86,8 @@ export function locationLine(d: AnalyzedDealership, selected: boolean): string {
       : undefined,
     d.boundary?.reviewRequired ? "needs review" : undefined,
     isDeclined(d) ? "declined (not in the totals)" : undefined,
-    d.group ? `group ${d.group}` : undefined,
-    d.salesPartner ? `partner ${d.salesPartner}` : undefined,
+    d.group ? `group ${listField(d.group)}` : undefined,
+    d.salesPartner ? `partner ${listField(d.salesPartner)}` : undefined,
     selected ? "SELECTED" : undefined,
   ].filter(Boolean);
   return `- ${fields.join(" | ")}`;
@@ -146,7 +151,7 @@ export function buildSessionContext(
     .map(
       (c, i) =>
         `- Cluster ${i + 1}: ${c.count} locations (${c.memberIds
-          .map((id) => byId.get(id)?.name ?? id)
+          .map((id) => listField(byId.get(id)?.name ?? id))
           .join(", ")}), ${c.totalVehicles} vehicles, exposure ${round(
           c.totalExposureEur,
         )} €, hail EAL ${round(c.totalEalEur)} €, loss scenario (exposure × ${Math.round(
@@ -177,7 +182,7 @@ export function buildSessionContext(
     `Hail zones: ${zoneLine}.`,
     `Needing review: ${review}. Not yet analysed: ${notAnalysed}.`,
     selected
-      ? `Selected on the map: ${selected.name}.`
+      ? `Selected on the map: ${listField(selected.name)}.`
       : "No location is selected on the map.",
     "",
     `Accumulation clusters (locations within ${parameters.accumulationRadiusKm} km of each other)${

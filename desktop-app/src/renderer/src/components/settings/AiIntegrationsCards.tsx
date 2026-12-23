@@ -3,12 +3,14 @@ import { FoldableCard } from "@renderer/components/common/FoldableCard";
 import { useTranslation } from "react-i18next";
 import { Copy, FileDown, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { formatDateTime, num } from "@renderer/lib/format";
+import { cn } from "@renderer/lib/utils";
 import { notify } from "@renderer/lib/notify";
 import i18n from "@renderer/i18n";
 import type { Settings } from "@shared/types";
 import {
   DEFAULT_GATEWAY_SETTINGS,
   GATEWAY_TOKEN_PLACEHOLDER,
+  GATEWAY_TOKEN_SLOT,
   claudeCodeCommand,
   gatewayBaseUrl,
   maskToken,
@@ -17,7 +19,10 @@ import {
 } from "@shared/agent-gateway";
 import {
   MCP_CLIENT_MAX_SERVERS,
+  toolApproval,
   validateMcpServerUrl,
+  withToolAllowed,
+  type McpRemoteTool,
   type McpServerConfig,
   type McpServerTools,
 } from "@shared/mcp-client";
@@ -105,6 +110,9 @@ export function aiFeatureLabel(feature: string): string {
   // A tool call another agent made through the agent gateway.
   const tool = /^gateway:[a-z-]+:(.+)$/.exec(feature)?.[1];
   if (tool) return i18n.t("aiLog.feature.gatewayTool", { tool });
+  // A call of the chat to a connected MCP server.
+  const external = /^mcp:(.+)$/.exec(feature)?.[1];
+  if (external) return i18n.t("aiLog.feature.mcpTool", { tool: external });
   const slug = feature.replace(/^llm:/, "").replaceAll(":", "_");
   const key = `aiLog.feature.${slug}`;
   return i18n.exists(key) ? i18n.t(key) : i18n.t("aiLog.feature.other");
@@ -316,10 +324,16 @@ export function AgentGatewayCard({
   const claudeCommand = claudeCodeCommand(activePort, token);
   const snippets = [
     {
+      // Meant for a chat: the command in it names the place of the token,
+      // never the token, so it is copied like any other text.
       key: "prompt",
-      text: t("agentGateway.claudePrompt", { command: claudeCommand }),
+      text: t("agentGateway.claudePrompt", {
+        command: claudeCodeCommand(activePort, GATEWAY_TOKEN_SLOT),
+        slot: GATEWAY_TOKEN_SLOT,
+      }),
+      copy: (text: string) => void notify.copy(text, t("agentGateway.copied")),
     },
-    { key: "command", text: claudeCommand },
+    { key: "command", text: claudeCommand, copy: copySetup },
   ] as const;
 
   return (
@@ -488,19 +502,21 @@ export function AgentGatewayCard({
                     {t(`agentGateway.claude.${snippet.key}.title`)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t(`agentGateway.claude.${snippet.key}.hint`)}
+                    {t(`agentGateway.claude.${snippet.key}.hint`, {
+                      slot: GATEWAY_TOKEN_SLOT,
+                    })}
                   </p>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   className="shrink-0"
-                  onClick={() => copySetup(snippet.text)}
+                  onClick={() => snippet.copy(snippet.text)}
                 >
                   <Copy /> {t("aiInsight.copy")}
                 </Button>
               </div>
-              {/* Shown with the token hidden; the copy carries it. */}
+              {/* The command shows the token hidden; its copy carries it. */}
               <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]">
                 {maskToken(snippet.text, token)}
               </pre>
@@ -527,6 +543,79 @@ function serverId(name: string): string {
   return `${slug}-${globalThis.crypto.randomUUID().slice(0, 6)}`;
 }
 
+/** The names of a tool's inputs, i.e. what the server can be sent. */
+function inputNames(tool: McpRemoteTool): string[] {
+  const properties = (tool.inputSchema as { properties?: unknown } | null)
+    ?.properties;
+  return typeof properties === "object" && properties !== null
+    ? Object.keys(properties).slice(0, 20)
+    : [];
+}
+
+/**
+ * One read-only tool with its tick. A tool that is no longer what the user
+ * allowed is unticked, says why, and shows its whole description.
+ */
+function McpToolRow({
+  server,
+  tool,
+  onAllow,
+}: Readonly<{
+  server: McpServerConfig;
+  tool: McpRemoteTool;
+  onAllow: (allow: boolean) => void;
+}>): React.JSX.Element {
+  const { t } = useTranslation();
+  const approval = toolApproval(server, tool);
+  const pending = { changed: "Changed", unconfirmed: "Unconfirmed" } as const;
+  const reason =
+    approval === "changed" || approval === "unconfirmed"
+      ? (`mcpServers.approval${pending[approval]}` as const)
+      : null;
+  const inputs = inputNames(tool);
+  return (
+    <label className="flex items-start gap-2 text-xs">
+      <Checkbox
+        className="mt-0.5"
+        checked={approval === "allowed"}
+        aria-label={t("mcpServers.allowTool", { tool: tool.name })}
+        onCheckedChange={(checked) => onAllow(checked === true)}
+      />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-mono">{tool.name}</span>
+        {reason && (
+          <Badge variant="warning" className="ml-2">
+            {t(reason)}
+          </Badge>
+        )}
+        {reason && <span className="block">{t(`${reason}Hint`)}</span>}
+        {tool.description && (
+          <span
+            className={cn(
+              "block text-muted-foreground",
+              !reason && "line-clamp-3",
+            )}
+          >
+            {tool.description}
+          </span>
+        )}
+        {inputs.length > 0 && (
+          <span className="block text-muted-foreground">
+            {t("mcpServers.toolInputs", { names: inputs.join(", ") })}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+/** Tools allowed before the app remembered what they looked like. */
+function unconfirmedTools(server: McpServerConfig): string[] {
+  return (server.allowedTools ?? []).filter(
+    (name) => !server.toolDigests?.[name],
+  );
+}
+
 /** External MCP servers whose read-only tools the chat may use. */
 export function McpServersCard({
   settings,
@@ -544,6 +633,7 @@ export function McpServersCard({
     null,
   );
 
+  const toConfirm = servers.some((s) => unconfirmedTools(s).length > 0);
   const urlCheck = url.trim() === "" ? null : validateMcpServerUrl(url);
   const save = (next: McpServerConfig[]): Promise<void> =>
     onUpdate({ mcpServers: next });
@@ -588,16 +678,14 @@ export function McpServersCard({
 
   async function setAllowed(
     server: McpServerConfig,
-    tool: string,
+    tool: McpRemoteTool,
     allow: boolean,
   ): Promise<void> {
-    const current = server.allowedTools ?? [];
-    const allowedTools = allow
-      ? [...new Set([...current, tool])]
-      : current.filter((name) => name !== tool);
     try {
       await save(
-        servers.map((s) => (s.id === server.id ? { ...s, allowedTools } : s)),
+        servers.map((s) =>
+          s.id === server.id ? withToolAllowed(s, tool, allow) : s,
+        ),
       );
     } catch (error) {
       notify.failed(error, t("common.saveFailed"));
@@ -623,7 +711,14 @@ export function McpServersCard({
           doc="settings#mcp"
         />
       }
+      badge={
+        toConfirm && (
+          <Badge variant="warning">{t("mcpServers.approvalUnconfirmed")}</Badge>
+        )
+      }
       foldId="settings.mcp"
+      // Tools wait for the user's confirmation.
+      defaultOpen={toConfirm}
       summary={
         servers.length > 0
           ? servers.map((server) => server.name).join(" · ")
@@ -639,7 +734,10 @@ export function McpServersCard({
       {servers.map((server) => {
         const listed = tools[server.id];
         const readOnly = listed?.tools.filter((tool) => tool.readOnly) ?? [];
-        const allowed = server.allowedTools ?? [];
+        const unconfirmed = unconfirmedTools(server);
+        const allowed = (server.allowedTools ?? []).filter(
+          (name) => !unconfirmed.includes(name),
+        );
         return (
           <div key={server.id} className="space-y-2 rounded-md border p-3">
             <div className="flex items-center justify-between gap-3">
@@ -723,39 +821,34 @@ export function McpServersCard({
                 </p>
                 {/* The read-only mark is the server's claim; the user decides. */}
                 {readOnly.map((tool) => (
-                  <label
+                  <McpToolRow
                     key={tool.name}
-                    className="flex items-start gap-2 text-xs"
-                  >
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={allowed.includes(tool.name)}
-                      aria-label={t("mcpServers.allowTool", {
-                        tool: tool.name,
-                      })}
-                      onCheckedChange={(checked) =>
-                        void setAllowed(server, tool.name, checked === true)
-                      }
-                    />
-                    <span className="min-w-0">
-                      <span className="font-mono">{tool.name}</span>
-                      {tool.description && (
-                        <span className="block truncate text-muted-foreground">
-                          {tool.description}
-                        </span>
-                      )}
-                    </span>
-                  </label>
+                    server={server}
+                    tool={tool}
+                    onAllow={(allow) => void setAllowed(server, tool, allow)}
+                  />
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                {allowed.length > 0
-                  ? t("mcpServers.allowedSummary", {
+              <div className="space-y-1 text-xs text-muted-foreground">
+                {allowed.length > 0 && (
+                  <p>
+                    {t("mcpServers.allowedSummary", {
                       tools: allowed.join(", "),
-                    })
-                  : t("mcpServers.noneAllowed")}
-              </p>
+                    })}
+                  </p>
+                )}
+                {unconfirmed.length > 0 && (
+                  <p className="text-foreground">
+                    {t("mcpServers.unconfirmedSummary", {
+                      tools: unconfirmed.join(", "),
+                    })}
+                  </p>
+                )}
+                {allowed.length + unconfirmed.length === 0 && (
+                  <p>{t("mcpServers.noneAllowed")}</p>
+                )}
+              </div>
             )}
           </div>
         );

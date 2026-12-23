@@ -52,18 +52,15 @@ describe("ZIP reader and writer (property)", () => {
     );
   });
 
-  it("returns non-ZIP input to normalizeXlsx unchanged", () => {
+  it("refuses in normalizeXlsx what the reader refuses", () => {
     fc.assert(
       fc.property(fc.uint8Array({ maxLength: 1024 }), (bytes) => {
         const buffer = Buffer.from(bytes);
-        let result: Buffer;
         try {
           readZipEntries(buffer);
-          return; // a valid archive by chance; covered elsewhere
         } catch {
-          result = normalizeXlsx(buffer);
+          expect(() => normalizeXlsx(buffer)).toThrow();
         }
-        expect(result).toBe(buffer);
       }),
       params,
     );

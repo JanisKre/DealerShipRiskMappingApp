@@ -17,6 +17,7 @@ import {
   serveRenderer,
 } from "./app-protocol";
 import { registerIpcHandlers } from "./ipc";
+import { denyWindowPermissions } from "./permissions";
 import { saveBeforeClose } from "./close-flush";
 import { startRadarHailBackgroundSync } from "./services/hail/hail-history/radar-hail.service";
 import { checkDealerDirectoryUpdate } from "./services/search/dealer-directory.service";
@@ -476,7 +477,12 @@ function signInForWindowImages(window: BrowserWindow): void {
     // A GET whose body is dropped at once: a `net.fetch` HEAD that gets a
     // proxy's 407 hangs the main process (Electron 45).
     probe: async (url) => {
-      const response = await fetchWithResilience(url, {}, { retries: 0 });
+      // It only has to reach the proxy; where the host points is no matter.
+      const response = await fetchWithResilience(
+        url,
+        { redirect: "follow" },
+        { retries: 0 },
+      );
       await response.body?.cancel().catch(() => undefined);
     },
     // Only failures are logged: the map stays grey until the next sign-in.
@@ -543,11 +549,7 @@ app.whenReady().then(() => {
     `DealershipRiskMapping-Desktop/${app.getVersion()} (+https://github.com/JanisKre/DealerShipRiskMappingApp)`,
   );
 
-  session.defaultSession.setPermissionRequestHandler(
-    (_webContents, _permission, callback) => {
-      callback(false);
-    },
-  );
+  denyWindowPermissions(session.defaultSession);
   restrictWindowRequests();
   handleProxyLogins();
 
@@ -590,7 +592,8 @@ app.whenReady().then(() => {
     app.exit(1);
     return;
   }
-  // Databases, backups and logs: readable by this user only.
+  // Databases, backups and logs: readable by this user only. The cache
+  // database is opened later and sees to its own files (cache-database.ts).
   restrictDataFiles(userDataDir);
   // Requests beyond the built-in services go only to the addresses saved in
   // the settings and the policy (@shared/egress-hosts); read from the

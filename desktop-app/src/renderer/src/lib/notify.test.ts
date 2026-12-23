@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "@renderer/i18n";
+import { REDIRECT_REFUSED } from "@shared/egress-hosts";
 import { PROXY_AUTH_MISSING } from "@shared/proxy-auth";
 import {
   errorReason,
@@ -43,6 +44,16 @@ describe("errorReason", () => {
       ),
     ).toBe(translated);
     expect(errorReason(`${PROXY_AUTH_MISSING}: x`)).toBe(translated);
+  });
+});
+
+describe("errorReason for a refused redirect", () => {
+  it("is translated", () => {
+    const translated = i18n.t("common.redirectRefused");
+    expect(translated).not.toBe("common.redirectRefused");
+    expect(
+      errorReason(new Error(`LLM: ${REDIRECT_REFUSED}: ai.example …`)),
+    ).toBe(translated);
   });
 });
 

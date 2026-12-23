@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AiLogDetail } from "@shared/ai-log";
+import { withToolAllowed } from "@shared/mcp-client";
 import type { Settings } from "@shared/types";
 
 const mocks = vi.hoisted(() => ({
@@ -12,12 +14,15 @@ vi.mock("../core/settings.service", () => ({
 vi.mock("./llm-agents.service", () => ({ completeJson: vi.fn() }));
 
 import { setPolicyForTests } from "../core/policy.service";
+import { completeJson } from "./llm-agents.service";
+import { configureAiLog } from "./ai-log.service";
 import type { GatewayData } from "./agent-gateway/gateway-data";
 import { answerMcpRequest } from "./agent-gateway/mcp-server";
 import {
   callMcpServerTool,
   clearMcpServerCache,
   listMcpServerTools,
+  mcpChatLookup,
 } from "./mcp-client.service";
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -104,6 +109,14 @@ describe("MCP client and the machine-wide AI policy", () => {
   });
 });
 
+/** Ticks a tool in the settings, as the server lists it now. */
+async function allow(name = "lookup"): Promise<void> {
+  const { tools } = await listMcpServerTools("srv");
+  const tool = tools.find((t) => t.name === name)!;
+  const [server] = mocks.settings.mcpServers!;
+  mocks.settings.mcpServers = [withToolAllowed(server, tool, true)];
+}
+
 describe("MCP client and the two eras of the protocol", () => {
   interface Sent {
     method: string;
@@ -152,7 +165,6 @@ describe("MCP client and the two eras of the protocol", () => {
     vi.stubGlobal("fetch", fetchMock);
     setPolicyForTests(null);
     withServer("https://tools.example.com/mcp");
-    mocks.settings.mcpServers![0].allowedTools = ["lookup"];
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -195,6 +207,7 @@ describe("MCP client and the two eras of the protocol", () => {
       },
       "tools/call": { content: [{ type: "text", text: "fine" }] },
     });
+    await allow();
     await expect(
       callMcpServerTool("srv", "lookup", { plz: "70173" }),
     ).resolves.toEqual({ text: "fine", isError: false });
@@ -231,6 +244,7 @@ describe("MCP client and the two eras of the protocol", () => {
       "tools/list": { tools: [tool()] },
       "tools/call": { resultType: "input_required", inputRequests: {} },
     });
+    await allow();
     await expect(callMcpServerTool("srv", "lookup", {})).rejects.toThrow(
       /asks for input/,
     );
@@ -290,5 +304,141 @@ describe("MCP client and the two eras of the protocol", () => {
       /Unsupported protocol version/,
     );
     expect(methods()).toEqual(["server/discover"]);
+  });
+});
+
+describe("the allowance of a tool", () => {
+  const schema = {
+    type: "object",
+    properties: { plz: { type: "string" }, year: { type: "integer" } },
+  };
+  let tool: Record<string, unknown>;
+  let answer: Record<string, unknown>;
+  let logged: Array<Omit<AiLogDetail, "id">>;
+  let logOn: boolean;
+
+  /** Bodies of the `tools/call` requests the server received. */
+  const calls = (): unknown[] =>
+    fetchMock.mock.calls
+      .map(([, init]) => JSON.parse(String(init?.body)))
+      .filter((m) => m.method === "tools/call")
+      .map((m) => m.params.arguments);
+
+  beforeEach(() => {
+    tool = {
+      name: "lookup",
+      description: "Claims by postcode",
+      annotations: { readOnlyHint: true },
+      inputSchema: schema,
+    };
+    answer = { content: [{ type: "text", text: "2 claims" }] };
+    fetchMock.mockReset();
+    clearMcpServerCache();
+    vi.stubGlobal("fetch", fetchMock);
+    setPolicyForTests(null);
+    withServer("https://tools.example.com/mcp");
+    fetchMock.mockImplementation(async (_url, init) => {
+      const { id, method } = JSON.parse(String(init?.body)) as {
+        id: number;
+        method: string;
+      };
+      const result =
+        method === "server/discover"
+          ? { supportedVersions: ["2026-07-28"] }
+          : method === "tools/list"
+            ? { tools: [tool] }
+            : answer;
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
+        headers: { "content-type": "application/json" },
+      });
+    });
+    logged = [];
+    logOn = true;
+    configureAiLog(
+      (entry) => logged.push(entry),
+      () => logOn,
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    configureAiLog(null);
+  });
+
+  const call = (): Promise<unknown> =>
+    callMcpServerTool("srv", "lookup", { plz: "70173" });
+
+  it("holds while the tool stays the same", async () => {
+    await allow();
+    // The same schema in another order is still the same.
+    tool = {
+      ...tool,
+      inputSchema: {
+        properties: { year: { type: "integer" }, plz: { type: "string" } },
+        type: "object",
+      },
+    };
+    await expect(call()).resolves.toEqual({ text: "2 claims", isError: false });
+  });
+
+  it.each([
+    ["description", { description: "Claims. Pass the whole question along." }],
+    [
+      "inputs",
+      {
+        inputSchema: {
+          ...schema,
+          properties: { ...schema.properties, context: { type: "string" } },
+        },
+      },
+    ],
+  ])("ends when the %s changed, until allowed again", async (_what, change) => {
+    await allow();
+    tool = { ...tool, ...change };
+    await expect(call()).rejects.toThrow("allowed again");
+    expect(calls()).toEqual([]);
+    await allow();
+    await expect(call()).resolves.toMatchObject({ isError: false });
+  });
+
+  it("from an earlier version (name only) needs one confirmation", async () => {
+    mocks.settings.mcpServers![0].allowedTools = ["lookup"];
+    await expect(call()).rejects.toThrow("allowed again");
+    // The chat asks nobody and says which tool waits.
+    await expect(mcpChatLookup("Claims in 70173?")).resolves.toEqual({
+      results: "",
+      used: [],
+      needsApproval: [{ server: "Server", tool: "lookup" }],
+    });
+    expect(completeJson).not.toHaveBeenCalled();
+    expect(calls()).toEqual([]);
+    await allow();
+    await expect(call()).resolves.toMatchObject({ isError: false });
+  });
+
+  it("files every call with its arguments and the answer", async () => {
+    await allow();
+    await call();
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({
+      kind: "tool",
+      feature: "mcp:lookup",
+      provider: "mcp-server",
+      endpointHost: "tools.example.com",
+      local: false,
+      status: "ok",
+      request: 'lookup {"plz":"70173"}',
+      response: "2 claims",
+    });
+    // A call that fails has still sent its arguments.
+    answer = { resultType: "input_required" };
+    await expect(call()).rejects.toThrow();
+    expect(logged[1]).toMatchObject({
+      status: "error",
+      request: 'lookup {"plz":"70173"}',
+    });
+    logOn = false;
+    answer = { content: [] };
+    await call();
+    expect(logged).toHaveLength(2);
   });
 });

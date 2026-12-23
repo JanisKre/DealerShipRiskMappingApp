@@ -130,6 +130,38 @@ describe("AI record book persistence", () => {
     ]);
   });
 
+  it("counts gateway calls apart, so they never push out the rest", () => {
+    const limits = { maxEntries: 3, maxDays: null };
+    const at = "2026-12-01T10:00:00.000Z";
+    insertAiLogEntry(entry(at, { feature: "llm:memo" }), limits);
+    // What the app itself sent to a connected server counts with the rest.
+    insertAiLogEntry(
+      entry(at, {
+        kind: "tool",
+        provider: "mcp-server",
+        feature: "mcp:lookup",
+      }),
+      limits,
+    );
+    for (let i = 0; i < 20; i++) {
+      insertAiLogEntry(
+        entry(at, {
+          kind: "tool",
+          provider: "agent-gateway",
+          feature: `gateway:mcp:t${i}`,
+        }),
+        limits,
+      );
+    }
+    expect(listAiLog().entries.map((e) => e.feature)).toEqual([
+      "gateway:mcp:t19",
+      "gateway:mcp:t18",
+      "gateway:mcp:t17",
+      "mcp:lookup",
+      "llm:memo",
+    ]);
+  });
+
   it("removes entries older than the age limit", () => {
     insertAiLogEntry(entry("2025-01-01T00:00:00.000Z"), NO_LIMIT);
     insertAiLogEntry(entry("2026-12-10T00:00:00.000Z"), NO_LIMIT);

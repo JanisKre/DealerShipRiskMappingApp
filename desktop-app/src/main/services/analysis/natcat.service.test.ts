@@ -3,11 +3,14 @@ import type { Settings } from "@shared/types";
 
 const mocks = vi.hoisted(() => ({
   settings: { language: "en" } as Settings,
+  keyOrigin: null as string | null,
 }));
 
 vi.mock("../core/settings.service", () => ({
   getSettings: () => mocks.settings,
-  getNatCatApiKey: (provider: string) => `key-${provider}`,
+  getNatCatApiKey: (provider: string) =>
+    mocks.keyOrigin ? null : `key-${provider}`,
+  natCatKeyOtherOrigin: () => mocks.keyOrigin,
 }));
 
 import {
@@ -28,6 +31,7 @@ describe("NatCat source resolution", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     mocks.settings = { language: "en" };
+    mocks.keyOrigin = null;
   });
 
   afterEach(() => {
@@ -114,6 +118,21 @@ describe("NatCat source resolution", () => {
     await expect(resolveNatCatSource(50, 8)).resolves.toEqual({
       failure: { provider: "swissre-catnet", reason: "not connected" },
     });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("asks for the key again when the address changed, and sends nothing", async () => {
+    mocks.keyOrigin = "https://old.example";
+    mocks.settings = {
+      language: "en",
+      natCat: {
+        provider: "screening",
+        primary: "verisk-li",
+        connectors: { "verisk-li": { endpoint: "https://new.example/v1" } },
+      },
+    };
+    const { failure } = await resolveNatCatSource(50, 8);
+    expect(JSON.stringify(failure)).toContain("https://old.example");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

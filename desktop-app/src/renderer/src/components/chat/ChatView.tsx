@@ -103,6 +103,7 @@ export function ChatView({
     lookingUp,
     lookups,
     externalLookups,
+    toolsToApprove,
     portfolioQuery,
     error,
     send,
@@ -525,6 +526,18 @@ export function ChatView({
                           `${l.server} – ${l.tool}${l.ok ? "" : ` (${t("chat.lookups.failed")})`}`,
                       )
                       .join(" · ")}
+                  </span>
+                </p>
+              )}
+              {toolsToApprove.length > 0 && (
+                <p className="flex items-start gap-1.5 px-1 text-xs text-muted-foreground">
+                  <Database className="mt-0.5 size-3.5 shrink-0" />
+                  <span>
+                    {t("chat.lookups.needsApproval", {
+                      tools: toolsToApprove
+                        .map((tool) => `${tool.server} – ${tool.tool}`)
+                        .join(" · "),
+                    })}
                   </span>
                 </p>
               )}

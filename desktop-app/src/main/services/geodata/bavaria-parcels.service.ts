@@ -1,7 +1,11 @@
 import { degreesAround } from "@shared/geo";
-import sharp from "sharp";
 import { cacheGet, cacheSet } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import {
+  fetchWithResilience,
+  readBodyLimited,
+  SERVICE_MAX_BYTES,
+} from "../core/http.service";
+import { decodeNetworkImage } from "../imagery/network-image";
 import { ringAreaSqm, type LonLat } from "../boundary/boundary-geometry";
 import { isInBavariaBox } from "./bavaria-lod2.service";
 import { fetchBkgAddresses } from "./bkg-buildings.service";
@@ -561,7 +565,9 @@ export function bavariaParcelsNear(
       ) {
         return null;
       }
-      const { data, info } = await sharp(Buffer.from(await res.arrayBuffer()))
+      const { data, info } = await decodeNetworkImage(
+        await readBodyLimited(res, SERVICE_MAX_BYTES),
+      )
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true });

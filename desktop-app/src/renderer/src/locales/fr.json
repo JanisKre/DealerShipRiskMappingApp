@@ -145,6 +145,7 @@
       "importFile": "Ouvrir un portefeuille enregistré (.drm)…",
       "importFailed": "Impossible de lire le fichier de portefeuille",
       "importInvalid": "Le fichier n’est pas un fichier de portefeuille lisible (endommagé, vide ou d’un autre format). Rien n’a été modifié.",
+      "importTooLarge": "Le fichier est trop volumineux pour un portefeuille.",
       "importFound_one": "« {{name}} » : {{count}} site, dont {{edited}} avec limite ou nombre de véhicules modifié manuellement.",
       "importFound_other": "« {{name}} » : {{count}} sites, dont {{edited}} avec limite ou nombre de véhicules modifié manuellement.",
       "importMerge": "Fusionner dans ce portefeuille",
@@ -221,6 +222,7 @@
     "aiBlockedByPolicy": "Votre service informatique n’autorise pas cette requête IA sur cet ordinateur (stratégie).",
     "proxyAuthMissing": "Connexion au proxy manquante ou annulée.",
     "egressBlocked": "Requête non envoyée : le serveur ne fait partie ni des services de l’application ni d’une adresse des paramètres.",
+    "redirectRefused": "Le serveur redirige vers une autre adresse, que l’application ne suit pas. Saisissez l’adresse définitive dans les paramètres.",
     "domainErrors": {
       "GEOCODE_NOT_FOUND": "Adresse introuvable : {{address}}",
       "ADDRESS_PO_BOX": "L’adresse est une boîte postale et ne désigne aucun site : {{address}}",
@@ -737,7 +739,8 @@
         "fixEndpoint": "Corrigez l’adresse ci-dessus pour enregistrer.",
         "needEndpoint": "Saisissez l’adresse du point d’accès pour enregistrer.",
         "noCredentials": "L’adresse ne doit contenir ni nom d’utilisateur ni mot de passe ; la clé va dans le champ « Clé API ».",
-        "saveBeforeTest": "Enregistrez d’abord – le test vérifie l’adresse enregistrée."
+        "saveBeforeTest": "Enregistrez d’abord – le test vérifie l’adresse enregistrée.",
+        "keyOtherAddress": "La clé API enregistrée ne sert que pour {{host}}. Saisissez une clé pour la nouvelle adresse."
       }
     },
     "satelliteSource": {
@@ -800,6 +803,7 @@
         "not-https": "Seules les adresses HTTPS sont autorisées.",
         "credentials": "Les identifiants dans l'URL ne sont pas autorisés.",
         "placeholder-in-host": "Les espaces réservés ne sont autorisés que dans le chemin ou la requête, pas dans le nom du serveur.",
+        "local-address": "L’adresse se trouve sur cet ordinateur ou dans une plage réservée. Les serveurs sur Internet et dans le réseau de l’entreprise sont autorisés.",
         "unknown-placeholder": "Espace réservé inconnu. Autorisés : {z}, {x}, {y}, {bbox-epsg-3857} et {time}.",
         "missing-placeholders": "Il manque {z}/{x}/{y} ou {bbox-epsg-3857}."
       }
@@ -3132,6 +3136,7 @@
       "running": "Recherche des justificatifs…",
       "used": "Justificatifs consultés :",
       "external": "Source externe (serveur MCP connecté) :",
+      "needsApproval": "Non utilisé avant une nouvelle autorisation (Réglages → IA → MCP) : {{tools}}",
       "failed": "échec",
       "tool": {
         "evidence": "Origine des valeurs",
@@ -3960,7 +3965,7 @@
   },
   "aiLog": {
     "title": "Journal de l'IA",
-    "description": "Chaque requête envoyée par l'application à un fournisseur d'IA : quand, pour quoi, à quel modèle, avec quel texte et quelle réponse. Le journal reste sur cet ordinateur.",
+    "description": "Chaque requête envoyée par l'application à un fournisseur d'IA : quand, pour quoi, à quel modèle, avec quel texte et quelle réponse. Les appels à vos propres sources de données y figurent aussi. Le journal reste sur cet ordinateur.",
     "enable": "Tenir le journal",
     "enableHint": "Les requêtes sont conservées selon le réglage ci-dessous. Les images sont comptées, pas enregistrées.",
     "feature": {
@@ -3983,6 +3988,7 @@
       "hailNet": "Contrôle filet anti-grêle",
       "other": "Autre requête",
       "gatewayTool": "Accès agent : {{tool}}",
+      "mcpTool": "Source de données propre : {{tool}}",
       "aiLog_clear": "Journal vidé"
     },
     "empty": "Aucune requête IA enregistrée pour l'instant.",
@@ -4009,7 +4015,7 @@
     "clearDescription": "Toutes les requêtes et réponses enregistrées sont supprimées ; une entrée note que le journal a été vidé. Cette action est irréversible.",
     "retention": {
       "entries": "Entrées conservées",
-      "entriesHint": "Au-delà, les plus anciennes sont supprimées.",
+      "entriesHint": "Au-delà, les plus anciennes sont supprimées. Les accès d'autres outils d'IA sont comptés à part, avec la même limite.",
       "days": "Âge maximal",
       "daysHint": "Les entrées plus anciennes sont supprimées.",
       "noLimit": "Sans limite",
@@ -4048,6 +4054,12 @@
     "allowTool": "Autoriser {{tool}} dans le chat",
     "allowedSummary": "Autorisés dans le chat : {{tools}}",
     "noneAllowed": "Aucun outil autorisé pour l’instant. « Tester la connexion » affiche les outils à choisir.",
+    "approvalChanged": "Modifié",
+    "approvalChangedHint": "La description ou les entrées ne sont plus celles que vous avez autorisées. Le chat n’utilise plus cet outil tant que vous ne l’avez pas vérifié et coché de nouveau.",
+    "approvalUnconfirmed": "À confirmer",
+    "approvalUnconfirmedHint": "Autorisé dans une version antérieure de l’application. Une autorisation vaut désormais pour cette description et ces entrées exactes : vérifiez-les et cochez l’outil une fois.",
+    "unconfirmedSummary": "Non utilisés dans le chat tant que vous ne les avez pas confirmés : {{tools}}. « Tester la connexion » affiche les outils.",
+    "toolInputs": "Entrées : {{names}}",
     "namePlaceholder": "Nom",
     "urlLabel": "Adresse du serveur MCP",
     "add": "Ajouter",
@@ -4088,17 +4100,17 @@
     "tokenRotated": "Nouveau jeton créé",
     "tokenRotatedHint": "L’ancien n’est plus valable.",
     "privacy": "Sont transmis : noms, code postal et ville, zone de grêle, nombres de véhicules, EAL, exposition et sources. Ne sont jamais transmis : notes, adresses, coordonnées et limites de terrain. Un outil connecté peut envoyer ces données à son propre modèle d'IA.",
-    "claudePrompt": "Connecte l'application de bureau « Dealership Risk Mapping » comme serveur MCP. Exécute cette commande dans le terminal :\n\n{{command}}\n\nVérifie ensuite avec « claude mcp list » que « dealership-risk » est connecté. Appelle l'outil portfolio_summary et résume mon portefeuille en trois phrases. L'application doit rester ouverte. Tous les montants sont des estimations de screening, pas une décision de souscription.",
+    "claudePrompt": "Connecte l'application de bureau « Dealership Risk Mapping » comme serveur MCP. Vérifie d'abord avec « claude mcp list » si « dealership-risk » est déjà connecté. S'il manque, montre-moi cette commande ; je l'exécute moi-même dans un terminal en y mettant mon jeton à la place de {{slot}} :\n\n{{command}}\n\nNe me demande pas le jeton et ne le cherche pas : il n'a pas sa place dans ce chat. Dis-moi si une nouvelle session est nécessaire ensuite. Dès que « dealership-risk » est connecté, appelle l'outil portfolio_summary et résume mon portefeuille en trois phrases. L'application doit rester ouverte. Tous les montants sont des estimations de screening, pas une décision de souscription.",
     "claude": {
       "title": "Connecter à Claude",
-      "description": "Trois façons, selon votre outil. Le texte copié contient le jeton ; il est masqué à l'écran. Ne le transmettez qu'aux programmes auxquels vous voulez montrer votre portefeuille.",
+      "description": "Trois façons, selon votre outil. Seule la commande pour le terminal contient le jeton une fois copiée ; il est masqué à l'écran. Ne collez pas cette commande dans un chat avec une IA.",
       "prompt": {
         "title": "Prompt pour Claude Code",
-        "hint": "À coller dans Claude Code. Claude établit lui-même la connexion et affiche un premier résumé."
+        "hint": "À coller dans Claude Code. Il ne contient pas de jeton : Claude vous montre la commande, et vous mettez le jeton (« Copier le jeton » ci-dessus) à la place de {{slot}} dans le terminal."
       },
       "command": {
         "title": "Commande pour le terminal",
-        "hint": "À exécuter une fois dans le terminal ; Claude Code connaît ensuite l'application dans ce dossier."
+        "hint": "À exécuter une fois dans le terminal ; Claude Code connaît ensuite l'application dans ce dossier. Contient votre jeton."
       },
       "desktop": {
         "title": "Extension pour Claude Desktop",

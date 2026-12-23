@@ -1,0 +1,34 @@
+import sharp, { type Sharp } from "sharp";
+
+/**
+ * Decoding images that came over the network. sharp recognises the format
+ * by the content and would hand a server's answer to any decoder it was
+ * built with (SVG, TIFF, HEIF, GIF …), in the main process. The map, tile
+ * and cadastre services deliver PNG, JPEG or WebP; nothing else gets to a
+ * decoder. The check is here and not a global block in sharp, because the
+ * app draws its own SVG outlines into reports.
+ */
+
+/** Far above any tile or map picture the app asks for (at most 2 048 px). */
+const MAX_PIXELS = 8_192 * 8_192;
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
+
+/** Whether the bytes start as PNG, JPEG or WebP. */
+export function isNetworkImage(bytes: Uint8Array): boolean {
+  const head = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return (
+    head.subarray(0, PNG.length).equals(PNG) ||
+    head.subarray(0, JPEG.length).equals(JPEG) ||
+    (head.toString("latin1", 0, 4) === "RIFF" &&
+      head.toString("latin1", 8, 12) === "WEBP")
+  );
+}
+
+/** A sharp pipeline for a downloaded image; throws for any other content. */
+export function decodeNetworkImage(bytes: Buffer): Sharp {
+  if (!isNetworkImage(bytes))
+    throw new Error("The answer is not a PNG, JPEG or WebP image");
+  return sharp(bytes, { limitInputPixels: MAX_PIXELS });
+}

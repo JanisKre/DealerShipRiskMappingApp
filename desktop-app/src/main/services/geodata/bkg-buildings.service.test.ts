@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   cache: new Map<string, unknown>(),
 }));
-vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: mocks.fetch,
+}));
 vi.mock("../core/cache.service", () => ({
   cacheGet: (key: string) => mocks.cache.get(key) ?? null,
   cacheSet: (key: string, value: unknown) => mocks.cache.set(key, value),
@@ -53,13 +56,7 @@ function tile(features: FixtureFeature[]): Uint8Array {
 
 /** What the service reads of a response: status and the body's bytes. */
 function answers(body: Uint8Array, status = 200): () => Promise<Response> {
-  return async () =>
-    ({
-      status,
-      ok: status >= 200 && status < 300,
-      arrayBuffer: async () =>
-        body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
-    }) as unknown as Response;
+  return async () => new Response(new Uint8Array(body), { status });
 }
 
 beforeEach(() => {

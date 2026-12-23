@@ -2,7 +2,8 @@ import { safeStorage } from "electron";
 import { randomBytes } from "node:crypto";
 import { validateMcpServerUrl } from "@shared/mcp-client";
 import type { LlmProvider, NatCatApiProvider, Settings } from "@shared/types";
-import { SettingsSchema } from "@shared/types";
+import { NAT_CAT_API_PROVIDERS, SettingsSchema } from "@shared/types";
+import { effectiveNatCatRouting } from "@shared/natcat-routing";
 import { validateTileTemplate } from "@shared/tile-template";
 import { validateOverpassUrl } from "@shared/overpass-url";
 import {
@@ -170,6 +171,7 @@ export function setSettings(partial: Partial<Settings>): Settings {
     merged.weather = weather;
   }
   const validated = SettingsSchema.parse(merged);
+  bindNatCatKeys(previous);
   getDb()
     .prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
     .run(SETTINGS_KEY, JSON.stringify(validated));
@@ -227,11 +229,17 @@ function withKeyPresence(settings: Settings): Settings {
     settings.weather = { ...settings.weather, hasApiKey: weatherKey };
   }
   if (settings.natCat) {
-    settings.natCat.catnetHasApiKey = hasNatCatApiKey("swissre-catnet");
+    settings.natCat.catnetHasApiKey = hasNatCatApiKey(
+      "swissre-catnet",
+      settings,
+    );
     for (const [provider, connector] of Object.entries(
       settings.natCat.connectors ?? {},
     )) {
-      connector.hasApiKey = hasNatCatApiKey(provider as NatCatApiProvider);
+      connector.hasApiKey = hasNatCatApiKey(
+        provider as NatCatApiProvider,
+        settings,
+      );
     }
   }
   return settings;
@@ -512,30 +520,107 @@ function natCatKeyName(provider: NatCatApiProvider): string {
   return `natcat.apikey.${provider}`;
 }
 
+/** The origin a stored key was saved for (plain text, not a secret). */
+function natCatKeyOriginName(provider: NatCatApiProvider): string {
+  return `${natCatKeyName(provider)}.origin`;
+}
+
+/** Where the provider's requests go with these settings. */
+function natCatOrigin(
+  provider: NatCatApiProvider,
+  settings: Settings,
+): string | null {
+  return urlOrigin(
+    effectiveNatCatRouting(settings.natCat).connectors[provider]?.endpoint,
+  );
+}
+
+/**
+ * Binds the keys saved before keys were bound to the address they have been
+ * used with so far. Called with the settings in force before every change,
+ * so a changed address never becomes the one an old key is bound to. An old
+ * key without any address was never used and would be handed to whichever
+ * address comes next: it goes, and the settings ask for it.
+ */
+function bindNatCatKeys(current: Settings): void {
+  for (const provider of NAT_CAT_API_PROVIDERS) {
+    if (!hasSecret(natCatKeyName(provider))) continue;
+    if (getPlain(natCatKeyOriginName(provider)) != null) continue;
+    const origin = natCatOrigin(provider, current);
+    if (origin) setPlain(natCatKeyOriginName(provider), origin);
+    else deleteSecret(natCatKeyName(provider));
+  }
+}
+
 /** Environment fallback for managed deployments (CatNet only, as before). */
 function natCatEnvKey(provider: NatCatApiProvider): string | null {
   if (provider !== "swissre-catnet") return null;
   return envValue("SWISSRE_CATNET_API_KEY");
 }
 
+/**
+ * Stores the key for the provider's saved endpoint. It is sent only to that
+ * origin, like the AI keys, so the endpoint has to be saved first.
+ */
 export function setNatCatApiKey(
   provider: NatCatApiProvider,
   apiKey: string,
 ): void {
   if (!apiKey.trim()) throw new Error("NatCat API key cannot be empty");
+  const origin = natCatOrigin(provider, getSettings());
+  if (!origin)
+    throw new Error("Save the provider's endpoint before its API key");
   setSecret(natCatKeyName(provider), apiKey);
+  setPlain(natCatKeyOriginName(provider), origin);
 }
 
 export function deleteNatCatApiKey(provider: NatCatApiProvider): void {
   deleteSecret(natCatKeyName(provider));
+  deleteSecret(natCatKeyOriginName(provider));
 }
 
+/**
+ * The stored key if it was saved for the origin of the endpoint in
+ * `settings`. A key not bound yet belongs to that endpoint: any change of
+ * the settings would have bound it to the one before (`bindNatCatKeys`).
+ */
+function storedNatCatKeyFits(
+  provider: NatCatApiProvider,
+  settings: Settings,
+): boolean {
+  const origin = natCatOrigin(provider, settings);
+  if (!origin || !hasSecret(natCatKeyName(provider))) return false;
+  return (getPlain(natCatKeyOriginName(provider)) ?? origin) === origin;
+}
+
+/** The key for the provider's saved endpoint: stored, else the environment. */
 export function getNatCatApiKey(provider: NatCatApiProvider): string | null {
-  return getSecret(natCatKeyName(provider)) ?? natCatEnvKey(provider);
+  const stored = storedNatCatKeyFits(provider, getSettings())
+    ? getSecret(natCatKeyName(provider))
+    : null;
+  return stored ?? natCatEnvKey(provider);
 }
 
-function hasNatCatApiKey(provider: NatCatApiProvider): boolean {
-  return hasSecret(natCatKeyName(provider)) || natCatEnvKey(provider) != null;
+/**
+ * The origin the stored key was saved for when the provider's endpoint is
+ * another one now, else null: it says why there is no key to send.
+ */
+export function natCatKeyOtherOrigin(
+  provider: NatCatApiProvider,
+): string | null {
+  if (!hasSecret(natCatKeyName(provider))) return null;
+  return storedNatCatKeyFits(provider, getSettings())
+    ? null
+    : getPlain(natCatKeyOriginName(provider));
+}
+
+function hasNatCatApiKey(
+  provider: NatCatApiProvider,
+  settings: Settings,
+): boolean {
+  return (
+    storedNatCatKeyFits(provider, settings) || natCatEnvKey(provider) != null
+  );
 }
 
 /**

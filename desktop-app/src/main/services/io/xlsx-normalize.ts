@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { readZipEntries, writeZip } from "./zip";
+import { readZipEntries, writeZip, ZIP_MAX_TOTAL_BYTES } from "./zip";
 
 /**
  * Some spreadsheet writers (the Microsoft Open XML SDK and tools built on
@@ -58,18 +58,13 @@ export function normalizeRelationships(xml: string, relsPath: string): string {
 /**
  * Returns an XLSX package exceljs can read: unchanged when no part uses a
  * prefixed SpreadsheetML namespace, otherwise repacked with those parts
- * rewritten. Anything that is not a readable ZIP is returned as it is, so
- * exceljs reports the real problem.
+ * rewritten. Throws for anything our ZIP reader refuses: handed on, it would
+ * be unpacked by exceljs without the reader's limits. A long table is one
+ * large part, so only the limit for the whole package applies.
  */
 export function normalizeXlsx(buffer: Buffer): Buffer {
-  let entries: ReturnType<typeof readZipEntries>;
-  try {
-    entries = readZipEntries(buffer);
-  } catch {
-    return buffer;
-  }
   let changed = false;
-  const files = entries.map((entry) => {
+  const files = readZipEntries(buffer, ZIP_MAX_TOTAL_BYTES).map((entry) => {
     const data = entry.read();
     const isRels = /\.rels$/i.test(entry.name);
     if (!isRels && !/\.xml$/i.test(entry.name))

@@ -145,6 +145,7 @@
       "importFile": "Gespeichertes Portfolio öffnen (.drm)…",
       "importFailed": "Die Portfolio-Datei konnte nicht gelesen werden",
       "importInvalid": "Die Datei ist keine lesbare Portfolio-Datei (beschädigt, leer oder ein anderes Format). Es wurde nichts geändert.",
+      "importTooLarge": "Die Datei ist zu groß für ein Portfolio.",
       "importFound_one": "„{{name}}“: {{count}} Standort, davon {{edited}} mit manuell bearbeiteter Grenze oder Fahrzeugzahl.",
       "importFound_other": "„{{name}}“: {{count}} Standorte, davon {{edited}} mit manuell bearbeiteter Grenze oder Fahrzeugzahl.",
       "importMerge": "In dieses Portfolio zusammenführen",
@@ -221,6 +222,7 @@
     "aiBlockedByPolicy": "Deine IT erlaubt diese KI-Anfrage auf diesem Rechner nicht (Richtlinie).",
     "proxyAuthMissing": "Anmeldung am Proxy fehlt oder wurde abgebrochen.",
     "egressBlocked": "Anfrage nicht gesendet: Der Server gehört weder zu den Diensten der App noch zu einer Adresse aus den Einstellungen.",
+    "redirectRefused": "Der Server leitet auf eine andere Adresse um, der die App nicht folgt. Bitte die endgültige Adresse in den Einstellungen eintragen.",
     "domainErrors": {
       "GEOCODE_NOT_FOUND": "Adresse nicht gefunden: {{address}}",
       "ADDRESS_PO_BOX": "Die Adresse ist ein Postfach und nennt keinen Standort: {{address}}",
@@ -737,7 +739,8 @@
         "fixEndpoint": "Zum Speichern die Adresse oben korrigieren.",
         "needEndpoint": "Zum Speichern die Adresse des Endpunkts eingeben.",
         "noCredentials": "Die Adresse darf keinen Benutzernamen oder kein Passwort enthalten; der Schlüssel gehört in das Feld „API-Key“.",
-        "saveBeforeTest": "Erst speichern – der Test prüft die gespeicherte Adresse."
+        "saveBeforeTest": "Erst speichern – der Test prüft die gespeicherte Adresse.",
+        "keyOtherAddress": "Der hinterlegte API-Key gilt nur für {{host}}. Für die neue Adresse bitte einen Key eingeben."
       }
     },
     "satelliteSource": {
@@ -800,6 +803,7 @@
         "not-https": "Nur HTTPS-Adressen sind erlaubt.",
         "credentials": "Zugangsdaten in der URL sind nicht erlaubt.",
         "placeholder-in-host": "Platzhalter sind nur im Pfad oder in der Abfrage erlaubt, nicht im Servernamen.",
+        "local-address": "Die Adresse liegt auf diesem Computer oder in einem reservierten Bereich. Erlaubt sind Server im Internet und im Firmennetz.",
         "unknown-placeholder": "Unbekannter Platzhalter. Erlaubt sind {z}, {x}, {y}, {bbox-epsg-3857} und {time}.",
         "missing-placeholders": "Es fehlen {z}/{x}/{y} oder {bbox-epsg-3857}."
       }
@@ -3132,6 +3136,7 @@
       "running": "Belege werden abgerufen…",
       "used": "Abgerufene Belege:",
       "external": "Externe Quelle (verbundener MCP-Server):",
+      "needsApproval": "Erst nach neuer Freigabe wieder genutzt (Einstellungen → KI → MCP): {{tools}}",
       "failed": "fehlgeschlagen",
       "tool": {
         "evidence": "Herkunft der Werte",
@@ -3960,7 +3965,7 @@
   },
   "aiLog": {
     "title": "KI-Protokollbuch",
-    "description": "Jede Anfrage, die die App an einen KI-Anbieter sendet: wann, wofür, an welches Modell, mit welchem Text und welcher Antwort. Das Protokoll bleibt auf diesem Computer.",
+    "description": "Jede Anfrage, die die App an einen KI-Anbieter sendet: wann, wofür, an welches Modell, mit welchem Text und welcher Antwort. Auch Aufrufe deiner eigenen Datenquellen werden festgehalten. Das Protokoll bleibt auf diesem Computer.",
     "enable": "Protokoll führen",
     "enableHint": "Die Anfragen bleiben gespeichert, wie unten eingestellt. Bilder werden gezählt, nicht gespeichert.",
     "feature": {
@@ -3983,6 +3988,7 @@
       "hailNet": "Hagelnetz-Prüfung",
       "other": "Sonstige Anfrage",
       "gatewayTool": "Agenten-Zugang: {{tool}}",
+      "mcpTool": "Eigene Datenquelle: {{tool}}",
       "aiLog_clear": "Protokoll geleert"
     },
     "empty": "Noch keine KI-Anfrage protokolliert.",
@@ -4009,7 +4015,7 @@
     "clearDescription": "Alle gespeicherten Anfragen und Antworten werden gelöscht; ein Eintrag hält fest, dass das Protokoll geleert wurde. Das lässt sich nicht rückgängig machen.",
     "retention": {
       "entries": "Gespeicherte Einträge",
-      "entriesHint": "Darüber hinaus fallen die ältesten weg.",
+      "entriesHint": "Darüber hinaus fallen die ältesten weg. Zugriffe anderer KI-Werkzeuge zählen getrennt, mit derselben Grenze.",
       "days": "Höchstes Alter",
       "daysHint": "Ältere Einträge werden gelöscht.",
       "noLimit": "Unbegrenzt",
@@ -4048,6 +4054,12 @@
     "allowTool": "{{tool}} im Chat erlauben",
     "allowedSummary": "Im Chat freigegeben: {{tools}}",
     "noneAllowed": "Noch kein Werkzeug freigegeben. „Verbindung testen“ zeigt die Werkzeuge zum Auswählen.",
+    "approvalChanged": "Geändert",
+    "approvalChangedHint": "Beschreibung oder Eingaben sind nicht mehr die, die du freigegeben hast. Der Chat nutzt dieses Werkzeug erst wieder, wenn du es geprüft und neu angekreuzt hast.",
+    "approvalUnconfirmed": "Bitte bestätigen",
+    "approvalUnconfirmedHint": "In einer früheren Version der App freigegeben. Eine Freigabe gilt jetzt für genau diese Beschreibung und diese Eingaben: Prüfe sie und kreuze das Werkzeug einmal an.",
+    "unconfirmedSummary": "Im Chat erst wieder genutzt, wenn du sie bestätigst: {{tools}}. „Verbindung testen“ zeigt die Werkzeuge.",
+    "toolInputs": "Eingaben: {{names}}",
     "namePlaceholder": "Name",
     "urlLabel": "Adresse des MCP-Servers",
     "add": "Hinzufügen",
@@ -4088,17 +4100,17 @@
     "tokenRotated": "Neues Token erzeugt",
     "tokenRotatedHint": "Das alte gilt nicht mehr.",
     "privacy": "Weitergegeben werden Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellenangaben. Nie weitergegeben werden Notizen, Straßenadressen, Koordinaten und Grenzen der Betriebsfläche. Ein verbundenes Werkzeug kann diese Daten an sein eigenes KI-Modell senden.",
-    "claudePrompt": "Binde die Desktop-App „Dealership Risk Mapping“ als MCP-Server ein. Führe dazu diesen Befehl im Terminal aus:\n\n{{command}}\n\nPrüfe danach mit „claude mcp list“, dass „dealership-risk“ verbunden ist. Rufe dann das Werkzeug portfolio_summary auf und fasse mein Portfolio in drei Sätzen zusammen. Die App muss dabei geöffnet sein. Alle Beträge sind Screening-Schätzungen, keine Zeichnungsentscheidung.",
+    "claudePrompt": "Binde die Desktop-App „Dealership Risk Mapping“ als MCP-Server ein. Prüfe zuerst mit „claude mcp list“, ob „dealership-risk“ schon verbunden ist. Fehlt er, zeig mir diesen Befehl; ich führe ihn selbst im Terminal aus und setze dort mein Token anstelle von {{slot}} ein:\n\n{{command}}\n\nFrag mich nicht nach dem Token und suche es nicht: Es gehört nicht in diesen Chat. Sag mir, wenn danach eine neue Sitzung nötig ist. Sobald „dealership-risk“ verbunden ist, rufe das Werkzeug portfolio_summary auf und fasse mein Portfolio in drei Sätzen zusammen. Die App muss dabei geöffnet sein. Alle Beträge sind Screening-Schätzungen, keine Zeichnungsentscheidung.",
     "claude": {
       "title": "In Claude einbinden",
-      "description": "Drei Wege, je nachdem womit du arbeitest. Der kopierte Text enthält das Token; angezeigt wird es verdeckt. Gib ihn nur an Programme weiter, denen du dein Portfolio zeigen willst.",
+      "description": "Drei Wege, je nachdem womit du arbeitest. Nur der Befehl für das Terminal enthält beim Kopieren das Token; angezeigt wird es verdeckt. Füge diesen Befehl nicht in einen Chat mit einer KI ein.",
       "prompt": {
         "title": "Prompt für Claude Code",
-        "hint": "In Claude Code einfügen. Claude richtet die Verbindung selbst ein und zeigt eine erste Zusammenfassung."
+        "hint": "In Claude Code einfügen. Der Prompt enthält kein Token: Claude zeigt dir den Befehl, und du setzt das Token (oben „Token kopieren“) im Terminal anstelle von {{slot}} ein."
       },
       "command": {
         "title": "Befehl für das Terminal",
-        "hint": "Einmal im Terminal ausführen; danach kennt Claude Code die App in diesem Ordner."
+        "hint": "Einmal im Terminal ausführen; danach kennt Claude Code die App in diesem Ordner. Enthält dein Token."
       },
       "desktop": {
         "title": "Erweiterung für Claude Desktop",

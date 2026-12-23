@@ -6,7 +6,7 @@ import { promisify } from "util";
 import { z } from "zod";
 import { HAIL_ZONES } from "@shared/hail-zones";
 import { HailZoneOverlaySchema, type HailZoneOverlay } from "@shared/types";
-import { fetchWithResilience } from "../../core/http.service";
+import { fetchWithResilience, readBodyLimited } from "../../core/http.service";
 import { topologyToOverlayAreas, type PostcodeTopology } from "./topology";
 
 /**
@@ -73,12 +73,7 @@ async function downloadOverlay(): Promise<HailZoneOverlay> {
     { retries: 1, timeoutMs: DOWNLOAD_TIMEOUT_MS },
   );
   if (!res.ok) throw new Error(`Postcode outlines: HTTP ${res.status}`);
-  const declared = Number(res.headers.get("content-length"));
-  if (declared > MAX_DOWNLOAD_BYTES)
-    throw new Error("Postcode outlines download is unexpectedly large");
-  const compressed = Buffer.from(await res.arrayBuffer());
-  if (compressed.length > MAX_DOWNLOAD_BYTES)
-    throw new Error("Postcode outlines download is unexpectedly large");
+  const compressed = await readBodyLimited(res, MAX_DOWNLOAD_BYTES);
 
   const json = await decompress(compressed, {
     maxOutputLength: MAX_DECOMPRESSED_BYTES,

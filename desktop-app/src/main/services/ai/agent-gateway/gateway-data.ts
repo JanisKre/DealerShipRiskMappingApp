@@ -1,3 +1,4 @@
+import { singleLine } from "@shared/prompt-fence";
 import type { Session } from "@shared/types";
 import type { HailEventDetail, HailEventSummary } from "@shared/hail-events";
 import type { RadarHailResult } from "@shared/radar-hail";
@@ -25,6 +26,47 @@ export interface GatewayData {
    * whether it is being updated. Absent: no hail events over MCP.
    */
   radarArchive?(): { to: number | null; syncing: boolean };
+}
+
+/**
+ * The same data with every name as one line of bounded length. Names come
+ * from imported files and end up in front of another tool's AI model: a
+ * name must read as a name, not as further rows or a page of text. Done
+ * here, before any route reads them, so a name a tool passes back is found.
+ */
+export function withPlainNames(data: GatewayData): GatewayData {
+  const { hailEvents, hailEvent } = data;
+  const plain = (summary: HailEventSummary): HailEventSummary =>
+    summary.name === null
+      ? summary
+      : { ...summary, name: singleLine(summary.name) };
+  return {
+    ...data,
+    listPortfolios: () =>
+      data.listPortfolios().map((p) => ({ ...p, name: singleLine(p.name) })),
+    loadPortfolio: (id) => {
+      const session = data.loadPortfolio(id);
+      return (
+        session && {
+          ...session,
+          name: singleLine(session.name),
+          dealerships: session.dealerships.map((d) => ({
+            ...d,
+            name: singleLine(d.name),
+          })),
+        }
+      );
+    },
+    ...(hailEvents ? { hailEvents: () => hailEvents().map(plain) } : {}),
+    ...(hailEvent
+      ? {
+          hailEvent: (id: string) => {
+            const detail = hailEvent(id);
+            return detail && { ...detail, summary: plain(detail.summary) };
+          },
+        }
+      : {}),
+  };
 }
 
 /**

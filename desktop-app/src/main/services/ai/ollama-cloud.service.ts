@@ -5,6 +5,7 @@ import {
   urlOrigin,
 } from "@shared/llm-config";
 import { fetchWithResilience } from "../core/http.service";
+import { aiJson } from "./ai-body";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 
 /**
@@ -73,7 +74,7 @@ export async function remoteModelOrigin(
     );
     // Not Ollama, or a model it does not know: nothing is forwarded.
     const origin = res.ok
-      ? remoteOriginOf(await res.json().catch(() => null))
+      ? remoteOriginOf(await aiJson(res).catch(() => null))
       : null;
     if (res.status < 500) cache.set(key, { at: Date.now(), origin });
     return origin;

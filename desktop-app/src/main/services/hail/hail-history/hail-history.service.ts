@@ -6,7 +6,11 @@ import {
 } from "@shared/types";
 import { haversineMeters } from "@shared/dedupe";
 import { cached } from "../../core/cache.service";
-import { fetchWithResilience } from "../../core/http.service";
+import {
+  fetchWithResilience,
+  readBodyLimited,
+  SERVICE_MAX_BYTES,
+} from "../../core/http.service";
 import { readZipEntries } from "../../io/zip";
 
 /**
@@ -217,15 +221,15 @@ export function hailHistoryEvidence(): RiskEvidence {
 async function fetchText(url: string, encoding = "utf-8"): Promise<string> {
   const res = await fetchWithResilience(url);
   if (!res.ok) throw new Error(`DWD ${res.status}`);
-  return new TextDecoder(encoding).decode(await res.arrayBuffer());
+  return new TextDecoder(encoding).decode(
+    await readBodyLimited(res, SERVICE_MAX_BYTES),
+  );
 }
 
 async function fetchArchiveText(url: string): Promise<string> {
   const res = await fetchWithResilience(url);
   if (!res.ok) throw new Error(`DWD ${res.status}`);
-  const buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length > MAX_ARCHIVE_BYTES)
-    throw new Error("DWD archive too large");
+  const buffer = await readBodyLimited(res, MAX_ARCHIVE_BYTES);
   const product = readZipEntries(buffer).find((entry) =>
     /^produkt_wetter_tag_.*\.txt$/i.test(entry.name),
   );

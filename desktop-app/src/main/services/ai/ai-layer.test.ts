@@ -21,6 +21,7 @@ vi.mock("../core/settings.service", () => ({
 vi.mock("../imagery/tiles.service", () => ({}));
 vi.mock("../imagery/wayback.service", () => ({}));
 
+import { withToolAllowed, type McpServerConfig } from "@shared/mcp-client";
 import { configureAiLog, withAiFeature } from "./ai-log.service";
 import {
   extractQuestionnaireAnswers,
@@ -371,6 +372,17 @@ describe("MCP client", () => {
     enabled: true,
     allowedTools: ["claims_by_postcode"],
   };
+  /** Allows the listed tools as they are now, like the tick in the settings. */
+  async function allowListed(): Promise<void> {
+    const { tools } = await listMcpServerTools("claims");
+    const allowed = tools
+      .filter((tool) => server.allowedTools.includes(tool.name))
+      .reduce<McpServerConfig>(
+        (entry, tool) => withToolAllowed(entry, tool, true),
+        server,
+      );
+    mocks.settings = { ...mocks.settings, mcpServers: [allowed] };
+  }
 
   function serve(tools: unknown[], callResult: unknown = {}): void {
     fetchMock.mockImplementation(async (input, request) => {
@@ -482,6 +494,7 @@ describe("MCP client", () => {
     expect(await mcpChatLookup("Gab es Schäden?")).toEqual({
       results: "",
       used: [],
+      needsApproval: [],
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -518,6 +531,7 @@ describe("MCP client", () => {
             : { content: [{ type: "text", text: "2 Hagelschäden 2024" }] };
       return rpcReply(result)(input, request);
     });
+    await allowListed();
     const lookup = await mcpChatLookup("Gab es Hagelschäden in 80331?");
     expect(lookup.used).toEqual([
       { server: "Schäden", tool: "claims_by_postcode", ok: true },

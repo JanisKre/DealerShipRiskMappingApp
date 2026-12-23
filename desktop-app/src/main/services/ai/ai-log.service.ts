@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import {
+  GATEWAY_LOG_PROVIDER,
+  MCP_SERVER_LOG_PROVIDER,
   clipForLog,
   endpointHostOf,
   requestForLog,
@@ -169,6 +171,51 @@ export function recordAiCall(call: AiCallRecord): void {
   }
 }
 
+/** One tool call the app sent to an MCP server the user connected. */
+export interface ExternalToolCallRecord {
+  tool: string;
+  /** Address of the server; only its host is stored. */
+  url: string;
+  args: Record<string, unknown>;
+  startedAt: number;
+  response?: string;
+  error?: unknown;
+}
+
+/**
+ * Files a call to a connected MCP server: what was sent where, and what came
+ * back. Like a request to a model, and unlike a gateway call, it carries data
+ * off this app, so the arguments are stored as sent.
+ */
+export function recordExternalToolCall(call: ExternalToolCallRecord): void {
+  if (!sink) return;
+  try {
+    if (!enabled()) return;
+    const request = `${call.tool} ${JSON.stringify(call.args)}`;
+    const response = call.response ?? "";
+    const error = errorText(call.error);
+    sink({
+      kind: "tool",
+      at: new Date(call.startedAt).toISOString(),
+      feature: `mcp:${call.tool}`.slice(0, 80),
+      provider: MCP_SERVER_LOG_PROVIDER,
+      model: call.tool.slice(0, 200),
+      endpointHost: endpointHostOf(call.url),
+      local: isLoopbackUrl(call.url),
+      status: call.error == null ? "ok" : "error",
+      durationMs: Math.max(0, Date.now() - call.startedAt),
+      requestChars: request.length,
+      responseChars: response.length,
+      imageCount: 0,
+      ...(error ? { error } : {}),
+      request: clipForLog(request),
+      response: clipForLog(response),
+    });
+  } catch (error) {
+    console.warn("Writing the AI record book failed:", error);
+  }
+}
+
 /** One tool call another agent made through the agent gateway. */
 export interface ToolCallRecord {
   /** Route and tool, e.g. `gateway:mcp` and `get_location`. */
@@ -200,7 +247,7 @@ export function recordToolCall(call: ToolCallRecord): void {
       kind: "tool",
       at: new Date(call.startedAt).toISOString(),
       feature: `${call.route}:${call.tool}`.slice(0, 80),
-      provider: "agent-gateway",
+      provider: GATEWAY_LOG_PROVIDER,
       model: call.tool.slice(0, 200),
       endpointHost: call.endpoint.slice(0, 255),
       local: true,

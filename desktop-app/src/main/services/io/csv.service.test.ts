@@ -907,3 +907,29 @@ describe("workbooks and headers from the field", () => {
     expect(report.columns?.[0]).toMatchObject({ name: "Nr.", field: null });
   });
 });
+
+describe("cells with very long runs of white space", () => {
+  // Patterns that can divide the run in every way took minutes on these.
+  const blanks = " ".repeat(300_000);
+
+  it("reads them as a header", { timeout: 5_000 }, () => {
+    const { rows } = parseCsvWithReport(
+      `Name;Adresse;Limit k${blanks}x\nAutohaus A;Weg 1, 01219 Dresden;5`,
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it("reads them inside a quoted cell of two lines", { timeout: 5_000 }, () => {
+    const { rows } = parseCsvWithReport(
+      `Name;Adresse\nAutohaus A;"Weg 1${blanks}x \t\n  01219 Dresden"`,
+    );
+    expect(rows[0].address).toMatch(/^Weg 1 +x, 01219 Dresden$/);
+  });
+
+  it("still finds the unit of a column name with odd spacing", () => {
+    const { rows } = parseCsvWithReport(
+      "Name;Adresse;Versicherungssumme   in  T€\nAutohaus A;Weg 1, 01219 Dresden;500",
+    );
+    expect(rows[0].assetValue).toBe(500_000);
+  });
+});

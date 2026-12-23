@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ fetchWithResilience: vi.fn() }));
-vi.mock("../core/http.service", () => ({
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
   fetchWithResilience: mocks.fetchWithResilience,
 }));
 
@@ -118,7 +119,7 @@ describe("address and land use beside the parcels (cascade v18)", () => {
       async (_url: string, init: RequestInit) =>
         init.method === "POST"
           ? { ok: false }
-          : { ok: true, text: async () => collection(BREMEN_ADDRESS) },
+          : new Response(collection(BREMEN_ADDRESS)),
     );
     const { parcels, layerFailed } = await withAttributeLayers(
       BREMEN_ATTRIBUTE_LAYERS,

@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./bkg-buildings.service", () => ({
   fetchBkgAddresses: mocks.addresses,
 }));
-vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: mocks.fetch,
+}));
 vi.mock("../core/cache.service", () => ({
   cacheGet: (key: string) => mocks.cache.get(key),
   cacheSet: (key: string, value: unknown) => mocks.cache.set(key, value),

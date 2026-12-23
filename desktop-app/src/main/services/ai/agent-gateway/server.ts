@@ -21,7 +21,11 @@ import {
   chatMessagesFromAgUi,
   encodeAgUiEvent,
 } from "./ag-ui";
-import { resolvePortfolio, type GatewayData } from "./gateway-data";
+import {
+  resolvePortfolio,
+  withPlainNames,
+  type GatewayData,
+} from "./gateway-data";
 import { RPC_PARSE_ERROR, rpcError } from "./json-rpc";
 import { answerMcpRequest } from "./mcp-server";
 import { AnalysisTaskStore } from "./mcp-tasks";
@@ -48,6 +52,15 @@ export const GATEWAY_MAX_BODY_BYTES = 1_000_000;
 export const AG_UI_MAX_CONCURRENT_RUNS = 2;
 export const AG_UI_MAX_RUNS_PER_WINDOW = 30;
 export const AG_UI_RUN_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Tool calls answered per minute, over MCP and A2A together. An agent makes
+ * a few per second at most, a script that reads a large portfolio location
+ * by location some hundred in a row; ten per second, minute after minute, is
+ * a loop. It is told to wait instead of keeping the app busy.
+ */
+export const GATEWAY_MAX_TOOL_CALLS = 600;
+export const GATEWAY_TOOL_CALL_WINDOW_MS = 60_000;
 
 /** Concurrency and a sliding window over run starts. */
 export class RunLimiter {
@@ -166,12 +179,25 @@ export class AgentGatewayServer {
   private readonly a2a: A2aAgent;
   private readonly tasks: AnalysisTaskStore;
   private readonly agUiRuns = new RunLimiter();
+  private readonly toolCalls = new RunLimiter(
+    Infinity,
+    GATEWAY_MAX_TOOL_CALLS,
+    GATEWAY_TOOL_CALL_WINDOW_MS,
+  );
+  private readonly data: GatewayData;
+  /** Refusals are filed once per window, not once per refused call. */
+  private limitFiledAt = -Infinity;
 
   constructor(
     private readonly settings: AgentGatewaySettings,
     private readonly deps: GatewayDeps,
   ) {
-    this.a2a = new A2aAgent(deps.data, (call) => this.fileToolCall(call));
+    this.data = withPlainNames(deps.data);
+    this.a2a = new A2aAgent(
+      this.data,
+      (call) => this.fileToolCall(call),
+      () => this.toolCallWait("gateway:a2a"),
+    );
     this.tasks = deps.tasks ?? new AnalysisTaskStore();
   }
 
@@ -181,6 +207,28 @@ export class AgentGatewayServer {
       ...call,
       endpoint: `${GATEWAY_HOST}:${this.port}`,
     });
+  }
+
+  /** Counts a tool call; the seconds to wait when there were too many. */
+  private toolCallWait(route: GatewayToolCall["route"]): number | null {
+    const slot = this.toolCalls.acquire();
+    if ("release" in slot) {
+      slot.release();
+      return null;
+    }
+    const now = Date.now();
+    if (now - this.limitFiledAt >= GATEWAY_TOOL_CALL_WINDOW_MS) {
+      this.limitFiledAt = now;
+      this.fileToolCall({
+        route,
+        tool: "rate-limit",
+        argsSummary: "{}",
+        resultChars: 0,
+        startedAt: now,
+        error: `Further calls refused: more than ${GATEWAY_MAX_TOOL_CALLS} per minute`,
+      });
+    }
+    return slot.retryAfterS;
   }
 
   get boundPort(): number {
@@ -305,7 +353,7 @@ export class AgentGatewayServer {
     if (path === "/mcp") {
       const answer = await answerMcpRequest(
         json,
-        this.deps.data,
+        this.data,
         this.deps.appVersion,
         {
           control: this.settings.control ? (this.deps.control ?? null) : null,
@@ -317,6 +365,7 @@ export class AgentGatewayServer {
             userAgent: single(req.headers["user-agent"]),
           },
           onToolCall: (call) => this.fileToolCall(call),
+          toolCallWait: () => this.toolCallWait("gateway:mcp"),
         },
       );
       if (!answer.body) {
@@ -368,7 +417,7 @@ export class AgentGatewayServer {
     cors: Record<string, string>,
   ): Promise<void> {
     const session = resolvePortfolio(
-      this.deps.data,
+      this.data,
       input.forwardedProps?.portfolioId,
     );
     const controller = new AbortController();

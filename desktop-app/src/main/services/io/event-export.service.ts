@@ -29,7 +29,7 @@ import {
   siteProvenance,
   type ExportLocale,
 } from "./export-content";
-import { csv } from "./export.service";
+import { csvCell } from "./csv-cell";
 import { safeFileName } from "./location-report.service";
 
 /**
@@ -430,7 +430,7 @@ export function documentCsv(
         ? sep === ";"
           ? String(value).replace(".", ",")
           : String(value)
-        : csv(value, sep);
+        : csvCell(value, sep);
   const line = (cells: readonly Cell[]): string => cells.map(cell).join(sep);
   const { table } = document;
   const body = [

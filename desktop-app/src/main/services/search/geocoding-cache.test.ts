@@ -8,7 +8,10 @@ vi.mock("../../db/cache-database", async (importOriginal) => ({
   getCacheDb: () => memoryDb,
 }));
 const fetchMock = vi.hoisted(() => vi.fn());
-vi.mock("../core/http.service", () => ({ fetchWithResilience: fetchMock }));
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
+  fetchWithResilience: fetchMock,
+}));
 
 const { openCacheDatabase } = await import("../../db/cache-database");
 const { setPolicyForTests } = await import("../core/policy.service");

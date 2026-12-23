@@ -10,6 +10,7 @@ import {
   type AttributeLayers,
   type LandUseArea,
 } from "./parcel-attributes";
+import { wfsMembers } from "./xml-elements";
 
 /**
  * Address and land use for the Saarland's parcels from its INSPIRE download
@@ -46,9 +47,7 @@ export function classifyHilucs(code: string): ParcelUse {
 
 export function parseSaarlandLandUse(xml: string): LandUseArea[] {
   const areas: LandUseArea[] = [];
-  for (const [, member] of xml.matchAll(
-    /<wfs:member\b[^>]*>([\s\S]*?)<\/wfs:member>/g,
-  )) {
+  for (const member of wfsMembers(xml)) {
     const code = /codelist\/HILUCSValue\/([\w-]+)/.exec(member)?.[1];
     if (code) areas.push(...landUseAreasOf(member, classifyHilucs(code)));
   }

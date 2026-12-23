@@ -7,7 +7,11 @@ import {
   type NatCatHazard,
 } from "@shared/types";
 import type { NatCatProviderAdapter } from "./hazard-provider";
-import { fetchWithResilience, HttpRequestError } from "../core/http.service";
+import {
+  fetchWithResilience,
+  HttpRequestError,
+  readJsonLimited,
+} from "../core/http.service";
 
 /**
  * Adapter for the app's hazard API contract (documented in
@@ -76,7 +80,10 @@ export async function fetchHazardApiAssessment(
     if (!response.ok) {
       throw new Error(`${label} request failed (${response.status})`);
     }
-    return normalizeHazardApiResponse(await response.json(), config.provider);
+    return normalizeHazardApiResponse(
+      await readJsonLimited(response),
+      config.provider,
+    );
   } catch (error) {
     if (error instanceof HttpRequestError && error.timedOut) {
       throw new Error(`${label} request timed out`, { cause: error });

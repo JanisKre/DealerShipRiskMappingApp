@@ -2,6 +2,7 @@ import { app, dialog, type BrowserWindow } from "electron";
 import { writeFile } from "node:fs/promises";
 import type { AiLogDetail } from "@shared/ai-log";
 import { allAiLogEntries } from "../../db/ai-log.repo";
+import { csvCell } from "../io/csv-cell";
 
 export type AiLogExportFormat = "json" | "csv";
 
@@ -44,18 +45,6 @@ export const AI_LOG_CSV_COLUMNS = [
 ] as const satisfies ReadonlyArray<keyof AiLogDetail>;
 
 /**
- * One CSV cell. A cell that starts like a formula would be run by Excel or
- * LibreOffice on opening (CSV injection): a leading apostrophe keeps it
- * text. Quotes, separators and line breaks are quoted.
- */
-function csvCell(value: unknown): string {
-  if (value == null) return "";
-  const raw = String(value);
-  const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/**
  * The record book as CSV for a spreadsheet: one row per entry, every field
  * as its own column, semicolon-separated with a byte order mark so Excel
  * opens it with umlauts intact in German and French locales.
@@ -64,7 +53,9 @@ export function aiLogCsv(entries: readonly AiLogDetail[]): string {
   const lines = [
     AI_LOG_CSV_COLUMNS.join(";"),
     ...entries.map((entry) =>
-      AI_LOG_CSV_COLUMNS.map((column) => csvCell(entry[column])).join(";"),
+      AI_LOG_CSV_COLUMNS.map((column) =>
+        csvCell(String(entry[column] ?? ""), ";"),
+      ).join(";"),
     ),
   ];
   // Byte-order mark, so spreadsheet programs read the file as UTF-8.

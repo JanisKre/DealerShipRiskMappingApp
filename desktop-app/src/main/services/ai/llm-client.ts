@@ -12,6 +12,7 @@ import {
 import { isPast, modelShutdown } from "@shared/model-advice";
 import { getLlmApiKey, getSettings } from "../core/settings.service";
 import { fetchWithResilience } from "../core/http.service";
+import { aiJson, aiText, streamLimit } from "./ai-body";
 import { recordAiCall, type AiUsage } from "./ai-log.service";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 import { assertModelDestinationAllowed } from "./ollama-cloud.service";
@@ -747,8 +748,8 @@ async function openAiComplete(
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
-  if (!res.ok) throw new ProviderError("LLM", res.status, await res.text());
-  const data = (await res.json()) as {
+  if (!res.ok) throw new ProviderError("LLM", res.status, await aiText(res));
+  const data = (await aiJson(res)) as {
     model?: unknown;
     choices?: Array<{
       message?: {
@@ -828,8 +829,8 @@ async function claudeComplete(
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
-  if (!res.ok) throw new ProviderError("Claude", res.status, await res.text());
-  const data = (await res.json()) as {
+  if (!res.ok) throw new ProviderError("Claude", res.status, await aiText(res));
+  const data = (await aiJson(res)) as {
     model?: unknown;
     content?: Array<{ type?: string; text?: string }>;
     stop_reason?: string;
@@ -1019,7 +1020,7 @@ async function* openAiStream(
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
-    throw new ProviderError("LLM", res.status, await res.text());
+    throw new ProviderError("LLM", res.status, await aiText(res));
   let truncated = false;
   let model: string | undefined;
   let usage: AiUsage | undefined;
@@ -1087,7 +1088,7 @@ async function* claudeStream(
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
-    throw new ProviderError("Claude", res.status, await res.text());
+    throw new ProviderError("Claude", res.status, await aiText(res));
   let truncated = false;
   let model: string | undefined;
   /** Input counts arrive with `message_start`, the output count at the end. */
@@ -1148,11 +1149,13 @@ async function* sseLines(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  const within = streamLimit();
   try {
     while (true) {
       if (signal?.aborted) return;
       const { done, value } = await reader.read();
       if (done) break;
+      within(value);
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";

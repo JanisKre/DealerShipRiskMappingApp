@@ -5,7 +5,7 @@ import {
   type ImageryMetadata,
 } from "@shared/imagery-metadata";
 import { cached, TTL } from "../core/cache.service";
-import { fetchWithResilience } from "../core/http.service";
+import { fetchWithResilience, readJsonLimited } from "../core/http.service";
 
 /**
  * Resolves when/where the Esri World Imagery image at a point and zoom was
@@ -28,7 +28,7 @@ export async function getEsriImageryMetadata(
         {},
       );
       if (!res.ok) throw new Error(`Esri imagery metadata ${res.status}`);
-      return parseEsriIdentify(await res.json(), zoom);
+      return parseEsriIdentify(await readJsonLimited(res), zoom);
     });
   } catch {
     return emptyImageryMetadata("esri", zoom);

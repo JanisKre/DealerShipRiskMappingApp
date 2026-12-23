@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   fetchWithResilience: vi.fn(),
 }));
 
-vi.mock("../core/http.service", () => ({
+vi.mock("../core/http.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/http.service")>()),
   fetchWithResilience: mocks.fetchWithResilience,
 }));
 // Pass-through cache: these tests cover the lookup, not persistence.
@@ -62,8 +63,8 @@ const SCENES: Record<string, { date: string; res: string; name: string }> = {
   "2022_r03": { date: "20200701", res: "0.2", name: "Dresden2020" },
 };
 
-function json(body: unknown): unknown {
-  return { ok: true, json: async () => body };
+function json(body: unknown): Response {
+  return Response.json(body);
 }
 
 interface Options {

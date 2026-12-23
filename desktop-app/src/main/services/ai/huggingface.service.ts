@@ -6,6 +6,7 @@ import type {
 } from "@shared/ipc-schema";
 import { ggufQuantFromFilename, HF_REPO_ID_PATTERN } from "@shared/llm-config";
 import { fetchWithResilience } from "../core/http.service";
+import { aiJson } from "./ai-body";
 
 /**
  * Read-only Hugging Face Hub discovery for local models. Queries the public
@@ -62,7 +63,7 @@ export async function searchGgufModels(
   if (query) params.set("search", query);
   const res = await fetchWithResilience(`${HF_API}?${params.toString()}`);
   if (!res.ok) throw new Error(`Hugging Face ${res.status}`);
-  const models = SearchResponseSchema.parse(await res.json());
+  const models = SearchResponseSchema.parse(await aiJson(res));
   return models
     .filter((m) => !m.private && HF_REPO_ID_PATTERN.test(m.id))
     .map((m) => ({
@@ -81,7 +82,7 @@ export async function getGgufFiles(repoId: string): Promise<HfModelFiles> {
   const path = repoId.split("/").map(encodeURIComponent).join("/");
   const res = await fetchWithResilience(`${HF_API}/${path}?blobs=true`);
   if (!res.ok) throw new Error(`Hugging Face ${res.status}`);
-  const info = ModelInfoSchema.parse(await res.json());
+  const info = ModelInfoSchema.parse(await aiJson(res));
 
   const seen = new Set<string>();
   const quants: HfModelFiles["quants"] = [];

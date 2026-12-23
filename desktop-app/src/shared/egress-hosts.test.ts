@@ -5,6 +5,7 @@ import {
   configuredEgressHosts,
   isBuiltInEgressUrl,
   isEgressAllowed,
+  mayFollowRedirect,
 } from "./egress-hosts";
 
 describe("isBuiltInEgressUrl", () => {
@@ -51,6 +52,31 @@ describe("isBuiltInEgressUrl", () => {
         "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com.evil/x",
       ),
     ).toBe(false);
+  });
+});
+
+describe("mayFollowRedirect", () => {
+  it("holds for the public services, whose files move to a storage host", () => {
+    for (const url of [
+      "https://github.com/JanisKre/x/releases/download/v1/file",
+      "https://huggingface.co/x/resolve/main/model.onnx",
+      "https://nominatim.openstreetmap.org/search",
+      "https://gdi.berlin.de/services/wfs",
+    ])
+      expect(mayFollowRedirect(url), url).toBe(true);
+  });
+
+  it("does not hold for AI providers, this computer and configured hosts", () => {
+    for (const url of [
+      "https://api.openai.com/v1/chat/completions",
+      "https://API.Anthropic.com/v1/messages",
+      "https://generativelanguage.googleapis.com/v1beta",
+      "https://api.typesafe.ai/",
+      "http://127.0.0.1:11434/api/chat",
+      "https://ai.corp.example/v1",
+      "not a url",
+    ])
+      expect(mayFollowRedirect(url), url).toBe(false);
   });
 });
 

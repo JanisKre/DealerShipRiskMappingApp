@@ -6,11 +6,13 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HAIL_MODEL_FILE_MAX_BYTES, loadHailModel } from "./load";
 
 /**
  * The installed model's life cycle on the synthetic fixture model: install,
@@ -156,6 +158,30 @@ describe("installing, replacing and removing the hail model", () => {
     );
     await expect(service.installHailModel(null)).rejects.toThrow(
       "manifest.json is too large",
+    );
+  });
+
+  it("rejects a model file beyond any real size before reading it", async () => {
+    electron.folder = otherModel("large-file");
+    // A sparse file: the size is there, the blocks are not.
+    truncateSync(
+      join(electron.folder, "cells.f32"),
+      HAIL_MODEL_FILE_MAX_BYTES + 1,
+    );
+    await expect(service.installHailModel(null)).rejects.toThrow(
+      "cells.f32 is too large",
+    );
+  });
+
+  it("does not let the manifest set the limit for the templates", async () => {
+    electron.folder = otherModel("many-templates");
+    const file = join(electron.folder, "manifest.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    manifest.counts.templates = 65_535;
+    Object.assign(manifest.grid, { nx: 5_000, ny: 5_000 });
+    writeFileSync(file, JSON.stringify(manifest));
+    await expect(loadHailModel(electron.folder)).rejects.toThrow(
+      "declares too many templates",
     );
   });
 

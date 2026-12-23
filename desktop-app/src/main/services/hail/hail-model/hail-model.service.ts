@@ -25,6 +25,7 @@ import {
   loadHailModel,
   readHailManifest,
 } from "./load";
+import { workerHeapArgs } from "../../core/worker-heap";
 import { DomainError } from "@shared/domain-errors";
 import type { HailModelLookup } from "../../analysis/risk/financial-loss";
 
@@ -267,7 +268,7 @@ function startEngine(): Engine {
     [],
     {
       serviceName: "Hail engine",
-      execArgv: [`--max-old-space-size=${HAIL_ENGINE_HEAP_MB}`],
+      execArgv: workerHeapArgs(HAIL_ENGINE_HEAP_MB),
     },
   );
   const pending = new Map<string, Pending>();

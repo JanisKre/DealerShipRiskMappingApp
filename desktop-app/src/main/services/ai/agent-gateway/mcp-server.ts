@@ -52,9 +52,11 @@ import {
   RPC_INVALID_PARAMS,
   RPC_INVALID_REQUEST,
   RPC_METHOD_NOT_FOUND,
+  RPC_RATE_LIMITED,
   asJsonRpcRequest,
   rpcError,
   rpcResult,
+  waitText,
   type JsonRpcResponse,
 } from "./json-rpc";
 import {
@@ -619,10 +621,11 @@ export async function callMcpTool(
   data: GatewayData,
   control: AppControl | null = null,
 ): Promise<ToolResult> {
-  if (control && name in CONTROL_ARGS) {
+  // Own names only: "constructor" is not a tool.
+  if (control && Object.hasOwn(CONTROL_ARGS, name)) {
     return callControlTool(name as ControlToolName, rawArgs, control);
   }
-  if (!(name in ARGS)) return toolError(`Unknown tool: ${name}`);
+  if (!Object.hasOwn(ARGS, name)) return toolError(`Unknown tool: ${name}`);
   const parsed = ARGS[name as ToolName].safeParse(rawArgs ?? {});
   if (!parsed.success) {
     return toolError(
@@ -754,6 +757,11 @@ export interface McpContext {
   headers?: McpRequestHeaders;
   /** Files every tool call (AI record book); absent, nothing is filed. */
   onToolCall?: ToolCallRecorder | null;
+  /**
+   * Counts a tool call and says how many seconds to wait when there were too
+   * many; absent, there is no limit.
+   */
+  toolCallWait?: (() => number | null) | null;
 }
 
 /** HTTP status and body of one answer; a null body is "202 Accepted". */
@@ -977,6 +985,10 @@ export async function answerMcpRequest(
       if (typeof params.name !== "string") {
         return fail(200, RPC_INVALID_PARAMS, "Missing tool name");
       }
+      const wait = context.toolCallWait?.() ?? null;
+      // An ordinary tool error: the agent reads it and waits, where a host
+      // may take a failed request for a lost connection.
+      if (wait !== null) return ok({ ...toolError(waitText(wait)) });
       const startedAt = Date.now();
       const toolName = params.name;
       /** Files the call and passes the result on. */
@@ -1065,6 +1077,12 @@ export async function answerMcpRequest(
       return ok({ events: MCP_EVENT_TYPES }, TTL_RESOURCES_MS);
     case "events/poll": {
       if (!modern || !data.radarArchive) return notFound();
+      const wait = context.toolCallWait?.() ?? null;
+      if (wait !== null) {
+        return fail(200, RPC_RATE_LIMITED, waitText(wait), {
+          retryAfterS: wait,
+        });
+      }
       const startedAt = Date.now();
       const outcome = pollEvents(params, data);
       if ("error" in outcome) {

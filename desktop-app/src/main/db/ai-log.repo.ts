@@ -1,6 +1,7 @@
 import {
   AI_LOG_DEFAULT_MAX_ENTRIES,
   AI_LOG_PAGE_SIZE,
+  GATEWAY_LOG_PROVIDER,
   type AiLogDetail,
   type AiLogEntry,
   type AiLogKind,
@@ -15,6 +16,7 @@ export type NewAiLogEntry = Omit<AiLogDetail, "id">;
 
 /** Limits applied on every insert (Settings → AI → AI record book). */
 export interface AiLogPruning {
+  /** For gateway calls and for everything else, each counted on its own. */
   maxEntries: number;
   /** Entries older than this many days go; null: no age limit. */
   maxDays: number | null;
@@ -91,12 +93,17 @@ export function pruneAiLog(
   now: Date = new Date(),
 ): number {
   const db = getDb();
-  let removed = db
-    .prepare(
-      `DELETE FROM ai_log WHERE id NOT IN
-         (SELECT id FROM ai_log ORDER BY id DESC LIMIT ?)`,
-    )
-    .run(Math.max(1, Math.floor(pruning.maxEntries))).changes;
+  const keep = Math.max(1, Math.floor(pruning.maxEntries));
+  let removed = 0;
+  for (const group of ["provider = ?", "provider <> ?"]) {
+    // Up to the newest entry beyond the limit; none: nothing is deleted.
+    removed += db
+      .prepare(
+        `DELETE FROM ai_log WHERE ${group} AND id <=
+           (SELECT id FROM ai_log WHERE ${group} ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+      )
+      .run(GATEWAY_LOG_PROVIDER, GATEWAY_LOG_PROVIDER, keep).changes;
+  }
   if (pruning.maxDays != null) {
     const cutoff = new Date(now.getTime() - pruning.maxDays * DAY_MS);
     removed += db

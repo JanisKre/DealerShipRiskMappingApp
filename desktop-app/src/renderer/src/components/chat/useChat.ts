@@ -88,6 +88,8 @@ export interface UseChat {
   lookups: LookupRun["done"] | null;
   /** Tools of connected MCP servers used for the latest answer. */
   externalLookups: ExternalLookup[];
+  /** Tools of such servers that wait for a new allowance in the settings. */
+  toolsToApprove: Array<{ server: string; tool: string }>;
   /**
    * The portfolio question the app computed over all sites for the latest
    * answer (filter, matched count, figures); null when none.
@@ -120,6 +122,9 @@ export function useChat(): UseChat {
   const [lookingUp, setLookingUp] = useState(false);
   const [lookups, setLookups] = useState<LookupRun["done"] | null>(null);
   const [externalLookups, setExternalLookups] = useState<ExternalLookup[]>([]);
+  const [toolsToApprove, setToolsToApprove] = useState<
+    UseChat["toolsToApprove"]
+  >([]);
   const [portfolioQuery, setPortfolioQuery] =
     useState<ComputedPortfolioQuery | null>(null);
   /** Request id of a running portfolio translation, for the stop button. */
@@ -151,6 +156,7 @@ export function useChat(): UseChat {
     }
     setLookups(null);
     setExternalLookups([]);
+    setToolsToApprove([]);
     setPortfolioQuery(null);
   });
   useEffect(() => {
@@ -206,12 +212,13 @@ export function useChat(): UseChat {
    */
   async function lookUpExternal(question: string): Promise<string | undefined> {
     try {
-      const { results, used } = await window.api.mcpChatLookup(
+      const { results, used, needsApproval } = await window.api.mcpChatLookup(
         question.slice(0, 2_000),
       );
       // Shown above the answer: text from a connected server is an
       // external source, as the settings promise.
       setExternalLookups(used);
+      setToolsToApprove(needsApproval);
       return results || undefined;
     } catch {
       return undefined;
@@ -263,6 +270,7 @@ export function useChat(): UseChat {
     answerFor.current = { id: useConversationStore.getState().activeId };
     setLookups(null);
     setExternalLookups([]);
+    setToolsToApprove([]);
     setPortfolioQuery(null);
     const question = [...useConversationStore.getState().messages]
       .reverse()
@@ -383,6 +391,7 @@ export function useChat(): UseChat {
     lookingUp,
     lookups,
     externalLookups,
+    toolsToApprove,
     portfolioQuery,
     error,
     send,

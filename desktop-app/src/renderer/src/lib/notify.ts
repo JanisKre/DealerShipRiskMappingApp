@@ -1,6 +1,6 @@
 import { toast, type ExternalToast } from "sonner";
 import i18n from "@renderer/i18n";
-import { EGRESS_BLOCKED } from "@shared/egress-hosts";
+import { EGRESS_BLOCKED, REDIRECT_REFUSED } from "@shared/egress-hosts";
 import { parseDomainError } from "@shared/domain-errors";
 import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
 import { AI_BLOCKED_BY_POLICY } from "@shared/policy";
@@ -79,6 +79,8 @@ export function errorReason(error: unknown): string {
   if (reason.includes(PROXY_AUTH_MISSING))
     return i18n.t("common.proxyAuthMissing");
   if (reason.includes(EGRESS_BLOCKED)) return i18n.t("common.egressBlocked");
+  if (reason.includes(REDIRECT_REFUSED))
+    return i18n.t("common.redirectRefused");
   const known = parseDomainError(reason);
   if (known) return i18n.t(`common.domainErrors.${known.code}`, known.params);
   return reason;
