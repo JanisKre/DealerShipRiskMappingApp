@@ -1,11 +1,16 @@
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateStatus } from "@shared/ipc-schema";
 
 // A folder that does not exist: the service clears its update folder after
 // a swap, and a test must not delete anything real.
 const TEMP = "/nonexistent-drm-update-test";
+// Built with `join`, as the service builds them: the tests also run on
+// Windows, where the separator differs.
+const UPDATE_DIR = join(TEMP, "dealership-risk-update");
+const DISK_IMAGE = join(UPDATE_DIR, "checked.dmg");
 const BUNDLE = "/Applications/Dealership Risk Mapping.app";
-const STAGED = `${TEMP}/dealership-risk-update/staged/Dealership Risk Mapping.app`;
+const STAGED = join(UPDATE_DIR, "staged", "Dealership Risk Mapping.app");
 
 const electron = vi.hoisted(() => ({
   app: {
@@ -93,7 +98,7 @@ describe("update service on macOS", () => {
         onProgress(0.004);
         onProgress(0.5);
         onProgress(1);
-        return `${TEMP}/dealership-risk-update/checked.dmg`;
+        return DISK_IMAGE;
       },
     );
     const service = await loadService("darwin");
@@ -115,12 +120,8 @@ describe("update service on macOS", () => {
       version: "0.9.0",
       sha256: SHA,
     });
-    expect(downloadInstaller.mock.calls[0]?.[1]).toBe(
-      `${TEMP}/dealership-risk-update`,
-    );
-    expect(electron.shell.openPath).toHaveBeenCalledExactlyOnceWith(
-      `${TEMP}/dealership-risk-update/checked.dmg`,
-    );
+    expect(downloadInstaller.mock.calls[0]?.[1]).toBe(UPDATE_DIR);
+    expect(electron.shell.openPath).toHaveBeenCalledExactlyOnceWith(DISK_IMAGE);
     // Progress below one percent is not worth a status message.
     expect(
       seen.filter((s) => s.state === "downloading").map((s) => s.progress),
@@ -178,9 +179,7 @@ describe("update service on macOS", () => {
     latestRelease([asset("arm64")]);
     macInstall.replaceableBundle.mockReturnValue({ bundle: BUNDLE });
     macInstall.stageFromDiskImage.mockResolvedValue(STAGED);
-    downloadInstaller.mockResolvedValue(
-      `${TEMP}/dealership-risk-update/checked.dmg`,
-    );
+    downloadInstaller.mockResolvedValue(DISK_IMAGE);
     const service = await loadService("darwin");
 
     expect(await service.checkForUpdates()).toMatchObject({
@@ -192,9 +191,9 @@ describe("update service on macOS", () => {
       canAutoInstall: true,
     });
     expect(macInstall.stageFromDiskImage).toHaveBeenCalledExactlyOnceWith({
-      diskImage: `${TEMP}/dealership-risk-update/checked.dmg`,
+      diskImage: DISK_IMAGE,
       version: "0.9.0",
-      stagingDir: `${TEMP}/dealership-risk-update/staged`,
+      stagingDir: join(UPDATE_DIR, "staged"),
       mountRoot: TEMP,
     });
     // No Finder window: the image is not opened.
@@ -217,7 +216,7 @@ describe("update service on macOS", () => {
     expect(macInstall.swapBundle).toHaveBeenCalledExactlyOnceWith(
       BUNDLE,
       STAGED,
-      `${TEMP}/dealership-risk-update/replaced/Dealership Risk Mapping.app`,
+      join(UPDATE_DIR, "replaced", "Dealership Risk Mapping.app"),
     );
   });
 

@@ -60,15 +60,18 @@ describe("the app's own bundle", () => {
     expect(bundleOfExecutable("/usr/local/bin/electron")).toBeNull();
     expect(bundleOfExecutable("/opt/app/Contents/MacOS/Dealership")).toBeNull();
   });
+});
 
-  it("may be replaced when the user owns it and can write its folder", () => {
+// macOS only: the check rests on user ids, which Windows does not have.
+describe.skipIf(process.platform === "win32")("replaceableBundle", () => {
+  it("allows a bundle the user owns in a folder they can write", () => {
     const bundle = makeBundle(join(root, "Applications", APP), "old");
     expect(
       replaceableBundle(join(bundle, "Contents", "MacOS", "Dealership"), root),
     ).toEqual({ bundle });
   });
 
-  it("is left alone when it belongs to someone else", () => {
+  it("leaves a bundle alone that belongs to someone else", () => {
     const bundle = makeBundle(join(root, APP), "old");
     const other = (process.getuid?.() ?? 0) + 1;
     expect(
@@ -80,7 +83,7 @@ describe("the app's own bundle", () => {
     ).toMatch(/another user/);
   });
 
-  it("is left alone when macOS runs a translocated copy", () => {
+  it("leaves a translocated copy alone", () => {
     const bundle = makeBundle(join(root, "AppTranslocation", "X", APP), "old");
     expect(
       replaceableBundle(join(bundle, "Contents", "MacOS", "Dealership"), root)
@@ -88,7 +91,7 @@ describe("the app's own bundle", () => {
     ).toMatch(/translocated/);
   });
 
-  it("is left alone when the download is on another volume", () => {
+  it("leaves a bundle alone when the download is on another volume", () => {
     const bundle = makeBundle(join(root, APP), "old");
     // /dev is a file system of its own on macOS and Linux.
     expect(
@@ -99,7 +102,7 @@ describe("the app's own bundle", () => {
 
   // root may write everywhere, so the read-only folder proves nothing.
   it.skipIf(process.getuid?.() === 0)(
-    "is left alone when its folder is not writable",
+    "leaves a bundle alone whose folder is not writable",
     () => {
       const folder = join(root, "locked");
       const bundle = makeBundle(join(folder, APP), "old");
@@ -117,7 +120,7 @@ describe("the app's own bundle", () => {
     },
   );
 
-  it("is left alone when the app does not run from a bundle", () => {
+  it("needs the app to run from a bundle", () => {
     expect(replaceableBundle("/usr/local/bin/electron", root).reason).toMatch(
       /app bundle/,
     );
