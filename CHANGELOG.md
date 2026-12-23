@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] – 2026-12-23
+
+From this version on the app updates itself on macOS as well. The step to
+0.8.1 itself still goes through the release page on a Mac: the version
+that updates has to bring the function along.
+
 ### Added
 
 - **macOS: update in the app.** Until now a Mac only got a link to the
@@ -2697,7 +2703,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1
 [0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.6.0
