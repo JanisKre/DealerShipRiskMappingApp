@@ -109,6 +109,8 @@ const LABELS = {
     derivation: "Herleitung der Hagel-EAL",
     formula: (v: string, f: string, s: string, e: string) =>
       `${v} Fahrzeuge × ${f} Hagelschäden je Fahrzeug und Jahr × ${s} Schaden je Fahrzeug = ${e} pro Jahr`,
+    formulaModel: (v: string, f: string, s: string, e: string) =>
+      `${v} Fahrzeuge × ${f} Hagelereignisse am Standort pro Jahr × ${s} mittlerer Schaden je Fahrzeug = ${e} pro Jahr`,
     placeholder: "Die Frequenz- und Schadenparameter sind nicht kalibriert.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
       `Bestand auf ${n} archivierten Luftbildern: ${lo}–${hi} Fahrzeuge, Hagel-EAL ${el} bis ${eh} pro Jahr`,
@@ -216,6 +218,8 @@ const LABELS = {
     derivation: "How the hail EAL is derived",
     formula: (v: string, f: string, s: string, e: string) =>
       `${v} vehicles × ${f} hail damages per vehicle and year × ${s} loss per vehicle = ${e} per year`,
+    formulaModel: (v: string, f: string, s: string, e: string) =>
+      `${v} vehicles × ${f} hail events at the lot per year × ${s} average loss per vehicle = ${e} per year`,
     placeholder: "Frequency and loss parameters are not calibrated.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
       `Stock on ${n} archived images: ${lo}–${hi} vehicles, hail EAL ${el} to ${eh} per year`,
@@ -316,6 +320,8 @@ const LABELS = {
     derivation: "Calcul de l'EAL grêle",
     formula: (v: string, f: string, s: string, e: string) =>
       `${v} véhicules × ${f} dommages de grêle par véhicule et par an × ${s} de dommage par véhicule = ${e} par an`,
+    formulaModel: (v: string, f: string, s: string, e: string) =>
+      `${v} véhicules × ${f} événements de grêle sur le site par an × ${s} de dommage moyen par véhicule = ${e} par an`,
     placeholder:
       "Les paramètres de fréquence et de dommage ne sont pas calibrés.",
     stockRange: (n: number, lo: string, hi: string, el: string, eh: string) =>
@@ -1097,7 +1103,7 @@ function drawLocationReport(
   if (detail) {
     section(L.derivation);
     paragraph(
-      L.formula(
+      (detail.hailModel ? L.formulaModel : L.formula)(
         num(detail.vehicles),
         num(detail.frequency, 5),
         eur(detail.meanSeverityEur),

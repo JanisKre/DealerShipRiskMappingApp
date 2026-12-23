@@ -86,7 +86,7 @@ export function formatEvidence(d: AnalyzedDealership): string {
   }
   lines.push(
     hasEalBasis(d)
-      ? `  Hail EAL ${round(d.risk.eal)} EUR (screening estimate; frequency and severity are uncalibrated values).`
+      ? `  Hail EAL ${round(d.risk.eal)} EUR (screening estimate; frequency and severity ${detail?.frequencySource === "hailModel" ? "come from the installed hail model: events at the lot per year, average loss per vehicle on it" : "are uncalibrated values"}).`
       : "  Hail EAL not available: no vehicle count (no detection model ran and no manual count); do not report it as 0 EUR.",
   );
   if (detail) {

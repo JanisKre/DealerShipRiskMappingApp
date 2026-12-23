@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC } from "@shared/ipc-channels";
+import type { HailProgress } from "@shared/hail-engine/contract";
 import type { AgentCommandRequest } from "@shared/agent-control";
 import type { ProxyAuthPush } from "@shared/proxy-auth";
 import type { AnalysisJobEvent } from "@shared/analysis-job";
@@ -262,6 +263,32 @@ const api = {
     ipcRenderer.invoke(IPC.hailEventsSuggestDays, {
       sites,
     } satisfies IpcRequest["hailEvents:suggestDays"]),
+
+  hailModelStatus: (): Promise<IpcResponse["hailModel:status"]> =>
+    ipcRenderer.invoke(IPC.hailModelStatus),
+  hailModelInstall: (): Promise<IpcResponse["hailModel:install"]> =>
+    ipcRenderer.invoke(IPC.hailModelInstall),
+  hailModelPortfolio: (
+    sites: IpcRequest["hailModel:portfolio"]["sites"],
+  ): Promise<IpcResponse["hailModel:portfolio"]> =>
+    ipcRenderer.invoke(IPC.hailModelPortfolio, {
+      sites,
+    } satisfies IpcRequest["hailModel:portfolio"]),
+  hailModelAssess: (
+    request: IpcRequest["hailModel:assess"],
+  ): Promise<IpcResponse["hailModel:assess"]> =>
+    ipcRenderer.invoke(IPC.hailModelAssess, request),
+  /** Calls `onProgress` while sites are simulated; returns the unsubscribe. */
+  onHailModelProgress: (
+    onProgress: (progress: HailProgress) => void,
+  ): (() => void) => {
+    const listener = (_e: unknown, progress: HailProgress): void =>
+      onProgress(progress);
+    ipcRenderer.on(IPC.hailModelProgress, listener);
+    return () => {
+      ipcRenderer.removeListener(IPC.hailModelProgress, listener);
+    };
+  },
 
   fetchWeather: (
     lat: number,

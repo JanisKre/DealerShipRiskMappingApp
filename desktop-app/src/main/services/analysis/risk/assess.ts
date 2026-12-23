@@ -15,7 +15,11 @@ import {
 import { riskParametersId } from "@shared/risk-parameters-id";
 import { capacityForArea, estimatedExposureEur } from "./exposure";
 import { overallConfidence, riskEvidence, riskLimitations } from "./evidence";
-import { computeEalBreakdown, RISK_MODEL_VERSION } from "./financial-loss";
+import {
+  computeEalBreakdown,
+  RISK_MODEL_VERSION,
+  type HailModelLookup,
+} from "./financial-loss";
 import {
   primaryHailScore,
   scorePerils,
@@ -32,6 +36,8 @@ export interface RiskInputs {
   natCat?: NatCatAssessment;
   /** Postcode of the site, for the hail loss table. */
   postalCode?: string;
+  /** The installed hail model's answer for the site; null without one. */
+  hailModel?: HailModelLookup | null;
   weather: WeatherMetrics;
   /** Where the hazard comes from, unless it is the hail zone table. */
   hazardEvidence?: RiskEvidence;
@@ -51,6 +57,7 @@ export function assessRisk({
   parameters,
   natCat,
   postalCode,
+  hailModel,
   weather,
   hazardEvidence,
 }: RiskInputs): RiskAssessment {
@@ -77,6 +84,7 @@ export function assessRisk({
     parameters,
     natCat,
     postalCode,
+    hailModel,
   );
 
   const evidence = riskEvidence(
@@ -86,8 +94,16 @@ export function assessRisk({
     ealBreakdown.hailDetail,
   );
   const calibration = hailCalibration(parameters);
+  // Parameters marked as calibrated lift the confidence cap only for results
+  // that use them.
+  const usesHailModel =
+    ealBreakdown.hailDetail?.frequencySource === "hailModel";
   const confidence = round(
-    overallConfidence(evidence, hazardEvidence?.source, calibration),
+    overallConfidence(
+      evidence,
+      hazardEvidence?.source,
+      usesHailModel ? { ...calibration, capsConfidence: true } : calibration,
+    ),
   );
 
   return {

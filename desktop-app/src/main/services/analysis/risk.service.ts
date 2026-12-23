@@ -10,6 +10,8 @@ import {
   NEUTRAL_WEATHER_METRICS,
   openMeteoProvider,
 } from "../hail/weather.service";
+import { hailVehicleBasis } from "@shared/risk-math";
+import { hailModelLookup } from "../hail/hail-model/hail-model.service";
 import { assessRisk } from "./risk/assess";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { RiskParameters } from "@shared/types";
@@ -53,6 +55,18 @@ export async function scoreRisk(
       })
     : NEUTRAL_WEATHER_METRICS;
 
+  // λ of the hail model depends on the lot size, so on the vehicle count
+  // (none: its pooled value). Null without an installed model.
+  const basis = hailVehicleBasis(detection);
+  const hailModel = await hailModelLookup(
+    lat,
+    lon,
+    basis.source === "none" ? null : basis.vehicles,
+  ).catch((error: unknown) => {
+    console.warn("Hail model lookup failed; scoring without it", error);
+    return null;
+  });
+
   return assessRisk({
     assetValue,
     detection,
@@ -61,6 +75,7 @@ export async function scoreRisk(
     parameters,
     natCat,
     postalCode,
+    hailModel,
     weather,
     hazardEvidence:
       natCat?.evidence ??

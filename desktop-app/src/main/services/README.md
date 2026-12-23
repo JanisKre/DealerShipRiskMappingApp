@@ -66,6 +66,7 @@ the tables are relative to that folder. Tests sit next to the file they test
 | -------------------- | ----------------------------------------------------------------- |
 | `hail-history/`      | DWD station hail days, radar hail events, historic days, "as if". |
 | `hail-zone-overlay/` | The postcode hail zone map overlay.                               |
+| `hail-model/`        | The installed hail model: events per location, storm simulation.  |
 | `weather.service.ts` | Open-Meteo weather data (hail proxy for sites without a zone).    |
 
 ## `io/` — import and export

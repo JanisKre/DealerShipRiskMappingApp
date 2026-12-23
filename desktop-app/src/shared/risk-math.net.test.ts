@@ -64,6 +64,50 @@ function site(over: Partial<AnalyzedDealership> = {}): AnalyzedDealership {
   };
 }
 
+describe("net view with the hail model", () => {
+  // λ 0.05 events at the lot; per vehicle 100 / 1,000 / 10,000 €.
+  const withModel = (
+    over: Partial<AnalyzedDealership> = {},
+  ): AnalyzedDealership => {
+    const d = structuredClone(site(over));
+    const detail = d.risk!.ealBreakdown!.hailDetail!;
+    detail.frequency = 0.05;
+    detail.frequencySource = "hailModel";
+    detail.hailModel = {
+      lambdaS: 0.025,
+      lambdaM: 0.015,
+      lambdaL: 0.01,
+      pS: 0.5,
+      pM: 0.3,
+      pL: 0.2,
+      severityEur: { S: 100, M: 1_000, L: 10_000 },
+    };
+    return d;
+  };
+
+  it("uses the model's shares and losses, never those of the parameters", () => {
+    // 0.05 × 100 × (0.5·100 + 0.3·1,000 + 0.2·10,000) = 11,750
+    expect(siteNetHail(withModel(), ROUND).ealGrossEur).toBeCloseTo(11_750, 6);
+    expect(
+      siteNetHail(withModel(), {
+        ...ROUND,
+        hailSeverityLargeEur: 99_999,
+        hailShareLarge: 0.9,
+      }).ealGrossEur,
+    ).toBeCloseTo(11_750, 6);
+  });
+
+  it("applies deductible and maximum indemnity per event of the lot", () => {
+    // Events of 10,000 / 100,000 / 1,000,000 €; D 20,000, L 250,000:
+    // 0.05 × (0.5·0 + 0.3·80,000 + 0.2·250,000) = 3,700
+    const net = siteNetHail(
+      withModel({ deductibleEur: 20_000, productLimitEur: 250_000 }),
+      ROUND,
+    );
+    expect(net.ealNetEur).toBeCloseTo(3_700, 6);
+  });
+});
+
 describe("netEventLossEur", () => {
   it("subtracts the deductible, never below zero, and caps at the limit", () => {
     const terms = { deductibleEur: 50_000, limitEur: 500_000 };

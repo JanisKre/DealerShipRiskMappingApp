@@ -110,6 +110,7 @@ const RENDERER_TO_MAIN = [
   IPC.dealerDirectoryRefreshCancel,
 ];
 const MAIN_TO_RENDERER = [
+  IPC.hailModelProgress,
   IPC.stockSeriesProgress,
   IPC.analysisJobEvent,
   IPC.updateChanged,

@@ -109,14 +109,47 @@ export const HailEalDetailSchema = z.object({
   zone: HailZoneSchema,
   /** postcode table, licensed provider score, or estimated from weather data. */
   zoneSource: z.enum(["postcode", "provider", "estimated"]),
-  /** λ: damaging hail hits per vehicle and year at the site. */
+  /**
+   * λ: damaging hail hits per vehicle and year at the site; from the hail
+   * model: damaging hail events per year at the lot.
+   */
   frequency: z.number().nonnegative(),
   /**
-   * Where λ comes from: the postcode loss table, the zone's value on the
-   * parameters page, or a licensed provider. Absent on results stored before
-   * screening-0.6.0, whose λ was the zone's or a provider's.
+   * Where λ comes from: the installed hail model, the postcode loss table,
+   * the zone's value on the parameters page, or a licensed provider. Absent
+   * on results stored before screening-0.6.0, whose λ was the zone's or a
+   * provider's.
    */
-  frequencySource: z.enum(["postcode", "zone", "provider"]).optional(),
+  frequencySource: z
+    .enum(["hailModel", "postcode", "zone", "provider"])
+    .optional(),
+  /**
+   * Version of the hail model that was installed at the time, also where it
+   * does not cover the location. Absent when none was installed.
+   */
+  hailModelVersion: z.string().max(80).optional(),
+  /**
+   * What the hail model gave for the location: events per year by class,
+   * class shares, and the loss per vehicle on the lot and event of each
+   * class (EUR; an average over all vehicles, also undamaged ones). λ and S
+   * of the model belong together: its S must never be combined with a λ per
+   * vehicle, nor its λ with the severities of the parameters.
+   */
+  hailModel: z
+    .object({
+      lambdaS: z.number().nonnegative(),
+      lambdaM: z.number().nonnegative(),
+      lambdaL: z.number().nonnegative(),
+      pS: z.number().min(0).max(1),
+      pM: z.number().min(0).max(1),
+      pL: z.number().min(0).max(1),
+      severityEur: z.object({
+        S: z.number().nonnegative(),
+        M: z.number().nonnegative(),
+        L: z.number().nonnegative(),
+      }),
+    })
+    .optional(),
   /** Σ p_k·S_k: expected loss per exposed vehicle and event (EUR). */
   meanSeverityEur: z.number().nonnegative(),
   /** EAL over the stock on archived images; absent without a timeline. */

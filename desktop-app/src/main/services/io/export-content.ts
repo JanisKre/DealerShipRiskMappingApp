@@ -114,6 +114,7 @@ const LABELS = {
         ? "1 Standort ohne Zählung und ohne echte Grenze nicht mitgezählt"
         : `${count} Standorte ohne Zählung und ohne echte Grenze nicht mitgezählt`,
     frequencySource: {
+      hailModel: "Hagelmodell (Ereignisse am Standort)",
       postcode: "PLZ-Schadentabelle",
       zone: "Wert der Hagelzone",
       provider: "Hagel-Datenquelle",
@@ -268,6 +269,7 @@ const LABELS = {
         ? "1 site without a count or a real boundary not included"
         : `${count} sites without a count or a real boundary not included`,
     frequencySource: {
+      hailModel: "Hail model (events at the lot)",
       postcode: "postcode loss table",
       zone: "hail zone value",
       provider: "hail data source",
@@ -423,6 +425,7 @@ const LABELS = {
         ? "1 site sans comptage ni limite réelle non compris"
         : `${count} sites sans comptage ni limite réelle non compris`,
     frequencySource: {
+      hailModel: "Modèle grêle (événements sur le site)",
       postcode: "tableau de sinistres par code postal",
       zone: "valeur de la zone de grêle",
       provider: "source de données grêle",
@@ -751,6 +754,55 @@ export function calibrationText(
   );
 }
 
+/**
+ * λ, p and S of the sites scored with the installed hail model: the
+ * parameters printed after it do not apply to them. Without Greek letters,
+ * so the PDF prints it as it is.
+ */
+const HAIL_MODEL_TEXT: Record<
+  ExportLocale,
+  {
+    site: (version: string) => string;
+    portfolio: (sites: number, analyzed: number, versions: string) => string;
+  }
+> = {
+  de: {
+    site: (v) =>
+      `Häufigkeit, Klassenanteile und Schadenhöhen stammen aus dem installierten Hagelmodell (${v}): Hagelereignisse am Standort pro Jahr und mittlerer Schaden je Fahrzeug auf dem Gelände.`,
+    portfolio: (n, of, v) =>
+      `Für ${n} von ${of} analysierten Standorten stammen Häufigkeit, Klassenanteile und Schadenhöhen aus dem installierten Hagelmodell (${v}): Hagelereignisse am Standort pro Jahr und mittlerer Schaden je Fahrzeug auf dem Gelände. Für alle übrigen Standorte gilt:`,
+  },
+  en: {
+    site: (v) =>
+      `Frequency, class shares and loss amounts come from the installed hail model (${v}): hail events at the lot per year and the average loss per vehicle on it.`,
+    portfolio: (n, of, v) =>
+      `For ${n} of ${of} analysed sites, frequency, class shares and loss amounts come from the installed hail model (${v}): hail events at the lot per year and the average loss per vehicle on it. For all other sites:`,
+  },
+  fr: {
+    site: (v) =>
+      `La fréquence, les parts de classes et les dommages proviennent du modèle grêle installé (${v}) : événements de grêle sur le site par an et dommage moyen par véhicule du parc.`,
+    portfolio: (n, of, v) =>
+      `Pour ${n} des ${of} sites analysés, la fréquence, les parts de classes et les dommages proviennent du modèle grêle installé (${v}) : événements de grêle sur le site par an et dommage moyen par véhicule du parc. Pour tous les autres sites :`,
+  },
+};
+
+/** The sentence above for a portfolio; empty when no site used the model. */
+function hailModelSentence(
+  counted: readonly AnalyzedDealership[],
+  analyzed: number,
+  locale: ExportLocale,
+): string {
+  const versions = counted.flatMap((d) => {
+    const detail = d.risk?.ealBreakdown?.hailDetail;
+    return detail?.frequencySource === "hailModel"
+      ? [detail.hailModelVersion ?? "–"]
+      : [];
+  });
+  return versions.length
+    ? `${HAIL_MODEL_TEXT[locale].portfolio(versions.length, analyzed, [...new Set(versions)].sort().join(", "))} `
+    : "";
+}
+
 /** The figures quoted in the methodology block, from the session itself. */
 export function methodFacts(
   session: Session,
@@ -810,7 +862,9 @@ export function methodFacts(
       ? [...versions].sort().join(", ")
       : RISK_MODEL_VERSION,
     detectionModels: detectors.size ? [...detectors].sort().join(", ") : "–",
-    calibration: plain ? plainCalibration(calibration, locale) : calibration,
+    calibration: `${hailModelSentence(counted, coverage.analyzed, locale)}${
+      plain ? plainCalibration(calibration, locale) : calibration
+    }`,
     scenarioPct: parameters.scenarioDamageMedium.toLocaleString(intl, {
       style: "percent",
       maximumFractionDigits: 1,
@@ -829,6 +883,9 @@ export function siteCalibrationText(
   d: AnalyzedDealership,
   locale: ExportLocale,
 ): string | null {
+  const detail = d.risk?.ealBreakdown?.hailDetail;
+  if (detail?.frequencySource === "hailModel")
+    return HAIL_MODEL_TEXT[locale].site(detail.hailModelVersion ?? "–");
   const T = DEFAULT_PART_TEXT[locale];
   const stored = d.risk?.limitations ?? [];
   const defaults = [

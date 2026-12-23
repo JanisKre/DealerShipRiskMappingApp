@@ -16,6 +16,18 @@ import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { stockRangeVehicles } from "@shared/vehicle-timeline";
 import type { RiskParameters } from "@shared/types";
 import { lookupHailDamageFrequency } from "@shared/hail-loss-table";
+import type { HailFrequency } from "@shared/hail-engine/frequency";
+
+/**
+ * The installed hail model's answer for a location: λ by class, class
+ * shares and severities; `site` is null outside the model's domain.
+ */
+export interface HailModelLookup {
+  modelVersion: string;
+  site:
+    | (HailFrequency & { severityEur: { S: number; M: number; L: number } })
+    | null;
+}
 
 export { RISK_MODEL_VERSION } from "@shared/constants";
 
@@ -80,7 +92,13 @@ export function resolveHailFrequency(
     : { frequency: undefined, source: "zone" };
 }
 
-/** Hail EAL (`EAL = N × λ × Σ p_k·S_k`). */
+/**
+ * Hail EAL (`EAL = N × λ × Σ p_k·S_k`). Where an installed hail model covers
+ * the location, λ, p_k and S_k all come from it: its λ counts events at the
+ * lot and its S is the loss per vehicle on the lot, so neither is combined
+ * with the per-vehicle values of the loss table, a provider or the
+ * parameters. Otherwise see `resolveHailFrequency`.
+ */
 export function computeEalBreakdown(
   detection: DetectionResult | undefined,
   perils: PerilScore[],
@@ -88,6 +106,7 @@ export function computeEalBreakdown(
   parameters: RiskParameters = DEFAULT_RISK_PARAMETERS,
   natCat?: NatCatAssessment,
   postalCode?: string,
+  hailModel?: HailModelLookup | null,
 ): EalBreakdown {
   const { vehicles, source: vehicleSource } = hailVehicleBasis(detection);
   const { zone, source: zoneSource } = resolveHailZone(
@@ -95,17 +114,16 @@ export function computeEalBreakdown(
     hailZone,
     natCat,
   );
-  const { frequency, source: frequencySource } = resolveHailFrequency(
-    zone,
-    parameters,
-    postalCode,
-    natCat,
-  );
-  const result = computeHailEal({ vehicles, zone, frequency }, parameters);
+  const severity = hailModel?.site ?? undefined;
+  const { frequency, source: frequencySource } = severity
+    ? { frequency: severity.lambda, source: "hailModel" as const }
+    : resolveHailFrequency(zone, parameters, postalCode, natCat);
+  const ealOf = (n: number): ReturnType<typeof computeHailEal> =>
+    computeHailEal({ vehicles: n, zone, frequency, severity }, parameters);
+  const result = ealOf(vehicles);
   const hail = round(result.eal);
   const range = stockRangeVehicles(detection, vehicles, vehicleSource);
-  const ealFor = (n: number): number =>
-    round(computeHailEal({ vehicles: n, zone, frequency }, parameters).eal);
+  const ealFor = (n: number): number => round(ealOf(n).eal);
   return {
     hail,
     total: hail,
@@ -117,6 +135,20 @@ export function computeEalBreakdown(
       zoneSource,
       frequency: result.frequency,
       frequencySource,
+      ...(hailModel ? { hailModelVersion: hailModel.modelVersion } : {}),
+      ...(severity
+        ? {
+            hailModel: {
+              lambdaS: severity.lambdaS,
+              lambdaM: severity.lambdaM,
+              lambdaL: severity.lambdaL,
+              pS: severity.pS,
+              pM: severity.pM,
+              pL: severity.pL,
+              severityEur: severity.severityEur,
+            },
+          }
+        : {}),
       meanSeverityEur: round(result.meanSeverityEur),
       ...(range
         ? {

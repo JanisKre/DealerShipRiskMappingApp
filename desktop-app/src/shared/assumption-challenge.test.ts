@@ -65,6 +65,15 @@ describe("challengeAssumptions", () => {
     expect(kinds(site(), calibrated)).not.toContain("placeholderParameters");
   });
 
+  it("drops the placeholder point where the hail model set λ, p and S", () => {
+    const d = site();
+    const detail = d.risk!.ealBreakdown!.hailDetail!;
+    detail.frequencySource = "hailModel";
+    expect(kinds(d)).not.toContain("placeholderParameters");
+    detail.frequencySource = "zone";
+    expect(kinds(d)).toContain("placeholderParameters");
+  });
+
   it("puts a synthetic boundary and an old image ahead of the caveats", () => {
     const d = site({
       boundary: {
