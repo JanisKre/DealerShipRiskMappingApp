@@ -332,7 +332,10 @@ before and 4.9 % after, the bias −9.3 % and −3.7 %.
 **Limitations.** Most test labels are model-assisted and may lean towards
 our models; on the 20 best-labelled sites the gap is smaller. The result
 holds for German state orthophotos of dealership lots only. YOLO11s-OBB is
-not offered in the installation wizard.
+not offered in the installation wizard. The counts per site were not kept, so
+the model card shows these figures without an interval. On 2026-12-23 the
+validation result was reproduced from a new export (28 sites: WAPE 20.5 %,
+bias −11.7 %); the test sites were not scored again.
 
 ## Previous shipped model (2026-11-19, round 02)
 

@@ -268,10 +268,7 @@ def bias_note(t: dict) -> str:
     if lo <= 0 <= hi:
         return f"- No clear count bias on {t['sites']} test sites ({t['bias'] * 100:+.1f} %, 95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %); single sites can still be far off."
     word = "undercounts" if t["bias"] < 0 else "overcounts"
-    return (
-        f"- The model {word}: {t['bias'] * 100:+.1f} % on {t['sites']} test sites (95 % {lo * 100:+.1f} % to {hi * 100:+.1f} %). "
-        "This does not average out over many lots. Model-assisted labels hide part of it, probably because they miss similar vehicles."
-    )
+    return f"- The model {word}, and this does not average out over many lots. Model-assisted labels hide part of it, probably because they miss similar vehicles."
 
 
 APP_REPO = "https://github.com/JanisKre/DealerShipRiskMappingApp"
@@ -286,9 +283,10 @@ from ultralytics import YOLO
 
 path = hf_hub_download("{repo}", "{onnx}"){check}
 model = YOLO(path, task="obb")
+image = {image}
 
 STEP, PAD = 448, 96  # 640 px window = 448 px core + 96 px margin on each side
-rgb = np.asarray(Image.open("lot_10cm.png").convert("RGB"))
+rgb = np.asarray(Image.open(image).convert("RGB"))
 h, w = rgb.shape[:2]
 bgr = np.pad(rgb[..., ::-1], ((PAD, PAD + STEP), (PAD, PAD + STEP), (0, 0)), constant_values=114)
 
@@ -357,9 +355,11 @@ def comparison_lines(r: dict) -> list[str]:
         return []
     names = {"primary": "{} best-labelled sites", "other": "Other {} sites", "all": "All {} sites"}
     own = {"primary": r["testPrimary"], "other": r["testOther"], "all": r["test"]}
+    certain = [d for d in (row["paired"]["interval"] for row in c.values()) if d[0] > 0 or d[1] < 0]
     lines = [
         "### Comparison with the previous model",
         "",
+        *([] if certain else ["This model has not been shown to count better than its predecessor.", ""]),
         f"Same sites, same pipeline, against `{r['baselineName'].split(' at ')[0]}`:",
         "",
         "| Sites | WAPE: this / previous | Bias: this / previous | Difference in error, vehicles per site (95 %) |",
@@ -368,7 +368,6 @@ def comparison_lines(r: dict) -> list[str]:
     for key, row in c.items():
         a, b, d = own[key], row["baseline"], row["paired"]
         lines.append(f"| {names[key].format(a['sites'])} | {pct(a['wape'])} / {pct(b['wape'])} | {signed(a['bias'])} / {signed(b['bias'])} | {d['meanAbsErrorDifference']:+.2f} ({d['interval'][0]:+.2f} to {d['interval'][1]:+.2f}) |")
-    certain = [d for d in (row["paired"]["interval"] for row in c.values()) if d[0] > 0 or d[1] < 0]
     lines += [
         "",
         "The difference is this model's average count error per site minus the previous model's, with a percentile bootstrap interval;"
@@ -385,6 +384,24 @@ def comparison_lines(r: dict) -> list[str]:
     if r.get("whyPublished"):
         lines += [r["whyPublished"], ""]
     return lines
+
+
+def start_weights_lines(r: dict) -> list[str]:
+    """This model against its unchanged start weights, from the card notes: the scores are
+    documented in docs/detection-benchmark.md, not in a file of the Hub folder."""
+    sw = r.get("startWeights")
+    if not sw:
+        return []
+    groups = [("the {} best-labelled sites", r["testPrimary"], sw.get("primary")), ("all {} sites", r["test"], sw.get("all"))]
+    drops = [f"from {pct(before['wape'])} to {pct(after['wape'])} on {name.format(after['sites'])}" for name, after, before in groups if after and before]
+    return [
+        "### Comparison with the start weights",
+        "",
+        f"Fine-tuning lowered the WAPE {' and '.join(drops)}. The unchanged `{r['passport']['parent']['name'].removesuffix('.pt')}` ran through the same pipeline at the",
+        f"resolution and confidence that suited it best on the validation sites ({sw['gsdM']:g} m per pixel, {sw['conf']:.2f}). Its counts per site were not kept, so there is",
+        f"no interval, and model-assisted labels may lean towards our models. Method: [benchmark notes]({APP_REPO}/blob/main/docs/detection-benchmark.md#before-and-after-fine-tuning-2026-12-22).",
+        "",
+    ]
 
 
 def label_quality_lines(r: dict, waived: list[dict]) -> list[str]:
@@ -415,6 +432,59 @@ def label_quality_lines(r: dict, waived: list[dict]) -> list[str]:
     return lines + ["One person did all the labelling. Vehicles missed in every pass are missing from all labels.", ""]
 
 
+def model_index(r: dict, head: dict) -> list[str]:
+    """The results for the Hub's sidebar, which shows bare numbers: units and direction go into the names."""
+    dataset = f"    dataset: {{name: German dealership orthophotos ({head['sites']} held-out test sites), type: dealership-orthophotos, split: test}}"
+    lines = [
+        "model-index:",
+        f"- name: {MODEL}-{r['version']}",
+        "  results:",
+        "  - task: {type: object-detection, name: Vehicle counting per site}",
+        dataset,
+        "    metrics:",
+        f"    - {{type: wape, name: 'Count error (WAPE) in %, lower is better', value: {head['wape'] * 100:.1f}}}",
+        f"    - {{type: bias, name: 'Count bias in %, 0 is best', value: {head['bias'] * 100:.1f}}}",
+        f"    - {{type: mae, name: 'Vehicles off per site, lower is better', value: {head['mae']}}}",
+    ]
+    q = r.get("tileQualityPrimary") or (None if r["testPrimary"] else r.get("tileQuality"))
+    if q:
+        lines += [
+            "  - task: {type: object-detection, name: Vehicle detection on single image tiles}",
+            dataset,
+            "    metrics:",
+            f"    - {{type: precision, name: 'Precision in %, higher is better', value: {q['precision'] * 100:.1f}}}",
+            f"    - {{type: recall, name: 'Recall in %, higher is better', value: {q['recall'] * 100:.1f}}}",
+        ]
+    return lines
+
+
+def glance_table(r: dict, head: dict) -> list[str]:
+    start = (r.get("startWeights") or {}).get("primary" if r["testPrimary"] else "all")
+    rows = [
+        ("Total count error (WAPE)", f"**{pct(head['wape'])}**", f"{pct(head['intervals']['wape'][0])} to {pct(head['intervals']['wape'][1])}", start and pct(start["wape"])),
+        ("Count bias", f"**{signed(head['bias'])}**", f"{signed(head['intervals']['bias'][0])} to {signed(head['intervals']['bias'][1])}", start and signed(start["bias"])),
+        ("Sites within 10 % of the label count", f"**{round(head['within10'] * head['sites'])} of {head['sites']}**", "", "–"),
+    ]
+    names = ["Metric", "This model", "95 % interval", *(["Before fine-tuning"] if start else [])]
+    return ["| " + " | ".join(names) + " |", "|---" * len(names) + "|", *("| " + " | ".join(row[: len(names)]) + " |" for row in rows)]
+
+
+def details_table(r: dict) -> list[str]:
+    size = r.get("fileSizes") or {}
+    mb = lambda name: f" ({size[name] / 1e6:.0f} MB)" if name in size else ""  # noqa: E731
+    images = (r["passport"].get("dataset") or {}).get("trainImages")
+    rows = [
+        ("Architecture", "YOLO11s-OBB, fine-tuned"),
+        ("Class", "`vehicle`"),
+        ("Input", "640 × 640 px, 8-bit RGB, at 0.10 m per pixel"),
+        ("Confidence threshold", f"{r['conf']}, chosen on the validation sites"),
+        ("Files", f"`{MODEL}.onnx`{mb(f'{MODEL}.onnx')}, `best.pt`{mb('best.pt')}"),
+        ("Trained on", f"{r['trainSites']} dealerships in Germany" + (f", {images} image tiles" if images else "")),
+        ("Tested on", f"{r['test']['sites']} other dealerships, {r['test']['vehicles']} vehicles"),
+    ]
+    return ["| Property | Value |", "|---|---|", *(f"| {k} | {v} |" for k, v in rows)]
+
+
 def render_card(r: dict, repo_id: str) -> str:
     t = r["test"]
     head = r["testPrimary"] or t
@@ -424,6 +494,7 @@ def render_card(r: dict, repo_id: str) -> str:
     proposers = [PROPOSER_NAMES.get(n, n) for n in r["passport"].get("labelProposers") or []]
     onnx_sha = r["files"].get(f"{MODEL}.onnx")
     check = f'\nassert hashlib.sha256(Path(path).read_bytes()).hexdigest() == "{onnx_sha}"' if onnx_sha else ""
+    image = f'hf_hub_download("{repo_id}", "{SAMPLE}")  # or the path of your own image' if r.get("sample") else '"lot_10cm.png"'
     lines = [
         "---",
         "license: agpl-3.0",
@@ -433,15 +504,8 @@ def render_card(r: dict, repo_id: str) -> str:
         "base_model_relation: finetune",
         "language: [en]",
         "tags: [ultralytics, yolo11, obb, oriented-object-detection, onnx, aerial-imagery, orthophoto, remote-sensing, vehicle-detection, vehicle-counting, germany]",
-        "model-index:",
-        f"- name: {MODEL}-{r['version']}",
-        "  results:",
-        "  - task: {type: object-detection, name: Vehicle counting per site}",
-        f"    dataset: {{name: German dealership orthophotos ({head['sites']} held-out test sites), type: dealership-orthophotos, split: test}}",
-        "    metrics:",
-        f"    - {{type: wape, name: Total relative count error (WAPE), value: {head['wape']}}}",
-        f"    - {{type: mae, name: Average count error per site (vehicles), value: {head['mae']}}}",
-        f"    - {{type: bias, name: Count bias, value: {head['bias']}}}",
+        *([f"thumbnail: https://huggingface.co/{repo_id}/resolve/main/{EXAMPLE}"] if r.get("example") else []),
+        *model_index(r, head),
         "---",
         "",
         "# Dealer Vehicles OBB",
@@ -467,15 +531,16 @@ def render_card(r: dict, repo_id: str) -> str:
         "",
         f"Vehicle counts on {best}, never used for training or for choosing the threshold:",
         "",
-        "| Metric | Result | 95 % interval |",
-        "|---|---|---|",
-        f"| Total count error (WAPE) | **{pct(head['wape'])}** | {pct(head['intervals']['wape'][0])} to {pct(head['intervals']['wape'][1])} |",
-        f"| Count bias | **{signed(head['bias'])}** | {signed(head['intervals']['bias'][0])} to {signed(head['intervals']['bias'][1])} |",
-        f"| Sites within 10 % of the label count | **{round(head['within10'] * head['sites'])} of {head['sites']}** | |",
+        *glance_table(r, head),
         "",
-        "WAPE is the sum of all count errors divided by all vehicles.",
+        "WAPE is the sum of all count errors divided by all vehicles."
+        + (" \"Before fine-tuning\" is the unchanged YOLO11s-OBB from Ultralytics on the same sites." if r.get("startWeights") else ""),
         "",
         first_screen_caveat(r, head),
+        "",
+        "## Model details",
+        "",
+        *details_table(r),
         "",
         "## Usage",
         "",
@@ -489,11 +554,11 @@ def render_card(r: dict, repo_id: str) -> str:
         "This counts a whole lot with overlapping 640 px windows; each vehicle counts only in the window whose core area holds its centre:",
         "",
         "```python",
-        COUNT_SNIPPET.format(repo=repo_id, onnx=f"{MODEL}.onnx", check=check, conf=r["conf"]),
+        COUNT_SNIPPET.format(repo=repo_id, onnx=f"{MODEL}.onnx", check=check, conf=r["conf"], image=image),
         "```",
         "",
-        "The published scores come from the app's pipeline, which merges the windows with oriented-box NMS,",
-        "so counts from this snippet can differ slightly.",
+        *([f"It prints {r['sample']['count']}: `{SAMPLE}` is the example picture above without the boxes. For your own lot, set `image` to the path of your file.", ""] if r.get("sample") else []),
+        "The published scores come from the app's pipeline, which merges the windows with oriented-box NMS, so counts can differ slightly.",
         "",
         "**Without Ultralytics:** the input `images` is float32 of shape 1×3×640×640, RGB, values 0 to 1. The output `output0` has shape",
         "1×6×8400: each of the 8400 columns holds `cx, cy, w, h` in pixels, the score and the angle in radians. Keep columns with a score",
@@ -520,7 +585,8 @@ def render_card(r: dict, repo_id: str) -> str:
         "## Evaluation",
         "",
         f"{t['sites']} test sites with {t['vehicles']} vehicles, scored through the app's own pipeline at confidence {r['conf']}, which was chosen",
-        "on the validation sites." + (" The test sites were scored once for this model and once for the previous one; neither result was used to change a model." if r.get("paired") else " The test sites were scored once."),
+        "on the validation sites." + (" The test sites were scored once for this model and once for the previous one; neither result was used to change a model." if r.get("paired") else " The test sites were scored once.")
+        + (f" {r['startWeights']['otherScorings']}" if (r.get("startWeights") or {}).get("otherScorings") else ""),
     ]
     if r.get("gold"):
         lines += ["The confidence was chosen for a small count bias on validation labels, which are model-assisted too; that probably adds to the undercount."]
@@ -551,15 +617,11 @@ def render_card(r: dict, repo_id: str) -> str:
             "None of these numbers is comparable with an mAP or with results on other datasets.",
             "",
         ]
+    if r["strata"]:
+        lines += ["Results by state, image resolution and lot size are in [`eval/README.md`](eval/README.md).", ""]
+    lines += start_weights_lines(r)
     lines += comparison_lines(r)
     lines += label_quality_lines(r, waived)
-    if r["strata"]:
-        lines += ["### Results by group", "", "<details>", "<summary>By state, image resolution and lot size</summary>", "", "| Group | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
-        titles = {"state": "State", "nativeGsd": "Native resolution", "lotSize": "Lot size"}
-        for name, rows in r["strata"].items():
-            for key, row in rows.items():
-                lines.append(f"| {titles.get(name, name)}: {key} | {row['sites']} | {row['vehicles']} | {pct(row['wape'])} | {signed(row['bias'])} |")
-        lines += ["", "Groups with few sites are examples, not estimates.", "", "</details>", ""]
     lines += [
         "## Training",
         "",
@@ -587,25 +649,59 @@ def render_card(r: dict, repo_id: str) -> str:
         "| File | What |",
         "|---|---|",
     ]
-    lines += [f"| `{name}` | {FILE_ROLES.get(name, '')} |" for name in r["files"]]
+    lines += [f"| `{name}` | {CARD_FILES[name]} |" for name in CARD_FILES if name in r["files"]]
     lines += [
+        "| `eval/` | all scores and release checks, explained in `eval/README.md` |",
         "",
         f"`SHA256SUMS` holds the checksum of every file; the [GitHub release]({APP_REPO}/releases) of this version shows the same SHA-256 for the ONNX file.",
         "`best.pt` is a Python pickle, and loading a pickle can run code: use the ONNX file unless you want to fine-tune, and compare",
         "the checksum before loading it.",
         "",
-        "In `eval/`, sites are named by state and public OpenStreetMap id. The card uses the `mosaic` block of the app files; their other",
-        "block scores single tiles, where a vehicle cut by a tile edge is counted twice." + (f" The files name this model by its working title `{r['scoredAs']}`." if r.get("scoredAs") else ""),
-        *(["Revisions of a version (`.1`, `.2`, …) share its weights; only the card and the metadata change."] if re.search(r"\.\d+$", r["version"]) else []),
-        *([f"The {head['sites']} best-labelled sites are the keys of `gold.assistedVsGold.perSite` in `eval/report.json`."] if r["testPrimary"] and r.get("gold") else []),
-        *(["The model files were scored before local paths were removed from their metadata; `eval/report.json` (`scrubbed`) maps the scored files to the published ones."] if r.get("scrubbed") else []),
-        "",
         "## Citation",
         "",
-        "See `CITATION.cff`.",
+        "```bibtex",
+        "@software{dealer_vehicles_obb,",
+        "  title   = {Dealer Vehicles OBB},",
+        "  author  = {{Dealership Risk Mapping contributors}},",
+        f"  year    = {{{r['version'][:4]}}},",
+        f"  version = {{{r['version']}}},",
+        f"  url     = {{https://huggingface.co/{repo_id}}}",
+        "}",
+        "```",
         "",
     ]
     return "\n".join(lines)
+
+
+def strata_lines(r: dict) -> list[str]:
+    if not r["strata"]:
+        return []
+    lines = ["", "## Results by group", "", f"All {r['test']['sites']} test sites. Groups with few sites are examples, not estimates.", "", "| Group | Sites | Vehicles | WAPE | Bias |", "|---|---|---|---|---|"]
+    titles = {"state": "State", "nativeGsd": "Native resolution", "lotSize": "Lot size"}
+    for name, rows in r["strata"].items():
+        lines += [f"| {titles.get(name, name)}: {key} | {row['sites']} | {row['vehicles']} | {pct(row['wape'])} | {signed(row['bias'])} |" for key, row in rows.items()]
+    return lines
+
+
+def render_eval_readme(r: dict) -> str:
+    """How to read the files in eval/ (eval/README.md)."""
+    head = r["testPrimary"] or r["test"]
+    lines = ["# Evaluation files", "", "The numbers behind the model card, as the scoring wrote them.", "", "| File | What |", "|---|---|"]
+    lines += [f"| `{name.removeprefix('eval/')}` | {role} |" for name, role in FILE_ROLES.items() if name.startswith("eval/") and name in r["files"]]
+    lines += [
+        "",
+        "- Sites are named by state and public OpenStreetMap id.",
+        "- The card uses the `mosaic` block of the app files. Their other block scores single tiles, where a vehicle cut by a tile edge is counted twice.",
+    ]
+    if r.get("scoredAs"):
+        lines.append(f"- The files name this model by its working title `{r['scoredAs']}`.")
+    if re.search(r"\.\d+$", r["version"]):
+        lines.append("- Revisions of a version (`.1`, `.2`, …) share its weights and scores; only the card and the files around the model change.")
+    if r["testPrimary"] and r.get("gold"):
+        lines.append(f"- The {head['sites']} best-labelled sites are the keys of `gold.assistedVsGold.perSite` in `report.json`.")
+    if r.get("scrubbed"):
+        lines.append("- The model files were scored before local paths were removed from their metadata; `scrubbed` in `report.json` maps the scored files to the published ones.")
+    return "\n".join(lines + strata_lines(r)) + "\n"
 
 
 def first_screen_caveat(r: dict, head: dict) -> str:
@@ -615,14 +711,13 @@ def first_screen_caveat(r: dict, head: dict) -> str:
         parts.append(f"the model counts slightly too {'few' if hi < 0 else 'many'} vehicles")
     if r.get("gold"):
         parts.append("the test labels are themselves imperfect")
-    if r.get("paired") and r["paired"]["interval"][1] >= 0:
-        parts.append("it has not been shown to count better than its predecessor")
     text = ", ".join(parts[:-1]) + (", and " if len(parts) > 2 else " and " if len(parts) == 2 else "") + parts[-1] + ". " if parts else ""
     return f"**Good to know:** {text}See [Evaluation](#evaluation) and [Label quality](#label-quality)." if parts else "See [Evaluation](#evaluation)."
 
 
 PROPOSER_NAMES = {"round-02": "2026-11-19-round-02"}
 EXAMPLE = "example.jpg"
+SAMPLE = "sample.jpg"  # the example picture without boxes, input of the usage example
 
 FILE_ROLES = {
     f"{MODEL}.onnx": "the model as ONNX (opset 17)",
@@ -631,6 +726,7 @@ FILE_ROLES = {
     "args.yaml": "training arguments",
     "passport.json": "training record: start weights, data sources, label snapshot (not public), code commit",
     EXAMPLE: "the example picture above",
+    SAMPLE: "the example picture without boxes, input of the usage example",
     "eval/app-val.json": "threshold choice on the validation sites",
     "eval/app-test.json": "test result through the app's pipeline",
     "eval/baseline-test.json": "test result of the previous model",
@@ -640,6 +736,8 @@ FILE_ROLES = {
     "NOTICE": "attribution of every data source",
     "CITATION.cff": "how to cite",
 }
+# The files the card lists, in this order; eval/README.md explains the rest.
+CARD_FILES = {k: FILE_ROLES[k] for k in (f"{MODEL}.onnx", f"{MODEL}.json", "best.pt", SAMPLE, "passport.json", "args.yaml", "NOTICE")}
 
 
 def notice(states: set[str]) -> str:
@@ -675,7 +773,7 @@ def citation(version: str, repo_id: str) -> str:
     )
 
 
-CARD_NOTES = ("whyPublished", "proposerNote", "absentRate", "example")
+CARD_NOTES = ("whyPublished", "proposerNote", "absentRate", "example", "sample", "startWeights")
 
 
 def tile_quality_of(tiles: dict, conf: float, sites: set[str]) -> dict:
@@ -718,14 +816,16 @@ def modification_notice(p: dict) -> str:
 def write_hub_texts(hub: Path, report: dict, repo_id: str) -> None:
     """Citation, report, card and checksums of the Hub folder. Uses the stored scores only."""
     (hub / "CITATION.cff").write_text(citation(report["version"], repo_id))
-    for name in ("README.md", "SHA256SUMS", "eval/report.json"):
+    for name in ("README.md", "SHA256SUMS", "eval/report.json", "eval/README.md"):
         (hub / name).unlink(missing_ok=True)
     add_comparisons(hub, report)
     report.pop("files", None)
     files = {str(f.relative_to(hub)): sha256_file(f) for f in sorted(hub.rglob("*")) if f.is_file()}
     report["files"] = {k: v for k, v in files.items() if k in FILE_ROLES}
+    report["fileSizes"] = {k: (hub / k).stat().st_size for k in (f"{MODEL}.onnx", "best.pt") if k in files}
     write_json_atomic(hub / "eval" / "report.json", report, indent=1)
     report["files"]["eval/report.json"] = sha256_file(hub / "eval" / "report.json")
+    (hub / "eval" / "README.md").write_text(render_eval_readme(report))
     card = render_card(report, repo_id)
     (hub / "README.md").write_text(card)
     scrub.write_sums(hub)
@@ -767,8 +867,9 @@ def main() -> None:
             rename_version(out / "hub", report, args.rename)
             out = out.rename(target)
         apply_card_notes(report, json.loads(args.card_notes.read_text()) if args.card_notes else {})
-        if report.get("example") and not (out / "hub" / EXAMPLE).exists():
-            ap.error(f"the card notes describe a picture, but {out / 'hub' / EXAMPLE} is missing")
+        for note, name in (("example", EXAMPLE), ("sample", SAMPLE)):
+            if report.get(note) and not (out / "hub" / name).exists():
+                ap.error(f"the card notes describe a picture, but {out / 'hub' / name} is missing")
         write_hub_texts(out / "hub", report, args.repo_id)
         (out / "hub-bundle.tar.gz").unlink(missing_ok=True)  # packed from the old texts
         print(f"card rewritten → {out / 'hub'}; bundle it again")

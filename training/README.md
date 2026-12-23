@@ -651,8 +651,11 @@ the card only through a new release, not on the Hub.
 --render-only` rewrites card, notice, citation and checksums without scoring
 again; `--rename` gives a new version, because a published one never changes.
 `--card-notes cards/<version>.json` adds facts no score file holds: why the model is published, label
-proposers and the example picture (`hub/example.jpg`, never a test site, no
-names or signs). `hub_publish.py verify` also refuses local paths, e-mail
+proposers, the example picture (`hub/example.jpg`, never a test site, no
+names or signs), the same picture without boxes for the usage example
+(`hub/sample.jpg`, with the count the example prints) and the scores of the
+unchanged start weights. The card explains the model; how to read the score
+files is in the generated `hub/eval/README.md`. `hub_publish.py verify` also refuses local paths, e-mail
 addresses and unexpected imports in `best.pt`.
 
 ## Licences

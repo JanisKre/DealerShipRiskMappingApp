@@ -304,6 +304,10 @@ class Gold(unittest.TestCase):
         self.assertIn("On 24 of their tiles", card)
         self.assertIn("Modified version of Ultralytics `yolo11s-obb`: fine-tuned on German dealership orthophotos on 2026-12-14", card)
         self.assertNotIn("unbiased", card)
+        # Without the notes the card neither promises a sample picture nor names the start weights' scores.
+        self.assertIn('image = "lot_10cm.png"', card)
+        self.assertNotIn("Before fine-tuning", card)
+        self.assertNotIn("thumbnail:", card)
         hub = Path(tempfile.mkdtemp(prefix="hub-texts-"))
         try:
             (hub / "eval").mkdir()
@@ -316,7 +320,7 @@ class Gold(unittest.TestCase):
                 release_candidate.write_hub_texts(hub, report, repo)
             self.assertEqual(json.loads((hub / "dealer_vehicles.json").read_text()), {"version": "2026-12-22", "sha256": "c" * 64})
             self.assertIn("Version 2026-12-22 ", (hub / "README.md").read_text())
-            self.assertIn("working title `v`", (hub / "README.md").read_text())
+            self.assertIn("working title `v`", (hub / "eval" / "README.md").read_text())
             self.assertIn("second/repo", (hub / "README.md").read_text())
             self.assertNotIn("was scored as", (hub / "README.md").read_text())
             self.assertNotIn("first/repo", (hub / "README.md").read_text() + (hub / "CITATION.cff").read_text())
@@ -325,9 +329,32 @@ class Gold(unittest.TestCase):
         finally:
             shutil.rmtree(hub, ignore_errors=True)
 
+    def test_card_notes_add_the_start_weights_and_a_runnable_example(self):
+        expected = {f"HE-osm{i}": 100 for i in range(6)}
+        summ = lambda sites: release_candidate.subset_summary(expected, {s: 95 for s in expected}, sites)  # noqa: E731
+        report = {
+            "version": "2026-12-22.4", "conf": 0.55, "test": summ(set(expected)), "testPrimary": summ({"HE-osm0", "HE-osm1"}), "testOther": None,
+            "gates": [], "files": {}, "passport": {"created": "2026-12-14T04:33:00", "parent": {"name": "yolo11s-obb.pt", "kind": "base"}, "lineageSources": []},
+            "trainSummary": "t", "trainSites": 1, "strata": {}, "tileQualityPrimary": {"precision": 0.961, "recall": 0.893},
+        }
+        notes = json.loads((common.ROOT / "cards" / "2026-12-22.4.json").read_text())
+        notes.pop("absentRate")
+        release_candidate.apply_card_notes(report, notes)
+        card = release_candidate.render_card(report, "o/r")
+        self.assertIn("| Total count error (WAPE) | **5.0 %** | 5.0 % to 5.0 % | 12.0 % |", card)
+        self.assertIn("lowered the WAPE from 12.0 % to 5.0 % on the 2 best-labelled sites and from 14.0 % to 5.0 % on all 6 sites", card)
+        self.assertLess(card.index("## Results at a glance"), card.index("### Comparison with the start weights"))
+        self.assertIn('image = hf_hub_download("o/r", "sample.jpg")', card)
+        self.assertIn("It prints 83:", card)
+        compile(card.split("```python\n")[1].split("```")[0], "card", "exec")
+        header = card.split("---\n")[1]
+        self.assertIn("thumbnail: https://huggingface.co/o/r/resolve/main/example.jpg", header)
+        self.assertIn("name: 'Recall in %, higher is better', value: 89.3", header)
+        self.assertIn("version = {2026-12-22.4}", card)
+
     def test_a_clear_undercount_is_named(self):
         note = release_candidate.bias_note({"sites": 20, "bias": -0.0372, "intervals": {"bias": [-0.0645, -0.0137]}})
-        self.assertIn("undercounts: -3.7 %", note)
+        self.assertIn("The model undercounts, and this does not average out", note)
         self.assertIn("No clear count bias", release_candidate.bias_note({"sites": 20, "bias": -0.01, "intervals": {"bias": [-0.03, 0.01]}}))
 
     def test_gold_gate_passes_on_a_passing_check_or_a_fully_relabelled_test_split(self):
