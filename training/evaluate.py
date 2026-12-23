@@ -41,7 +41,7 @@ from pathlib import Path
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 import torch  # noqa: E402
-from ultralytics import YOLO  # noqa: E402
+from checkpoints import load_model  # noqa: E402 — before ultralytics: sets how it loads weights
 from ultralytics.utils.metrics import batch_probiou  # noqa: E402
 from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
@@ -147,7 +147,7 @@ def main() -> None:
         if earlier:
             print(f"note: these weights were scored on test {len(earlier)} time(s) before (test_ledger.py)")
 
-    model = YOLO(args.weights)
+    model = load_model(args.weights)
     if args.prompt:
         model.set_classes([p.strip() for p in args.prompt.split(",") if p.strip()])
     counted = vehicle_ids(model.names, args.classes, args.dota)

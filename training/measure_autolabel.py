@@ -84,11 +84,10 @@ def report(tiles, buckets: Buckets, verbose: bool) -> dict:
 
 def baseline(tiles, device: str) -> tuple[float, float, float]:
     """Round 1 of today's workflow: correct prelabel.py's DOTA suggestions → deletions + drawings per tile."""
-    from ultralytics import YOLO
-
+    from checkpoints import load_model
     from prelabel import DOTA_TO_OURS
 
-    model = YOLO("yolo11s-obb.pt")
+    model = load_model("yolo11s-obb.pt")
     deletions = drawings = 0
     for image, _, _, gt in tiles:
         res = model.predict(str(image), imgsz=448, conf=0.15, device=device, verbose=False)[0]

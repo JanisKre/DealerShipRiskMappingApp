@@ -63,7 +63,6 @@ from common import (
     ROOT,
     RUNS,
     SANDBOX,
-    WORK,
     base_weight_dirs,
     find_base_weights,
 )
@@ -666,15 +665,6 @@ def export_version(run: str) -> str:
     return f"{dt.date.today().isoformat()}-{run}"
 
 
-# Downloads Ultralytics' DOTA start weights to an absolute path (so they land in the
-# work folder, not in the current directory or Ultralytics' settings folder).
-FETCH_WEIGHTS = (
-    "import sys\n"
-    "from ultralytics.utils.downloads import attempt_download_asset\n"
-    "print(attempt_download_asset(sys.argv[1]))\n"
-)
-
-
 def build_job(step: str, opts: dict) -> dict:
     """Step name + options → the commands to run. The only place commands are built."""
     if not isinstance(opts, dict):
@@ -704,7 +694,8 @@ def build_job(step: str, opts: dict) -> dict:
         if find_base_weights(model):
             raise ApiError("base_present", model=model)
         # The only step that goes online (Ultralytics' GitHub release); YOLO_OFFLINE off for it.
-        stages = [stage("base_weights", [sys.executable, "-u", "-c", FETCH_WEIGHTS, str(WORK / model)], env={"YOLO_OFFLINE": "0"}, cwd=WORK)]
+        # checkpoints.py puts them into the work folder once their SHA-256 matches.
+        stages = [stage("base_weights", py("checkpoints.py", "fetch", model), env={"YOLO_OFFLINE": "0"})]
         title = job_title("base_weights", model=model)
     elif step == "autolabel":
         audit = opt_bool(opts, "audit")

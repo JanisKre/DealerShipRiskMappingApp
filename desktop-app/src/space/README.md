@@ -57,7 +57,14 @@ The files go to `training/space-dist/` (git-ignored), the preview runs on
    `hf` is Hugging Face's command line client, signed in with
    `hf auth login`. `--delete "*"` removes files of an earlier build.
 
-3. Open the Space, count the example (83 vehicles), then set it to public
+3. Write the new file list for the daily check (`model-watch.yml`) and commit
+   it, in `training/`:
+
+   ```bash
+   python hub_watch.py list space-dist > space-files.json
+   ```
+
+4. Open the Space, count the example (83 vehicles), then set it to public
    under Settings.
 
 The Space's card names the model, so the model page lists the Space by

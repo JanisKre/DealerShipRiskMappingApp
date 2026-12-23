@@ -140,12 +140,24 @@ class Reviewer:
         return result
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Python would repeat the request at the new address with all its headers, the key included."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def post_json(url: str, body: dict, headers: dict[str, str], timeout: float) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
+        with _OPENER.open(req, timeout=timeout) as res:
             return json.loads(res.read())
     except urllib.error.HTTPError as err:
+        if 300 <= err.code < 400:
+            raise ReviewerError(f"{urlparse(url).hostname} answered with a redirect (HTTP {err.code}), which is not followed: enter the final address in reviewers.toml") from None
         detail = err.read()[:300].decode("utf-8", "replace")
         raise ReviewerError(f"HTTP {err.code} from {urlparse(url).hostname}: {detail}") from None
     except urllib.error.URLError as err:

@@ -1,4 +1,7 @@
 # Training pipeline for the vehicle detector (Python 3.11–3.12, Apple silicon / MPS)
+# Ranges only. What gets installed is requirements.lock.txt (Python 3.12) or
+# requirements.lock-py311.txt (Python 3.11): every package, also the indirect ones,
+# with its version and hashes. Recompile both after a change here (README, "Setup").
 # Lower bounds sit at the first releases without known advisories (OSV,
 # checked 2026-11-13): torch < 2.13, onnx < 1.22 and pillow < 13 are affected.
 ultralytics>=8.4,<8.5
@@ -7,3 +10,8 @@ onnx>=1.22
 onnxslim>=0.1.40
 onnxruntime>=1.20
 pillow>=13
+# What CLIP needs. CLIP itself has no release on PyPI and so no hash to pin; only
+# evaluate.py --prompt uses it (README, "Setup").
+ftfy>=6
+regex
+tqdm

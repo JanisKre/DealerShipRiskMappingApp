@@ -22,6 +22,12 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+# Read by Ultralytics when it is imported, so set here, before any script does that.
+# Loading a .pt file rebuilds known model classes only, never other code (checkpoints.py).
+os.environ["ULTRALYTICS_SAFE_LOAD"] = "1"
+# Nothing is installed on the side: the environment is what requirements.lock.txt says.
+os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+
 TILE_PX = 640
 TARGET_GSD_M = 0.10
 

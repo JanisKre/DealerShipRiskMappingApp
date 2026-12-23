@@ -15,8 +15,9 @@ other systems needs `--device cpu` and is slow.
 1. Run `training/start_studio.sh --check` and tell the user what is missing
    (venv, Python packages, `node_modules`, the UI build, data).
 2. Run `training/start_studio.sh --no-browser` **in the background**. It creates
-   `training/.venv` (Python 3.11/3.12), installs `requirements.txt`, runs
-   `npm ci` and `npm run build:studio` when needed, and then starts the
+   `training/.venv` (Python 3.11/3.12), installs the locked packages
+   (`requirements.lock.txt`, `requirements.lock-py311.txt`) when the lock
+   changed, runs `npm ci` and `npm run build:studio` when needed, and then starts the
    server. The first run downloads PyTorch and takes several minutes.
 3. Wait for the line `training studio at http://127.0.0.1:8770/`, then open
    that URL for the user (built-in browser or `open http://127.0.0.1:8770`).
@@ -48,6 +49,10 @@ a clone starts with an empty `training/data/`. Get to the first labels:
 
 ## Rules
 
+- Weights that were not trained on this machine are untrusted: a `.pt` file is a
+  pickle and can run code. Load them only through `checkpoints.load_model`,
+  never with `YOLO(...)` or `torch.load`; check one with
+  `python checkpoints.py check <file>`.
 - Never commit anything under `training/data`, `runs`, `export`, weights or
   `studio-dist` (all git-ignored).
 - `Installieren` replaces the app's model in

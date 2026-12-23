@@ -8,8 +8,10 @@ modules are imported, so nothing under training/data, runs/ or export/ is touche
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -114,6 +116,52 @@ class Saving(unittest.TestCase):
         with self.assertRaises(review.TileError) as err:
             review.validate_boxes([far])
         self.assertEqual(err.exception.code, "box_outside_tile")
+
+
+class ReviewServer(unittest.TestCase):
+    """review.py's own page: the same rules as the studio for who may change labels."""
+
+    STEM = "NW-rev__0_0"
+
+    def setUp(self):
+        shutil.rmtree(DATA, ignore_errors=True)
+        write_tile(review.AUTOLABEL, self.STEM, [box()])
+        # The port is part of the handler (allowed hosts), so it is known only after binding.
+        self.server = review.HTTPServer(("127.0.0.1", 0), review.BaseHTTPRequestHandler)
+        self.port = self.server.server_port
+        self.server.RequestHandlerClass = review.make_handler(review.Store(audit=False), self.port, "right-token")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self, method: str, path: str, body: str | None = None, **headers: str):
+        con = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(con.close)
+        con.request(method, path, body, headers)
+        res = con.getresponse()
+        return res.status, res.headers, res.read().decode()
+
+    def test_changes_need_the_token_of_this_start(self):
+        body = json.dumps({"boxes": [box(decision="car")], "done": False})
+        path = f"/api/tile/{self.STEM}"
+        for token in ({}, {"X-Review-Token": "wrong"}):
+            self.assertEqual(self.request("POST", path, body, **{"Content-Type": "application/json"}, **token)[0], 403)
+        self.assertIsNone(json.loads((review.AUTOLABEL / f"{self.STEM}.json").read_text())["boxes"][0]["decision"])
+        self.assertEqual(self.request("POST", path, body, **{"Content-Type": "application/json", "X-Review-Token": "right-token"})[0], 200)
+        self.assertEqual(json.loads((review.AUTOLABEL / f"{self.STEM}.json").read_text())["boxes"][0]["decision"], "car")
+
+    def test_the_page_cannot_be_framed_and_runs_only_its_own_script(self):
+        status, headers, page = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        policy = headers["Content-Security-Policy"]
+        self.assertIn("frame-ancestors 'none'", policy)
+        nonce = re.search(r"script-src 'nonce-([\w-]+)'", policy)[1]
+        self.assertEqual(re.findall(r"<script[^>]*>", page), [f'<script nonce="{nonce}">'])
+        self.assertIn('content="right-token"', page)
+        self.assertNotIn("__REVIEW_", page)
+        self.assertNotIn(nonce, self.request("GET", "/")[1]["Content-Security-Policy"])
+        self.assertEqual(self.request("GET", "/api/state")[1]["X-Frame-Options"], "DENY")
 
 
 class Rounds(unittest.TestCase):

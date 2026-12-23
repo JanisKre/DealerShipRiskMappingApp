@@ -19,8 +19,8 @@ training/start_studio.sh            # sets up what is missing, then opens the st
 training/start_studio.sh --check    # only lists what is missing
 ```
 
-The script creates `.venv` (Python 3.11 or 3.12), installs
-`requirements.txt`, runs `npm ci` and `npm run build:studio` in
+The script creates `.venv` (Python 3.11 or 3.12), installs the locked
+packages, also when the lock changed since the last start, runs `npm ci` and `npm run build:studio` in
 `desktop-app/` when needed, and starts `studio.py`; extra options such as
 `--port 8771` are passed through. With Claude Code, saying "start the
 training studio" does the same (see `.claude/skills/training-studio`).
@@ -61,7 +61,7 @@ work on the command line:
    the open state orthophoto services.
 4. **Startgewichte laden**: downloads `yolo11s-obb.pt` (DOTA, about 20 MB)
    from Ultralytics' GitHub release into `training/` (in a sandbox: into
-   the data folder). This is the only studio step that goes online.
+   the data folder) and checks its SHA-256. This is the only studio step that goes online.
 5. **Erste Vorschläge berechnen**: `autolabel.py --weights yolo11s-obb.pt
    --dota` fills the Labeln queue (`data/autolabel/`) with the start
    weights' vehicle boxes (DOTA classes 9/10 only, tiles shrunk to 448 px).
@@ -78,17 +78,48 @@ work on the command line:
 ```bash
 cd training
 python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes --only-binary :all: -r requirements.lock.txt   # Python 3.11: requirements.lock-py311.txt
 
-# Labelling GUI in its own venv (it pins its own Qt and onnxruntime)
+# Labelling GUI X-AnyLabeling in its own venv (it needs its own Qt; GPL-3.0, local tool only)
 python3.12 -m venv .venv-label
-.venv-label/bin/pip install "x-anylabeling-cvhub[cpu]==4.1.0"   # GPL-3.0, local tool only
+.venv-label/bin/pip install --require-hashes --only-binary :all: -r requirements-label.lock.txt
 ```
 
-`requirements.txt` keeps `torch`, `onnx` and `pillow` above the releases
-with known security advisories. On macOS with Python < 3.13, Ultralytics'
-export check asks for `onnx<1.18`; run step 9 with `YOLO_AUTOINSTALL=false`
-so it does not silently downgrade to a vulnerable `onnx`.
+The locks pin every package, also the indirect ones, with its version and
+hashes, for macOS, Linux and Windows. pip then refuses anything else, so a
+new or swapped release on PyPI does not reach the machine by itself.
+`start_studio.sh` installs the lock again when it changed; to get rid of
+packages that are no longer in it, delete `.venv` first. The ranges are in
+`requirements.txt` and `requirements-label.txt`; each lock names the command
+that compiles it. Dependabot raises `requirements.lock.txt`. Afterwards
+recompile the lock for Python 3.11, and after a torch update both.
+
+The scripts turn off Ultralytics' habit of installing packages by itself
+(`YOLO_AUTOINSTALL`, `common.py`). On macOS its export check would otherwise
+replace `onnx` with an old, vulnerable version.
+
+`evaluate.py --prompt` (open-vocabulary models) needs CLIP, which is not on
+PyPI and so has no hash to pin. Install it by its commit when you need it:
+
+```bash
+pip install --no-deps "clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40"
+```
+
+### Model files from elsewhere
+
+A `.pt` file is a Python pickle, and loading one normally can run any code in
+it. `checkpoints.py` therefore stands between every script and such a file:
+
+- All scripts load weights with `checkpoints.load_model`, which rebuilds known
+  model classes only (Ultralytics' restricted loading) and refuses the rest.
+- The start weights `yolo11s-obb.pt`, `yolo26s-obb.pt` and `yolo26x-obb.pt`
+  are compared with the SHA-256 written down there before every use.
+- `package_job.py import` and `hub_publish.py verify` accept a checkpoint only
+  if it holds nothing but the exact names our own models need.
+
+`python checkpoints.py check <file>` does the last check for a single file. If
+a new Ultralytics version needs another name, the message says which; look it
+up before adding it to the list.
 
 ## Studio: the whole pipeline in the browser
 
@@ -166,7 +197,7 @@ compare the round under "Modelle" and install it when it is better. Only
 sites rather than single tiles.
 
 The studio binds to 127.0.0.1, refuses other hosts and origins and needs a
-per-start token for every write. Job logs, rounds and evaluation results are
+per-start token for every write; so does `review.py`. Job logs, rounds and evaluation results are
 in `data/studio/` (git-ignored like all of `data/`). Steps run detached:
 closing the page or stopping the studio does not stop a training run. If
 the job driver itself dies, the job shows as "unterbrochen"; "Abbrechen"
@@ -572,8 +603,9 @@ label snapshot, dataset hash, code commit, environment); `passport.py
 backfill <run> --start <weights> --data state-dop` writes one for older
 runs. `package_job.py pack --tag a --seeds 1 2 3` bundles code, the train and validation split
 and the start weights for a rented GPU (never the test split);
-`package_job.py import` brings the run back with its passport. Python
-versions are pinned in `requirements.lock.txt`.
+`package_job.py import` brings the run back with its passport. The rented
+machine counts as untrusted: import checks the checkpoints first, overwrites
+nothing and leaves `last.pt` behind. Both machines install the same lock.
 
 **Release candidate.** `python release_candidate.py <run> --repo-id
 <owner>/<repo>` exports the ONNX, chooses the base confidence on
@@ -628,10 +660,14 @@ If nothing was released, treat a failure as a possible break-in to the
 Hugging Face account: check its tokens, Trusted Publishers and commits. Edit
 the card only through a new release, not on the Hub.
 
+The same workflow compares the browser demo (below) with
+`space-files.json`, the hashes of the files that were uploaded.
+
 **Browser demo.** `desktop-app/src/space` is a page that counts vehicles in
 one image in the visitor's browser, made to be published by hand as a static
 Hugging Face Space. Its [README](../desktop-app/src/space/README.md) has the
-steps.
+steps. With every upload, write the list the daily check compares with and
+commit it: `python hub_watch.py list space-dist > space-files.json`.
 
 ## Training on the MacBook Air M4 (16 GB)
 

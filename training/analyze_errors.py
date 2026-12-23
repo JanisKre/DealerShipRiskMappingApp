@@ -28,9 +28,9 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
-from ultralytics import YOLO  # noqa: E402
 
 from autolabel import DEFAULT_WEIGHTS, match, val_sites  # noqa: E402
+from checkpoints import load_model  # noqa: E402
 from common import DATA, RAW, TARGET_GSD_M, TILE_PX, corrected_labels, site_of  # noqa: E402
 
 ERRORS = DATA / "errors"
@@ -89,7 +89,7 @@ def main() -> None:
     images = sorted(p for p in (DATA / "dataset" / "images" / "val").glob("*.jpg") if site_of(p) in sites)
     if not images:
         raise SystemExit("no validation tiles — run make_dataset.py first")
-    model = YOLO(args.weights)
+    model = load_model(args.weights)
     counts = {"tp": 0, "fn": Counter(), "fp": Counter(), "fn_n": 0, "fp_n": 0, "gt_tags": Counter()}
     per_site: dict[str, Counter] = defaultdict(Counter)
     examples: dict[str, list] = {"fn": [], "fp": []}

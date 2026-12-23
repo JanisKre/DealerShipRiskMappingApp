@@ -58,6 +58,13 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    # requirements.lock.txt is raised pin by pin, with the new hashes. Left out:
+    # the lock for Python 3.11 (the newest numpy and others dropped it) and the
+    # labelling tool (Qt's packages only fit together). Both are recompiled by
+    # hand, see their headers; Dependabot alerts still cover them.
+    exclude-paths:
+      - "requirements.lock-py311.txt"
+      - "requirements-label*.txt"
     # Only touch requirements.txt when a range excludes the new release;
     # raising lower bounds every month is noise for a local training setup.
     versioning-strategy: increase-if-necessary
@@ -68,6 +75,13 @@ updates:
     ignore:
       - dependency-name: "mpmath"
         versions: [">=1.4"]
+      # torch for Linux wants exact versions of these. They come with the
+      # recompile after a torch update (header of requirements.lock.txt).
+      - dependency-name: "cuda-*"
+      - dependency-name: "nvidia-cu*"
+      - dependency-name: "nvidia-nccl*"
+      - dependency-name: "nvidia-nv*"
+      - dependency-name: "triton"
     groups:
       pip-security:
         applies-to: security-updates

@@ -1,0 +1,16 @@
+# The labelling tool X-AnyLabeling (GPL-3.0, local tool only) in its own venv,
+# training/.venv-label: it needs its own Qt. Ranges only; what gets installed is
+# requirements-label.lock.txt (README, "Setup"). The lower bounds keep releases with
+# known advisories out: it opens image files, and asks for no minimum itself.
+x-anylabeling-cvhub[cpu]==4.1.0
+pillow>=13
+certifi>=2026.10.18
+filelock>=4.3.0
+# The tool caps Qt at 6.9 on Linux only. Without these lines the lock would hold the old
+# Qt, with its built-in browser engine, for macOS and Windows as well.
+PyQt6<6.10; sys_platform == "linux"
+PyQt6-WebEngine<6.10; sys_platform == "linux"
+PyQt6>=6.11; sys_platform != "linux"
+PyQt6-Qt6>=6.11; sys_platform != "linux"
+PyQt6-WebEngine>=6.11; sys_platform != "linux"
+PyQt6-WebEngine-Qt6>=6.11; sys_platform != "linux"

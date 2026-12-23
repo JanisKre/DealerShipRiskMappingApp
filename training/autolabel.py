@@ -60,7 +60,7 @@ os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
-from ultralytics import YOLO  # noqa: E402
+from checkpoints import load_model  # noqa: E402 — before ultralytics: sets how it loads weights
 from ultralytics.utils.metrics import batch_probiou  # noqa: E402
 from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
@@ -416,8 +416,8 @@ def main() -> None:
         raise SystemExit("no tiles to label")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    model = YOLO(args.weights)
-    second = YOLO(args.second) if args.second else None
+    model = load_model(args.weights)
+    second = load_model(args.second) if args.second else None
     held_out = test_sites()
     if args.audit:
         import snapshot

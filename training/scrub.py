@@ -76,8 +76,9 @@ def scrub_onnx(path: Path) -> None:
 def scrub_checkpoint(path: Path) -> None:
     import torch  # noqa: PLC0415
 
-    # weights_only=False runs the pickle: only for checkpoints trained on this machine.
-    load = lambda: torch.load(path, map_location="cpu", weights_only=False)  # noqa: E731
+    from checkpoints import load_checkpoint  # noqa: PLC0415
+
+    load = lambda: load_checkpoint(path)  # noqa: E731 — refuses a file with anything but a model in it
     checkpoint = load()
     for key, value in checkpoint.items():
         if isinstance(value, torch.nn.Module):

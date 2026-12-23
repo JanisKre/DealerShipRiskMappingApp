@@ -5,8 +5,8 @@
 #   training/start_studio.sh --port 8771     # any studio.py option is passed through
 #   training/start_studio.sh --check         # only report what is missing, change nothing
 #
-# It creates training/.venv (Python 3.11 or 3.12), installs requirements.txt
-# when it changed, runs `npm ci` in desktop-app/ when node_modules is missing,
+# It creates training/.venv (Python 3.11 or 3.12), installs the locked packages when
+# the lock changed (requirements.lock.txt, or requirements.lock-py311.txt), runs `npm ci` in desktop-app/ when node_modules is missing,
 # rebuilds the studio UI when its sources are newer than the build, and then
 # starts studio.py. Set TRAINING_DATA_DIR / TRAINING_APP_MODELS_DIR to work in
 # a sandbox instead of training/data and the app's model folder.
@@ -37,11 +37,27 @@ find_python() {
 }
 
 # --- Python environment ------------------------------------------------------
-req_hash="$(shasum "$TRAINING/requirements.txt" | cut -d' ' -f1)"
+# The lock for the venv's Python version. It pins every package with its hashes, so a new
+# or swapped release on PyPI never gets in here by itself.
+lock_file() {
+  case "$("$VENV/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" in
+    3.12) echo "$TRAINING/requirements.lock.txt" ;;
+    3.11) echo "$TRAINING/requirements.lock-py311.txt" ;;
+    *)
+      echo "training/.venv needs Python 3.11 or 3.12. Delete the folder and run this again." >&2
+      return 1
+      ;;
+  esac
+}
+# Compared with the hash of the last install, so that a changed lock updates the venv.
+packages_current() {
+  [[ "$(cat "$VENV/.requirements-hash" 2>/dev/null)" == "$(shasum -a 256 "$1" | cut -d' ' -f1)" ]]
+}
 if [[ ! -x "$VENV/bin/python" ]]; then
   missing+=("Python venv (training/.venv)")
-elif [[ "$(cat "$VENV/.requirements-hash" 2>/dev/null)" != "$req_hash" ]]; then
-  missing+=("Python packages (requirements.txt changed or never installed)")
+else
+  lock="$(lock_file)"
+  packages_current "$lock" || missing+=("Python packages (${lock##*/} changed or never installed)")
 fi
 
 # --- Node / studio UI ----------------------------------------------------------
@@ -78,11 +94,12 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   say "Creating training/.venv with $PY"
   "$PY" -m venv "$VENV"
 fi
-if [[ "$(cat "$VENV/.requirements-hash" 2>/dev/null)" != "$req_hash" ]]; then
+lock="$(lock_file)"
+if ! packages_current "$lock"; then
   say "Installing Python packages (first time takes a few minutes)"
-  "$VENV/bin/pip" install --upgrade pip >/dev/null
-  "$VENV/bin/pip" install -r "$TRAINING/requirements.txt"
-  echo "$req_hash" >"$VENV/.requirements-hash"
+  # Built packages only: building one would fetch its build tools without a hash.
+  "$VENV/bin/python" -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r "$lock"
+  shasum -a 256 "$lock" | cut -d' ' -f1 >"$VENV/.requirements-hash"
 fi
 if [[ ! -d "$APP/node_modules" ]]; then
   say "Installing Node packages (npm ci)"

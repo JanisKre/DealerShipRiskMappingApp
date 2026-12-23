@@ -27,9 +27,9 @@ import shutil
 from pathlib import Path
 
 import onnxruntime as ort
-from ultralytics import YOLO
 
 import passport
+from checkpoints import load_model
 from common import APP_MODELS_DIR, DATA, EXPORT, RUNS, TARGET_GSD_M
 
 NAME = "dealer_vehicles"
@@ -104,7 +104,7 @@ def main() -> None:
     ap.add_argument("--install-dir", default=str(DEFAULT_INSTALL_DIR))
     args = ap.parse_args()
 
-    model = YOLO(args.weights)
+    model = load_model(args.weights)
     task = model.task
     if task not in ("obb", "detect"):
         raise SystemExit(f"unsupported task {task}")

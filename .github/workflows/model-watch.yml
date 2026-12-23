@@ -10,6 +10,9 @@ name: Watch the model on Hugging Face
 # model to Hugging Face". No Hub token and no download from the Hub. The repo
 # id is written here on purpose: a repository variable can be changed without
 # a commit.
+#
+# The browser demo (a Space) is checked the same way, against the list of its
+# files in training/space-files.json, which is updated with every upload.
 
 on:
   schedule:
@@ -25,6 +28,7 @@ jobs:
     timeout-minutes: 10
     env:
       HUB_REPO: JanisKre/dealer-vehicles-obb
+      SPACE_REPO: JanisKre/vehicle-counter
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -43,5 +47,13 @@ jobs:
         run: |
           python3 training/hub_watch.py check "$RUNNER_TEMP/hub" --repo-id "$HUB_REPO" || {
             echo "::error::The Hugging Face repo is not the newest model release. If a release is not mirrored yet, run the publish workflow; otherwise check the Hub account."
+            exit 1
+          }
+      # Also when the model check failed: they are separate repos.
+      - name: Compare the browser demo with its file list
+        if: ${{ !cancelled() }}
+        run: |
+          python3 training/hub_watch.py space training/space-files.json --repo-id "$SPACE_REPO" || {
+            echo "::error::The Hugging Face Space differs from training/space-files.json. If it was just uploaded, commit the new list; otherwise check the Hub account."
             exit 1
           }

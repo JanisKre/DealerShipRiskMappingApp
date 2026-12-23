@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="review-token" content="__REVIEW_TOKEN__">
 <title>Label-Prüfung</title>
 <style>
   :root {
@@ -64,8 +65,9 @@
     <div id="msg"></div>
   </aside>
 </main>
-<script>
+<script nonce="__REVIEW_NONCE__">
 "use strict";
+const HEADERS = { "Content-Type": "application/json", "X-Review-Token": document.querySelector('meta[name="review-token"]').content };
 const CAR = { w: 46, h: 19 };        // 4.6 m x 1.9 m at 0.10 m/px
 const LARGE = { w: 75, h: 26 };      // 7.5 m x 2.6 m
 const ZOOM_SRC = 112;                // 11.2 m around the box
@@ -197,7 +199,7 @@ function render() {
 }
 
 async function api(path, body) {
-  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const res = await fetch(path, body ? { method: "POST", headers: HEADERS, body: JSON.stringify(body) } : {});
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
   return res.json();
 }
@@ -316,7 +318,7 @@ function undo() {
 
 window.addEventListener("beforeunload", () => {
   if (dirty && tile) fetch(`/api/tile/${state.tiles[index].stem}`, {
-    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ boxes: tile.boxes, done: false }) });
+    method: "POST", keepalive: true, headers: HEADERS, body: JSON.stringify({ boxes: tile.boxes, done: false }) });
 });
 
 document.addEventListener("keydown", async (ev) => {

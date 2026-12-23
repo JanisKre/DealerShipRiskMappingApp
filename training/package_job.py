@@ -15,31 +15,42 @@ the rented machine afterwards.
 The job runs train_candidates.py there (release recipe, several seeds, validation
 sweep per seed). `import` copies the runs back and completes their passports with
 what only this machine knows: the label snapshot, the code commit and the split hashes.
+Nothing is imported until everything passed: a checkpoint may hold only what one of our
+models needs (checkpoints.py), and no run or evaluation file is overwritten. last.pt stays
+behind; it is only good for resuming a run, with paths of the other machine.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import tarfile
 import tempfile
 from pathlib import Path
 
+import checkpoints
 import passport
 import snapshot
 from common import DATA, EXPORT, ROOT, RUNS, VAL_SITES, find_base_weights, sha256_file, write_json_atomic
 
 CODE = [
     "common.py", "train.py", "train_candidates.py", "evaluate.py", "stats.py", "test_ledger.py",
-    "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "requirements.txt",
+    "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "checkpoints.py",
+    "requirements.lock.txt", "requirements.lock-py311.txt",
 ]
+RUN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # as studio.py accepts it
+RUN_FILES = (".csv", ".jpg", ".json", ".png", ".yaml")
 RUN_SH = """#!/usr/bin/env bash
 # Training job for a rented GPU. Creates a venv, trains the seeds, packs the runs.
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 -m venv .venv
-.venv/bin/pip install --quiet -r code/requirements.txt
+# Python 3.11 has its own lock. Only the listed files are accepted, as built packages.
+lock=code/requirements.lock.txt
+.venv/bin/python -c 'import sys; sys.exit(sys.version_info[:2] != (3, 11))' && lock=code/requirements.lock-py311.txt
+.venv/bin/pip install --quiet --require-hashes --only-binary :all: -r "$lock"
 export TRAINING_DATA_DIR="$PWD/data" TRAINING_NO_SNAPSHOT=1 YOLO_OFFLINE=1
 printf 'path: %s\\ntrain: images/train\\nval: images/val\\nnames:\\n  0: vehicle\\n' "$PWD/data/dataset" > data/dataset.yaml
 cd code
@@ -51,12 +62,16 @@ echo "done: results-{tag}.tar.gz (bring it back with: python package_job.py impo
 
 
 def cmd_pack(args) -> None:
+    if not all(RUN_NAME.fullmatch(f"cand-{args.tag}-s{seed}") for seed in args.seeds):
+        raise SystemExit(f"--tag {args.tag!r}: lower-case letters, digits and - only")
     dataset = DATA / "dataset"
     if not (dataset / "images" / "train").exists():
         raise SystemExit("no data/dataset — run make_dataset.py first")
     weights = find_base_weights(args.model) or (Path(args.model) if Path(args.model).is_file() else None)
     if weights is None:
         raise SystemExit(f"start weights {args.model} not found")
+    if weights.name in checkpoints.START_WEIGHTS:
+        checkpoints.verified(weights)
     name = f"job-{args.tag}"
     out_dir = EXPORT / "jobs"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -105,6 +120,30 @@ def safe_members(tar: tarfile.TarFile, prefix: tuple[str, ...]):
         yield m
 
 
+def import_problems(runs: list[Path], evals: list[Path]) -> list[str]:
+    """Why results must not be imported; empty when they may. Loads no checkpoint."""
+    found = []
+    for run in runs:
+        if not run.is_dir() or not RUN_NAME.fullmatch(run.name):
+            found.append(f"not a run folder: {run.name!r}")
+            continue
+        if (RUNS / run.name).exists():
+            found.append(f"{RUNS / run.name} exists — not overwritten (move it away first)")
+        if not (run / "weights" / "best.pt").is_file():
+            found.append(f"{run.name} has no weights/best.pt")
+        for best in sorted(run.rglob("best.pt")):
+            found += [f"{best.relative_to(run.parent)}: {p}" for p in checkpoints.problems(best)]
+    for f in evals:
+        if (DATA / "studio" / "evals" / f.name).exists():
+            found.append(f"{DATA / 'studio' / 'evals' / f.name} exists — not overwritten (move it away first)")
+    return found
+
+
+def left_out(folder: str, names: list[str]) -> set[str]:
+    """What copying a run leaves out: everything but best.pt, plots, tables and settings."""
+    return {n for n in names if (Path(folder) / n).is_file() and n != "best.pt" and Path(n).suffix.lower() not in RUN_FILES}
+
+
 def cmd_import(args) -> None:
     src = Path(args.results)
     tag = src.name.removeprefix("results-").removesuffix(".tar.gz")
@@ -114,11 +153,12 @@ def cmd_import(args) -> None:
         with tarfile.open(src) as tar:
             tar.extractall(tmp, members=list(safe_members(tar, ("runs", "studio"))), filter="data")
         runs = sorted((Path(tmp) / "runs").iterdir()) if (Path(tmp) / "runs").exists() else []
+        evals = sorted((Path(tmp) / "studio" / "evals").glob("*.json"))
+        if found := import_problems(runs, evals):
+            raise SystemExit("nothing imported:\n" + "\n".join(f"  {p}" for p in found))
         for run_dir in runs:
             dest = RUNS / run_dir.name
-            if dest.exists():
-                raise SystemExit(f"{dest} exists — not overwritten")
-            shutil.copytree(run_dir, dest)
+            shutil.copytree(run_dir, dest, ignore=left_out)
             p = passport.load(run_dir.name)
             if p:
                 p.setdefault("dataset", {})
@@ -129,10 +169,9 @@ def cmd_import(args) -> None:
                 p["trainedOn"] = "rented GPU (package_job.py)"
                 passport.write(run_dir.name, p)
             print(f"imported {dest}")
-        evals = Path(tmp) / "studio" / "evals"
-        if evals.exists():
-            for f in evals.glob("*.json"):
-                shutil.copy2(f, DATA / "studio" / "evals" / f.name)
+        for f in evals:
+            (DATA / "studio" / "evals").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, DATA / "studio" / "evals" / f.name)
 
 
 def main() -> None:

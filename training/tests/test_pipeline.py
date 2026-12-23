@@ -17,14 +17,17 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_studio  # noqa: E402,F401  (sets the one sandbox env before any training module loads)
+import checkpoints  # noqa: E402
 import common  # noqa: E402
 import geometry  # noqa: E402
 import gold  # noqa: E402
@@ -37,7 +40,7 @@ import snapshot  # noqa: E402
 import stats  # noqa: E402
 import test_ledger  # noqa: E402
 import vlm_review  # noqa: E402
-from reviewers.base import ReviewerError, check_url, parse_answers  # noqa: E402
+from reviewers.base import ReviewerError, check_url, parse_answers, post_json  # noqa: E402
 
 HAS_TORCH = importlib.util.find_spec("torch") is not None and importlib.util.find_spec("ultralytics") is not None
 
@@ -133,6 +136,43 @@ class Reviewers(unittest.TestCase):
         self.assertFalse(cloud.local)
         self.assertEqual(cloud.host, "ollama.com")
         self.assertTrue(Reviewer("o", "openai", "qwen2.5vl:7b", "http://localhost:11434/v1").local)
+
+    def test_the_key_does_not_follow_a_redirect(self):
+        seen = []
+
+        class Target(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):  # noqa: N802
+                seen.append(dict(self.headers))
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            do_POST = do_GET  # noqa: N815
+
+        target = HTTPServer(("127.0.0.1", 0), Target)
+
+        class Redirect(Target):
+            def do_POST(self):  # noqa: N802
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(int(self.path[1:]))
+                self.send_header("Location", f"http://localhost:{target.server_port}/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        first = HTTPServer(("127.0.0.1", 0), Redirect)
+        for server in (target, first):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        for code in (301, 302, 303, 307, 308):
+            with self.assertRaisesRegex(ReviewerError, "redirect"):
+                post_json(f"http://127.0.0.1:{first.server_port}/{code}", {}, {"x-api-key": "test"}, 10)
+        self.assertEqual(seen, [])
+        self.assertEqual(post_json(f"http://127.0.0.1:{target.server_port}/", {}, {"x-api-key": "test"}, 10), {})
 
     def test_requests_fit_current_models(self):
         """Claude and OpenAI's reasoning models refuse a temperature; thinking counts against max_tokens."""
@@ -577,13 +617,14 @@ class HubPublish(unittest.TestCase):
         ):
             return hub_publish.upload(make_hub(self.tmp), "o/r", "model-dealer-vehicles-2026-12-08-unit"), calls
 
-    def test_checkpoint_with_foreign_imports_is_refused(self):
-        path = self.tmp / "best.pt"
-        for imports, expected in (("ccollections\nOrderedDict\n", []), ("cposix\nsystem\n", ["posix.system"]), ("cbuiltins\neval\n", ["builtins.eval"])):
-            path.write_bytes(fake_checkpoint(imports))
-            self.assertEqual(hub_publish.unexpected_pickle_imports(path), expected)
-        path.write_bytes(b"cposix\nsystem\n.")
-        self.assertTrue(hub_publish.unexpected_pickle_imports(path))
+    def test_a_checkpoint_with_foreign_imports_is_not_published(self):
+        hub = make_hub(self.tmp)
+        (hub / "best.pt").write_bytes(fake_checkpoint("ctorch.hub\nload\n"))
+        sha = common.sha256_file(hub / "best.pt")
+        passport_file = hub / "passport.json"
+        passport_file.write_text(json.dumps({**json.loads(passport_file.read_text()), "weightsSha256": sha}))
+        scrub.write_sums(hub)
+        self.assertEqual(hub_publish.verify(hub), ["best.pt: imports torch.hub.load"])
 
     def test_email_address_is_refused(self):
         hub = make_hub(self.tmp)
@@ -666,7 +707,7 @@ class Scrub(unittest.TestCase):
         with mock.patch.dict(scrub.SCRUBBERS, {".pt": fake}):
             changed = scrub.scrub_hub(hub)
         scrub.write_sums(hub)
-        with mock.patch.object(hub_publish, "unexpected_pickle_imports", return_value=[]):  # best.pt is plain text here
+        with mock.patch.object(checkpoints, "problems", return_value=[]):  # best.pt is plain text here
             self.assertEqual(hub_publish.verify(hub), [])
         self.assertEqual(changed["best.pt"], {"scored": old_sha, "published": common.sha256_file(hub / "best.pt")})
         report = json.loads((hub / "eval" / "report.json").read_text())

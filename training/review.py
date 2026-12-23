@@ -31,6 +31,7 @@ import hashlib
 import json
 import math
 import re
+import secrets
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -307,19 +308,28 @@ class Store:
 # --- HTTP ------------------------------------------------------------------------
 
 
-def make_handler(store: Store, port: int):
+def make_handler(store: Store, port: int, token: str):
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):  # quiet
             pass
 
-        def send(self, status: int, body: bytes, ctype: str) -> None:
+        def send(self, status: int, body: bytes, ctype: str, nonce: str = "") -> None:
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            # The page's one script is inline, so it is allowed by a nonce that changes with every load.
+            script = f"'nonce-{nonce}'" if nonce else "'none'"
+            self.send_header(
+                "Content-Security-Policy",
+                f"default-src 'self'; script-src {script}; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            )
             self.end_headers()
             self.wfile.write(body)
 
@@ -344,7 +354,9 @@ def make_handler(store: Store, port: int):
             if not self.guard():
                 return
             if self.path == "/":
-                self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                nonce = secrets.token_urlsafe(16)
+                page = PAGE.read_text(encoding="utf-8").replace("__REVIEW_TOKEN__", token).replace("__REVIEW_NONCE__", nonce)
+                self.send(200, page.encode(), "text/html; charset=utf-8", nonce)
             elif self.path == "/api/state":
                 self.json(store.summary())
             elif self.path.startswith("/api/tile/") and (stem := self.stem_from("/api/tile/")):
@@ -356,6 +368,10 @@ def make_handler(store: Store, port: int):
 
         def do_POST(self) -> None:  # noqa: N802
             if not self.guard():
+                return
+            if not secrets.compare_digest(self.headers.get("X-Review-Token", "").encode(), token.encode()):
+                # The usual cause: review.py was restarted and the open page has the old token.
+                self.json({"error": "reload the page: review.py was restarted"}, HTTPStatus.FORBIDDEN)
                 return
             stem = self.stem_from("/api/tile/") if self.path.startswith("/api/tile/") else None
             length = int(self.headers.get("Content-Length") or 0)
@@ -389,7 +405,7 @@ def main() -> None:
     open_q = sum(t["questions"] for t in summary["tiles"] if not t["done"])
     print(f"{len(summary['tiles'])} tiles, {open_q} open questions")
     url = f"http://127.0.0.1:{args.port}/"
-    server = HTTPServer(("127.0.0.1", args.port), make_handler(store, args.port))
+    server = HTTPServer(("127.0.0.1", args.port), make_handler(store, args.port, secrets.token_urlsafe(24)))
     print(f"review at {url} — Ctrl+C to stop")
     if not args.no_browser:
         webbrowser.open(url)

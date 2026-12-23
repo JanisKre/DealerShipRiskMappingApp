@@ -22,8 +22,7 @@ from pathlib import Path
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from ultralytics import YOLO  # noqa: E402
-
+from checkpoints import load_model  # noqa: E402
 from common import DATA, TILE_PX, label_path, reviewed_sites, site_of, write_classes_file, write_obb_labels  # noqa: E402
 
 # DOTA-v1 class ids in Ultralytics' *-obb.pt weights
@@ -33,7 +32,7 @@ DOTA_TO_OURS = {10: 0, 9: 1}  # small vehicle → car, large vehicle → large_v
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--images", default=str(DATA / "raw"))
-    ap.add_argument("--model", default="yolo11s-obb.pt", help="DOTA-pretrained weights, downloaded on first use")
+    ap.add_argument("--model", default="yolo11s-obb.pt", help="DOTA-pretrained weights, downloaded on first use and checked against their SHA-256")
     ap.add_argument("--classes", choices=["dota", "own"], default="dota", help="'own' for a model trained by train.py")
     ap.add_argument("--imgsz", type=int, help="default 448 for DOTA weights, 640 for own")
     ap.add_argument("--conf", type=float, default=0.15)
@@ -42,7 +41,7 @@ def main() -> None:
     args = ap.parse_args()
 
     imgsz = args.imgsz or (448 if args.classes == "dota" else 640)
-    model = YOLO(args.model)
+    model = load_model(args.model)
     images = sorted(Path(args.images).glob("*.jpg"))
     done = reviewed_sites()
     todo = [p for p in images if site_of(p) not in done and (args.overwrite or not label_path(p).exists())]

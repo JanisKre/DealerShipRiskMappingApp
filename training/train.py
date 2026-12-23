@@ -32,8 +32,7 @@ from pathlib import Path
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from ultralytics import YOLO  # noqa: E402
-
+from checkpoints import load_model  # noqa: E402
 from common import DATA, DATASET_YAML, RUNS  # noqa: E402
 
 RUN_DIR = RUNS
@@ -91,8 +90,8 @@ def main() -> None:
 
     if args.resume:
         last = RUN_DIR / args.name / "weights" / "last.pt"
-        YOLO(str(last)).train(resume=True)
-        start = YOLO(str(last)).overrides.get("model", "unknown")
+        load_model(last).train(resume=True)
+        start = load_model(last).overrides.get("model", "unknown")
         write_passport(args.name, str(start), {"resumed": True}, Path(args.data))
         return
 
@@ -119,7 +118,7 @@ def main() -> None:
         "scale": 0.3,
         "hsv_h": args.hsv_h,
     }
-    YOLO(args.model).train(**train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
+    load_model(args.model).train(**train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
     write_passport(args.name, args.model, {**train_args, "recipe": args.recipe, "model": args.model}, Path(args.data))
 
 

@@ -12,15 +12,17 @@ that folder; it only reads it:
 `verify` refuses a folder whose SHA256SUMS does not match, that holds files not listed
 there, whose report is not publishable, whose lineage contains a research-only or
 unknown source, whose manifest lacks what the app needs, whose model card lacks its
-YAML header, or that holds a local path such as /Users/<name> (scrub.py removes them). `upload` runs `verify` first, needs `huggingface_hub>=1.19.0`
+YAML header, that holds a local path such as /Users/<name> (scrub.py removes them), or
+whose best.pt holds more than the model classes listed in checkpoints.py. `upload` runs
+`verify` first, needs `huggingface_hub>=1.19.0`
 (requirements-publish.txt, hash-pinned) and a token in HF_TOKEN — locally a
 fine-grained write token for that one repo, in CI the short-lived token the "Publish model to Hugging Face"
 workflow gets through Trusted Publishing (OIDC). The repo must already exist: the
 OIDC token is scoped to it and cannot create one. A tag that exists on the Hub is never
 moved; the upload stops instead.
 
-Only the standard library, licences.py and scrub.py are imported at the top, so the CI job does
-not need the training environment.
+Only the standard library, licences.py, scrub.py and checkpoints.py are imported at the top, so
+the CI job does not need the training environment.
 """
 
 from __future__ import annotations
@@ -30,15 +32,14 @@ import hashlib
 import io
 import json
 import os
-import pickletools
 import re
 import sys
 import tarfile
 import urllib.error
-import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checkpoints  # noqa: E402
 from licences import MISSING_YEAR, research_only  # noqa: E402
 from scrub import has_local_path  # noqa: E402
 
@@ -50,9 +51,6 @@ TAG = re.compile(r"^model-[a-z0-9._-]{1,60}$")
 REPO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 TEXT_SUFFIXES = (".md", ".json", ".yaml", ".cff", "")
-# What an Ultralytics checkpoint needs to load. Anything else in a pickle could run other code.
-PICKLE_MODULES = ("torch", "ultralytics", "collections")
-PICKLE_BUILTINS = ("set", "frozenset")
 MAX_BUNDLE_BYTES = 2 * 1024**3
 MAX_MEMBERS = 200
 
@@ -78,27 +76,6 @@ def read_sums(hub: Path) -> dict[str, str]:
             raise ValueError(f"bad SHA256SUMS line: {line!r}")
         sums[name] = digest
     return sums
-
-
-def unexpected_pickle_imports(path: Path) -> list[str]:
-    """Names a checkpoint would import on loading that Ultralytics weights do not need.
-    Reads the opcodes only; nothing is loaded."""
-    if not zipfile.is_zipfile(path):
-        return ["not a PyTorch zip file"]
-    found = set()
-    with zipfile.ZipFile(path) as z:
-        for name in z.namelist():
-            if not name.endswith(".pkl"):
-                continue
-            for op, arg, _ in pickletools.genops(z.read(name)):
-                if op.name in ("STACK_GLOBAL", "INST"):
-                    found.add(f"{op.name} opcode")  # torch.save writes GLOBAL (protocol 2)
-                elif op.name == "GLOBAL":
-                    module, _, attr = arg.partition(" ")
-                    top = module.split(".")[0]
-                    if not (top in PICKLE_MODULES or (top in ("builtins", "__builtin__") and attr in PICKLE_BUILTINS)):
-                        found.add(f"{module}.{attr}")
-    return sorted(found)
 
 
 def verify(hub: Path) -> list[str]:
@@ -133,8 +110,8 @@ def verify(hub: Path) -> list[str]:
             problems.append(f"e-mail address in {name}")
     if problems:
         return problems
-    if odd := unexpected_pickle_imports(hub / "best.pt"):
-        problems.append(f"best.pt would import: {', '.join(odd)}")
+    # Whoever fine-tunes from best.pt loads its pickle: it may hold a model and nothing else.
+    problems += [f"best.pt: {p}" for p in checkpoints.problems(hub / "best.pt")]
 
     report = json.loads((hub / "eval" / "report.json").read_text())
     if not report.get("publishable"):

@@ -1,0 +1,46 @@
+{
+ "LICENSE": {
+  "sha256": "8d56b405468aad11f87ab5763f901e276e08d9646ff5c8481b1762b6b789e9ed",
+  "git": "fe6b9036ba1818c79c15f802a586a9711ece2b97"
+ },
+ "README.md": {
+  "sha256": "3d14a7110cc59fd64dad2650d6da9d740ca883129352cece47f9e9caf349bb37",
+  "git": "e2a8dacdd013949d91a45ea0976b351f83d75961"
+ },
+ "THIRD_PARTY_LICENSES.md": {
+  "sha256": "d1c7ca7f263e20a0a771c93b4ad9a461a1ad7c5bf863d2600a0deb22949f1284",
+  "git": "e490329f16c2cbdbd1c5c3f815f32e48e8ae0125"
+ },
+ "assets/index-CFjHPjbt.js": {
+  "sha256": "728ba9cb9412a472f0781d959451b1a7223f4dad93a5aca365070eb2f67896bc",
+  "git": "badd3e9f4956ac121a1c695219e63e5b14551078"
+ },
+ "assets/index-DTO5FvAz.css": {
+  "sha256": "fc4f10faf1069f8fd0a150947d00aa63352df85754b11b49c75218e262dd9c08",
+  "git": "f5264e0e89eb2d0153487b96f6a5de3aae516282"
+ },
+ "assets/ort-wasm-simd-threaded-qh98TCA_.wasm": {
+  "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+  "git": "8b883986f9ac577c67639c48d31f580594819789"
+ },
+ "assets/worker-7Hwlw7ap.js": {
+  "sha256": "4d61512b93631d1edd62da31e915f2d1bc54c5560bb6fe4c0b2b4bfb2620bafa",
+  "git": "9c3ff76237abcbdf1819de64abbc874432ddaa8e"
+ },
+ "favicon.svg": {
+  "sha256": "8a0cdba15585a44061f0139f722076db307a7d7bb32216b34556ea42b6181ffb",
+  "git": "812019d6f46958e20fab88c0891a7becc092f70b"
+ },
+ "index.html": {
+  "sha256": "aa60a044290bd306faf41e63d0b87a86e1347b1a13f28d21d9d5c72703217701",
+  "git": "54c432679a7ed303323ac988039bf2d12a61d4ec"
+ },
+ "sample.jpg": {
+  "sha256": "e874909cfc7e0378519d0c55dce5d33c554a97b2c81d36036010c00649a39917",
+  "git": "186cef7bca281acea27f93d5f00cbc79d66c687a"
+ },
+ "theme-init.js": {
+  "sha256": "97eb5dc1e9e9db6c2faaaa8a58c2ebc26a4eabf337454f61b15f33255ff4e551",
+  "git": "47e08fd16ea3ca67ee4d1f9f3130a9d8d16b3cf9"
+ }
+}
