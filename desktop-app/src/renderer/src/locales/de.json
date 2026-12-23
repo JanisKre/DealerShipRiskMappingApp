@@ -1038,16 +1038,20 @@
         "upToDate": "Die App ist aktuell (geprüft {{date}}).",
         "availableInstall": "Version {{version}} ist verfügbar und kann direkt installiert werden.",
         "availableManual": "Version {{version}} ist verfügbar. Lade sie von der Download-Seite herunter (diese Version ist nicht signiert und kann sich nicht selbst aktualisieren).",
+        "availableDownload": "Version {{version}} ist verfügbar. Die App lädt das Disk-Image herunter und prüft es; danach ziehst du die App in den Ordner „Programme“.",
         "downloading": "Update wird heruntergeladen… {{pct}} %",
         "ready": "Version {{version}} ist heruntergeladen und wird beim Neustart installiert",
+        "readyManual": "Version {{version}} ist heruntergeladen und geprüft. Beende die App und ziehe sie dann aus dem geöffneten Disk-Image in den Ordner „Programme“.",
         "error": "Update-Prüfung fehlgeschlagen: {{message}}",
         "progressLabel": "Download-Fortschritt des Updates",
         "checkNow": "Jetzt prüfen",
         "download": "Herunterladen",
         "openRelease": "Download-Seite öffnen",
+        "openDiskImage": "Disk-Image öffnen",
         "restart": "Neu starten und installieren",
         "toast": "Version {{version}} ist verfügbar",
-        "toastAction": "Ansehen"
+        "toastAction": "Ansehen",
+        "sidebarHint": "Update auf {{version}} verfügbar"
       },
       "diagnostics": {
         "title": "Diagnose exportieren",

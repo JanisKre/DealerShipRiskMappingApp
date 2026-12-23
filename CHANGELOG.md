@@ -7,6 +7,24 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **macOS: download the update in the app.** Until now a Mac only got a
+  link to the release page. The app now downloads the disk image for its
+  architecture, checks its size and SHA-256 against GitHub's listing of the
+  release and opens it; you drag the app into your Applications folder. An
+  Intel build running under Rosetta gets the Apple silicon build. This
+  works from this version on: 0.8.0 and older still show the link. Linux,
+  and a release without a listed checksum, keep the link.
+- **A waiting update stays visible.** The sidebar shows "Update to …
+  available" above the settings until the update is installed; before, only
+  a 15-second notice at start-up pointed to it.
+
+### Changed
+
+- After a failed update download, the settings offer the release page as a
+  way out (Windows and macOS).
+
 ## [0.8.0] – 2026-12-23
 
 If you use 0.7.0, please update: it connects to Microsoft telemetry through

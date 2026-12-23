@@ -64,8 +64,11 @@ user next to the MSI. Roll new versions out as MSI instead.
 sudo installer -pkg dealership-risk-desktop-mac-arm64.pkg -target /
 ```
 
-Unsigned macOS builds cannot update themselves; they only link to the
-release page. Roll updates out through the MDM.
+Unsigned macOS builds cannot install an update themselves. The app offers
+to download the disk image (DMG) of the new version, checks it and opens
+it; the user then drags the app into the Applications folder, which needs
+administrator rights where the PKG installed it. For managed Macs, set
+`"updateChecks": false` in the policy and roll updates out through the MDM.
 
 ### Unsigned builds
 
@@ -80,8 +83,10 @@ notarised). Effects:
   Packages installed by `installer` or an MDM carry no quarantine flag.
   Some MDMs (for example Intune for macOS line-of-business apps) accept
   only signed packages.
-- There is no publisher check on Windows updates: the NSIS updater checks
-  the installer's SHA-512 from the same GitHub release.
+- There is no publisher check on updates: the NSIS updater on Windows
+  checks the installer's SHA-512 from the same GitHub release, and the
+  macOS download is checked against the SHA-256 in GitHub's listing of
+  that release.
 
 ### Signing in-house
 
@@ -308,7 +313,10 @@ quietly.
 - Packaged builds ask `api.github.com` for the latest release at start-up
   (after 30 s) and once a day, unless the user or the policy switched it
   off. Only the NSIS build on Windows downloads and installs an update
-  (SHA-512 from `latest.yml`); everything else links to the release page.
+  (SHA-512 from `latest.yml`). macOS builds download the DMG for their
+  architecture from `github.com` (size and SHA-256 from the release
+  listing), keep it in the user's temporary folder and open it; the user
+  installs it. Linux builds link to the release page.
 - A new version may update the database schema. Before it does, the app
   copies `dealership-risk.db` to
   `dealership-risk.db.backup-<UTC time>` in the data folder and keeps the

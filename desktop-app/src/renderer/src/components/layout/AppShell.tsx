@@ -10,8 +10,9 @@ import {
 } from "@renderer/lib/portfolioSessions";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
+  Download,
   List,
   MessageSquare,
   Search,
@@ -34,6 +35,10 @@ import {
 } from "@renderer/components/layout/navigation";
 import { AgentControlBridge } from "@renderer/components/layout/AgentControlBridge";
 import { ProxyAuthDialog } from "@renderer/components/layout/ProxyAuthDialog";
+import {
+  isUpdateWaiting,
+  useUpdateStatus,
+} from "@renderer/components/settings/AppSupportCard";
 import { PortfolioSwitcher } from "@renderer/components/layout/PortfolioSwitcher";
 import { ThemeToggle } from "@renderer/components/theme/ThemeToggle";
 import { HintButton } from "@renderer/components/ui/hint-button";
@@ -286,6 +291,7 @@ export function AppShell(): React.JSX.Element {
   useEffect(() => {
     tellSaveState();
   }, [saveError]);
+  const updateStatus = useUpdateStatus();
   const locationsPanelOpen = useMapStore((s) => s.locationsPanelOpen);
   const chatPanelOpen = useMapStore((s) => s.chatPanelOpen);
   const toggleLocationsPanel = useMapStore((s) => s.toggleLocationsPanel);
@@ -370,6 +376,26 @@ export function AppShell(): React.JSX.Element {
           </SidebarGroup>
         </SidebarContent>
         <SidebarFooter>
+          {isUpdateWaiting(updateStatus) && (
+            // Stays until the update is installed: the toast is gone
+            // after a few seconds. Folded to icons, the tooltip names it.
+            <SidebarMenuButton
+              asChild
+              variant="outline"
+              tooltip={t("settings.support.update.sidebarHint", {
+                version: updateStatus?.latestVersion,
+              })}
+            >
+              <Link to="/settings?section=general">
+                <Download />
+                <span>
+                  {t("settings.support.update.sidebarHint", {
+                    version: updateStatus?.latestVersion,
+                  })}
+                </span>
+              </Link>
+            </SidebarMenuButton>
+          )}
           <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
             <SidebarMenuButton
               asChild

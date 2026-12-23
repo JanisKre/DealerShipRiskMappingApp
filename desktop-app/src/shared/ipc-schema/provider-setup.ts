@@ -10,8 +10,10 @@ import { LlmCapabilitiesSchema } from "../llm-capabilities";
 
 /**
  * Update state shown in the settings and as a notification. `canAutoInstall`
- * is true only where the app can update itself (Windows installer builds);
- * elsewhere an update is offered as a link to the release page.
+ * is true only where the app can update itself (Windows installer builds).
+ * `canDownload` is true where it can fetch and check the installer but the
+ * user installs it (unsigned macOS builds: a disk image). Elsewhere an
+ * update is offered as a link to the release page.
  */
 export const UpdateStatusSchema = z.object({
   state: z.enum([
@@ -21,13 +23,16 @@ export const UpdateStatusSchema = z.object({
     "up-to-date",
     "available",
     "downloading",
-    "ready", // downloaded, installs on restart
+    // Downloaded and checked: installs on restart (`canAutoInstall`), or
+    // the user installs the opened disk image.
+    "ready",
     "error",
   ]),
   currentVersion: z.string(),
   latestVersion: z.string().optional(),
   releaseUrl: z.string().url().optional(),
   canAutoInstall: z.boolean(),
+  canDownload: z.boolean().optional(),
   /** Download progress 0..1 while `downloading`. */
   progress: z.number().min(0).max(1).optional(),
   checkedAt: z.string().optional(),

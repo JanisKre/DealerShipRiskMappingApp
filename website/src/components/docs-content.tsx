@@ -63,7 +63,8 @@ const INSTALLATION: Localized<React.ReactNode> = {
       <p className="text-muted-foreground">
         The app checks this repository’s releases at start-up and once a day.
         Windows downloads an update in the background and installs it on the
-        next restart; on macOS the app links to the release page. Switch the
+        next restart; on macOS the app downloads the new version, checks it and
+        opens it, and you drag it into your Applications folder. Switch the
         check off under Settings → General → App &amp; support if your
         organisation rolls out versions itself.
       </p>

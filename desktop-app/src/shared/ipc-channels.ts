@@ -183,8 +183,11 @@ export const IPC = {
   // `update:changed` (main -> renderer); the rest is invoke.
   updateStatus: "update:status",
   updateCheck: "update:check",
-  updateDownload: "update:download", // Windows only: download in the background
-  updateInstall: "update:install", // Windows only: restart into the installer
+  // Windows: download in the background. macOS: download the disk image,
+  // check it and open it.
+  updateDownload: "update:download",
+  // Windows: restart into the installer. macOS: open the disk image again.
+  updateInstall: "update:install",
   updateChanged: "update:changed",
 
   // Closing the window: main asks the renderer to save pending changes

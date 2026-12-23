@@ -1,10 +1,17 @@
-import { app } from "electron";
+import { join } from "path";
+import { app, shell } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/ipc-schema";
 import { fetchWithResilience } from "./http.service";
 import { updateChecksPolicy } from "./policy.service";
 import { getSettings } from "./settings.service";
-import { evaluateLatestRelease, LATEST_RELEASE_API } from "./update-release";
+import { downloadInstaller } from "./update-download";
+import {
+  evaluateLatestRelease,
+  LATEST_RELEASE_API,
+  type MacArch,
+  type ReleaseInstaller,
+} from "./update-release";
 
 /**
  * App updates from the GitHub releases of this repository.
@@ -13,8 +20,11 @@ import { evaluateLatestRelease, LATEST_RELEASE_API } from "./update-release";
  * only; no user data is sent). The Windows installer build can then download
  * the update with electron-updater, which checks the file's SHA-512 against
  * the release's `latest.yml`, and install it on restart. macOS builds are not
- * signed, and Squirrel.Mac only installs signed updates, so there (and on
- * Linux) the update is offered as a link to the release page.
+ * signed, and Squirrel.Mac only installs signed updates. There the app
+ * downloads the disk image for its architecture, checks it against the size
+ * and SHA-256 in GitHub's release listing (update-download.ts) and opens it;
+ * the user drags the app into the Applications folder. On Linux, and when a
+ * release lists no checksum, the update is a link to the release page.
  *
  * Development builds never check. The check can be switched off in the
  * settings (`autoUpdateCheck: false`); a manual check stays possible. A
@@ -31,9 +41,28 @@ type Listener = (status: UpdateStatus) => void;
 let listener: Listener = () => {};
 let status: UpdateStatus | null = null;
 let updaterConfigured = false;
+/** macOS: the disk image of the offered release, and where it was saved. */
+let diskImage: ReleaseInstaller | null = null;
+let diskImagePath: string | null = null;
 
 function canAutoInstall(): boolean {
   return app.isPackaged && process.platform === "win32";
+}
+
+function canDownloadDiskImage(): boolean {
+  return app.isPackaged && process.platform === "darwin";
+}
+
+/** An Intel build under Rosetta moves to the native build with the update. */
+function macArch(): MacArch {
+  return process.arch === "arm64" || app.runningUnderARM64Translation
+    ? "arm64"
+    : "x64";
+}
+
+/** The app's own folder for the download; update-download.ts clears it. */
+function diskImageDirectory(): string {
+  return join(app.getPath("temp"), "dealership-risk-update");
 }
 
 function baseStatus(): UpdateStatus {
@@ -106,11 +135,15 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
         checkedAt,
       });
     }
+    diskImage = canDownloadDiskImage()
+      ? (release.macDiskImages[macArch()] ?? null)
+      : null;
     return setStatus({
       ...baseStatus(),
       state: "available",
       latestVersion: release.latestVersion,
       releaseUrl: release.releaseUrl,
+      canDownload: diskImage !== null,
       checkedAt,
     });
   } catch (error) {
@@ -123,10 +156,60 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
   }
 }
 
-/** Windows: downloads the offered update in the background. */
+/**
+ * macOS: downloads the offered disk image, checks it and opens it. The
+ * window passes nothing in: the file and its checksum come from the last
+ * release check.
+ */
+async function downloadDiskImage(current: UpdateStatus): Promise<UpdateStatus> {
+  const installer = diskImage;
+  if (!installer || installer.version !== current.latestVersion) return current;
+  setStatus({ ...current, state: "downloading", progress: 0 });
+  let shownPercent = 0;
+  try {
+    diskImagePath = await downloadInstaller(
+      installer,
+      diskImageDirectory(),
+      (share) => {
+        // One status message per percent, not one per chunk.
+        const percent = Math.floor(share * 100);
+        if (percent === shownPercent) return;
+        shownPercent = percent;
+        setStatus({ ...current, state: "downloading", progress: share });
+      },
+    );
+  } catch (error) {
+    console.warn("Update download failed:", error);
+    return setStatus({
+      ...current,
+      state: "error",
+      progress: undefined,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+  const ready = setStatus({ ...current, state: "ready", progress: 1 });
+  openDiskImage();
+  return ready;
+}
+
+/** macOS: mounts the checked disk image and shows it in the Finder. */
+function openDiskImage(): boolean {
+  if (!diskImagePath) return false;
+  void shell.openPath(diskImagePath).then((failure) => {
+    if (failure) console.warn("Opening the update failed:", failure);
+  });
+  return true;
+}
+
+/**
+ * Downloads the offered update: in the background on Windows, as a disk
+ * image that is then opened on macOS.
+ */
 export async function downloadUpdate(): Promise<UpdateStatus> {
   const current = getUpdateStatus();
-  if (!canAutoInstall() || current.state !== "available") return current;
+  if (current.state !== "available") return current;
+  if (canDownloadDiskImage()) return downloadDiskImage(current);
+  if (!canAutoInstall()) return current;
   configureUpdater();
   setStatus({ ...current, state: "downloading", progress: 0 });
   try {
@@ -151,9 +234,14 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   }
 }
 
-/** Windows: quits and runs the downloaded installer, then restarts the app. */
+/**
+ * Windows: quits and runs the downloaded installer, then restarts the app.
+ * macOS: opens the downloaded disk image again.
+ */
 export function installUpdate(): boolean {
-  if (!canAutoInstall() || getUpdateStatus().state !== "ready") return false;
+  if (getUpdateStatus().state !== "ready") return false;
+  if (canDownloadDiskImage()) return openDiskImage();
+  if (!canAutoInstall()) return false;
   // `before-quit` (closing the database) runs after the windows are closed.
   setImmediate(() => autoUpdater.quitAndInstall(false, true));
   return true;

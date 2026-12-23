@@ -1038,16 +1038,20 @@
         "upToDate": "L’application est à jour (vérifié le {{date}}).",
         "availableInstall": "La version {{version}} est disponible et peut être installée directement.",
         "availableManual": "La version {{version}} est disponible. Téléchargez-la depuis la page de publication (cette version n’est pas signée et ne peut pas se mettre à jour elle-même).",
+        "availableDownload": "La version {{version}} est disponible. L’application télécharge l’image disque et la vérifie ; vous glissez ensuite l’application dans le dossier Applications.",
         "downloading": "Téléchargement de la mise à jour… {{pct}} %",
         "ready": "La version {{version}} est téléchargée et sera installée au redémarrage",
+        "readyManual": "La version {{version}} est téléchargée et vérifiée. Quittez l’application, puis glissez-la depuis l’image disque ouverte dans le dossier Applications.",
         "error": "Échec de la recherche de mises à jour : {{message}}",
         "progressLabel": "Progression du téléchargement de la mise à jour",
         "checkNow": "Vérifier maintenant",
         "download": "Télécharger",
         "openRelease": "Ouvrir la page de publication",
+        "openDiskImage": "Ouvrir l’image disque",
         "restart": "Redémarrer et installer",
         "toast": "La version {{version}} est disponible",
-        "toastAction": "Voir"
+        "toastAction": "Voir",
+        "sidebarHint": "Mise à jour {{version}} disponible"
       },
       "diagnostics": {
         "title": "Exporter le diagnostic",
