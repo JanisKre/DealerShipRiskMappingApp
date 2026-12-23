@@ -32,6 +32,8 @@ export default defineConfig({
         // Web demo start-up and recording: run in a browser with the app.
         "src/demo/{main,record}.ts",
         "src/demo/scenes.tsx",
+        // Browser demo of the model: start-up, and the worker around count.ts.
+        "src/space/{main.tsx,worker.ts}",
       ],
       // A ratchet against regression, set just below what was measured over
       // all source files (see the CHANGELOG entry that set them): raise them

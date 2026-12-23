@@ -6,7 +6,11 @@ module.exports = tseslint.config(
   { ignores: ["out/**", "release/**", "resources/**"] },
   ...tseslint.configs.recommended,
   {
-    files: ["src/renderer/**/*.{ts,tsx}", "src/studio/**/*.{ts,tsx}"],
+    files: [
+      "src/renderer/**/*.{ts,tsx}",
+      "src/studio/**/*.{ts,tsx}",
+      "src/space/**/*.{ts,tsx}",
+    ],
     plugins: { "react-hooks": reactHooks },
     rules: {
       // Only the classic hook rules: v7 also bundles the React Compiler rules
@@ -20,7 +24,11 @@ module.exports = tseslint.config(
     // Accessibility (WCAG 2.2 AA / EN 301 549): static checks for labels,
     // roles, keyboard access and alt texts. axe-core covers the rendered
     // pages in the end-to-end tests (e2e/accessibility.spec.ts).
-    files: ["src/renderer/**/*.tsx", "src/studio/**/*.tsx"],
+    files: [
+      "src/renderer/**/*.tsx",
+      "src/studio/**/*.tsx",
+      "src/space/**/*.tsx",
+    ],
     ...jsxA11y.flatConfigs.recommended,
     rules: {
       ...jsxA11y.flatConfigs.recommended.rules,

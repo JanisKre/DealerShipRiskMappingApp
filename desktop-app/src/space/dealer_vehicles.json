@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "dealer_vehicles",
+  "version": "2026-12-22.2",
+  "task": "obb",
+  "outputFormat": "raw",
+  "imgsz": 640,
+  "gsdM": 0.1,
+  "classes": {
+    "0": "vehicle"
+  },
+  "vehicleClasses": {
+    "0": "car"
+  },
+  "classOffsets": {},
+  "sha256": "f14906ac93c3605ad78bc69964fae4af791a16fe53afece95cebd5f62d660e93",
+  "trainingData": [
+    "Ultralytics YOLO OBB start weights, pretrained on DOTA v1",
+    "Dealership orthophoto tiles (state DOPs)"
+  ],
+  "license": "AGPL-3.0 (Ultralytics); training data licences apply",
+  "limitations": [
+    "Fine-tuned on a limited set of German dealership sites; validate on new regions before relying on counts"
+  ],
+  "defaultConfidence": 0.55
+}

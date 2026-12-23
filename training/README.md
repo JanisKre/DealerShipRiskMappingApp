@@ -628,6 +628,11 @@ If nothing was released, treat a failure as a possible break-in to the
 Hugging Face account: check its tokens, Trusted Publishers and commits. Edit
 the card only through a new release, not on the Hub.
 
+**Browser demo.** `desktop-app/src/space` is a page that counts vehicles in
+one image in the visitor's browser, made to be published by hand as a static
+Hugging Face Space. Its [README](../desktop-app/src/space/README.md) has the
+steps.
+
 ## Training on the MacBook Air M4 (16 GB)
 
 - Ultralytics trains on the Apple GPU with `device="mps"`. `batch 8` at 640 px

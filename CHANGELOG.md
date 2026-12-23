@@ -36,6 +36,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   when no building stands on it, when many vehicles stand on a building
   footprint and when a source did not answer. It offers the parcel at the
   point alone and the area with a neighbouring yard as suggestions.
+- **Browser demo of the vehicle model** (`desktop-app/src/space`), a page to
+  be published as a static Hugging Face Space. It counts the vehicles in one
+  aerial image in the visitor's browser with the app's own counting code; the
+  image is not uploaded. It is not part of the installed app.
 
 ### Changed
 
