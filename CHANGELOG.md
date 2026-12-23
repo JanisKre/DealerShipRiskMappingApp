@@ -7,6 +7,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **Updates have to be signed by the maintainer.** The app offers a new
+  version only with a valid signature made with a key that is not on GitHub,
+  and compares the downloaded installer with it before it runs. While a
+  release waits for its signature, the settings say so.
+
 ## [0.8.2] – 2026-12-23
 
 ### Added

@@ -32,6 +32,7 @@
     "test:coverage": "vitest run --coverage",
     "smoke": "node scripts/smoke-test.mjs",
     "release:metadata": "node scripts/create-release-metadata.mjs",
+    "update:create-key": "node scripts/sign-update.mjs create-key",
     "fetch:model": "node scripts/fetch-release-model.mjs",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",

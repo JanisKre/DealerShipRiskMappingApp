@@ -21,7 +21,7 @@ review and CI rules carry an admin bypass. The rules that protect history do
 not: they bind the maintainer, every coding agent and every token alike.
 
 Tag creation covers every name, not only `v*` and `model-*`: the app's update
-check also reads a release tagged `1.2.3` without the `v`.
+check up to v0.8.1 also reads a release tagged `1.2.3` without the `v`.
 
 ## Apply a change
 

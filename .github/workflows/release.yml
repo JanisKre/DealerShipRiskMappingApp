@@ -41,6 +41,10 @@ jobs:
       - name: Check that the tag is the version of the app
         if: github.ref_type == 'tag'
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      # Without a built-in key the released app would never accept an update.
+      - name: Check that the app holds a key for signed updates
+        if: github.ref_type == 'tag'
+        run: node scripts/sign-update.mjs check-key
       # Dependency install scripts stay off. CI's npm 10 does not read the
       # allowScripts list in package.json, so every script in the tree would
       # run here, with this job's token. None is needed: better-sqlite3 loads

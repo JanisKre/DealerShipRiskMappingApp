@@ -90,10 +90,10 @@ notarised). Effects:
   Packages installed by `installer` or an MDM carry no quarantine flag.
   Some MDMs (for example Intune for macOS line-of-business apps) accept
   only signed packages.
-- There is no publisher check on updates: the NSIS updater on Windows
-  checks the installer's SHA-512 from the same GitHub release, and the
-  macOS download is checked against the SHA-256 in GitHub's listing of
-  that release.
+- Updates inside the app carry the maintainer's own signature instead of a
+  code signature: the app installs only a file whose size and SHA-256 the
+  maintainer signed. v0.8.1 and older check only that the file is the one in
+  the GitHub release.
 
 ### Signing in-house
 
@@ -107,10 +107,9 @@ signtool sign /fd sha256 /tr http://timestamp.example /td sha256 `
   /f company.pfx /p <password> dealership-risk-desktop-win-x64.msi
 ```
 
-Signing the NSIS EXE after the build changes its SHA-512, so the in-app
-updater rejects it against `latest.yml`. If you need a self-updating signed
-EXE, build from the tag with your certificate instead (`CSC_LINK`,
-`CSC_KEY_PASSWORD`, then `npx electron-builder --win`).
+The in-app updater installs only the maintainer's files, so an update would
+replace your signed version with the unsigned one. Switch the update check
+off by policy (`updateChecks: false`) and roll out new versions yourself.
 
 macOS (app, then package, then notarisation):
 
@@ -324,13 +323,14 @@ quietly.
 
 - Packaged builds ask `api.github.com` for the latest release at start-up
   (after 30 s) and once a day, unless the user or the policy switched it
-  off. Only the NSIS build on Windows downloads and installs an update
-  (SHA-512 from `latest.yml`). macOS builds download the DMG for their
-  architecture from `github.com` (size and SHA-256 from the release
-  listing) into the user's temporary folder. If the app belongs to the
-  user, lies in a folder that user may write and on the same volume as the
-  temporary folder, it copies the new app out of the image and swaps
-  itself for it on "Restart and install", without administrator rights;
+  off. A newer version is offered once the maintainer's signature for it is
+  published (also asked from `api.github.com`); its size and SHA-256 decide
+  which file the app accepts. Only the NSIS build on Windows downloads and
+  installs an update by itself. macOS builds download the DMG for their
+  architecture from `github.com` into the user's temporary folder. If the app
+  belongs to the user, lies in a folder that user may write and on the same
+  volume as the temporary folder, it copies the new app out of the image and
+  swaps itself for it on "Restart and install", without administrator rights;
   otherwise it opens the image and the user installs it. Linux builds link
   to the release page.
 - A new version may update the database schema. Before it does, the app

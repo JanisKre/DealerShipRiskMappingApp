@@ -3,10 +3,10 @@ import { basename, join } from "path";
 import { app, shell } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/ipc-schema";
-import { fetchWithResilience } from "./http.service";
+import { fetchWithResilience, readTextLimited } from "./http.service";
 import { updateChecksPolicy } from "./policy.service";
 import { getSettings } from "./settings.service";
-import { downloadInstaller } from "./update-download";
+import { downloadInstaller, isVerifiedCopy } from "./update-download";
 import {
   replaceableBundle,
   stageFromDiskImage,
@@ -15,26 +15,33 @@ import {
 import {
   evaluateLatestRelease,
   LATEST_RELEASE_API,
+  macDiskImageName,
   releaseDownloadBase,
   type MacArch,
   type ReleaseInstaller,
+  WINDOWS_INSTALLER_NAME,
 } from "./update-release";
+import { signedInstallers, updateSignatureUrl } from "./update-signature";
 
 /**
  * App updates from the GitHub releases of this repository.
  *
  * Every platform asks GitHub's API for the latest release (version and tag
- * only; no user data is sent). The Windows installer build can then download
- * the update with electron-updater, which checks the file's SHA-512 against
- * the release's `latest.yml`, and install it on restart. macOS builds are not
- * signed, and Squirrel.Mac only installs signed updates. There the app
- * downloads the disk image for its architecture and checks it against the
- * size and SHA-256 in GitHub's release listing (update-download.ts). Where
+ * only; no user data is sent). A newer release is only offered once the
+ * maintainer's signature for it is there and fits a key built into the app
+ * (update-signature.ts); it names the size and SHA-256 of the installers.
+ *
+ * The Windows installer build downloads the update with electron-updater,
+ * checks the file against the signature and installs it on restart. macOS
+ * builds are not code-signed, and Squirrel.Mac only installs signed apps.
+ * There the app downloads the disk image for its architecture and checks it
+ * against the signature (update-download.ts). Where
  * the user owns the app and may write its folder, the app copies the new
  * version out of the image and swaps itself for it on restart
  * (update-mac-install.ts); elsewhere, or when that fails, it opens the image
  * and the user drags the app into the Applications folder. On Linux, and
- * when a release lists no checksum, the update is a link to the release page.
+ * when no file for this platform is signed, the update is a link to the
+ * release page.
  *
  * Development builds never check. The check can be switched off in the
  * settings (`autoUpdateCheck: false`); a manual check stays possible. A
@@ -54,6 +61,8 @@ let updaterConfigured = false;
 /** macOS: the disk image of the offered release, and where it was saved. */
 let diskImage: ReleaseInstaller | null = null;
 let diskImagePath: string | null = null;
+/** Windows: the signed installer of the offered release. */
+let windowsInstaller: ReleaseInstaller | null = null;
 /**
  * macOS: this app's bundle when it may replace itself, the new app copied
  * out of the disk image, and whether the swap is set up for this quit.
@@ -118,6 +127,7 @@ function configureUpdater(): void {
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.allowDowngrade = false;
+  autoUpdater.disableWebInstaller = true;
   autoUpdater.logger = console;
   autoUpdater.on("download-progress", (progress: { percent: number }) => {
     setStatus({
@@ -126,6 +136,42 @@ function configureUpdater(): void {
       progress: Math.min(1, Math.max(0, progress.percent / 100)),
     });
   });
+}
+
+function askGithub(url: string, accept: string): Promise<Response> {
+  return fetchWithResilience(
+    url,
+    {
+      headers: {
+        Accept: accept,
+        "User-Agent": `DealershipRiskMapping/${app.getVersion()}`,
+      },
+    },
+    { timeoutMs: 10_000 },
+  );
+}
+
+/** GitHub's answers here are a few kilobytes. */
+const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
+async function readJson(response: Response): Promise<unknown> {
+  return JSON.parse(await readTextLimited(response, MAX_ANSWER_BYTES));
+}
+
+/** Usual for a while after a release: it is published first, then signed. */
+class NotSignedYetError extends Error {}
+
+/** The signed installers of `version`; throws without a valid signature. */
+async function fetchSignedInstallers(
+  version: string,
+): Promise<ReleaseInstaller[]> {
+  const response = await askGithub(
+    updateSignatureUrl(version),
+    "application/vnd.github.raw+json",
+  );
+  if (response.status === 404)
+    throw new NotSignedYetError(`Version ${version} is not signed yet`);
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+  return signedInstallers(version, await readJson(response));
 }
 
 export async function checkForUpdates(): Promise<UpdateStatus> {
@@ -139,32 +185,34 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
 
   setStatus({ ...current, state: "checking", message: undefined });
   try {
-    const response = await fetchWithResilience(
+    const response = await askGithub(
       LATEST_RELEASE_API,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": `DealershipRiskMapping/${app.getVersion()}`,
-        },
-      },
-      { timeoutMs: 10_000 },
+      "application/vnd.github+json",
     );
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     const release = evaluateLatestRelease(
       app.getVersion(),
-      await response.json(),
+      await readJson(response),
     );
     const checkedAt = new Date().toISOString();
-    if (!release?.available) {
+    // Not the same as "up to date": nobody knows whether an update is missing.
+    if (!release) throw new Error("GitHub's latest release is not readable");
+    if (!release.available) {
       return setStatus({
         ...baseStatus(),
         state: "up-to-date",
-        latestVersion: release?.latestVersion,
+        latestVersion: release.latestVersion,
         checkedAt,
       });
     }
+    const signed = await fetchSignedInstallers(release.latestVersion);
+    const signedFile = (name: string): ReleaseInstaller | null =>
+      signed.find((file) => file.name === name) ?? null;
     diskImage = canDownloadDiskImage()
-      ? (release.macDiskImages[macArch()] ?? null)
+      ? signedFile(macDiskImageName(macArch()))
+      : null;
+    windowsInstaller = usesElectronUpdater()
+      ? signedFile(WINDOWS_INSTALLER_NAME)
       : null;
     ownBundle = diskImage ? findOwnBundle() : null;
     return setStatus({
@@ -172,7 +220,7 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
       state: "available",
       latestVersion: release.latestVersion,
       releaseUrl: release.releaseUrl,
-      canAutoInstall: usesElectronUpdater() || ownBundle !== null,
+      canAutoInstall: windowsInstaller !== null || ownBundle !== null,
       canDownload: diskImage !== null,
       checkedAt,
     });
@@ -181,6 +229,8 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
     return setStatus({
       ...baseStatus(),
       state: "error",
+      problem:
+        error instanceof NotSignedYetError ? "not-signed-yet" : undefined,
       message: error instanceof Error ? error.message : String(error),
     });
   }
@@ -296,7 +346,8 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   const current = getUpdateStatus();
   if (current.state !== "available") return current;
   if (canDownloadDiskImage()) return downloadDiskImage(current);
-  if (!usesElectronUpdater()) return current;
+  const installer = windowsInstaller;
+  if (!installer || installer.version !== current.latestVersion) return current;
   configureUpdater();
   setStatus({ ...current, state: "downloading", progress: 0 });
   try {
@@ -315,7 +366,12 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
         `Release metadata does not match (${offered ?? "none"} vs ${current.latestVersion})`,
       );
     }
-    await autoUpdater.downloadUpdate();
+    // latest.yml is not signed and chooses the file, so the file itself has
+    // to be the signed one before it may run.
+    const files = await autoUpdater.downloadUpdate();
+    const file = files.length === 1 ? files[0] : undefined;
+    if (!file || !(await isVerifiedCopy(file, installer)))
+      throw new Error("The download does not match the signed checksum");
     return setStatus({ ...current, state: "ready", progress: 1 });
   } catch (error) {
     console.warn("Update download failed:", error);

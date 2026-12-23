@@ -37,6 +37,8 @@ export const UpdateStatusSchema = z.object({
   progress: z.number().min(0).max(1).optional(),
   checkedAt: z.string().optional(),
   message: z.string().optional(),
+  /** `error`: a cause the user need not worry about, with its own text. */
+  problem: z.literal("not-signed-yet").optional(),
 });
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
 

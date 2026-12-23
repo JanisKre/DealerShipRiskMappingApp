@@ -110,6 +110,41 @@ target has to be added to the file list in that script; a test compares it
 with `electron-builder.json`. Published releases are immutable: the tag and
 the assets are locked, so a faulty release is followed by a new version.
 
+Installed apps offer a release only after it is signed. On the maintainer's
+computer, inside the repository:
+
+```bash
+cd desktop-app && npm run update:create-key           # once
+node ~/.dealership-risk/sign-update.mjs sign v0.2.0   # after each release
+```
+
+`update:create-key` asks for a passphrase and writes three files to
+`~/.dealership-risk/`: the encrypted private key (`update-key.json`), the list
+of public keys and a copy of the signing script. It also adds the public key
+to `src/main/services/core/update-keys.json`; commit that one. Keep a copy of
+the private key file off the computer. The release workflow stops when the
+app holds no key.
+
+A reserve key is made with another path
+(`node ~/.dealership-risk/sign-update.mjs create-key /Volumes/stick/key.json`).
+It only helps if its public key is in the released app before the first key is
+lost.
+
+`sign` downloads the installers and checks with GitHub's build provenance
+that `release.yml` built them from this tag, that the tag is on `main` and
+that the tagged app trusts exactly the keys in your list. It then shows the
+commits since the release before and the changed files that decide what is
+built and signed. Read them before you type the passphrase: the signature
+covers whatever is in these commits. It writes
+`update-signatures/v0.2.0.json`. Push that file to `main`; until then
+installed apps say that the version is not released for installation yet.
+Deleting the file takes the offer back for apps that have not updated.
+
+Always sign with the copy in `~/.dealership-risk/`, not with the script in the
+repository. When the script changes, read the change before you replace the
+copy. Never put the key or its passphrase into a repository, a workflow
+secret or a chat.
+
 Starting the workflow by hand is a dry run: it builds the chosen branch,
 checks the resulting files and publishes nothing. Do one before a tag when the
 workflow, the script or an installer target changed.

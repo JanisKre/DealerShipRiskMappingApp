@@ -205,9 +205,10 @@ dealership-risk-desktop/
   `--inspect`; `app.asar` only, with integrity validation; no extra
   privileges for `file://`
 - Updates (`update.service.ts`): GitHub "latest release" check; Windows
-  downloads and installs through electron-updater (SHA-512 checked); unsigned
+  downloads and installs through electron-updater, checked against the
+  maintainer's signature (`update-signature.ts`); not code-signed
   macOS builds download the release's disk image and check its size and
-  SHA-256 from GitHub's release listing (`update-download.ts`), then copy
+  SHA-256 from the same signature (`update-download.ts`), then copy
   the new app out of it and swap their own bundle for it on restart
   (`update-mac-install.ts`), or open the image for the user where the app
   cannot replace itself; Linux links to the release page

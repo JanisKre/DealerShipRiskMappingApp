@@ -12,11 +12,10 @@ import type { ReleaseInstaller } from "./update-release";
  * update themselves (unsigned macOS). Kept free of Electron so it can be
  * unit-tested.
  *
- * The file only gets its final name once its size and SHA-256 match what
- * GitHub's release API listed; until then it is `<name>.download`. Whoever
- * opens the returned path therefore opens a checked file. The check proves
- * that the file is the one in the release, not who built it: the builds are
- * not code-signed (SECURITY.md).
+ * The file only gets its final name once its size and SHA-256 match what the
+ * maintainer signed (update-signature.ts); until then it is
+ * `<name>.download`. Whoever opens the returned path therefore opens a
+ * checked file.
  */
 
 const HEADER_TIMEOUT_MS = 30_000;
@@ -27,7 +26,8 @@ async function sha256Of(path: string): Promise<string> {
   return hash.digest("hex");
 }
 
-async function isVerifiedCopy(
+/** Whether the file at `path` is exactly the signed `installer`. */
+export async function isVerifiedCopy(
   path: string,
   installer: ReleaseInstaller,
 ): Promise<boolean> {
@@ -89,9 +89,9 @@ export async function downloadInstaller(
   const meter = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       received += chunk.length;
-      // More than the release lists: stop instead of filling the disk.
+      // More than was signed: stop instead of filling the disk.
       if (received > installer.size) {
-        done(new Error("The download is larger than the release lists"));
+        done(new Error("The download is larger than the signed file"));
         return;
       }
       hash.update(chunk);
@@ -111,7 +111,7 @@ export async function downloadInstaller(
     if (received !== installer.size)
       throw new Error("The download is incomplete");
     if (hash.digest("hex") !== installer.sha256)
-      throw new Error("The download does not match the release's checksum");
+      throw new Error("The download does not match the signed checksum");
     await rename(partial, target);
   } catch (error) {
     await rm(partial, { force: true });

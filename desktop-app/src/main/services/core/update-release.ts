@@ -20,24 +20,25 @@ export function macDiskImageName(arch: MacArch): string {
   return `dealership-risk-desktop-mac-${arch}.dmg`;
 }
 
+/** The only installer electron-updater may run on Windows. */
+export const WINDOWS_INSTALLER_NAME = "dealership-risk-desktop-win-x64.exe";
+
+/**
+ * Folder of a release's files, always in this repository; ends with a slash,
+ * as a base URL has to.
+ */
+export function releaseDownloadBase(version: string): string {
+  return `${RELEASES_PAGE}/download/v${version}/`;
+}
+
 /** No installer of this app is anywhere near this size. */
 export const MAX_INSTALLER_BYTES = 1024 ** 3;
-
-const GithubAssetSchema = z.object({
-  name: z.string().max(200),
-  size: z.number().int().positive().max(MAX_INSTALLER_BYTES),
-  /** `sha256:<hex>`, computed by GitHub when the file was uploaded. */
-  digest: z.string().regex(/^sha256:[0-9a-f]{64}$/),
-});
 
 const GithubReleaseSchema = z.object({
   tag_name: z.string().max(100),
   html_url: z.string().max(500).optional(),
   draft: z.boolean().optional(),
   prerelease: z.boolean().optional(),
-  // Read leniently: a release is still offered (as a link) when the file
-  // list is missing or has a shape this version does not know.
-  assets: z.array(z.unknown()).max(500).optional().catch(undefined),
 });
 
 type Version = readonly [number, number, number];
@@ -59,17 +60,12 @@ export function isNewerVersion(candidate: string, current: string): boolean {
   return false;
 }
 
-/** Folder of a release's files; ends with a slash, as a base URL has to. */
-export function releaseDownloadBase(version: string): string {
-  return `${RELEASES_PAGE}/download/v${version}/`;
-}
-
-/** A release file the app may download itself. */
+/** A signed release file (update-signature.ts) the app may download itself. */
 export interface ReleaseInstaller {
   /** The release it belongs to, `1.2.3`. */
   version: string;
   name: string;
-  /** Always a file of this repository's release, never a remote-chosen URL. */
+  /** Below `releaseDownloadBase`, never a remote-chosen URL. */
   url: string;
   size: number;
   /** Lower-case hex; the download must match it before it is opened. */
@@ -81,46 +77,11 @@ export interface ReleaseCheck {
   available: boolean;
   /** Always a page of this repository's releases, never a remote-chosen URL. */
   releaseUrl: string;
-  /**
-   * The macOS disk images of the release that carry a size and a SHA-256.
-   * An architecture is missing when its file is not in the release or
-   * GitHub lists it without a digest; the update is then a link only.
-   */
-  macDiskImages: Partial<Record<MacArch, ReleaseInstaller>>;
-}
-
-function macDiskImages(
-  assets: readonly unknown[] | undefined,
-  version: string,
-): ReleaseCheck["macDiskImages"] {
-  const found: ReleaseCheck["macDiskImages"] = {};
-  for (const arch of MAC_ARCHS) {
-    const name = macDiskImageName(arch);
-    const matches = (assets ?? []).filter(
-      (asset) =>
-        typeof asset === "object" &&
-        asset !== null &&
-        "name" in asset &&
-        asset.name === name,
-    );
-    // GitHub keeps file names unique within a release.
-    if (matches.length !== 1) continue;
-    const parsed = GithubAssetSchema.safeParse(matches[0]);
-    if (!parsed.success) continue;
-    found[arch] = {
-      version,
-      name,
-      url: `${releaseDownloadBase(version)}${name}`,
-      size: parsed.data.size,
-      sha256: parsed.data.digest.slice("sha256:".length),
-    };
-  }
-  return found;
 }
 
 /**
  * Evaluates the GitHub API response. Returns null for drafts, pre-releases
- * and tags other than `v<version>`, so they are never offered.
+ * and tags that are not `v1.2.3`, so they are never offered.
  */
 export function evaluateLatestRelease(
   currentVersion: string,
@@ -130,17 +91,15 @@ export function evaluateLatestRelease(
   if (!parsed.success) return null;
   const release = parsed.data;
   if (release.draft || release.prerelease) return null;
+  // Exactly `v1.2.3`, as release.yml publishes it: every other name of the
+  // same version would be another tag, with other files.
   const version = parseVersion(release.tag_name);
-  if (!version) return null;
-  const latestVersion = version.join(".");
-  // Exactly the tag this repository's release workflow publishes. `0.9.0`
-  // or `v0.09.0` would name a release that nobody built from a `v` tag.
-  if (release.tag_name !== `v${latestVersion}`) return null;
+  const latestVersion = version?.join(".");
+  if (!latestVersion || release.tag_name !== `v${latestVersion}`) return null;
   const tagPage = `${RELEASES_PAGE}/tag/v${latestVersion}`;
   return {
     latestVersion,
     available: isNewerVersion(latestVersion, currentVersion),
     releaseUrl: release.html_url === tagPage ? release.html_url : tagPage,
-    macDiskImages: macDiskImages(release.assets, latestVersion),
   };
 }

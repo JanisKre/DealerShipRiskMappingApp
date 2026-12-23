@@ -21,6 +21,11 @@ description: Prepare trustworthy Electron releases and release metadata without 
   that started the run and checks that.
 - Only the push of a tag publishes. A run started by hand is a dry run. Do not
   add inputs that choose another ref.
+- A release reaches installed apps only after the maintainer signed it
+  (`~/.dealership-risk/sign-update.mjs`, CONTRIBUTING.md) and `update-signatures/<tag>.json`
+  is on `main`. The private key stays with the maintainer: never create it,
+  ask for it or its passphrase, move it to GitHub, or replace the files in
+  `~/.dealership-risk/`.
 - Build platform artifacts with `electron-builder`, then generate SHA-256
   checksums and a CycloneDX SBOM.
 - Generate GitHub build provenance attestations when the repository supports

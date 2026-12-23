@@ -149,6 +149,8 @@ export function AppSupportCard({
               version: status.latestVersion,
             });
       case "error":
+        if (status.problem === "not-signed-yet")
+          return t("settings.support.update.notSignedYet");
         return t("settings.support.update.error", {
           message: status.message ?? "",
         });
@@ -195,7 +197,7 @@ export function AppSupportCard({
         <p
           role="status"
           className={
-            status?.state === "error"
+            status?.state === "error" && !status.problem
               ? "text-sm text-destructive"
               : updateWaiting
                 ? "text-xs font-medium"

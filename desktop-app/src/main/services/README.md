@@ -103,6 +103,7 @@ Every feature works without AI (docs/ai-features.md); these add to it.
 | `backup.service.ts`, `data-reset.service.ts`            | Database backup/restore and "delete all data".          |
 | `diagnostics.service.ts`, `diagnostics-report.ts`       | Diagnostics report for support.                         |
 | `update.service.ts`, `update-release.ts`                | Update check against the GitHub releases.               |
+| `update-signature.ts`, `update-keys.json`               | The maintainer's signature a release needs.             |
 
 ## Test helpers
 

@@ -135,13 +135,17 @@ Hardening of the packaged app and its supply chain:
 - The UI is served from the app's own `app://bundle/` scheme, which reads
   only files below the built renderer folder and sends the Content Security
   Policy as a response header (with `frame-ancestors 'none'`)
-- Updates come only from this repository's GitHub releases. On Windows,
-  electron-updater verifies the installer's SHA-512 from the release's
-  `latest.yml` before installing it; the builds are not code-signed yet, so
-  there is no publisher check. macOS builds are not signed either, and
-  Electron's own updater installs signed updates only. The app therefore
+- Updates come only from this repository's GitHub releases, and only when
+  the maintainer signed them. After a release is published, the maintainer
+  signs name, size and SHA-256 of its installers with an Ed25519 key that is
+  not on GitHub (`desktop-app/scripts/sign-update.mjs`); the signature is a
+  file in `update-signatures/`. The app holds the public keys, asks for the
+  signature of a newer version, and offers nothing without a valid one. On
+  Windows, electron-updater downloads the installer, and the app compares it
+  with the signature before it may run. macOS builds are not code-signed,
+  and Electron's own updater installs code-signed apps only. The app therefore
   downloads the disk image for its architecture from the release and
-  checks its size and SHA-256 against GitHub's release listing. Where the
+  checks its size and SHA-256 against the signature. Where the
   user owns the app and may write its folder, it then mounts the image
   hidden, copies the app out (it must carry this app's bundle id and the
   offered version) and, on "Restart and install", swaps its own bundle for
@@ -151,7 +155,7 @@ Hardening of the packaged app and its supply chain:
   window passes neither a URL nor a path in. For
   other installs (standard users, packages rolled out by an MDM) and when
   a step fails, the checked image is opened and the user replaces the app
-  by hand. Linux builds, and macOS when a release lists no checksum, only
+  by hand. Linux builds, and macOS when no file for it is signed, only
   link to the release page
 - The local log file masks API keys (incl. Google `AIza…` and GitHub
   tokens), tokens, URL credentials and keys in query strings; diagnostics
@@ -219,16 +223,23 @@ Hardening of the packaged app and its supply chain:
 
 ## Known limitations
 
-- **Builds are not code-signed.** The Windows updater checks the installer
-  against the SHA-512 in the same GitHub release, and the macOS download is
-  checked against the SHA-256 GitHub lists for that release. Both checks
-  prove that the file is the one in the release, not who built it, so
-  whoever controls the maintainer's GitHub account (or another one that may
-  write releases, or the release workflow) can ship an update, on macOS too since the app replaces itself
-  there. A signed macOS build would use Electron's updater, which checks
-  the publisher, instead of the app's own swap.
-  Until Windows code signing and macOS notarization are in place, that
-  account needs a phishing-resistant second factor (passkey or security
+- **Builds are not code-signed.** Windows and macOS therefore warn at the
+  first installation, and a file from the release page proves by itself only
+  that it is in that release. Check it with the commands in
+  docs/admin-guide.md. The update signature protects updates inside the app
+  from the first version that contains it; v0.8.1 and older check only that
+  the file is the one in the GitHub release. Limits of the signature: it
+  confirms that the maintainer released this build, not that the build is
+  harmless. Code that reached `main` or the build tools before is signed with
+  it unless the maintainer notices. Whoever controls the connection or the
+  GitHub account cannot forge an update, but can hold one back, or offer an
+  older signed version that is still newer than the installed one. Whoever has
+  the signing key and its passphrase and may write releases can ship an
+  update, so the key file belongs on no server; when it is lost, users install
+  the next version by hand.
+  Until Windows code signing and macOS notarization are in place, the
+  maintainer's GitHub account needs a phishing-resistant second factor
+  (passkey or security
   key); release tags can only be created by admins ("Protect release tags"
   ruleset, active) and can be neither moved nor deleted ("Release tags:
   immutable", active, no bypass). The release workflow builds the commit of

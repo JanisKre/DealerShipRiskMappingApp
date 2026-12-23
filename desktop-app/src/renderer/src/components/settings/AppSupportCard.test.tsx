@@ -115,4 +115,13 @@ describe("AppSupportCard updates", () => {
     });
     expect(link.getAttribute("href")).toBe(RELEASE_URL);
   });
+
+  it("does not report a failure while a release waits for its signature", async () => {
+    renderCard(status({ state: "error", problem: "not-signed-yet" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /App & Support/ }),
+    );
+    const text = await screen.findByText(/noch nicht freigegeben/);
+    expect(text.className).not.toContain("destructive");
+  });
 });

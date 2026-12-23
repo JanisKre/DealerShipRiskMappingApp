@@ -1065,6 +1065,7 @@
         "ready": "La version {{version}} est téléchargée et sera installée au redémarrage",
         "readyManual": "La version {{version}} est téléchargée et vérifiée. Quittez l’application, puis glissez-la depuis l’image disque ouverte dans le dossier Applications.",
         "error": "Échec de la recherche de mises à jour : {{message}}",
+        "notSignedYet": "Une nouvelle version est publiée, mais pas encore validée. L’application la proposera dès qu’elle sera signée.",
         "progressLabel": "Progression du téléchargement de la mise à jour",
         "checkNow": "Vérifier maintenant",
         "download": "Télécharger",

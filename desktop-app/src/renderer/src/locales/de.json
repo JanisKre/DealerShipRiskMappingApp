@@ -1065,6 +1065,7 @@
         "ready": "Version {{version}} ist heruntergeladen und wird beim Neustart installiert",
         "readyManual": "Version {{version}} ist heruntergeladen und geprüft. Beende die App und ziehe sie dann aus dem geöffneten Disk-Image in den Ordner „Programme“.",
         "error": "Update-Prüfung fehlgeschlagen: {{message}}",
+        "notSignedYet": "Eine neue Version ist veröffentlicht, aber noch nicht freigegeben. Die App bietet sie an, sobald die Signatur vorliegt.",
         "progressLabel": "Download-Fortschritt des Updates",
         "checkNow": "Jetzt prüfen",
         "download": "Herunterladen",
