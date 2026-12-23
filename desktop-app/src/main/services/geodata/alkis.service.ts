@@ -2,7 +2,7 @@ import { degreesAround } from "@shared/geo";
 import type { SourceStatus } from "@shared/types";
 import { cacheGet, cacheSet, TTL } from "../core/cache.service";
 import { fetchWithResilience } from "../core/http.service";
-import { checkRing } from "../boundary/boundary-geometry";
+import { checkRing, ringAreaSqm } from "../boundary/boundary-geometry";
 import { createCircuitBreaker } from "../boundary/circuit-breaker";
 import { firstAccepted } from "../search/first-answer";
 import { toUtm } from "../boundary/utm";
@@ -412,7 +412,7 @@ function parcelCacheKey(
   lon: number,
   radiusM: number,
 ): string {
-  return `alkis:v7:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
+  return `alkis:v8:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
 }
 
 /** States whose parcel address and land use come from separate layers. */
@@ -513,11 +513,16 @@ async function readStateParcels(
       maxAreaSqm: 2_000_000,
     });
     if (!check.valid) continue;
+    const own = attributes.get(ringKey(ring));
+    const cutOutSqm = (own?.holes ?? []).reduce(
+      (sum, hole) => sum + ringAreaSqm(hole),
+      0,
+    );
     parcels.push({
       ring,
-      areaSqm: check.areaSqm,
+      areaSqm: Math.max(0, check.areaSqm - cutOutSqm),
       state,
-      ...attributes.get(ringKey(ring)),
+      ...own,
     });
   }
   // Land-use areas in the parcels' own answer (Schleswig-Holstein).
@@ -550,6 +555,15 @@ async function readStateParcels(
       landUseSections = "read";
       parcels = splitParcelsByLandUse(parcels, sections).parcels;
     }
+  }
+  // The fallback endpoint of a state (Schleswig-Holstein, Sachsen-Anhalt)
+  // knows neither address nor land use: the outline is decided without them.
+  if (
+    source !== endpoint &&
+    parcels.length > 0 &&
+    parcels.every((parcel) => !parcel.address && !parcel.landUse)
+  ) {
+    attributesFailed = true;
   }
   const result: ParcelLookup = {
     parcels,
@@ -620,11 +634,20 @@ export async function fetchParcelRings(
     const before = rings.length;
     const zone = endpoint.utmZone;
     const features = parseParcelFeatures(xml).map((feature) =>
-      zone ? { ...feature, ring: ringsFromUtm(feature.ring, zone) } : feature,
+      zone
+        ? {
+            ...feature,
+            ring: ringsFromUtm(feature.ring, zone),
+            ...(feature.holes
+              ? { holes: feature.holes.map((h) => ringsFromUtm(h, zone)) }
+              : {}),
+          }
+        : feature,
     );
-    for (const { ring, address, landUse } of features) {
-      if (address || landUse) {
+    for (const { ring, holes, address, landUse } of features) {
+      if (holes || address || landUse) {
         attributes.set(ringKey(ring), {
+          ...(holes ? { holes } : {}),
           ...(address ? { address } : {}),
           ...(landUse ? { landUse } : {}),
         });

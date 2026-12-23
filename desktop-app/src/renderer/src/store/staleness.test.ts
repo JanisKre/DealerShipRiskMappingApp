@@ -251,6 +251,26 @@ describe("a re-analysis that finds the address (cascade v18)", () => {
     expect(stored().lat).toBe(51);
     expect(api.resetStockSeries).not.toHaveBeenCalled();
   });
+
+  it("stays where a user confirmed the outline while the run was on", () => {
+    const settled = site("one", { positionImprecise: true });
+    useAppStore.setState({
+      dealerships: [
+        {
+          ...settled,
+          boundary: {
+            source: "alkis",
+            polygon: { type: "Polygon", coordinates: [] },
+            areaSqm: 1_000,
+            confidence: 0.75,
+            confirmedAt: "2026-12-23T10:00:00Z",
+          },
+        },
+      ],
+    });
+    run(site("one", { lat: 51.01 }));
+    expect(stored().lat).toBe(51);
+  });
 });
 
 describe("DEV-7: an export during a parameter rescore", () => {

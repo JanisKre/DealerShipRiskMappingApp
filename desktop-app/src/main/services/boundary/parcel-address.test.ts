@@ -87,3 +87,15 @@ describe("sharesAddress", () => {
     expect(sharesAddress(new Set(), "Schwarzwaldstraße 98")).toBe(false);
   });
 });
+
+describe("addresses that start with the postcode", () => {
+  it("reads the street after the town", () => {
+    expect(addressKeys("12345 Musterstadt, Musterweg 5")).toEqual([
+      "musterweg|5",
+    ]);
+    // After a street the postcode still ends the numbers.
+    expect(addressKeys("Musterweg 5, 12345 Musterstadt, Tor 3")).toEqual([
+      "musterweg|5",
+    ]);
+  });
+});

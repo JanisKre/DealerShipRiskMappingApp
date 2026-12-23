@@ -35,7 +35,12 @@ the project follows [Semantic Versioning](https://semver.org/).
   the street was found, when most of the area carries other house numbers,
   when no building stands on it, when many vehicles stand on a building
   footprint and when a source did not answer. It offers the parcel at the
-  point alone and the area with a neighbouring yard as suggestions.
+  point alone and the area with a neighbouring yard as suggestions. It also
+  says when the cadastre did not answer, when two places match the address and
+  when the given house number lies on another plot with more vehicles.
+- **Suggestions show their vehicles.** Each suggestion for the operating area
+  states how many vehicles it holds. If one holds many more, the app mentions
+  it without asking for a review.
 - **Browser demo of the vehicle model** (`desktop-app/src/space`), a page to
   be published as a static Hugging Face Space. It counts the vehicles in one
   aerial image in the visitor's browser with the app's own counting code; the
@@ -48,18 +53,27 @@ the project follows [Semantic Versioning](https://semver.org/).
   which macOS 27 reports as deprecated. It now uses `diskutil image attach`
   and `diskutil eject`, and `hdiutil` only where that fails, as on older
   macOS versions without `diskutil image`. Nothing changes in what you see.
-- **Operating area found more reliably** (boundary cascade v18,
+- **Operating area found more reliably** (boundary cascades v18 and v19,
   docs/boundary-model.md). On 160 checked locations 116 instead of 111
-  outlines are fine, and 5 instead of 10 wrong ones pass without a hint.
-  Existing results stay until a location is analysed again.
+  outlines are fine, and 5 instead of 10 wrong ones pass without a hint; a
+  second check of 172 locations brought 125 to 130. On a separate set nothing
+  was tuned on, the share stayed the same (36 of 45). Existing results stay
+  until a location is analysed again.
+  - Plots cut out of a larger parcel are recognised, neighbours enclosed by
+    the area no longer join, and Bayern has house numbers.
   - Parcels are complete in Rheinland-Pfalz and Thüringen; Hamburg has
     buildings; Berlin, Bremen, Saarland and Schleswig-Holstein have land use
     and addresses.
   - "195;197", "195-197" and "12a-c" are read as house numbers. If the search
     knows only the street, the parcel with the address is used.
 - **Locations with only a fallback circle count in no total**, not even with
-  vehicles detected in it: vehicles, exposure and hail EAL. A manual count, a
-  sum insured or a confirmed boundary brings them back.
+  vehicles detected in it: vehicles, exposure and hail EAL, in hail events and
+  the as-if history as well. A manual count, a sum insured or a confirmed
+  boundary brings them back.
+- **A manual vehicle count stays with its place.** If a new analysis finds the
+  address elsewhere, the count made at the old place is not carried over.
+- The location report says "determined automatically, not checked" when nobody
+  confirmed the area.
 - "Parcel boundary" is now called "Operating area" ("Betriebsfläche"), with a
   note that it is an estimate and no proof of property lines.
 

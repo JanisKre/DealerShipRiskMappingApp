@@ -92,7 +92,10 @@ them, keeps only the ground surfaces and the building function (car parks
 sites in the same tile need no download. A tile is 1–160 MB (Munich centre
 around 60 MB, rural tiles mostly under 15 MB). Because the analysis waits at
 most `OFFICIAL_BUILDINGS_WAIT_MS` after detection, a large tile may arrive
-too late for the first analysis of a site and helps from the next one. The
+too late for the first analysis of a site and helps from the next one.
+Since boundary cascade v19 it is asked only when a nationwide building tile is
+missing: both show the outlines of the same cadastre, and the count no longer
+depends on whether the download was in (3 of 41 analyses in December 2026). The
 request names only the tile, not the site's coordinates. Points in
 neighbouring states inside Bayern's rough outline are answered by their own
 state's service first. Schleswig-Holstein answered in 14–20 s and Brandenburg

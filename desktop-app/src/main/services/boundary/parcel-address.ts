@@ -39,8 +39,12 @@ export function addressKeys(address: string | undefined): string[] {
     // continues the street before it.
     for (const segment of part.split(",")) {
       const text = segment.trim();
-      // A postcode and town ("12345 Musterstadt") end the house numbers.
-      if (/^\d{5}(?!\d)/.test(text)) break;
+      // A postcode and town ("12345 Musterstadt") end the house numbers,
+      // unless the address starts with them ("12345 Musterstadt, Weg 5").
+      if (/^\d{5}(?!\d)/.test(text)) {
+        if (keys.size > 0) break;
+        continue;
+      }
       const parsed = streetAndNumbers(text);
       if (!parsed) continue;
       const named = normaliseStreet(parsed.street);

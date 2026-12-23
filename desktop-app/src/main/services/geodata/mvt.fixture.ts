@@ -12,7 +12,7 @@ export interface FixtureFeature {
    * runs clockwise on screen (y down), a hole the other way round.
    */
   rings: [number, number][][];
-  /** Geometry type; 3 (polygon) unless a test needs another. */
+  /** Geometry type; 3 (polygon) unless a test needs another, 1 for points. */
   type?: number;
 }
 
@@ -63,7 +63,8 @@ function geometry(rings: [number, number][][]): number[] {
       x = px;
       y = py;
     });
-    out.push(...varint(1 * 8 + 7));
+    // A single point has no path to close.
+    if (ring.length > 1) out.push(...varint(1 * 8 + 7));
   }
   return out;
 }

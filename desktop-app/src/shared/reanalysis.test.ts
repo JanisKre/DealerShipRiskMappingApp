@@ -241,3 +241,34 @@ describe("keepCorrections", () => {
     ).rejects.toMatchObject({ name: "AbortError" });
   });
 });
+
+describe("a hand count at a place that may move (December 2026)", () => {
+  const near = {
+    ...stored,
+    boundary: autoBoundary,
+    boundaryBeforeManualEdit: undefined,
+    positionImprecise: true,
+  } as AnalyzedDealership;
+
+  it("remembers where the count was made", () => {
+    expect(reanalysisKeepOf(near).manualAt).toEqual({ lat: 51, lon: 7 });
+    // A settled place needs no such note.
+    expect(reanalysisKeepOf(stored).manualAt).toBeUndefined();
+  });
+
+  it("stays while the run finds the same lot and is left behind otherwise", async () => {
+    const at = async (lat: number): Promise<AnalyzedDealership> =>
+      (
+        await keepCorrections(
+          { ...fresh, lat },
+          reanalysisKeepOf(near),
+          DEFAULT_RISK_PARAMETERS,
+          deps(),
+        )
+      ).site;
+    expect((await at(51.0001)).detection?.manualVehicleCount).toBe(15);
+    const moved = await at(51.01);
+    expect(moved.detection?.manualVehicleCount).toBeUndefined();
+    expect(moved.detection?.vehicleCount).toBe(30);
+  });
+});

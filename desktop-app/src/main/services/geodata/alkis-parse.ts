@@ -26,6 +26,12 @@ export type ParcelLandUse = Partial<Record<ParcelUse, number>>;
 
 export interface ParcelFeature {
   ring: LonLat[];
+  /**
+   * Plots cut out of this parcel, inside `ring` but not part of it: a ring
+   * road around a block, a yard around a transformer plot (cascade v19).
+   */
+  holes?: LonLat[][];
+  /** Without the holes. */
   areaSqm: number;
   state: string;
   /**
@@ -37,25 +43,31 @@ export interface ParcelFeature {
   landUse?: ParcelLandUse;
 }
 
-/** What a service says about a parcel besides its geometry. */
+/** What a service says about a parcel besides its outline. */
 export interface ParcelAttributes {
+  holes?: LonLat[][];
   address?: string;
   landUse?: ParcelLandUse;
 }
 
 const USE_KEYWORDS: Array<[ParcelUse, RegExp]> = [
-  // "Begleitfläche Straßenverkehr" (RLP) is the verge of a road.
-  ["traffic", /strassenverkehr|^weg$|bahnverkehr|flugverkehr|schiffsverkehr/],
-  ["mixed", /gemischte/],
+  // "Begleitfläche Straßenverkehr" (RLP) is the verge of a road. RLP and
+  // NRW name the way itself: "Fahrweg", "Rad- und Fußweg" (v19). A
+  // "Platz" is not one: dealers park their stock on squares like that.
+  [
+    "traffic",
+    /strassenverkehr|bahnverkehr|flugverkehr|schiffsverkehr|(^|[ -])(fahr|fuss|rad|reit|geh)?weg$|^eisenbahn|fussgaengerzone/,
+  ],
+  ["mixed", /gemischte|mischnutzung/],
   ["residential", /wohn/],
   // Rheinland-Pfalz names the function itself ("Handel", "Handwerk").
   [
     "commercial",
-    /industrie|gewerbe|handel|handwerk|dienstleistung|lager|werkstatt|tankstelle/,
+    /industrie|gewerbe|handel|handwerk|dienstleistung|lager|werkstatt|tankstelle|produktion|logistik|ausstellung|^bank|beherbergung|restauration/,
   ],
   [
     "open",
-    /landwirtschaft|acker|gruenland|garten|reb|obst|wald|gehoelz|heide|moor|sumpf|unland|vegetationslos|gewaesser|hafenbecken|friedhof|gruenanlage|sport|erholung|brachland|forst/,
+    /landwirtschaft|acker|gruenland|garten|gaertnerei|reb|obst|wald|laubholz|nadelholz|gehoelz|heide|moor|sumpf|unland|vegetationslos|naturnah|gewaesser|hafenbecken|^bach$|^fluss$|^graben$|^kanal$|^altarm$|^teich$|speicherbecken|friedhof|gruenanlage|gruenflaeche|^park$|(?<!tran)sport|spielplatz|erholung|brachland|forst/,
   ],
 ];
 
@@ -125,8 +137,20 @@ function xmlField(body: string, name: string): string | undefined {
   return text.length > 0 ? text : undefined;
 }
 
+function ringWithHoles({
+  exterior,
+  interiors,
+}: {
+  exterior: [number, number][];
+  interiors: [number, number][][];
+}): { ring: [number, number][]; holes?: [number, number][][] } {
+  const holes = interiors.filter((hole) => hole.length >= 4);
+  return { ring: exterior, ...(holes.length > 0 ? { holes } : {}) };
+}
+
 /**
- * Exterior rings with the attributes of the feature they belong to. A
+ * Exterior rings with the attributes of the feature they belong to, and the
+ * plots cut out of them. A
  * feature with several polygons yields several rings with the same
  * attributes. Responses without `member` elements fall back to the rings
  * alone.
@@ -136,7 +160,7 @@ export function parseParcelFeatures(
 ): Array<{ ring: [number, number][] } & ParcelAttributes> {
   const members = [...xml.matchAll(MEMBER_RE)];
   if (members.length === 0) {
-    return parseExteriorRings(xml).map((ring) => ({ ring }));
+    return parsePolygons(xml).map(ringWithHoles);
   }
   const features: Array<{ ring: [number, number][] } & ParcelAttributes> = [];
   for (const member of members) {
@@ -146,9 +170,9 @@ export function parseParcelFeatures(
     const address = lage && !/^ohne lage$/i.test(lage) ? lage : undefined;
     const tntxt = xmlField(body, "tntxt");
     const landUse = tntxt ? parseLandUse(tntxt) : undefined;
-    for (const ring of parseExteriorRings(body)) {
+    for (const polygon of parsePolygons(body)) {
       features.push({
-        ring,
+        ...ringWithHoles(polygon),
         ...(address ? { address } : {}),
         ...(landUse ? { landUse } : {}),
       });
@@ -435,6 +459,9 @@ export function parcelContainsPoint(
 ): boolean {
   const pt = turfPoint([lon, lat]);
   return parcels.some((parcel) =>
-    booleanPointInPolygon(pt, { type: "Polygon", coordinates: [parcel.ring] }),
+    booleanPointInPolygon(pt, {
+      type: "Polygon",
+      coordinates: [parcel.ring, ...(parcel.holes ?? [])],
+    }),
   );
 }

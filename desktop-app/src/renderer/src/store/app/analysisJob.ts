@@ -11,7 +11,7 @@ import {
   staysOnLot,
   type SitePlace,
 } from "@shared/relocation";
-import type { ReanalysisRequest } from "@shared/reanalysis";
+import { keepsBoundary, type ReanalysisRequest } from "@shared/reanalysis";
 import {
   isJobActive,
   type AnalysisJobEvent,
@@ -270,7 +270,12 @@ export function storeReanalysis(
   if (changesPlace(latest, result)) {
     // A place that was only near the address is looked up again by the run
     // and may move; once the user places the site, the mark is gone.
-    if (latest.positionImprecise && recountError == null) {
+    // So is a run overtaken by an outline drawn or confirmed meanwhile.
+    if (
+      latest.positionImprecise &&
+      recountError == null &&
+      !keepsBoundary(latest)
+    ) {
       if (!staysOnLot(latest, result)) dropStockSeries(get, id);
       storeRelocation(set, get, result, {
         address: latest.address,

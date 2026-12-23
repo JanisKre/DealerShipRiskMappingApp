@@ -5,7 +5,7 @@
  * an older version. The history of versions is in
  * `main/services/boundary/cascade-config.ts`.
  */
-export const CASCADE_VERSION = 18;
+export const CASCADE_VERSION = 19;
 
 /**
  * True for an automatic boundary from an older version of the cascade. A

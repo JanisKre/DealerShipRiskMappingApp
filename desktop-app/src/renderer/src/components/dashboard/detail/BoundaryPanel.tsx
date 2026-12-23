@@ -16,6 +16,10 @@ import type {
 } from "@shared/types";
 import { asPolygon, outerRings } from "@shared/boundary-geometry-utils";
 import { boundaryOutdated, CASCADE_VERSION } from "@shared/boundary-version";
+import {
+  comparableCount,
+  moreVehiclesNearby,
+} from "@shared/boundary-suggestions";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -135,6 +139,8 @@ export function BoundaryPanel({
       </p>
     );
   }
+  const ownCount = comparableCount(d);
+  const moreVehicles = moreVehiclesNearby(d);
   const confirmed =
     boundary.source === "manual" || boundary.confirmedAt != null;
 
@@ -246,6 +252,14 @@ export function BoundaryPanel({
           />
         </span>
       </p>
+      {moreVehicles != null && others.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.boundaryMoreVehicles", {
+            count: moreVehicles,
+            formatted: num(moreVehicles),
+          })}
+        </p>
+      )}
       {boundaryOutdated(boundary) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
@@ -346,6 +360,14 @@ export function BoundaryPanel({
                 <span className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                   {num(candidate.areaSqm)} m²
                 </span>
+                {ownCount != null && candidate.vehicleCount != null && (
+                  <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                    {t("dashboard.detailDialog.boundaryCandidateVehicles", {
+                      count: candidate.vehicleCount,
+                      formatted: num(candidate.vehicleCount),
+                    })}
+                  </span>
+                )}
                 <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                   {pct(candidate.confidence, 0)}
                 </span>

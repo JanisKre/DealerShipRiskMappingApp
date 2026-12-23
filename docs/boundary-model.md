@@ -1901,11 +1901,105 @@ the rules alone. Nothing was tuned on the blind set.
   the owner is not published. It is offered as an alternative, so the count
   is too low until someone picks it.
 - Bayern publishes no parcel addresses: there neither the parcel lookup nor
-  `otherAddress` works.
+  `otherAddress` works (since v19 the building tiles supply them).
 - `roofVehicles` could not be calibrated on the stored runs, which hold
   only the counted vehicles; its limits are assumptions.
 - 5 of the 160 outlines are still wrong without a flag. The image and the
   cadastre show nothing unusual there.
+
+## Cascade v19 (December 2026)
+
+`CASCADE_VERSION` 19. The same day four new reviewers in the same roles,
+without knowledge of the first round, judged v18 on 172 sites: 140 new ones
+from the dealer directory and 32 of the first round in the four states with
+the fewest dealers. Of the 172, 125 were fine, 34 wrong (7 without a review
+flag) and 13 unclear or disputed. Two reviewers judged 36 sites independently
+and agreed on 35.
+
+### What the check found
+
+- **Plots cut out of a larger parcel.** The app read only the outer ring. A
+  dealer's plot inside a field or an estate was then covered by two parcels,
+  and the larger one could win (one site grew from 6,555 to 13,707 m²).
+  About a third of the sites have such a parcel nearby.
+- **Enclosed neighbours.** Each neighbour that joined because the lot
+  encloses it enclosed the next: a filling station and three neighbours.
+- **An outline of kerbside cars** that lost nearly all of them again when the
+  street was cut out (21 vehicles → 0).
+- **Land-use names** of Rheinland-Pfalz and Nordrhein-Westfalen that were
+  sorted as "other".
+- **Reasons that were missing or wrong:** the cadastre not reachable, two
+  places for one address, the dealership's own house number on another plot,
+  and "install a model" where in truth no image had loaded.
+
+### What changed
+
+- **Holes are part of a parcel** (`ParcelFeature.holes`): area, point in
+  parcel, vehicles on it, land use and shared borders. The smallest parcel
+  over the point is the start. The outline itself still has no holes.
+- **An enclosed plot with another house number** joins only up to 200 m²
+  (`encloseParcels`), like enclosed housing before.
+- **A vehicle outline** is declined when fewer than half of its vehicles
+  remain once the streets are cut out (`hullMinKeptShare`).
+- **House numbers in Bayern** come from the federal building tiles
+  (`fetchBkgAddresses`), which the analysis loads anyway. The address model,
+  `otherAddress` and the lookup of an address now work there as well.
+- **Land-use names** from real answers (`classifyLandUse`). "Platz" stays
+  "other" on purpose: as a road it cost two dealers their stock.
+- **New review reasons:** `cadastreUnavailable`, `addressAmbiguous` and
+  `addressElsewhere` (a parcel with the dealership's number lies outside and
+  its lot holds at least 10 vehicles and twice as many). The site there is
+  offered first (`alkis-site-address`); the outline does not move.
+- **Every suggestion carries its vehicle count** (`vehicleCount`). A
+  suggestion with at least 30 vehicles and 50 % more is mentioned, without a
+  duty to review: the rule finds 6 of the 7 unflagged wrong outlines but also
+  20 correct ones (`shared/boundary-suggestions.ts`).
+- **Repeats are gone:** a suggestion with the area of another is left out.
+- **Bayern does not wait for the LoD2 download** while the building tiles are
+  complete (docs/official-buildings.md).
+- **A hand count** made at a place that was only near the address stays
+  behind when the next analysis finds the lot more than 30 m away.
+
+### Measured
+
+Outlines replayed on the frozen images with the parcels read again. The
+changed outlines were judged from the image by the developer only, not again
+by independent reviewers, and the rules were made on these sites.
+
+|                        | v18 | v19 |
+| ---------------------- | --- | --- |
+| Fine (of 172)          | 125 | 130 |
+| Wrong                  | 34  | 29  |
+| … of which not flagged | 7   | 7   |
+| Unclear or disputed    | 13  | 13  |
+
+On the 160 sites of the first round 7 outlines or their flags changed; one
+wrong outline became right and none became wrong.
+
+The earlier sets carry frozen parcels without holes and new land-use names,
+so they show only the rules. Nothing was tuned on the blind set.
+
+|                                  | v18 | v19 |
+| -------------------------------- | --- | --- |
+| Reference lots fine (of 68)      | 47  | 47  |
+| Labelled directory sites (of 91) | 84  | 84  |
+| Blind sites fine (of 45)         | 36  | 36  |
+
+So the gain is on sites with the faults named above; on an average site v19
+is as good as v18.
+
+### Limitations of v19
+
+- A second yard under another house number is still only offered. In the
+  underwriter's estimate over 100 sites this leaves about 8 % of the vehicles
+  uncounted.
+- 7 of the 172 outlines are still wrong without a review flag.
+- The outline depends on where the point lies: moving it by 5, 10 or 20 m
+  gave another outline on 4, 8 and 15 of 63 sites.
+- Vehicles under canopies are not seen.
+- Bayern's parcel map colours mixed use and public buildings like housing.
+- Parcels are units of the land survey. They say neither who owns a plot nor
+  who uses it.
 
 ## Earlier engines (removed)
 
@@ -1932,7 +2026,7 @@ GetCapabilities and a live GetFeature at a known point before it was added:
 | Saarland                                        | INSPIRE `cp:CadastralParcel`, EPSG:4258                                              | Addresses and land use (HILUCS) from the INSPIRE layers since v18. Reports `numberReturned="0"` like Hessen.                                  |
 | Bremen (city and Bremerhaven)                   | AdV `adv:AX_Flurstueck` (simple features), EPSG:4258                                 | Served by LGLN Niedersachsen. Building addresses and land use from its own layers since v18.                                                  |
 | Berlin                                          | `alkis_flurstuecke:flurstuecke`, EPSG:4326                                           | Address points and land use from separate layers since v18.                                                                                   |
-| Bayern                                          | Parcel map (WMS, raster), read back into polygons                                    | No vector parcels are open. Land use from the fill colour; no addresses. See "Cascade v9".                                                    |
+| Bayern                                          | Parcel map (WMS, raster), read back into polygons                                    | No vector parcels are open. Land use from the fill colour; house numbers from the federal building tiles since v19. See "Cascade v9".         |
 
 All 16 states have parcels since v10 (Saarland's service had moved). In
 **Bayern** the INSPIRE and AdV vector services answer 401/403 without a

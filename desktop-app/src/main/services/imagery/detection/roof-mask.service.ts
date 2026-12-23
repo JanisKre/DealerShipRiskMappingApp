@@ -24,6 +24,8 @@ import {
   prefetchBkgBuildings,
   type BkgBuildingLookup,
 } from "../../geodata/bkg-buildings.service";
+import { statesForPoint } from "../../geodata/alkis-endpoints";
+import { isInBavariaBox } from "../../geodata/bavaria-lod2.service";
 import type { LonLat } from "../../boundary/boundary-geometry";
 import {
   fetchObjectHeights,
@@ -103,6 +105,17 @@ export async function officialBuildingsBy(
   );
 }
 
+/**
+ * True where only Bayern's LoD2 download could add to the building tiles. Both
+ * show the outlines of the same cadastre, and a LoD2 file of up to 160 MB
+ * rarely arrives in time (3 of 41 analyses in the check of December 2026).
+ * Asked only when the tiles have a gap: the analysis no longer waits for it,
+ * and does not count differently the next time, when it is in (v19).
+ */
+function onlyLod2(lat: number, lon: number): boolean {
+  return isInBavariaBox(lat, lon) && statesForPoint(lat, lon).length === 0;
+}
+
 /** What `siteBuildingsBy` found, and which source it came from. */
 export interface SiteBuildings {
   rings: LonLat[][];
@@ -133,14 +146,17 @@ export async function siteBuildingsBy(
   lon: number,
   deadline: number,
 ): Promise<SiteBuildings> {
-  const [official, tiles] = await Promise.all([
-    officialBuildingsBy(lat, lon, deadline),
-    byDeadline(
-      fetchBkgBuildings(boxAround(lat, lon, BUILDING_SEARCH_RADIUS_M)).catch(
-        () => undefined,
-      ),
-      deadline,
+  const tilesRequest = byDeadline(
+    fetchBkgBuildings(boxAround(lat, lon, BUILDING_SEARCH_RADIUS_M)).catch(
+      () => undefined,
     ),
+    deadline,
+  );
+  const [official, tiles] = await Promise.all([
+    onlyLod2(lat, lon) && (await tilesRequest)?.complete
+      ? NO_BUILDINGS
+      : officialBuildingsBy(lat, lon, deadline),
+    tilesRequest,
   ]);
   const fromState: SiteBuildings = {
     rings: official.buildings.map((building) => building.ring),
@@ -179,16 +195,25 @@ async function roofSourcesBy(
   buildingsDeadline: number,
   radiusM: number,
 ): Promise<RoofSourceAnswers> {
-  const [osm, tiles, state] = await Promise.all([
-    osmEvidenceBy(lat, lon, osmDeadline),
-    byDeadline(
-      fetchBkgBuildings(boxAround(lat, lon, radiusM + TILE_BOX_MARGIN_M)),
-      buildingsDeadline,
-    ),
-    byDeadline(
+  const tilesRequest = byDeadline(
+    fetchBkgBuildings(boxAround(lat, lon, radiusM + TILE_BOX_MARGIN_M)),
+    buildingsDeadline,
+  );
+  const stateRequest = async (): Promise<
+    OfficialBuildingLookup | undefined
+  > => {
+    if (onlyLod2(lat, lon) && (await tilesRequest)?.complete) {
+      return NO_BUILDINGS;
+    }
+    return byDeadline(
       fetchOfficialBuildings(lat, lon).catch(() => NO_BUILDINGS),
       buildingsDeadline,
-    ),
+    );
+  };
+  const [osm, tiles, state] = await Promise.all([
+    osmEvidenceBy(lat, lon, osmDeadline),
+    tilesRequest,
+    stateRequest(),
   ]);
   return { evidence: osm.evidence, osmStatus: osm.status, tiles, state };
 }
@@ -223,7 +248,7 @@ export function prefetchRoofFootprints(
   lon: number,
   radiusM: number = BUILDING_SEARCH_RADIUS_M,
 ): void {
-  void fetchOfficialBuildings(lat, lon);
+  if (!onlyLod2(lat, lon)) void fetchOfficialBuildings(lat, lon);
   prefetchBkgBuildings(boxAround(lat, lon, radiusM + TILE_BOX_MARGIN_M));
 }
 

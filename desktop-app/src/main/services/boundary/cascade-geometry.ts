@@ -25,6 +25,17 @@ export function contains(ring: LonLat[], point: LonLat): boolean {
   }
 }
 
+/** Whether the point stands on the parcel, not on a plot cut out of it. */
+export function parcelContains(
+  parcel: { ring: LonLat[]; holes?: LonLat[][] },
+  point: LonLat,
+): boolean {
+  return (
+    contains(parcel.ring, point) &&
+    !parcel.holes?.some((hole) => contains(hole, point))
+  );
+}
+
 export function geometryContains(
   geometry: BoundaryGeometry,
   point: LonLat,
@@ -303,6 +314,28 @@ export function interiorPoint(ring: LonLat[]): LonLat {
     if (contains(ring, corner)) return corner;
   }
   return centre;
+}
+
+/** A point on the parcel itself, beside the plots cut out of it. */
+export function parcelInteriorPoint(parcel: {
+  ring: LonLat[];
+  holes?: LonLat[][];
+}): LonLat {
+  const point = interiorPoint(parcel.ring);
+  if (!parcel.holes || parcelContains(parcel, point)) return point;
+  const [west, south, east, north] = ringBounds(parcel.ring);
+  const steps = 24;
+  for (let row = 0; row < steps; row += 1) {
+    for (let col = 0; col < steps; col += 1) {
+      const candidate: LonLat = [
+        west + ((col + 0.5) / steps) * (east - west),
+        south + ((row + 0.5) / steps) * (north - south),
+      ];
+      if (parcelContains(parcel, candidate)) return candidate;
+    }
+  }
+  // A thin ring: its outline is the parcel's as well.
+  return parcel.ring[0];
 }
 
 /** Octagon of `radiusM` around a point, closed. */

@@ -4,6 +4,8 @@ import { cacheGet, cacheSet } from "../core/cache.service";
 import { fetchWithResilience } from "../core/http.service";
 import { ringAreaSqm, type LonLat } from "../boundary/boundary-geometry";
 import { isInBavariaBox } from "./bavaria-lod2.service";
+import { fetchBkgAddresses } from "./bkg-buildings.service";
+import { attachParcelAttributes } from "./parcel-attributes";
 import type { ParcelFeature, ParcelLandUse, ParcelUse } from "./alkis.service";
 import { area2D, maskToRings, simplifyRing } from "../boundary/vectorize";
 
@@ -31,9 +33,11 @@ import { area2D, maskToRings, simplifyRing } from "../boundary/vectorize";
  * The result is an approximation of the cadastre, good to about half a
  * metre: a building that spans its parcel from side to side splits it, a
  * building on the parcel line may be assigned to the neighbour, and parcels
- * at the edge of the map are cut off. It carries no parcel numbers or
- * addresses. It is enough to tell which plots the vehicles stand on, which
- * is what the cascade needs it for.
+ * at the edge of the map are cut off. It carries no parcel numbers;
+ * the house numbers come from the federal building tiles
+ * (bkg-buildings.service.ts, `fetchBkgAddresses`). It is enough to tell
+ * which plots the vehicles stand on, which is what the cascade needs it for.
+ * Known limit: the map colours mixed use and public buildings like housing.
  */
 
 export const BAVARIA_PARCEL_WMS =
@@ -50,8 +54,13 @@ const PIXEL_M = 0.25;
 export const BAVARIA_PARCEL_RADIUS_M = 200;
 const TIMEOUT_MS = 25_000;
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** 2: farmland counts as open land; open-land sections are parcels of their own. */
-const CACHE_VERSION = 2;
+/** … and of an answer without its house numbers. */
+const DEGRADED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * 2: farmland counts as open land; open-land sections are parcels of their own.
+ * 3: house numbers from the federal building tiles.
+ */
+const CACHE_VERSION = 3;
 
 /** Smallest region kept as a parcel, as in `fetchParcelsNear`. */
 const MIN_PARCEL_SQM = 25;
@@ -531,6 +540,8 @@ export function bavariaParcelsNear(
   if (pending) return pending;
   const request = (async (): Promise<ParcelFeature[] | null> => {
     const box = boxAround(lat, lon, radiusM);
+    // The map has no house numbers; the federal building tiles do (v19).
+    const addressesRequest = fetchBkgAddresses(box).catch(() => null);
     const size = Math.round((2 * radiusM) / PIXEL_M);
     const url =
       `${BAVARIA_PARCEL_WMS}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap` +
@@ -554,9 +565,16 @@ export function bavariaParcelsNear(
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true });
-      const parcels = parcelsFromParcelMap(data, info.width, info.height, box);
-      cacheSet(key, parcels, CACHE_TTL_MS);
-      return parcels;
+      const [parcels, addresses] = [
+        parcelsFromParcelMap(data, info.width, info.height, box),
+        await addressesRequest,
+      ];
+      const numbered = addresses
+        ? attachParcelAttributes(parcels, addresses, [])
+        : parcels;
+      // Without the house numbers the answer is kept for a day only.
+      cacheSet(key, numbered, addresses ? CACHE_TTL_MS : DEGRADED_CACHE_TTL_MS);
+      return numbered;
     } catch {
       // A failed request says nothing about the place: not cached.
       return null;

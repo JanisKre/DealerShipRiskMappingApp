@@ -1,7 +1,7 @@
 /**
  * Minimal reader for Mapbox Vector Tiles (specification 2.1): the polygons
- * of chosen layers with their attributes. Written here rather than taken
- * from a library because the app needs one geometry type of two layers, and
+ * or points of chosen layers with their attributes. Written here rather than taken
+ * from a library because the app needs two geometry types of few layers, and
  * a tile is remote content: every length is checked against the buffer and
  * the counts are capped, so a damaged or hostile tile ends in an error, not
  * in a hang or an oversized allocation.
@@ -25,11 +25,19 @@ export interface MvtPolygonFeature {
   polygons: MvtPolygon[];
 }
 
+export interface MvtPointFeature {
+  properties: Record<string, MvtValue>;
+  /** The first point, in tile coordinates. */
+  point: [number, number];
+}
+
 export interface MvtLayer {
   name: string;
   /** Grid size of the tile, 4096 unless the layer says otherwise. */
   extent: number;
   features: MvtPolygonFeature[];
+  /** Point features (house numbers) of the layer. */
+  points: MvtPointFeature[];
 }
 
 /** Most features read from one layer; a dense city tile holds a few thousand. */
@@ -205,6 +213,7 @@ function readLayer(r: Reader, wanted: ReadonlySet<string>): MvtLayer | null {
   if (!wanted.has(name) || extent <= 0) return null;
 
   const out: MvtPolygonFeature[] = [];
+  const points: MvtPointFeature[] = [];
   for (const f of features) {
     let type = 0;
     let tags: number[] = [];
@@ -219,24 +228,34 @@ function readLayer(r: Reader, wanted: ReadonlySet<string>): MvtLayer | null {
         geometry = readPacked(f.sub(), MVT_MAX_VERTICES * 2);
       else f.skip(wire);
     }
-    if (type !== 3) continue;
+    if (type !== 1 && type !== 3) continue;
     const properties: Record<string, MvtValue> = {};
     for (let i = 0; i + 1 < tags.length; i += 2) {
       const key = keys[tags[i]];
       const value = values[tags[i + 1]];
       if (key != null && value !== undefined) properties[key] = value;
     }
+    if (type === 1) {
+      // MoveTo with at least one point: command 1, then its two deltas.
+      if (geometry.length >= 3 && geometry[0] % 8 === 1) {
+        points.push({
+          properties,
+          point: [zigzag(geometry[1]), zigzag(geometry[2])],
+        });
+      }
+      continue;
+    }
     const polygons = readPolygons(geometry);
     if (polygons.length > 0) out.push({ properties, polygons });
   }
-  return { name, extent, features: out };
+  return { name, extent, features: out, points };
 }
 
 /**
- * The polygon features of the layers named in `wanted`. Throws on a tile
+ * The polygon and point features of the layers named in `wanted`. Throws on a tile
  * that is not valid protobuf (also when it is still gzip-compressed).
  */
-export function decodeMvtPolygons(
+export function decodeMvtLayers(
   data: Uint8Array,
   wanted: ReadonlySet<string>,
 ): MvtLayer[] {

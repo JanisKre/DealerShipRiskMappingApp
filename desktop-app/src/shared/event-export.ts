@@ -13,7 +13,12 @@ import {
   type HailEventDetail,
   type HailEventSource,
 } from "./hail-events";
-import { contractTerms, netEventLossEur } from "./risk-math";
+import {
+  contractTerms,
+  isAssumedLotEstimate,
+  netEventLossEur,
+  summedExposureEur,
+} from "./risk-math";
 import { isDeclined } from "./review-scope";
 import type { RadarHailClass } from "./radar-hail";
 import type { AnalyzedDealership, RiskParameters } from "./types";
@@ -138,7 +143,8 @@ export function buildEventExport(
       id: d.id,
       lat: d.lat,
       lon: d.lon,
-      exposureEur: d.risk?.exposureEur ?? 0,
+      // A fallback circle is no lot: 0, as in every sum over sites.
+      exposureEur: summedExposureEur(d),
       insured: d.insured,
     }));
   const { counted, left } = eventSiteScope(located, options.includeNewBusiness);
@@ -165,7 +171,8 @@ export function buildEventExport(
       if (!existingBusiness) remarks.push("newBusiness");
       if (isDeclined(site)) remarks.push("declined");
       if (!analyzed) remarks.push("notAnalyzed");
-      else if (!hasEalBasis(site)) remarks.push("noVehicleCount");
+      else if (!hasEalBasis(site) || isAssumedLotEstimate(site))
+        remarks.push("noVehicleCount");
       if (site.deductibleText?.trim()) remarks.push("deductibleText");
       return [
         {
@@ -219,6 +226,6 @@ export function asIfSitesOf(
       id: d.id,
       lat: d.lat,
       lon: d.lon,
-      exposureEur: Math.max(0, d.risk?.exposureEur ?? 0),
+      exposureEur: Math.max(0, summedExposureEur(d)),
     }));
 }

@@ -24,6 +24,7 @@ export function candidateLabel(
     "alkis-site-core": "dashboard.detailDialog.candidate.siteCore",
     "alkis-site-extended": "dashboard.detailDialog.candidate.siteExtended",
     "alkis-site-seed": "dashboard.detailDialog.candidate.siteSeed",
+    "alkis-site-address": "dashboard.detailDialog.candidate.siteAddress",
     "vehicle-hull": "dashboard.detailDialog.candidate.vehicleHull",
     "alkis-parcel": "dashboard.detailDialog.candidate.parcel",
     "osm-dealer-area": "dashboard.detailDialog.candidate.osmDealerArea",

@@ -15,6 +15,7 @@ vi.mock("../core/cache.service", () => ({
 import {
   bkgAttribution,
   boxAround,
+  fetchBkgAddresses,
   fetchBkgBuildings,
   joinTileBuildings,
   parseBkgTile,
@@ -74,7 +75,7 @@ describe("parseBkgTile", () => {
       [180, 180],
       [180, 120],
     ];
-    const buildings = parseBkgTile(
+    const { buildings } = parseBkgTile(
       tile([
         {
           properties: {
@@ -117,7 +118,9 @@ describe("parseBkgTile", () => {
   });
 
   it("marks a building that reaches into the tile's buffer as partial", () => {
-    const [building] = parseBkgTile(
+    const {
+      buildings: [building],
+    } = parseBkgTile(
       tile([
         {
           properties: { klasse: "Halle" },
@@ -132,7 +135,7 @@ describe("parseBkgTile", () => {
   it("leaves out a polygon that lies in the buffer only", () => {
     // The rim of a building of the neighbouring tile, cut off at the
     // buffer's end. That tile has the building whole.
-    const buildings = parseBkgTile(
+    const { buildings } = parseBkgTile(
       tile([
         {
           properties: { klasse: "Halle" },
@@ -156,7 +159,7 @@ describe("parseBkgTile", () => {
         encodeMvt([{ name: "Verkehrsflaeche", features: [] }]),
         TILE,
       ),
-    ).toEqual([]);
+    ).toEqual({ buildings: [], addresses: [] });
   });
 });
 
@@ -351,5 +354,41 @@ describe("fetchBkgBuildings", () => {
 describe("bkgAttribution", () => {
   it("is the source note the licence terms ask for", () => {
     expect(bkgAttribution(2026)).toBe("© GeoBasis-DE / BKG (2026) CC BY 4.0");
+  });
+});
+
+describe("fetchBkgAddresses", () => {
+  const withAddresses = encodeMvt([
+    {
+      name: "Adresse",
+      features: [
+        {
+          properties: { strasse: "Musterweg", hausnummer: "5 a" },
+          rings: [[SITE]],
+          type: 1,
+        },
+        { properties: { strasse: "Musterweg" }, rings: [[SITE]], type: 1 },
+        // Far outside the box asked for.
+        {
+          properties: { strasse: "Fernweg", hausnummer: "1" },
+          rings: [[[10, 10]]],
+          type: 1,
+        },
+      ],
+    },
+  ]);
+
+  it("gives the house numbers inside the box", async () => {
+    mocks.fetch.mockImplementation(answers(withAddresses));
+    const found = await fetchBkgAddresses(boxAround(LAT, LON, 100));
+    expect(found).toHaveLength(1);
+    expect(found![0]).toMatchObject({ street: "Musterweg", number: "5 a" });
+    expect(found![0].point[0]).toBeCloseTo(LON, 5);
+    expect(found![0].point[1]).toBeCloseTo(LAT, 5);
+  });
+
+  it("says it could not ask when a tile failed", async () => {
+    mocks.fetch.mockImplementation(answers(new Uint8Array(), 503));
+    expect(await fetchBkgAddresses(boxAround(LAT, LON, 100))).toBeNull();
   });
 });

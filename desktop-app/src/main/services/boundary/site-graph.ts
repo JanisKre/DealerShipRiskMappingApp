@@ -56,7 +56,7 @@ export interface SiteGraph {
   parcels: ParcelFeature[];
   /** Parcel outlines in metres from `origin`. */
   ringsXY: XY[][];
-  /** Outline length of each parcel in metres. */
+  /** Outline length of each parcel in metres, cut-out plots included. */
   perimeterM: number[];
   /**
    * `shared[i].get(j)`: metres of parcel i's outline that run within
@@ -157,6 +157,18 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
   const origin = input.anchor;
   const parcels = input.parcels;
   const rings = parcels.map((parcel) => project(parcel.ring, origin));
+  // Plots cut out of a parcel: their lines are its border as well.
+  const holes = parcels.map((parcel) =>
+    (parcel.holes ?? []).map((hole) => project(hole, origin)),
+  );
+  const onParcel = (index: number, x: number, y: number): boolean =>
+    pointInXY(rings[index], x, y) &&
+    !holes[index].some((hole) => pointInXY(hole, x, y));
+  const distanceToParcel = (index: number, x: number, y: number): number =>
+    Math.min(
+      distanceToXY(rings[index], x, y),
+      ...holes[index].map((hole) => distanceToXY(hole, x, y)),
+    );
   const boxes = rings.map(boundsOf);
   const near = (
     a: [number, number, number, number],
@@ -219,10 +231,10 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
         candidates.push(j);
       }
     }
-    const ring = rings[i];
-    for (let k = 0; k + 1 < ring.length; k += 1) {
-      const [x0, y0] = ring[k];
-      const [x1, y1] = ring[k + 1];
+    const segments = [rings[i], ...holes[i]].flatMap((line) =>
+      line.slice(1).map((end, k) => [line[k], end] as const),
+    );
+    for (const [[x0, y0], [x1, y1]] of segments) {
       const length = Math.hypot(x1 - x0, y1 - y0);
       if (length === 0) continue;
       perimeterM[i] += length;
@@ -245,7 +257,7 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
           ) {
             continue;
           }
-          if (distanceToXY(rings[j], x, y) > SHARED_BORDER_M) continue;
+          if (distanceToParcel(j, x, y) > SHARED_BORDER_M) continue;
           add(shared[i], j, weight);
           if (built === undefined) built = builtAt(x, y);
           if (green === undefined) green = built ? false : greenAt(x, y);
@@ -266,7 +278,7 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
       const box = boxes[i];
       if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
       // Overlapping parcels (a split parcel beside its whole): the smaller.
-      if (parcels[i].areaSqm < bestArea && pointInXY(rings[i], x, y)) {
+      if (parcels[i].areaSqm < bestArea && onParcel(i, x, y)) {
         best = i;
         bestArea = parcels[i].areaSqm;
       }
@@ -343,16 +355,16 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
       }
     }
     if (total === 0) continue;
-    const onParcel = new Map<number, number>();
+    const sqmOn = new Map<number, number>();
     for (const [index, count] of counts) {
       const sqm = (count / total) * areaSqm;
-      onParcel.set(index, sqm);
+      sqmOn.set(index, sqm);
       builtSqm[index] += sqm;
     }
     const buildingIndex = buildings.length;
-    buildings.push({ ring, areaSqm, onParcel });
+    buildings.push({ ring, areaSqm, onParcel: sqmOn });
     if (areaSqm < MIN_BUILDING_SQM) continue;
-    for (const [index, sqm] of onParcel) {
+    for (const [index, sqm] of sqmOn) {
       if (sqm >= Math.max(BUILDING_ON_SQM, BUILDING_ON_SHARE * areaSqm)) {
         buildingsOn[index].push(buildingIndex);
       }
@@ -368,7 +380,7 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
         return [x0, y0, x1, y1] as const;
       })()
     : null;
-  const seenShare = rings.map((ring, i) => {
+  const seenShare = rings.map((_, i) => {
     if (!image) return 1;
     const [minX, minY, maxX, maxY] = boxes[i];
     if (
@@ -392,7 +404,7 @@ export function buildSiteGraph(input: SiteGraphInput): SiteGraph {
     let seen = 0;
     for (let y = minY + step / 2; y < maxY; y += step) {
       for (let x = minX + step / 2; x < maxX; x += step) {
-        if (!pointInXY(ring, x, y)) continue;
+        if (!onParcel(i, x, y)) continue;
         total += 1;
         if (x >= image[0] && x <= image[2] && y >= image[1] && y <= image[3]) {
           seen += 1;

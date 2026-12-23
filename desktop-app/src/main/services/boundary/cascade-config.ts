@@ -183,6 +183,11 @@ export const CASCADE_LIMITS = {
    */
   hullMinVehicles: 20,
   /**
+   * … and this share of them must still stand in it once the streets are
+   * cut out; else they are kerbside cars (v19).
+   */
+  hullMinKeptShare: 0.5,
+  /**
    * Gaps narrower than twice this between vehicles of the same lot (aisles,
    * empty bays, a showroom between rows) are filled in the outline.
    */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeMvtPolygons, tileAt, tilePointToLonLat } from "./mvt";
+import { decodeMvtLayers, tileAt, tilePointToLonLat } from "./mvt";
 import { encodeMvt } from "./mvt.fixture";
 
 const SQUARE: [number, number][] = [
@@ -16,7 +16,7 @@ const HOLE: [number, number][] = [
   [250, 150],
 ];
 
-describe("decodeMvtPolygons", () => {
+describe("decodeMvtLayers", () => {
   it("reads the polygons and attributes of the wanted layer only", () => {
     const tile = encodeMvt([
       {
@@ -33,7 +33,7 @@ describe("decodeMvtPolygons", () => {
         ],
       },
     ]);
-    const layers = decodeMvtPolygons(tile, new Set(["Gebaeudeflaeche"]));
+    const layers = decodeMvtLayers(tile, new Set(["Gebaeudeflaeche"]));
     expect(layers).toHaveLength(1);
     expect(layers[0].extent).toBe(4096);
     expect(layers[0].features).toEqual([
@@ -41,6 +41,22 @@ describe("decodeMvtPolygons", () => {
         properties: { klasse: "Parkhaus", hoehe: 12, lage: "Auf" },
         polygons: [{ ring: [...SQUARE, SQUARE[0]], holes: [] }],
       },
+    ]);
+  });
+
+  it("reads point features next to the polygons", () => {
+    const tile = encodeMvt([
+      {
+        name: "Adresse",
+        features: [
+          { properties: { hausnummer: "12" }, rings: [[[40, 50]]], type: 1 },
+        ],
+      },
+    ]);
+    const [layer] = decodeMvtLayers(tile, new Set(["Adresse"]));
+    expect(layer.features).toEqual([]);
+    expect(layer.points).toEqual([
+      { properties: { hausnummer: "12" }, point: [40, 50] },
     ]);
   });
 
@@ -52,7 +68,7 @@ describe("decodeMvtPolygons", () => {
         features: [{ properties: {}, rings: [SQUARE, HOLE, other] }],
       },
     ]);
-    const [feature] = decodeMvtPolygons(tile, new Set(["Gebaeudeflaeche"]))[0]
+    const [feature] = decodeMvtLayers(tile, new Set(["Gebaeudeflaeche"]))[0]
       .features;
     expect(feature.polygons).toHaveLength(2);
     expect(feature.polygons[0].holes).toEqual([[...HOLE, HOLE[0]]]);
@@ -72,7 +88,7 @@ describe("decodeMvtPolygons", () => {
         features: [{ properties: {}, rings: [ring] }],
       },
     ]);
-    const [feature] = decodeMvtPolygons(tile, new Set(["Gebaeudeflaeche"]))[0]
+    const [feature] = decodeMvtLayers(tile, new Set(["Gebaeudeflaeche"]))[0]
       .features;
     expect(feature.polygons[0].ring[0]).toEqual([-30, 4000]);
     expect(feature.polygons[0].ring[2]).toEqual([50, 4126]);
@@ -86,7 +102,7 @@ describe("decodeMvtPolygons", () => {
       },
     ]);
     expect(
-      decodeMvtPolygons(tile, new Set(["Gebaeudeflaeche"]))[0].features,
+      decodeMvtLayers(tile, new Set(["Gebaeudeflaeche"]))[0].features,
     ).toEqual([]);
   });
 
@@ -99,20 +115,18 @@ describe("decodeMvtPolygons", () => {
     ]);
     const wanted = new Set(["Gebaeudeflaeche"]);
     // Cut in the middle of the layer.
-    expect(() => decodeMvtPolygons(tile.subarray(0, 20), wanted)).toThrow(
-      /MVT/,
-    );
+    expect(() => decodeMvtLayers(tile.subarray(0, 20), wanted)).toThrow(/MVT/);
     // A length field pointing far beyond the buffer.
     expect(() =>
-      decodeMvtPolygons(new Uint8Array([0x1a, 0xff, 0xff, 0xff, 0x7f]), wanted),
+      decodeMvtLayers(new Uint8Array([0x1a, 0xff, 0xff, 0xff, 0x7f]), wanted),
     ).toThrow(/MVT/);
     // Still gzip-compressed.
     expect(() =>
-      decodeMvtPolygons(new Uint8Array([0x1f, 0x8b, 0x08, 0x00]), wanted),
+      decodeMvtLayers(new Uint8Array([0x1f, 0x8b, 0x08, 0x00]), wanted),
     ).toThrow(/MVT/);
     // An XML error page.
     expect(() =>
-      decodeMvtPolygons(
+      decodeMvtLayers(
         new TextEncoder().encode("<?xml version='1.0'?>"),
         wanted,
       ),

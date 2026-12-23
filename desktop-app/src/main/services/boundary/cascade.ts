@@ -23,10 +23,12 @@ import {
 } from "./cascade-config";
 import {
   contains,
+  discRing,
   geometryContains,
   interiorPoint,
   metres,
-  discRing,
+  parcelContains,
+  parcelInteriorPoint,
 } from "./cascade-geometry";
 import { addressBaseKeys, addressKeys, sharesAddress } from "./parcel-address";
 import {
@@ -230,6 +232,8 @@ export const ADDRESS_SITE_LIMITS = {
   reachM: 40,
   /** Its lot holds at least this many times the vehicles of the point's site. */
   lotRatio: 2,
+  /** Fewest vehicles of a lot farther off that is pointed out (v19). */
+  minOfferedVehicles: 10,
 } as const;
 
 /** Shortest distance between the outlines of two geometries, in metres. */
@@ -285,7 +289,7 @@ function addressSiteElsewhere(
     .filter((c) => c.distanceM <= ADDRESS_SITE_LIMITS.reachM)
     .sort((a, b) => a.distanceM - b.distanceM)[0];
   if (!nearest) return null;
-  const anchor = interiorPoint(nearest.parcel.ring);
+  const anchor = parcelInteriorPoint(nearest.parcel);
   if (
     atPointSite.result &&
     geometryContains(atPointSite.result.polygon, anchor)
@@ -308,6 +312,61 @@ function addressSiteElsewhere(
     }
   }
   return { site, anchor, distanceM: nearest.distanceM };
+}
+
+/**
+ * The site at the dealership's own house number when the outline holds no
+ * parcel with it and that site has clearly more vehicles (v19): the point
+ * was set on a neighbouring plot. Too far away to move the outline there
+ * unasked (`addressSiteElsewhere` does so across a road), so it is offered.
+ */
+function biggerAddressSite(
+  input: CascadeInput,
+  polygon: BoundaryGeometry,
+  lotVehicles: number,
+): { result: BoundaryResult; lotVehicles: number; distanceM: number } | null {
+  const keys = new Set(addressKeys(input.address));
+  if (keys.size === 0) return null;
+  const numbered = input.parcels.filter(
+    (parcel) =>
+      sharesAddress(keys, parcel.address) &&
+      !isRoadParcel(parcel, input.parcels),
+  );
+  if (
+    numbered.some((parcel) =>
+      geometryContains(polygon, parcelInteriorPoint(parcel)),
+    )
+  ) {
+    return null;
+  }
+  const nearest = numbered
+    .filter((parcel) => parcel.areaSqm <= CASCADE_LIMITS.maxParcelSqm)
+    .map((parcel) => ({
+      parcel,
+      distanceM: distanceToRingM(input.anchor, parcel.ring),
+    }))
+    .sort((a, b) => a.distanceM - b.distanceM)[0];
+  if (!nearest) return null;
+  const anchor = parcelInteriorPoint(nearest.parcel);
+  const site = siteStage({ ...input, anchor });
+  const vehicles = site.lotVehicles ?? 0;
+  if (
+    !site.result ||
+    !site.hasLot ||
+    vehicles < ADDRESS_SITE_LIMITS.minOfferedVehicles ||
+    vehicles < ADDRESS_SITE_LIMITS.lotRatio * lotVehicles
+  ) {
+    return null;
+  }
+  return {
+    result: {
+      ...site.result,
+      provider: "alkis-site-address",
+      label: "ALKIS parcels at the address",
+    },
+    lotVehicles: vehicles,
+    distanceM: nearest.distanceM,
+  };
 }
 
 // --- What a reviewer must know about the outline (v18) --------------------
@@ -342,7 +401,7 @@ function outlineChecks(
   const carriesAddress = (parcel: ParcelFeature): boolean =>
     addressBaseKeys(parcel.address).some((key) => keys.has(key));
   const inside = input.parcels.filter((parcel) =>
-    geometryContains(polygon, interiorPoint(parcel.ring)),
+    geometryContains(polygon, parcelInteriorPoint(parcel)),
   );
   const holdsAddress = inside.some(carriesAddress);
 
@@ -548,6 +607,18 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
       );
       chosen = { ...chosen, result: { ...chosen.result, confidence } };
     }
+    // The run started at the address already when `moved` or `elsewhere`.
+    const atAddress =
+      moved || elsewhere
+        ? null
+        : biggerAddressSite(input, chosen.result.polygon, lotVehicles ?? 0);
+    if (atAddress) {
+      flags.push("addressElsewhere");
+      trace.push(
+        `a parcel with the dealership's house number ${Math.round(atAddress.distanceM)} m away holds a larger vehicle lot (${atAddress.lotVehicles}); check which one is the dealership`,
+      );
+      alternatives.unshift(atAddress.result);
+    }
   } else if (input.anchorImprecise) {
     flags.push("addressImprecise");
   }
@@ -595,9 +666,9 @@ export function finalizeCascadeResult(
   // on a strip beside the lot, are not a clipped lot. (Telling strips from
   // streets here made parallel footpath parcels count as strips and their
   // kerbside cars as outside vehicles.)
-  const streets = (context.parcels ?? [])
-    .filter((parcel) => isStreetParcel(parcel))
-    .map((parcel) => parcel.ring);
+  const streets = (context.parcels ?? []).filter((parcel) =>
+    isStreetParcel(parcel),
+  );
   const inside = rings.some((ring) => contains(ring, anchor));
   const pointDistanceM = inside
     ? 0
@@ -627,7 +698,7 @@ export function finalizeCascadeResult(
           (v) =>
             !geometryContains(result.polygon, v) &&
             // Cars parked along the kerb are not a clipped lot.
-            !streets.some((ring) => contains(ring, v)) &&
+            !streets.some((street) => parcelContains(street, v)) &&
             !(context.isStreetAt?.(v) ?? false) &&
             Math.min(...rings.map((ring) => distanceToRingM(v, ring))) <=
               CASCADE_LIMITS.outsideNearbyM,

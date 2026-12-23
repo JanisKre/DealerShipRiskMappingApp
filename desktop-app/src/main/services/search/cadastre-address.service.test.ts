@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ fetchParcelsNear: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  fetchParcelsNear: vi.fn(),
+  fetchBkgAddresses: vi.fn(),
+}));
+vi.mock("../geodata/bkg-buildings.service", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../geodata/bkg-buildings.service")
+  >()),
+  fetchBkgAddresses: mocks.fetchBkgAddresses,
+}));
 vi.mock("../geodata/alkis.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../geodata/alkis.service")>()),
   fetchParcelsNear: mocks.fetchParcelsNear,
@@ -33,6 +42,7 @@ const answer = (...parcels: object[]): void => {
 
 beforeEach(() => {
   mocks.fetchParcelsNear.mockReset();
+  mocks.fetchBkgAddresses.mockReset().mockResolvedValue([]);
 });
 
 describe("cadastreAddressPoint", () => {
@@ -52,6 +62,17 @@ describe("cadastreAddressPoint", () => {
     expect(await cadastreAddressPoint("Musterstr. 9", NEAR)).toBeNull();
     answer(plot(-300, "Musterstraße 9"), plot(300, "Musterstraße 9"));
     expect(await cadastreAddressPoint("Musterstr. 9", NEAR)).toBeNull();
+  });
+
+  it("finds the house number itself in Bayern", async () => {
+    const munich = { lat: 48.2, lon: 11.6 };
+    answer();
+    mocks.fetchBkgAddresses.mockResolvedValue([
+      { point: [11.601, 48.201], street: "Musterstraße", number: "7" },
+      { point: [11.602, 48.202], street: "Musterstraße", number: "9" },
+    ]);
+    const place = await cadastreAddressPoint("Musterstr. 9", munich);
+    expect(place).toMatchObject({ lon: 11.602, lat: 48.202, state: "Bayern" });
   });
 
   it("asks nothing without a house number and survives a failure", async () => {

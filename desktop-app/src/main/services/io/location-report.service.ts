@@ -92,6 +92,7 @@ const LABELS = {
     confidence: "Konfidenz",
     boundaryReview: "Prüfung empfohlen",
     boundaryConfirmed: "bestätigt",
+    boundaryAutomatic: "automatisch ermittelt, nicht geprüft",
     manual: "manuell gezeichnet",
     boundarySources: {
       alkis: "ALKIS-Kataster",
@@ -201,6 +202,7 @@ const LABELS = {
     confidence: "confidence",
     boundaryReview: "review recommended",
     boundaryConfirmed: "confirmed",
+    boundaryAutomatic: "determined automatically, not checked",
     manual: "drawn manually",
     boundarySources: {
       alkis: "ALKIS cadastre",
@@ -303,6 +305,7 @@ const LABELS = {
     confidence: "confiance",
     boundaryReview: "vérification recommandée",
     boundaryConfirmed: "confirmée",
+    boundaryAutomatic: "déterminée automatiquement, non vérifiée",
     manual: "tracée manuellement",
     boundarySources: {
       alkis: "cadastre ALKIS",
@@ -918,7 +921,9 @@ function drawLocationReport(
     ? L.boundaryReview
     : boundary?.confirmedAt
       ? L.boundaryConfirmed
-      : "";
+      : boundary && boundary.source !== "manual"
+        ? L.boundaryAutomatic
+        : "";
   const C = contractLabels(locale);
   const provenance = siteProvenance(d);
   const value = input.parameters

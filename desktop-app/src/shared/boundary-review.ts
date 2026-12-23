@@ -26,6 +26,9 @@ export const BOUNDARY_REVIEW_REASONS = [
   "noBuilding",
   "roofVehicles",
   "sourcesMissing",
+  "cadastreUnavailable",
+  "addressAmbiguous",
+  "addressElsewhere",
   /** A result of the removed fusion/legacy engines failed one of their checks. */
   "legacyEngine",
 ] as const;

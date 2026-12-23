@@ -478,4 +478,27 @@ describe("siteBuildingsBy", () => {
       source: null,
     });
   });
+
+  it("does not wait for Bayern's LoD2 download when the tiles are complete", async () => {
+    mocks.fetchOfficialBuildings.mockReturnValue(new Promise(() => {}));
+    mocks.fetchBkgBuildings.mockResolvedValue({
+      buildings: [{ ring: roof, parkingRoof: false, functionKnown: true }],
+      answered: true,
+      complete: true,
+    });
+    const started = Date.now();
+    const found = await siteBuildingsBy(48.2, 11.6, Date.now() + 5000);
+    expect(found).toEqual({ rings: [roof], source: "tiles" });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(mocks.fetchOfficialBuildings).not.toHaveBeenCalled();
+    prefetchRoofFootprints(48.2, 11.6);
+    expect(mocks.fetchOfficialBuildings).not.toHaveBeenCalled();
+  });
+
+  it("asks for it when a tile is missing", async () => {
+    mocks.fetchOfficialBuildings.mockResolvedValue(official(null));
+    mocks.fetchBkgBuildings.mockResolvedValue({ ...NO_TILES, answered: true });
+    await siteBuildingsBy(48.2, 11.6, Date.now() + 1000);
+    expect(mocks.fetchOfficialBuildings).toHaveBeenCalledTimes(1);
+  });
 });

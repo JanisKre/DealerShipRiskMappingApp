@@ -4,6 +4,10 @@ import sharp from "sharp";
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   cache: new Map<string, unknown>(),
+  addresses: vi.fn(),
+}));
+vi.mock("./bkg-buildings.service", () => ({
+  fetchBkgAddresses: mocks.addresses,
 }));
 vi.mock("../core/http.service", () => ({ fetchWithResilience: mocks.fetch }));
 vi.mock("../core/cache.service", () => ({
@@ -200,6 +204,7 @@ describe("bavariaParcelsNear", () => {
   beforeEach(() => {
     mocks.fetch.mockReset();
     mocks.cache.clear();
+    mocks.addresses.mockReset().mockResolvedValue([]);
   });
 
   async function pngResponse(): Promise<Response> {
@@ -228,6 +233,37 @@ describe("bavariaParcelsNear", () => {
     expect(url).toContain("WIDTH=1600");
     expect(await bavariaParcelsNear(LAT, LON)).toHaveLength(3);
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the house numbers of the federal tiles on the plots", async () => {
+    mocks.fetch.mockResolvedValue(await pngResponse());
+    const plain = (await bavariaParcelsNear(LAT, LON))!;
+    mocks.cache.clear();
+    const ring = plain[1].ring;
+    const inside: [number, number] = [
+      (Math.min(...ring.map((p) => p[0])) +
+        Math.max(...ring.map((p) => p[0]))) /
+        2,
+      (Math.min(...ring.map((p) => p[1])) +
+        Math.max(...ring.map((p) => p[1]))) /
+        2,
+    ];
+    mocks.addresses.mockResolvedValue([
+      { point: inside, street: "Musterweg", number: "5" },
+    ]);
+    mocks.fetch.mockResolvedValue(await pngResponse());
+    const parcels = (await bavariaParcelsNear(LAT, LON))!;
+    expect(parcels.map((p) => p.address).filter(Boolean)).toEqual([
+      "Musterweg 5",
+    ]);
+    // The land use read from the map stays.
+    expect(parcels.map((p) => p.landUse)).toEqual(plain.map((p) => p.landUse));
+  });
+
+  it("keeps the plots when the house numbers fail", async () => {
+    mocks.addresses.mockRejectedValue(new Error("down"));
+    mocks.fetch.mockResolvedValue(await pngResponse());
+    expect(await bavariaParcelsNear(LAT, LON)).toHaveLength(3);
   });
 
   it("returns null and caches nothing when the service fails", async () => {

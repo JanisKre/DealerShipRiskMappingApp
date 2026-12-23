@@ -16,6 +16,7 @@ import {
   detectVehiclesInContext,
   detectVehiclesSweepInContext,
   filterDetectionToBoundary,
+  hasNoImagery,
   isModelAvailable,
 } from "../imagery/detection.service";
 import {
@@ -287,6 +288,12 @@ function withAnchorAmbiguity(
       ? {
           quality: {
             ...boundary.quality,
+            // The flag keeps the review alive when parameters change, and
+            // gives the reviewer the reason.
+            reviewFlags: [
+              ...(boundary.quality.reviewFlags ?? []),
+              "addressAmbiguous",
+            ],
             reasons: [...boundary.quality.reasons, ambiguity],
           },
         }
@@ -460,6 +467,7 @@ async function analyzeSite(
           buildingsDeadline,
           // Grass and trees on the image the vehicles were detected on.
           vegetation: vegetationMask(image),
+          ...(hasNoImagery(image) ? { imageryMissing: true } : {}),
           // Beyond the image "no vehicles" means "not seen".
           imageBounds: image.bbox,
           // A wider image centred on the site: parcels around its centre too.
@@ -515,16 +523,19 @@ async function analyzeSite(
   const natCat = natCatSource.natCat;
   const context = site;
   const contextImage = site.image;
-  const boundary = withImageryFlags(
-    withAnchorSource(
-      withAnchorAmbiguity(
-        withRoofVehicles(site.boundary, site.detected, site.detection),
-        anchorAmbiguity,
+  const boundary = withCandidateCounts(
+    withImageryFlags(
+      withAnchorSource(
+        withAnchorAmbiguity(
+          withRoofVehicles(site.boundary, site.detected, site.detection),
+          anchorAmbiguity,
+        ),
+        anchorSource,
       ),
-      anchorSource,
+      contextImage.imagery?.chosen.capturedAt ?? null,
+      parameters,
     ),
-    contextImage.imagery?.chosen.capturedAt ?? null,
-    parameters,
+    site.detection,
   );
 
   // The boundary is applied only as a spatial filter, reusing the same
@@ -572,7 +583,8 @@ async function analyzeSite(
     lat: siteLat,
     lon: siteLon,
     // Explicit, also when undefined: the address may be found by now.
-    positionImprecise: imprecise || undefined,
+    // Two places that match equally well are asked about again, too.
+    positionImprecise: imprecise || anchorAmbiguity != null || undefined,
     boundary,
     detection,
     risk,
@@ -638,6 +650,26 @@ function withImageryFlags(
     ...next,
     reviewRequired:
       boundary.reviewRequired === true || boundaryNeedsReview(next, parameters),
+  };
+}
+
+/**
+ * The vehicles each suggestion holds on the image of this analysis, so the
+ * reviewer sees what choosing it would change (v19).
+ */
+export function withCandidateCounts(
+  boundary: BoundaryResult,
+  detection: DetectionResult,
+): BoundaryResult {
+  if (!detection.boxes || !boundary.candidates) return boundary;
+  return {
+    ...boundary,
+    candidates: boundary.candidates.map((candidate) => {
+      const inside = filterDetectionToBoundary(detection, candidate);
+      return inside
+        ? { ...candidate, vehicleCount: inside.vehicleCount }
+        : candidate;
+    }),
   };
 }
 

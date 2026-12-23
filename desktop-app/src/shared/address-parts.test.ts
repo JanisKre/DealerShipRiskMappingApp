@@ -133,3 +133,27 @@ describe("withFirstHouseNumber", () => {
     expect(withFirstHouseNumber("Weg 5, 01237 Dresden")).toBeNull();
   });
 });
+
+describe("street and number in untidy addresses (December 2026)", () => {
+  it.each([
+    ["Musterweg 12 OT Leuben, 01257 Dresden", "12"],
+    ["Musterweg 12 Gewerbegebiet Nord, 01257 Dresden", "12"],
+    ["Musterweg 12 Autohaus, 01257 Dresden", "12"],
+    ["Musterweg 12 1/2, 80331 München", "12"],
+    ["Autohaus 2000, Hauptstraße 12, 01067 Dresden", "12"],
+    ["12345 Musterstadt, Musterweg 5", "5"],
+  ])("%s", (address, number) => {
+    expect(houseNumberOf(address)).toBe(number);
+  });
+
+  it("asks for the street, not for the name with a number", () => {
+    expect(
+      withFirstHouseNumber("Autohaus 2000, Hauptstraße 12-14, 01067 Dresden"),
+    ).toBe("Autohaus 2000, Hauptstraße 12, 01067 Dresden");
+  });
+
+  it("still takes the only part there is", () => {
+    expect(houseNumberOf("Am Tor 3, 01067 Dresden")).toBe("3");
+    expect(houseNumberOf("Hauptstraße 12, Halle 3, 01067 Dresden")).toBe("12");
+  });
+});

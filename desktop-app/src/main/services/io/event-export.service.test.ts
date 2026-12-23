@@ -25,6 +25,7 @@ import {
   type HailEventDetail,
   type HailEventSource,
 } from "@shared/hail-events";
+import { asIfSitesOf } from "@shared/event-export";
 import { ipcRequest } from "@shared/ipc-schema";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import type { RadarHailClass } from "@shared/radar-hail";
@@ -191,6 +192,26 @@ beforeEach(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("event export rows", () => {
+  it("adds nothing for a site whose lot is only the fallback circle", () => {
+    const circle = site("a", 51.0, 13.7, {
+      boundary: {
+        source: "synthetic",
+        polygon: { type: "Polygon", coordinates: [] },
+        areaSqm: 70_000,
+        confidence: 0.1,
+      },
+    });
+    const result = buildEventExport(event("radar"), [circle], P, OPTIONS);
+    expect(result.totals).toMatchObject({ grossLossEur: 0, netLossEur: 0 });
+    expect(result.rows.flatMap((row) => row.remarks)).toEqual(
+      result.rows.map(() => "noVehicleCount"),
+    );
+    expect(asIfSitesOf([circle])[0].exposureEur).toBe(0);
+    // Confirmed by a user it counts like any other outline.
+    circle.boundary!.confirmedAt = "2026-12-23T10:00:00Z";
+    expect(asIfSitesOf([circle])[0].exposureEur).toBe(1_000_000);
+  });
+
   it("counts the sites and sums of the event card", () => {
     for (const includeNewBusiness of [false, true]) {
       const result = buildEventExport(event("radar"), SITES, P, {

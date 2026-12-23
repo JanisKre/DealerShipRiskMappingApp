@@ -22,7 +22,12 @@ import {
   type CascadeInput,
   type StageOutcome,
 } from "./cascade-config";
-import { now, distanceM, validRing } from "./cascade-geometry";
+import {
+  now,
+  distanceM,
+  geometryContains,
+  validRing,
+} from "./cascade-geometry";
 import { vehicleLot, anchorBuildingOf } from "./cascade-anchors";
 import { lotParcelRing, streetParcels } from "./cascade-parcels";
 
@@ -151,6 +156,18 @@ export function vehicleHullStage(input: CascadeInput): StageOutcome {
     return {
       result: null,
       reason: `vehicle lot outline is ${Math.round(areaSqm)} m², outside the plausible range`,
+      alternatives: [],
+    };
+  }
+  // Cutting the streets back can take most of the cars with it: they were
+  // parked along the kerb, and what is left outlines no lot (v19).
+  const kept = lot.filter((vehicle) =>
+    geometryContains(outline.geometry, vehicle),
+  ).length;
+  if (kept < CASCADE_LIMITS.hullMinKeptShare * lot.length) {
+    return {
+      result: null,
+      reason: `outline of ${lot.length} vehicles, but only ${kept} of them stand off the street`,
       alternatives: [],
     };
   }
@@ -296,6 +313,11 @@ function completeOutline(
     if (!streets.has(parcel)) continue;
     const cells = new Uint8Array(mask.length);
     rasterizeMaskPolygon(spec, parcel.ring, cells);
+    for (const hole of parcel.holes ?? []) {
+      const cutOut = new Uint8Array(mask.length);
+      rasterizeMaskPolygon(spec, hole, cutOut);
+      for (let i = 0; i < cells.length; i += 1) if (cutOut[i]) cells[i] = 0;
+    }
     for (let i = 0; i < cells.length; i += 1) if (cells[i]) mask[i] = 0;
   }
 }

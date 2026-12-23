@@ -169,7 +169,11 @@ export function splitParcelsByLandUse(
   for (const section of sections) {
     if (section.ring.length < 4) continue;
     const point = interiorPoint(section.ring);
-    const owner = parcels.find((parcel) => inside(parcel.ring, point));
+    const owner = parcels.find(
+      (parcel) =>
+        inside(parcel.ring, point) &&
+        !parcel.holes?.some((hole) => inside(hole, point)),
+    );
     if (!owner) continue;
     const placed: PlacedSection = {
       ...section,

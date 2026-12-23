@@ -1,14 +1,18 @@
 import { haversineMeters } from "@shared/dedupe";
-import { interiorPoint } from "../boundary/cascade-geometry";
+import { parcelInteriorPoint } from "../boundary/cascade-geometry";
 import { isRoadParcel } from "../boundary/cascade-parcels";
 import { addressKeys, sharesAddress } from "../boundary/parcel-address";
 import { fetchParcelsNear } from "../geodata/alkis.service";
+import { isInBavariaBox } from "../geodata/bavaria-lod2.service";
+import { BAVARIA_PARCEL_STATE } from "../geodata/bavaria-parcels.service";
+import { boxAround, fetchBkgAddresses } from "../geodata/bkg-buildings.service";
 import { GERMANY, profileCovers } from "../parcels/profiles";
 
 /**
  * The position of an address read off the cadastre: every state but Bayern
  * publishes the house numbers of its parcels, also those without an address
- * service of their own (house-coordinates.service.ts). Used when the
+ * service of their own (house-coordinates.service.ts); in Bayern the house
+ * numbers of the federal building tiles stand in. Used when the
  * geocoder knew only the street: its middle can be hundreds of metres from
  * the house (docs/boundary-model.md, "Cascade v18").
  */
@@ -51,9 +55,23 @@ export async function cadastreAddressPoint(
     )
     .sort((a, b) => b.areaSqm - a.areaSqm)
     .map((parcel) => {
-      const [lon, lat] = interiorPoint(parcel.ring);
+      const [lon, lat] = parcelInteriorPoint(parcel);
       return { lat, lon, state: parcel.state };
     });
+  if (places.length === 0 && isInBavariaBox(near.lat, near.lon)) {
+    // Bayern has no parcel vectors: the house number itself.
+    const houses = await fetchBkgAddresses(
+      boxAround(near.lat, near.lon, CADASTRE_ADDRESS_RADIUS_M),
+    ).catch(() => null);
+    for (const { point, street, number } of houses ?? []) {
+      if (sharesAddress(keys, `${street} ${number}`))
+        places.push({
+          lat: point[1],
+          lon: point[0],
+          state: BAVARIA_PARCEL_STATE,
+        });
+    }
+  }
   const [best] = places;
   if (!best) return null;
   const spread = places.some(

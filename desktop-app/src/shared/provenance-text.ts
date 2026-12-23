@@ -1030,8 +1030,9 @@ const LIMITATIONS: Rule[] = [
   [
     "Parcels follow legal lines; part of a parcel may belong to another use",
     {
-      de: "Flurstücke folgen den Eigentumsgrenzen; ein Teil eines Flurstücks kann anders genutzt sein",
-      fr: "Les parcelles suivent les limites juridiques ; une partie peut avoir un autre usage",
+      de: "Flurstücke sind Vermessungseinheiten; ein Teil eines Flurstücks kann anders genutzt sein, und wem es gehört, sagen sie nicht",
+      en: "Parcels are units of the land survey; part of one may be in another use, and they do not say who owns it",
+      fr: "Les parcelles sont des unités d’arpentage ; une partie peut avoir un autre usage, et elles n’indiquent pas le propriétaire",
     },
   ],
   [
@@ -1058,8 +1059,9 @@ const LIMITATIONS: Rule[] = [
   [
     "No vehicle lot seen at the point; the parcels are a legal unit, not the operational lot",
     {
-      de: "Kein Fahrzeugbestand am Punkt erkannt; die Flurstücke sind eine rechtliche Einheit, nicht das Betriebsgelände",
-      fr: "Aucun parc de véhicules vu au point ; les parcelles sont une unité juridique, pas le terrain d’exploitation",
+      de: "Kein Fahrzeugbestand am Punkt erkannt; die Flurstücke sind Vermessungseinheiten, nicht das Betriebsgelände",
+      en: "No vehicle lot seen at the point; the parcels are units of the land survey, not the operating area",
+      fr: "Aucun parc de véhicules vu au point ; les parcelles sont des unités d’arpentage, pas le terrain d’exploitation",
     },
   ],
   [
@@ -1655,6 +1657,20 @@ const BOUNDARY_NOTES: Rule[] = [
     },
   ],
   [
+    /^outline of (\d+) vehicles, but only (\d+) of them stand off the street$/,
+    {
+      de: "Umriss aus {1:n} Fahrzeugen, aber nur {2:n} davon stehen abseits der Straße",
+      fr: "contour de {1:n} véhicules, dont seulement {2:n} hors de la rue",
+    },
+  ],
+  [
+    /^a parcel with the dealership's house number (\d+) m away holds a larger vehicle lot \((\d+)\); check which one is the dealership$/,
+    {
+      de: "Ein Flurstück mit der Hausnummer des Autohauses liegt {1:n} m entfernt und trägt mehr Fahrzeuge ({2:n}); prüfen, welches das Autohaus ist",
+      fr: "Une parcelle portant le numéro de la concession, à {1:n} m, compte plus de véhicules ({2:n}) ; vérifier laquelle est la concession",
+    },
+  ],
+  [
     /^outline of (\d+) lot vehicles$/,
     {
       de: "Umriss des Fahrzeugbestands ({1:n} Fahrzeuge)",
@@ -1755,6 +1771,14 @@ const BOUNDARY_NOTES: Rule[] = [
       de: "Katasterdienst nicht erreichbar; später neu analysieren",
       en: "Cadastre service unreachable; analyze again later",
       fr: "Service cadastral injoignable ; relancer l’analyse plus tard",
+    },
+  ],
+  [
+    "aerial image did not load — re-analyse later",
+    {
+      de: "Das Luftbild ließ sich nicht laden, deshalb keine Fahrzeugerkennung; später neu analysieren",
+      en: "The aerial image did not load, so no vehicles were detected; analyze again later",
+      fr: "L’image aérienne n’a pas pu être chargée, donc pas de détection de véhicules ; relancer l’analyse plus tard",
     },
   ],
   [

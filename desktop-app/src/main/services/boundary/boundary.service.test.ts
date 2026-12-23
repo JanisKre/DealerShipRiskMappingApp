@@ -159,6 +159,28 @@ describe("detectBoundary", () => {
     );
   });
 
+  it("names a cadastre that did not answer as a reason for review", async () => {
+    mocks.fetchParcelsNear.mockRejectedValue(new Error("offline"));
+    const result = await detectBoundary(LAT, LON);
+    expect(result.quality?.reviewFlags).toContain("cadastreUnavailable");
+  });
+
+  it("blames the image, not the model, when no tile loaded", async () => {
+    const result = await detectBoundary(
+      LAT,
+      LON,
+      undefined,
+      undefined,
+      undefined,
+      null,
+      { imageryMissing: true },
+    );
+    expect(result.quality?.reasons).toContain(
+      "aerial image did not load — re-analyse later",
+    );
+    expect(result.quality?.reasons.join(" ")).not.toContain("with a model");
+  });
+
   it("draws only a small marker at a point in a wood", async () => {
     mocks.fetchParcelsNear.mockRejectedValue(new Error("offline"));
     const r = 0.01;

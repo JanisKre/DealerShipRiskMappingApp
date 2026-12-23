@@ -57,8 +57,8 @@ export interface AlkisEndpoint {
  * (`utmZone`), Baden-Württemberg from separate layers
  * (bw-parcel-attributes.ts). Since 23 December 2026 (cascade v18) the same
  * goes for Berlin, Bremen and the Saarland (`*-parcel-attributes.ts`), and
- * Schleswig-Holstein's land use is read as well: only Bayern has no
- * addresses.
+ * Schleswig-Holstein's land use is read as well. Bayern's house numbers come
+ * from the federal building tiles (cascade v19).
  */
 export const ALKIS_ENDPOINTS: Record<string, AlkisEndpoint> = {
   NRW: {

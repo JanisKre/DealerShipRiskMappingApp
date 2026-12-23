@@ -354,7 +354,37 @@ describe("parcel attributes (simplified ALKIS)", () => {
       "open",
     );
     expect(classifyLandUse("Fliessgewaesser/Kanal")).toBe("open");
+    // Dealers park their stock on squares: not a road.
     expect(classifyLandUse("Platz")).toBe("other");
+  });
+
+  // Names the services of Rheinland-Pfalz and Nordrhein-Westfalen answered
+  // with in December 2026.
+  it.each([
+    ["Fahrweg", "traffic"],
+    ["Rad- und Fußweg", "traffic"],
+    ["Begleitfläche Bahnverkehr", "traffic"],
+    ["Gebäude- und Freifläche Mischnutzung mit Wohnen", "mixed"],
+    ["Industrie und Gewerbe", "commercial"],
+    ["Lagerfläche", "commercial"],
+    ["Tankstelle", "commercial"],
+    ["Ausstellung, Messe", "commercial"],
+    ["Forstwirtschaftsfläche (Laub- und Nadelholz)", "open"],
+    ["Bach", "open"],
+    ["Graben", "open"],
+    ["Spielplatz, Bolzplatz", "open"],
+    ["Parkplatz", "other"],
+  ])("classifies %s as %s", (name, use) => {
+    expect(classifyLandUse(name)).toBe(use);
+  });
+
+  it("keeps a plot cut out of a parcel as a hole", () => {
+    const square = (from: number, to: number): string =>
+      `<gml:LinearRing><gml:posList>${from} ${from} ${from} ${to} ${to} ${to} ${to} ${from} ${from} ${from}</gml:posList></gml:LinearRing>`;
+    const xml = `<wfs:member><Flurstueck><geometrie><gml:Polygon><gml:exterior>${square(0, 0.001)}</gml:exterior><gml:interior>${square(0.0004, 0.0006)}</gml:interior></gml:Polygon></geometrie></Flurstueck></wfs:member>`;
+    const [parcel] = parseParcelFeatures(xml);
+    expect(parcel.holes).toHaveLength(1);
+    expect(parcel.ring).toHaveLength(5);
   });
 
   it("turns tntxt into shares of the parcel", () => {

@@ -134,14 +134,31 @@ export function streetByUse(
 }
 
 /**
+ * A parcel that is mostly the plots cut out of it: the road around a block.
+ * Its outline is as compact as a plot's, so the shape test misses it (v19).
+ */
+function enclosesBlock(
+  parcel: Pick<ParcelFeature, "ring" | "holes" | "areaSqm">,
+): boolean {
+  return (
+    parcel.holes != null && parcel.areaSqm < 0.5 * ringAreaSqm(parcel.ring)
+  );
+}
+
+/**
  * A street, path or rail parcel: by the cadastre's land use where it is
  * published, by shape otherwise. The shape test alone calls every plot
  * under about 20 × 20 m street-like, so small yard plots never joined.
  */
 export function isStreetParcel(
-  parcel: Pick<ParcelFeature, "ring" | "landUse" | "address">,
+  parcel: Pick<
+    ParcelFeature,
+    "ring" | "holes" | "areaSqm" | "landUse" | "address"
+  >,
 ): boolean {
-  return streetByUse(parcel) ?? isStreetLike(parcel.ring);
+  return (
+    streetByUse(parcel) ?? (enclosesBlock(parcel) || isStreetLike(parcel.ring))
+  );
 }
 
 /**
@@ -157,6 +174,7 @@ export function isRoadParcel(
 ): boolean {
   const byUse = streetByUse(parcel);
   if (byUse !== null) return byUse;
+  if (enclosesBlock(parcel)) return true;
   return (
     isStreetLike(parcel.ring) &&
     !isShortStrip(parcel.ring) &&

@@ -830,16 +830,19 @@ export interface DeclaredVsCounted {
  * Counted exposure against the declared value of a site. Only when both
  * exist: a count (manual or by the model) priced into the exposure, and a
  * declared value. Without a count the declared value is the exposure
- * itself, so there is nothing to compare.
+ * itself, so there is nothing to compare; nor is there when the vehicles
+ * were counted within the fallback circle.
  */
 export function declaredVsCounted(
-  d: Pick<AnalyzedDealership, "detection" | "assetValue" | "risk">,
+  d: Pick<AnalyzedDealership, "detection" | "assetValue" | "risk"> &
+    Partial<Pick<AnalyzedDealership, "boundary">>,
 ): DeclaredVsCounted | null {
   const declaredEur = d.assetValue ?? 0;
   const countedEur = d.risk?.exposureEur;
   if (!(declaredEur > 0) || countedEur == null) return null;
   const source = exposureSource(d.detection, d.assetValue);
   if (source !== "manual" && source !== "detected") return null;
+  if (isAssumedLotEstimate({ ...d, boundary: d.boundary })) return null;
   const ratio = countedEur / declaredEur;
   return {
     countedEur,

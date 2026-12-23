@@ -53,6 +53,19 @@ export function mergeParcels(
   return [...first, ...second.filter((parcel) => !seen.has(parcelKey(parcel)))];
 }
 
+/**
+ * The outlines without repeats: an alternative that comes to the same area
+ * as the result or an earlier one says nothing new, whatever its name.
+ */
+function distinctOutlines(outlines: BoundaryResult[]): BoundaryResult[] {
+  return outlines.filter(
+    (outline, index) =>
+      !outlines
+        .slice(0, index)
+        .some((earlier) => Math.abs(earlier.areaSqm - outline.areaSqm) < 1),
+  );
+}
+
 export interface BoundaryRunOptions {
   /**
    * Epoch ms after which the cascade stops waiting for OpenStreetMap. The
@@ -97,6 +110,8 @@ export interface BoundaryRunOptions {
   parcelCentre?: LonLat;
   /** The point is only near the site (`CascadeInput.anchorImprecise`). */
   anchorImprecise?: boolean;
+  /** Not one image tile loaded: no detection, whatever model is installed. */
+  imageryMissing?: boolean;
 }
 
 /**
@@ -239,12 +254,19 @@ export async function detectBoundary(
       stage: 5,
     };
   }
-  if (!vehicles) trace.push("no vehicle detection — re-analyse with a model");
+  if (!vehicles) {
+    trace.push(
+      options.imageryMissing
+        ? "aerial image did not load — re-analyse later"
+        : "no vehicle detection — re-analyse with a model",
+    );
+  }
   // A failed cadastre of record matters unless a gap filler supplied the
   // parcel at the point.
   const cadastreFailed =
     parcelLookup?.status === "transientFailure" || parcelLookup === null;
-  if (cadastreFailed && !(gapLookup && holdsPoint)) {
+  const cadastreUnavailable = cadastreFailed && !(gapLookup && holdsPoint);
+  if (cadastreUnavailable) {
     trace.push("cadastre service unreachable — re-analyse when online");
   } else if (
     usedLookup &&
@@ -276,7 +298,9 @@ export async function detectBoundary(
     {
       parcels,
       lotVehicles: cascade.lotVehicles,
-      flags: cascade.flags,
+      flags: cadastreUnavailable
+        ? [...cascade.flags, "cadastreUnavailable"]
+        : cascade.flags,
       ...(isStreetAt ? { isStreetAt } : {}),
       ...(cascade.imageTooSmall ? { imageTooSmall: true } : {}),
     },
@@ -285,7 +309,7 @@ export async function detectBoundary(
   const synthetic = result.source === "synthetic";
   return {
     ...result,
-    candidates: [result, ...cascade.alternatives]
+    candidates: distinctOutlines([result, ...cascade.alternatives])
       .slice(0, 10)
       .map(toBoundaryCandidate),
     reviewRequired,

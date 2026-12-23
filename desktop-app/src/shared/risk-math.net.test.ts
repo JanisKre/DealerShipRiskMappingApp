@@ -242,6 +242,20 @@ describe("declaredVsCounted", () => {
     );
   });
 
+  it("compares nothing counted within the fallback circle", () => {
+    const circle = {
+      source: "synthetic",
+      polygon: { type: "Polygon", coordinates: [] },
+      areaSqm: 70_000,
+      confidence: 0.1,
+    } as AnalyzedDealership["boundary"];
+    const d = site({ assetValue: 2_000_000, boundary: circle });
+    expect(declaredVsCounted(d)).toBeNull();
+    // Confirmed by a user it is an outline like any other.
+    d.boundary = { ...circle!, confirmedAt: "2026-12-23T10:00:00Z" };
+    expect(declaredVsCounted(d)).not.toBeNull();
+  });
+
   it("compares nothing without a declared value or without a count", () => {
     expect(declaredVsCounted(site())).toBeNull();
     // An area estimate is no count: the declared value is the exposure.

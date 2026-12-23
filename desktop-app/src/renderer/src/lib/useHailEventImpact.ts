@@ -9,6 +9,7 @@ import {
   type HailEventImpact,
 } from "@shared/hail-events";
 import { groundKm } from "@shared/hail-sim";
+import { summedExposureEur } from "@shared/risk-math";
 import { useAppStore } from "@renderer/store/appStore";
 import { useHailReplayStore } from "@renderer/store/hailReplayStore";
 
@@ -52,7 +53,7 @@ export function usePortfolioSites(): EventSite[] {
           name: d.name,
           lat: d.lat,
           lon: d.lon,
-          exposureEur: d.risk?.exposureEur ?? 0,
+          exposureEur: summedExposureEur(d),
           insured: d.insured === true,
         })),
     [dealerships],

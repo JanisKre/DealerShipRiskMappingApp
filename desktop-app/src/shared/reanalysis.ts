@@ -8,6 +8,7 @@ import {
   type DealershipInput,
   type RiskParameters,
 } from "./types";
+import { haversineM } from "./geo";
 import { recomputeSite, scoreSite, type RecomputeDeps } from "./recompute-site";
 
 /**
@@ -19,6 +20,8 @@ import { recomputeSite, scoreSite, type RecomputeDeps } from "./recompute-site";
  *   risk scored on it, with the hazard inputs of the new run;
  * - the underwriter's manual count and map points are kept, and the risk is
  *   scored with that count;
+ * - a site that stands only near its address may be found elsewhere by the
+ *   run: a count made at the old place is then not carried over;
  * - if counting or scoring on the kept inputs fails, the site keeps its
  *   previous count and risk (`recountError`), never the fresh detection's
  *   next to the kept boundary.
@@ -48,6 +51,16 @@ export const ReanalysisKeepSchema = z.object({
   /** The outline before the manual edit, kept for "revert". */
   boundaryBeforeManualEdit: BoundaryResultSchema.optional(),
   manual: ManualCountSchema.optional(),
+  /**
+   * Where the count was made, for a site that stands only near its address:
+   * the run may find the house elsewhere, and the count stays behind then.
+   */
+  manualAt: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lon: z.number().min(-180).max(180),
+    })
+    .optional(),
   /** Hail zone scored on the kept boundary when the run finds none. */
   hailZone: HailZoneSchema.optional(),
 });
@@ -105,7 +118,14 @@ export function reanalysisKeepOf(site: AnalyzedDealership): ReanalysisKeep {
     ...(boundary && site.boundaryBeforeManualEdit
       ? { boundaryBeforeManualEdit: site.boundaryBeforeManualEdit }
       : {}),
-    ...(Object.keys(manual).length > 0 ? { manual } : {}),
+    ...(Object.keys(manual).length > 0
+      ? {
+          manual,
+          ...(site.positionImprecise && !boundary
+            ? { manualAt: { lat: site.lat, lon: site.lon } }
+            : {}),
+        }
+      : {}),
     ...(boundary && site.hailZone != null ? { hailZone: site.hailZone } : {}),
   };
 }
@@ -130,6 +150,21 @@ export interface KeptReanalysis {
   recountError?: string;
 }
 
+/** A run that moves the site this far has found another lot. */
+const SAME_LOT_M = 30;
+
+/** Whether the hand count still describes the place the run analysed. */
+function countStays(
+  result: Pick<AnalyzedDealership, "lat" | "lon">,
+  keep: ReanalysisKeep,
+): boolean {
+  return (
+    !keep.manualAt ||
+    haversineM(keep.manualAt.lat, keep.manualAt.lon, result.lat, result.lon) <=
+      SAME_LOT_M
+  );
+}
+
 function isAbort(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -148,9 +183,10 @@ export async function keepCorrections(
   parameters: RiskParameters,
   deps: RecomputeDeps,
 ): Promise<KeptReanalysis> {
+  const manual = countStays(result, keep) ? keep.manual : undefined;
   const detection =
-    result.detection && keep.manual
-      ? { ...result.detection, ...keep.manual }
+    result.detection && manual
+      ? { ...result.detection, ...manual }
       : result.detection;
   let site: AnalyzedDealership = { ...result, detection };
   try {
@@ -182,7 +218,7 @@ export async function keepCorrections(
     }
     // The run scored its own count; the stored manual count is the one
     // the risk uses (`effectiveVehicleCount`).
-    if (keep.manual?.manualVehicleCount != null && detection) {
+    if (manual?.manualVehicleCount != null && detection) {
       return {
         site: { ...site, risk: await scoreSite(site, parameters, deps) },
       };

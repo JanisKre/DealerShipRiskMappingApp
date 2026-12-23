@@ -18,11 +18,13 @@ import {
   type PreparedFootprint,
 } from "../boundary/footprint-geometry";
 import {
-  decodeMvtPolygons,
+  decodeMvtLayers,
   tileAt,
   tilePointToLonLat,
+  type MvtLayer,
   type MvtPolygonFeature,
 } from "./mvt";
+import type { AddressPoint } from "./parcel-attributes";
 
 /**
  * Official building footprints for all of Germany from the vector tiles of
@@ -43,6 +45,10 @@ import {
  * layer; the simplified ALKIS services still supply those. Buildings are cut
  * at tile edges and joined again here (`joinTileBuildings`).
  *
+ * The same tiles carry the house numbers (`Adresse`, a point per building).
+ * They give Bayern's parcels their addresses, the one state whose cadastre
+ * publishes none (cascade v19).
+ *
  * Methodology: docs/official-buildings.md, "Nationwide building tiles".
  */
 
@@ -51,7 +57,8 @@ const TILE_URL =
 /** Highest zoom of the archive; buildings are complete there. */
 export const BKG_TILE_ZOOM = 15;
 const BUILDING_LAYER = "Gebaeudeflaeche";
-const LAYERS: ReadonlySet<string> = new Set([BUILDING_LAYER]);
+const ADDRESS_LAYER = "Adresse";
+const LAYERS: ReadonlySet<string> = new Set([BUILDING_LAYER, ADDRESS_LAYER]);
 
 /** Coverage of the archive ([west, south, east, north], from its TileJSON). */
 const COVERAGE = [5.8, 47.2, 15.1, 55.1] as const;
@@ -98,6 +105,12 @@ export interface BkgBuilding {
   functionKnown: boolean;
   /** Cut at the tile edge; joined with its other half when both are loaded. */
   partial?: true;
+}
+
+/** What the app reads from one tile. */
+export interface BkgTile {
+  buildings: BkgBuilding[];
+  addresses: AddressPoint[];
 }
 
 export interface BkgBuildingLookup {
@@ -161,10 +174,47 @@ function classify(feature: MvtPolygonFeature): {
 export function parseBkgTile(
   data: Uint8Array,
   tile: { z: number; x: number; y: number },
+): BkgTile {
+  const layers = decodeMvtLayers(data, LAYERS);
+  return {
+    buildings: buildingsOf(
+      layers.find((l) => l.name === BUILDING_LAYER),
+      tile,
+    ),
+    addresses: addressesOf(
+      layers.find((l) => l.name === ADDRESS_LAYER),
+      tile,
+    ),
+  };
+}
+
+/** The house numbers of one tile; a point in the buffer is the neighbour's. */
+function addressesOf(
+  layer: MvtLayer | undefined,
+  tile: { z: number; x: number; y: number },
+): AddressPoint[] {
+  const addresses: AddressPoint[] = [];
+  for (const { properties, point } of layer?.points ?? []) {
+    const { strasse, hausnummer } = properties;
+    if (typeof strasse !== "string" || hausnummer == null) continue;
+    const number = String(hausnummer).trim();
+    if (!strasse.trim() || !/^\d/.test(number)) continue;
+    const [x, y] = point;
+    const { extent } = layer!;
+    if (x < 0 || y < 0 || x >= extent || y >= extent) continue;
+    addresses.push({
+      point: tilePointToLonLat(point, tile, extent),
+      street: strasse.trim().slice(0, 100),
+      number: number.slice(0, 20),
+    });
+  }
+  return addresses;
+}
+
+function buildingsOf(
+  layer: MvtLayer | undefined,
+  tile: { z: number; x: number; y: number },
 ): BkgBuilding[] {
-  const layer = decodeMvtPolygons(data, LAYERS).find(
-    (l) => l.name === BUILDING_LAYER,
-  );
   if (!layer) return [];
   const { extent } = layer;
   const toLonLat = (ring: [number, number][]): LonLat[] =>
@@ -315,21 +365,17 @@ export function joinTileBuildings(tiles: BkgBuilding[][]): BkgBuilding[] {
   return whole;
 }
 
-const inFlight = new Map<string, Promise<BkgBuilding[] | null>>();
+const inFlight = new Map<string, Promise<BkgTile | null>>();
 
-/** One tile's buildings, from the cache or the service; null when it fails. */
-function tileBuildings(
-  z: number,
-  x: number,
-  y: number,
-): Promise<BkgBuilding[] | null> {
-  // v2: polygons lying in the buffer only are no longer kept.
-  const key = `bkg-buildings:v2:${z}/${x}/${y}`;
-  const hit = cacheGet<BkgBuilding[]>(key);
+/** One tile, from the cache or the service; null when it fails. */
+function loadTile(z: number, x: number, y: number): Promise<BkgTile | null> {
+  // v3: with the house numbers.
+  const key = `bkg-tile:v3:${z}/${x}/${y}`;
+  const hit = cacheGet<BkgTile>(key);
   if (hit) return Promise.resolve(hit);
   const pending = inFlight.get(key);
   if (pending) return pending;
-  const request = (async (): Promise<BkgBuilding[] | null> => {
+  const request = (async (): Promise<BkgTile | null> => {
     try {
       const res = await fetchWithResilience(
         `${TILE_URL}/${z}/${x}/${y}.pbf`,
@@ -339,8 +385,9 @@ function tileBuildings(
       // No tile here (sea, abroad): an answer, and an empty one. Kept for
       // a day only, in case the service answered 404 by mistake.
       if (res.status === 204 || res.status === 404) {
-        cacheSet(key, [], NO_TILE_TTL_MS);
-        return [];
+        const none: BkgTile = { buildings: [], addresses: [] };
+        cacheSet(key, none, NO_TILE_TTL_MS);
+        return none;
       }
       if (!res.ok) return null;
       let data = new Uint8Array(await res.arrayBuffer());
@@ -350,9 +397,9 @@ function tileBuildings(
           gunzipSync(data, { maxOutputLength: MAX_TILE_BYTES }),
         );
       }
-      const buildings = parseBkgTile(data, { z, x, y });
-      cacheSet(key, buildings, TTL.cadastre);
-      return buildings;
+      const parsed = parseBkgTile(data, { z, x, y });
+      cacheSet(key, parsed, TTL.cadastre);
+      return parsed;
     } catch {
       // Unreachable, or not a tile: "could not ask", never cached.
       return null;
@@ -370,6 +417,48 @@ const EMPTY: BkgBuildingLookup = {
   complete: false,
 };
 
+function outsideCoverage(box: LonLatBox): boolean {
+  return (
+    box.east < COVERAGE[0] ||
+    box.west > COVERAGE[2] ||
+    box.north < COVERAGE[1] ||
+    box.south > COVERAGE[3]
+  );
+}
+
+/** The tiles of a box, null where one failed; none for too large a box. */
+async function tilesOf(box: LonLatBox): Promise<Array<BkgTile | null>> {
+  const from = tileAt(box.north, box.west, BKG_TILE_ZOOM);
+  const to = tileAt(box.south, box.east, BKG_TILE_ZOOM);
+  const wanted: { x: number; y: number }[] = [];
+  for (let x = from.x; x <= to.x; x += 1) {
+    for (let y = from.y; y <= to.y; y += 1) wanted.push({ x, y });
+  }
+  if (wanted.length > MAX_TILES) return [];
+  return Promise.all(wanted.map(({ x, y }) => loadTile(BKG_TILE_ZOOM, x, y)));
+}
+
+/**
+ * The house numbers inside `box`; null when a tile did not answer, so that a
+ * gap is never read as "no house here".
+ */
+export async function fetchBkgAddresses(
+  box: LonLatBox,
+): Promise<AddressPoint[] | null> {
+  if (outsideCoverage(box)) return [];
+  const tiles = await tilesOf(box);
+  if (tiles.length === 0 || tiles.includes(null)) return null;
+  return tiles
+    .flatMap((tile) => tile!.addresses)
+    .filter(
+      ({ point: [lon, lat] }) =>
+        lon >= box.west &&
+        lon <= box.east &&
+        lat >= box.south &&
+        lat <= box.north,
+    );
+}
+
 /**
  * The official footprints that touch `box`. Never throws: a failing service
  * yields `answered: false`, and the roof mask goes on with its other
@@ -378,32 +467,17 @@ const EMPTY: BkgBuildingLookup = {
 export async function fetchBkgBuildings(
   box: LonLatBox,
 ): Promise<BkgBuildingLookup> {
-  if (
-    box.east < COVERAGE[0] ||
-    box.west > COVERAGE[2] ||
-    box.north < COVERAGE[1] ||
-    box.south > COVERAGE[3]
-  ) {
+  if (outsideCoverage(box)) {
     // Outside Germany: nothing to ask, and nothing missing.
     return { buildings: [], answered: true, complete: true };
   }
-  const from = tileAt(box.north, box.west, BKG_TILE_ZOOM);
-  const to = tileAt(box.south, box.east, BKG_TILE_ZOOM);
-  const wanted: { x: number; y: number }[] = [];
-  for (let x = from.x; x <= to.x; x += 1) {
-    for (let y = from.y; y <= to.y; y += 1) wanted.push({ x, y });
-  }
-  if (wanted.length === 0 || wanted.length > MAX_TILES) return EMPTY;
-
-  const tiles = await Promise.all(
-    wanted.map(({ x, y }) => tileBuildings(BKG_TILE_ZOOM, x, y)),
-  );
-  const loaded = tiles.filter((t): t is BkgBuilding[] => t != null);
+  const tiles = await tilesOf(box);
+  const loaded = tiles.filter((t): t is BkgTile => t != null);
   if (loaded.length === 0) return EMPTY;
   const area: FootprintBounds = [box.west, box.south, box.east, box.north];
-  const buildings = joinTileBuildings(loaded).filter((b) =>
-    boundsOverlap(footprintBounds(b.ring), area),
-  );
+  const buildings = joinTileBuildings(
+    loaded.map((tile) => tile.buildings),
+  ).filter((b) => boundsOverlap(footprintBounds(b.ring), area));
   return {
     buildings,
     answered: true,

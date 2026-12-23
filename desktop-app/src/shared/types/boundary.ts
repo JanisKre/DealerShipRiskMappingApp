@@ -113,6 +113,13 @@ export type BoundaryGrowthStop = z.infer<typeof BoundaryGrowthStopSchema>;
  *   they stand on a building footprint.
  * - sourcesMissing: building footprints or the cadastre's address and
  *   land-use layer did not answer; the outline was decided without them.
+ * Since cascade v19:
+ * - cadastreUnavailable: the cadastre did not answer at all; the outline
+ *   follows from the vehicles alone or is the circle.
+ * - addressAmbiguous: the geocoder found a second place that matches the
+ *   address about as well.
+ * - addressElsewhere: a parcel with the dealership's house number lies
+ *   outside the outline and holds a clearly larger vehicle lot.
  */
 export const BoundaryReviewFlagSchema = z.enum([
   "cadastreIncomplete",
@@ -126,6 +133,9 @@ export const BoundaryReviewFlagSchema = z.enum([
   "noBuilding",
   "roofVehicles",
   "sourcesMissing",
+  "cadastreUnavailable",
+  "addressAmbiguous",
+  "addressElsewhere",
 ]);
 export type BoundaryReviewFlag = z.infer<typeof BoundaryReviewFlagSchema>;
 
@@ -223,6 +233,8 @@ export const BoundaryCandidateSchema = z.object({
   label: z.string().optional(),
   quality: BoundaryQualitySchema.optional(),
   evidence: RiskEvidenceSchema.optional(),
+  /** Vehicles inside it on the image of the analysis (since cascade v19). */
+  vehicleCount: z.number().int().nonnegative().optional(),
 });
 export type BoundaryCandidate = z.infer<typeof BoundaryCandidateSchema>;
 

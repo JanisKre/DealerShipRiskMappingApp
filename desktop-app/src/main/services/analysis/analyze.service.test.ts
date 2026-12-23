@@ -29,6 +29,7 @@ vi.mock("../imagery/detection.service", async (importOriginal) => {
   return {
     attachImageryProvenance: (d: DetectionResult) => d,
     filterDetectionToBoundary: actual.filterDetectionToBoundary,
+    hasNoImagery: actual.hasNoImagery,
     detectVehicles: mocks.detectVehicles,
     detectVehiclesInContext: (...args: unknown[]) => {
       mocks.order.push("detect");
@@ -204,6 +205,10 @@ describe("analyzeDealership", () => {
     expect(result.boundary?.quality?.reasons.join(" ")).toMatch(
       /geocoding ambiguous/,
     );
+    // The flag gives the reviewer the reason and outlasts a new threshold;
+    // the next analysis asks for the address again.
+    expect(result.boundary?.quality?.reviewFlags).toContain("addressAmbiguous");
+    expect(result.positionImprecise).toBe(true);
   });
 
   const streetOnly = [

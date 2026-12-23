@@ -13,10 +13,10 @@ import {
 } from "./cascade-config";
 import {
   now,
-  contains,
+  parcelContains,
+  parcelInteriorPoint,
   unionRings,
   withoutHoles,
-  interiorPoint,
 } from "./cascade-geometry";
 import { anchorParcelOf, completeBuildings } from "./cascade-anchors";
 import {
@@ -93,7 +93,7 @@ function archiveUse(
   );
   return scenes.map(
     (vehicles) =>
-      vehicles.filter((vehicle) => contains(parcel.ring, vehicle)).length >=
+      vehicles.filter((vehicle) => parcelContains(parcel, vehicle)).length >=
       needed,
   );
 }
@@ -198,7 +198,7 @@ export function addressAnchor(
     // parcels with the address join as neighbours.
     const numbered = addressKeys(atPoint.address).length > 0;
     const vehiclesHere = (input.vehicles ?? []).filter((v) =>
-      contains(atPoint.ring, v),
+      parcelContains(atPoint, v),
     ).length;
     if (
       !numbered ||
@@ -223,7 +223,7 @@ export function addressAnchor(
     .sort((a, b) => a.distanceM - b.distanceM)[0];
   if (!nearest) return null;
   return {
-    anchor: interiorPoint(nearest.parcel.ring),
+    anchor: parcelInteriorPoint(nearest.parcel),
     distanceM: nearest.distanceM,
   };
 }
@@ -250,7 +250,7 @@ function plotBesideRoad(
     )
     .map((parcel) => ({
       parcel,
-      vehicles: (input.vehicles ?? []).filter((v) => contains(parcel.ring, v))
+      vehicles: (input.vehicles ?? []).filter((v) => parcelContains(parcel, v))
         .length,
       distanceM: distanceToRingM(input.anchor, parcel.ring),
     }));
@@ -470,7 +470,10 @@ function neighbourYards(
  * Parcels the site all but encloses join whatever stands on them, so the
  * result has no notches where the cadastre cuts out a small plot: at least
  * `enclosedMinShare` of the outline on the site, no larger than
- * `enclosedMaxShareOfLot` of it, and not a neighbour's house or garden.
+ * `enclosedMaxShareOfLot` of it, and not a neighbour's house or garden, nor
+ * (above `enclosedForeignMaxSqm`) a plot with another house number: each one
+ * that joined enclosed the next, a filling station and three neighbours in
+ * the check of December 2026 (v19).
  */
 function encloseParcels(
   graph: SiteGraph,
@@ -505,8 +508,8 @@ function encloseParcels(
       if (evidence.borderOfParcel < CASCADE_LIMITS.enclosedMinShare) continue;
       if (
         parcel.areaSqm > CASCADE_LIMITS.enclosedForeignMaxSqm &&
-        isForeignUse(parcel) &&
-        evidence.address !== "same"
+        evidence.address !== "same" &&
+        (isForeignUse(parcel) || evidence.address === "other")
       ) {
         continue;
       }

@@ -23,9 +23,13 @@ const STREET_WITH_NUMBERS = new RegExp(
   "i",
 );
 const FIRST_NUMBER = new RegExp(`^(\\D+?)\\s*(${ONE_NUMBER})`, "i");
-/** What may follow a house number; other words ("Autohaus 24 GmbH") may not. */
+/**
+ * What may follow a house number: a unit, a half number ("12 1/2"), a part of
+ * the town ("12 OT Leuben", "12 Gewerbegebiet Nord") or the kind of business.
+ * Other words ("Autohaus 24 GmbH") may not.
+ */
 const UNIT_AFTER_NUMBER =
-  /^\s*[-–/]?\s*(?:halle|haus|geb|tor|eingang|einfahrt|block|hof|hinter|rück|[eu]g\b|\d+\.?\s*og\b)/i;
+  /^\s*[-–/]?\s*(?:halle|haus|geb|tor|eingang|einfahrt|block|hof|hinter|rück|[eu]g\b|\d+\.?\s*og\b|1\/2|½|ot\b|ortsteil|gewerbe|industrie|autohaus|kfz)/i;
 /** "B 38", "L 3111", "St 2580": the number belongs to the road. */
 const ROAD_NUMBER = /(?:^|\s)(?:[ABKL]|St)\s?\d{1,4}\b/g;
 const ENDS_IN_ROAD_LETTER = /(?:^|\s)(?:[ABKL]|St)$/;
@@ -111,12 +115,32 @@ export function streetAndNumbers(part: string): StreetNumbers | null {
 /** A part that only continues the numbers before it ("195;197"). */
 const NUMBER_ONLY = /^\s*\d{1,4}\s*[a-z]?\s*$/i;
 
-/** The part of an address line that holds the street and its numbers. */
-function streetPart(address: string): StreetNumbers | null {
-  const parts = address.split(/[,;\n]/);
+/** A business name that ends in a number, or a unit: "Autohaus 2000", "Halle 3". */
+const NAME_NOT_STREET =
+  /(?:^|\s)(?:auto\w*|kfz\S*|car|cars|garage|motors?|halle|geb(?:äude|\.)?|tor|block|haus)$/i;
+
+/**
+ * Index of the address part that holds the street and its numbers. A name
+ * with a number before it ("Autohaus 2000, Hauptstraße 12") is passed over
+ * as long as another part reads as a street.
+ */
+function streetPartIndex(parts: readonly string[]): number {
+  let fallback = -1;
   for (const [index, part] of parts.entries()) {
     const parsed = streetAndNumbers(part);
     if (!parsed || !/\p{L}{3,}/u.test(parsed.street)) continue;
+    if (!NAME_NOT_STREET.test(parsed.street)) return index;
+    if (fallback < 0) fallback = index;
+  }
+  return fallback;
+}
+
+/** The part of an address line that holds the street and its numbers. */
+function streetPart(address: string): StreetNumbers | null {
+  const parts = address.split(/[,;\n]/);
+  const index = streetPartIndex(parts);
+  const parsed = index < 0 ? null : streetAndNumbers(parts[index]);
+  if (parsed) {
     const numbers = [...parsed.numbers];
     for (const next of parts.slice(index + 1)) {
       if (!NUMBER_ONLY.test(next)) break;
@@ -152,10 +176,7 @@ export function withFirstHouseNumber(address: string): string | null {
     .split(/[,;\n]/)
     .map((part) => part.trim())
     .filter(Boolean);
-  const at = parts.findIndex((part) => {
-    const parsed = streetAndNumbers(part);
-    return parsed != null && /\p{L}{3,}/u.test(parsed.street);
-  });
+  const at = streetPartIndex(parts);
   if (at < 0) return null;
   const { street, numbers } = streetAndNumbers(parts[at])!;
   const postcode = /(?<!\d)\d{5}(?!\d).*$/.exec(parts[at])?.[0];

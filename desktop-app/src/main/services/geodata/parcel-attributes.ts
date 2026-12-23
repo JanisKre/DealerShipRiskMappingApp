@@ -74,9 +74,10 @@ const SAMPLES_PER_AXIS = 14;
 export function sampleLandUse(
   ring: LonLat[],
   uses: ReadonlyArray<LandUseArea & { box?: number[] }>,
+  holes: LonLat[][] = [],
 ): ParcelLandUse | undefined {
   const [w, s, e, n] = bbox(ring);
-  const parcel = turfPolygon([ring]);
+  const parcel = turfPolygon([ring, ...holes]);
   const counts = new Map<ParcelUse, number>();
   let total = 0;
   const candidates = uses.filter((u) => {
@@ -120,7 +121,7 @@ export function attachParcelAttributes(
   const boxed = uses.map((u) => ({ ...u, box: bbox(u.ring) }));
   return parcels.map((parcel) => {
     const box = bbox(parcel.ring);
-    const polygon = turfPolygon([parcel.ring]);
+    const polygon = turfPolygon([parcel.ring, ...(parcel.holes ?? [])]);
     const inside = addresses.filter(
       (a) =>
         inBox(box, a.point) &&
@@ -129,7 +130,9 @@ export function attachParcelAttributes(
     const address = parcel.address ?? joinAddresses(inside);
     const landUse =
       parcel.landUse ??
-      (boxed.length > 0 ? sampleLandUse(parcel.ring, boxed) : undefined);
+      (boxed.length > 0
+        ? sampleLandUse(parcel.ring, boxed, parcel.holes)
+        : undefined);
     return {
       ...parcel,
       ...(address ? { address } : {}),

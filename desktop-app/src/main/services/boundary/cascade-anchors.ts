@@ -6,7 +6,12 @@ import {
 import type { BoundaryGeometry } from "@shared/types";
 import type { ParcelFeature } from "../geodata/alkis.service";
 import { CASCADE_LIMITS, type CascadeInput } from "./cascade-config";
-import { contains, metres, withWholeBuildings } from "./cascade-geometry";
+import {
+  contains,
+  metres,
+  parcelContains,
+  withWholeBuildings,
+} from "./cascade-geometry";
 
 // --- Vehicle lot ----------------------------------------------------------
 
@@ -72,8 +77,18 @@ export function anchorBuildingOf(input: CascadeInput): LonLat[] | undefined {
   return (input.buildings ?? []).find((ring) => contains(ring, input.anchor));
 }
 
+/**
+ * The parcel that contains the point. Parcels overlap where a source reads
+ * them without their holes (the Bayern map, answers cached before v19): the
+ * smallest is then the plot, the larger one the road around the block.
+ */
 export function anchorParcelOf(input: CascadeInput): ParcelFeature | undefined {
-  return input.parcels.find((parcel) => contains(parcel.ring, input.anchor));
+  let best: ParcelFeature | undefined;
+  for (const parcel of input.parcels) {
+    if (best && parcel.areaSqm >= best.areaSqm) continue;
+    if (parcelContains(parcel, input.anchor)) best = parcel;
+  }
+  return best;
 }
 
 /**

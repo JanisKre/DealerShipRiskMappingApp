@@ -740,7 +740,8 @@ formula are unchanged (`shared/estimates.ts`).
   2026). `isAssumedLotEstimate` (`shared/risk-math.ts`) keeps its
   vehicles, exposure and, since boundary cascade v18, its hail EAL
   (`summedEalEur`) out of the portfolio sums, accumulations, capacity
-  use, scenarios and the comparison; the site itself still shows them,
+  use, scenarios, the comparison, the hail events, the as-if history and
+  the comparison with the declared value; the site itself still shows them,
   marked as an estimate, and the tiles and reports say how many sites are
   left out. A reviewed count, a declared value or a real or confirmed
   boundary brings the site back in. Consequence: the sums are too low
