@@ -59,9 +59,11 @@ The upgrade code is derived from the app id
 (`io.github.janiskre.dealership-risk-mapping`) and stays the same across
 versions, so a newer MSI replaces the older one.
 
-**Set `"updateChecks": false` in the policy for MSI installs.** The in-app
-updater (electron-updater) downloads the NSIS installer, which installs per
-user next to the MSI. Roll new versions out as MSI instead.
+Roll new versions out as MSI. The in-app updater only has the per-user
+installer (NSIS), so an app under `C:\Program Files` shows a new version with a
+link to the release page and does not install it. **Up to v0.8.2 it does
+install it**, as a second copy next to the MSI: set `"updateChecks": false` in
+the policy there. With that policy no version asks GitHub at all.
 
 ### macOS (PKG)
 
@@ -170,6 +172,11 @@ its tabs with the file's path and the reason ("Auf diesem Rechner liegt eine
 Richtliniendatei deiner IT, sie ist aber ungültig und wird ignoriert …"),
 and the diagnostics export carries the policy's state, path and reason
 (`policy`). Check the settings page once after rolling out a policy.
+
+Enter the final address of AI and MCP servers: the app does not follow a
+redirect from them (for example from `http:` to `https:`). The key in
+`SWISSRE_CATNET_API_KEY` is not bound to an address; it goes to the CatNet
+endpoint in the user's settings.
 
 ### Keys
 

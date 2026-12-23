@@ -38,12 +38,14 @@ Relevant security properties already in place:
   `BrowserWindow` while it shows the app's own `app://bundle` page
 - The renderer never navigates away from the app's page, and an attempt opens
   nothing. A clicked link opens in the system's browser or mail program,
-  over `https:` or `mailto:` only
+  over `https:` or `mailto:` only; a mail link keeps only its address,
+  subject and text
 - A restored backup is treated as foreign input
   (`src/main/services/core/restore-cleanup.ts`): triggers and views are
   dropped; keys, tokens and server addresses stay those of this computer
 - The app offers updates only from releases tagged `v<version>`
-- Session permission requests are denied by default
+- Browser permissions (camera, location, clipboard …) are denied, both when
+  a page asks for one and when it checks whether it has one
 - A restrictive Content Security Policy blocks object embeds, framing, and
   non-self scripts
 - LLM provider API keys are stored via Electron's `safeStorage` (OS-keychain
@@ -57,16 +59,23 @@ Relevant security properties already in place:
   the address in `LLM_BASE_URL`, else only to a proxy on this computer or
   the provider's official endpoint. A key saved before keys were bound is
   bound on first use only to the official endpoint or this computer;
-  under any other base URL it has to be entered once more AI, MCP and decision endpoints must
-  use HTTPS unless they run on this computer
+  under any other base URL it has to be entered once more
+- Keys of hazard data providers are bound to their endpoint in the same way;
+  `SWISSRE_CATNET_API_KEY` from the environment is not and goes to the
+  configured CatNet endpoint
+- AI, MCP and decision endpoints must use HTTPS unless they run on this
+  computer
 - MCP server tokens and the self-hosted SystemOne key are deleted when the
   server's address changes or the server is removed. The chat calls a
   connected server's tool only if the server marks it read-only **and**
-  the user ticked it in the settings
+  the user ticked it in the settings. That allowance covers the tool's name,
+  description and inputs: if one changes, the tool is not called until the
+  user allows it again. Calls are filed in the AI record book with their
+  arguments while the record book is on
 - Requests that carry a key or token (`Authorization`, `x-api-key`,
   `x-goog-api-key`) refuse redirects, so a redirect cannot forward the key
-  to another host. Responses of user-configured servers (MCP, own tile
-  server) are size-limited while they stream
+  to another host. Responses of all servers are size-limited while they are
+  read
 - The main process and its workers send requests only to this computer,
   to the services built into the app, and to the addresses saved in the
   settings or the managed policy; beyond this computer only over HTTPS.
@@ -74,29 +83,43 @@ Relevant security properties already in place:
   (`fetchWithResilience`), so a service that forgot to validate an address
   cannot send to it. `src/shared/egress-hosts.ts` is the complete list of
   built-in hosts; a test fails when the code names a host that is not on
-  it. Redirects of a listed service are followed (release assets, model
-  files); requests that carry a key never follow one
+  it. Only public services built into the app may redirect a request
+  (release assets, model files), and the target is not checked again. AI
+  providers, MCP servers, this computer and every configured address may
+  not, except a self-hosted geocoder or Overpass server
 - The agent gateway token never reaches the window: the settings card
-  copies setup text with a placeholder that the main process fills in
+  copies setup text with a placeholder that the main process fills in. The
+  setup prompt for an AI never contains the token; only the terminal
+  command does
 - Images: the window's CSP allows `img-src https:` (for a user's own tile
   server), but the main process lets window requests through only to the
   basemap, state orthophoto/cadastre and Wayback hosts and the configured
-  tile server (`src/shared/renderer-image-hosts.ts`)
-- Imported spreadsheets are read in a separate `utilityProcess` with a
-  memory cap and a timeout
+  tile server (`src/shared/renderer-image-hosts.ts`). Images the main
+  process downloads are decoded only if they are PNG, JPEG or WebP
+- Imported spreadsheets are read in a separate `utilityProcess` with a 1 GB
+  heap limit and a timeout; an archive may unpack to at most 256 MB and hold
+  5,000 files. Portfolio files, hail models and stored vehicle data have
+  size limits of their own
+- Cells in the CSV exports cannot start a formula, whichever separator the
+  reading program uses
 - The user's own tile server is never contacted on this computer, on
   link-local addresses (incl. the cloud metadata service) or reserved
   ranges, follows no redirect and is size-limited; company intranets stay
-  allowed. Every capture tile is size-limited
+  allowed. The window applies the same rule to the configured address; what
+  a name resolves to is checked only in the main process
 - The vehicle model is checked against the SHA-256 in its manifest before
   it is loaded, not only when it is downloaded; a file that fails is
   skipped
 - Untrusted text in AI prompts (portfolio data, imported columns, dealer
-  replies, MCP tool descriptions, lookup results) cannot close or open the
-  fences that mark it as data (`src/shared/prompt-fence.ts`)
+  replies, dashboards, MCP tool descriptions, lookup results) is placed in
+  marked data sections; tags inside it, including look-alikes, are
+  neutralized (`src/shared/prompt-fence.ts`). This reduces prompt injection,
+  it cannot rule it out
 - AG-UI runs over the gateway are limited (two at once, 30 per ten
-  minutes), so a client with the token cannot run up the AI bill
-- Databases, their backups and the logs are owner-only (`0600`/`0700`);
+  minutes), which limits the AI cost a client with the token can cause; the
+  gateway accepts at most 600 tool calls per minute
+- Databases (including the cache), their backups, downloaded models and the
+  logs are owner-only (`0600`/`0700`) from the first start;
   export file names are cleaned before they reach the save dialog
 - "Delete all data" is confirmed once more in a native dialog of the main
   process
@@ -171,16 +194,29 @@ Hardening of the packaged app and its supply chain:
 - Dependencies: CI, release and site builds install with `npm ci
   --ignore-scripts` from lockfiles and run `npm audit signatures` (registry
   signatures and provenance attestations) and `npm audit`; Dependabot
-  offers version updates once they are a week old, except Electron, whose
+  offers version updates once they are a week old (`npm install` by hand picks
+  versions that are at least three days old and runs no install scripts,
+  `.npmrc`), except Electron, whose
   Chromium and V8 security backports come without that wait, and a weekly
-  workflow fails when a newer Electron of the same major is out. The model
-  publishing job installs its Python tools only from a hash-pinned lock
-  (`training/requirements-publish.txt`, `--require-hashes`)
+  workflow fails when a newer Electron of the same major is out, as does a
+  release once that version is three days old. Electron itself is compared
+  with the checksums in its npm package, which the lockfile pins
+- The training pipeline, its labelling tool and the model publishing job
+  install their Python packages only from hash-pinned locks
+  (`training/requirements*.lock*.txt`, `training/requirements-publish.txt`,
+  `--require-hashes`). `evaluate.py --prompt` needs one package that is not
+  on PyPI; it is installed by hand from a fixed commit
+- Model checkpoints (`.pt`) are pickles and can run code. The training
+  scripts load them only with Ultralytics' restricted loading; runs from a
+  rented machine and checkpoints to be published may hold only an exact list
+  of names (`training/checkpoints.py`); the public start weights are pinned
+  by SHA-256
 - The public model copy on Hugging Face, which has no branch protection, is
   compared once a day with the newest immutable model release
   (`model-watch.yml`); a difference, an extra branch or a finding of the
-  Hub's scanners fails the run. This detects a replaced file, it does not
-  prevent it
+  Hub's scanners fails the run. The browser demo (Space) is compared the
+  same way with `training/space-files.json`. This detects a replaced file,
+  it does not prevent it
 - Repository controls, checked against the GitHub rulesets API on
   2026-12-14 (the reviewed copies are in
   [`.github/rulesets/`](.github/rulesets/README.md)): the repository is
@@ -215,7 +251,8 @@ Hardening of the packaged app and its supply chain:
   main process's memory until quit. The policy's `proxy.prompt: false`
   refuses such challenges without a prompt
 - Keys stay out of the repository at three points: a pre-commit hook
-  (`.githooks/pre-commit`, gitleaks or a built-in key check), GitHub secret
+  (`.githooks/pre-commit`, gitleaks or a built-in key check; installed as a
+  copy, so git never runs hooks from a checked-out branch), GitHub secret
   scanning with push protection, and a gitleaks scan of the whole history
   in CI (`.gitleaks.toml`). A key that reached a commit is revoked at the
   provider and replaced; removing it from the history is not enough, since
@@ -259,7 +296,7 @@ refs/tags/<tag>`; see docs/admin-guide.md). Once a certificate exists, set
 
 - The local helper servers of the training pipeline (`training/studio.py`,
   `training/review.py`) are guarded against web pages (Host/Origin checks,
-  a per-start token for changes), not against other programs running as
+  a per-start token for changes, no framing), not against other programs running as
   the same user: those can already read and change the training data and
   the app's model folder directly.
 

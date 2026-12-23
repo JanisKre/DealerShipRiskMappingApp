@@ -159,6 +159,7 @@ as the map's satellite basemap; see docs/imagery-sources.md.
 dealership-risk-desktop/
 ├─ electron.vite.config.ts
 ├─ electron-builder.json
+├─ electron-builder.config.cjs # adds the Electron checksums
 ├─ src/
 │  ├─ main/
 │  │  ├─ index.ts              # app lifecycle, BrowserWindow
@@ -194,7 +195,17 @@ dealership-risk-desktop/
   system proxy and OS certificate store, HTTP(S) only, no cookies. It
   sends only to this computer, the built-in services
   (`src/shared/egress-hosts.ts`) and addresses from the settings or the
-  policy; anything else is refused before it leaves (`EGRESS_BLOCKED`)
+  policy; anything else is refused before it leaves (`EGRESS_BLOCKED`).
+  Only public built-in services may redirect (`REDIRECT_REFUSED`), and
+  every answer is read with a size limit (`readBodyLimited` and relatives)
+- Foreign content goes through one place each: text for AI prompts
+  `shared/prompt-fence.ts`, AI answers `ai/ai-body.ts`, allowances of MCP
+  tools `toolFingerprint` (`shared/mcp-client.ts`), XML of the state
+  services `geodata/xml-elements.ts`, downloaded images
+  `imagery/network-image.ts`, ZIP archives `io/zip.ts`, CSV cells
+  `io/csv-cell.ts`, tile server addresses `shared/tile-address.ts`.
+  Workers get their heap limit from `core/worker-heap.ts`
+- The window gets no browser permission (`main/permissions.ts`)
 - The renderer is served from its own `app://bundle/` scheme
   (`app-protocol.ts`), never `file://`: only files below `out/renderer` can
   be read through it, and every answer carries the Content Security Policy

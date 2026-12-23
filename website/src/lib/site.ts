@@ -97,6 +97,18 @@ export const DOWNLOADS: DownloadOption[] = [
   },
 ];
 
+// Names as written by desktop-app/scripts/create-release-metadata.mjs on the
+// release workflow's runners.
+export const WINDOWS_SUMS_URL = `${DOWNLOAD_BASE}/SHA256SUMS-windows-2022.txt`;
+
+/** Prints "OK" when the downloaded disk image is the one in the release. */
+export const MAC_VERIFY_COMMAND = `cd ~/Downloads
+curl -fLO ${DOWNLOAD_BASE}/SHA256SUMS-macos-latest.txt
+shasum -a 256 -c SHA256SUMS-macos-latest.txt --ignore-missing`;
+
+export const WINDOWS_VERIFY_COMMAND =
+  'Get-FileHash "$HOME\\Downloads\\dealership-risk-desktop-win-x64.exe"';
+
 export const MAC_QUARANTINE_COMMAND =
   'xattr -cr "/Applications/Dealership Risk Mapping.app"';
 

@@ -13,6 +13,43 @@ the project follows [Semantic Versioning](https://semver.org/).
   version only with a valid signature made with a key that is not on GitHub,
   and compares the downloaded installer with it before it runs. While a
   release waits for its signature, the settings say so.
+- **macOS:** the prepared new version is checked once more before it takes the
+  app's place, and the old one is kept until the new one has started.
+- **Windows, installed for all users (MSI):** the app links to a new version
+  instead of installing a second copy for the current user.
+- The licence list and the SBOM of a release name every shipped package,
+  including Electron and the Chromium and Node.js in it.
+- **AI prompts:** imported text can no longer close or imitate the sections
+  that mark it as data; dashboards are covered too. AI answers have a size
+  limit.
+- **Own MCP servers:** a tool has to be allowed again when its description or
+  inputs change. Tools you allowed in an earlier version need one
+  confirmation.
+- **Addresses and keys:** AI, MCP and other configured servers can no longer
+  redirect a request; enter the final address. The key of a hazard data
+  provider stays with the address it was saved for. The setup prompt for
+  Claude Code no longer contains the gateway's token.
+- **Files:** stricter limits for imported workbooks, portfolio files, hail
+  models and service answers. CSV exports are safe against formulas with
+  either separator.
+- **Own tile server:** an address on this computer is refused in the settings,
+  and tiles have to be PNG, JPEG or WebP.
+- **Training pipeline:** model files from elsewhere are checked before they
+  are loaded and can no longer run code; start weights are compared with a
+  fixed checksum; Python packages are installed from locks with hashes; the
+  review page accepts changes only with the token of its start; an AI key is
+  no longer sent along on a redirect.
+- The daily check of the Hugging Face model also covers the browser demo.
+- README and website say how to verify a download before opening it.
+
+### Added
+
+- Calls to your own MCP data sources appear in the AI record book.
+
+### Changed
+
+- Calls over the agent gateway count separately in the AI record book and are
+  limited to 600 per minute.
 
 ## [0.8.2] – 2026-12-23
 

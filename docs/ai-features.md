@@ -234,11 +234,15 @@ model governance each entry also carries, when known:
 
 Calls of the agent gateway's tools are filed too, as `kind = 'tool'`
 (feature `gateway:<route>:<tool>`, the caller in `resolved_model`, the
-argument summary, the result size, never the result).
+argument summary, the result size, never the result). Calls of the chat to
+MCP servers the user connected are filed with their arguments and the
+answer, because they carry data off the app (feature `mcp:<tool>`, provider
+`mcp-server`).
 
 Retention is set in **Settings → AI → AI record book**: 1 000, 5 000
 (default), 20 000 or 100 000 entries and optionally a maximum age in days; older and
-surplus entries are deleted on each new entry. The same card lists the
+surplus entries are deleted on each new entry. The entry limit applies to
+gateway calls and to everything else separately. The same card lists the
 entries, exports all of them as JSON or as CSV (semicolon-separated, UTF-8
 with BOM, every field above as a column; cells that a spreadsheet would read
 as a formula are prefixed with an apostrophe) and clears them; clearing leaves one entry that records when and how many entries

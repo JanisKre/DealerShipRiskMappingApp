@@ -16,8 +16,11 @@ import {
   DOWNLOADS,
   detectPlatform,
   MAC_QUARANTINE_COMMAND,
+  MAC_VERIFY_COMMAND,
   RELEASES_URL,
   sitePath,
+  WINDOWS_SUMS_URL,
+  WINDOWS_VERIFY_COMMAND,
 } from "@/lib/site";
 
 const T: Localized<{
@@ -115,8 +118,22 @@ export function Download(): React.JSX.Element {
   );
 }
 
-const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
+const SUMS_LINK = "text-primary underline-offset-4 hover:underline";
+
+const NOTES: Localized<{
+  macVerify: React.ReactNode;
+  mac: React.ReactNode;
+  windowsVerify: React.ReactNode;
+  windows: React.ReactNode;
+}> = {
   en: {
+    macVerify: (
+      <>
+        First check the download in Terminal. The last line must say{" "}
+        <strong className="text-foreground">OK</strong>; otherwise do not open
+        the file.
+      </>
+    ),
     mac: (
       <>
         Current macOS reports unsigned apps as{" "}
@@ -124,6 +141,16 @@ const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
         Open no longer offers a bypass. Drag the app into{" "}
         <strong className="text-foreground">Applications</strong>, clear the
         quarantine flag in Terminal, then open it normally:
+      </>
+    ),
+    windowsVerify: (
+      <>
+        First check the download in PowerShell. The hash must be the one for
+        this file in{" "}
+        <a href={WINDOWS_SUMS_URL} className={SUMS_LINK}>
+          SHA256SUMS-windows-2022.txt
+        </a>
+        . Otherwise do not open the file.
       </>
     ),
     windows: (
@@ -136,6 +163,13 @@ const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
     ),
   },
   de: {
+    macVerify: (
+      <>
+        Prüfe zuerst den Download im Terminal. In der letzten Zeile muss{" "}
+        <strong className="text-foreground">OK</strong> stehen; sonst öffne die
+        Datei nicht.
+      </>
+    ),
     mac: (
       <>
         Aktuelle macOS-Versionen melden unsignierte Apps als{" "}
@@ -143,6 +177,16 @@ const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
         Rechtsklick → Öffnen hilft nicht mehr. Ziehe die App in den Ordner{" "}
         <strong className="text-foreground">Programme</strong>, entferne im
         Terminal das Quarantäne-Flag und öffne sie dann ganz normal:
+      </>
+    ),
+    windowsVerify: (
+      <>
+        Prüfe zuerst den Download in der PowerShell. Der Hash muss mit dem
+        Eintrag dieser Datei in{" "}
+        <a href={WINDOWS_SUMS_URL} className={SUMS_LINK}>
+          SHA256SUMS-windows-2022.txt
+        </a>{" "}
+        übereinstimmen; sonst öffne die Datei nicht.
       </>
     ),
     windows: (
@@ -157,6 +201,13 @@ const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
     ),
   },
   fr: {
+    macVerify: (
+      <>
+        Vérifiez d’abord le téléchargement dans le Terminal. La dernière ligne
+        doit indiquer <strong className="text-foreground">OK</strong> ; sinon,
+        n’ouvrez pas le fichier.
+      </>
+    ),
     mac: (
       <>
         Les versions récentes de macOS signalent les apps non signées comme{" "}
@@ -164,6 +215,16 @@ const NOTES: Localized<{ mac: React.ReactNode; windows: React.ReactNode }> = {
         droit → Ouvrir ne permet plus de contourner l’alerte. Glissez l’app dans{" "}
         <strong className="text-foreground">Applications</strong>, supprimez
         l’attribut de quarantaine dans le Terminal, puis ouvrez-la normalement :
+      </>
+    ),
+    windowsVerify: (
+      <>
+        Vérifiez d’abord le téléchargement dans PowerShell. L’empreinte doit
+        être celle de ce fichier dans{" "}
+        <a href={WINDOWS_SUMS_URL} className={SUMS_LINK}>
+          SHA256SUMS-windows-2022.txt
+        </a>{" "}
+        ; sinon, n’ouvrez pas le fichier.
       </>
     ),
     windows: (
@@ -190,10 +251,14 @@ export function UnsignedBuildNotes(): React.JSX.Element {
         <TabsTrigger value="windows">Windows</TabsTrigger>
       </TabsList>
       <TabsContent value="macos" className="mt-4 space-y-3">
+        <p className="text-muted-foreground">{notes.macVerify}</p>
+        <CodeBlock code={MAC_VERIFY_COMMAND} />
         <p className="text-muted-foreground">{notes.mac}</p>
         <CodeBlock code={MAC_QUARANTINE_COMMAND} />
       </TabsContent>
-      <TabsContent value="windows" className="mt-4">
+      <TabsContent value="windows" className="mt-4 space-y-3">
+        <p className="text-muted-foreground">{notes.windowsVerify}</p>
+        <CodeBlock code={WINDOWS_VERIFY_COMMAND} plain />
         <p className="text-muted-foreground">{notes.windows}</p>
       </TabsContent>
     </Tabs>

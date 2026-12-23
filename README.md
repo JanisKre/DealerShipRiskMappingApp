@@ -18,8 +18,24 @@ locally for a single user and is open source (AGPL-3.0).
 Intel Macs are not supported. The `mac-x64` files of v0.8.0 and v0.8.1 lack
 native modules for Intel and most likely do not start; later releases have none.
 
-The builds are not code-signed yet. On macOS the app is reported as damaged.
-Move it to Applications and clear the quarantine flag:
+The builds are not code-signed yet, so check the file before you open it. This
+compares it with the checksum in the release and must print `OK`:
+
+```bash
+cd ~/Downloads
+curl -fLO https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/SHA256SUMS-macos-latest.txt
+shasum -a 256 -c SHA256SUMS-macos-latest.txt --ignore-missing
+```
+
+On Windows, compare the output of
+`Get-FileHash dealership-risk-desktop-win-x64.exe` (PowerShell) with
+[SHA256SUMS-windows-2022.txt](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/SHA256SUMS-windows-2022.txt).
+With the GitHub CLI you can also check that this repository's release workflow
+built the file: `gh attestation verify <file> --repo JanisKre/DealerShipRiskMappingApp`.
+If a check fails, do not open the file.
+
+On macOS the app is reported as damaged. Move it to Applications and, only
+after the check, clear the quarantine flag:
 
 ```bash
 xattr -cr "/Applications/Dealership Risk Mapping.app"

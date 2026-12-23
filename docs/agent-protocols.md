@@ -28,6 +28,11 @@ One HTTP server in the main process (`src/main/services/ai/agent-gateway/`).
   replaced in the settings. It never reaches the app window: the settings
   card builds its texts with a placeholder, and the main process fills in
   the token when it copies them to the clipboard (`gateway:copySetup`).
+  The command for the terminal carries it; the prompt for Claude Code does
+  not, because a prompt ends up in a chat and its history. It names the
+  command with `YOUR_TOKEN`, and the user puts the token in where the
+  command runs. On a computer several people use, give each user account
+  its own port: the port belongs to whichever program opens it first.
 - **Browser protection.** A web page can make a browser send requests to a
   local port. The gateway therefore rejects requests whose `Host` is not this
   computer and port (DNS rebinding) and requests with a non-local `Origin`,
@@ -50,7 +55,16 @@ One HTTP server in the main process (`src/main/services/ai/agent-gateway/`).
   length, nested objects not at all. The result itself is not stored.
   Recording follows the record book's switch and retention
   (`agent-gateway/tool-log.ts`, `recordToolCall` in
-  `src/main/services/ai/ai-log.service.ts`).
+  `src/main/services/ai/ai-log.service.ts`). The entry limit counts gateway
+  calls apart from everything else, so a busy agent never pushes out the
+  record of what the app itself sent.
+- **Call limit.** At most 600 tool calls per minute over MCP and A2A
+  together, far more than an agent makes; beyond that a call is answered
+  with "Wait N s" (MCP: a tool error, A2A: error `-32029` with
+  `retryAfterS`). The first refusal in a minute is filed as `rate-limit`.
+- **Names are data.** Location, portfolio and event names are passed on as
+  one line of at most 200 characters, without invisible characters
+  (`withPlainNames` in `agent-gateway/gateway-data.ts`).
 
 ### What is passed on
 
@@ -281,6 +295,17 @@ record book as `gateway:ag-ui`. At most two runs at once and 30 per ten minutes
   tools): the annotation is the server's own claim. The allowance is
   cleared when the address changes; both checks are repeated in the main
   process before every call.
+- **An allowance covers the tool as the user saw it.** The settings store a
+  SHA-256 over name, description and input schema (key order does not
+  matter; `toolFingerprint` in `src/shared/mcp-client.ts`). When the server
+  changes one of them, the chat stops calling the tool, names it above the
+  answer, and the settings mark it "Changed" until it is ticked again.
+  Allowances from versions that stored only the name are not taken over
+  silently: nobody can tell whether the tool is still the same, so it waits
+  marked "Please confirm" until it is ticked once.
+- Every call is filed in the AI record book (kind `tool`, provider
+  `mcp-server`, feature `mcp:<tool>`) with the server's host, the arguments
+  as sent and the answer.
 - Responses are read up to 2 MB while they stream; a larger one is refused.
 - The arguments of a call (taken from the user's question) go to that
   server. Its answer is untrusted text: it is passed to the chat model
