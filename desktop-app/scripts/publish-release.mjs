@@ -28,9 +28,6 @@ const BUILDS = {
     "dealership-risk-desktop-mac-arm64.dmg",
     "dealership-risk-desktop-mac-arm64.dmg.blockmap",
     "dealership-risk-desktop-mac-arm64.pkg",
-    "dealership-risk-desktop-mac-x64.dmg",
-    "dealership-risk-desktop-mac-x64.dmg.blockmap",
-    "dealership-risk-desktop-mac-x64.pkg",
     "latest-mac.yml",
   ],
   "windows-2022": [

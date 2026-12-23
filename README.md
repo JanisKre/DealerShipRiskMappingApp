@@ -15,8 +15,8 @@ locally for a single user and is open source (AGPL-3.0).
 - [macOS, Apple Silicon](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/dealership-risk-desktop-mac-arm64.dmg)
 - [Windows x64](https://github.com/JanisKre/DealerShipRiskMappingApp/releases/latest/download/dealership-risk-desktop-win-x64.exe)
 
-There is currently no working build for Intel Macs: the `mac-x64` files of
-v0.8.0 and v0.8.1 lack native modules for Intel and most likely do not start.
+Intel Macs are not supported. The `mac-x64` files of v0.8.0 and v0.8.1 lack
+native modules for Intel and most likely do not start; later releases have none.
 
 The builds are not code-signed yet. On macOS the app is reported as damaged.
 Move it to Applications and clear the quarantine flag:

@@ -31,8 +31,8 @@
   "mac": {
     "icon": "resources/icon.icns",
     "target": [
-      { "target": "dmg", "arch": ["x64", "arm64"] },
-      { "target": "pkg", "arch": ["x64", "arm64"] }
+      { "target": "dmg", "arch": ["arm64"] },
+      { "target": "pkg", "arch": ["arm64"] }
     ],
     "category": "public.app-category.business"
   },

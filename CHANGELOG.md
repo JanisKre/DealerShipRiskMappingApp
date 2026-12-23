@@ -77,6 +77,9 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- **No installers for Intel Macs.** The `mac-x64` files of v0.8.0 and v0.8.1
+  lack native modules for Intel and most likely do not start. macOS releases
+  now need Apple Silicon.
 - **Release v0.7.0 and vehicle model 2026-11-19-round-02 withdrawn.** The model
   descends from one trained on DLR 3K Munich images, which are provided for
   research. Installed copies keep working; please update to the latest version.

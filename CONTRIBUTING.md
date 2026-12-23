@@ -87,7 +87,7 @@ the hook with `--no-verify`. Fake keys in tests are assembled at runtime
 Pushing a tag matching `v*.*.*` triggers
 [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 runs typecheck/lint/test/coverage/build/smoke/audit, then builds and publishes
-unsigned macOS (dmg, arm64 + x64) and Windows (nsis) installers. Each release
+unsigned macOS (dmg and pkg, arm64 only) and Windows (nsis) installers. Each release
 also includes SHA-256 checksums, a CycloneDX SBOM of the shipped (production)
 dependencies, and GitHub build provenance.
 
