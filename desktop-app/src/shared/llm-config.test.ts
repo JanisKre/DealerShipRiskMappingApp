@@ -6,10 +6,31 @@ import {
   isLlmConfigured,
   isLlmSetupError,
   isLoopbackUrl,
+  llmEndpointOrigin,
   ollamaHfModelName,
   isOllamaCloudModel,
   isOpenAiApiUrl,
 } from "./llm-config";
+
+describe("Google's endpoint", () => {
+  it("reads a wrong key from HTTP 400, and other bad requests not", () => {
+    expect(
+      isLlmSetupError(
+        'LLM 400: [{"error":{"message":"API key not valid. Please pass a valid API key."}}]',
+      ),
+    ).toBe(true);
+    expect(isLlmSetupError("LLM 400: unknown field")).toBe(false);
+  });
+
+  it("needs a key without a base URL", () => {
+    const llm = { provider: "gemini" as const, model: "gemini-helium" };
+    expect(isLlmConfigured(llm)).toBe(false);
+    expect(isLlmConfigured({ ...llm, hasApiKey: true })).toBe(true);
+    expect(llmEndpointOrigin("gemini", undefined)).toBe(
+      "https://generativelanguage.googleapis.com",
+    );
+  });
+});
 
 describe("isLlmConfigured", () => {
   it("is false on first start (no LLM settings)", () => {

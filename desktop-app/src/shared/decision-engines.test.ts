@@ -43,13 +43,25 @@ describe("decision engines", () => {
   });
 
   it("follows the AI provider when set to automatic", () => {
-    const base = { decisions: undefined, hasOpenAiKey: false };
+    const base = {
+      decisions: undefined,
+      hasOpenAiKey: false,
+      hasGoogleKey: false,
+    };
     expect(resolveEngine({ ...base, llmProvider: null })).toBeNull();
     expect(
       resolveEngine({ ...base, llmProvider: "openai", hasOpenAiKey: true }),
     ).toBe("openai");
     // A Claude user gets the AI model as fallback, no other vendor.
     expect(resolveEngine({ ...base, llmProvider: "claude" })).toBe("llm");
+    expect(resolveEngine({ ...base, llmProvider: "gemini" })).toBe("llm");
+    expect(
+      resolveEngine({ ...base, llmProvider: "gemini", hasGoogleKey: true }),
+    ).toBe("google");
+    // A Google key alone does not move another provider's user to Google.
+    expect(
+      resolveEngine({ ...base, llmProvider: "claude", hasGoogleKey: true }),
+    ).toBe("llm");
     // A local setup stays local.
     expect(resolveEngine({ ...base, llmProvider: "local" })).toBe("llm");
     expect(

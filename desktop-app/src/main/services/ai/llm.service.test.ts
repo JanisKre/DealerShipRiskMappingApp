@@ -98,6 +98,9 @@ describe("LLM setup helpers", () => {
       classifyLlmError(new Error('LLM 400: {"error":"model "x" not found"}')),
     ).toBe("not_found");
     expect(classifyLlmError(new Error("LLM 500: boom"))).toBe("error");
+    expect(
+      classifyLlmError(new Error('LLM 400: {"reason":"API_KEY_INVALID"}')),
+    ).toBe("auth");
     expect(classifyLlmError(new TypeError("fetch failed"))).toBe("unreachable");
     expect(
       classifyLlmError(new HttpRequestError("timed out", { timedOut: true })),
@@ -153,6 +156,35 @@ describe("LLM setup helpers", () => {
     await expect(listLlmModels()).resolves.toEqual({
       models: [{ id: "gpt-4.1" }, { id: "gpt-4.1-mini" }],
     });
+  });
+
+  it("lists Gemini chat models by their bare ids", async () => {
+    mocks.settings = { language: "en", llm: { provider: "gemini", model: "" } };
+    mocks.apiKey = "g-test";
+    fetchMock.mockResolvedValueOnce(
+      json({
+        data: [
+          { id: "models/gemini-helium" },
+          { id: "models/gemini-4-live" },
+          { id: "models/gemini-3.8-flash-tts" },
+          { id: "models/gemini-embedding-001" },
+          { id: "models/gemini-decision-2" },
+          { id: "models/veo-3.1" },
+          { id: "models/gemini-4-neon" },
+        ],
+      }),
+    );
+
+    await expect(listLlmModels()).resolves.toEqual({
+      models: [{ id: "gemini-4-neon" }, { id: "gemini-helium" }],
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/openai/models",
+    );
+    expect((init?.headers as Record<string, string>).Authorization).toBe(
+      "Bearer g-test",
+    );
   });
 
   it("reads the Anthropic model list with display names", async () => {

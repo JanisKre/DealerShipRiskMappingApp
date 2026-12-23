@@ -6,6 +6,7 @@ import { SettingsSchema } from "@shared/types";
 import { validateTileTemplate } from "@shared/tile-template";
 import { validateOverpassUrl } from "@shared/overpass-url";
 import {
+  GOOGLE_DECISIONS_BASE_URL,
   SYSTEMONE_DEFAULT_BASE_URL,
   validateDecisionEndpoint,
   validateOllamaOrigin,
@@ -372,7 +373,12 @@ export function setDecisionApiKey(kind: DecisionKeyKind, key: string): void {
 export function getDecisionApiKey(kind: DecisionKeyKind): string | null {
   const stored = getSecret(decisionKeyName(kind));
   if (stored) return stored;
-  if (kind === "google") return googleEnvKey();
+  // The Gemini key of the AI settings belongs to the same Google endpoint.
+  if (kind === "google")
+    return (
+      storedLlmApiKey("gemini", urlOrigin(GOOGLE_DECISIONS_BASE_URL)) ??
+      googleEnvKey()
+    );
   const base = getSettings().decisions?.systemoneBaseUrl;
   if (base && base !== SYSTEMONE_DEFAULT_BASE_URL) return null;
   return envValue("TYPESAFE_AI_API_KEY");
@@ -458,8 +464,8 @@ function isTrustedUnboundOrigin(
   if (isLoopbackUrl(origin)) return true;
   return (
     (provider === "openai" && isOpenAiApiUrl(origin)) ||
-    (provider === "claude" &&
-      origin === urlOrigin(OFFICIAL_LLM_BASE_URLS.claude))
+    ((provider === "claude" || provider === "gemini") &&
+      origin === urlOrigin(OFFICIAL_LLM_BASE_URLS[provider]))
   );
 }
 
@@ -473,12 +479,20 @@ export function getLlmApiKey(
 ): string | null {
   const target = urlOrigin(endpoint);
   if (!target) return null;
-  if (hasSecret(keyName(provider)) && storedKeyOrigin(provider) === target) {
-    const stored = getSecret(keyName(provider));
-    if (stored) return stored;
-    // Not decryptable: fall back to the environment.
-  }
-  return envApiKey(provider, target);
+  // Not stored or not decryptable: fall back to the environment.
+  return storedLlmApiKey(provider, target) ?? envApiKey(provider, target);
+}
+
+/** The stored key if it was saved for `target`, without the environment. */
+function storedLlmApiKey(
+  provider: LlmProvider,
+  target: string | null,
+): string | null {
+  return target &&
+    hasSecret(keyName(provider)) &&
+    storedKeyOrigin(provider) === target
+    ? getSecret(keyName(provider))
+    : null;
 }
 
 function hasLlmApiKey(provider: LlmProvider, origin: string | null): boolean {
@@ -540,7 +554,8 @@ function genericKeyMayGo(provider: LlmProvider, origin: string): boolean {
  * Environment fallback for the API key, so auth can run entirely via a
  * (proxy) env token. A vendor's variable is sent only where it belongs:
  * to the vendor's official endpoint, or to the address its companion
- * base-URL variable names (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`). The
+ * base-URL variable names (`ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`,
+ * `GEMINI_BASE_URL`). The
  * generic `LLM_API_KEY` goes where genericKeyMayGo allows.
  */
 function envApiKey(provider: LlmProvider, origin: string): string | null {
@@ -557,6 +572,10 @@ function envApiKey(provider: LlmProvider, origin: string): string | null {
     claude: {
       keys: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
       baseUrl: "ANTHROPIC_BASE_URL",
+    },
+    gemini: {
+      keys: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+      baseUrl: "GEMINI_BASE_URL",
     },
   }[provider];
   const allowed = new Set(

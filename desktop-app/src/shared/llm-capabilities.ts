@@ -23,7 +23,7 @@ export const LlmCapabilitiesSchema = z.object({
   contextTokens: z.number().int().positive(),
   /**
    * `reported`: read from the server (Ollama `/api/ps` and `/api/show`, LM
-   * Studio `/api/v1/models` or the older `/api/v0/models`, llama.cpp `/props`, Anthropic `/v1/models`).
+   * Studio `/api/v1/models` or the older `/api/v0/models`, llama.cpp `/props`, Anthropic `/v1/models`, Google `/v1beta/models`).
    * `default`: not reported; a conservative value for the provider.
    */
   contextSource: z.enum(["reported", "default"]),
@@ -50,6 +50,7 @@ export const DEFAULT_CONTEXT_TOKENS = {
   custom: 8_192,
   openai: 128_000,
   claude: 200_000,
+  gemini: 128_000,
 } as const;
 
 /** What a request needs besides the portfolio data, in tokens. */

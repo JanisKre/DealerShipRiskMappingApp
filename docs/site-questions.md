@@ -81,7 +81,8 @@ does not say which answer is the model's.
 ## Engines
 
 Settings → AI → "Site questions on the aerial image". "Automatic" follows the AI provider: with
-OpenAI it uses the OpenAI Decisions API, with Claude or a custom URL the AI
+OpenAI it uses the OpenAI Decisions API, with Gemini the Gemini Decisions
+API, with Claude or a custom URL the AI
 model, with a local runtime a local decision model in Ollama if one is
 chosen, else the local AI model.
 
@@ -113,7 +114,8 @@ chosen, else the local AI model.
   servers in the SystemOne format (SGLang with Clef, `laya-serve`) are set
   as a SystemOne server on `localhost`.
 - **Keys.** OpenAI uses the key of the AI settings. Google and SystemOne
-  keys are stored in the OS keychain. The environment (`GEMINI_API_KEY`,
+  keys are stored in the OS keychain; without one of its own, Google uses the
+  Gemini key stored in the AI settings. The environment (`GEMINI_API_KEY`,
   `GOOGLE_API_KEY`, `TYPESAFE_AI_API_KEY`) is read only for the vendor's own
   endpoint; a local server never receives a cloud key.
 - **Addresses.** A SystemOne server must use HTTPS or run on this computer;

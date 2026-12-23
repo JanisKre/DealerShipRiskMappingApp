@@ -2,7 +2,7 @@
 
 The app works completely without AI. Every feature below is first a fixed,
 rule-based function that is always available; an AI provider (Anthropic,
-OpenAI, a custom URL or a local runtime) only adds a layer on top that
+OpenAI, Google Gemini, a custom URL or a local runtime) only adds a layer on top that
 **explains, orders or proposes**. Without a configured provider the AI
 buttons are not shown and nothing is sent anywhere.
 
@@ -23,7 +23,7 @@ Rules every AI layer follows:
   feature sends is listed below and in `PRIVACY.md`.
 - **No native tool calling needed.** Planning is a JSON answer, so the
   features also work with local models.
-- **Room for reasoning.** Current Anthropic and OpenAI models think before
+- **Room for reasoning.** Current Anthropic, OpenAI and Gemini models think before
   they answer and the provider counts the thinking against the answer's
   limit. Their requests get 4 096 extra tokens; an answer cut off before
   its first character, or after visible reasoning (local models), is asked
@@ -247,13 +247,13 @@ memo and the dealership-reply notes name it in their heading.
 - JSON agents ask for temperature 0.1, but only from custom and local
   servers: Anthropic's current models and OpenAI's reasoning models refuse
   a sampling setting, so none is sent to them.
-- **Structured outputs.** OpenAI and Claude, custom servers and Ollama models
+- **Structured outputs.** OpenAI, Claude, Gemini, custom servers and Ollama models
   on this computer get the answer's JSON schema with the request
   (`answer-schema.ts` derives a strict one from the Zod schema; optional
   fields become nullable). Ollama's cloud does not support it. A schema with
   free keys has no strict form and is left out. The Zod check in the app
   stays the one that counts.
-- **Effort.** Claude and OpenAI's own API get a reasoning effort: low for
+- **Effort.** Claude, Gemini and OpenAI's own API get a reasoning effort: low for
   mappings, plans and tests, medium for notes, assessments and images. The
   chat keeps the model's default.
 - A server that refuses one of the two fields (HTTP 400 or 422) is asked once
@@ -265,12 +265,37 @@ memo and the dealership-reply notes name it in their heading.
   long identical prefixes on its own; the chat prompt therefore puts the
   stable part first. Local and custom servers get nothing extra.
 
+## Providers and models
+
+| Provider | Address                                                   | Key from the environment                    |
+| -------- | --------------------------------------------------------- | ------------------------------------------- |
+| OpenAI   | `https://api.openai.com/v1`                               | `OPENAI_API_KEY`                            |
+| Claude   | `https://api.anthropic.com`                               | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` |
+| Gemini   | `https://generativelanguage.googleapis.com/v1beta/openai` | `GEMINI_API_KEY`, `GOOGLE_API_KEY`          |
+| Local    | this computer only                                        | none is sent                                |
+| Custom   | as entered, OpenAI format                                 | `LLM_API_KEY` with `LLM_BASE_URL`           |
+
+- Gemini runs through Google's OpenAI-compatible interface, which Google
+  calls beta. A wrong key comes back as HTTP 400; the app treats it like a 401. On the free tier Google uses the input to improve its products; the
+  settings say so. "Automatic" site questions then use the Gemini Decisions
+  API with the same key.
+- **Recommendation and shutdown dates** (`src/shared/model-advice.ts`). While
+  no model is chosen, the settings suggest a current one from the
+  provider's live list. For a model the vendor has announced to switch off,
+  they show the date and the vendor's replacement; if it is off already, AI
+  features say so instead of showing a 404. The dates come from the vendors'
+  pages as read on 23 December 2026 and are not updated by themselves. They
+  apply to the vendors' own addresses only: Azure, Bedrock and proxies have
+  their own. The suggestion follows the vendors' descriptions; the app has
+  not compared the models on its own tasks.
+
 ## Small local models
 
 The connection test also probes what the model can serve and stores the
 result with the model (`llmCapabilities` in the settings):
 
-- context window: Claude from the Models API (`max_input_tokens`); Ollama
+- context window: Claude from the Models API (`max_input_tokens`), Gemini
+  from Google's (`inputTokenLimit`); Ollama
   from `/api/ps` (the window the model is loaded with), else `/api/show`
   (`num_ctx` of the Modelfile, else its 4 096 default; a cloud model runs
   with its full window), LM Studio from `/api/v1/models` (older versions:

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { KeyRound, Settings } from "lucide-react";
 import {
   LLM_EMPTY_ANSWER,
+  LLM_MODEL_RETIRED,
   LLM_NOT_CONFIGURED,
   isLlmSetupError,
 } from "@shared/llm-config";
@@ -19,13 +20,14 @@ export const AI_SETTINGS_PATH = "/settings?section=ai";
 /**
  * Prompt shown in place of an AI feature until a provider is set up.
  * `reason="rejected"` is used when the endpoint refused the stored
- * credentials (HTTP 401/403).
+ * credentials (HTTP 401/403), `reason="retired"` when the vendor has
+ * switched the chosen model off.
  */
 export function LlmSetupNotice({
   reason = "missing",
   className,
 }: Readonly<{
-  reason?: "missing" | "rejected";
+  reason?: "missing" | "rejected" | "retired";
   className?: string;
 }>): React.JSX.Element {
   const { t } = useTranslation();
@@ -36,16 +38,8 @@ export function LlmSetupNotice({
     <EmptyState
       compact
       icon={KeyRound}
-      title={t(
-        reason === "rejected"
-          ? "aiSetup.rejectedTitle"
-          : "aiSetup.missingTitle",
-      )}
-      description={t(
-        reason === "rejected"
-          ? "aiSetup.rejectedDescription"
-          : "aiSetup.missingDescription",
-      )}
+      title={t(`aiSetup.${reason}Title`)}
+      description={t(`aiSetup.${reason}Description`)}
       action={
         <Button size="sm" onClick={() => navigate(AI_SETTINGS_PATH)}>
           <Settings />
@@ -75,7 +69,13 @@ export function LlmErrorMessage({
     return (
       <LlmSetupNotice
         className={className}
-        reason={error.includes(LLM_NOT_CONFIGURED) ? "missing" : "rejected"}
+        reason={
+          error.includes(LLM_NOT_CONFIGURED)
+            ? "missing"
+            : error.includes(LLM_MODEL_RETIRED)
+              ? "retired"
+              : "rejected"
+        }
       />
     );
   }

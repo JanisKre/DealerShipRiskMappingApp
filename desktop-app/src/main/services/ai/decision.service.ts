@@ -557,6 +557,7 @@ export function currentEngine(): DecisionEngine {
       ? (settings.llm?.provider ?? null)
       : null,
     hasOpenAiKey: getLlmApiKey("openai", openAiDecisionsBase(settings)) != null,
+    hasGoogleKey: getDecisionApiKey("google") != null,
   });
   if (!engine) {
     throw new Error(`${LLM_NOT_CONFIGURED}: no engine for the site questions`);

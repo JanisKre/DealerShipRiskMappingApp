@@ -1,6 +1,12 @@
 import type { LlmProvider, LlmSettings } from "./types";
 
 /**
+ * Prefix of the error when the vendor has switched the chosen model off;
+ * the model and its replacement follow (shared/model-advice.ts).
+ */
+export const LLM_MODEL_RETIRED = "LLM_MODEL_RETIRED";
+
+/**
  * Stable prefix of the error the main process throws when an AI feature is
  * used before a provider is set up. The renderer matches on it to show the
  * setup prompt instead of a raw error.
@@ -63,6 +69,8 @@ export function isOllamaCloudModel(model: string): boolean {
 export const OFFICIAL_LLM_BASE_URLS = {
   openai: "https://api.openai.com/v1",
   claude: "https://api.anthropic.com",
+  // Google's OpenAI-compatible interface of the Gemini API.
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai",
 } as const;
 
 /**
@@ -106,9 +114,8 @@ export function llmEndpointOrigin(
   baseUrl: string | undefined,
 ): string | null {
   if (baseUrl?.trim()) return urlOrigin(baseUrl);
-  if (provider === "openai" || provider === "claude")
-    return urlOrigin(OFFICIAL_LLM_BASE_URLS[provider]);
-  return null;
+  if (provider === "custom" || provider === "local") return null;
+  return urlOrigin(OFFICIAL_LLM_BASE_URLS[provider]);
 }
 
 /**
@@ -130,7 +137,7 @@ export function isSecureLlmBaseUrl(rawUrl: string): boolean {
  *   - a model name is always required,
  *   - the custom provider needs a base URL,
  *   - the local provider falls back to Ollama's default URL and needs no key,
- *   - the official OpenAI/Claude endpoints need an API key; a custom base URL
+ *   - the official OpenAI/Claude/Gemini endpoints need an API key; a custom base URL
  *     (local proxy) may work without one.
  */
 export function isLlmConfigured(llm: LlmSettings | undefined): boolean {
@@ -139,6 +146,13 @@ export function isLlmConfigured(llm: LlmSettings | undefined): boolean {
   if (llm.provider === "local") return true;
   if (llm.provider === "custom") return hasBaseUrl;
   return Boolean(llm.hasApiKey) || hasBaseUrl;
+}
+
+/** Google answers a wrong API key with HTTP 400 instead of 401. */
+export function isRejectedKey(message: string): boolean {
+  return /\bLLM 400\b[\s\S]*(?:API_KEY_INVALID|API key not valid)/.test(
+    message,
+  );
 }
 
 /**
@@ -151,6 +165,8 @@ export function isLlmSetupError(message: string | null | undefined): boolean {
   if (!message) return false;
   return (
     message.includes(LLM_NOT_CONFIGURED) ||
+    message.includes(LLM_MODEL_RETIRED) ||
+    isRejectedKey(message) ||
     /\b(LLM|Claude) (401|403)\b/.test(message)
   );
 }

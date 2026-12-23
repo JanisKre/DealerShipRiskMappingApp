@@ -249,6 +249,29 @@ describe("probeLlmCapabilities", () => {
     });
   });
 
+  it("reads the window of a Gemini model from Google's own API", async () => {
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "gemini", model: "gemini-helium" },
+    };
+    const said = (content: string): Response =>
+      json({ choices: [{ message: { content } }] });
+    fetchMock
+      .mockResolvedValueOnce(json({ inputTokenLimit: 1_048_576 }))
+      .mockResolvedValueOnce(said("red"))
+      .mockResolvedValueOnce(said('{"ok":true,"count":3}'));
+
+    const caps = await probeLlmCapabilities();
+
+    expect(url(0)).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium",
+    );
+    expect(caps).toMatchObject({
+      contextTokens: 1_048_576,
+      contextSource: "reported",
+    });
+  });
+
   it("a server that refuses the image marks the model as text only", async () => {
     mocks.settings = {
       language: "en",

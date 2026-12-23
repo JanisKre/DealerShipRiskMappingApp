@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-const PROVIDERS = ["openai", "claude", "custom", "local"];
+const PROVIDERS = ["openai", "claude", "gemini", "custom", "local"];
 const TASKS = [
   "columnMapping",
   "scenarioDraft",
@@ -24,7 +24,7 @@ const LANGUAGES = ["de", "en", "fr"];
 function usage(message) {
   if (message) console.error(`eval:ai: ${message}\n`);
   console.error(
-    "Usage: npm run eval:ai -- --provider <openai|claude|custom|local> --model <id> [--base-url <url>] [--tasks <list>] [--out <file>] [--language <de|en|fr>]\n" +
+    "Usage: npm run eval:ai -- --provider <openai|claude|gemini|custom|local> --model <id> [--base-url <url>] [--tasks <list>] [--out <file>] [--language <de|en|fr>]\n" +
       "The API key comes from the environment variable DRM_EVAL_API_KEY.",
   );
   process.exit(2);
@@ -59,7 +59,7 @@ if (flags.tasks) {
 if (flags.language && !LANGUAGES.includes(flags.language))
   usage(`--language must be one of ${LANGUAGES.join(", ")}`);
 if (
-  ["openai", "claude"].includes(flags.provider) &&
+  ["openai", "claude", "gemini"].includes(flags.provider) &&
   !flags["base-url"] &&
   !process.env.DRM_EVAL_API_KEY
 ) {

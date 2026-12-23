@@ -20,6 +20,7 @@ import { RiskParametersSchema } from "./risk-parameters";
 export const LlmProviderSchema = z.enum([
   "openai",
   "claude",
+  "gemini",
   "custom",
   "local",
 ]);

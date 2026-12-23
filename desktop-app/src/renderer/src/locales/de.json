@@ -845,12 +845,25 @@
         "openai": "Modell-ID eingeben, z. B. gpt-6-luna",
         "claude": "Modell-ID eingeben, z. B. claude-sonnet-5-6",
         "local": "Modellname eingeben, z. B. llama3.2",
-        "custom": "Modell-ID des Servers eingeben"
+        "custom": "Modell-ID des Servers eingeben",
+        "gemini": "Modell-ID eingeben, z. B. gemini-helium"
       },
       "reload": "Modellliste neu laden",
       "enterManually": "Modell-ID manuell eingeben",
       "backToList": "Zurück zur Liste",
-      "notAModelServer": "Die Adresse antwortet, aber nicht mit einer Modellliste. Endet sie auf /v1?"
+      "notAModelServer": "Die Adresse antwortet, aber nicht mit einer Modellliste. Endet sie auf /v1?",
+      "recommended": "empfohlen",
+      "endsOn": "Ende {{date}}",
+      "replacedOn": "ersetzt am {{date}}",
+      "recommendation": "Empfehlung: {{model}}. Aktuell, liest Bilder und reicht für die Aufgaben der App.",
+      "use": "Verwenden",
+      "useNamed": "{{model}} verwenden",
+      "shutdown": {
+        "offAhead": "Der Anbieter schaltet {{model}} am {{date}} ab. Danach schlagen KI-Anfragen fehl. Nachfolger laut Anbieter: {{replacement}}.",
+        "offPast": "Der Anbieter hat {{model}} zum {{date}} abgeschaltet. Nachfolger laut Anbieter: {{replacement}}.",
+        "reroutedAhead": "Ab {{date}} beantwortet der Anbieter Anfragen an {{model}} mit {{replacement}}.",
+        "reroutedPast": "Seit {{date}} beantwortet der Anbieter Anfragen an {{model}} mit {{replacement}}. Wähle das Modell am besten direkt."
+      }
     },
     "test": {
       "button": "Verbindung testen",
@@ -916,6 +929,10 @@
       "claude": {
         "title": "Anthropic Claude",
         "description": "Claude-Modelle von Anthropic. Braucht einen Zugangsschlüssel aus dem Anthropic-Konto (Kosten je Nutzung); Anfragen gehen an Anthropic."
+      },
+      "gemini": {
+        "title": "Google Gemini",
+        "description": "Gemini-Modelle von Google. Braucht einen Zugangsschlüssel aus Google AI Studio; Anfragen gehen an Google. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte, deshalb für Kundendaten nur mit Abrechnung verwenden."
       },
       "local": {
         "title": "Lokales Modell",
@@ -2895,10 +2912,12 @@
   },
   "aiSetup": {
     "missingTitle": "KI-Assistent noch nicht eingerichtet",
-    "missingDescription": "Lege in den Einstellungen einen KI-Anbieter (OpenAI, Claude, ein lokales Modell oder einen eigenen Endpunkt) und ein Modell fest, um KI-Funktionen zu nutzen.",
+    "missingDescription": "Lege in den Einstellungen einen KI-Anbieter (OpenAI, Claude, Gemini, ein lokales Modell oder einen eigenen Endpunkt) und ein Modell fest, um KI-Funktionen zu nutzen.",
     "rejectedTitle": "Zugangsdaten abgelehnt",
     "rejectedDescription": "Der KI-Endpunkt hat den API-Key nicht akzeptiert. Prüfe Key, Modell und Endpunkt in den Einstellungen.",
-    "openSettings": "KI einrichten"
+    "openSettings": "KI einrichten",
+    "retiredTitle": "Modell abgeschaltet",
+    "retiredDescription": "Der Anbieter hat das eingestellte Modell abgeschaltet. Wähle in den Einstellungen ein anderes, dort steht auch der Nachfolger."
   },
   "portfolioImport": {
     "title": "Portfolio importieren",
@@ -4182,7 +4201,7 @@
       "aiNotSetUp": "Der KI-Assistent ist noch nicht eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet, und „Screening bis zur Prüfung“ läuft ohne KI. Richte ihn oben im Abschnitt „KI-Assistent“ ein.",
       "model": "Modell",
       "openaiHint": "Nutzt den OpenAI-Schlüssel aus den KI-Einstellungen. Verarbeitung in Europa lässt sich im OpenAI-Projekt einstellen.",
-      "googleHint": "Gemini Decision 2 über die Gemini API. Schwellen, die mit einem anderen Modell gemessen wurden, gelten dafür nicht. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte.",
+      "googleHint": "Gemini Decision 2 über die Gemini API. Schwellen, die mit einem anderen Modell gemessen wurden, gelten dafür nicht. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte. Ohne eigenen Schlüssel gilt der gespeicherte Gemini-Schlüssel aus dem KI-Assistenten.",
       "serverUrl": "Server-Adresse",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) oder ein eigener Server im selben Format auf diesem Computer, z. B. SGLang mit Clef (http://localhost:30000) oder laya-serve (http://localhost:8000).",
       "apiKey": "API-Schlüssel",

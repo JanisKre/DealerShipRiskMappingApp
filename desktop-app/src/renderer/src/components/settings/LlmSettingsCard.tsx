@@ -5,6 +5,7 @@ import i18n from "i18next";
 import {
   Bot,
   CheckCircle2,
+  Gem,
   HardDrive,
   Loader2,
   PlugZap,
@@ -32,11 +33,14 @@ import {
   isOllamaCloudModel,
   LLM_NOT_CONFIGURED,
   LOCAL_RUNTIMES,
+  OFFICIAL_LLM_BASE_URLS,
   OLLAMA_CLOUD_ORIGIN,
   type LocalRuntime,
 } from "@shared/llm-config";
+import { isPast, modelShutdown, recommendedModel } from "@shared/model-advice";
 import type { LlmProvider, LlmSettings, Settings } from "@shared/types";
 import { Disclosure } from "@renderer/components/common/Disclosure";
+import { Alert, AlertDescription } from "@renderer/components/ui/alert";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import {
@@ -57,6 +61,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@renderer/components/ui/select";
+import { isoDate } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
 import { useFoldStore } from "@renderer/store/foldStore";
 import { ChoiceCards } from "./ChoiceCards";
@@ -68,14 +73,16 @@ import { validateLlmBaseUrl } from "./llmBaseUrl";
 const PROVIDERS: Array<{ id: LlmProvider; icon: LucideIcon }> = [
   { id: "openai", icon: Sparkles },
   { id: "claude", icon: Bot },
+  { id: "gemini", icon: Gem },
   { id: "local", icon: HardDrive },
   { id: "custom", icon: Server },
 ];
 
 /** Default endpoint per provider, shown as placeholder. */
 const DEFAULT_BASE_URLS: Record<LlmProvider, string> = {
-  openai: "https://api.openai.com/v1",
-  claude: "https://api.anthropic.com",
+  openai: OFFICIAL_LLM_BASE_URLS.openai,
+  claude: OFFICIAL_LLM_BASE_URLS.claude,
+  gemini: OFFICIAL_LLM_BASE_URLS.gemini,
   local: DEFAULT_LOCAL_BASE_URL,
   custom: "https://…/v1",
 };
@@ -358,6 +365,30 @@ export function LlmSettingsCard({
     models && model && !models.some((m) => m.id === model)
       ? [{ id: model }, ...models]
       : (models ?? []);
+  const recommended = recommendedModel(
+    provider,
+    options.map((m) => m.id),
+    llm?.baseUrl,
+  );
+  const shutdown = modelShutdown(provider, model, llm?.baseUrl);
+  /** "(id)", "recommended" and the shutdown day behind a listed model. */
+  function optionText(m: ModelOption): string {
+    const end = modelShutdown(provider, m.id, llm?.baseUrl);
+    return [
+      m.label ? `${m.label} (${m.id})` : m.id,
+      m.id === recommended ? t("settings.models.recommended") : null,
+      end
+        ? t(
+            end.effect === "rerouted"
+              ? "settings.models.replacedOn"
+              : "settings.models.endsOn",
+            { date: isoDate(end.date) },
+          )
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const showDropdown = !manualEntry && models !== null && models.length > 0;
   // The runtime picker already says "not found"; a raw
   // "net::ERR_CONNECTION_REFUSED" underneath adds nothing.
@@ -591,7 +622,7 @@ export function LlmSettingsCard({
                   <SelectContent>
                     {options.map((m) => (
                       <SelectItem key={m.id} value={m.id}>
-                        {m.label ? `${m.label} (${m.id})` : m.id}
+                        {optionText(m)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -629,6 +660,44 @@ export function LlmSettingsCard({
               </HintButton>
             </div>
 
+            {recommended && model === "" && (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.models.recommendation", { model: recommended })}{" "}
+                <Button
+                  variant="link"
+                  size="inline"
+                  className="text-xs"
+                  onClick={() => void selectModel(recommended)}
+                >
+                  {t("settings.models.use")}
+                </Button>
+              </p>
+            )}
+            {shutdown && (
+              <Alert variant="warning">
+                <AlertDescription>
+                  {t(
+                    `settings.models.shutdown.${shutdown.effect}${isPast(shutdown) ? "Past" : "Ahead"}`,
+                    {
+                      model,
+                      date: isoDate(shutdown.date),
+                      replacement: shutdown.replacement,
+                    },
+                  )}
+                </AlertDescription>
+                {options.some((m) => m.id === shutdown.replacement) && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => void selectModel(shutdown.replacement)}
+                  >
+                    {t("settings.models.useNamed", {
+                      model: shutdown.replacement,
+                    })}
+                  </Button>
+                )}
+              </Alert>
+            )}
             {models?.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 {t(

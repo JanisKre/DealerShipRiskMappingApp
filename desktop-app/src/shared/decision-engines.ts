@@ -5,6 +5,7 @@ import {
   ThresholdTableSchema,
   type DecisionEngine,
 } from "./site-questions";
+import type { LlmProvider } from "./types";
 
 /**
  * The engines that can answer the site questions on an aerial image
@@ -165,8 +166,9 @@ export function validateOllamaOrigin(raw: string): EndpointCheck {
 
 export interface EngineContext {
   decisions: DecisionSettings | undefined;
-  llmProvider: "openai" | "claude" | "custom" | "local" | null;
+  llmProvider: LlmProvider | null;
   hasOpenAiKey: boolean;
+  hasGoogleKey: boolean;
 }
 
 /**
@@ -181,6 +183,7 @@ export function resolveEngine(ctx: EngineContext): DecisionEngine | null {
     return ctx.decisions?.ollamaModel ? "ollama" : "llm";
   }
   if (ctx.llmProvider === "openai" && ctx.hasOpenAiKey) return "openai";
+  if (ctx.llmProvider === "gemini" && ctx.hasGoogleKey) return "google";
   if (ctx.llmProvider) return "llm";
   if (ctx.decisions?.ollamaModel) return "ollama";
   return null;

@@ -24,6 +24,7 @@ vi.mock("../core/policy.service", () => ({
 
 import {
   JSON_TEMPERATURE,
+  REASONING_HEADROOM_TOKENS,
   captureAiModel,
   chatComplete,
   chatCompleteStream,
@@ -574,5 +575,63 @@ describe("structured outputs and effort", () => {
     await expect(
       chatComplete(QUESTION, 50, [], { jsonSchema }),
     ).rejects.toThrow("declined");
+  });
+});
+
+describe("Gemini through Google's OpenAI-compatible interface", () => {
+  beforeEach(() => {
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "gemini", model: "gemini-helium" },
+    };
+  });
+
+  it("asks with effort and room to reason", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ choices: [{ message: { content: "ok" } }] }),
+    );
+    await chatComplete([{ role: "user", content: "q" }], 100, [], {
+      effort: "low",
+      temperature: 0.1,
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    );
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as Record<
+      string,
+      unknown
+    >;
+    expect(sent).toMatchObject({
+      model: "gemini-helium",
+      reasoning_effort: "low",
+      max_tokens: 100 + REASONING_HEADROOM_TOKENS,
+    });
+    expect(sent).not.toHaveProperty("temperature");
+  });
+});
+
+describe("a model the vendor has switched off", () => {
+  const ask = (): Promise<string> =>
+    chatComplete([{ role: "user", content: "q" }], 100);
+  const notFound = (): Response => json({ error: "not found" }, 404);
+
+  it("is named with its replacement", async () => {
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "claude", model: "claude-sonnet-4-5" },
+    };
+    fetchMock.mockResolvedValueOnce(notFound());
+    await expect(ask()).rejects.toThrow(
+      /^LLM_MODEL_RETIRED: claude-sonnet-4-5 .*claude-sonnet-5-6/,
+    );
+  });
+
+  it("is not assumed for a mistyped name", async () => {
+    mocks.settings = {
+      language: "en",
+      llm: { provider: "claude", model: "claude-sonet" },
+    };
+    fetchMock.mockResolvedValueOnce(notFound());
+    await expect(ask()).rejects.toThrow(/^Claude 404/);
   });
 });

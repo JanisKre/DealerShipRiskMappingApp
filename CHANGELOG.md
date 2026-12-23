@@ -17,10 +17,17 @@ the project follows [Semantic Versioning](https://semver.org/).
   small open model D3.1 Nano can be loaded in Ollama. Thresholds you measured
   apply only to answers from the same questions and model; new answers use the
   default thresholds until you measure again.
-- **AI answers in a fixed format.** OpenAI, Claude and local Ollama models get
+- **Google Gemini as an AI provider**, next to OpenAI, Claude, local models and
+  your own server. On Google's free tier the input is used to improve its
+  products; the settings say so.
+- **Help with choosing a model.** The settings suggest a current model from the
+  provider's list and warn when the provider switches the chosen one off, with
+  the date and the replacement. OpenAI ends GPT-4o and GPT-4.1 on
+  14 January 2027, Anthropic Claude Opus 4.5 on 22 January 2027.
+- **AI answers in a fixed format.** OpenAI, Claude, Gemini and local Ollama models get
   the expected answer format with the request, which makes unreadable answers
-  rarer. The app still checks every answer itself. Short tasks ask OpenAI and
-  Claude for little reasoning, notes and assessments for more.
+  rarer. The app still checks every answer itself. Short tasks ask OpenAI,
+  Claude and Gemini for little reasoning, notes and assessments for more.
 - **Hail model: events per location and storm-based accumulation**
   (docs/risk-model.md, "Hail engine"). Without an installed model nothing
   changes.

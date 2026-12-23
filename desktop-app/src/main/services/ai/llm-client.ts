@@ -2,12 +2,14 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChatMessage, LlmProvider } from "@shared/types";
 import {
   DEFAULT_LOCAL_BASE_URL,
+  LLM_MODEL_RETIRED,
   LLM_NOT_CONFIGURED,
   OFFICIAL_LLM_BASE_URLS,
   isLoopbackUrl,
   isOpenAiApiUrl,
   isSecureLlmBaseUrl,
 } from "@shared/llm-config";
+import { isPast, modelShutdown } from "@shared/model-advice";
 import { getLlmApiKey, getSettings } from "../core/settings.service";
 import { fetchWithResilience } from "../core/http.service";
 import { recordAiCall, type AiUsage } from "./ai-log.service";
@@ -86,6 +88,7 @@ export const REASONING_RETRY_TOKENS = 12_288;
 function reasonsByDefault(p: ResolvedProvider): boolean {
   return (
     p.provider === "claude" ||
+    p.provider === "gemini" ||
     (p.provider === "openai" && isOpenAiApiUrl(p.baseUrl))
   );
 }
@@ -249,6 +252,20 @@ class ProviderError extends Error {
   ) {
     super(`${label} ${status}: ${body}`);
   }
+}
+
+/**
+ * An unknown model that the vendor has switched off: says so instead of
+ * the vendor's bare 404, so the user picks another one.
+ */
+function namingRetired(p: ResolvedProvider, error: unknown): unknown {
+  if (!(error instanceof ProviderError) || error.status !== 404) return error;
+  const shutdown = modelShutdown(p.provider, p.model, p.baseUrl);
+  return shutdown && isPast(shutdown)
+    ? new Error(
+        `${LLM_MODEL_RETIRED}: ${p.model} was switched off on ${shutdown.date}, replacement ${shutdown.replacement}`,
+      )
+    : error;
 }
 
 /**
@@ -439,6 +456,12 @@ function checkCompletion(
   return text;
 }
 
+const VENDOR_NAMES = {
+  openai: "OpenAI",
+  claude: "Claude",
+  gemini: "Gemini",
+} as const;
+
 function normalizeBaseUrl(rawUrl: string, label: string): string {
   let url: URL;
   try {
@@ -507,7 +530,7 @@ export function resolveProvider({
         : null
       : secureBaseUrl(
           baseUrlSetting || OFFICIAL_LLM_BASE_URLS[provider],
-          provider === "claude" ? "Claude base URL" : "OpenAI base URL",
+          `${VENDOR_NAMES[provider]} base URL`,
         );
   if (!baseUrl) {
     throw new Error(
@@ -630,7 +653,7 @@ export async function chatComplete(
       error,
       aborted: Boolean(options.signal?.aborted),
     });
-    throw error;
+    throw namingRetired(p, error);
   }
 }
 
@@ -649,6 +672,7 @@ function completeWith(
 ): Promise<Completion> {
   switch (p.provider) {
     case "openai":
+    case "gemini": // through Google's OpenAI-compatible interface
     case "custom":
     case "local":
       return openAiComplete(p, messages, maxTokens, images, options);
@@ -930,7 +954,7 @@ export async function* chatCompleteStream(
     return { model: reported ?? p.model };
   } catch (err) {
     error = err;
-    throw err;
+    throw namingRetired(p, err);
   } finally {
     // The consumer stopped reading: close the provider connection too.
     await inner?.return({ truncated: false }).catch(() => undefined);

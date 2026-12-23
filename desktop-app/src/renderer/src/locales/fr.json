@@ -845,12 +845,25 @@
         "openai": "Saisissez un ID de modèle, p. ex. gpt-6-luna",
         "claude": "Saisissez un ID de modèle, p. ex. claude-sonnet-5-6",
         "local": "Saisissez un nom de modèle, p. ex. llama3.2",
-        "custom": "Saisissez l’ID de modèle du serveur"
+        "custom": "Saisissez l’ID de modèle du serveur",
+        "gemini": "Saisissez un ID de modèle, p. ex. gemini-helium"
       },
       "reload": "Recharger la liste",
       "enterManually": "Saisir l’ID du modèle manuellement",
       "backToList": "Retour à la liste",
-      "notAModelServer": "L’adresse répond, mais pas avec une liste de modèles. Se termine-t-elle par /v1 ?"
+      "notAModelServer": "L’adresse répond, mais pas avec une liste de modèles. Se termine-t-elle par /v1 ?",
+      "recommended": "recommandé",
+      "endsOn": "fin le {{date}}",
+      "replacedOn": "remplacé le {{date}}",
+      "recommendation": "Recommandation : {{model}}. Actuel, lit les images et suffit pour les tâches de l’application.",
+      "use": "Utiliser",
+      "useNamed": "Utiliser {{model}}",
+      "shutdown": {
+        "offAhead": "Le fournisseur arrête {{model}} le {{date}}. Les requêtes d’IA échoueront ensuite. Successeur selon le fournisseur : {{replacement}}.",
+        "offPast": "Le fournisseur a arrêté {{model}} le {{date}}. Successeur selon le fournisseur : {{replacement}}.",
+        "reroutedAhead": "À partir du {{date}}, le fournisseur répond aux requêtes vers {{model}} avec {{replacement}}.",
+        "reroutedPast": "Depuis le {{date}}, le fournisseur répond aux requêtes vers {{model}} avec {{replacement}}. Choisissez de préférence ce modèle directement."
+      }
     },
     "test": {
       "button": "Tester la connexion",
@@ -916,6 +929,10 @@
       "claude": {
         "title": "Anthropic Claude",
         "description": "Modèles Claude d’Anthropic. Nécessite une clé d’accès d’un compte Anthropic (facturation à l’usage) ; les requêtes vont à Anthropic."
+      },
+      "gemini": {
+        "title": "Google Gemini",
+        "description": "Modèles Gemini de Google. Nécessite une clé d’accès de Google AI Studio ; les requêtes vont à Google. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits : pour des données clients, ne l’utilisez qu’avec la facturation activée."
       },
       "local": {
         "title": "Modèle local",
@@ -2895,10 +2912,12 @@
   },
   "aiSetup": {
     "missingTitle": "Assistant IA pas encore configuré",
-    "missingDescription": "Choisissez un fournisseur d’IA (OpenAI, Claude, un modèle local ou un endpoint personnalisé) et un modèle dans les réglages pour utiliser les fonctions d’IA.",
+    "missingDescription": "Choisissez un fournisseur d’IA (OpenAI, Claude, Gemini, un modèle local ou un endpoint personnalisé) et un modèle dans les réglages pour utiliser les fonctions d’IA.",
     "rejectedTitle": "Identifiants refusés",
     "rejectedDescription": "L’endpoint IA n’a pas accepté la clé API. Vérifiez la clé, le modèle et l’endpoint dans les réglages.",
-    "openSettings": "Configurer l’IA"
+    "openSettings": "Configurer l’IA",
+    "retiredTitle": "Modèle arrêté",
+    "retiredDescription": "Le fournisseur a arrêté le modèle choisi. Choisissez-en un autre dans les paramètres, qui indiquent aussi le successeur."
   },
   "portfolioImport": {
     "title": "Importer un portefeuille",
@@ -4182,7 +4201,7 @@
       "aiNotSetUp": "L’assistant IA n’est pas encore configuré : les questions se renseignent uniquement à la main, et « Screening jusqu'à la vérification » s’exécute sans IA. Configurez-le dans la section « Assistant IA » ci-dessus.",
       "model": "Modèle",
       "openaiHint": "Utilise la clé OpenAI des paramètres d'IA. Le traitement en Europe se règle dans le projet OpenAI.",
-      "googleHint": "Gemini Decision 2 via l'API Gemini. Les seuils mesurés avec un autre modèle ne s'y appliquent pas. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits.",
+      "googleHint": "Gemini Decision 2 via l'API Gemini. Les seuils mesurés avec un autre modèle ne s'y appliquent pas. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits. Sans clé propre, la clé Gemini enregistrée de l’assistant IA est utilisée.",
       "serverUrl": "Adresse du serveur",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) ou votre propre serveur au même format sur cet ordinateur, p. ex. SGLang avec Clef (http://localhost:30000) ou laya-serve (http://localhost:8000).",
       "apiKey": "Clé API",

@@ -566,6 +566,27 @@ describe("environment keys under the machine-wide policy", () => {
     vi.unstubAllEnvs();
   });
 
+  it("sends the generic key to Google only when Gemini is the AI provider", () => {
+    useStore({});
+    vi.stubEnv("LLM_API_KEY", "some-other-vendor");
+    // The site questions must not hand it to Google unasked.
+    expect(getDecisionApiKey("google")).toBeNull();
+  });
+
+  it("uses the stored Gemini key of the AI settings for Google's decisions", () => {
+    const store = useStore({
+      "app.settings": JSON.stringify({
+        language: "de",
+        llm: { provider: "gemini", model: "gemini-helium" },
+      }),
+    });
+    setLlmApiKey("gemini", "g-stored");
+    expect(getDecisionApiKey("google")).toBe("g-stored");
+    // Saved for a proxy, it goes nowhere else.
+    store.set("llm.apikey.gemini.origin", "https://proxy.example");
+    expect(getDecisionApiKey("google")).toBeNull();
+  });
+
   it("ignores every environment key when the policy forbids them", () => {
     useStore({});
     vi.stubEnv("GEMINI_API_KEY", "g-env");

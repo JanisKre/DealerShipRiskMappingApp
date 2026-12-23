@@ -845,12 +845,25 @@
         "openai": "Enter a model ID, e.g. gpt-6-luna",
         "claude": "Enter a model ID, e.g. claude-sonnet-5-6",
         "local": "Enter a model name, e.g. llama3.2",
-        "custom": "Enter the server’s model ID"
+        "custom": "Enter the server’s model ID",
+        "gemini": "Enter a model ID, e.g. gemini-helium"
       },
       "reload": "Reload model list",
       "enterManually": "Enter model ID manually",
       "backToList": "Back to the list",
-      "notAModelServer": "The address answers, but not with a list of models. Does it end in /v1?"
+      "notAModelServer": "The address answers, but not with a list of models. Does it end in /v1?",
+      "recommended": "recommended",
+      "endsOn": "ends {{date}}",
+      "replacedOn": "replaced {{date}}",
+      "recommendation": "Recommendation: {{model}}. Current, reads images and is enough for the app’s tasks.",
+      "use": "Use",
+      "useNamed": "Use {{model}}",
+      "shutdown": {
+        "offAhead": "The provider switches {{model}} off on {{date}}. AI requests fail after that. Successor according to the provider: {{replacement}}.",
+        "offPast": "The provider switched {{model}} off on {{date}}. Successor according to the provider: {{replacement}}.",
+        "reroutedAhead": "From {{date}} the provider answers requests to {{model}} with {{replacement}}.",
+        "reroutedPast": "Since {{date}} the provider answers requests to {{model}} with {{replacement}}. It is best to choose that model directly."
+      }
     },
     "test": {
       "button": "Test connection",
@@ -916,6 +929,10 @@
       "claude": {
         "title": "Anthropic Claude",
         "description": "Claude models from Anthropic. Needs an access key from an Anthropic account (pay per use); requests go to Anthropic."
+      },
+      "gemini": {
+        "title": "Google Gemini",
+        "description": "Gemini models from Google. Needs an access key from Google AI Studio; requests go to Google. On the free tier Google uses the input to improve its products, so use it for customer data only with billing enabled."
       },
       "local": {
         "title": "Local model",
@@ -2895,10 +2912,12 @@
   },
   "aiSetup": {
     "missingTitle": "AI assistant not set up yet",
-    "missingDescription": "Choose an AI provider (OpenAI, Claude, a local model or a custom endpoint) and a model in the settings to use AI features.",
+    "missingDescription": "Choose an AI provider (OpenAI, Claude, Gemini, a local model or a custom endpoint) and a model in the settings to use AI features.",
     "rejectedTitle": "Credentials rejected",
     "rejectedDescription": "The AI endpoint did not accept the API key. Check the key, model and endpoint in the settings.",
-    "openSettings": "Set up AI"
+    "openSettings": "Set up AI",
+    "retiredTitle": "Model switched off",
+    "retiredDescription": "The provider has switched off the chosen model. Choose another one in the settings, which also name the successor."
   },
   "portfolioImport": {
     "title": "Import portfolio",
@@ -4182,7 +4201,7 @@
       "aiNotSetUp": "The AI assistant is not set up yet: the site questions are answered by hand only, and “Screening up to review” runs without AI. Set it up in the “AI assistant” section above.",
       "model": "Model",
       "openaiHint": "Uses the OpenAI key from the AI settings. Processing in Europe can be set in the OpenAI project.",
-      "googleHint": "Gemini Decision 2 through the Gemini API. Thresholds measured with another model do not apply to it. On the free tier Google uses the input to improve its products.",
+      "googleHint": "Gemini Decision 2 through the Gemini API. Thresholds measured with another model do not apply to it. On the free tier Google uses the input to improve its products. Without a key of its own it uses the stored Gemini key of the AI assistant.",
       "serverUrl": "Server address",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) or your own server in the same format on this computer, e.g. SGLang with Clef (http://localhost:30000) or laya-serve (http://localhost:8000).",
       "apiKey": "API key",

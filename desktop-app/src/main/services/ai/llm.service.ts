@@ -12,8 +12,10 @@ import {
 import { unappliedTowns } from "@shared/a2ui-data";
 import type { LlmConnectionTest, LocalRuntimeStatus } from "@shared/ipc-schema";
 import {
+  LLM_MODEL_RETIRED,
   LLM_NOT_CONFIGURED,
   LOCAL_RUNTIMES,
+  isRejectedKey,
   type LocalRuntime,
 } from "@shared/llm-config";
 import {
@@ -303,6 +305,16 @@ async function serverFacts(
     const contextTokens = positiveInt(model?.max_input_tokens);
     return contextTokens ? { contextTokens } : {};
   }
+  if (p.provider === "gemini") {
+    // The OpenAI-compatible list has no window; Google's own API reports it.
+    if (!p.baseUrl.endsWith("/openai")) return {};
+    const model = await probeJson(
+      `${p.baseUrl.slice(0, -"/openai".length)}/models/${encodeURIComponent(p.model)}`,
+      { headers: p.apiKey ? { "x-goog-api-key": p.apiKey } : {} },
+    );
+    const contextTokens = positiveInt(model?.inputTokenLimit);
+    return contextTokens ? { contextTokens } : {};
+  }
   // Runtime endpoints exist only on local servers; the base URL is
   // loopback (resolveProvider), so nothing leaves this computer.
   if (p.provider !== "local") return {};
@@ -418,8 +430,10 @@ export async function probeLlmCapabilities(): Promise<LlmCapabilities> {
 export function classifyLlmError(error: unknown): LlmConnectionTest["code"] {
   const message = errorText(error);
   if (message.startsWith(LLM_NOT_CONFIGURED)) return "not_configured";
+  if (message.startsWith(LLM_MODEL_RETIRED)) return "not_found";
   const status = /^(?:LLM|Claude) (\d{3})\b/.exec(message)?.[1];
-  if (status === "401" || status === "403") return "auth";
+  if (status === "401" || status === "403" || isRejectedKey(message))
+    return "auth";
   if (status === "404") return "not_found";
   // Ollama answers an unknown model on /chat/completions with 404, but some
   // OpenAI-compatible servers use 400 with a "model not found" message.
@@ -485,10 +499,18 @@ export async function listLlmModels(): Promise<{
   const models = (data.data ?? [])
     .flatMap((m) =>
       typeof m.id === "string"
-        ? [{ id: m.id, created: typeof m.created === "number" ? m.created : 0 }]
+        ? [
+            {
+              // Google lists "models/gemini-…"; requests take the bare id.
+              id:
+                p.provider === "gemini" ? m.id.replace(/^models\//, "") : m.id,
+              created: typeof m.created === "number" ? m.created : 0,
+            },
+          ]
         : [],
     )
     .filter((m) => p.provider !== "openai" || isOpenAiChatModel(m.id))
+    .filter((m) => p.provider !== "gemini" || isGeminiChatModel(m.id))
     // Newest first (OpenAI/Ollama report `created`), then by name.
     .sort((a, b) => b.created - a.created || a.id.localeCompare(b.id));
   return { models: models.map(({ id }) => ({ id })) };
@@ -533,6 +555,16 @@ export async function detectLocalRuntimes(): Promise<LocalRuntimeStatus[]> {
 function isOpenAiChatModel(id: string): boolean {
   return !/embedding|whisper|tts|dall-e|image|audio|realtime|transcribe|moderation|search|davinci|babbage/i.test(
     id,
+  );
+}
+
+/** Google lists speech, image, video and embedding models along with these. */
+function isGeminiChatModel(id: string): boolean {
+  return (
+    /^gem(?:ini|ma)-/i.test(id) &&
+    !/live|tts|audio|image|embedding|decision|transcribe|translate|robotics|computer-use/i.test(
+      id,
+    )
   );
 }
 
