@@ -4,8 +4,8 @@
  *
  * - `out/licenses/LICENSE`: the project's own licence (GNU AGPL, version 3).
  * - `out/licenses/THIRD_PARTY_NOTICES.txt`: name, version, SPDX licence and
- *   full licence text of every production dependency installed in
- *   node_modules. MIT, BSD and Apache-2.0 require these notices to travel
+ *   full licence text of every shipped npm package (see
+ *   shipped-packages.mjs). MIT, BSD and Apache-2.0 require these notices to travel
  *   with redistributed copies; the renderer bundle and the packaged
  *   node_modules both contain such code.
  * - `out/licenses/VEHICLE_MODEL_NOTICE.txt`: attribution of the data behind the
@@ -15,9 +15,7 @@
  *
  * electron-builder copies `out/licenses` into the app's resources folder
  * (see electron-builder.json). Run after `electron-vite build`, which clears
- * `out/`. Dev-only packages are skipped because they are not shipped;
- * platform-specific optional packages appear only on the platform that
- * installed them, which is the platform being packaged.
+ * `out/`.
  */
 import {
   copyFileSync,
@@ -29,14 +27,15 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  installedIn,
+  readLockfile,
+  shippedPackages,
+} from "./shipped-packages.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(appDir, "out", "licenses");
 const LICENSE_FILE = /(^|[-_.])(licen[cs]e|copying|notice)([-_.]|$)/i;
-
-const lock = JSON.parse(
-  readFileSync(join(appDir, "package-lock.json"), "utf8"),
-);
 
 function licenseTexts(pkgDir) {
   return readdirSync(pkgDir)
@@ -54,21 +53,14 @@ function spdx(license) {
   return "UNKNOWN";
 }
 
-const entries = [];
-for (const [path, meta] of Object.entries(lock.packages ?? {})) {
-  if (!path || meta.dev || meta.link) continue;
-  const pkgDir = join(appDir, path);
-  if (!existsSync(join(pkgDir, "package.json"))) continue; // optional, not installed here
-  const name = path.slice(
-    path.lastIndexOf("node_modules/") + "node_modules/".length,
-  );
-  entries.push({
+const entries = shippedPackages(readLockfile(appDir), installedIn(appDir)).map(
+  ({ path, name, meta }) => ({
     name,
     version: meta.version ?? "?",
     license: spdx(meta.license),
-    files: licenseTexts(pkgDir),
-  });
-}
+    files: licenseTexts(join(appDir, path)),
+  }),
+);
 entries.sort(
   (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
 );

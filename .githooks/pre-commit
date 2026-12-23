@@ -1,8 +1,8 @@
 #!/bin/sh
 # Blocks a commit that would add an API key, token or private key.
 #
-# Activated by `npm ci` / `npm install` in desktop-app/ (the "prepare" script
-# sets core.hooksPath to .githooks). With gitleaks installed
+# Installed by `npm run rebuild` (or `npm run hooks`) in desktop-app/, which
+# copies this file into git's hooks folder. With gitleaks installed
 # (`brew install gitleaks`) the full gitleaks rule set runs on the staged
 # changes; without it a built-in check covers the common provider key formats.
 #

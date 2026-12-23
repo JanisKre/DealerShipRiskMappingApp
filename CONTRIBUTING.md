@@ -24,8 +24,8 @@ Requires: **Node.js ≥ 22**.
 
 ```bash
 cd desktop-app
-npm install
-npm run rebuild   # rebuild native modules against the Electron ABI
+npm ci
+npm run rebuild   # native modules for Electron, and the pre-commit hook
 npm run dev
 ```
 
@@ -64,6 +64,14 @@ npm run smoke       # starts the built app briefly where a display is available
 Short, imperative, one topic per commit. Split up multiple changes.
 Example: `Add hail zone lookup to risk.service`.
 
+## Dependencies
+
+`.npmrc` switches the install scripts of packages off (none is needed) and
+lets `npm install` pick only versions that are at least three days old; npm
+11.10 or later reads the second setting. For an urgent fix, run
+`npm install <package> --min-release-age=0`. Packages come from
+registry.npmjs.org only; CI checks the lockfiles for that.
+
 ## What doesn't belong in the repo
 
 `node_modules/`, `out/`, `release/`, `dist/`, `*.log`, `.DS_Store`, local
@@ -73,9 +81,10 @@ these at runtime via `safeStorage`; for development, set them as shell
 environment variables (`GEMINI_API_KEY`, `LLM_API_KEY`, …). `.env` files and
 `*.pem`/`*.key` files are ignored.
 
-`npm ci` / `npm install` switches on the pre-commit hook in `.githooks/`
-(`git config core.hooksPath .githooks`). It blocks a commit that adds a key,
-a token or a secrets file. Install gitleaks for the full rule set
+`npm run rebuild` (or `npm run hooks`) copies the pre-commit hook from
+`.githooks/` into git's own hooks folder. It blocks a commit that adds a key,
+a token or a secrets file. Do not point `core.hooksPath` at `.githooks`: git
+would then run whatever hooks a checked-out branch contains. Install gitleaks for the full rule set
 (`brew install gitleaks`); without it the hook checks the common provider
 key formats. CI runs gitleaks over the whole history as well. A false
 positive goes into the allowlist in `.gitleaks.toml` with a reason, not past
@@ -88,8 +97,13 @@ Pushing a tag matching `v*.*.*` triggers
 [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 runs typecheck/lint/test/coverage/build/smoke/audit, then builds and publishes
 unsigned macOS (dmg and pkg, arm64 only) and Windows (nsis) installers. Each release
-also includes SHA-256 checksums, a CycloneDX SBOM of the shipped (production)
-dependencies, and GitHub build provenance.
+also includes SHA-256 checksums, a CycloneDX SBOM of what the installer
+ships (npm packages, Electron and the Chromium and Node.js in it), and GitHub
+build provenance.
+
+Start the workflow by hand before tagging: this dry run builds everything and
+publishes nothing. It also stops when an Electron release of the same major
+has been out for more than three days.
 
 ```bash
 # bump "version" in desktop-app/package.json first, then:

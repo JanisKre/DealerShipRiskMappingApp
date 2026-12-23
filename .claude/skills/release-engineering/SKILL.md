@@ -26,8 +26,14 @@ description: Prepare trustworthy Electron releases and release metadata without 
   is on `main`. The private key stays with the maintainer: never create it,
   ask for it or its passphrase, move it to GitHub, or replace the files in
   `~/.dealership-risk/`.
-- Build platform artifacts with `electron-builder`, then generate SHA-256
-  checksums and a CycloneDX SBOM.
+- Build platform artifacts with `electron-builder --config
+  electron-builder.config.cjs` (electron-builder.json plus the checksums of the
+  locked Electron), then generate SHA-256 checksums and a CycloneDX SBOM
+  (`scripts/create-sbom.mjs`; `npm sbom` leaves out packages that build tools
+  also use, and what is inside Electron).
+- Installed macOS apps check the ad-hoc signature of a new version before they
+  swap themselves for it; the build job checks it too. Do not switch
+  `resetAdHocDarwinSignature` off.
 - Generate GitHub build provenance attestations when the repository supports
   them. Never claim an artifact is signed when signing certificates are absent.
 - Keep release filenames, README download links, version badges, changelog, and

@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +20,7 @@ import {
   replaceableBundle,
   stageFromDiskImage,
   swapBundle,
+  verifyBundle,
   type CommandRunner,
 } from "./update-mac-install";
 
@@ -129,7 +131,7 @@ describe.skipIf(process.platform === "win32")("replaceableBundle", () => {
 
 describe("stageFromDiskImage", () => {
   /**
-   * Stands in for diskutil, hdiutil, ditto and plutil: "mounting" fills the
+   * Stands in for diskutil, hdiutil, ditto, plutil and codesign: "mounting" fills the
    * mount point with `image`, "unmounting" empties it again. With
    * `oldMacOs`, diskutil knows neither `image attach` nor `eject force`.
    */
@@ -137,6 +139,7 @@ describe("stageFromDiskImage", () => {
     image: (mount: string) => void;
     plist?: Record<string, string>;
     failCopy?: boolean;
+    damaged?: boolean;
     oldMacOs?: boolean;
   }): { run: CommandRunner; calls: string[][] } {
     const calls: string[][] = [];
@@ -166,6 +169,10 @@ describe("stageFromDiskImage", () => {
       }
       if (file.endsWith("plutil"))
         return `${plist[String(args[1]) as keyof typeof plist]}\n`;
+      if (file.endsWith("codesign")) {
+        if (options.damaged) throw new Error("codesign: sealed resource");
+        return "";
+      }
       throw new Error(`unexpected command ${file}`);
     };
     return { run, calls };
@@ -278,6 +285,19 @@ describe("stageFromDiskImage", () => {
     expect(existsSync(join(root, "staged"))).toBe(false);
   });
 
+  it("refuses a copy that is not whole", async () => {
+    const { run, calls } = fakeTools({ image: releaseImage, damaged: true });
+    await expect(stage(run)).rejects.toThrow(/sealed resource/);
+    expect(calls.at(-1)).toEqual([
+      "/usr/bin/codesign",
+      "--verify",
+      "--deep",
+      "--strict",
+      join(root, "staged", APP),
+    ]);
+    expect(existsSync(join(root, "staged"))).toBe(false);
+  });
+
   it("refuses an image without exactly one app", async () => {
     const none = fakeTools({
       image: (mount) => symlinkSync("/Applications", join(mount, "Apps.app")),
@@ -324,8 +344,14 @@ describe("swapBundle", () => {
     // Left over from an earlier update.
     makeBundle(replaced, "ancient");
 
-    swapBundle(bundle, staged, replaced);
+    const verify = vi.fn((checked: string) => {
+      // Before anything has moved.
+      expect(markerOf(checked)).toBe("new");
+      expect(markerOf(bundle)).toBe("old");
+    });
+    swapBundle(bundle, staged, replaced, verify);
 
+    expect(verify).toHaveBeenCalledExactlyOnceWith(staged);
     expect(markerOf(bundle)).toBe("new");
     expect(markerOf(replaced)).toBe("old");
     expect(existsSync(staged)).toBe(false);
@@ -335,9 +361,65 @@ describe("swapBundle", () => {
     const bundle = makeBundle(join(root, "Applications", APP), "old");
     const replaced = join(root, "update", "replaced", APP);
     expect(() =>
-      swapBundle(bundle, join(root, "update", "staged", APP), replaced),
+      swapBundle(
+        bundle,
+        join(root, "update", "staged", APP),
+        replaced,
+        () => {},
+      ),
     ).toThrow();
     expect(markerOf(bundle)).toBe("old");
     expect(existsSync(replaced)).toBe(false);
+  });
+
+  it("moves nothing when the new app is not whole", () => {
+    const bundle = makeBundle(join(root, "Applications", APP), "old");
+    const staged = makeBundle(join(root, "update", "staged", APP), "new");
+    const replaced = join(root, "update", "replaced", APP);
+    expect(() =>
+      swapBundle(bundle, staged, replaced, () => {
+        throw new Error("a sealed resource is missing or invalid");
+      }),
+    ).toThrow(/sealed resource/);
+    expect(markerOf(bundle)).toBe("old");
+    expect(existsSync(replaced)).toBe(false);
+  });
+});
+
+// The real codesign, with the kind of signature the builds have.
+describe.skipIf(process.platform !== "darwin")("verifyBundle", () => {
+  function signedBundle(): string {
+    const bundle = makeBundle(join(root, APP), "new");
+    writeFileSync(
+      join(bundle, "Contents", "Info.plist"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>app</string>
+<key>CFBundleIdentifier</key><string>${APP_BUNDLE_ID}</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>`,
+    );
+    const executable = join(bundle, "Contents", "MacOS", "app");
+    writeFileSync(executable, "#!/bin/sh\n", { mode: 0o755 });
+    mkdirSync(join(bundle, "Contents", "Resources"));
+    writeFileSync(join(bundle, "Contents", "Resources", "app.asar"), "code");
+    rmSync(join(bundle, "Contents", "marker"));
+    execFileSync("/usr/bin/codesign", ["--force", "--sign", "-", bundle], {
+      stdio: "ignore",
+    });
+    return bundle;
+  }
+
+  it("accepts a whole bundle", () => {
+    expect(() => verifyBundle(signedBundle())).not.toThrow();
+  });
+
+  it("refuses a bundle with a missing or a changed file", () => {
+    const bundle = signedBundle();
+    const resource = join(bundle, "Contents", "Resources", "app.asar");
+    writeFileSync(resource, "other code");
+    expect(() => verifyBundle(bundle)).toThrow();
+    rmSync(resource);
+    expect(() => verifyBundle(bundle)).toThrow();
   });
 });

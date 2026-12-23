@@ -1,5 +1,5 @@
 import { rmSync } from "fs";
-import { basename, join } from "path";
+import { basename, dirname, join, win32 } from "path";
 import { app, shell } from "electron";
 import { autoUpdater } from "electron-updater";
 import type { UpdateStatus } from "@shared/ipc-schema";
@@ -39,9 +39,9 @@ import { signedInstallers, updateSignatureUrl } from "./update-signature";
  * the user owns the app and may write its folder, the app copies the new
  * version out of the image and swaps itself for it on restart
  * (update-mac-install.ts); elsewhere, or when that fails, it opens the image
- * and the user drags the app into the Applications folder. On Linux, and
- * when no file for this platform is signed, the update is a link to the
- * release page.
+ * and the user drags the app into the Applications folder. On Linux, for a
+ * Windows app installed for all users, and when no file for this platform is
+ * signed, the update is a link to the release page.
  *
  * Development builds never check. The check can be switched off in the
  * settings (`autoUpdateCheck: false`); a manual check stays possible. A
@@ -71,9 +71,27 @@ let ownBundle: string | null = null;
 let stagedApp: string | null = null;
 let swapAtQuit = false;
 
+/**
+ * Whether this Windows app lies in a "Program Files" folder: installed for
+ * all users from the MSI. The updater only brings the per-user installer,
+ * which would put a second copy next to the managed one.
+ */
+function isInstalledForAllUsers(): boolean {
+  const executable = app.getPath("exe").toLowerCase();
+  return ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"].some((name) => {
+    const folder = process.env[name];
+    return (
+      !!folder &&
+      executable.startsWith(win32.join(folder, win32.sep).toLowerCase())
+    );
+  });
+}
+
 /** Windows installer builds update through electron-updater. */
 function usesElectronUpdater(): boolean {
-  return app.isPackaged && process.platform === "win32";
+  return (
+    app.isPackaged && process.platform === "win32" && !isInstalledForAllUsers()
+  );
 }
 
 function canDownloadDiskImage(): boolean {
@@ -90,6 +108,19 @@ function macArch(): MacArch {
 /** The app's own folder for the download; update-download.ts clears it. */
 function diskImageDirectory(): string {
   return join(app.getPath("temp"), "dealership-risk-update");
+}
+
+/** The version an update replaced, kept until the new one has started. */
+function replacedDirectory(): string {
+  return join(diskImageDirectory(), "replaced");
+}
+
+function removeQuietly(directory: string): void {
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch {
+    // Left to the next download, which clears the folder.
+  }
 }
 
 function baseStatus(): UpdateStatus {
@@ -307,22 +338,17 @@ function restartIntoStagedApp(bundle: string, staged: string): boolean {
   swapAtQuit = true;
   app.once("quit", () => {
     try {
-      swapBundle(
-        bundle,
-        staged,
-        join(diskImageDirectory(), "replaced", basename(bundle)),
-      );
+      swapBundle(bundle, staged, join(replacedDirectory(), basename(bundle)));
     } catch (error) {
-      // The old bundle is back in place and starts again unchanged.
+      // The old bundle is (back) in place and starts again unchanged; the
+      // next check offers the update anew.
       console.warn("Installing the update failed:", error);
+      removeQuietly(diskImageDirectory());
       return;
     }
-    // The old version and the disk image: about a gigabyte.
-    try {
-      rmSync(diskImageDirectory(), { recursive: true, force: true });
-    } catch {
-      // Left to the next download, which clears the folder.
-    }
+    // The old version stays until the new one runs (startUpdateChecks).
+    removeQuietly(dirname(staged));
+    if (diskImagePath) removeQuietly(diskImagePath);
   });
   app.relaunch();
   setImmediate(() => app.quit());
@@ -419,6 +445,10 @@ export function startUpdateChecks(onChange: Listener): void {
   listener = onChange;
   if (!app.isPackaged) return;
   const run = (): void => {
+    // Running for a while: the version an update replaced is not needed any
+    // more. Not while a restart into the next one is under way.
+    if (process.platform === "darwin" && !swapAtQuit)
+      removeQuietly(replacedDirectory());
     if (autoCheckEnabled()) void checkForUpdates();
   };
   setTimeout(run, FIRST_CHECK_DELAY_MS);

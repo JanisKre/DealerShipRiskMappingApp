@@ -1,4 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateStatus } from "@shared/ipc-schema";
@@ -19,7 +21,7 @@ const electron = vi.hoisted(() => ({
     isPackaged: true,
     runningUnderARM64Translation: false,
     getVersion: () => "0.8.0",
-    getPath: (name: string) =>
+    getPath: (name: string): string =>
       name === "exe"
         ? "/Applications/Dealership Risk Mapping.app/Contents/MacOS/Dealership Risk Mapping"
         : "/nonexistent-drm-update-test",
@@ -211,6 +213,42 @@ describe("update service on Windows", () => {
   });
 });
 
+describe("a Windows app installed for all users", () => {
+  beforeEach(() => {
+    vi.stubEnv("ProgramFiles", "C:\\Program Files");
+    autoUpdater.downloadUpdate.mockReset();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    restore();
+  });
+
+  it.each([
+    ["C:\\Program Files\\Dealership Risk Mapping\\app.exe", false],
+    ["c:\\program files\\Dealership Risk Mapping\\app.exe", false],
+    ["C:\\Program Files Old\\app.exe", true],
+    ["C:\\Users\\me\\AppData\\Local\\Programs\\drm\\app.exe", true],
+  ])("%s: updates itself: %s", async (executable, updatesItself) => {
+    const getPath = vi
+      .spyOn(electron.app, "getPath")
+      .mockImplementation((name) => (name === "exe" ? executable : TEMP));
+    latestRelease([MAC, WINDOWS]);
+    const service = await loadService("win32", "x64");
+    expect(await service.checkForUpdates()).toMatchObject({
+      state: "available",
+      canAutoInstall: updatesItself,
+      canDownload: false,
+      releaseUrl:
+        "https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.9.0",
+    });
+    if (!updatesItself) {
+      expect((await service.downloadUpdate()).state).toBe("available");
+      expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    }
+    getPath.mockRestore();
+  });
+});
+
 describe("update service on macOS", () => {
   beforeEach(() => {
     electron.app.runningUnderARM64Translation = false;
@@ -357,6 +395,25 @@ describe("update service on macOS", () => {
       STAGED,
       join(UPDATE_DIR, "replaced", "Dealership Risk Mapping.app"),
     );
+  });
+
+  it("keeps the replaced version until the new one has run for a while", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "drm-update-service-test-"));
+    const replaced = join(temp, "dealership-risk-update", "replaced");
+    mkdirSync(replaced, { recursive: true });
+    vi.useFakeTimers();
+    vi.spyOn(electron.app, "getPath").mockReturnValue(temp);
+    latestRelease([MAC], { tag: "v0.8.0" });
+    try {
+      const service = await loadService("darwin");
+      service.startUpdateChecks(() => {});
+      expect(existsSync(replaced)).toBe(true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(existsSync(replaced)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      rmSync(temp, { recursive: true, force: true });
+    }
   });
 
   it("starts unchanged when the swap fails at quit", async () => {

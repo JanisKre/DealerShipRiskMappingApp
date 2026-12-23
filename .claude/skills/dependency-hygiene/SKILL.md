@@ -16,10 +16,15 @@ description: Review npm and GitHub Actions dependency changes and Dependabot upd
   versions. CI, release and site builds run `npm audit signatures`; a
   package without a valid registry signature fails the build.
 - New versions wait seven days (Dependabot's cooldown; pick the same when
-  updating by hand). Electron is exempt: its patch releases carry Chromium
+  updating by hand; `.npmrc` enforces three days there and keeps install scripts
+  off). Electron is exempt: its patch releases carry Chromium
   and V8 security backports that no npm advisory lists, and
   `.github/workflows/electron-freshness.yml` fails weekly while a newer
-  release of the same major is out.
+  release of the same major is out; a release stops when that version has been
+  out for three days.
+- Packages whose code ends up in the app belong in `dependencies`, also when
+  only Vite reads them: the licence notices, the SBOM and the audit gate go by
+  that.
 - Python tools that run in a job holding a token are installed from a
   hash-pinned lock with `--require-hashes`
   (`training/requirements-publish.in` → `requirements-publish.txt`, compiled

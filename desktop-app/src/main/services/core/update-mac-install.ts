@@ -1,4 +1,4 @@
-import { execFile } from "child_process";
+import { execFile, execFileSync } from "child_process";
 import {
   accessSync,
   constants,
@@ -17,8 +17,9 @@ import { basename, dirname, join } from "path";
  * Squirrel.Mac, Electron's own updater, only installs signed updates, and
  * the builds are not signed. So the app does the three steps itself: it
  * copies the new app out of the checked disk image (`stageFromDiskImage`),
- * and when it quits it moves its own bundle aside and the new one into its
- * place (`swapBundle`); the restart then runs the new version.
+ * and when it quits it checks that copy once more, moves its own bundle aside
+ * and the new one into its place (`swapBundle`); the restart then runs the
+ * new version.
  *
  * This only happens where it cannot half-fail: the running bundle belongs
  * to the user, its folder is writable and on the same volume as the staged
@@ -34,6 +35,7 @@ import { basename, dirname, join } from "path";
 /** `appId` in electron-builder.json; update-mac-install.test.ts compares. */
 export const APP_BUNDLE_ID = "io.github.janiskre.dealership-risk-mapping";
 
+const CODESIGN = "/usr/bin/codesign";
 const DISKUTIL = "/usr/sbin/diskutil";
 const HDIUTIL = "/usr/bin/hdiutil";
 const DITTO = "/usr/bin/ditto";
@@ -42,6 +44,7 @@ const PLUTIL = "/usr/bin/plutil";
 const ATTACH_TIMEOUT_MS = 120_000;
 const COPY_TIMEOUT_MS = 300_000;
 const SHORT_TIMEOUT_MS = 30_000;
+const VERIFY_TIMEOUT_MS = 120_000;
 
 /** Starts a program and returns what it printed; rejects on a failure. */
 export type CommandRunner = (
@@ -178,6 +181,26 @@ async function detachDiskImage(
   }
 }
 
+/**
+ * Every file of the bundle against its (ad-hoc) signature. That says nothing
+ * about who built it, which the signed checksum of the image does; it finds a
+ * bundle that is incomplete or was changed after the copy.
+ */
+const verifyArguments = (bundle: string): string[] => [
+  "--verify",
+  "--deep",
+  "--strict",
+  bundle,
+];
+
+/** Throws when `bundle` is not whole. Synchronous, for `swapBundle`. */
+export function verifyBundle(bundle: string): void {
+  execFileSync(CODESIGN, verifyArguments(bundle), {
+    timeout: VERIFY_TIMEOUT_MS,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+}
+
 async function plistValue(
   run: CommandRunner,
   plist: string,
@@ -247,6 +270,7 @@ export async function stageFromDiskImage(options: {
       throw new Error(
         `The disk image holds version ${found}, not the offered ${version}`,
       );
+    await run(CODESIGN, verifyArguments(staged), VERIFY_TIMEOUT_MS);
   } catch (error) {
     await rm(stagingDir, { recursive: true, force: true });
     throw error;
@@ -259,12 +283,18 @@ export async function stageFromDiskImage(options: {
  * `replaced`. Synchronous, for the app's `quit` event: two renames on one
  * volume. When the second fails, the old bundle goes back, so the path
  * never stays empty.
+ *
+ * The user may restart days after the download, and macOS clears old files
+ * out of the temporary folder in the meantime. So `staged` is checked right
+ * before the swap; when it is not whole, this throws and nothing has moved.
  */
 export function swapBundle(
   bundle: string,
   staged: string,
   replaced: string,
+  verify: (bundle: string) => void = verifyBundle,
 ): void {
+  verify(staged);
   mkdirSync(dirname(replaced), { recursive: true });
   rmSync(replaced, { recursive: true, force: true });
   renameSync(bundle, replaced);

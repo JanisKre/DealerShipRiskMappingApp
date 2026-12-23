@@ -81,6 +81,8 @@ else
 fi
 
 cd "$APP"
+# The pre-commit secret check, as a copy in git's own hooks folder.
+node scripts/install-git-hooks.mjs
 STAMP="node_modules/.update-local-app.deps"
 deps="$(shasum -a 256 package-lock.json | cut -d' ' -f1)"
 if [[ ! -d node_modules || "$(cat "$STAMP" 2>/dev/null || true)" != "$deps" ]]; then
