@@ -7,6 +7,66 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] – 2026-12-23
+
+If you use 0.7.0, please update: it connects to Microsoft telemetry through
+ONNX Runtime (see Security). The hail EAL also comes from a new loss table,
+`screening-0.6.0`: after a recalculation it falls to about a quarter on
+average, so figures from 0.7.0 and 0.8.0 must not be compared.
+
+### Security
+
+- **No connection to Microsoft telemetry.** ONNX Runtime, the library that
+  runs the vehicle detection, sends usage data to Microsoft by default and
+  did so in 0.7.0, against the app's own privacy notice. It is now switched
+  off before the library loads. What it sent is not known; there is no sign
+  that it included portfolio data.
+- **Daily check of the model on Hugging Face.** A workflow compares the
+  public copy with the newest model release on GitHub and fails when a file
+  was changed, added or removed there.
+- **No local paths in published models (training tools).** Checkpoint,
+  training arguments, passport and ONNX metadata held absolute paths with
+  the account name. `scrub.py` removes them from the Hub folder without
+  touching the weights, and `hub_publish.py verify` refuses files that
+  still hold one.
+- Deeply nested tags in imported data can no longer break out of the data
+  fence in AI prompts.
+- The policy `ai.mode: "off"` also keeps the agent gateway off, unless
+  `agentGateway: true` is set. An invalid policy file, which is still
+  ignored, is now shown on the settings page.
+- **The main process sends requests only where the app is meant to send
+  them.** Every request already went through one function
+  (`fetchWithResilience`); it now refuses a host that is neither this
+  computer, nor a service built into the app
+  (`desktop-app/src/shared/egress-hosts.ts`, the complete list), nor an
+  address saved in the settings or the managed policy. Beyond this computer
+  only HTTPS is sent. Until now each service checked its own address, so a
+  new caller that forgot would have sent to whatever it was handed. A
+  refused request is logged once per host and shown as "Request not sent
+  …" (`EGRESS_BLOCKED`). A test fails when the code names a host that is
+  not on the list. Redirects of a listed service are still followed.
+- The AI policy also gates MCP server connections (test and chat lookups)
+  and Ollama model downloads: `off` blocks them, `local-only` allows only
+  this computer.
+- DOMPurify 3.5.1 (used by jsPDF for the PDF report): two
+  `SAFE_FOR_TEMPLATES` bypasses.
+- minimatch 11.0.10: quadratic compile time, unbounded pattern cache and a
+  cache-key bypass (lint and packaging tools).
+- cross-spawn 7.1.2: command and argument injection on Windows (lint and
+  native-module rebuild).
+- tar 7.5.24: non-finite PAX size. The other tar advisories are fixed only
+  in tar 8, which node-gyp and electron-builder do not support yet; both
+  use tar at build time only, on checksummed downloads and our own build
+  output.
+- The `npm audit` gate in CI and release checks the packages that ship in
+  the app (`--omit=dev`). Build-tool advisories are tracked as Dependabot
+  alerts; the tar ones are dismissed as tolerable risk until node-gyp
+  supports tar 8.
+- A vehicle model without a checksum in its manifest is no longer loaded
+  (before: loaded with a log warning). A model other than the pinned
+  release, such as one installed from the training studio, still loads but
+  every count it makes says "Eigenes Modell, nicht geprüft".
+
 ### Added
 
 - **Correct imported rows whose address was not found.** The pencil next to
@@ -27,6 +87,260 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **The numbers in every chat answer are checked** against the data the app
   gave the model, not only after portfolio questions. The result stays with
   the message.
+- **Choice of vehicle-detection models.** The installation wizard lists the
+  models with their count error on the same 60 test sites: Dealer Vehicles
+  OBB first and recommended (5.2 vehicles per site), YOLO26s-OBB from
+  Hugging Face as an alternative (21.0). Counts made with YOLO26s say that it
+  is a general model that counts too few vehicles
+  ([measurement](./docs/detection-benchmark.md#models-to-choose-from-december-2026)).
+- **Vehicle detector `2026-12-22` as a separate model release.** Its training
+  lineage contains no research-only aerial images. On the 60 test sites it
+  counts about as well as the previous model, not shown to be better
+  (`docs/detection-benchmark.md`).
+- **Model choice under Settings → Vehicle detection.** The app recommends
+  Dealer Vehicles OBB `2026-12-22.2` and loads it from Hugging Face, checked
+  against its pinned checksum, with the GitHub release as the second source.
+  "Load own model…" takes over an ONNX file with its manifest; its counts
+  are marked as not verified. The card names the active model and offers the
+  recommended one when an earlier version is installed. With the new model a
+  reanalysed site counts about 2 % fewer vehicles on average (−2.4 % over 60
+  test sites, single sites up to 18 % either way).
+- **Reports carry the contract data.** The portfolio PDF and the site report
+  show sum insured, deductible, maximum indemnity, contract number, value per
+  vehicle with its origin, image date of the count, confidence and hail
+  protection, with gross and net hail EAL and a comparison of the sum insured
+  with the counted value. Rows of the import that could not be located are
+  named with their sum insured in every portfolio export and on the dashboard.
+  Excel and CSV name the parameter set of each result, and the method block
+  warns when results of different parameters are mixed.
+- **Hail events can be exported.** The event card saves the locations reached
+  as Excel or CSV with contract data and the gross and net stress-test loss;
+  simulated and moved storms are marked in every row. The as-if history
+  exports its days.
+- **Broker files import more.** Hail nets, canopies, parking decks, value per
+  vehicle and declared vehicle count are read, units such as "3,6 Mio" or
+  "VS (T€)" too. A percentage deductible is kept as text (not part of the net
+  calculation). The preview warns about implausible amounts, missing
+  postcodes and possible duplicates and gives the reason for skipped rows. A
+  renewal lists the portfolio sites missing from the file.
+- **Click demos of the app on the website.** The homepage and its three
+  steps each show one part of the real interface, on three sample sites,
+  where the screenshots were, and can be used right there: the locations
+  list and map with each site's card, the lot outline (confirm it), the
+  counted vehicles (correct the count) and the hail calculation with its
+  formula and weakest assumptions. The map opens on the first site with its
+  counted vehicles. The demos run in their frame on the page, on
+  phones too, and show only what works there: controls that need the
+  installed app are left out, and a corrected count is scored on the page
+  with the app's own risk model.
+  The demos are the app's own components (`desktop-app/src/demo`), built
+  for the browser without the app's shell and answered from a recording of
+  the app on the public sample portfolio. The site stays static: answers
+  and map tiles (about 7 MB) ship with it, and the demo's Content Security
+  Policy allows no other host. The Pages workflow builds the demo before the
+  site; `src/demo/README.md` explains how to record it again.
+- **Portfolio questions over all sites.** A chat question that counts, sums
+  or ranks locations is turned into a checked filter; the app computes it
+  over every site, shows the filter as chips with the figures and names
+  numbers in the answer that the result does not back.
+- **Screening up to review.** One run from the dashboard menu (or the agent
+  gateway's `run_screening`): analysis, optional AI site questions within a
+  budget, review list and a summary of what needs a human.
+- **AI commentary in the site report.** A checked memo can be taken into the
+  site report ("In Bericht übernehmen"), labelled as AI-generated with model,
+  prompt id and dates, and left out after a re-analysis.
+- **Cancel for AI requests.** The memo, the dealership reply and the column
+  suggestion have a cancel button.
+- **AI record book as CSV.** The record book can also be exported as CSV.
+- **Address repair at import.** Rows the geocoder did not find are tried
+  again with fixed rules (abbreviations, house number, postcode/town order,
+  umlauts); optionally a model suggests an address, a cloud provider only
+  after a per-import opt-in naming its host. Each suggestion is shown as a
+  change and applied only when the geocoder found it and you accept it
+  (`docs/ai-features.md`).
+
+- **Review points from observations.** "Grenze passt laut Bildprüfung
+  nicht" and "Luftbild unbrauchbar" from stored AI answers (with model and
+  date in the text), and "Abweichung zur Handzählung" from the user's hand
+  counts without AI, count in the one review count; fixed rules in
+  `shared/review-signals.ts` (`docs/ai-features.md`).
+
+- **Renewal import "Bestand aktualisieren".** A new file updates the
+  contract data (declared value, limit, deductible, business type, group,
+  partner, sub-portfolio) of matched sites, shown per row old → new with how
+  each row was matched; boundaries, counts and corrections stay
+  (`docs/risk-model.md`).
+
+- **Comparison with last year.** Exposure, declared value, limit,
+  deductible, accumulation and portfolio totals before/after, plus an Excel
+  export of the comparison.
+
+- **Review status per site** (offen, zeichnen, mit Auflagen, ablehnen) with
+  reason and short name ("Kürzel"); the history records editor, reason,
+  contract and status changes and keeps 500 entries.
+
+- **Notes and history in exports on request.** Export option "Notizen und
+  Verlauf in Bericht und Excel aufnehmen" (off by default).
+
+- **Portfolio PDF for the underwriting file.** Address, limit, review
+  points, review status, an accumulation/capacity table, and the screening
+  qualification with page number on every page; exports follow the dashboard
+  filter on request ("gefilterte Auswahl" / "ganzes Portfolio").
+
+- **Site reports for several sites at once** (one PDF per site into a
+  folder), and bulk "Neu analysieren" and "Prüfstatus setzen" in the
+  location list.
+
+- **Column chooser in the site table**: postcode, limit, deductible, review
+  status, image date and EAL ‰ of exposure.
+
+- **Machine-wide policy for IT.** A read-only `policy.json` in the
+  operating system's machine-wide folder fixes update checks, AI (off,
+  this computer only, or listed hosts), the agent gateway, API keys from
+  environment variables, own Nominatim/Photon instances, the geocoding
+  cache retention, Open-Meteo use, extra map hosts and integrated proxy
+  authentication. Fixed settings show "Von deiner IT festgelegt"; a
+  missing or invalid file changes nothing (`docs/admin-guide.md`).
+- **Backup and restore.** Settings → Data → Datensicherung writes the
+  database to a file you choose and restores one after a check (this app,
+  schema not newer, intact); the current database is kept as a copy.
+- **Clear the geocoding cache.** Saved address lookups can be deleted in
+  the data settings; expired ones are now removed at start-up instead of
+  staying as an offline fallback.
+- **Open-Meteo switch and customer API.** The weather proxy for sites
+  without a postcode zone can be switched off (provenance "no zone, no
+  weather service") or use Open-Meteo's commercial customer API with a key
+  kept in the OS keychain (`docs/risk-model.md`).
+- **MSI and PKG installers.** Per-machine Windows MSI and macOS PKG targets
+  next to NSIS and DMG, plus an admin guide and a data-protection template
+  (`docs/admin-guide.md`, `docs/data-protection.md`).
+
+- **Stock over time from every archived image.** A site's detail page now
+  scans all archived Esri images of the lot ("Scan all images"), not eight:
+  in the background, with progress, stop, and resume that counts only
+  what is missing. Every vehicle the detector found is kept per image, so
+  the threshold slider and the outline change the counts without another
+  detector run. Copies of one capture are counted once. The chart shows
+  one dot per image, the typical stock (median) and the highest count;
+  only comparable images (0.25 m or finer, all tiles, roofs masked) enter
+  these figures. Older images are counted inside the outline that applied
+  when they were taken, where one is stored. Scans start per site only;
+  the dashboard batch for 20 sites is gone. The risk model is unchanged:
+  the hail EAL's stock range is rebuilt from the series by its old rules.
+  See [docs/stock-over-time.md](./docs/stock-over-time.md).
+- **Release pipeline for the vehicle detector (training tools).** A fixed
+  evaluation protocol (`docs/detection-benchmark.md`, "Evaluation protocol
+  (2026-12)"): count error through the app's mosaic pipeline as WAPE with
+  site-level BCa intervals, paired comparisons with Holm correction, a
+  test ledger that scores a release candidate on the test split once, and
+  blind gold labels (`gold.py`) that check the model-assisted labels. A
+  git label history (`snapshot.py`), a model passport per run with its
+  lineage and data sources (`passport.py`, `licences.py`), an optional
+  second proposer and vision-language reviewers from several providers
+  that may only reject after they were scored (`vlm_review.py`), a release
+  training recipe with several seeds, seam crops and a GPU job package,
+  and `release_candidate.py`, which checks the release gates and writes a
+  Hugging Face folder with model card, NOTICE and checksums. The workflow
+  "Publish model to Hugging Face" mirrors a GitHub model release to the Hub
+  through Trusted Publishing; the app still downloads from GitHub. The
+  training tool tests now run in CI.
+- **Quality record and range per archived image.** The image history
+  shows nominal survey dates as month or year ("Jul 2018"), the stated
+  positional accuracy, and marks an image that repeats a newer one (the
+  same picture under two dates), which then counts once. Each count gets a
+  range from the threshold ±0.10 and the lot edge ± the image's stated
+  accuracy, drawn as a bar in the chart.
+- **Image series on the map.** With a site selected, the layer panel
+  shows each archived version with its stored vehicle count, steps to the
+  older or newer image with two arrows, and draws the vehicles stored for
+  that image at once, without a new detection. A readout compares the
+  count with the next older image and the count basis. An image not yet
+  counted is counted in a few seconds ("Count this image"), and "Compare
+  with the older image" switches the map between two images every second.
+- **State archive flights in the image series (NRW, Bayern).** Scanning
+  a site in North Rhine-Westphalia or Bavaria now also counts the state's
+  own archived aerial images since 2000 (up to 10 cm, with the flight
+  day), next to Esri's archive. Where Esri carries a copy of the same
+  flight, the copy is shown but counts once. The stepper and the version
+  list on the map show these flights ("State archive"). The stock range
+  of the risk model reads the Esri images as before.
+- **Detector against hand counts.** The ranking tile measures how well
+  the detector counts per class and source of image (state flights, Esri
+  aerial, satellite) against the user's hand counts: bias, mean error,
+  share within 20 %, whether the range holds, and the plan's bar (12
+  sites, ±10 % bias, 80 % within 20 %). It also checks that a state flight
+  and Esri's copy of it give the same count. Coarse images stay out of
+  the figures; nothing enters the risk model.
+- **Image series in the site report and a ranking of scanned sites.** The
+  location report adds the counted state flights (NRW, Bayern) with their
+  figures and licence attribution; counts from Esri images stay in the app
+  until Esri's terms are settled, and the report says how many were left
+  out. The new dashboard tile "Stock on archived images" ranks the sites
+  whose image series was scanned by how far the highest count lies above
+  the vehicles of the hail EAL or the declared value. Scanning stays per
+  site; the risk model is unchanged.
+- **Review images, evidence grade and used area.** Each counted image on
+  the dashboard can be excluded with a reason, given a hand count or a
+  note; reviews survive a recount. The figures add an evidence grade
+  (insufficient, indicative, supported) and say whether the highest count
+  is confirmed by a second image within 20 %. "Earlier outlines" keeps
+  today's outline for older images before a chosen date. The map's new
+  "Used area" layer shades 5 m cells by how often a vehicle stood there on
+  the survey flights. None of this changes the risk model.
+- **End-to-end tests run in the background.** `npm run test:e2e` keeps the
+  app window hidden (no Dock icon, no focus change), so a run no longer
+  jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.
+
+- **Canopies in the roof overlay from height data.** Where the state
+  publishes its surface and terrain models as a coverage service (NRW,
+  Hessen, Berlin/Brandenburg), the buildings overlay adds canopies and roof
+  overhangs beside the footprints: raised, level surface joined to a roof,
+  not higher than it and not sloping. They are drawn dashed and change no
+  count; the mask keeps to the footprints. Image-based detection was tested
+  first and rejected (shadows and walkways look the same from above). See
+  `docs/official-buildings.md`, "Canopies from height data".
+
+- **Local app follows `main`.** `npm run update:local`
+  (`desktop-app/scripts/update-local-app.sh`) fast-forwards the main
+  checkout to `origin/main`, reinstalls dependencies and native modules only
+  when `package-lock.json` changed, builds, and with `--start` / `--restart`
+  launches the app. It stops without changes when the main checkout is dirty
+  or not on `main`. Coding agents run it after every push to `main`, so work
+  from a worktree shows up in the local app.
+- **Threshold preview on the map and stock trend of the portfolio.** In the
+  layer panel, "Check the threshold on this image" counts the image the
+  map shows at every detection threshold in one run; the slider then shows
+  and hides the selected site's vehicles at once. The slider is shared with
+  the image history chart and the new dashboard tile "Stock over time",
+  which shows per year or two how full the counted lots were against their
+  own usual stock (100 % = usual) and can start the count of the top 20
+  sites. All of it is a view: stored counts and risk keep the standard
+  threshold. See `docs/imagery-sources.md`, "Threshold preview on the map"
+  and "Portfolio stock over time".
+
+- **Settings explain themselves.** Each main settings card has an ⓘ with
+  "What is it? / When to change it? / Limits" and a link to the matching
+  section of the website docs in the app's language. The imagery ⓘ quotes a
+  new measurement: compared with 10 cm imagery the app counts about 3 %
+  fewer vehicles at 30 cm, 10 % at 40 cm and 23 % at 50 cm, and Esri shows
+  only 30–50 cm imagery at about half of 200 sampled German dealerships
+  (`docs/imagery-sources.md`, "Resolution and the vehicle count").
+- **Website docs for non-technical readers.** New pages "Settings
+  explained", "Glossary" (LLM, MCP, orthophoto, EAL, …) and "Aerial
+  imagery"; the vehicle detection page describes the shipped model and its
+  measured accuracy. Docs links accept `?lang=`.
+- **Stock over time as a chart, with a threshold slider.** After "Count
+  vehicles across image versions" the image history of a location shows the
+  counts as a chart over time: a dot per image and a line through each
+  image, or through the median or mean per year or per two years. A slider
+  recounts table, chart and summary at another detection threshold (0.10 to
+  0.80) at once, because each image is now counted at every threshold in a
+  single detector run. The slider is a view: risk figures and the stock
+  range keep the standard threshold. A count now covers up to eight
+  archived images instead of four, so a stock range counted from now on
+  can reach further back. Older counts show the chart without the slider
+  until they are counted again. See `docs/imagery-sources.md`, "Vehicle
+  stock across image dates".
 
 ### Changed
 
@@ -421,314 +735,6 @@ the project follows [Semantic Versioning](https://semver.org/).
   interface language ("12 Standorte, höchste Hagelzone 4") through the
   plugin's new `clusterLabel` option instead of its English "12 markers";
   cluster animations no longer depend on the plugin's stylesheet.
-
-### Security
-
-- **Daily check of the model on Hugging Face.** A workflow compares the
-  public copy with the newest model release on GitHub and fails when a file
-  was changed, added or removed there.
-- **No local paths in published models (training tools).** Checkpoint,
-  training arguments, passport and ONNX metadata held absolute paths with
-  the account name. `scrub.py` removes them from the Hub folder without
-  touching the weights, and `hub_publish.py verify` refuses files that
-  still hold one.
-- Deeply nested tags in imported data can no longer break out of the data
-  fence in AI prompts.
-- The policy `ai.mode: "off"` also keeps the agent gateway off, unless
-  `agentGateway: true` is set. An invalid policy file, which is still
-  ignored, is now shown on the settings page.
-- **The main process sends requests only where the app is meant to send
-  them.** Every request already went through one function
-  (`fetchWithResilience`); it now refuses a host that is neither this
-  computer, nor a service built into the app
-  (`desktop-app/src/shared/egress-hosts.ts`, the complete list), nor an
-  address saved in the settings or the managed policy. Beyond this computer
-  only HTTPS is sent. Until now each service checked its own address, so a
-  new caller that forgot would have sent to whatever it was handed. A
-  refused request is logged once per host and shown as "Request not sent
-  …" (`EGRESS_BLOCKED`). A test fails when the code names a host that is
-  not on the list. Redirects of a listed service are still followed.
-- The AI policy also gates MCP server connections (test and chat lookups)
-  and Ollama model downloads: `off` blocks them, `local-only` allows only
-  this computer.
-- DOMPurify 3.5.1 (used by jsPDF for the PDF report): two
-  `SAFE_FOR_TEMPLATES` bypasses.
-- minimatch 11.0.10: quadratic compile time, unbounded pattern cache and a
-  cache-key bypass (lint and packaging tools).
-- cross-spawn 7.1.2: command and argument injection on Windows (lint and
-  native-module rebuild).
-- tar 7.5.24: non-finite PAX size. The other tar advisories are fixed only
-  in tar 8, which node-gyp and electron-builder do not support yet; both
-  use tar at build time only, on checksummed downloads and our own build
-  output.
-- The `npm audit` gate in CI and release checks the packages that ship in
-  the app (`--omit=dev`). Build-tool advisories are tracked as Dependabot
-  alerts; the tar ones are dismissed as tolerable risk until node-gyp
-  supports tar 8.
-- A vehicle model without a checksum in its manifest is no longer loaded
-  (before: loaded with a log warning). A model other than the pinned
-  release, such as one installed from the training studio, still loads but
-  every count it makes says "Eigenes Modell, nicht geprüft".
-
-### Added
-
-- **Choice of vehicle-detection models.** The installation wizard lists the
-  models with their count error on the same 60 test sites: Dealer Vehicles
-  OBB first and recommended (5.2 vehicles per site), YOLO26s-OBB from
-  Hugging Face as an alternative (21.0). Counts made with YOLO26s say that it
-  is a general model that counts too few vehicles
-  ([measurement](./docs/detection-benchmark.md#models-to-choose-from-december-2026)).
-- **Vehicle detector `2026-12-22` as a separate model release.** Its training
-  lineage contains no research-only aerial images. On the 60 test sites it
-  counts about as well as the previous model, not shown to be better
-  (`docs/detection-benchmark.md`).
-- **Model choice under Settings → Vehicle detection.** The app recommends
-  Dealer Vehicles OBB `2026-12-22.2` and loads it from Hugging Face, checked
-  against its pinned checksum, with the GitHub release as the second source.
-  "Load own model…" takes over an ONNX file with its manifest; its counts
-  are marked as not verified. The card names the active model and offers the
-  recommended one when an earlier version is installed. With the new model a
-  reanalysed site counts about 2 % fewer vehicles on average (−2.4 % over 60
-  test sites, single sites up to 18 % either way).
-- **Reports carry the contract data.** The portfolio PDF and the site report
-  show sum insured, deductible, maximum indemnity, contract number, value per
-  vehicle with its origin, image date of the count, confidence and hail
-  protection, with gross and net hail EAL and a comparison of the sum insured
-  with the counted value. Rows of the import that could not be located are
-  named with their sum insured in every portfolio export and on the dashboard.
-  Excel and CSV name the parameter set of each result, and the method block
-  warns when results of different parameters are mixed.
-- **Hail events can be exported.** The event card saves the locations reached
-  as Excel or CSV with contract data and the gross and net stress-test loss;
-  simulated and moved storms are marked in every row. The as-if history
-  exports its days.
-- **Broker files import more.** Hail nets, canopies, parking decks, value per
-  vehicle and declared vehicle count are read, units such as "3,6 Mio" or
-  "VS (T€)" too. A percentage deductible is kept as text (not part of the net
-  calculation). The preview warns about implausible amounts, missing
-  postcodes and possible duplicates and gives the reason for skipped rows. A
-  renewal lists the portfolio sites missing from the file.
-- **Click demos of the app on the website.** The homepage and its three
-  steps each show one part of the real interface, on three sample sites,
-  where the screenshots were, and can be used right there: the locations
-  list and map with each site's card, the lot outline (confirm it), the
-  counted vehicles (correct the count) and the hail calculation with its
-  formula and weakest assumptions. The map opens on the first site with its
-  counted vehicles. The demos run in their frame on the page, on
-  phones too, and show only what works there: controls that need the
-  installed app are left out, and a corrected count is scored on the page
-  with the app's own risk model.
-  The demos are the app's own components (`desktop-app/src/demo`), built
-  for the browser without the app's shell and answered from a recording of
-  the app on the public sample portfolio. The site stays static: answers
-  and map tiles (about 7 MB) ship with it, and the demo's Content Security
-  Policy allows no other host. The Pages workflow builds the demo before the
-  site; `src/demo/README.md` explains how to record it again.
-- **Portfolio questions over all sites.** A chat question that counts, sums
-  or ranks locations is turned into a checked filter; the app computes it
-  over every site, shows the filter as chips with the figures and names
-  numbers in the answer that the result does not back.
-- **Screening up to review.** One run from the dashboard menu (or the agent
-  gateway's `run_screening`): analysis, optional AI site questions within a
-  budget, review list and a summary of what needs a human.
-- **AI commentary in the site report.** A checked memo can be taken into the
-  site report ("In Bericht übernehmen"), labelled as AI-generated with model,
-  prompt id and dates, and left out after a re-analysis.
-- **Cancel for AI requests.** The memo, the dealership reply and the column
-  suggestion have a cancel button.
-- **AI record book as CSV.** The record book can also be exported as CSV.
-- **Address repair at import.** Rows the geocoder did not find are tried
-  again with fixed rules (abbreviations, house number, postcode/town order,
-  umlauts); optionally a model suggests an address, a cloud provider only
-  after a per-import opt-in naming its host. Each suggestion is shown as a
-  change and applied only when the geocoder found it and you accept it
-  (`docs/ai-features.md`).
-
-- **Review points from observations.** "Grenze passt laut Bildprüfung
-  nicht" and "Luftbild unbrauchbar" from stored AI answers (with model and
-  date in the text), and "Abweichung zur Handzählung" from the user's hand
-  counts without AI, count in the one review count; fixed rules in
-  `shared/review-signals.ts` (`docs/ai-features.md`).
-
-- **Renewal import "Bestand aktualisieren".** A new file updates the
-  contract data (declared value, limit, deductible, business type, group,
-  partner, sub-portfolio) of matched sites, shown per row old → new with how
-  each row was matched; boundaries, counts and corrections stay
-  (`docs/risk-model.md`).
-
-- **Comparison with last year.** Exposure, declared value, limit,
-  deductible, accumulation and portfolio totals before/after, plus an Excel
-  export of the comparison.
-
-- **Review status per site** (offen, zeichnen, mit Auflagen, ablehnen) with
-  reason and short name ("Kürzel"); the history records editor, reason,
-  contract and status changes and keeps 500 entries.
-
-- **Notes and history in exports on request.** Export option "Notizen und
-  Verlauf in Bericht und Excel aufnehmen" (off by default).
-
-- **Portfolio PDF for the underwriting file.** Address, limit, review
-  points, review status, an accumulation/capacity table, and the screening
-  qualification with page number on every page; exports follow the dashboard
-  filter on request ("gefilterte Auswahl" / "ganzes Portfolio").
-
-- **Site reports for several sites at once** (one PDF per site into a
-  folder), and bulk "Neu analysieren" and "Prüfstatus setzen" in the
-  location list.
-
-- **Column chooser in the site table**: postcode, limit, deductible, review
-  status, image date and EAL ‰ of exposure.
-
-- **Machine-wide policy for IT.** A read-only `policy.json` in the
-  operating system's machine-wide folder fixes update checks, AI (off,
-  this computer only, or listed hosts), the agent gateway, API keys from
-  environment variables, own Nominatim/Photon instances, the geocoding
-  cache retention, Open-Meteo use, extra map hosts and integrated proxy
-  authentication. Fixed settings show "Von deiner IT festgelegt"; a
-  missing or invalid file changes nothing (`docs/admin-guide.md`).
-- **Backup and restore.** Settings → Data → Datensicherung writes the
-  database to a file you choose and restores one after a check (this app,
-  schema not newer, intact); the current database is kept as a copy.
-- **Clear the geocoding cache.** Saved address lookups can be deleted in
-  the data settings; expired ones are now removed at start-up instead of
-  staying as an offline fallback.
-- **Open-Meteo switch and customer API.** The weather proxy for sites
-  without a postcode zone can be switched off (provenance "no zone, no
-  weather service") or use Open-Meteo's commercial customer API with a key
-  kept in the OS keychain (`docs/risk-model.md`).
-- **MSI and PKG installers.** Per-machine Windows MSI and macOS PKG targets
-  next to NSIS and DMG, plus an admin guide and a data-protection template
-  (`docs/admin-guide.md`, `docs/data-protection.md`).
-
-- **Stock over time from every archived image.** A site's detail page now
-  scans all archived Esri images of the lot ("Scan all images"), not eight:
-  in the background, with progress, stop, and resume that counts only
-  what is missing. Every vehicle the detector found is kept per image, so
-  the threshold slider and the outline change the counts without another
-  detector run. Copies of one capture are counted once. The chart shows
-  one dot per image, the typical stock (median) and the highest count;
-  only comparable images (0.25 m or finer, all tiles, roofs masked) enter
-  these figures. Older images are counted inside the outline that applied
-  when they were taken, where one is stored. Scans start per site only;
-  the dashboard batch for 20 sites is gone. The risk model is unchanged:
-  the hail EAL's stock range is rebuilt from the series by its old rules.
-  See [docs/stock-over-time.md](./docs/stock-over-time.md).
-- **Release pipeline for the vehicle detector (training tools).** A fixed
-  evaluation protocol (`docs/detection-benchmark.md`, "Evaluation protocol
-  (2026-12)"): count error through the app's mosaic pipeline as WAPE with
-  site-level BCa intervals, paired comparisons with Holm correction, a
-  test ledger that scores a release candidate on the test split once, and
-  blind gold labels (`gold.py`) that check the model-assisted labels. A
-  git label history (`snapshot.py`), a model passport per run with its
-  lineage and data sources (`passport.py`, `licences.py`), an optional
-  second proposer and vision-language reviewers from several providers
-  that may only reject after they were scored (`vlm_review.py`), a release
-  training recipe with several seeds, seam crops and a GPU job package,
-  and `release_candidate.py`, which checks the release gates and writes a
-  Hugging Face folder with model card, NOTICE and checksums. The workflow
-  "Publish model to Hugging Face" mirrors a GitHub model release to the Hub
-  through Trusted Publishing; the app still downloads from GitHub. The
-  training tool tests now run in CI.
-- **Quality record and range per archived image.** The image history
-  shows nominal survey dates as month or year ("Jul 2018"), the stated
-  positional accuracy, and marks an image that repeats a newer one (the
-  same picture under two dates), which then counts once. Each count gets a
-  range from the threshold ±0.10 and the lot edge ± the image's stated
-  accuracy, drawn as a bar in the chart.
-- **Image series on the map.** With a site selected, the layer panel
-  shows each archived version with its stored vehicle count, steps to the
-  older or newer image with two arrows, and draws the vehicles stored for
-  that image at once, without a new detection. A readout compares the
-  count with the next older image and the count basis. An image not yet
-  counted is counted in a few seconds ("Count this image"), and "Compare
-  with the older image" switches the map between two images every second.
-- **State archive flights in the image series (NRW, Bayern).** Scanning
-  a site in North Rhine-Westphalia or Bavaria now also counts the state's
-  own archived aerial images since 2000 (up to 10 cm, with the flight
-  day), next to Esri's archive. Where Esri carries a copy of the same
-  flight, the copy is shown but counts once. The stepper and the version
-  list on the map show these flights ("State archive"). The stock range
-  of the risk model reads the Esri images as before.
-- **Detector against hand counts.** The ranking tile measures how well
-  the detector counts per class and source of image (state flights, Esri
-  aerial, satellite) against the user's hand counts: bias, mean error,
-  share within 20 %, whether the range holds, and the plan's bar (12
-  sites, ±10 % bias, 80 % within 20 %). It also checks that a state flight
-  and Esri's copy of it give the same count. Coarse images stay out of
-  the figures; nothing enters the risk model.
-- **Image series in the site report and a ranking of scanned sites.** The
-  location report adds the counted state flights (NRW, Bayern) with their
-  figures and licence attribution; counts from Esri images stay in the app
-  until Esri's terms are settled, and the report says how many were left
-  out. The new dashboard tile "Stock on archived images" ranks the sites
-  whose image series was scanned by how far the highest count lies above
-  the vehicles of the hail EAL or the declared value. Scanning stays per
-  site; the risk model is unchanged.
-- **Review images, evidence grade and used area.** Each counted image on
-  the dashboard can be excluded with a reason, given a hand count or a
-  note; reviews survive a recount. The figures add an evidence grade
-  (insufficient, indicative, supported) and say whether the highest count
-  is confirmed by a second image within 20 %. "Earlier outlines" keeps
-  today's outline for older images before a chosen date. The map's new
-  "Used area" layer shades 5 m cells by how often a vehicle stood there on
-  the survey flights. None of this changes the risk model.
-- **End-to-end tests run in the background.** `npm run test:e2e` keeps the
-  app window hidden (no Dock icon, no focus change), so a run no longer
-  jumps in front of other work. `DRM_E2E_SHOW=1` shows it again.
-
-- **Canopies in the roof overlay from height data.** Where the state
-  publishes its surface and terrain models as a coverage service (NRW,
-  Hessen, Berlin/Brandenburg), the buildings overlay adds canopies and roof
-  overhangs beside the footprints: raised, level surface joined to a roof,
-  not higher than it and not sloping. They are drawn dashed and change no
-  count; the mask keeps to the footprints. Image-based detection was tested
-  first and rejected (shadows and walkways look the same from above). See
-  `docs/official-buildings.md`, "Canopies from height data".
-
-- **Local app follows `main`.** `npm run update:local`
-  (`desktop-app/scripts/update-local-app.sh`) fast-forwards the main
-  checkout to `origin/main`, reinstalls dependencies and native modules only
-  when `package-lock.json` changed, builds, and with `--start` / `--restart`
-  launches the app. It stops without changes when the main checkout is dirty
-  or not on `main`. Coding agents run it after every push to `main`, so work
-  from a worktree shows up in the local app.
-- **Threshold preview on the map and stock trend of the portfolio.** In the
-  layer panel, "Check the threshold on this image" counts the image the
-  map shows at every detection threshold in one run; the slider then shows
-  and hides the selected site's vehicles at once. The slider is shared with
-  the image history chart and the new dashboard tile "Stock over time",
-  which shows per year or two how full the counted lots were against their
-  own usual stock (100 % = usual) and can start the count of the top 20
-  sites. All of it is a view: stored counts and risk keep the standard
-  threshold. See `docs/imagery-sources.md`, "Threshold preview on the map"
-  and "Portfolio stock over time".
-
-- **Settings explain themselves.** Each main settings card has an ⓘ with
-  "What is it? / When to change it? / Limits" and a link to the matching
-  section of the website docs in the app's language. The imagery ⓘ quotes a
-  new measurement: compared with 10 cm imagery the app counts about 3 %
-  fewer vehicles at 30 cm, 10 % at 40 cm and 23 % at 50 cm, and Esri shows
-  only 30–50 cm imagery at about half of 200 sampled German dealerships
-  (`docs/imagery-sources.md`, "Resolution and the vehicle count").
-- **Website docs for non-technical readers.** New pages "Settings
-  explained", "Glossary" (LLM, MCP, orthophoto, EAL, …) and "Aerial
-  imagery"; the vehicle detection page describes the shipped model and its
-  measured accuracy. Docs links accept `?lang=`.
-- **Stock over time as a chart, with a threshold slider.** After "Count
-  vehicles across image versions" the image history of a location shows the
-  counts as a chart over time: a dot per image and a line through each
-  image, or through the median or mean per year or per two years. A slider
-  recounts table, chart and summary at another detection threshold (0.10 to
-  0.80) at once, because each image is now counted at every threshold in a
-  single detector run. The slider is a view: risk figures and the stock
-  range keep the standard threshold. A count now covers up to eight
-  archived images instead of four, so a stock range counted from now on
-  can reach further back. Older counts show the chart without the slider
-  until they are counted again. See `docs/imagery-sources.md`, "Vehicle
-  stock across image dates".
-
-### Changed
-
 - **One UI system after a full live test.** Five test agents clicked through
   every page, dialog and control (EN/DE, light/dark, wide and narrow map);
   about 160 findings were fixed and re-tested in two rounds. The renderer now
@@ -773,11 +779,6 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **No connection to Microsoft telemetry.** ONNX Runtime, the library that
-  runs the vehicle detection, sends usage data to Microsoft by default and
-  did so in 0.7.0, against the app's own privacy notice. It is now switched
-  off before the library loads. What it sent is not known; there is no sign
-  that it included portfolio data.
 - **Vehicles on a lot shared by two sites are no longer counted twice without
   a word.** Both sites enter the review queue, and the dashboard and the
   reports say how many vehicles are counted more than once
@@ -2667,7 +2668,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.5.0
