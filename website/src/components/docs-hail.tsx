@@ -197,6 +197,34 @@ const DETAILS: Section[] = [
     },
   },
   {
+    id: "hail-model",
+    title: {
+      en: "Optional: an installed hail model",
+      de: "Optional: ein installiertes Hagelmodell",
+      fr: "En option : un modèle grêle installé",
+    },
+    body: {
+      en: [
+        "The app can take the hail EAL from a hail model instead of the tables above. The model is a folder of files that is not shipped with the app. You install it on the dashboard, in the tile “Hail accumulation (storm model)”. Without a model everything on this page applies as described. Versions up to 0.8.1 do not have this function yet.",
+        "With a model, λ, the shares p and the loss amounts S all come from the model, for every site in Germany. They replace the postcode values, a licensed provider and your own values under Parameters → Hail EAL. The meaning changes too: λ then counts hail events at the lot per year, and S is the average loss over all vehicles on the lot, including undamaged ones.",
+        "The model holds for Germany only. A site without a known German postcode keeps the app’s own values and is left out of the [storm-based accumulation](hail-scenarios#storm-model). After you install, replace or remove a model, the dashboard asks you to recalculate.",
+        "These results are screening estimates as well, and their confidence stays capped at 60 %. A model built from public data on private cars probably gives amounts that are too low for dealers, whose vehicles always stand in the open.",
+      ],
+      de: [
+        "Die App kann die Hagel-EAL statt aus den Tabellen oben aus einem Hagelmodell nehmen. Das Modell ist ein Ordner mit Dateien, der nicht mit der App geliefert wird. Du installierst es im Dashboard in der Kachel „Hagelkumulation (Sturmmodell)“. Ohne Modell gilt alles auf dieser Seite wie beschrieben. Versionen bis 0.8.1 haben diese Funktion noch nicht.",
+        "Mit einem Modell kommen λ, die Anteile p und die Schadenhöhen S alle aus dem Modell, und zwar für jeden Standort in Deutschland. Sie ersetzen die PLZ-Werte, einen lizenzierten Anbieter und deine eigenen Werte unter Parameter → Hagel-EAL. Auch die Bedeutung ändert sich: λ zählt dann Hagelereignisse am Gelände pro Jahr, und S ist der mittlere Schaden über alle Fahrzeuge auf dem Gelände, auch die unbeschädigten.",
+        "Das Modell gilt nur für Deutschland. Ein Standort ohne bekannte deutsche Postleitzahl behält die eigenen Werte der App und zählt in der [Kumulation nach Hagelunwettern](hail-scenarios#storm-model) nicht mit. Nachdem du ein Modell installiert, ersetzt oder entfernt hast, bietet das Dashboard eine Neuberechnung an.",
+        "Auch diese Ergebnisse sind Screening-Schätzungen, und ihre Konfidenz bleibt auf 60 % begrenzt. Ein Modell aus öffentlichen Daten über Privatwagen liefert für Händler, deren Fahrzeuge immer im Freien stehen, wahrscheinlich zu niedrige Beträge.",
+      ],
+      fr: [
+        "L’application peut tirer l’EAL grêle d’un modèle grêle au lieu des tableaux ci-dessus. Le modèle est un dossier de fichiers qui n’est pas livré avec l’application. Vous l’installez dans le tableau de bord, dans la tuile « Cumul grêle (modèle de tempêtes) ». Sans modèle, tout ce qui figure sur cette page s’applique tel quel. Les versions jusqu’à 0.8.1 n’ont pas encore cette fonction.",
+        "Avec un modèle, λ, les parts p et les dommages S proviennent tous du modèle, pour chaque site en Allemagne. Ils remplacent les valeurs par code postal, un fournisseur sous licence et vos propres valeurs sous Paramètres → EAL grêle. Le sens change aussi : λ compte alors les épisodes de grêle sur le terrain par an, et S est le dommage moyen sur tous les véhicules du terrain, y compris ceux qui sont intacts.",
+        "Le modèle ne vaut que pour l’Allemagne. Un site sans code postal allemand connu garde les valeurs propres de l’application et n’entre pas dans le [cumul par orages de grêle](hail-scenarios#storm-model). Après l’installation, le remplacement ou la suppression d’un modèle, le tableau de bord propose un nouveau calcul.",
+        "Ces résultats sont eux aussi des estimations de screening, et leur confiance reste plafonnée à 60 %. Un modèle fondé sur des données publiques relatives aux voitures particulières donne probablement des montants trop faibles pour les concessionnaires, dont les véhicules sont toujours en plein air.",
+      ],
+    },
+  },
+  {
     id: "calibration",
     title: { en: "Calibration status", de: "Kalibrierungsstatus", fr: "Statut de calibrage" },
     body: {
@@ -479,6 +507,31 @@ const SCENARIOS: Section[] = [
           "Un site du groupe avec son comptage, son exposition, son EAL et sa zone.",
         ],
       },
+    },
+  },
+  {
+    id: "storm-model",
+    title: {
+      en: "Accumulation by hailstorms",
+      de: "Kumulation nach Hagelunwettern",
+      fr: "Cumul par orages de grêle",
+    },
+    body: {
+      en: [
+        "With an [installed hail model](hail-model#hail-model) the dashboard also groups the existing business by the storms that hit it, not only by distance. The tile “Hail accumulation (storm model)” runs the sites through a catalogue of simulated hailstorms. Sites that mostly the same storms hit form a cluster.",
+        "It shows the expected loss per year, the largest hailstorm and the loss of a year once in 200 years, all net of deductible and maximum indemnity. Each site of new business is then checked on its own against the existing business: red means high hail hazard and high accumulation, amber one of the two, green neither.",
+        "The first calculation of a large portfolio can take minutes. Declined sites and sites without a known German postcode do not count. The classes are relative to your portfolio, not fixed amounts in euros, and no underwriting or pricing decision.",
+      ],
+      de: [
+        "Mit einem [installierten Hagelmodell](hail-model#hail-model) gruppiert das Dashboard das Bestandsgeschäft auch nach den Unwettern, die es treffen, nicht nur nach Entfernung. Die Kachel „Hagelkumulation (Sturmmodell)“ lässt die Standorte einen Katalog simulierter Hagelunwetter durchlaufen. Standorte, die überwiegend dieselben Unwetter treffen, bilden ein Cluster.",
+        "Sie zeigt den erwarteten Schaden pro Jahr sowie das größte Hagelunwetter und den Schaden eines Jahres einmal in 200 Jahren, alles nach Selbstbehalt und Höchstentschädigung. Jeder Standort im Neugeschäft wird dann einzeln gegen das Bestandsgeschäft geprüft: Rot heißt hohe Hagelgefährdung und hohe Kumulation, gelb eines von beiden, grün keines.",
+        "Die erste Berechnung eines großen Portfolios kann Minuten dauern. Abgelehnte Standorte und Standorte ohne bekannte deutsche Postleitzahl zählen nicht mit. Die Klassen sind relativ zu deinem Portfolio, keine festen Euro-Grenzen, und keine Zeichnungs- oder Preisentscheidung.",
+      ],
+      fr: [
+        "Avec un [modèle grêle installé](hail-model#hail-model), le tableau de bord regroupe aussi le portefeuille existant selon les orages qui le touchent, et pas seulement selon la distance. La tuile « Cumul grêle (modèle de tempêtes) » soumet les sites à un catalogue d’orages de grêle simulés. Les sites touchés pour l’essentiel par les mêmes orages forment un cluster.",
+        "Elle montre la perte attendue par an ainsi que le plus grand orage de grêle et la perte d’une année une fois en 200 ans, le tout après franchise et indemnité maximale. Chaque site des affaires nouvelles est ensuite examiné seul face au portefeuille existant : rouge signifie aléa grêle élevé et cumul élevé, orange l’un des deux, vert aucun.",
+        "Le premier calcul d’un grand portefeuille peut prendre plusieurs minutes. Les sites refusés et les sites sans code postal allemand connu ne comptent pas. Les classes sont relatives à votre portefeuille, sans seuils fixes en euros, et ne constituent pas une décision de souscription ni de tarification.",
+      ],
     },
   },
   {

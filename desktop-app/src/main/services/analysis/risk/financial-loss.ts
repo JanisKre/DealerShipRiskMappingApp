@@ -20,7 +20,7 @@ import type { HailFrequency } from "@shared/hail-engine/frequency";
 
 /**
  * The installed hail model's answer for a location: λ by class, class
- * shares and severities; `site` is null outside the model's domain.
+ * shares and severities; `site` is null outside Germany and the model's domain.
  */
 export interface HailModelLookup {
   modelVersion: string;

@@ -108,15 +108,20 @@ export async function hailModelStatus(): Promise<HailModelStatus> {
 
 /**
  * λ_z, the class shares p and the severities S at a location for a lot with
- * `vehicles` cars (null: unknown). Null without an installed model.
+ * `vehicles` cars (null: unknown). Null without an installed model. The model
+ * holds for Germany only, but its grid is a rectangle that also covers
+ * neighbouring countries: a site that is not known to be in Germany
+ * (`knownInGermany`) gets no values from it.
  */
 export async function hailModelLookup(
   lat: number,
   lon: number,
   vehicles: number | null,
+  inGermany: boolean,
 ): Promise<HailModelLookup | null> {
   const g = await getGrid();
   if (!g) return null;
+  if (!inGermany) return { modelVersion: g.manifest.modelVersion, site: null };
   const site = prepareSite(
     g,
     { id: "lookup", lat, lon, outdoorVehicles: vehicles },

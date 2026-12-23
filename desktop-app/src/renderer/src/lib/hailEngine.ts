@@ -2,6 +2,7 @@ import { HAIL_MAX_CANDIDATES } from "@shared/hail-engine/contract";
 import type { HailSiteInput } from "@shared/hail-engine/sites";
 import { withoutDeclined } from "@shared/review-scope";
 import { hailVehicleBasis } from "@shared/risk-math";
+import { knownInGermany } from "@shared/german-site";
 import type { AnalyzedDealership } from "@shared/types";
 
 /**
@@ -27,15 +28,19 @@ export function hailSiteInput(d: AnalyzedDealership): HailSiteInput | null {
  * app a site not marked as existing is new business, and declined sites do
  * not count. New business is assessed site by site, highest hail EAL first,
  * up to `HAIL_MAX_CANDIDATES`; `candidateTotal` says how many there are.
+ * The model holds for Germany only: `notInGermany` counts the sites left out
+ * because no German postcode is known for them.
  */
 export function hailEngineSplit(dealerships: readonly AnalyzedDealership[]): {
   book: HailSiteInput[];
   candidates: HailSiteInput[];
   candidateTotal: number;
+  notInGermany: number;
 } {
   const inputs = (sites: AnalyzedDealership[]): HailSiteInput[] =>
     sites.map(hailSiteInput).filter((s): s is HailSiteInput => s != null);
-  const counted = withoutDeclined(dealerships);
+  const active = withoutDeclined(dealerships);
+  const counted = active.filter(knownInGermany);
   const candidates = inputs(
     counted
       .filter((d) => d.insured !== true)
@@ -48,6 +53,7 @@ export function hailEngineSplit(dealerships: readonly AnalyzedDealership[]): {
     book: inputs(counted.filter((d) => d.insured === true)),
     candidates: candidates.slice(0, HAIL_MAX_CANDIDATES),
     candidateTotal: candidates.length,
+    notInGermany: active.length - counted.length,
   };
 }
 

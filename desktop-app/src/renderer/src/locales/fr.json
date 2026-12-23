@@ -537,7 +537,7 @@
       "frequencyHigh_one": "λ en zone {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
       "frequencyHigh_other": "λ en zones {{zones}} dépasse 1 dommage par véhicule et par an – peu plausible pour un taux de zone, réservé aux tests de stress.",
       "severityCapped": "Les sévérités supérieures à la valeur par véhicule sont plafonnées à {{value}} – Σ p·S ci-dessus utilise la valeur plafonnée.",
-      "hailModel": "Un modèle grêle ({{version}}) est installé : les sites de sa zone utilisent sa fréquence, ses parts et ses dommages. Les valeurs de cette page valent pour tous les autres sites."
+      "hailModel": "Un modèle grêle ({{version}}) est installé : les sites en Allemagne utilisent sa fréquence, ses parts et ses dommages. Les valeurs de cette page valent pour tous les autres sites."
     },
     "resetUndo": "Annuler",
     "resetNothing": "Toutes les valeurs correspondent déjà aux valeurs par défaut",
@@ -2169,6 +2169,8 @@
       },
       "classes": "Clusters par classe : {{high}} élevés, {{mid}} moyens, {{low}} faibles.",
       "comparison": "{{storm}} clusters comptent deux sites ou plus ; selon la distance (≤ {{radius}} km), il y en a {{distance}}.",
+      "notInGermany_one": "{{count}} site sans code postal allemand connu n’est pas pris en compte : le modèle ne vaut que pour l’Allemagne.",
+      "notInGermany_other": "{{count}} sites sans code postal allemand connu ne sont pas pris en compte : le modèle ne vaut que pour l’Allemagne.",
       "offGrid_one": "{{count}} site se trouve hors de la zone du modèle.",
       "offGrid_other": "{{count}} sites se trouvent hors de la zone du modèle.",
       "cluster": "Cluster (plus grand site)",

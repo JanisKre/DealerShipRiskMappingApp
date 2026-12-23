@@ -195,6 +195,7 @@ const SECTIONS: Section[] = [
         en: [
           ["Location table", "Every site in one row, to sort and search."],
           ["Largest accumulations", "Which sites could one hailstorm hit together, and how much of the underwriting capacity is used? See [hail scenarios and accumulations](hail-scenarios#accumulations)."],
+          ["Hail accumulation (storm model)", "Which sites do the same hailstorms hit, and what does new business add? Needs an installed hail model, see [accumulation by hailstorms](hail-scenarios#storm-model)."],
           ["Top locations by hail EAL", "Which sites carry most of the expected loss?"],
           ["Hail zone distribution", "How are sites or exposure spread over zones 1 to 6?"],
           ["Changes since analysis", "Is there a newer image, radar hail nearby or an open point since the last analysis? It looks only when you ask."],
@@ -204,6 +205,7 @@ const SECTIONS: Section[] = [
         de: [
           ["Standorttabelle", "Jeder Standort in einer Zeile, zum Sortieren und Suchen."],
           ["Größte Kumulationen", "Welche Standorte könnte ein Hagelunwetter gemeinsam treffen, und wie viel der Zeichnungskapazität ist belegt? Siehe [Hagel-Szenarien und Kumulationen](hail-scenarios#accumulations)."],
+          ["Hagelkumulation (Sturmmodell)", "Welche Standorte treffen dieselben Hagelunwetter, und was kommt durch Neugeschäft dazu? Braucht ein installiertes Hagelmodell, siehe [Kumulation nach Hagelunwettern](hail-scenarios#storm-model)."],
           ["Top-Standorte nach Hagel-EAL", "Welche Standorte tragen den größten Teil des erwarteten Schadens?"],
           ["Hagelzonen-Verteilung", "Wie verteilen sich Standorte oder Exposure auf die Zonen 1 bis 6?"],
           ["Änderungen seit der Analyse", "Gibt es seit der letzten Analyse ein neueres Bild, Radar-Hagel in der Nähe oder einen offenen Punkt? Geprüft wird nur auf Knopfdruck."],
@@ -213,6 +215,7 @@ const SECTIONS: Section[] = [
         fr: [
           ["Tableau des sites", "Chaque site sur une ligne, à trier et à rechercher."],
           ["Plus grands cumuls", "Quels sites un même orage de grêle pourrait-il toucher, et quelle part de la capacité de souscription est utilisée ? Voir [scénarios de grêle et cumuls](hail-scenarios#accumulations)."],
+          ["Cumul grêle (modèle de tempêtes)", "Quels sites les mêmes orages de grêle touchent-ils, et qu’y ajoutent les affaires nouvelles ? Nécessite un modèle grêle installé, voir [cumul par orages de grêle](hail-scenarios#storm-model)."],
           ["Principaux sites par EAL grêle", "Quels sites portent l’essentiel du sinistre attendu ?"],
           ["Répartition par zone de grêle", "Comment les sites ou l’exposition se répartissent-ils entre les zones 1 à 6 ?"],
           ["Changements depuis l’analyse", "Y a-t-il depuis la dernière analyse une image plus récente, de la grêle radar à proximité ou un point ouvert ? La recherche se fait seulement à la demande."],

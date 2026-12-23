@@ -59,11 +59,26 @@ every vehicle on the lot as damaged. `computeEalBreakdown`
 source, and the net view (`siteNetHail`) uses the classes stored with the
 result (`hailDetail.hailModel`).
 
-Where an installed model covers a location it comes before a licensed
-provider, an edited zone value and the postcode loss table: installing a model
-is a deliberate step, and its λ, p and S belong to one calibration. Outside
-its area `resolveHailFrequency` decides as before. The parameters page says so
+For every location in Germany an installed model sets the hail EAL in euros.
+It comes before a licensed provider, an edited zone value and the postcode
+loss table: installing a model is a deliberate step, and its λ, p and S belong
+to one calibration (decided 23 December 2026, knowing that the open-data model
+is probably too low for dealers, see its limits). The parameters page says so
 while a model is installed.
+
+The model holds for Germany only, while its grid is a rectangle that also
+covers parts of the neighbouring countries. It is therefore used only where a
+location is known to be in Germany (`knownInGermany`, `shared/german-site.ts`):
+it has a hail zone, or its postcode is in the loss table. Everywhere else
+`resolveHailFrequency` decides as without a model, and the location is left
+out of the storm-based accumulation; the tile says how many are. Two limits:
+
+- A location with coordinates only gets its postcode from the postcode
+  outlines, which the app has once the hail zone layer was opened. Analysed
+  before that, it counts as not known to be in Germany until it is analysed
+  again.
+- A foreign five-digit postcode that also exists in Germany passes when the
+  address does not name the country, as it does for the hail zone itself.
 
 `hailDetail.hailModelVersion` records which model was installed at the time,
 also for a location outside its area. The dashboard offers a recalculation
@@ -111,7 +126,9 @@ the tile then shows the error.
 The tile's menu replaces the model with another folder or removes it. The new
 model is checked before the old one is touched, and the old one stays when the
 swap fails. The engine process ends first; each process has its own list of
-requests, so one that ends late cannot fail the requests of the next. Replacing
+requests, so one that ends late cannot fail the requests of the next. A
+simulation thread that crashes fails the calculation it worked for, and the
+next one gets a new thread. Replacing
 the model with a different one, or removing it, also deletes the results per
 site in `userData/hail-model-cache`. After a removal the app's own values
 apply again, once the locations are recalculated.

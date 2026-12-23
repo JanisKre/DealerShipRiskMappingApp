@@ -352,6 +352,11 @@ export function HailEnginePanel({
                   count: split.candidates.length,
                 })
               : "",
+            split.notInGermany > 0
+              ? t("dashboard.hailEngine.notInGermany", {
+                  count: split.notInGermany,
+                })
+              : "",
           ]
             .filter(Boolean)
             .join(" ")}

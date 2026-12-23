@@ -537,7 +537,7 @@
       "frequencyHigh_one": "λ in Zone {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
       "frequencyHigh_other": "λ in den Zonen {{zones}} liegt über 1 Schaden je Fahrzeug und Jahr – für eine Zonenrate unplausibel, nur für Stresstests gedacht.",
       "severityCapped": "Schadenhöhen über dem Wert je Fahrzeug werden auf {{value}} begrenzt – Σ p·S oben rechnet mit dem begrenzten Wert.",
-      "hailModel": "Ein Hagelmodell ({{version}}) ist installiert: Standorte in seinem Gebiet verwenden dessen Häufigkeit, Anteile und Schadenhöhen. Die Werte auf dieser Seite gelten für alle übrigen Standorte."
+      "hailModel": "Ein Hagelmodell ({{version}}) ist installiert: Standorte in Deutschland verwenden dessen Häufigkeit, Anteile und Schadenhöhen. Die Werte auf dieser Seite gelten für alle übrigen Standorte."
     },
     "resetUndo": "Rückgängig",
     "resetNothing": "Alle Werte entsprechen bereits den Standardwerten",
@@ -2169,6 +2169,8 @@
       },
       "classes": "Cluster nach Klasse: {{high}} hoch, {{mid}} mittel, {{low}} niedrig.",
       "comparison": "{{storm}} Cluster haben zwei oder mehr Standorte; nach Entfernung (≤ {{radius}} km) sind es {{distance}}.",
+      "notInGermany_one": "{{count}} Standort ohne bekannte deutsche Postleitzahl zählt nicht mit: Das Modell gilt nur für Deutschland.",
+      "notInGermany_other": "{{count}} Standorte ohne bekannte deutsche Postleitzahl zählen nicht mit: Das Modell gilt nur für Deutschland.",
       "offGrid_one": "{{count}} Standort liegt außerhalb des Modellgebiets.",
       "offGrid_other": "{{count}} Standorte liegen außerhalb des Modellgebiets.",
       "cluster": "Cluster (größter Standort)",

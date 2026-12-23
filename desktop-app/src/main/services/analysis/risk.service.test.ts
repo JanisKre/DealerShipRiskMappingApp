@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   statement: { get: vi.fn(), run: vi.fn() },
   fetchWeather: vi.fn(),
+  hailModelLookup: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("../../db/database", () => ({
@@ -15,6 +16,10 @@ vi.mock("../hail/weather.service", async (importOriginal) => {
   return { ...actual, fetchWeather: mocks.fetchWeather };
 });
 
+vi.mock("../hail/hail-model/hail-model.service", () => ({
+  hailModelLookup: mocks.hailModelLookup,
+}));
+
 import { scoreRisk } from "./risk.service";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
@@ -24,6 +29,33 @@ import {
 import type { RiskParameters } from "@shared/types";
 
 const REAL_WEATHER = { hailProbability: 0.2 };
+
+describe("scoreRisk with an installed hail model", () => {
+  it.each([
+    ["a hail zone", 3 as const, undefined, true],
+    ["a postcode of the loss table only", undefined, "04460", true],
+    ["neither", undefined, undefined, false],
+  ])("asks it for %s", async (_name, hailZone, postalCode, inGermany) => {
+    mocks.fetchWeather.mockRejectedValue(new Error("offline"));
+    await scoreRisk(
+      48.5,
+      9.5,
+      0,
+      undefined,
+      undefined,
+      hailZone,
+      undefined,
+      undefined,
+      postalCode,
+    );
+    expect(mocks.hailModelLookup).toHaveBeenLastCalledWith(
+      48.5,
+      9.5,
+      null,
+      inGermany,
+    );
+  });
+});
 
 describe("scoreRisk weather resilience", () => {
   it("does not abort the analysis when the weather lookup fails", async () => {

@@ -29,6 +29,7 @@ import {
   type PreparedSite,
 } from "@shared/hail-engine/sites";
 import { loadHailModel } from "../services/hail/hail-model/load";
+import { ThreadPool } from "../services/hail/hail-model/thread-pool";
 
 /**
  * The hail engine in an Electron utilityProcess. It holds the model,
@@ -36,7 +37,8 @@ import { loadHailModel } from "../services/hail/hail-model/load";
  * site's result in memory and in `cacheDir` (one file per site and model),
  * and answers portfolio and candidate requests one at a time. A book of
  * some thousand sites takes minutes the first time; afterwards only new or
- * moved sites are simulated.
+ * moved sites are simulated. A crashed thread fails the request it worked for;
+ * the next one gets a new thread (thread-pool.ts).
  *
  *   → { type: 'init', modelDir, cacheDir }
  *   ← { type: 'ready', modelVersion } | { type: 'error', error }
@@ -59,7 +61,7 @@ const port = process.parentPort;
 
 let model: HailModel | null = null;
 let siteCacheDir = "";
-let threads: Thread[] = [];
+let threads: ThreadPool<PreparedSite, SiteSimulation> | null = null;
 const memory = new Map<string, SiteSimulation>();
 let lastPortfolio: {
   key: string;
@@ -68,11 +70,6 @@ let lastPortfolio: {
   offGridIds: string[];
 } | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-
-interface Thread {
-  worker: Worker;
-  busy: boolean;
-}
 
 function sha256(s: string): string {
   return createHash("sha256").update(s).digest("hex");
@@ -88,12 +85,13 @@ async function init(modelDir: string, cacheDir: string): Promise<void> {
   );
   await mkdir(siteCacheDir, { recursive: true });
   const size = Math.max(1, Math.min(8, cpus().length - 1));
-  threads = Array.from({ length: size }, () => ({
-    worker: new Worker(join(__dirname, "hail-sim.thread.cjs"), {
-      workerData: { model },
-    }),
-    busy: false,
-  }));
+  threads = new ThreadPool(
+    size,
+    () =>
+      new Worker(join(__dirname, "hail-sim.thread.cjs"), {
+        workerData: { model },
+      }),
+  );
 }
 
 function cachePath(key: string): string {
@@ -117,35 +115,6 @@ async function toDisk(key: string, r: SiteSimulation): Promise<void> {
   } catch (err) {
     console.warn("hail engine: cache write failed", err);
   }
-}
-
-let batchSeq = 0;
-
-function runBatch(
-  thread: Thread,
-  sites: PreparedSite[],
-): Promise<SiteSimulation[]> {
-  return new Promise((resolve, reject) => {
-    const id = batchSeq++;
-    const onMessage = (msg: {
-      id: number;
-      results?: SiteSimulation[];
-      error?: string;
-    }): void => {
-      if (msg.id !== id) return;
-      thread.worker.off("message", onMessage);
-      thread.worker.off("error", onError);
-      if (msg.results) resolve(msg.results);
-      else reject(new Error(msg.error ?? "simulation failed"));
-    };
-    const onError = (err: Error): void => {
-      thread.worker.off("message", onMessage);
-      reject(err);
-    };
-    thread.worker.on("message", onMessage);
-    thread.worker.once("error", onError);
-    thread.worker.postMessage({ id, sites });
-  });
 }
 
 /**
@@ -176,29 +145,22 @@ async function simulateMany(
     // storm's field features are computed once for many sites.
     const size = Math.max(
       8,
-      Math.min(200, Math.ceil(missing.length / (threads.length * 4))),
+      Math.min(200, Math.ceil(missing.length / (threads!.size * 4))),
     );
     const batches: number[][] = [];
     for (let k = 0; k < missing.length; k += size)
       batches.push(missing.slice(k, k + size));
-    let next = 0;
-    await Promise.all(
-      threads.map(async (thread) => {
-        while (next < batches.length) {
-          const batch = batches[next++];
-          const results = await runBatch(
-            thread,
-            batch.map((i) => sites[i]),
-          );
-          batch.forEach((i, q) => {
-            out[i] = results[q];
-            memory.set(keys[i], results[q]);
-            void toDisk(keys[i], results[q]);
-          });
-          done += batch.length;
-          onProgress(done, total);
-        }
-      }),
+    await threads!.run(
+      batches.map((batch) => batch.map((i) => sites[i])),
+      (k, results) => {
+        batches[k].forEach((i, q) => {
+          out[i] = results[q];
+          memory.set(keys[i], results[q]);
+          void toDisk(keys[i], results[q]);
+        });
+        done += batches[k].length;
+        onProgress(done, total);
+      },
     );
   }
   return out as SiteSimulation[];

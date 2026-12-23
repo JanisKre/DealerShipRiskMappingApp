@@ -11,6 +11,7 @@ import {
   openMeteoProvider,
 } from "../hail/weather.service";
 import { hailVehicleBasis } from "@shared/risk-math";
+import { knownInGermany } from "@shared/german-site";
 import { hailModelLookup } from "../hail/hail-model/hail-model.service";
 import { assessRisk } from "./risk/assess";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
@@ -62,6 +63,7 @@ export async function scoreRisk(
     lat,
     lon,
     basis.source === "none" ? null : basis.vehicles,
+    knownInGermany({ hailZone, hailPostalCode: postalCode }),
   ).catch((error: unknown) => {
     console.warn("Hail model lookup failed; scoring without it", error);
     return null;

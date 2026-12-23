@@ -25,8 +25,12 @@ the project follows [Semantic Versioning](https://semver.org/).
     SHA-256; they are not shipped with the app. docs/risk-model.md,
     "Open-data hail model", describes a model built only from public data, with
     every parameter; the tile names the sources of the installed model.
+  - The model is used only for locations with a known German postcode. Others
+    keep the app's own values and are left out of the accumulation; the tile
+    says how many.
   - The simulation runs in its own process with a thread pool and keeps the
-    results per location on disk.
+    results per location on disk. A thread that crashes fails only the
+    calculation it worked for.
 
 ### Changed
 

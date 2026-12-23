@@ -537,7 +537,7 @@
       "frequencyHigh_one": "λ in zone {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
       "frequencyHigh_other": "λ in zones {{zones}} is above 1 damage per vehicle and year – implausible for a zone rate, meant for stress tests only.",
       "severityCapped": "Severities above the value per vehicle are capped at {{value}} – Σ p·S above uses the capped value.",
-      "hailModel": "A hail model ({{version}}) is installed: locations it covers use its frequency, shares and loss amounts. The values on this page apply to all other locations."
+      "hailModel": "A hail model ({{version}}) is installed: locations in Germany use its frequency, shares and loss amounts. The values on this page apply to all other locations."
     },
     "resetUndo": "Undo",
     "resetNothing": "All values already match the defaults",
@@ -2169,6 +2169,8 @@
       },
       "classes": "Clusters by class: {{high}} high, {{mid}} medium, {{low}} low.",
       "comparison": "{{storm}} clusters have two or more locations; by distance (≤ {{radius}} km) there are {{distance}}.",
+      "notInGermany_one": "{{count}} location without a known German postcode is left out: the model holds for Germany only.",
+      "notInGermany_other": "{{count}} locations without a known German postcode are left out: the model holds for Germany only.",
       "offGrid_one": "{{count}} location lies outside the model area.",
       "offGrid_other": "{{count}} locations lie outside the model area.",
       "cluster": "Cluster (largest location)",

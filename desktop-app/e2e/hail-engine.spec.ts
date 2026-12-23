@@ -147,7 +147,7 @@ test("shows the accumulation and the candidates on the dashboard", async () => {
     readFileSync(join(FIXTURE, "expected.json"), "utf8"),
   );
   const rows: Raw[] = [...expected.book, ...expected.candidates];
-  const base = analysedPortfolio(rows.length) as Record<string, unknown>[];
+  const base = analysedPortfolio(rows.length + 1) as Record<string, unknown>[];
   // The fixture's sites as analysed locations: existing business first,
   // then the candidates; the car count as a reviewed count (none: unknown).
   const dealerships = rows.map((r, k) => {
@@ -168,6 +168,19 @@ test("shows the accumulation and the candidates on the dashboard", async () => {
           : { ...detection, manualVehicleCount: r.outdoor_vehicles },
     };
   });
+  // Existing business abroad, at the coordinates of a fixture site: only the
+  // missing German postcode keeps it out, so the results stay the same.
+  const abroad: Record<string, unknown> = {
+    ...base[rows.length],
+    id: "abroad",
+    name: "Fixture abroad",
+    address: "Teststrasse 1, 1010 Wien, Österreich",
+    lat: rows[0].lat,
+    lon: rows[0].lon,
+    insured: true,
+  };
+  delete abroad.hailZone;
+  delete abroad.hailRiskTier;
   const userData = profileWithModel(join(FIXTURE, "model"));
   try {
     const { app, page, close: closeApp } = await launchApp({ userData });
@@ -176,10 +189,13 @@ test("shows the accumulation and the candidates on the dashboard", async () => {
     );
     await dismissModelWizard(page);
     await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
-    await seedPortfolio(page, dealerships);
+    await seedPortfolio(page, [...dealerships, abroad]);
     await page.getByRole("link", { name: "Dashboard" }).first().click();
     await expect(
       page.getByText("Hagelkumulation (Sturmmodell)").first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("1 Standort ohne bekannte deutsche Postleitzahl"),
     ).toBeVisible();
     await page.getByRole("button", { name: "Kumulation berechnen" }).click();
     await expect(

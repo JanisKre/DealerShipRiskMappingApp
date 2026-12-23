@@ -162,7 +162,7 @@ describe("installing, replacing and removing the hail model", () => {
   it("removes the model with its results; lookups then find none", async () => {
     await service.installHailModel(null);
     const cached = cachedResult();
-    expect(await service.hailModelLookup(50, 9, 20)).not.toBeNull();
+    expect(await service.hailModelLookup(50, 9, 20, true)).not.toBeNull();
     expect(await service.removeHailModel()).toMatchObject({
       installed: false,
       modelVersion: null,
@@ -170,10 +170,27 @@ describe("installing, replacing and removing the hail model", () => {
     });
     expect(existsSync(join(electron.userData, "hail-model"))).toBe(false);
     expect(existsSync(cached)).toBe(false);
-    expect(await service.hailModelLookup(50, 9, 20)).toBeNull();
+    expect(await service.hailModelLookup(50, 9, 20, true)).toBeNull();
     await expect(service.hailPortfolio([])).rejects.toThrow(
       "HAIL_MODEL_MISSING",
     );
+  });
+});
+
+describe("the model's values for a location", () => {
+  it("are given in Germany only, also where the grid reaches further", async () => {
+    await service.installHailModel(null);
+    const [{ lat, lon }] = JSON.parse(
+      readFileSync(join(FIXTURE, "../expected.json"), "utf8"),
+    ).book;
+    const modelVersion = "synthetic-fixture-1";
+    const inside = await service.hailModelLookup(lat, lon, 20, true);
+    expect(inside?.site?.lambda).toBeGreaterThan(0);
+    // The version stays: the result was computed with this model installed.
+    expect(await service.hailModelLookup(lat, lon, 20, false)).toEqual({
+      modelVersion,
+      site: null,
+    });
   });
 });
 

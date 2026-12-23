@@ -7,7 +7,14 @@ const site = (
   id: string,
   extra: Partial<AnalyzedDealership> = {},
 ): AnalyzedDealership =>
-  ({ id, name: id, lat: 48.4, lon: 9.9, ...extra }) as AnalyzedDealership;
+  ({
+    id,
+    name: id,
+    lat: 48.4,
+    lon: 9.9,
+    hailZone: 4,
+    ...extra,
+  }) as AnalyzedDealership;
 const ids = (sites: { id: string }[]): string[] => sites.map((s) => s.id);
 
 describe("hail engine inputs", () => {
@@ -46,6 +53,20 @@ describe("hail engine inputs", () => {
     ]);
     expect(ids(split.book)).toEqual(["book"]);
     expect(ids(split.candidates).sort()).toEqual(["new", "unmarked"]);
+  });
+
+  it("leaves out sites without a known German postcode and counts them", () => {
+    const abroad = { hailZone: undefined };
+    const declined = { status: "decline" } as AnalyzedDealership["review"];
+    const split = hailEngineSplit([
+      site("book", { insured: true }),
+      site("book-abroad", { insured: true, ...abroad }),
+      site("new-abroad", abroad),
+      site("declined-abroad", { ...abroad, review: declined }),
+    ]);
+    expect(ids(split.book)).toEqual(["book"]);
+    expect(split.candidateTotal).toBe(0);
+    expect(split.notInGermany).toBe(2);
   });
 
   it("assesses the new business with the highest hail EAL when there is too much", () => {
