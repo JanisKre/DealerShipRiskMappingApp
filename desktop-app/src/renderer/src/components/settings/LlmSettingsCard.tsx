@@ -21,6 +21,7 @@ import { markAutosaved } from "@renderer/lib/autosave";
 import type { LlmConnectionTest, LocalRuntimeStatus } from "@shared/ipc-schema";
 import {
   CONTEXT_BUDGET_CAP,
+  capabilitiesFor,
   contextBudgetFor,
   type LlmCapabilities,
 } from "@shared/llm-capabilities";
@@ -28,8 +29,10 @@ import {
   DEFAULT_LOCAL_BASE_URL,
   isLlmConfigured,
   isLlmSetupError,
+  isOllamaCloudModel,
   LLM_NOT_CONFIGURED,
   LOCAL_RUNTIMES,
+  OLLAMA_CLOUD_ORIGIN,
   type LocalRuntime,
 } from "@shared/llm-config";
 import type { LlmProvider, LlmSettings, Settings } from "@shared/types";
@@ -58,6 +61,7 @@ import { cn } from "@renderer/lib/utils";
 import { useFoldStore } from "@renderer/store/foldStore";
 import { ChoiceCards } from "./ChoiceCards";
 import { HuggingFaceModelBrowser } from "./HuggingFaceModelBrowser";
+import { RemoteModelNotice } from "./RemoteModelNotice";
 import { SettingInfo } from "./SettingInfo";
 import { validateLlmBaseUrl } from "./llmBaseUrl";
 
@@ -368,6 +372,13 @@ export function LlmSettingsCard({
       void saveLlm({ baseUrl: baseUrlCheck.url });
   }
   const apiKeyId = useId();
+  // A local Ollama forwards its cloud models: say so where one is chosen.
+  const remoteOrigin =
+    provider === "local"
+      ? (testResult?.capabilities?.remoteOrigin ??
+        capabilitiesFor(settings.llmCapabilities, llm)?.remoteOrigin ??
+        (isOllamaCloudModel(model) ? OLLAMA_CLOUD_ORIGIN : null))
+      : null;
 
   return (
     <FoldableCard
@@ -668,6 +679,7 @@ export function LlmSettingsCard({
             </span>
           )}
         </div>
+        {remoteOrigin && <RemoteModelNotice origin={remoteOrigin} />}
         {testResult && <ConnectionTestResult result={testResult} />}
       </Step>
 

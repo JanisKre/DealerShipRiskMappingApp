@@ -126,6 +126,31 @@ class Reviewers(unittest.TestCase):
             with self.assertRaises(ReviewerError):
                 check_url(bad)
 
+    def test_ollama_cloud_models_are_remote(self):
+        from reviewers.base import Reviewer
+
+        cloud = Reviewer("o", "openai", "gemma4:cloud", "http://localhost:11434/v1")
+        self.assertFalse(cloud.local)
+        self.assertEqual(cloud.host, "ollama.com")
+        self.assertTrue(Reviewer("o", "openai", "qwen2.5vl:7b", "http://localhost:11434/v1").local)
+
+    def test_requests_fit_current_models(self):
+        """Claude and OpenAI's reasoning models refuse a temperature; thinking counts against max_tokens."""
+        from reviewers import anthropic, openai_compat
+        from reviewers.base import Reviewer
+
+        def body_of(module, reviewer, reply):
+            with mock.patch.object(module, "post_json", return_value=reply) as post:
+                self.assertEqual(module.review_sheet(reviewer, b"png", 1).answers, {1: "car"})
+            return post.call_args.args[1]
+
+        claude = body_of(anthropic, Reviewer("c", "anthropic", "claude-haiku-5-5", "https://api.anthropic.com"), {"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "1 car"}]})
+        self.assertNotIn("temperature", claude)
+        self.assertGreater(claude["max_tokens"], 4096)
+        chat = {"choices": [{"message": {"content": "1 car"}}]}
+        self.assertNotIn("temperature", body_of(openai_compat, Reviewer("o", "openai", "gpt-6-luna", "https://api.openai.com/v1"), chat))
+        self.assertEqual(body_of(openai_compat, Reviewer("l", "openai", "qwen2.5vl:7b", "http://localhost:11434/v1"), chat)["temperature"], 0)
+
     def test_only_well_scored_no_answers_are_trusted(self):
         vlm_review.REVIEWS.mkdir(parents=True, exist_ok=True)
         rows = [

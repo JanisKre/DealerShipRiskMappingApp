@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { capabilitiesFor } from "@shared/llm-capabilities";
 import { Check, Loader2, Sparkles, X } from "lucide-react";
 import {
   ADDRESS_REPAIR_MAX_ROWS,
@@ -113,7 +114,11 @@ export function AiRepairButton({
     cancelRef.current = false;
     void Promise.all([window.api.getSettings(), window.api.getPolicy()])
       .then(([settings, policy]) => {
-        if (!cancelled) setRoute(aiRepairRoute(settings.llm, policy.policy));
+        if (cancelled) return;
+        const probed = capabilitiesFor(settings.llmCapabilities, settings.llm);
+        setRoute(
+          aiRepairRoute(settings.llm, policy.policy, probed?.remoteOrigin),
+        );
       })
       .catch(() => {
         if (!cancelled) setRoute({ kind: "off" });

@@ -1,3 +1,13 @@
+import {
+  MCP_HEADER_MISMATCH,
+  MCP_MISSING_CLIENT_CAPABILITY,
+  MCP_MODERN_VERSIONS,
+  MCP_UNSUPPORTED_VERSION,
+  META_CLIENT_CAPABILITIES,
+  META_CLIENT_INFO,
+  META_PROTOCOL_VERSION,
+  META_SERVER_INFO,
+} from "@shared/mcp-protocol";
 import { z } from "zod";
 import {
   ANALYSIS_SCOPES,
@@ -75,9 +85,6 @@ import {
  * extension gets a task from `start_analysis` (mcp-tasks.ts).
  */
 
-/** Revisions without a handshake; the version travels with every request. */
-export const MCP_MODERN_VERSIONS = ["2026-07-28"] as const;
-
 /** Newest first; `initialize` echoes the client's version when it is in this list. */
 export const MCP_LEGACY_VERSIONS = [
   "2025-11-25",
@@ -91,16 +98,6 @@ export const MCP_PROTOCOL_VERSIONS = [
   ...MCP_MODERN_VERSIONS,
   ...MCP_LEGACY_VERSIONS,
 ] as const;
-
-const META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
-const META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
-const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
-const META_CLIENT_INFO = "io.modelcontextprotocol/clientInfo";
-
-/** JSON-RPC error codes of revision 2026-07-28. */
-export const MCP_HEADER_MISMATCH = -32020;
-export const MCP_MISSING_CLIENT_CAPABILITY = -32021;
-export const MCP_UNSUPPORTED_VERSION = -32022;
 
 /**
  * Freshness of the tool list and of `server/discover`: none. The user can

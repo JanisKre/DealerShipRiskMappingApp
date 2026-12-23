@@ -7,6 +7,12 @@ const mocks = vi.hoisted(() => ({
   apiKey: null as string | null,
 }));
 
+// Where a local model runs is tested in ollama-cloud.service.test.ts.
+vi.mock("./ollama-cloud.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ollama-cloud.service")>()),
+  remoteModelOrigin: async () => null,
+  assertModelDestinationAllowed: async () => null,
+}));
 vi.mock("../core/settings.service", () => ({
   getSettings: () => mocks.settings,
   getLlmApiKey: () => mocks.apiKey,
@@ -413,5 +419,27 @@ describe("Claude", () => {
       outputTokens: 7,
       resolvedModel: "claude-alias-snapshot",
     });
+  });
+});
+
+describe("OpenAI's regional addresses", () => {
+  it("get the parameters of OpenAI's own API; a proxy keeps the common ones", async () => {
+    const ask = async (baseUrl: string): Promise<Record<string, unknown>> => {
+      mocks.settings = {
+        language: "en",
+        llm: { provider: "openai", model: "gpt-6-luna", baseUrl },
+      };
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValueOnce(
+        json({ choices: [{ message: { content: "ok" } }] }),
+      );
+      await chatComplete([{ role: "user", content: "hi" }], 100);
+      return sentBody();
+    };
+    const eu = await ask("https://eu.api.openai.com/v1");
+    expect(eu.max_completion_tokens).toBeGreaterThan(100);
+    expect(eu).not.toHaveProperty("max_tokens");
+    const proxy = await ask("https://proxy.example/v1");
+    expect(proxy.max_tokens).toBe(100);
   });
 });

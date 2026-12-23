@@ -46,10 +46,25 @@ the project follows [Semantic Versioning](https://semver.org/).
   aerial image in the visitor's browser with the app's own counting code; the
   image is not uploaded. It is not part of the installed app.
 
+- **OpenAI in the EU.** The regional address `https://eu.api.openai.com/v1`
+  works as the OpenAI base URL, including the key from the environment.
+- **MCP servers of protocol revision 2026-07-28** can be connected; older
+  servers keep working.
+
 - **Attribution of the vehicle model in the installer.** The licence folder now
   holds `VEHICLE_MODEL_NOTICE.txt`: the state surveying offices, OpenStreetMap
   and the start weights behind the bundled model. Until now this list was only
   on the model's page.
+
+### Security
+
+- **Ollama cloud models no longer count as local.** Ollama forwards models
+  named `…:cloud` to `ollama.com`. The app treated them as a model on this
+  computer: the policy `local-only` let them through, the address repair at
+  import sent addresses without asking, and the AI record book said "local".
+  They are now handled as a cloud provider everywhere, and the settings say
+  where the data goes. If you used such a model, its earlier entries in the
+  record book still say "local".
 
 ### Removed
 
@@ -59,6 +74,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Current AI interfaces.** Claude is called with API version 2026-10-21.
+  The connection test reads the context window an Ollama model is really
+  loaded with, and LM Studio's current interface. The example models in the
+  settings are ones that still exist, and the Claude Desktop entry uses
+  `mcp-remote` 0.19.0.
 - **macOS update: disk image mounted with `diskutil`.** To copy the new
   app out of the downloaded disk image, the app mounted it with `hdiutil`,
   which macOS 27 reports as deprecated. It now uses `diskutil image attach`

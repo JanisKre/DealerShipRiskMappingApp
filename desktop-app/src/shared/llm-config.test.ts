@@ -7,6 +7,8 @@ import {
   isLlmSetupError,
   isLoopbackUrl,
   ollamaHfModelName,
+  isOllamaCloudModel,
+  isOpenAiApiUrl,
 } from "./llm-config";
 
 describe("isLlmConfigured", () => {
@@ -126,5 +128,39 @@ describe("isLlmSetupError", () => {
     expect(isLlmSetupError(null)).toBe(false);
     expect(isLlmSetupError("LLM 500: upstream error")).toBe(false);
     expect(isLlmSetupError("fetch failed")).toBe(false);
+  });
+});
+
+describe("isOllamaCloudModel", () => {
+  it.each(["gemma4:cloud", "clef:CLOUD", "gpt-oss:20b-cloud", "a/b:7b-cloud"])(
+    "%s runs in Ollama's cloud",
+    (name) => expect(isOllamaCloudModel(name)).toBe(true),
+  );
+  it.each([
+    "gemma4",
+    "my-cloud",
+    "cloud:7b",
+    "cloud",
+    "qwen3:8b",
+    "host:5000/x-cloud",
+    "",
+  ])("%s does not say so", (name) =>
+    expect(isOllamaCloudModel(name)).toBe(false),
+  );
+});
+
+describe("isOpenAiApiUrl", () => {
+  it("knows the global and the regional addresses", () => {
+    expect(isOpenAiApiUrl("https://api.openai.com/v1")).toBe(true);
+    expect(isOpenAiApiUrl("https://eu.api.openai.com/v1")).toBe(true);
+    for (const other of [
+      "http://api.openai.com/v1",
+      "https://api.openai.com:8443/v1",
+      "https://evil-api.openai.com.example/v1",
+      "https://proxy.api.openai.com/v1",
+      "nonsense",
+      undefined,
+    ])
+      expect(isOpenAiApiUrl(other)).toBe(false);
   });
 });

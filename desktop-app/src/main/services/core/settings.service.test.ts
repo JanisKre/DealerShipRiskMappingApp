@@ -307,6 +307,17 @@ describe("settings persistence", () => {
     expect(getLlmApiKey("openai", "https://api.openai.com/v1")).toBe("env-key");
   });
 
+  it("sends OpenAI's environment key to its regional addresses only", () => {
+    vi.stubEnv("OPENAI_API_KEY", "env-key");
+    useStore({ "app.settings": settingsJson({}) });
+    expect(getLlmApiKey("openai", "https://eu.api.openai.com/v1")).toBe(
+      "env-key",
+    );
+    expect(getLlmApiKey("openai", "https://eu.api.openai.com.evil.test")).toBe(
+      null,
+    );
+  });
+
   it("never sends a stored key to a base URL it was not saved for", () => {
     const store = useStore({
       "app.settings": settingsJson({

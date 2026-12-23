@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { LLM_NOT_CONFIGURED, isLlmConfigured } from "@shared/llm-config";
+import {
+  DEFAULT_LOCAL_BASE_URL,
+  LLM_NOT_CONFIGURED,
+  isLlmConfigured,
+  isOllamaCloudModel,
+} from "@shared/llm-config";
 import {
   GOOGLE_DECISIONS_BASE_URL,
   GOOGLE_DECISIONS_DEFAULT_MODEL,
@@ -10,6 +15,7 @@ import {
   OPENAI_DECISIONS_DEFAULT_MODEL,
   SYSTEMONE_DEFAULT_BASE_URL,
   SYSTEMONE_DEFAULT_MODEL,
+  isLocalEngine,
   resolveEngine,
   validateDecisionEndpoint,
   validateOllamaOrigin,
@@ -44,6 +50,11 @@ import {
 import { encodeAerialImage, provenance } from "./site-check.service";
 import { aerialImageForBoundary } from "../imagery/tiles.service";
 import { assertAiEndpointAllowed } from "../core/policy.service";
+import {
+  assertModelDestinationAllowed,
+  remoteModelOrigin,
+  remoteOriginOf,
+} from "./ollama-cloud.service";
 
 /**
  * Answers the site questions (shared/site-questions.ts) on the aerial image
@@ -477,6 +488,29 @@ export function currentEngine(): DecisionEngine {
   return engine;
 }
 
+/**
+ * Whether the image for `engine` stays on this computer: the address is
+ * local, and the server there does not forward the model elsewhere.
+ */
+export async function engineStaysLocal(
+  engine: DecisionEngine,
+  model: string,
+): Promise<boolean> {
+  const { llm, decisions } = getSettings();
+  const local = isLocalEngine(engine, {
+    llmProvider: llm?.provider ?? null,
+    systemoneBaseUrl: decisions?.systemoneBaseUrl,
+  });
+  if (!local) return false;
+  const address =
+    engine === "ollama"
+      ? decisions?.ollamaBaseUrl || OLLAMA_DEFAULT_ORIGIN
+      : engine === "systemone"
+        ? decisions?.systemoneBaseUrl
+        : llm?.baseUrl?.trim() || DEFAULT_LOCAL_BASE_URL;
+  return (await remoteModelOrigin(address ?? "", model)) == null;
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -488,11 +522,16 @@ async function postDecision(
   imageCount: number,
 ): Promise<unknown> {
   assertAiEndpointAllowed(target.url); // machine-wide policy
+  const destination = await assertModelDestinationAllowed(
+    target.url,
+    target.model,
+  );
   const startedAt = Date.now();
   const logged = {
     provider: `decisions:${target.engine}`,
     model: target.model,
     baseUrl: target.url,
+    ...(destination ? { destination } : {}),
     messages: [{ role: "user", content: questionsText }],
     imageCount,
     startedAt,
@@ -692,25 +731,40 @@ export async function testDecisionEngine(
 export async function localDecisionModels(): Promise<{
   reachable: boolean;
   installed: string[];
+  /** Installed names that Ollama forwards to its cloud. */
+  remote: string[];
 }> {
   const check = validateOllamaOrigin(
     getSettings().decisions?.ollamaBaseUrl || OLLAMA_DEFAULT_ORIGIN,
   );
-  if (!check.ok) return { reachable: false, installed: [] };
+  if (!check.ok) return { reachable: false, installed: [], remote: [] };
   try {
     const res = await fetchWithResilience(
       `${check.url}/api/tags`,
       {},
       { retries: 0, timeoutMs: 2_000 },
     );
-    if (!res.ok) return { reachable: false, installed: [] };
+    if (!res.ok) return { reachable: false, installed: [], remote: [] };
     const data = (await res.json()) as { models?: Array<{ name?: unknown }> };
-    const installed = (data.models ?? [])
-      .flatMap((m) => (typeof m.name === "string" ? [m.name] : []))
+    const models = (data.models ?? [])
+      .flatMap((m) =>
+        typeof m.name === "string"
+          ? [
+              {
+                name: m.name,
+                remote: isOllamaCloudModel(m.name) || remoteOriginOf(m) != null,
+              },
+            ]
+          : [],
+      )
       .slice(0, 500);
-    return { reachable: true, installed };
+    return {
+      reachable: true,
+      installed: models.map((m) => m.name),
+      remote: models.filter((m) => m.remote).map((m) => m.name),
+    };
   } catch {
-    return { reachable: false, installed: [] };
+    return { reachable: false, installed: [], remote: [] };
   }
 }
 

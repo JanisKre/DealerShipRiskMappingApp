@@ -5,12 +5,14 @@ import {
   LLM_NOT_CONFIGURED,
   OFFICIAL_LLM_BASE_URLS,
   isLoopbackUrl,
+  isOpenAiApiUrl,
   isSecureLlmBaseUrl,
 } from "@shared/llm-config";
 import { getLlmApiKey, getSettings } from "../core/settings.service";
 import { fetchWithResilience } from "../core/http.service";
 import { recordAiCall, type AiUsage } from "./ai-log.service";
 import { assertAiEndpointAllowed } from "../core/policy.service";
+import { assertModelDestinationAllowed } from "./ollama-cloud.service";
 
 /** Provider-agnostic LLM client: provider resolution, token limits, full and streamed completions for OpenAI-compatible endpoints and Claude. API keys come from safeStorage; every request is written to the AI record book. */
 
@@ -26,10 +28,18 @@ export function responseLanguageName(): string {
 
 // --- Provider resolution ---------------------------------------------------
 
+/**
+ * API version sent to Claude. 2026-10-21 rejects `temperature`, `top_p` and
+ * `top_k` on every model; the client sends none (see acceptsTemperature).
+ */
+export const ANTHROPIC_VERSION = "2026-10-21";
+
 interface ResolvedProvider {
   provider: LlmProvider;
   model: string;
   baseUrl: string;
+  /** Where the server at `baseUrl` forwards the request, if it does. */
+  destination?: string;
   apiKey?: string;
   /** Time until response headers arrive (covers loading a local model). */
   timeoutMs?: number;
@@ -75,8 +85,7 @@ export const REASONING_RETRY_TOKENS = 12_288;
 function reasonsByDefault(p: ResolvedProvider): boolean {
   return (
     p.provider === "claude" ||
-    (p.provider === "openai" &&
-      new URL(p.baseUrl).hostname === "api.openai.com")
+    (p.provider === "openai" && isOpenAiApiUrl(p.baseUrl))
   );
 }
 
@@ -102,8 +111,7 @@ function openAiTokenLimit(
   p: ResolvedProvider,
   maxTokens: number,
 ): Record<string, number> {
-  const official =
-    p.provider === "openai" && new URL(p.baseUrl).hostname === "api.openai.com";
+  const official = p.provider === "openai" && isOpenAiApiUrl(p.baseUrl);
   return official
     ? { max_completion_tokens: maxTokens }
     : { max_tokens: maxTokens };
@@ -371,6 +379,16 @@ export function resolveProvider({
   return { provider, model, baseUrl, apiKey };
 }
 
+/**
+ * The provider for a request that carries data: resolved, and checked for a
+ * local server that forwards the model to another computer.
+ */
+async function providerForRequest(): Promise<ResolvedProvider> {
+  const p = resolveProvider();
+  const destination = await assertModelDestinationAllowed(p.baseUrl, p.model);
+  return destination ? { ...p, destination } : p;
+}
+
 // --- Full response (non-streaming) -----------------------------------------
 
 /** The model that answered last inside {@link captureAiModel}. */
@@ -397,12 +415,13 @@ export async function chatComplete(
   images: readonly LlmImage[] = [],
   options: CompletionOptions = {},
 ): Promise<string> {
-  const p = resolveProvider();
+  const p = await providerForRequest();
   const startedAt = Date.now();
   const logged = {
     provider: p.provider,
     model: p.model,
     baseUrl: p.baseUrl,
+    destination: p.destination,
     messages,
     imageCount: images.length,
     startedAt,
@@ -603,7 +622,7 @@ async function claudeComplete(
       headers: {
         "Content-Type": "application/json",
         ...(p.apiKey ? { "x-api-key": p.apiKey } : {}),
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": ANTHROPIC_VERSION,
       },
       body: JSON.stringify({
         model: p.model,
@@ -664,7 +683,7 @@ export async function* chatCompleteStream(
   maxTokens?: number,
   options: Omit<CompletionOptions, "signal"> = {},
 ): AsyncGenerator<string, StreamResult, unknown> {
-  const p = resolveProvider();
+  const p = await providerForRequest();
   const startedAt = Date.now();
   let response = "";
   let error: unknown;
@@ -711,6 +730,7 @@ export async function* chatCompleteStream(
         provider: p.provider,
         model: p.model,
         baseUrl: p.baseUrl,
+        destination: p.destination,
         messages,
         startedAt,
         promptId: options.promptId,
@@ -733,6 +753,7 @@ export async function* chatCompleteStream(
       provider: p.provider,
       model: p.model,
       baseUrl: p.baseUrl,
+      destination: p.destination,
       messages,
       startedAt,
       promptId: options.promptId,
@@ -832,7 +853,7 @@ async function* claudeStream(
       headers: {
         "Content-Type": "application/json",
         ...(p.apiKey ? { "x-api-key": p.apiKey } : {}),
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": ANTHROPIC_VERSION,
       },
       body: JSON.stringify({
         model: p.model,

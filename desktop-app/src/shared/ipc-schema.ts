@@ -914,6 +914,8 @@ export const ipcResponse = {
   "decisions:localModels": z.object({
     reachable: z.boolean(),
     installed: z.array(z.string()),
+    /** Installed names that Ollama forwards to its cloud. */
+    remote: z.array(z.string()),
   }),
   "decisions:setKey": z.object({ ok: z.boolean() }),
   // `model`: the model that wrote it, named in the note when adopted.

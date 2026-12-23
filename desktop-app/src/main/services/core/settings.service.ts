@@ -13,6 +13,7 @@ import {
 import {
   OFFICIAL_LLM_BASE_URLS,
   isLoopbackUrl,
+  isOpenAiApiUrl,
   isSecureLlmBaseUrl,
   llmEndpointOrigin,
   urlOrigin,
@@ -456,8 +457,9 @@ function isTrustedUnboundOrigin(
 ): boolean {
   if (isLoopbackUrl(origin)) return true;
   return (
-    (provider === "openai" || provider === "claude") &&
-    origin === urlOrigin(OFFICIAL_LLM_BASE_URLS[provider])
+    (provider === "openai" && isOpenAiApiUrl(origin)) ||
+    (provider === "claude" &&
+      origin === urlOrigin(OFFICIAL_LLM_BASE_URLS.claude))
   );
 }
 
@@ -563,7 +565,9 @@ function envApiKey(provider: LlmProvider, origin: string): string | null {
       urlOrigin(process.env[vendor.baseUrl]),
     ].filter((o): o is string => o != null),
   );
-  if (!allowed.has(origin)) return null;
+  // OpenAI's regional addresses (eu.api.openai.com) are OpenAI too.
+  const ownRegion = provider === "openai" && isOpenAiApiUrl(origin);
+  if (!allowed.has(origin) && !ownRegion) return null;
   for (const name of vendor.keys) {
     const value = envValue(name);
     if (value) return value;

@@ -151,6 +151,8 @@ const NOT_REQUESTED = new Set([
   "janiskre.github.io",
   "docs.overturemaps.org",
   "www.munichre.com",
+  // Named as the destination of Ollama cloud models; Ollama sends there.
+  "ollama.com",
   // Examples in comments.
   "nominatim.corp",
   "photon.corp",

@@ -21,6 +21,7 @@ import {
   addressRepairSystemPrompt,
   suggestAddressRepairs,
 } from "./address-repair.service";
+import { clearRemoteModelCache } from "./ollama-cloud.service";
 
 /** A fake provider: no request leaves the test. */
 const fetchMock = vi.fn<typeof fetch>();
@@ -38,6 +39,7 @@ const rows = [{ id: "r1", address: "Hauptstätter Str 12, 70173 Stuttgart" }];
 
 beforeEach(() => {
   fetchMock.mockReset();
+  clearRemoteModelCache();
   vi.stubGlobal("fetch", fetchMock);
   mocks.policy = {};
   mocks.settings = {
@@ -49,6 +51,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("AI address repair", () => {
   it("asks a local model without an opt-in and fences the addresses", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 200 })); // /api/show
     fetchMock.mockResolvedValueOnce(
       reply({
         repairs: [
@@ -61,7 +64,7 @@ describe("AI address repair", () => {
     await expect(suggestAddressRepairs(rows, undefined)).resolves.toEqual([
       { id: "r1", address: "Hauptstätter Straße 12, 70173 Stuttgart" },
     ]);
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[1];
     expect(String(url)).toContain("localhost");
     const body = JSON.parse(String(init?.body)) as {
       messages: Array<{ role: string; content: string }>;
@@ -90,6 +93,23 @@ describe("AI address repair", () => {
       suggestAddressRepairs(rows, "https://api.openai.com"),
     ).resolves.toEqual([]);
     expect(String(fetchMock.mock.calls[0][0])).toContain("api.openai.com");
+  });
+
+  it("refuses an Ollama cloud model without the opt-in, also under another name", async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ remote_host: "https://ollama.com:443" })),
+    );
+    await expect(suggestAddressRepairs(rows, undefined)).rejects.toThrow(
+      /ADDRESS_REPAIR_CONSENT_REQUIRED/,
+    );
+    mocks.policy = { ai: { mode: "local-only" } };
+    await expect(
+      suggestAddressRepairs(rows, "https://ollama.com"),
+    ).rejects.toThrow(/AI_BLOCKED_BY_POLICY/);
+    // Only the model's description was asked for; no address left.
+    for (const [url] of fetchMock.mock.calls)
+      expect(String(url)).toMatch(/\/api\/show$/);
   });
 
   it("refuses a cloud provider under a local-only policy, even with an opt-in", async () => {

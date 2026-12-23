@@ -90,7 +90,11 @@ chosen, else the local AI model.
   endpoint; a local server never receives a cloud key.
 - **Addresses.** A SystemOne server must use HTTPS or run on this computer;
   Ollama must run on this computer. Both are checked when saved and before
-  every request.
+  every request. An Ollama cloud model (`…:cloud`) sends the image on to
+  `ollama.com`: it does not count as local, and the settings say so.
+- **OpenAI address.** The OpenAI engine follows the base URL of the AI
+  settings while OpenAI is the provider there, so a regional address such
+  as `https://eu.api.openai.com/v1` applies to site questions as well.
 - Every request is filed in the AI record book as `decisions:<engine>`.
 
 The request formats follow each vendor's documentation as read in November

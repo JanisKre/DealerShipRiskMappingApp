@@ -10,9 +10,20 @@ import {
   type McpServerTools,
   type McpToolCallResult,
 } from "@shared/mcp-client";
+import {
+  MCP_HEADER_MISMATCH,
+  MCP_MISSING_CLIENT_CAPABILITY,
+  MCP_MODERN_VERSIONS,
+  MCP_UNSUPPORTED_VERSION,
+  META_CLIENT_CAPABILITIES,
+  META_CLIENT_INFO,
+  META_PROTOCOL_VERSION,
+  META_SERVER_INFO,
+} from "@shared/mcp-protocol";
 import { fenced } from "@shared/prompt-fence";
 import { fetchWithResilience, readTextLimited } from "../core/http.service";
 import { completeJson } from "./llm-agents.service";
+import { encodeHeaderValue, headerParams, paramHeaders } from "./mcp-headers";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 import { getMcpServerToken, getSettings } from "../core/settings.service";
 
@@ -21,9 +32,22 @@ import { getMcpServerToken, getSettings } from "../core/settings.service";
  * Streamable HTTP only. The app calls a tool only when the server marks it
  * read-only; what a server returns is untrusted text and is passed to the
  * chat fenced as data.
+ *
+ * Both eras of the protocol are spoken. The client opens with
+ * `server/discover` of revision 2026-07-28 (no handshake, no session); a
+ * server that does not know it gets the `initialize` handshake of the
+ * earlier revisions.
  */
 
-const CLIENT_PROTOCOL_VERSION = "2025-06-18";
+const MODERN_VERSION = MCP_MODERN_VERSIONS[0];
+/**
+ * Offered in the handshake. Not 2025-11-25: there a server may end the
+ * answer stream early and expect the client to resume it.
+ */
+const LEGACY_VERSION = "2025-06-18";
+const CLIENT_INFO = { name: "dealership-risk-mapping", version: "1" };
+/** How long a server found to need the handshake is not probed again. */
+const LEGACY_CACHE_MS = 10 * 60_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 /** Bytes read from one response; a larger one is refused while it streams. */
 const RESPONSE_MAX_BYTES = 2_000_000;
@@ -31,8 +55,37 @@ const RESPONSE_MAX_BYTES = 2_000_000;
 interface Connection {
   url: string;
   token: string | null;
+  /** 2026-07-28 and later: every request carries version and client. */
+  modern: boolean;
+  /** Legacy only. */
   sessionId: string | null;
   protocolVersion: string | null;
+}
+
+interface RpcError {
+  code?: number;
+  message?: string;
+  data?: unknown;
+}
+
+/** A refusal by the server, with what the version detection needs. */
+class McpRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly rpc: RpcError | null,
+  ) {
+    super(message);
+    this.name = "McpRequestError";
+  }
+}
+
+/** Servers (by URL) that need the handshake, with the time of the finding. */
+const legacyServers = new Map<string, number>();
+
+/** For tests. */
+export function clearMcpServerCache(): void {
+  legacyServers.clear();
 }
 
 let nextRpcId = 1;
@@ -42,7 +95,7 @@ export function readRpcResponse(
   body: string,
   contentType: string,
   id: number,
-): { result?: unknown; error?: { message?: string } } | null {
+): { result?: unknown; error?: RpcError } | null {
   const candidates: string[] = contentType.includes("text/event-stream")
     ? body
         .split(/\r?\n\r?\n/)
@@ -59,7 +112,7 @@ export function readRpcResponse(
     try {
       const json = JSON.parse(candidate) as { id?: unknown };
       if (json && typeof json === "object" && json.id === id) {
-        return json as { result?: unknown; error?: { message?: string } };
+        return json as { result?: unknown; error?: RpcError };
       }
     } catch {
       // Not JSON: keep looking.
@@ -71,6 +124,7 @@ export function readRpcResponse(
 async function post(
   connection: Connection,
   message: Record<string, unknown>,
+  headers: Record<string, string> = {},
 ): Promise<Response> {
   return fetchWithResilience(
     connection.url,
@@ -88,6 +142,7 @@ async function post(
         ...(connection.protocolVersion
           ? { "MCP-Protocol-Version": connection.protocolVersion }
           : {}),
+        ...headers,
       },
       body: JSON.stringify({ jsonrpc: "2.0", ...message }),
     },
@@ -98,26 +153,145 @@ async function post(
 async function request(
   connection: Connection,
   method: string,
-  params: unknown,
+  params: Record<string, unknown>,
+  /** `Mcp-Param-…` headers of a tool call; sent to modern servers only. */
+  toolHeaders: Record<string, string> = {},
 ): Promise<unknown> {
   const id = nextRpcId++;
-  const res = await post(connection, { id, method, params });
-  if (!res.ok) throw new Error(`MCP server answered ${res.status}`);
+  const { modern } = connection;
+  const res = await post(
+    connection,
+    {
+      id,
+      method,
+      params: modern
+        ? {
+            ...params,
+            _meta: {
+              [META_PROTOCOL_VERSION]: connection.protocolVersion,
+              [META_CLIENT_INFO]: CLIENT_INFO,
+              [META_CLIENT_CAPABILITIES]: {},
+            },
+          }
+        : params,
+    },
+    modern
+      ? {
+          "Mcp-Method": method,
+          ...(typeof params.name === "string"
+            ? { "Mcp-Name": encodeHeaderValue(params.name) }
+            : {}),
+          ...toolHeaders,
+        }
+      : {},
+  );
   const sessionId = res.headers.get("mcp-session-id");
-  if (sessionId) connection.sessionId = sessionId.slice(0, 500);
+  if (sessionId && !modern) connection.sessionId = sessionId.slice(0, 500);
   const body = await readTextLimited(res, RESPONSE_MAX_BYTES);
   const response = readRpcResponse(
     body,
     res.headers.get("content-type") ?? "",
     id,
   );
-  if (!response) throw new Error("MCP server sent no usable response");
-  if (response.error) {
-    throw new Error(
+  if (response?.error) {
+    throw new McpRequestError(
       `MCP server error: ${String(response.error.message ?? "unknown").slice(0, 200)}`,
+      res.status,
+      response.error,
     );
   }
+  if (!res.ok) {
+    throw new McpRequestError(
+      `MCP server answered ${res.status}`,
+      res.status,
+      null,
+    );
+  }
+  if (!response) throw new Error("MCP server sent no usable response");
+  if (modern) assertComplete(response.result);
   return response.result;
+}
+
+/** A modern result says whether it is final; the app cannot answer back. */
+function assertComplete(result: unknown): void {
+  const type = (result as { resultType?: unknown } | null | undefined)
+    ?.resultType;
+  if (type === undefined || type === "complete") return;
+  throw new Error(
+    type === "input_required"
+      ? "The MCP server asks for input the app cannot give"
+      : "MCP server sent an unknown kind of result",
+  );
+}
+
+const nameOf = (info: unknown): string | null => {
+  const name = (info as { name?: unknown } | null | undefined)?.name;
+  return typeof name === "string" && name ? name.slice(0, 200) : null;
+};
+
+/**
+ * Whether a failed `server/discover` means "speak the earlier revisions":
+ * yes for anything that is not an answer of the current protocol, except a
+ * refused sign-in, which the handshake would not change.
+ */
+function needsHandshake(error: unknown): boolean {
+  if (!(error instanceof McpRequestError)) return true;
+  if (error.status === 401 || error.status === 403) return false;
+  const code = error.rpc?.code;
+  if (code === MCP_UNSUPPORTED_VERSION) {
+    const supported = (error.rpc?.data as { supported?: unknown } | undefined)
+      ?.supported;
+    return Array.isArray(supported) && supported.includes(LEGACY_VERSION);
+  }
+  return code !== MCP_HEADER_MISMATCH && code !== MCP_MISSING_CLIENT_CAPABILITY;
+}
+
+/** Opens with `server/discover`; null when the server needs the handshake. */
+async function discover(
+  connection: Connection,
+): Promise<{ serverName: string | null } | null> {
+  const modern: Connection = {
+    ...connection,
+    modern: true,
+    protocolVersion: MODERN_VERSION,
+  };
+  try {
+    const result = (await request(modern, "server/discover", {})) as {
+      supportedVersions?: unknown;
+      _meta?: Record<string, unknown>;
+    } | null;
+    // Any other answer comes from a server that did not read the request.
+    if (
+      !Array.isArray(result?.supportedVersions) ||
+      !result.supportedVersions.includes(MODERN_VERSION)
+    )
+      return null;
+    Object.assign(connection, modern);
+    return { serverName: nameOf(result._meta?.[META_SERVER_INFO]) };
+  } catch (error) {
+    if (needsHandshake(error)) return null;
+    throw error;
+  }
+}
+
+/** The handshake of the revisions up to 2025-11-25. */
+async function initialize(
+  connection: Connection,
+): Promise<{ serverName: string | null }> {
+  const init = (await request(connection, "initialize", {
+    protocolVersion: LEGACY_VERSION,
+    capabilities: {},
+    clientInfo: CLIENT_INFO,
+  })) as { protocolVersion?: unknown; serverInfo?: unknown } | null;
+  connection.protocolVersion =
+    typeof init?.protocolVersion === "string"
+      ? init.protocolVersion.slice(0, 40)
+      : LEGACY_VERSION;
+  // Best effort: some servers answer 202, stateless ones ignore it.
+  await post(connection, { method: "notifications/initialized" }).catch(
+    () => undefined,
+  );
+  return { serverName: nameOf(init?.serverInfo) };
 }
 
 async function connect(server: McpServerConfig): Promise<{
@@ -133,29 +307,37 @@ async function connect(server: McpServerConfig): Promise<{
   const connection: Connection = {
     url: check.url,
     token: getMcpServerToken(server.id),
+    modern: false,
     sessionId: null,
     protocolVersion: null,
   };
-  const init = (await request(connection, "initialize", {
-    protocolVersion: CLIENT_PROTOCOL_VERSION,
-    capabilities: {},
-    clientInfo: { name: "dealership-risk-mapping", version: "1" },
-  })) as { protocolVersion?: unknown; serverInfo?: { name?: unknown } } | null;
-  connection.protocolVersion =
-    typeof init?.protocolVersion === "string"
-      ? init.protocolVersion.slice(0, 40)
-      : CLIENT_PROTOCOL_VERSION;
-  // Best effort: some servers answer 202, stateless ones ignore it.
-  await post(connection, { method: "notifications/initialized" }).catch(
-    () => undefined,
-  );
-  return {
-    connection,
-    serverName:
-      typeof init?.serverInfo?.name === "string"
-        ? init.serverInfo.name.slice(0, 200)
-        : server.name,
-  };
+  const legacySince = legacyServers.get(check.url);
+  const knownLegacy =
+    legacySince !== undefined && Date.now() - legacySince < LEGACY_CACHE_MS;
+  let opened = knownLegacy ? null : await discover(connection);
+  if (!opened) {
+    // Forgotten when the handshake fails: the server may have moved on.
+    legacyServers.delete(check.url);
+    opened = await initialize(connection);
+    legacyServers.set(check.url, legacySince ?? Date.now());
+  }
+  return { connection, serverName: opened.serverName ?? server.name };
+}
+
+/**
+ * The server's tools. The current protocol obliges the client to leave out
+ * a tool whose header annotations are invalid.
+ */
+async function listTools(connection: Connection): Promise<McpRemoteTool[]> {
+  const tools = cleanRemoteTools(await request(connection, "tools/list", {}));
+  if (!connection.modern) return tools;
+  return tools.filter((tool) => {
+    if (headerParams(tool.inputSchema)) return true;
+    console.warn(
+      `MCP tool "${tool.name}" left out: invalid x-mcp-header in its schema`,
+    );
+    return false;
+  });
 }
 
 function configuredServer(serverId: string): McpServerConfig {
@@ -172,10 +354,10 @@ export async function listMcpServerTools(
 ): Promise<McpServerTools> {
   const server = configuredServer(serverId);
   const { connection, serverName } = await connect(server);
-  const tools = cleanRemoteTools(await request(connection, "tools/list", {}));
+  const tools = await listTools(connection);
   return {
     serverName,
-    protocolVersion: connection.protocolVersion ?? CLIENT_PROTOCOL_VERSION,
+    protocolVersion: connection.protocolVersion ?? LEGACY_VERSION,
     tools,
   };
 }
@@ -194,7 +376,7 @@ export async function callMcpServerTool(
   const server = configuredServer(serverId);
   if (!server.enabled) throw new Error("This MCP server is switched off");
   const { connection } = await connect(server);
-  const tools = cleanRemoteTools(await request(connection, "tools/list", {}));
+  const tools = await listTools(connection);
   const tool = tools.find((t) => t.name === toolName);
   if (!tool) throw new Error("The MCP server does not offer this tool");
   if (!tool.readOnly) {
@@ -204,10 +386,12 @@ export async function callMcpServerTool(
     throw new Error("This tool has not been allowed in the settings");
   }
   return toolResultText(
-    await request(connection, "tools/call", {
-      name: toolName,
-      arguments: args,
-    }),
+    await request(
+      connection,
+      "tools/call",
+      { name: toolName, arguments: args },
+      paramHeaders(tool.inputSchema, args),
+    ),
   );
 }
 

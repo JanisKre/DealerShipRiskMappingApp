@@ -146,9 +146,10 @@ export const GATEWAY_SETUP_MAX_CHARS = 8_000;
 /**
  * The bridge Claude Desktop runs through npx, pinned: an unpinned
  * `npx -y mcp-remote` would run whatever version was published last,
- * with the gateway token in its environment.
+ * with the gateway token in its environment. Raise it only to a release
+ * that is at least a few days old and whose changes were read.
  */
-export const MCP_REMOTE_PACKAGE = "mcp-remote@0.16.5";
+export const MCP_REMOTE_PACKAGE = "mcp-remote@0.19.0";
 
 /** Name under which the app is registered as an MCP server in a host. */
 export const MCP_HOST_SERVER_NAME = "dealership-risk";
@@ -162,7 +163,9 @@ export function claudeCodeCommand(port: number, token: string): string {
  * Entry for Claude Desktop's `claude_desktop_config.json`. Claude Desktop
  * starts local programs only, so the `mcp-remote` bridge (run through npx,
  * needs Node.js) forwards to the gateway. The header travels in an
- * environment variable because some hosts split arguments at spaces.
+ * environment variable because some hosts split arguments at spaces. The
+ * gateway knows only its token, so the bridge's browser sign-in is off: a
+ * wrong token ends in an error instead of a login page.
  */
 export function claudeDesktopConfig(port: number, token: string): string {
   return JSON.stringify(
@@ -176,6 +179,7 @@ export function claudeDesktopConfig(port: number, token: string): string {
             `${gatewayBaseUrl(port)}/mcp`,
             "--header",
             "Authorization:${AUTH_HEADER}",
+            "--no-oauth",
           ],
           env: { AUTH_HEADER: `Bearer ${token}` },
         },

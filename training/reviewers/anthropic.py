@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from reviewers.base import Reviewer, ReviewerError, SheetResult, Usage, check_url, instruction, parse_answers, png_base64, post_json
 
-API_VERSION = "2023-06-01"
+API_VERSION = "2026-10-21"
+# Current Claude models think before they answer, and that counts against max_tokens.
+THINKING_ROOM = 8192
 
 
 def review_sheet(r: Reviewer, png: bytes, count: int) -> SheetResult:
@@ -12,8 +14,7 @@ def review_sheet(r: Reviewer, png: bytes, count: int) -> SheetResult:
     key = r.key()
     body = {
         "model": r.model,
-        "max_tokens": 16 * count + 64,
-        "temperature": 0,
+        "max_tokens": 16 * count + 64 + THINKING_ROOM,
         "messages": [
             {
                 "role": "user",

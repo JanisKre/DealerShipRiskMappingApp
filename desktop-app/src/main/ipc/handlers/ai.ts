@@ -1,5 +1,4 @@
 import { IPC } from "@shared/ipc-channels";
-import { isLocalEngine } from "@shared/decision-engines";
 import { clearAiLog, getAiLogEntry, listAiLog } from "../../db/ai-log.repo";
 import { suggestAddressRepairs } from "../../services/ai/address-repair.service";
 import {
@@ -16,6 +15,7 @@ import {
   engineTarget,
   localDecisionModels,
   testDecisionEngine,
+  engineStaysLocal,
 } from "../../services/ai/decision.service";
 import { rememberExport } from "../../services/io/exported-files";
 import {
@@ -121,8 +121,7 @@ export function registerAiHandlers(): void {
     withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
   );
   handle(IPC.decisionsTest, ({ engine }) => testDecisionEngine(engine));
-  handle(IPC.decisionsEngine, () => {
-    const settings = getSettings();
+  handle(IPC.decisionsEngine, async () => {
     let engine: ReturnType<typeof currentEngine> | null;
     try {
       engine = currentEngine();
@@ -136,14 +135,7 @@ export function registerAiHandlers(): void {
     } catch {
       // Not set up completely; the section says so when it runs.
     }
-    return {
-      engine,
-      model,
-      local: isLocalEngine(engine, {
-        llmProvider: settings.llm?.provider ?? null,
-        systemoneBaseUrl: settings.decisions?.systemoneBaseUrl,
-      }),
-    };
+    return { engine, model, local: await engineStaysLocal(engine, model) };
   });
   handle(IPC.decisionsLocalModels, () => localDecisionModels());
   handle(IPC.decisionsSetKey, ({ kind, key }) => {

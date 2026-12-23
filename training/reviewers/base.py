@@ -67,6 +67,9 @@ def parse_answers(text: str) -> dict[int, str]:
     return out
 
 
+OLLAMA_CLOUD = re.compile(r":\s*(?:cloud|[^/:]*-cloud)$", re.IGNORECASE)
+
+
 def is_local(url: str) -> bool:
     host = urlparse(url).hostname or ""
     if host == "localhost":
@@ -102,11 +105,15 @@ class Reviewer:
 
     @property
     def local(self) -> bool:
-        return self.adapter == "manual" or is_local(self.base_url)
+        """Ollama forwards models named `...:cloud` or `...-cloud` to ollama.com."""
+        if self.adapter == "manual":
+            return True
+        return is_local(self.base_url) and not OLLAMA_CLOUD.search(self.model)
 
     @property
     def host(self) -> str:
-        return urlparse(self.base_url).hostname or "local"
+        host = urlparse(self.base_url).hostname or "local"
+        return "ollama.com" if is_local(self.base_url) and not self.local else host
 
     def key(self) -> str | None:
         if not self.key_env:

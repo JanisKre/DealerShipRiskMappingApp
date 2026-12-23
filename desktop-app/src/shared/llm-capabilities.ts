@@ -22,11 +22,16 @@ export const LlmCapabilitiesSchema = z.object({
   /** Tokens of context the model works with; see `contextSource`. */
   contextTokens: z.number().int().positive(),
   /**
-   * `reported`: read from the server (Ollama `/api/show`, LM Studio
-   * `/api/v0/models`, llama.cpp `/props`, Anthropic `/v1/models`).
+   * `reported`: read from the server (Ollama `/api/ps` and `/api/show`, LM
+   * Studio `/api/v1/models` or the older `/api/v0/models`, llama.cpp `/props`, Anthropic `/v1/models`).
    * `default`: not reported; a conservative value for the provider.
    */
   contextSource: z.enum(["reported", "default"]),
+  /**
+   * Set when the local server runs the model elsewhere: an Ollama cloud
+   * model, forwarded to this origin. The data then leaves this computer.
+   */
+  remoteOrigin: z.string().max(300).optional(),
   /** Answered a question about a small test image correctly. */
   vision: CapabilitySchema,
   /** Answered with a valid JSON object when asked to. */
@@ -35,8 +40,9 @@ export const LlmCapabilitiesSchema = z.object({
 export type LlmCapabilities = z.infer<typeof LlmCapabilitiesSchema>;
 
 /**
- * Context assumed when the server reports none. Ollama and LM Studio load
- * a model with a 4 096-token window unless the user set more; a custom
+ * Context assumed when the server reports none. LM Studio loads a model
+ * with a 4 096-token window unless the user set more, Ollama does so below
+ * 24 GiB of graphics memory (more memory, larger window); a custom
  * endpoint may be anything; the official clouds serve far larger windows.
  */
 export const DEFAULT_CONTEXT_TOKENS = {

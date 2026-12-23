@@ -6,7 +6,7 @@
  * gate CI. Start it through the wrapper, which sets the variables below:
  *
  *   npm run eval:ai -- --provider local --model qwen3:1.7b
- *   DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model gpt-5-mini
+ *   DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model gpt-6-luna
  *   npm run eval:ai -- --provider custom --model m --base-url https://llm.example/v1
  *
  * The app's settings and keychain are not read: the provider comes from

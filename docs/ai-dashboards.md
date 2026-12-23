@@ -63,7 +63,7 @@ portfolio under a title that names it.
   safety net for places only; other selections rely on the prompt and on the
   selection shown on the dashboard.
 
-The app does not use the `@a2ui/react` package yet (pre-1.0, requires Zod 3);
+The app does not use the `@a2ui/react` package yet (pre-1.0);
 it renders the catalog with its own components. Stored dashboards are A2UI
 surfaces, so a later switch keeps them valid.
 

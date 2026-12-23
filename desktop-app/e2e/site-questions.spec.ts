@@ -201,3 +201,18 @@ test("a local open model is downloaded, chosen and tested without leaving the co
   expect(refused).toBe("ignored");
   expect(requests.filter((r) => r.path === "/api/pull")).toHaveLength(1);
 });
+
+test("a cloud model of Ollama is not presented as staying on this computer", async () => {
+  const card = page
+    .locator("[data-slot=card]", { hasText: "Standort-Fragen am Luftbild" })
+    .first();
+  const model = card.getByPlaceholder("d1:2b");
+  await model.fill("clef:cloud");
+  await model.press("Tab");
+  await expect(card).toContainText(
+    "Ollama leitet jede Anfrage an ollama.com weiter",
+  );
+  await expect(card).not.toContainText(
+    "Das Luftbild bleibt auf diesem Computer",
+  );
+});

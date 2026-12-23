@@ -23,7 +23,11 @@ import {
   type ThresholdTable,
 } from "@shared/site-questions";
 import type { OllamaPullChunk } from "@shared/ipc-schema";
-import { isLlmConfigured } from "@shared/llm-config";
+import {
+  OLLAMA_CLOUD_ORIGIN,
+  isLlmConfigured,
+  isOllamaCloudModel,
+} from "@shared/llm-config";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Input } from "@renderer/components/ui/input";
@@ -47,6 +51,7 @@ import { errorReason, notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
 import { ScreeningBudgetRows } from "./ScreeningBudgetRows";
+import { RemoteModelNotice } from "./RemoteModelNotice";
 import { SettingInfo } from "./SettingInfo";
 
 type UpdateSettings = (partial: Partial<Settings>) => Promise<void>;
@@ -169,6 +174,7 @@ function LocalModels({
   const [state, setState] = useState<{
     reachable: boolean;
     installed: string[];
+    remote: string[];
   } | null>(null);
   const [pull, setPull] = useState<PullState>(null);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -201,6 +207,10 @@ function LocalModels({
   }
 
   const installed = state?.installed ?? [];
+  const chosenModel = decisions?.ollamaModel ?? "";
+  const forwarded =
+    isOllamaCloudModel(chosenModel) ||
+    isInstalled(chosenModel, state?.remote ?? []);
   const others = installed.filter(
     (m) => !LOCAL_DECISION_MODELS.some((r) => isInstalled(r.name, [m])),
   );
@@ -311,6 +321,7 @@ function LocalModels({
         placeholder="d1:2b"
         onSave={(ollamaModel) => onUpdate({ ollamaModel })}
       />
+      {forwarded && <RemoteModelNotice origin={OLLAMA_CLOUD_ORIGIN} />}
     </div>
   );
 }

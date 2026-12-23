@@ -164,6 +164,28 @@ describe("where an AI repair may go", () => {
     expect(aiRepairAllowed(route, "https://api.openai.com")).toBe(true);
   });
 
+  it("treats a cloud model behind a local Ollama as a cloud provider", () => {
+    const cloudModel: LlmSettings = {
+      provider: "local",
+      model: "gemma4:cloud",
+    };
+    const route = aiRepairRoute(cloudModel, none);
+    expect(route).toEqual({
+      kind: "cloud",
+      provider: "local",
+      origin: "https://ollama.com",
+    });
+    expect(aiRepairAllowed(route, undefined)).toBe(false);
+    expect(aiRepairAllowed(route, "https://ollama.com")).toBe(true);
+    // A copy under another name, reported by the server.
+    expect(aiRepairRoute(llm("local"), none, "https://ollama.com")).toEqual(
+      route,
+    );
+    expect(aiRepairRoute(cloudModel, { ai: { mode: "local-only" } })).toEqual({
+      kind: "off",
+    });
+  });
+
   it("follows the machine-wide policy", () => {
     expect(
       aiRepairRoute(llm("claude"), { ai: { mode: "local-only" } }),

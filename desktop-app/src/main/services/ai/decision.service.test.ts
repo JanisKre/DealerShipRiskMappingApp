@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
   logged: [] as Array<{ provider: string; baseUrl: string; error?: unknown }>,
 }));
 
+// Where a local model runs is tested in ollama-cloud.service.test.ts.
+vi.mock("./ollama-cloud.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ollama-cloud.service")>()),
+  remoteModelOrigin: async () => null,
+  assertModelDestinationAllowed: async () => null,
+}));
 vi.mock("../core/settings.service", () => ({
   getSettings: () => mocks.settings,
   getLlmApiKey: (provider: string) =>
@@ -439,16 +445,25 @@ describe("settings helpers", () => {
 
   it("lists the models installed in Ollama, and says when it is not running", async () => {
     fetchMock.mockResolvedValueOnce(
-      json({ models: [{ name: "d1:2b" }, { name: "clef-flash:latest" }] }),
+      json({
+        models: [
+          { name: "d1:2b" },
+          { name: "clef-flash:latest" },
+          { name: "clef:cloud" },
+          { name: "my-copy:latest", remote_host: "https://ollama.com:443" },
+        ],
+      }),
     );
     expect(await localDecisionModels()).toEqual({
       reachable: true,
-      installed: ["d1:2b", "clef-flash:latest"],
+      installed: ["d1:2b", "clef-flash:latest", "clef:cloud", "my-copy:latest"],
+      remote: ["clef:cloud", "my-copy:latest"],
     });
     fetchMock.mockRejectedValueOnce(new TypeError("connect ECONNREFUSED"));
     expect(await localDecisionModels()).toEqual({
       reachable: false,
       installed: [],
+      remote: [],
     });
   });
 });

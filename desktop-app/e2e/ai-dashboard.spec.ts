@@ -129,6 +129,13 @@ let page: Page;
 
 test.beforeAll(async () => {
   server = createServer((req, res) => {
+    // Not an Ollama: the app asks /api/show whether the model is forwarded.
+    if (!req.url?.endsWith("/chat/completions")) {
+      req.resume();
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {

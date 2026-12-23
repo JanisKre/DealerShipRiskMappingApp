@@ -7,6 +7,12 @@ const mocks = vi.hoisted(() => ({
   tokens: new Map<string, string>(),
 }));
 
+// Where a local model runs is tested in ollama-cloud.service.test.ts.
+vi.mock("./ollama-cloud.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ollama-cloud.service")>()),
+  remoteModelOrigin: async () => null,
+  assertModelDestinationAllowed: async () => null,
+}));
 vi.mock("../core/settings.service", () => ({
   getSettings: () => mocks.settings,
   getLlmApiKey: () => "sk-test",

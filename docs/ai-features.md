@@ -71,8 +71,9 @@ two steps (`src/shared/address-repair.ts`,
 2. **Optional model suggestion** (`llm:addressRepair`) for rows still not
    found. It sends the address text and an opaque row id only (fenced as
    `<addresses>`), at most 50 rows per request. A model on this computer
-   (local provider, or a base URL on localhost; under the policy
-   `local-only` nothing else is possible) is asked directly. A cloud
+   (local provider, or a base URL on localhost, but not an Ollama cloud
+   model; under the policy `local-only` nothing else is possible) is asked
+   directly. A cloud
    provider is asked only after a tick in the preview that names its host
    and says that the addresses are sent; the tick holds for this import
    and is checked again in the main process against the provider's origin
@@ -258,8 +259,10 @@ The connection test also probes what the model can serve and stores the
 result with the model (`llmCapabilities` in the settings):
 
 - context window: Claude from the Models API (`max_input_tokens`); Ollama
-  from `/api/show` (`num_ctx` of the Modelfile, else its 4 096 default),
-  LM Studio from `/api/v0/models/{id}`, llama.cpp from `/props`; otherwise a
+  from `/api/ps` (the window the model is loaded with), else `/api/show`
+  (`num_ctx` of the Modelfile, else its 4 096 default; a cloud model runs
+  with its full window), LM Studio from `/api/v1/models` (older versions:
+  `/api/v0/models/{id}`), llama.cpp from `/props`; otherwise a
   conservative default per provider;
 - image input: what the runtime reports, else one question about a 64×64
   red test image;
@@ -314,6 +317,16 @@ MCP (server, client and an MCP App), A2A and AG-UI are described in
 - The AI policy also gates the connection test and chat lookups of
   external MCP servers and the download of local models through Ollama:
   `off` blocks them, `local-only` allows only this computer.
+- **Ollama cloud models are not local.** Ollama forwards a model named
+  `…:cloud` or `…-cloud` to `ollama.com`, although the app talks to
+  `localhost`. The app recognises them by name and, for any other name, by
+  `remote_host` in Ollama's `/api/show`
+  (`src/main/services/ai/ollama-cloud.service.ts`). They count as a cloud
+  provider: `local-only` blocks them, `allowed-hosts` needs `ollama.com`,
+  the address repair asks for the tick, the record book files them under
+  `ollama.com`, and the settings say so. If Ollama does not answer the
+  question, or another local program forwards requests by itself, the app
+  cannot tell and treats the model as local.
 
 ## Evaluation set
 

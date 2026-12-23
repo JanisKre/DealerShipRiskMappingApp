@@ -115,7 +115,8 @@ Desktop only starts local programs (stdio), so that entry runs the
 `mcp-remote` bridge through `npx` (needs Node.js), pinned to one version
 (`MCP_REMOTE_PACKAGE`) so a newly published release never receives the
 token unreviewed, pointed at the same URL,
-with the header passed in an environment variable. The Claude Desktop entry
+with the header passed in an environment variable and `--no-oauth`, because
+the token is the only sign-in. The Claude Desktop entry
 has not been tested against Claude Desktop.
 
 ### Remote control
@@ -224,6 +225,15 @@ record book as `gateway:ag-ui`. At most two runs at once and 30 per ten minutes
 
 - Streamable HTTP only: HTTPS, or HTTP on this computer. The app starts no
   local programs.
+- **Protocol versions.** The client opens with `server/discover` of revision
+  2026-07-28 and sends version, method, tool name and the parameters a tool
+  marks with `x-mcp-header` as headers. A server that does not know this
+  revision gets the `initialize` handshake with `2025-06-18`; the app
+  remembers that for ten minutes. A refused sign-in (401, 403) is reported
+  at once. Tools with invalid header marks are left out, and a tool that
+  asks back for input is reported as an error, because the app has nothing
+  to answer with. The client is tested against the app's own server and
+  mock servers, not against other vendors' servers.
 - A bearer token per server is stored in the OS keychain. It is deleted
   when the server is removed or its address changes, so it never travels
   to another server.

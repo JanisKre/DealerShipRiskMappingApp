@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { postcodeOf, townOf } from "./address-parts";
-import { isLoopbackUrl, llmEndpointOrigin } from "./llm-config";
+import {
+  OLLAMA_CLOUD_ORIGIN,
+  isLoopbackUrl,
+  isOllamaCloudModel,
+  llmEndpointOrigin,
+} from "./llm-config";
 import type { ManagedPolicy } from "./policy";
 import type { LlmSettings } from "./types";
 
@@ -200,8 +205,9 @@ export const ADDRESS_REPAIR_CONSENT_REQUIRED =
 
 /**
  * Where an AI repair would go. "local": a model on this computer, allowed
- * by default. "cloud": a provider elsewhere, allowed only with the per-run
- * opt-in that names `origin`. "off": no provider, or the machine-wide
+ * by default. "cloud": a provider elsewhere, or a cloud model a local
+ * Ollama forwards to, allowed only with the per-run opt-in that names
+ * `origin`. "off": no provider, or the machine-wide
  * policy forbids AI or allows only local models and the provider is not.
  */
 export type AiRepairRoute =
@@ -212,6 +218,8 @@ export type AiRepairRoute =
 export function aiRepairRoute(
   llm: LlmSettings | undefined,
   policy: ManagedPolicy,
+  /** Where a local server forwards the model, as the server reported it. */
+  remoteOrigin?: string | null,
 ): AiRepairRoute {
   if (!llm?.model.trim() || policy.ai?.mode === "off") return { kind: "off" };
   const origin =
@@ -220,7 +228,12 @@ export function aiRepairRoute(
       : llmEndpointOrigin(llm.provider, llm.baseUrl);
   if (!origin) return { kind: "off" };
   if (llm.provider === "local" || isLoopbackUrl(origin)) {
-    return { kind: "local" };
+    const remote =
+      remoteOrigin ??
+      (isOllamaCloudModel(llm.model) ? OLLAMA_CLOUD_ORIGIN : null);
+    if (!remote) return { kind: "local" };
+    if (policy.ai?.mode === "local-only") return { kind: "off" };
+    return { kind: "cloud", provider: llm.provider, origin: remote };
   }
   if (policy.ai?.mode === "local-only") return { kind: "off" };
   return { kind: "cloud", provider: llm.provider, origin };

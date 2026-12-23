@@ -23,6 +23,7 @@ import {
 import { fetchWithResilience, HttpRequestError } from "../core/http.service";
 import { getSettings, setSettings } from "../core/settings.service";
 import {
+  ANTHROPIC_VERSION,
   chatComplete,
   chatCompleteStream,
   resolveProvider,
@@ -32,6 +33,7 @@ import {
   type StreamResult,
 } from "./llm-client";
 import { withAiPrompt } from "./ai-log.service";
+import { remoteModelOrigin, remoteOriginOf } from "./ollama-cloud.service";
 
 /**
  * The app's own LLM features on top of `llm-client.ts`: connection test and
@@ -149,11 +151,16 @@ async function probeJson(
 /**
  * Ollama `POST /api/show`: `model_info["<arch>.context_length"]` is what the
  * model was trained for, a `PARAMETER num_ctx` in the Modelfile what Ollama
- * runs it with; without one Ollama uses its default window (4 096 tokens
- * unless the user raised `OLLAMA_CONTEXT_LENGTH`). `capabilities` lists
- * "vision" for models that read images.
+ * runs it with; without one Ollama uses its default window, which depends
+ * on the graphics memory and on `OLLAMA_CONTEXT_LENGTH`. `loaded` is the
+ * window of the running model (`ollamaLoadedContext`) and wins; without it
+ * the smallest default (4 096) is assumed. A cloud model runs with its full
+ * window. `capabilities` lists "vision" for models that read images.
  */
-export function ollamaFacts(show: Record<string, unknown>): ServerFacts {
+export function ollamaFacts(
+  show: Record<string, unknown>,
+  loaded?: number,
+): ServerFacts {
   const info = (show.model_info ?? {}) as Record<string, unknown>;
   const trained = Object.entries(info)
     .filter(([key]) => key.endsWith(".context_length"))
@@ -164,7 +171,9 @@ export function ollamaFacts(show: Record<string, unknown>): ServerFacts {
   const numCtx = /(?:^|\n)\s*(?:PARAMETER\s+)?num_ctx\s+(\d+)/i.exec(
     `${parameters}\n${modelfile}`,
   )?.[1];
-  const runtime = numCtx ? Number(numCtx) : DEFAULT_CONTEXT_TOKENS.local;
+  const assumed =
+    trained && remoteOriginOf(show) ? trained : DEFAULT_CONTEXT_TOKENS.local;
+  const runtime = loaded ?? (numCtx ? Number(numCtx) : assumed);
   const capabilities = Array.isArray(show.capabilities)
     ? show.capabilities.filter((c): c is string => typeof c === "string")
     : null;
@@ -177,7 +186,61 @@ export function ollamaFacts(show: Record<string, unknown>): ServerFacts {
 }
 
 /**
- * LM Studio `GET /api/v0/models/{model}`: `max_context_length` is the
+ * Ollama `GET /api/ps`: the window (`context_length`) the running model was
+ * loaded with. The probe runs after a first answer, so the model is loaded.
+ */
+export function ollamaLoadedContext(
+  ps: Record<string, unknown> | null,
+  model: string,
+): number | undefined {
+  const names = new Set([model, `${model}:latest`]);
+  const running = Array.isArray(ps?.models) ? ps.models : [];
+  for (const entry of running as unknown[]) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const m = entry as Record<string, unknown>;
+    if (names.has(String(m.name)) || names.has(String(m.model)))
+      return positiveInt(m.context_length);
+  }
+  return undefined;
+}
+
+/**
+ * LM Studio `GET /api/v1/models` (since 0.4): all models with their loaded
+ * instances. A model is addressed by its key, a variant or the id of a
+ * loaded instance. Null when the list does not have it.
+ */
+export function lmStudioV1Facts(
+  list: Record<string, unknown>,
+  model: string,
+): ServerFacts | null {
+  const models = Array.isArray(list.models) ? (list.models as unknown[]) : [];
+  for (const entry of models) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const m = entry as Record<string, unknown>;
+    const instances = (
+      Array.isArray(m.loaded_instances) ? (m.loaded_instances as unknown[]) : []
+    ).filter(
+      (i): i is { id?: unknown; config?: { context_length?: unknown } } =>
+        typeof i === "object" && i !== null,
+    );
+    const instance = instances.find((i) => i.id === model);
+    const variants = Array.isArray(m.variants) ? m.variants : [];
+    if (m.key !== model && !instance && !variants.includes(model)) continue;
+    const vision = (m.capabilities as { vision?: unknown } | undefined)?.vision;
+    return {
+      ...lmStudioFacts({
+        max_context_length: m.max_context_length,
+        loaded_context_length: (instance ?? instances[0])?.config
+          ?.context_length,
+      }),
+      ...(typeof vision === "boolean" ? { vision: vision ? "yes" : "no" } : {}),
+    };
+  }
+  return null;
+}
+
+/**
+ * LM Studio's older `GET /api/v0/models/{model}`: `max_context_length` is the
  * model's maximum, the loaded window is usually smaller (4 096 by default);
  * a `loaded_context_length`, where the server sends one, wins. `type` is
  * "vlm" for models that read images.
@@ -231,7 +294,7 @@ async function serverFacts(
       {
         headers: {
           ...(p.apiKey ? { "x-api-key": p.apiKey } : {}),
-          "anthropic-version": "2023-06-01",
+          "anthropic-version": ANTHROPIC_VERSION,
         },
       },
     );
@@ -247,7 +310,13 @@ async function serverFacts(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model: p.model }),
   });
-  if (show) return ollamaFacts(show);
+  if (show) {
+    const ps = await probeJson(`${root}/api/ps`);
+    return ollamaFacts(show, ollamaLoadedContext(ps, p.model));
+  }
+  const list = await probeJson(`${root}/api/v1/models`);
+  const listed = list && lmStudioV1Facts(list, p.model);
+  if (listed) return listed;
   const lmStudio = await probeJson(
     `${root}/api/v0/models/${encodeURIComponent(p.model)}`,
   );
@@ -319,6 +388,7 @@ export async function probeLlmCapabilities(): Promise<LlmCapabilities> {
   const facts = await serverFacts(p);
   const vision = facts.vision === "no" ? "no" : await probeVision();
   const json = await probeJsonAnswers();
+  const remoteOrigin = await remoteModelOrigin(p.baseUrl, p.model);
   const llm = getSettings().llm;
   return {
     provider: p.provider,
@@ -327,6 +397,7 @@ export async function probeLlmCapabilities(): Promise<LlmCapabilities> {
     checkedAt: new Date().toISOString(),
     contextTokens: facts.contextTokens ?? DEFAULT_CONTEXT_TOKENS[p.provider],
     contextSource: facts.contextTokens ? "reported" : "default",
+    ...(remoteOrigin ? { remoteOrigin } : {}),
     vision,
     json,
   };
@@ -366,7 +437,7 @@ export async function listLlmModels(): Promise<{
     const res = await fetchWithResilience(`${p.baseUrl}/v1/models?limit=100`, {
       headers: {
         ...(p.apiKey ? { "x-api-key": p.apiKey } : {}),
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": ANTHROPIC_VERSION,
       },
     });
     if (!res.ok) throw new Error(`Claude ${res.status}: ${await res.text()}`);

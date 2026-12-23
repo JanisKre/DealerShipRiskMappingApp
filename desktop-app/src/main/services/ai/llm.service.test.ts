@@ -6,6 +6,12 @@ const mocks = vi.hoisted(() => ({
   apiKey: null as string | null,
 }));
 
+// Where a local model runs is tested in ollama-cloud.service.test.ts.
+vi.mock("./ollama-cloud.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ollama-cloud.service")>()),
+  remoteModelOrigin: async () => null,
+  assertModelDestinationAllowed: async () => null,
+}));
 vi.mock("../core/settings.service", () => ({
   getSettings: () => mocks.settings,
   getLlmApiKey: () => mocks.apiKey,
@@ -401,7 +407,7 @@ describe("non-streamed completions", () => {
   it("reports an answer that stopped at the token limit before any text", async () => {
     mocks.settings = {
       language: "en",
-      llm: { provider: "openai", model: "gpt-5-mini" },
+      llm: { provider: "openai", model: "gpt-6-luna" },
     };
     // Cut off twice: the one repeat with more room did not help either.
     fetchMock.mockImplementation(async () => json({ choices: [cutOff] }));

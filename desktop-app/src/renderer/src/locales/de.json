@@ -670,7 +670,7 @@
       "not-local": "Ein lokales Modell muss auf diesem Computer laufen (localhost oder 127.0.0.1).",
       "insecure": "Ohne Verschlüsselung (http://) nur auf diesem Computer. Für einen Server im Netz bitte https:// verwenden."
     },
-    "baseUrlHint": "Leer lassen, dann gilt die offizielle Adresse des Anbieters. Nur ändern, wenn die IT einen Proxy vorgibt, z. B. http://localhost:6655/openai/v1 (OpenAI/Eigener Server) oder http://localhost:6655/anthropic (Claude).",
+    "baseUrlHint": "Leer lassen, dann gilt die offizielle Adresse des Anbieters. Nur ändern, wenn die IT einen Proxy vorgibt, z. B. http://localhost:6655/openai/v1 (OpenAI/Eigener Server) oder http://localhost:6655/anthropic (Claude). Für die Verarbeitung in der EU bei OpenAI: https://eu.api.openai.com/v1 (braucht ein OpenAI-Projekt mit EU-Datenresidenz).",
     "apiKeySetPlaceholder": "•••••••• (gespeichert) – zum Ersetzen neuen Schlüssel einfügen",
     "apiKeyUnsetPlaceholder": "Schlüssel hier einfügen",
     "natCat": {
@@ -823,14 +823,15 @@
     "apiKeyStored": "Schlüssel verschlüsselt im Schlüsselbund des Betriebssystems gespeichert.",
     "apiKeySaved": "Schlüssel gespeichert",
     "local": {
-      "description": "Die App sucht auf diesem Computer nach einem laufenden Programm für lokale Modelle (Ollama, LM Studio, llama.cpp). Portfoliodaten verlassen das Gerät nicht.",
+      "description": "Die App sucht auf diesem Computer nach einem laufenden Programm für lokale Modelle (Ollama, LM Studio, llama.cpp). Portfoliodaten verlassen das Gerät nicht, außer bei Cloud-Modellen von Ollama (Name mit „:cloud“).",
       "checking": "Wird geprüft…",
       "running_one": "Läuft · {{count}} Modell",
       "running_other": "Läuft · {{count}} Modelle",
       "notFound": "Nicht gefunden",
       "detect": "Erneut suchen",
       "noneRunning": "Keine lokale Laufzeit gefunden. Ollama installieren und starten:",
-      "baseUrlHint": "Nur Adressen auf diesem Rechner (localhost). Leer lassen für Ollama (http://localhost:11434/v1)."
+      "baseUrlHint": "Nur Adressen auf diesem Rechner (localhost). Leer lassen für Ollama (http://localhost:11434/v1).",
+      "remoteModel": "Dieses Modell läuft nicht auf diesem Computer: Ollama leitet jede Anfrage an {{host}} weiter. Die Daten verlassen das Gerät."
     },
     "models": {
       "pick": "Modell wählen ({{count}} verfügbar)",
@@ -841,8 +842,8 @@
       "needBaseUrl": "Base-URL eintragen – danach erscheinen die verfügbaren Modelle hier automatisch.",
       "loading": "Modelle werden geladen…",
       "manualPlaceholderFor": {
-        "openai": "Modell-ID eingeben, z. B. gpt-5-mini",
-        "claude": "Modell-ID eingeben, z. B. claude-sonnet-5-5",
+        "openai": "Modell-ID eingeben, z. B. gpt-6-luna",
+        "claude": "Modell-ID eingeben, z. B. claude-sonnet-5-6",
         "local": "Modellname eingeben, z. B. llama3.2",
         "custom": "Modell-ID des Servers eingeben"
       },

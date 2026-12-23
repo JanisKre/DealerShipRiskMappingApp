@@ -100,6 +100,8 @@ export interface AiCallRecord {
   provider: string;
   model: string;
   baseUrl: string;
+  /** Where the server at `baseUrl` forwards the request, if it does. */
+  destination?: string;
   messages: ReadonlyArray<{ role: string; content: string }>;
   imageCount?: number;
   startedAt: number;
@@ -137,14 +139,15 @@ export function recordAiCall(call: AiCallRecord): void {
     const siteId = call.siteId ?? context.siteId;
     const promptId = call.promptId ?? context.promptId;
     const promptHash = promptHashOf(call.messages);
+    const endpoint = call.destination ?? call.baseUrl;
     sink({
       kind: "model",
       at: new Date(call.startedAt).toISOString(),
       feature: currentAiFeature().slice(0, 80),
       provider: call.provider,
       model: call.model.slice(0, 200),
-      endpointHost: endpointHostOf(call.baseUrl),
-      local: isLoopbackUrl(call.baseUrl),
+      endpointHost: endpointHostOf(endpoint),
+      local: isLoopbackUrl(endpoint),
       status: call.aborted ? "aborted" : call.error == null ? "ok" : "error",
       durationMs: Math.max(0, Date.now() - call.startedAt),
       requestChars,

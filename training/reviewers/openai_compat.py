@@ -11,7 +11,6 @@ def review_sheet(r: Reviewer, png: bytes, count: int) -> SheetResult:
     key = r.key()
     body = {
         "model": r.model,
-        "temperature": 0,
         "messages": [
             {
                 "role": "user",
@@ -22,6 +21,8 @@ def review_sheet(r: Reviewer, png: bytes, count: int) -> SheetResult:
             }
         ],
     }
+    if r.local:  # OpenAI's reasoning models refuse any temperature but the default
+        body["temperature"] = 0
     data = post_json(url, body, {"Authorization": f"Bearer {key}"} if key else {}, r.timeout)
     try:
         text = data["choices"][0]["message"]["content"] or ""

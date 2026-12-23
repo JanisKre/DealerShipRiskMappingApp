@@ -45,11 +45,44 @@ export function isLoopbackUrl(rawUrl: string): boolean {
   );
 }
 
+/** Where Ollama runs its cloud models. */
+export const OLLAMA_CLOUD_ORIGIN = "https://ollama.com";
+
+/**
+ * Whether a model name asks Ollama for a cloud model ("gemma4:cloud",
+ * "gpt-oss:20b-cloud"). A local Ollama accepts the request on this
+ * computer and forwards it to {@link OLLAMA_CLOUD_ORIGIN}, so a loopback
+ * address alone does not mean the data stays here. Same rule as Ollama's
+ * own name parser: the part after the last colon.
+ */
+export function isOllamaCloudModel(model: string): boolean {
+  return /:\s*(?:cloud|[^/:]*-cloud)$/i.test(model.trim());
+}
+
 /** Default endpoints of the cloud providers (no base URL set). */
 export const OFFICIAL_LLM_BASE_URLS = {
   openai: "https://api.openai.com/v1",
   claude: "https://api.anthropic.com",
 } as const;
+
+/**
+ * Whether a base URL is OpenAI's own API: the global address or a regional
+ * one for data residency ("eu.api.openai.com"). Proxies and other
+ * OpenAI-compatible servers are not; they may take other parameters.
+ */
+export function isOpenAiApiUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl?.trim()) return false;
+  try {
+    const url = new URL(rawUrl.trim());
+    return (
+      url.protocol === "https:" &&
+      url.port === "" &&
+      /^(?:[a-z]{2}\.)?api\.openai\.com$/.test(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** The origin of an http(s) URL, or null. */
 export function urlOrigin(rawUrl: string | undefined): string | null {
