@@ -23,7 +23,7 @@ describe("VehiclePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Zahl korrigieren/i }));
     const input = screen.getByRole("spinbutton");
     const save = screen.getByRole<HTMLButtonElement>("button", {
-      name: /^Speichern|speichern$/,
+      name: "Fahrzeugzahl speichern",
     });
     fireEvent.change(input, { target: { value: "" } });
     expect(save.disabled).toBe(true);

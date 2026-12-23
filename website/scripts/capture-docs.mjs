@@ -1341,6 +1341,16 @@ async function appTexts(page, lang) {
   return texts;
 }
 
+/** Marks of earlier runs; empty on the first one. */
+function readMarks(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+}
+
 async function main() {
   const names = process.argv.slice(2);
   const unknown = names.filter((n) => !SHOTS[n]);
@@ -1387,9 +1397,7 @@ async function main() {
 
   fs.mkdirSync(OUT, { recursive: true });
   const marksFile = path.join(OUT, "marks.json");
-  const marks = fs.existsSync(marksFile)
-    ? JSON.parse(fs.readFileSync(marksFile, "utf8"))
-    : {};
+  const marks = readMarks(marksFile);
   const failed = [];
   try {
     for (const lang of LANGS) {

@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream, existsSync } from "fs";
 import {
   copyFile,
   mkdir,
+  open,
   readFile,
   rename,
   stat,
@@ -241,6 +242,21 @@ const MAX_IMPORT_ONNX_BYTES = 1024 ** 3;
 const MAX_IMPORT_MANIFEST_BYTES = 1024 ** 2;
 
 /**
+ * Text of the manifest next to an own model, or null when it is too large.
+ * Size and content come from the same open file, so the path cannot point to
+ * another file in between.
+ */
+async function readImportManifest(path: string): Promise<string | null> {
+  const file = await open(path, "r");
+  try {
+    if ((await file.stat()).size > MAX_IMPORT_MANIFEST_BYTES) return null;
+    return await file.readFile("utf8");
+  } finally {
+    await file.close();
+  }
+}
+
+/**
  * Takes over an own model: an ONNX file with its manifest (`<name>.json`)
  * next to it, as `training/export.py` writes them. The manifest must be
  * valid and name the checksum of exactly this ONNX file; without that the
@@ -261,16 +277,23 @@ export async function importCustomModel(
   ): { ok: false; reason: ModelImportFailure } => ({ ok: false, reason });
   if (extname(onnxPath).toLowerCase() !== ".onnx") return fail("noManifest");
   const manifestPath = onnxPath.replace(/\.onnx$/i, ".json");
-  if (!existsSync(manifestPath)) return fail("noManifest");
-  if ((await stat(manifestPath)).size > MAX_IMPORT_MANIFEST_BYTES) {
-    return fail("invalidManifest");
+  let manifestText: string | null;
+  try {
+    manifestText = await readImportManifest(manifestPath);
+  } catch (err) {
+    return fail(
+      (err as NodeJS.ErrnoException).code === "ENOENT"
+        ? "noManifest"
+        : "invalidManifest",
+    );
   }
+  if (manifestText === null) return fail("invalidManifest");
   if ((await stat(onnxPath)).size > MAX_IMPORT_ONNX_BYTES) {
     return fail("tooLarge");
   }
   let json: unknown;
   try {
-    json = JSON.parse(await readFile(manifestPath, "utf8"));
+    json = JSON.parse(manifestText);
   } catch {
     return fail("invalidManifest");
   }
@@ -290,13 +313,8 @@ export async function importCustomModel(
     if (!(await hasSha256(onnxTmp, manifest.sha256))) {
       return fail("checksumMismatch");
     }
-    await copyFile(manifestPath, manifestTmp);
-    if (
-      parseVehicleModelManifest(JSON.parse(await readFile(manifestTmp, "utf8")))
-        ?.sha256 !== manifest.sha256
-    ) {
-      return fail("invalidManifest");
-    }
+    // Likewise the manifest text that was validated above, not a second read.
+    await writeFile(manifestTmp, manifestText);
     await rename(manifestTmp, manifestTarget);
     await rename(onnxTmp, onnxTarget);
     resetDetector();

@@ -413,6 +413,7 @@ describe("importCustomModel", () => {
     ["noManifest", null],
     ["invalidManifest", "not json"],
     ["invalidManifest", JSON.stringify({ name: "x" })],
+    ["invalidManifest", manifestFor(sha(onnxBytes)) + " ".repeat(1024 ** 2)],
     [
       "noChecksum",
       manifestFor(sha(onnxBytes)).replace(/,"sha256":"[0-9a-f]+"/, ""),
