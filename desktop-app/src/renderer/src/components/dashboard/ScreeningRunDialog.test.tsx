@@ -127,7 +127,7 @@ describe("ScreeningRunDialog", () => {
     expect(deps.aiPlan).not.toHaveBeenCalled();
     expect(deps.askSite).not.toHaveBeenCalled();
     expect(screen.getByText("1 Standort mit offenen Prüfpunkten")).toBeTruthy();
-    expect(screen.getByText("Grundstücksgrenze prüfen: 1")).toBeTruthy();
+    expect(screen.getByText("Betriebsfläche prüfen: 1")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Prüfung starten" }));
     expect(onStartReview).toHaveBeenCalledTimes(1);

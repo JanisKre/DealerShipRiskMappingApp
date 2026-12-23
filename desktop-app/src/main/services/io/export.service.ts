@@ -22,6 +22,8 @@ import {
   isCountUnavailable,
   isImageMissing,
   siteNetHail,
+  summedEalEur,
+  isAssumedLotEstimate,
 } from "@shared/risk-math";
 import { sharedLotTotals } from "@shared/shared-lots";
 import { sessionParameters } from "@shared/parameters";
@@ -392,13 +394,16 @@ function portfolioTotals(session: Session): PortfolioTotals {
   const ds = withoutDeclined(session.dealerships);
   const exposure = estimatedExposure(ds);
   const totalEal = ds.reduce(
-    (s, d) => s + (hasEalBasis(d) ? (d.risk?.eal ?? 0) : 0),
+    (s, d) => s + (hasEalBasis(d) ? summedEalEur(d) : 0),
     0,
   );
   const parameters = sessionParameters(session);
   const totalEalNet = ds.reduce(
     (s, d) =>
-      s + (hasEalBasis(d) ? (siteNetHail(d, parameters).ealNetEur ?? 0) : 0),
+      s +
+      (hasEalBasis(d) && !isAssumedLotEstimate(d)
+        ? (siteNetHail(d, parameters).ealNetEur ?? 0)
+        : 0),
     0,
   );
   const elevatedZoneCount = ds.filter(

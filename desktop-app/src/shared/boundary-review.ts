@@ -21,6 +21,11 @@ export const BOUNDARY_REVIEW_REASONS = [
    * parcels past its edge could not be judged (cascade v17).
    */
   "siteBeyondImage",
+  "addressImprecise",
+  "otherAddress",
+  "noBuilding",
+  "roofVehicles",
+  "sourcesMissing",
   /** A result of the removed fusion/legacy engines failed one of their checks. */
   "legacyEngine",
 ] as const;
@@ -111,13 +116,25 @@ export const MAX_UNEXPLAINED_OUTSIDE_VEHICLES = 5;
  * the audited portfolio. The share was 0.15 until the review calibration:
  * correct large sites had 15–24 % of their lot just outside (neighbouring
  * forecourts), clipped ones 26–49 %.
+ *
+ * Cascade v18, on 160 sites checked in December 2026: between 25 and 35 %
+ * the reason hit 7 correct outlines and 1 wrong one, so the share is 0.35.
+ * A small lot never has ten cars beside it: there half as many vehicles
+ * outside as inside, and at least four, count too (3 wrong outlines that
+ * had passed silently, 2 correct ones).
  */
 export const MIN_OUTSIDE_ROW = 10;
-export const MAX_OUTSIDE_SHARE = 0.25;
+export const MAX_OUTSIDE_SHARE = 0.35;
+export const MIN_OUTSIDE_SMALL_LOT = 4;
+export const MAX_OUTSIDE_SHARE_SMALL_LOT = 0.5;
 
 function tooManyOutside(boundary: BoundaryResult): boolean {
   const outside = boundary.quality?.vehiclesOutsideNearby ?? 0;
   const lot = boundary.quality?.lotVehicles;
   if (lot == null) return outside > MAX_UNEXPLAINED_OUTSIDE_VEHICLES;
-  return outside >= MIN_OUTSIDE_ROW && outside >= MAX_OUTSIDE_SHARE * lot;
+  return (
+    (outside >= MIN_OUTSIDE_ROW && outside >= MAX_OUTSIDE_SHARE * lot) ||
+    (outside >= MIN_OUTSIDE_SMALL_LOT &&
+      outside >= MAX_OUTSIDE_SHARE_SMALL_LOT * lot)
+  );
 }

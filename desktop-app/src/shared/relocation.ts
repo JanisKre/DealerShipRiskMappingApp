@@ -97,7 +97,8 @@ export function siteAtPlace(
   place: SitePlace,
 ): AnalyzedDealership {
   const base = staysOnLot(site, place) ? site : withoutPlaceData(site);
-  const { address: _old, ...rest } = base;
+  // The user placed it: it is no longer a guess near the address.
+  const { address: _old, positionImprecise: _guess, ...rest } = base;
   return {
     ...rest,
     ...(place.address ? { address: place.address } : {}),

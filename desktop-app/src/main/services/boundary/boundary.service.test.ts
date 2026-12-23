@@ -23,11 +23,7 @@ vi.mock("./osm-evidence.service", () => ({
   osmEvidenceBy: mocks.osmEvidenceBy,
 }));
 vi.mock("../imagery/detection/roof-mask.service", () => ({
-  officialBuildingsBy: async () => ({
-    buildings: [],
-    state: null,
-    truncated: false,
-  }),
+  siteBuildingsBy: async () => ({ rings: [], source: "state" }),
 }));
 
 import {

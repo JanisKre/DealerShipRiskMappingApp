@@ -733,15 +733,17 @@ formula are unchanged (`shared/estimates.ts`).
   Correcting the boundaries, or entering a count by hand at both sites, ends
   the notice. Declined sites and fallback circles are left out. The 50 % is an
   assumption, not calibrated. Tests: `shared/shared-lots.test.ts`.
-- **Doubly assumed sites are in no sum.** Where nothing was counted and the
-  lot is the fallback circle, the figure follows from the assumed radius
-  alone (150 m make ≈2,896 vehicles and 72.4 M€) and could outweigh the rest
-  of a portfolio. `isAssumedLotEstimate` (`shared/risk-math.ts`) keeps its
-  vehicles and exposure out of the portfolio sums, accumulations, capacity
+- **Sites with only the fallback circle are in no sum.** The figure follows
+  from the assumed radius: without a count 150 m make ≈2,896 vehicles and
+  72.4 M€, and what the detector counts within the circle includes the
+  street and the neighbours (123 vehicles at a workshop with 3, December
+  2026). `isAssumedLotEstimate` (`shared/risk-math.ts`) keeps its
+  vehicles, exposure and, since boundary cascade v18, its hail EAL
+  (`summedEalEur`) out of the portfolio sums, accumulations, capacity
   use, scenarios and the comparison; the site itself still shows them,
   marked as an estimate, and the tiles and reports say how many sites are
-  left out. A reviewed count, a declared value or a real boundary brings the
-  site back in. Its hail EAL was always 0. Consequence: the sums are too low
+  left out. A reviewed count, a declared value or a real or confirmed
+  boundary brings the site back in. Consequence: the sums are too low
   rather than too high until such a site is reviewed. Tests:
   `components/dashboard/estimates.test.ts`, `SummaryCards.test.tsx`.
 - **Manual count.** Saving a manual vehicle count reports the exposure

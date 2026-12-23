@@ -1,7 +1,7 @@
 import { STATE_CADASTRE_SERVICES } from "@shared/cadastre-sources";
 import type { GermanState } from "@shared/imagery-sources";
 import type { BoundaryGeometry, BoundaryResult } from "@shared/types";
-import { geometryAreaSqm } from "@shared/boundary-geometry-utils";
+import { geometryAreaSqm, outerRings } from "@shared/boundary-geometry-utils";
 import { distanceToRingM, type LonLat } from "./boundary-geometry";
 import type { ParcelFeature } from "../geodata/alkis.service";
 import { addressBaseKeys, addressKeys, sharesAddress } from "./parcel-address";
@@ -274,6 +274,10 @@ function plotBesideRoad(
  */
 const MAP_PARCEL_STATE = "Bayern";
 
+/** Saarland has no parcel map service in the registry; the line its download services ask for. */
+const SAARLAND_ATTRIBUTION =
+  "© GeoBasis DE/LVGL-SL ({year}), dl-de/by-2-0, www.lvgl.saarland.de";
+
 /** State names of the cadastre services → state codes of the source registry. */
 const CADASTRE_STATE_CODES: Record<string, GermanState> = {
   NRW: "NW",
@@ -301,11 +305,14 @@ const CADASTRE_STATE_CODES: Record<string, GermanState> = {
  */
 export function cadastreSourceLine(state: string): string {
   if (state === MAP_PARCEL_STATE)
-    return "ALKIS-Parzellarkarte Bayern © Bayerische Vermessungsverwaltung (CC BY 4.0)";
+    return `ALKIS-Parzellarkarte Bayern © Bayerische Vermessungsverwaltung (${new Date().getFullYear()}), CC BY 4.0, www.geodaten.bayern.de`;
   const code = CADASTRE_STATE_CODES[state];
-  const service = code ? STATE_CADASTRE_SERVICES[code] : undefined;
-  if (!service) return `ALKIS (${state})`;
-  const attribution = service.attribution.replaceAll(
+  const licence =
+    state === "Saarland"
+      ? SAARLAND_ATTRIBUTION
+      : code && STATE_CADASTRE_SERVICES[code]?.attribution;
+  if (!licence) return `ALKIS (${state})`;
+  const attribution = licence.replaceAll(
     "{year}",
     String(new Date().getFullYear()),
   );
@@ -317,7 +324,9 @@ export type SiteProvider =
   | "alkis-vehicle-parcels"
   | "alkis-parcel"
   | "alkis-site-core"
-  | "alkis-site-extended";
+  | "alkis-site-extended"
+  | "alkis-site-neighbour"
+  | "alkis-site-seed";
 
 export function parcelResult(
   geometry: BoundaryGeometry,
@@ -388,6 +397,73 @@ function declined(reason: string): SiteStageOutcome {
     hasLot: false,
     imageTooSmall: false,
   };
+}
+
+/** The yards next to a site that a reviewer may want to add (v18). */
+export const NEIGHBOUR_YARD_LIMITS = {
+  /** A yard this far from the outline is offered: beside it or across a street. */
+  reachM: 25,
+  /** Fewest vehicles on a parcel for it to count as a yard … */
+  minVehicles: 3,
+  /** … and on the whole yard. */
+  minYardVehicles: 5,
+  /** Yards offered, the ones with the most vehicles first. */
+  maxOffered: 2,
+} as const;
+
+/**
+ * Yards near the site that hold vehicles but did not join: groups of
+ * bordering parcels, the fullest first. A dealer's second yard cannot be
+ * told from a neighbour's by the cadastre or the image (docs/
+ * boundary-model.md, "Cascade v18"), so it is offered, not joined.
+ */
+function neighbourYards(
+  graph: SiteGraph,
+  members: ReadonlySet<number>,
+  excluded: (index: number) => boolean,
+  outline: BoundaryGeometry,
+): { parcels: number[]; vehicles: number }[] {
+  const rings = outerRings(outline) as LonLat[][];
+  const near = (index: number): boolean =>
+    graph.parcels[index].ring.some((corner) =>
+      rings.some(
+        (ring) => distanceToRingM(corner, ring) <= NEIGHBOUR_YARD_LIMITS.reachM,
+      ),
+    ) ||
+    rings.some((ring) =>
+      ring.some(
+        (corner) =>
+          distanceToRingM(corner, graph.parcels[index].ring) <=
+          NEIGHBOUR_YARD_LIMITS.reachM,
+      ),
+    );
+  const open = new Set(
+    graph.parcels
+      .map((_, index) => index)
+      .filter(
+        (index) =>
+          !members.has(index) &&
+          !excluded(index) &&
+          graph.vehiclesOn[index].length >= NEIGHBOUR_YARD_LIMITS.minVehicles &&
+          near(index),
+      ),
+  );
+  const yards: { parcels: number[]; vehicles: number }[] = [];
+  for (const start of [...open]) {
+    if (!open.delete(start)) continue;
+    const parcels = [start];
+    for (let i = 0; i < parcels.length; i += 1) {
+      for (const next of graph.shared[parcels[i]].keys()) {
+        if (open.delete(next)) parcels.push(next);
+      }
+    }
+    const vehicles = vehiclesOnParcels(graph, new Set(parcels));
+    if (vehicles >= NEIGHBOUR_YARD_LIMITS.minYardVehicles)
+      yards.push({ parcels, vehicles });
+  }
+  return yards
+    .sort((a, b) => b.vehicles - a.vehicles || a.parcels[0] - b.parcels[0])
+    .slice(0, NEIGHBOUR_YARD_LIMITS.maxOffered);
 }
 
 /**
@@ -626,7 +702,11 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
       !merelyTouches(d.evidence) &&
       !chosen.members.has(d.parcel),
   );
-  const doubts = narrowlyIn.length + narrowlyOut.length;
+  const doubtSqm = [...narrowlyIn, ...narrowlyOut].reduce(
+    (sum, d) => sum + d.evidence.areaSqm,
+    0,
+  );
+  const inDoubt = doubtSqm >= SITE_MODEL.doubtMinShare * shape.areaSqm;
 
   // The image is too small when a parcel of the site lies partly outside
   // it, or when a parcel left out lies mostly outside it and either the
@@ -647,7 +727,7 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
 
   const confidence = !hasLot
     ? CASCADE_CONFIDENCE.parcel
-    : doubts === 0 && !chosen.growth.capped
+    : !inDoubt && !chosen.growth.capped
       ? CASCADE_CONFIDENCE.vehicleParcels
       : CASCADE_CONFIDENCE.vehicleParcelsPartial;
   const joinedCount = chosen.members.size - 1;
@@ -665,20 +745,24 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
   // The two variants a reviewer may want instead: without the parcels in
   // doubt, and with those that narrowly stayed out.
   const alternatives: BoundaryResult[] = [];
-  const variant = (
-    joinAt: number,
+  const offered = [chosen.members];
+  const offer = (
+    members: Set<number>,
     provider: SiteProvider,
     name: string,
   ): void => {
-    const other = grow(joinAt);
     if (
-      other.members.size === chosen.members.size &&
-      [...other.members].every((index) => chosen.members.has(index))
+      offered.some(
+        (other) =>
+          other.size === members.size &&
+          [...other].every((index) => members.has(index)),
+      )
     ) {
       return;
     }
-    const otherShape = geometryOf(other.members);
-    if (!otherShape) return;
+    const otherShape = geometryOf(members);
+    if (!otherShape || otherShape.areaSqm > maxAreaSqm) return;
+    offered.push(members);
     alternatives.push(
       parcelResult(
         otherShape.geometry,
@@ -691,13 +775,30 @@ export function siteStage(input: CascadeInput): SiteStageOutcome {
     );
   };
   if (hasLot) {
-    variant(SITE_MODEL.sureFrom, "alkis-site-core", "ALKIS parcels, sure only");
-    variant(
-      SITE_MODEL.doubtFrom,
+    offer(
+      grow(SITE_MODEL.sureFrom).members,
+      "alkis-site-core",
+      "ALKIS parcels, sure only",
+    );
+    offer(
+      grow(SITE_MODEL.doubtFrom).members,
       "alkis-site-extended",
       "ALKIS parcels with doubtful neighbours",
     );
   }
+  for (const yard of neighbourYards(
+    graph,
+    chosen.members,
+    excluded,
+    shape.geometry,
+  )) {
+    offer(
+      new Set([...chosen.members, ...yard.parcels]),
+      "alkis-site-neighbour",
+      `ALKIS parcels + yard with ${yard.vehicles} vehicles`,
+    );
+  }
+  if (hasLot) offer(new Set([seed]), "alkis-site-seed", "ALKIS parcel");
 
   const parts = [
     `${start}${joinedCount > 0 ? ` + ${joinedCount} adjacent parcel(s)${chosen.enclosed.length > 0 ? ` (${chosen.enclosed.length} enclosed)` : ""}` : ""}, ${Math.round(shape.areaSqm)} m²` +

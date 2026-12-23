@@ -13,6 +13,7 @@ import {
   isCountUnavailable,
   summedExposureEur,
   summedVehicles,
+  summedEalEur,
 } from "@shared/risk-math";
 
 /**
@@ -111,7 +112,7 @@ export function buildSessionContext(
   const sum = (pick: (d: AnalyzedDealership) => number): number =>
     book.reduce((acc, d) => acc + pick(d), 0);
   const totalExposure = sum(summedExposureEur);
-  const totalEal = sum((d) => d.risk?.eal ?? 0);
+  const totalEal = sum(summedEalEur);
   const coverage = ealCoverage(book);
   const totalVehicles = sum(summedVehicles);
   const insured = dealerships.filter((d) => d.insured === true).length;
@@ -125,7 +126,7 @@ export function buildSessionContext(
     const key = String(dealershipHailZone(d)?.zone ?? "n/a");
     const entry = zones.get(key) ?? { n: 0, eal: 0 };
     entry.n += 1;
-    entry.eal += d.risk?.eal ?? 0;
+    entry.eal += summedEalEur(d);
     zones.set(key, entry);
   }
   const zoneLine = [...zones.entries()]
@@ -191,10 +192,7 @@ export function buildSessionContext(
     ...(rest.length
       ? [
           `- … ${rest.length} more locations with together hail EAL ${round(
-            withoutDeclined(rest).reduce(
-              (acc, d) => acc + (d.risk?.eal ?? 0),
-              0,
-            ),
+            withoutDeclined(rest).reduce((acc, d) => acc + summedEalEur(d), 0),
           )} € (not listed${rest.some(isDeclined) ? "; declined ones not in this sum" : ""}).`,
         ]
       : []),

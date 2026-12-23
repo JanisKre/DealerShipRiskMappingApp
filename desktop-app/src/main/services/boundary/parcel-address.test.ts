@@ -40,8 +40,8 @@ describe("addressKeys", () => {
   it("expands a range and stops at the postcode", () => {
     expect(addressKeys("Schwarzwaldstraße 96-98, 68163 Mannheim")).toEqual([
       "schwarzwaldstr|96",
-      "schwarzwaldstr|98",
       "schwarzwaldstr|97",
+      "schwarzwaldstr|98",
     ]);
     expect(addressKeys("Auerbacher Straße 28 - 30")).toContain(
       "auerbacherstr|30",

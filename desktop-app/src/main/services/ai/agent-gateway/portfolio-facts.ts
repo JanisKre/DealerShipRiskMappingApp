@@ -19,6 +19,7 @@ import {
   displayedHailVehicleSource,
   effectiveVehicleCount,
   isCountUnavailable,
+  summedEalEur,
   summedVehicles,
 } from "@shared/risk-math";
 
@@ -176,15 +177,12 @@ export function portfolioSummary(session: Session): PortfolioSummary {
   const rows = session.dealerships.map(locationRow);
   // The totals cover the sites that are not declined, like the dashboard.
   const book = withoutDeclined(session.dealerships);
-  const bookRows = book.map(locationRow);
   const coverage = ealCoverage(book);
   const hailZones: Record<string, number> = {};
   for (const row of rows) {
     const key = row.hailZone == null ? "unknown" : String(row.hailZone);
     hailZones[key] = (hailZones[key] ?? 0) + 1;
   }
-  const sum = (pick: (row: LocationRow) => number | null): number =>
-    bookRows.reduce((total, row) => total + (pick(row) ?? 0), 0);
   return {
     portfolioId: session.id,
     name: session.name,
@@ -193,7 +191,10 @@ export function portfolioSummary(session: Session): PortfolioSummary {
     declined: rows.length - book.length,
     analyzed: coverage.analyzed,
     withHailEal: coverage.withBasis,
-    totalHailEalEur: sum((row) => row.hailEalEur),
+    totalHailEalEur: book.reduce(
+      (total, d) => total + (hasEalBasis(d) ? Math.round(summedEalEur(d)) : 0),
+      0,
+    ),
     totalExposureEur: Math.round(estimatedExposure(book).totalEur),
     totalVehicles: book.reduce((total, d) => total + summedVehicles(d), 0),
     needsReview: rows.filter((row) => row.needsReview).length,

@@ -117,7 +117,7 @@ describe("BoundaryPanel", () => {
     expect(
       screen.queryByRole("button", { name: /Auf Karte bearbeiten/ }),
     ).toBeNull();
-    expect(screen.getByText("Grundstücksgrenze")).toBeTruthy();
+    expect(screen.getByText("Betriebsfläche")).toBeTruthy();
   });
 
   it("offers no restore before an edit", () => {

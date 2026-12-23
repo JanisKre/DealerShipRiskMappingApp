@@ -155,6 +155,12 @@ export const DealershipInputSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lon: z.number().min(-180).max(180).optional(),
   /**
+   * The position is only near the address: the geocoder knew the street or
+   * the town, not the house number. Set by the analysis, which looks the
+   * address up again next time; gone once a user places the site.
+   */
+  positionImprecise: z.boolean().optional(),
+  /**
    * Declared value (sum insured, "Versicherungssumme") of the vehicles on
    * site, EUR. Sets the exposure only while no vehicle count exists (see
    * `exposureSource`); with a count it is compared with the counted

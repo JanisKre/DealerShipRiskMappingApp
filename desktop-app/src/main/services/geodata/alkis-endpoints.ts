@@ -25,6 +25,11 @@ export interface AlkisEndpoint {
   /** Element name of a parcel member, where the answer holds other layers. */
   featureElement?: string;
   /**
+   * Element name of the land-use areas in the same answer, where the parcel
+   * itself carries no land use (parcel-attributes.ts).
+   */
+  landUseElement?: string;
+  /**
    * The service also publishes `ave:NutzungFlurstueck`, the land-use
    * sections of each parcel (same host, search box and CRS). Probed live
    * on 19 November 2026; Sachsen-Anhalt and Schleswig-Holstein list the
@@ -50,7 +55,10 @@ export interface AlkisEndpoint {
  * and Brandenburg. Since cascade v10 (14 November 2026): Mecklenburg-
  * Vorpommern (land use too) and Schleswig-Holstein (address only) in UTM
  * (`utmZone`), Baden-Württemberg from separate layers
- * (bw-parcel-attributes.ts). Berlin and Bremen publish neither field.
+ * (bw-parcel-attributes.ts). Since 23 December 2026 (cascade v18) the same
+ * goes for Berlin, Bremen and the Saarland (`*-parcel-attributes.ts`), and
+ * Schleswig-Holstein's land use is read as well: only Bayern has no
+ * addresses.
  */
 export const ALKIS_ENDPOINTS: Record<string, AlkisEndpoint> = {
   NRW: {
@@ -83,7 +91,8 @@ export const ALKIS_ENDPOINTS: Record<string, AlkisEndpoint> = {
   },
   // The simplified product in SH rejects plain GetFeature on
   // ave:Flurstueck; its bbox stored query works, in EPSG:25832 only, and
-  // returns addresses without land use (probed 14 November 2026).
+  // returns every layer at once: the parcels with their address, and the
+  // land use as areas of its own (used since 23 December 2026).
   "Schleswig-Holstein": {
     url: "https://service.gdi-sh.de/WFS_SH_ALKIS_vereinf_OpenGBD",
     typeName: "ave:Flurstueck",
@@ -92,6 +101,7 @@ export const ALKIS_ENDPOINTS: Record<string, AlkisEndpoint> = {
     storedQuery:
       "http://repository.gdi-de.org/query/adv/produkt/alkis-vereinfacht/2.0/ave-by-bbox",
     featureElement: "Flurstueck",
+    landUseElement: "Nutzung",
     fallback: {
       url: "https://service.gdi-sh.de/SH_INSPIREDOWNLOAD_AI_CP_ALKIS",
       typeName: "cp:CadastralParcel",

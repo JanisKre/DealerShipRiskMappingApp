@@ -90,8 +90,8 @@ export type BoundaryGrowthStop = z.infer<typeof BoundaryGrowthStopSchema>;
 /**
  * Conditions the boundary engine (or the analysis) found that send a result
  * to review on their own, independent of its confidence.
- * - cadastreIncomplete: the cadastre answer was capped and lacks the parcel
- *   at the point.
+ * - cadastreIncomplete: the cadastre answered, but the parcel at the point
+ *   is missing.
  * - noLotAtPoint: vehicles were detected, but none form a lot at the point —
  *   the point may not be where the dealership is.
  * - winterImagery: the image was taken in winter; long shadows hide vehicles.
@@ -103,6 +103,16 @@ export type BoundaryGrowthStop = z.infer<typeof BoundaryGrowthStopSchema>;
  *   have changed since.
  * - pointOffSite: the point lies in woodland or open land with no building
  *   or vehicles near it — its position is almost certainly wrong.
+ * Since cascade v18:
+ * - addressImprecise: the geocoder knew only the street or the town, and
+ *   the outline holds no parcel with the address.
+ * - otherAddress: most of the outline carries other house numbers than the
+ *   dealership's, next to a parcel with its own.
+ * - noBuilding: buildings are known here, but none stands in the outline.
+ * - roofVehicles: many vehicles inside the outline were left out because
+ *   they stand on a building footprint.
+ * - sourcesMissing: building footprints or the cadastre's address and
+ *   land-use layer did not answer; the outline was decided without them.
  */
 export const BoundaryReviewFlagSchema = z.enum([
   "cadastreIncomplete",
@@ -111,6 +121,11 @@ export const BoundaryReviewFlagSchema = z.enum([
   "anchorOffLot",
   "staleImagery",
   "pointOffSite",
+  "addressImprecise",
+  "otherAddress",
+  "noBuilding",
+  "roofVehicles",
+  "sourcesMissing",
 ]);
 export type BoundaryReviewFlag = z.infer<typeof BoundaryReviewFlagSchema>;
 
@@ -152,7 +167,7 @@ export const BoundaryQualitySchema = z.object({
   /** Vehicles the cascade counted as the lot at the point (stage 1 or 2). */
   lotVehicles: z.number().int().nonnegative().optional(),
   /** Review conditions found by the engine or the analysis. */
-  reviewFlags: z.array(BoundaryReviewFlagSchema).max(8).optional(),
+  reviewFlags: z.array(BoundaryReviewFlagSchema).max(16).optional(),
   stoppedBy: BoundaryGrowthStopSchema.optional(),
   /** Engine selected by settings at the time of this result. */
   requestedEngine: BoundaryEngineSchema.optional(),

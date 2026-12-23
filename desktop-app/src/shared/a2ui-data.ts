@@ -15,6 +15,7 @@ import {
   summedExposureEur,
   summedVehicles,
   isCountUnavailable,
+  summedEalEur,
 } from "./risk-math";
 
 /**
@@ -84,7 +85,7 @@ export function measureValue(d: AnalyzedDealership, m: A2uiMeasure): number {
     case "count":
       return 1;
     case "eal":
-      return d.risk?.eal ?? 0;
+      return summedEalEur(d);
     case "exposure":
       return summedExposureEur(d);
     case "vehicles":

@@ -5,6 +5,7 @@ import {
   dealershipHailZone,
   summedExposureEur,
   summedVehicles,
+  summedEalEur,
 } from "./risk-math";
 import { matchRenewalRows } from "./renewal";
 import { declinedCount, isDeclined, withoutDeclined } from "./review-scope";
@@ -145,7 +146,7 @@ function sideTotals(
   for (const d of counted) {
     vehicleSum += vehicles(d) == null ? 0 : summedVehicles(d);
     exposure += summedExposureEur(d);
-    eal += d.risk?.eal ?? 0;
+    eal += summedEalEur(d);
     assetValue += d.assetValue ?? 0;
     limit += d.productLimitEur ?? 0;
   }

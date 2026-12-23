@@ -309,7 +309,7 @@
       },
       "advanced": {
         "title": "Erweitert: Grenz- und Erkennungsschwellen",
-        "description": "Technische Schwellen der Grundstücksgrenze und Fahrzeugerkennung. Nur ändern, wenn du weißt, was sie bewirken."
+        "description": "Technische Schwellen für die Grenze der Betriebsfläche und die Fahrzeugerkennung. Nur ändern, wenn du weißt, was sie bewirken."
       }
     },
     "units": {
@@ -336,7 +336,7 @@
       },
       "capacitySqmPerVehicle": {
         "label": "Fläche pro Fahrzeug",
-        "description": "Annahme für die Stellplatzkapazität des Grundstücks.",
+        "description": "Annahme für die Stellplatzkapazität der Betriebsfläche.",
         "tip": "Wirkt nur auf Stellplatzkapazität und Auslastung, nicht auf Fahrzeugzahl, Exposure oder EAL."
       },
       "pmlDamageFraction10": {
@@ -411,16 +411,16 @@
         "tip": "1,0 entspricht 100 % Auslastung. Werte über 1,0 erlauben den entsprechenden Puffer."
       },
       "alertLowBoundaryConfidence": {
-        "label": "Warnschwelle Sicherheit der Grundstücksgrenze",
-        "description": "Bis einschließlich dieses Werts gilt die Grundstücksgrenze als unsicher."
+        "label": "Warnschwelle Sicherheit der Grenze",
+        "description": "Bis einschließlich dieses Werts gilt die Grenze der Betriebsfläche als unsicher."
       },
       "alertEalPortfolioShare": {
         "label": "Warnschwelle EAL-Anteil",
         "description": "Portfolioanteil, ab dem ein Standort hervorgehoben wird."
       },
       "boundaryReviewConfidence": {
-        "label": "Prüfschwelle Sicherheit der Grundstücksgrenze",
-        "description": "Unterhalb dieser Sicherheit muss die Grundstücksgrenze geprüft werden."
+        "label": "Prüfschwelle Sicherheit der Grenze",
+        "description": "Unterhalb dieser Sicherheit muss die Grenze der Betriebsfläche geprüft werden."
       },
       "boundaryReviewTop2Margin": {
         "label": "Prüfschwelle Abstand zum zweitbesten Vorschlag",
@@ -428,15 +428,15 @@
       },
       "boundaryReviewSourceAgreement": {
         "label": "Prüfschwelle Quellenübereinstimmung",
-        "description": "Mindestübereinstimmung unabhängiger Quellen für die Grundstücksgrenze."
+        "description": "Mindestübereinstimmung unabhängiger Quellen für die Grenze der Betriebsfläche."
       },
       "boundaryNearPointDistanceM": {
         "label": "Maximaler Abstand zum Adresspunkt",
-        "description": "Bis zu diesem Abstand gilt eine Grundstücksfläche noch als nahe am Adresspunkt des Standorts."
+        "description": "Bis zu diesem Abstand gilt ein Flurstück noch als nahe am Adresspunkt des Standorts."
       },
       "syntheticBoundaryRadiusM": {
         "label": "Radius der geschätzten Grenze (Kreis)",
-        "description": "Kreisradius um den Adresspunkt, wenn keine Grundstücksgeometrie gefunden wird."
+        "description": "Kreisradius um den Adresspunkt, wenn keine Flurstücke gefunden werden."
       },
       "detectionConfidence": {
         "label": "Erkennungssicherheit",
@@ -930,7 +930,7 @@
     "advanced": "Erweitert: Firmen-Proxy oder eigene Adresse",
     "detectionModel": {
       "title": "Fahrzeugerkennung",
-      "description": "Ein Erkennungsmodell, das auf diesem Computer die Fahrzeuge im Luftbild zählt. Ohne es schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und markiert sie als Schätzung.",
+      "description": "Ein Erkennungsmodell, das auf diesem Computer die Fahrzeuge im Luftbild zählt. Ohne es schätzt die App die Fahrzeugzahl aus der Betriebsfläche und markiert sie als Schätzung.",
       "summary": "Zählt die Fahrzeuge im Luftbild auf diesem Computer.",
       "badgeInstalled": "Installiert",
       "badgeMissing": "Nicht installiert",
@@ -974,8 +974,8 @@
         "credentials": "Zugangsdaten in der Adresse sind nicht erlaubt.",
         "query-or-fragment": "Bitte nur die Server-Adresse ohne „?“ oder „#“ angeben."
       },
-      "description": "Gebäude, Grundstücksflächen und Händler-Einträge aus OpenStreetMap, der freien Weltkarte. Die App fragt sie über öffentliche Server ab; ein eigener Server ist nur für die IT interessant.",
-      "summary": "Gebäude und Grundstücksflächen aus OpenStreetMap, über öffentliche Server.",
+      "description": "Gebäude, Nutzungsflächen und Händler-Einträge aus OpenStreetMap, der freien Weltkarte. Die App fragt sie über öffentliche Server ab; ein eigener Server ist nur für die IT interessant.",
+      "summary": "Gebäude und Nutzungsflächen aus OpenStreetMap, über öffentliche Server.",
       "badgePublic": "Öffentliche Server",
       "badgeOwn": "Eigener Server"
     },
@@ -1085,7 +1085,7 @@
         "limits": "Lokal gespeichert werden nur die Händler. Overture erscheint etwa monatlich; die App prüft täglich, ob es eine neue Version gibt."
       },
       "osm": {
-        "what": "OpenStreetMap ist die freie Weltkarte. Die App liest daraus Gebäude, Grundstücksflächen und Händler-Einträge, um das Gelände zu finden und Dächer auszublenden.",
+        "what": "OpenStreetMap ist die freie Weltkarte. Die App liest daraus Gebäude, Nutzungsflächen und Händler-Einträge, um das Gelände zu finden und Dächer auszublenden.",
         "when": "Nur wenn deine IT einen eigenen Overpass-Server betreibt, etwa weil die öffentlichen oft ausgelastet sind.",
         "limits": "Die öffentlichen Server haben begrenzte Kapazität; sind sie ausgelastet, nutzt die App nur bereits gespeicherte Daten."
       },
@@ -1106,7 +1106,7 @@
       },
       "detectionModel": {
         "what": "Das Erkennungsmodell findet Fahrzeuge im Luftbild und zählt sie. Es läuft auf diesem Computer; für die Zählung verlässt kein Bild das Gerät.",
-        "when": "Einmal installieren, danach nichts mehr. Ohne Modell schätzt die App die Fahrzeugzahl aus der Grundstücksfläche und kennzeichnet sie als Schätzung.",
+        "when": "Einmal installieren, danach nichts mehr. Ohne Modell schätzt die App die Fahrzeugzahl aus der Betriebsfläche und kennzeichnet sie als Schätzung.",
         "limits": "Auf 60 beschrifteten Händlerstandorten, die es nicht aus dem Training kannte, lag die Zählung des empfohlenen Modells im Mittel 5,2 Fahrzeuge daneben (bei rund 130 Fahrzeugen je Standort); 87 % der Standorte lagen innerhalb von 10 %. Es zählt den Stand am Aufnahmetag und sieht keine Fahrzeuge unter Dächern oder Bäumen."
       },
       "mcp": {
@@ -1117,19 +1117,19 @@
       "agentGateway": {
         "what": "Die Gegenrichtung zu den MCP-Servern oben: Hier stellt die App selbst Daten bereit. Andere KI-Programme auf diesem Computer, etwa Claude Desktop, können dann das Portfolio lesen und, wenn du es erlaubst, die App bedienen.",
         "when": "Wenn du mit Claude oder einem eigenen Agenten über dein Portfolio sprechen willst. Ab Werk ist alles ausgeschaltet.",
-        "limits": "Nur von diesem Computer aus und nur mit Token. Weitergegeben werden Namen, Ort, Hagelzone, Fahrzeugzahlen und EAL, nie Notizen, Straßenadressen, Koordinaten oder Grundstücksgrenzen. Das verbundene Programm kann die Daten an sein eigenes KI-Modell senden."
+        "limits": "Nur von diesem Computer aus und nur mit Token. Weitergegeben werden Namen, Ort, Hagelzone, Fahrzeugzahlen und EAL, nie Notizen, Straßenadressen, Koordinaten oder Grenzen der Betriebsfläche. Das verbundene Programm kann die Daten an sein eigenes KI-Modell senden."
       },
       "imagery": {
         "what": "Die App zählt Fahrzeuge auf einem Luftbild je Standort. „Automatisch“ nimmt das schärfste aktuelle Bild: in 15 Bundesländern das amtliche Luftbild mit 10–20 cm pro Pixel. Esri zeigt in Deutschland an rund der Hälfte der Autohäuser selbst amtliche Luftbilder, meist von 2020/21, an der anderen Hälfte nur Bilder mit 30–50 cm (Stichprobe von 200 Standorten, November 2026).",
         "when": "Fast nie. „Esri World Imagery“ zum Vergleichen oder kurz, wenn ein Landesdienst gestört ist; „Eigene Quelle“, wenn du einen lizenzierten Bilddienst hast.",
-        "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test auf 20 Grundstücken zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
+        "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test an 20 Standorten zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
       }
     }
   },
   "model": {
     "title": "Fahrzeugerkennungsmodell installieren",
     "statusTitle": "Fahrzeugerkennungsmodell",
-    "description": "Ohne dieses Modell schätzt die App die Fahrzeugzahl nur anhand der Grundstücksfläche, statt die Fahrzeuge im Luftbild zu zählen.",
+    "description": "Ohne dieses Modell schätzt die App die Fahrzeugzahl nur anhand der Betriebsfläche, statt die Fahrzeuge im Luftbild zu zählen.",
     "idle": "Wird einmalig von Hugging Face geladen (ca. 40 MB), gegen seine Prüfsumme geprüft und lokal gespeichert.",
     "done": "Erkennungsmodell installiert – die Fahrzeugerkennung ist jetzt aktiv.",
     "downloadFailed": "Download fehlgeschlagen: {{error}}",
@@ -1180,7 +1180,7 @@
     "alert": {
       "highEal": "Verursacht {{share}} % der Hagel-EAL des Portfolios.",
       "overcapacity": "Stellplätze überbelegt ({{utilisation}} % der Stellplatzkapazität).",
-      "lowBoundaryConfidence": "Unsichere Grundstücksgrenze – Quelle: {{source}}.",
+      "lowBoundaryConfidence": "Unsichere Grenze der Betriebsfläche – Quelle: {{source}}.",
       "noDetection": "Keine Fahrzeuge erkannt – Grenze und Luftbild prüfen.",
       "noImage": "Fahrzeuge nicht gezählt – es war kein Luftbild ladbar. Standort neu analysieren.",
       "highHailZone": "Liegt in Hagelzone {{zone}}.",
@@ -1242,7 +1242,7 @@
         "hail": "Hagel",
         "total": "Summe"
       },
-      "boundaryTitle": "Grundstücksgrenze",
+      "boundaryTitle": "Betriebsfläche",
       "boundaryReviewLabel": "Grenze prüfen",
       "boundaryExcludePartAction": "Zusatzteil ausschließen",
       "boundarySource": {
@@ -1401,7 +1401,7 @@
       "attentionBoundaryDetail": "Die Grenze bestimmt, welche Fahrzeuge zählen. Bestätige sie oder wähle eine andere.",
       "attentionBoundaryAction": "Zur Grenze",
       "attentionModelTitle": "Fahrzeugzahl nur geschätzt",
-      "attentionModelDetail": "Die Fahrzeugerkennung ist nicht eingerichtet. Die Zahl ist Grundstücksfläche ÷ Stellfläche je Fahrzeug, keine Zählung. Ohne Fahrzeugzahl gibt es keine Hagel-EAL.",
+      "attentionModelDetail": "Die Fahrzeugerkennung ist nicht eingerichtet. Die Zahl ist Betriebsfläche ÷ Stellfläche je Fahrzeug, keine Zählung. Ohne Fahrzeugzahl gibt es keine Hagel-EAL.",
       "attentionModelAction": "Fahrzeugerkennung einrichten",
       "attentionImageryTitle_one": "Luftbild ist {{count}} Jahr alt",
       "attentionImageryTitle_other": "Luftbild ist {{count}} Jahre alt",
@@ -1430,6 +1430,8 @@
         "vehicleParcels": "Flurstücke des Standorts",
         "siteCore": "Nur sichere Flurstücke",
         "siteExtended": "Mit unsicheren Nachbarflurstücken",
+        "siteNeighbour": "Mit Nachbarfläche ({{count}} Fahrzeuge)",
+        "siteSeed": "Nur Flurstück am Punkt",
         "vehicleHull": "Fahrzeug-Umriss",
         "parcel": "Flurstück am Punkt",
         "osmDealerArea": "OSM-Händlerfläche",
@@ -1487,19 +1489,25 @@
       "reportFailed": "Bericht konnte nicht erstellt werden",
       "boundaryReviewReason": {
         "synthetic": "keine Quelle am Punkt, nur eine geschätzte Grenze (Kreis)",
-        "lowConfidence": "geringe Sicherheit der Quelle",
-        "pointOutside": "der Punkt liegt außerhalb der Grenze",
-        "vehiclesOutside": "eine Fahrzeugreihe steht knapp außerhalb",
-        "cadastreIncomplete": "Kataster unvollständig, das Flurstück am Punkt fehlt",
+        "lowConfidence": "die Grenze ist unsicher – mit den anderen Vorschlägen vergleichen oder anpassen",
+        "pointOutside": "der Punkt liegt außerhalb der Grenze – Lage des Punkts prüfen",
+        "vehiclesOutside": "knapp außerhalb stehen auffällig viele Fahrzeuge – prüfen, ob diese Fläche dazugehört",
+        "cadastreIncomplete": "Kataster unvollständig, das Flurstück am Punkt fehlt – später neu analysieren oder selbst einzeichnen",
         "noLotAtPoint": "am Punkt stehen keine Fahrzeuge eines Betriebs – Lage des Punkts prüfen",
         "winterImagery": "Winterbild: Fahrzeuge im Schatten können fehlen",
         "legacyEngine": "mit einer älteren Version erkannt – neu analysieren",
-        "anchorOffLot": "der Punkt liegt neben dem Gelände mit den Fahrzeugen – Grundstück prüfen",
+        "anchorOffLot": "der Punkt liegt neben dem Gelände mit den Fahrzeugen – prüfen, welche Fläche dem Betrieb gehört",
         "staleImagery": "Luftbild ist mehrere Jahre alt – das Gelände kann sich verändert haben",
         "pointOffSite": "der Punkt liegt im Wald oder auf freiem Feld, ohne Gebäude oder Fahrzeuge – Position korrigieren",
-        "siteBeyondImage": "der Standort reicht über das Luftbild hinaus – angrenzende Flurstücke prüfen"
+        "siteBeyondImage": "der Standort reicht über das Luftbild hinaus – angrenzende Flurstücke prüfen",
+        "addressImprecise": "nur die Straße oder der Ort wurde gefunden, nicht die Hausnummer – Lage des Punkts prüfen",
+        "otherAddress": "der größte Teil der Fläche trägt andere Hausnummern – prüfen, ob Nachbarbetriebe mit drin sind",
+        "noBuilding": "auf der Fläche steht kein Gebäude – prüfen, ob das Hauptgelände fehlt",
+        "roofVehicles": "viele Fahrzeuge stehen laut Kataster auf einem Gebäude und zählen nicht mit – Parkdeck, Vordach oder Abriss prüfen",
+        "sourcesMissing": "Gebäude, Adressen oder Nutzungsarten waren nicht abrufbar – später neu analysieren"
       },
       "boundaryReviewBecause": "Grund: {{reasons}}",
+      "boundaryEstimateNote": "Geschätzt aus Kataster und Luftbild. Kein Nachweis über Eigentum oder Grundstücksgrenzen.",
       "kpiNoRank": "kein Rang ohne Fahrzeugzahl",
       "kpiVehiclesAreaEstimate": "flächenbasierte Schätzung",
       "vehicleCountSave": "Fahrzeugzahl speichern",
@@ -1511,7 +1519,7 @@
       "kpiVehiclesDetectedOn": "gezählt · Luftbild {{date}}",
       "kpiExposure": "Exposure (Fahrzeugbestand)",
       "kpiExposurePerVehicle": "Ø {{value}} je Fahrzeug",
-      "reanalyzingHint": "Luftbild, Grundstücksgrenze, Fahrzeuge und Hagel-EAL werden neu berechnet. Das dauert meist 10–30 Sekunden.",
+      "reanalyzingHint": "Luftbild, Betriebsfläche, Fahrzeuge und Hagel-EAL werden neu berechnet. Das dauert meist 10–30 Sekunden.",
       "reportPreparingHint": "Der Bericht wird erstellt – im sich öffnenden Fenster den Speicherort wählen.",
       "kpiExposureDeclared": "angegebener Wert aus dem Import",
       "previewCurrent": "Aktuelle Grenze",
@@ -1716,8 +1724,8 @@
         "partial": "teils unveränderte Standardwerte",
         "hailModel": "aus dem Hagelmodell"
       },
-      "assumedLots_one": "{{count}} Standort ohne Zählung und echte Grenze nicht mitgezählt",
-      "assumedLots_other": "{{count}} Standorte ohne Zählung und echte Grenze nicht mitgezählt",
+      "assumedLots_one": "{{count}} Standort ohne erkannte Betriebsfläche (nur Ersatzkreis) nicht mitgezählt",
+      "assumedLots_other": "{{count}} Standorte ohne erkannte Betriebsfläche (nur Ersatzkreis) nicht mitgezählt",
       "sharedLots_one": "{{sites}} Standorte teilen sich ein Gelände, {{count}} Fahrzeug doppelt gezählt",
       "sharedLots_other": "{{sites}} Standorte teilen sich ein Gelände, {{count}} Fahrzeuge doppelt gezählt"
     },
@@ -1790,7 +1798,7 @@
       "loadDay": "{{day}} laden",
       "loadBatch": "Die nächsten {{days}} Tage laden",
       "dayInput": "Echter Unwettertag",
-      "stationNote": "Ein Tag aus der Radarklimatologie („Historisch“) zählt einen Standort nur, wenn ein Zellumriss an ihm vorbeizieht. Hagel an der nächsten Wetterstation ist kein Treffer am Grundstück, daher kann ein solcher Tag 0 Standorte zeigen."
+      "stationNote": "Ein Tag aus der Radarklimatologie („Historisch“) zählt einen Standort nur, wenn ein Zellumriss an ihm vorbeizieht. Hagel an der nächsten Wetterstation ist kein Treffer am Standort, daher kann ein solcher Tag 0 Standorte zeigen."
     },
     "zones": {
       "title": "Hagelzonen-Verteilung",
@@ -1824,7 +1832,7 @@
         "high-eal": "Standort verursacht ≥ {{share}} der Hagel-EAL des Portfolios (nur Standorte mit Fahrzeugzahl; erst ab 5 gezählten Standorten, von denen mindestens die Hälfte gezählt ist)",
         "accumulation": "Kumulation (verkettet über Nachbarn ≤ {{radius}} km) mit Exposure ≥ {{threshold}}; ist mehr als die Hälfte des Exposures geschätzt: „Prüfen – Datenbasis geschätzt“",
         "overcapacity": "Auslastung > {{utilisation}} der geschätzten Stellplatzkapazität",
-        "low-boundary-confidence": "Sicherheit der Grundstücksgrenze ≤ {{confidence}}",
+        "low-boundary-confidence": "Sicherheit der Grenze der Betriebsfläche ≤ {{confidence}}",
         "no-detection": "0 Fahrzeuge erkannt",
         "no-image": "Für die Zählung war kein Luftbild ladbar",
         "estimated-hail-zone": "Keine PLZ-Hagelzone – Zone aus Wetterdaten geschätzt"
@@ -1859,7 +1867,7 @@
       "vehicleSource": {
         "manual": "Fahrzeugzahl manuell geprüft.",
         "detected": "Fahrzeugzahl aus der Luftbild-Erkennung.",
-        "estimated": "Fahrzeugzahl aus der Grundstücksfläche geschätzt (keine Fahrzeugerkennung).",
+        "estimated": "Fahrzeugzahl aus der Betriebsfläche geschätzt (keine Fahrzeugerkennung).",
         "assetValue": "Fahrzeugzahl aus dem angegebenen Wert aus dem Import abgeleitet.",
         "none": "Keine Fahrzeugzahl verfügbar."
       },
@@ -1952,13 +1960,13 @@
       },
       "review": {
         "what": "Standorte, die ein Underwriter genauer ansehen sollte, mit der Regel, die den Hinweis ausgelöst hat.",
-        "how": "Kritisch: Hagelzone ≥ {{zone}}; Kumulation, verkettet über Nachbarn ≤ {{radius}} km, mit Exposure ≥ {{threshold}} – ist mehr als die Hälfte dieses Exposures geschätzt, lautet der Hinweis „Prüfen – Datenbasis geschätzt“. Warnung zur Konzentration: Standort mit Anteil an der Hagel-EAL des Portfolios ≥ {{share}} (nur Standorte mit Fahrzeugzahl, erst ab 5 gezählten Standorten und wenn mindestens die Hälfte der Standorte eine Fahrzeugzahl hat). Datenqualität: Stellplätze zu mehr als {{utilisation}} ausgelastet, Sicherheit der Grundstücksgrenze ≤ {{confidence}}, 0 erkannte Fahrzeuge, geschätzte Hagelzone. Schwellen unter „Parameter“.",
+        "how": "Kritisch: Hagelzone ≥ {{zone}}; Kumulation, verkettet über Nachbarn ≤ {{radius}} km, mit Exposure ≥ {{threshold}} – ist mehr als die Hälfte dieses Exposures geschätzt, lautet der Hinweis „Prüfen – Datenbasis geschätzt“. Warnung zur Konzentration: Standort mit Anteil an der Hagel-EAL des Portfolios ≥ {{share}} (nur Standorte mit Fahrzeugzahl, erst ab 5 gezählten Standorten und wenn mindestens die Hälfte der Standorte eine Fahrzeugzahl hat). Datenqualität: Stellplätze zu mehr als {{utilisation}} ausgelastet, Sicherheit der Grenze der Betriebsfläche ≤ {{confidence}}, 0 erkannte Fahrzeuge, geschätzte Hagelzone. Schwellen unter „Parameter“.",
         "limits": "Regelbasiert und ohne Gewichtung – ein Hinweis ist ein Prüfauftrag, keine Ablehnung."
       },
       "table": {
         "what": "Alle Standorte des Portfolios mit Hagelzone, Fahrzeugen, Exposure und Hagel-EAL.",
         "how": "Spaltenköpfe anklicken zum Sortieren. Das Suchfeld durchsucht nur diese Tabelle; die übrigen Kacheln folgen den Portfolio-Filtern oberhalb.",
-        "limits": "Fahrzeugzahl und Exposure stammen aus der Luftbild-Erkennung oder, ohne Erkennungsmodell, aus der Grundstücksfläche (mit ≈ markiert). Eine Hagel-EAL gibt es nur mit Fahrzeugzahl; Standorte ohne sie stehen bei Sortierung nach EAL nach Exposure hinter den gezählten. Screening-Schätzungen."
+        "limits": "Fahrzeugzahl und Exposure stammen aus der Luftbild-Erkennung oder, ohne Erkennungsmodell, aus der Betriebsfläche (mit ≈ markiert). Eine Hagel-EAL gibt es nur mit Fahrzeugzahl; Standorte ohne sie stehen bei Sortierung nach EAL nach Exposure hinter den gezählten. Screening-Schätzungen."
       },
       "changes": {
         "what": "Was sich an den Standorten seit ihrer letzten Analyse geändert hat: neuere Luftbilder, Radar-Hagel in der Nähe, offene Prüfpunkte.",
@@ -1976,12 +1984,12 @@
         "limits": "Standorte, deren Analyse noch läuft, zählen mit, haben aber noch keine Zahlen (siehe „vorläufig“)."
       },
       "vehicles": {
-        "what": "Fahrzeuge auf den Grundstücken der angezeigten Standorte.",
-        "how": "Je Standort die von Hand eingetragene Fahrzeugzahl, sonst die Zählung der Fahrzeugerkennung auf dem Luftbild; ohne Erkennungsmodell wird sie aus der Grundstücksfläche geschätzt (≈).",
-        "limits": "Eine Momentaufnahme zum Aufnahmedatum des Luftbilds; der Bestand auf einem Grundstück schwankt übers Jahr. Flächenschätzungen sind grob."
+        "what": "Fahrzeuge auf den Betriebsflächen der angezeigten Standorte.",
+        "how": "Je Standort die von Hand eingetragene Fahrzeugzahl, sonst die Zählung der Fahrzeugerkennung auf dem Luftbild; ohne Erkennungsmodell wird sie aus der Betriebsfläche geschätzt (≈).",
+        "limits": "Eine Momentaufnahme zum Aufnahmedatum des Luftbilds; der Bestand eines Standorts schwankt übers Jahr. Flächenschätzungen sind grob."
       },
       "exposure": {
-        "what": "Wert der Fahrzeuge auf den Grundstücken der angezeigten Standorte: der Betrag, den ein Hagelunwetter beschädigen kann.",
+        "what": "Wert der Fahrzeuge auf den Betriebsflächen der angezeigten Standorte: der Betrag, den ein Hagelunwetter beschädigen kann.",
         "how": "Je Standort: Fahrzeugzahl × Wert je Fahrzeug (unter „Parameter“) oder der im Import angegebene Wert, wo er eine Flächenschätzung ersetzt. Summiert über die angezeigten Standorte.",
         "limits": "Der Wert je Fahrzeug ist ein Durchschnitt, nicht der tatsächliche Wert des Bestands; mit ≈ markierte Zahlen beruhen auf Schätzungen. Keine Versicherungssumme."
       },
@@ -2011,7 +2019,7 @@
       "pending": "Noch nicht analysiert",
       "estimate": {
         "mark": "geschätzt",
-        "vehicles": "Fahrzeugzahl aus der Grundstücksfläche geschätzt (keine Fahrzeugerkennung); das Exposure folgt daraus. Eine Hagel-EAL gibt es ohne Fahrzeugzahl nicht.",
+        "vehicles": "Fahrzeugzahl aus der Betriebsfläche geschätzt (keine Fahrzeugerkennung); das Exposure folgt daraus. Eine Hagel-EAL gibt es ohne Fahrzeugzahl nicht.",
         "boundary": "Geschätzte Grenze (Kreis um den Adresspunkt); Fläche und Fahrzeugzahl hängen vom angenommenen Radius ab."
       }
     },
@@ -2381,7 +2389,7 @@
       "basemapTerrain": "Gelände",
       "parcelsLayerLabel": "Flurstücke (ALKIS)",
       "parcelsLayerHint": "Nur zur Orientierung, kein amtlicher Nachweis. In allen Ländern außer dem Saarland.",
-      "boundariesLayerLabel": "Grundstücksgrenzen",
+      "boundariesLayerLabel": "Betriebsflächen",
       "nearbyInsuredLayerLabel": "Versicherte Nachbarn",
       "accumulationClustersLayerLabel": "Kumulationen",
       "hailZonesLayerLabel": "Hagelzonen (PLZ)",
@@ -2426,7 +2434,7 @@
         "changed": "Zählung nicht übernommen: Grenze oder Zählung des Standorts wurden währenddessen geändert."
       },
       "imageryVersionShown": "Angezeigt:",
-      "boundariesLayerOffHint": "Blende die Ebene „Grundstücksgrenzen“ ein, um Grenzen zu bearbeiten.",
+      "boundariesLayerOffHint": "Blende die Ebene „Betriebsflächen“ ein, um Grenzen zu bearbeiten.",
       "detectionNeedsSelectionHint": "Wähle einen Standort auf der Karte oder in der Liste.",
       "detectionLayerOffHint": "Blende die Ebene „Fahrzeuge“ ein, um Fahrzeuge zu prüfen.",
       "editSectionTitle": "Bearbeiten",
@@ -3122,7 +3130,7 @@
     "finished": "Alle Prüfpunkte erledigt",
     "alreadyReviewed": "Bereits als geprüft markiert.",
     "reason": {
-      "boundary": "Grundstücksgrenze prüfen",
+      "boundary": "Betriebsfläche prüfen",
       "imagery": "Luftbild veraltet",
       "underwriting": "Underwriting-Hinweis",
       "boundaryAi": "Grenze passt laut Bildprüfung nicht",
@@ -3452,7 +3460,7 @@
       "averageStock": "Wie hoch ist der durchschnittliche Fahrzeugbestand im Jahresverlauf (Neu-, Gebraucht- und Vorführwagen)?",
       "seasonalPeak": "Der Standort liegt in Hagelzone {{zone}}: Wie hoch ist der Bestand in den Monaten Mai bis August?",
       "hailWarning": "Gibt es einen Ablauf bei Unwetter- oder Hagelwarnung, etwa das Umparken von Fahrzeugen unter Dach?",
-      "lotExtent": "Welche Flächen gehören zum Betriebsgelände, auch Neben- und Ausstellungsflächen abseits des Hauptgrundstücks?",
+      "lotExtent": "Welche Flächen gehören zum Betriebsgelände, auch Neben- und Ausstellungsflächen abseits des Hauptgeländes?",
       "siteChanges": "Hat sich das Gelände seit {{year}} baulich verändert (neue Hallen, Überdachungen, Erweiterungen)?",
       "pastLosses": "Gab es in den letzten {{years}} Jahren Hagelschäden am Fahrzeugbestand? Wenn ja: wann und in welcher Höhe?"
     },
@@ -3460,7 +3468,7 @@
       "always": "Grundfrage zum Hagelrisiko",
       "estimatedStock": "Fahrzeugzahl geschätzt oder Bildstand untypisch",
       "highZone": "hohe Hagelzone",
-      "boundary": "Grundstücksgrenze zu prüfen",
+      "boundary": "Betriebsfläche zu prüfen",
       "oldImage": "Luftbild mehrere Jahre alt",
       "modelSawProtection": "Bildmodell sieht Hagelschutz, noch nicht bestätigt",
       "boundaryAnswer": "laut Standort-Fragen passt die Grenze nicht",
@@ -3669,8 +3677,8 @@
       "notAnalyzed": "Der Standort ist noch nicht analysiert.",
       "noVehicleCount": "Auf dem Gelände wurden keine Fahrzeuge gezählt; ohne Zählung gibt es keinen Hagel-EAL.",
       "estimatedVehicles": "Die Fahrzeugzahl ist aus der Fläche geschätzt, nicht gezählt.",
-      "syntheticBoundary": "Die Grundstücksgrenze ist ein Ersatzkreis um den Punkt mit angenommenem Radius.",
-      "boundaryReview": "Die Grundstücksgrenze ist zur Prüfung markiert (Sicherheit {{confidence}} %) und nicht bestätigt.",
+      "syntheticBoundary": "Die Grenze der Betriebsfläche ist ein Ersatzkreis um den Punkt mit angenommenem Radius.",
+      "boundaryReview": "Die Grenze der Betriebsfläche ist zur Prüfung markiert (Sicherheit {{confidence}} %) und nicht bestätigt.",
       "staleImagery": "Gezählt wurde auf einem Luftbild von {{year}}, rund {{age}} Jahre alt.",
       "stockSnapshot": "Auf {{images}} archivierten Bildern lag der Bestand zwischen {{low}} und {{high}} Fahrzeugen (Median {{median}}); die verwendete Zählung ist kein typischer Tag.",
       "singleImage": "Die Zählung stammt von einem einzigen Luftbild, also dem Bestand eines Tages.",
@@ -3842,7 +3850,7 @@
       "stockHigh": "Höchster Bestand",
       "boundarySource": "Quelle der Grenze",
       "boundaryConfidencePct": "Sicherheit der Grenze (%)",
-      "lotAreaSqm": "Grundstücksfläche (m²)",
+      "lotAreaSqm": "Betriebsfläche (m²)",
       "deductibleEur": "Selbstbehalt (€)",
       "productLimitEur": "Höchstentschädigung (€)",
       "analyzedOn": "Analysiert am",
@@ -4030,7 +4038,7 @@
     "rotateToken": "Neues Token",
     "tokenRotated": "Neues Token erzeugt",
     "tokenRotatedHint": "Das alte gilt nicht mehr.",
-    "privacy": "Weitergegeben werden Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellenangaben. Nie weitergegeben werden Notizen, Straßenadressen, Koordinaten und Grundstücksgrenzen. Ein verbundenes Werkzeug kann diese Daten an sein eigenes KI-Modell senden.",
+    "privacy": "Weitergegeben werden Namen, Postleitzahl und Ort, Hagelzone, Fahrzeugzahlen, EAL, Exposure und Quellenangaben. Nie weitergegeben werden Notizen, Straßenadressen, Koordinaten und Grenzen der Betriebsfläche. Ein verbundenes Werkzeug kann diese Daten an sein eigenes KI-Modell senden.",
     "claudePrompt": "Binde die Desktop-App „Dealership Risk Mapping“ als MCP-Server ein. Führe dazu diesen Befehl im Terminal aus:\n\n{{command}}\n\nPrüfe danach mit „claude mcp list“, dass „dealership-risk“ verbunden ist. Rufe dann das Werkzeug portfolio_summary auf und fasse mein Portfolio in drei Sätzen zusammen. Die App muss dabei geöffnet sein. Alle Beträge sind Screening-Schätzungen, keine Zeichnungsentscheidung.",
     "claude": {
       "title": "In Claude einbinden",
@@ -4086,7 +4094,7 @@
       "canopy": "Stehen Fahrzeuge unter Carports oder Überdachungen?",
       "parkingStructure": "Gibt es ein Parkhaus oder Parkdeck auf dem Gelände?",
       "openAirShare": "Wie viele Fahrzeuge stehen im Freien?",
-      "boundaryFits": "Passt die Grundstücksgrenze zum Betriebsgelände?",
+      "boundaryFits": "Passt die eingezeichnete Betriebsfläche zum tatsächlichen Betriebsgelände?",
       "construction": "Wird auf dem Gelände gebaut?",
       "dealershipVisible": "Ist auf dem Luftbild ein Autohaus oder Fahrzeuglager zu erkennen?"
     },

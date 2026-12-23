@@ -140,6 +140,7 @@ const NOT_REQUESTED = new Set([
   "www.w3.org",
   "www.opengis.net",
   "inspire.ec.europa.eu",
+  "www.adv-online.de",
   "schemas.openxmlformats.org",
   // A WFS stored-query identifier, sent as a parameter.
   "repository.gdi-de.org",

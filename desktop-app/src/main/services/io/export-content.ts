@@ -111,8 +111,8 @@ const LABELS = {
       `${sites} Standorte teilen sich ein Gelände, ${vehicles} Fahrzeuge doppelt gezählt`,
     assumedLots: (count: number) =>
       count === 1
-        ? "1 Standort ohne Zählung und ohne echte Grenze nicht mitgezählt"
-        : `${count} Standorte ohne Zählung und ohne echte Grenze nicht mitgezählt`,
+        ? "1 Standort ohne erkannte Betriebsfläche (nur Ersatzkreis) nicht mitgezählt"
+        : `${count} Standorte ohne erkannte Betriebsfläche (nur Ersatzkreis) nicht mitgezählt`,
     frequencySource: {
       hailModel: "Hagelmodell (Ereignisse am Standort)",
       postcode: "PLZ-Schadentabelle",
@@ -167,7 +167,7 @@ const LABELS = {
       ealNet: "Hagel-EAL netto (EUR/Jahr)",
       scenarioGross: "Schadenszenario brutto (EUR)",
       scenarioNet: "Schadenszenario netto (EUR)",
-      boundarySource: "Quelle Grundstücksgrenze",
+      boundarySource: "Quelle Betriebsfläche",
       boundaryConfidence: "Konfidenz Grenze",
       confidence: "Konfidenz Ergebnis",
       modelVersion: "Modellversion",
@@ -218,7 +218,7 @@ const LABELS = {
         ? PLAIN_METHOD.de.net(m)
         : `Netto-Sicht: je Ereignis zählt der Schaden abzüglich Selbstbehalt, höchstens bis zur Höchstentschädigung (netto = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung)). Hagel-EAL netto ≈ λ × Σ p·min(max(N·S − Selbstbehalt, 0), Höchstentschädigung); eine Näherung, weil die EAL aus Jahresfrequenz × mittlerem Schaden je Klasse entsteht und keine Verteilung der Ereignisschäden kennt; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Ereignis alle Fahrzeuge auf dem Gelände trifft. Schadenszenario = Exposure × ${m.scenarioPct}.`,
       `Hagelzonen: ${m.hailZones}.`,
-      `Exposure = Fahrzeuge × Wert je Fahrzeug: Portfoliowert ${m.vehicleValue} €${m.ownValueSites > 0 ? ` (Standorte mit eigenem Wert: ${m.ownValueSites})` : ""}. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Grundstücksfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
+      `Exposure = Fahrzeuge × Wert je Fahrzeug: Portfoliowert ${m.vehicleValue} €${m.ownValueSites > 0 ? ` (Standorte mit eigenem Wert: ${m.ownValueSites})` : ""}. ${m.estimatedShare} % des Exposures beruhen auf Schätzungen (Fahrzeugzahl aus der Betriebsfläche oder geschätzte Kreisgrenze) und sind mit „geschätzt“ markiert.`,
       `Kumulationen: Standorte, die über Nachbarn ≤ ${m.radiusKm} km verkettet sind (Single Linkage); eine Kumulation kann deutlich größer als ${m.radiusKm} km sein.`,
       `Abgelehnte Standorte (Prüfstatus „Ablehnen“, hier ${m.declined}) zählen in keiner Kumulation und in keiner Portfoliosumme; sie bleiben in der Standorttabelle.`,
       `Datenquellen: ${m.sources}.`,
@@ -266,8 +266,8 @@ const LABELS = {
       `${sites} locations share a lot, ${vehicles} vehicles counted twice`,
     assumedLots: (count: number) =>
       count === 1
-        ? "1 site without a count or a real boundary not included"
-        : `${count} sites without a count or a real boundary not included`,
+        ? "1 site without a detected operating area (fallback circle only) not included"
+        : `${count} sites without a detected operating area (fallback circle only) not included`,
     frequencySource: {
       hailModel: "Hail model (events at the lot)",
       postcode: "postcode loss table",
@@ -422,8 +422,8 @@ const LABELS = {
       `${sites} sites partagent un terrain, ${vehicles} véhicules comptés deux fois`,
     assumedLots: (count: number) =>
       count === 1
-        ? "1 site sans comptage ni limite réelle non compris"
-        : `${count} sites sans comptage ni limite réelle non compris`,
+        ? "1 site sans surface d’exploitation détectée (cercle de repli) non compris"
+        : `${count} sites sans surface d’exploitation détectée (cercle de repli) non compris`,
     frequencySource: {
       hailModel: "Modèle grêle (événements sur le site)",
       postcode: "tableau de sinistres par code postal",
@@ -478,7 +478,7 @@ const LABELS = {
       ealNet: "EAL grêle nette (EUR/an)",
       scenarioGross: "Scénario de sinistre brut (EUR)",
       scenarioNet: "Scénario de sinistre net (EUR)",
-      boundarySource: "Source limite du terrain",
+      boundarySource: "Source surface d’exploitation",
       boundaryConfidence: "Confiance limite",
       confidence: "Confiance résultat",
       modelVersion: "Version du modèle",

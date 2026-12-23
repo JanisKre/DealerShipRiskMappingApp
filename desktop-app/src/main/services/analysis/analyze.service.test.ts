@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   prefetchRoofFootprints: vi.fn(),
   geocodeCandidates: vi.fn(),
   officialHouseCoordinate: vi.fn(),
+  cadastreAddressPoint: vi.fn(),
   aerialImageForContext: vi.fn(),
   osmEvidenceBy: vi.fn(),
   websiteFromEvidence: vi.fn(),
@@ -42,6 +43,9 @@ vi.mock("../imagery/detection/roof-mask.service", () => ({
 }));
 vi.mock("../search/house-coordinates.service", () => ({
   officialHouseCoordinate: mocks.officialHouseCoordinate,
+}));
+vi.mock("../search/cadastre-address.service", () => ({
+  cadastreAddressPoint: mocks.cadastreAddressPoint,
 }));
 vi.mock("../search/geocoding.service", async (importOriginal) => {
   const actual =
@@ -120,6 +124,7 @@ beforeEach(() => {
   mocks.osmEvidenceBy.mockResolvedValue({ evidence: null, status: "pending" });
   mocks.websiteFromEvidence.mockReturnValue(undefined);
   mocks.officialHouseCoordinate.mockResolvedValue(null);
+  mocks.cadastreAddressPoint.mockResolvedValue(null);
   mocks.resolveNatCatSource.mockResolvedValue({});
 });
 
@@ -199,6 +204,74 @@ describe("analyzeDealership", () => {
     expect(result.boundary?.quality?.reasons.join(" ")).toMatch(
       /geocoding ambiguous/,
     );
+  });
+
+  const streetOnly = [
+    {
+      label: "street",
+      lat: LAT,
+      lon: LON,
+      postcode: "01159",
+      placeRank: 26,
+    },
+  ];
+  const byAddress = {
+    id: "1",
+    name: "Autohaus Test",
+    address: "Industriestraße 12, 01159 Dresden",
+  } as Parameters<typeof analyzeDealership>[0];
+
+  it("marks a site of which only the street was found", async () => {
+    mocks.geocodeCandidates.mockResolvedValue(streetOnly);
+    const result = await analyzeDealership(byAddress);
+    expect(result.positionImprecise).toBe(true);
+    expect(mocks.detectBoundary.mock.calls[0][6]).toMatchObject({
+      anchorImprecise: true,
+    });
+  });
+
+  it("goes to the parcel with the address instead of the street's middle", async () => {
+    mocks.geocodeCandidates.mockResolvedValue(streetOnly);
+    mocks.cadastreAddressPoint.mockResolvedValue({
+      lat: LAT + 0.002,
+      lon: LON,
+      state: "Hessen",
+    });
+    // Also on the next analysis of a site stored at the middle of its street.
+    const result = await analyzeDealership({
+      ...byAddress,
+      lat: LAT,
+      lon: LON,
+      positionImprecise: true,
+    });
+    expect(result.lat).toBe(LAT + 0.002);
+    expect(result.positionImprecise).toBeUndefined();
+  });
+
+  it("keeps the stored place when the address cannot be asked for", async () => {
+    mocks.geocodeCandidates.mockRejectedValue(new Error("offline"));
+    const result = await analyzeDealership({
+      ...byAddress,
+      lat: LAT,
+      lon: LON,
+      positionImprecise: true,
+    });
+    expect(result.lat).toBe(LAT);
+    expect(result.positionImprecise).toBe(true);
+  });
+
+  it("asks for the first number of a list the geocoder does not know", async () => {
+    mocks.geocodeCandidates.mockImplementation(async (query: string) =>
+      query.startsWith("Industriestraße 12,")
+        ? [{ ...streetOnly[0], lat: LAT + 0.003, houseNumber: "12" }]
+        : streetOnly,
+    );
+    const result = await analyzeDealership({
+      ...byAddress,
+      address: "Industriestraße 12;14, 01159 Dresden",
+    });
+    expect(result.lat).toBe(LAT + 0.003);
+    expect(result.positionImprecise).toBeUndefined();
   });
 
   it("moves the anchor to the official house coordinate and says so", async () => {

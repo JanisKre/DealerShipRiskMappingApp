@@ -118,6 +118,22 @@ describe("re-analysis request", () => {
     ).toEqual({});
   });
 
+  it("looks a guessed place up again unless a boundary settles it", () => {
+    const guessed: AnalyzedDealership = {
+      ...stored,
+      boundary: autoBoundary,
+      positionImprecise: true,
+    };
+    expect(reanalysisRequestOf(guessed).input.positionImprecise).toBe(true);
+    const confirmed = {
+      ...guessed,
+      boundary: { ...guessed.boundary!, confirmedAt: "2026-12-01T00:00:00Z" },
+    };
+    expect(
+      reanalysisRequestOf(confirmed).input.positionImprecise,
+    ).toBeUndefined();
+  });
+
   it("passes the IPC schema", () => {
     expect(
       ReanalysisRequestSchema.safeParse(reanalysisRequestOf(stored)).success,

@@ -224,6 +224,11 @@ export function BoundaryPanel({
           {boundaryReviewText(t, boundary, parameters)}
         </p>
       )}
+      {boundary.source !== "manual" && (
+        <p className="text-xs text-muted-foreground">
+          {t("dashboard.detailDialog.boundaryEstimateNote")}
+        </p>
+      )}
       <BoundaryPreview
         d={d}
         compare={(pending ?? hovered)?.polygon ?? null}

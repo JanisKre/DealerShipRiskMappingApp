@@ -67,6 +67,12 @@ import type { OsmEvidence } from "./osm-overpass";
  * 80 m; the wider image is centred on the site found so far; a site that
  * reaches beyond the image goes to review (docs/boundary-model.md,
  * "Cascade v17").
+ * 18: complete parcels in Rheinland-Pfalz and Thüringen, buildings, addresses
+ * and land use in the states that lacked them; an address known only by its
+ * street is looked up in the cadastre and otherwise flagged; new review
+ * reasons (other house numbers, no building, vehicles on roofs, missing
+ * sources) and more alternatives. The site model is unchanged
+ * (docs/boundary-model.md, "Cascade v18").
  */
 export { CASCADE_VERSION } from "@shared/boundary-version";
 
@@ -250,6 +256,13 @@ export interface CascadeInput {
    * may be missing (alkis.service.ts `truncated`).
    */
   parcelsTruncated?: boolean;
+  /**
+   * The anchor is only near the site: the geocoder knew the street or the
+   * town, not the house number (v18).
+   */
+  anchorImprecise?: boolean;
+  /** Footprints or the parcels' address and land-use layer did not answer (v18). */
+  sourcesMissing?: boolean;
   /**
    * Building footprints (official ALKIS, OSM when cached). Used for the
    * unbuilt area of a parcel, the building the point lies in and the

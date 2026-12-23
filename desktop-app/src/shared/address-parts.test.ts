@@ -5,6 +5,9 @@ import {
   postcodeAndTown,
   postcodeOf,
   townOf,
+  streetAndNumbers,
+  houseNumbersOf,
+  withFirstHouseNumber,
 } from "./address-parts";
 
 describe("address parts", () => {
@@ -69,5 +72,64 @@ describe("townOf", () => {
     expect(townOf("Ring 2, 60311 Frankfurt am Main")).toBe("Frankfurt am Main");
     expect(townOf("Ohne Postleitzahl 3, Dresden")).toBeUndefined();
     expect(townOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("streetAndNumbers", () => {
+  it.each([
+    ["Hauptstr. 12 a", "Hauptstr.", ["12a"]],
+    ["Hauptstr. 195-197", "Hauptstr.", ["195", "196", "197"]],
+    ["Hauptstr. 5+7", "Hauptstr.", ["5", "7"]],
+    ["Hauptstr. 5 u. 7", "Hauptstr.", ["5", "7"]],
+    ["Hauptstr. 12a-c", "Hauptstr.", ["12a", "12b", "12c"]],
+    // Longer than any plot: only the two ends are believed.
+    ["Hauptstr. 1-99", "Hauptstr.", ["1", "99"]],
+    ["Hauptstr. 12 Halle 3", "Hauptstr.", ["12"]],
+    ["An der B 38 5", "An der B 38", ["5"]],
+    ["Straße des 17. Juni 135", "Straße des 17. Juni", ["135"]],
+    ["197", "", ["197"]],
+  ])("reads %s", (text, street, numbers) => {
+    expect(streetAndNumbers(text)).toEqual({ street, numbers });
+  });
+
+  it.each([
+    "An der B 38",
+    "Straße des 17. Juni",
+    "Autohaus 24 GmbH",
+    "01237 Dresden",
+  ])("finds no house number in %s", (text) => {
+    expect(streetAndNumbers(text)).toBeNull();
+  });
+});
+
+describe("houseNumbersOf", () => {
+  it("reads the numbers of a list over its separators", () => {
+    expect(houseNumbersOf("Weg 195;197, 22089 Hamburg")).toEqual([
+      "195",
+      "197",
+    ]);
+    expect(houseNumbersOf("Weg 5, 01237 Dresden")).toEqual(["5"]);
+  });
+});
+
+describe("withFirstHouseNumber", () => {
+  it("keeps the first number of a list or range, with the town", () => {
+    expect(withFirstHouseNumber("Weg 195;197, 22089 Hamburg")).toBe(
+      "Weg 195, 22089 Hamburg",
+    );
+    expect(withFirstHouseNumber("Autohaus, Weg 5-7, 01237 Dresden")).toBe(
+      "Autohaus, Weg 5, 01237 Dresden",
+    );
+  });
+
+  it("drops a hall or an entrance after the number", () => {
+    expect(withFirstHouseNumber("Weg 17 Halle 2, 01237 Dresden")).toBe(
+      "Weg 17, 01237 Dresden",
+    );
+  });
+
+  it("has nothing to simplify in a single number", () => {
+    expect(withFirstHouseNumber("Weg 5 a 01237 Dresden")).toBeNull();
+    expect(withFirstHouseNumber("Weg 5, 01237 Dresden")).toBeNull();
   });
 });

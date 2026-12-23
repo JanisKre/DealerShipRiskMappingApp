@@ -1,4 +1,4 @@
-import { summedExposureEur } from "@shared/risk-math";
+import { summedExposureEur, summedEalEur } from "@shared/risk-math";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AnalyzedDealership } from "@shared/types";
@@ -30,7 +30,7 @@ function portfolioTotals(sites: AnalyzedDealership[]): {
   for (const d of dealerships) {
     if (!d.risk) continue;
     exposure += summedExposureEur(d);
-    if (hasEalBasis(d)) eal += d.risk.eal;
+    if (hasEalBasis(d)) eal += summedEalEur(d);
   }
   const { withBasis, analyzed } = ealCoverage(dealerships);
   return { eal, exposure, counted: withBasis, analyzed };

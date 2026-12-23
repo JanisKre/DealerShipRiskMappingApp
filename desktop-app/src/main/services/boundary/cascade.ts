@@ -8,6 +8,7 @@ import { outerRings } from "@shared/boundary-geometry-utils";
 import {
   approximatePolygonIoU,
   distanceToRingM,
+  ringAreaSqm,
   type LonLat,
 } from "./boundary-geometry";
 import type { ParcelFeature } from "../geodata/alkis.service";
@@ -27,7 +28,7 @@ import {
   metres,
   discRing,
 } from "./cascade-geometry";
-import { addressKeys, sharesAddress } from "./parcel-address";
+import { addressBaseKeys, addressKeys, sharesAddress } from "./parcel-address";
 import {
   vehicleLot,
   anchorBuildingOf,
@@ -309,6 +310,87 @@ function addressSiteElsewhere(
   return { site, anchor, distanceM: nearest.distanceM };
 }
 
+// --- What a reviewer must know about the outline (v18) --------------------
+
+/** Limits of the outline checks. See docs/boundary-model.md, "Cascade v18". */
+export const OUTLINE_CHECK_LIMITS = {
+  /** A smaller footprint (kiosk, transformer) is not the dealer's building. */
+  minBuildingSqm: 30,
+  /** Share of the outline's parcels that carries other house numbers. */
+  otherAddressShare: 0.5,
+  /** Confidence cap for an outline at a position nobody confirmed. */
+  impreciseConfidence: 0.4,
+} as const;
+
+/**
+ * Signs that the outline may be another business or lack its main part.
+ * They change no geometry; each sends the result to review with its reason.
+ */
+function outlineChecks(
+  input: CascadeInput,
+  polygon: BoundaryGeometry,
+): { flags: BoundaryReviewFlag[]; trace: string[] } {
+  const flags: BoundaryReviewFlag[] = [];
+  const trace: string[] = [];
+  const add = (flag: BoundaryReviewFlag, line: string): void => {
+    flags.push(flag);
+    trace.push(line);
+  };
+  const keys = new Set(
+    [input.address, ...(input.siteAddresses ?? [])].flatMap(addressBaseKeys),
+  );
+  const carriesAddress = (parcel: ParcelFeature): boolean =>
+    addressBaseKeys(parcel.address).some((key) => keys.has(key));
+  const inside = input.parcels.filter((parcel) =>
+    geometryContains(polygon, interiorPoint(parcel.ring)),
+  );
+  const holdsAddress = inside.some(carriesAddress);
+
+  if (input.anchorImprecise && !holdsAddress) {
+    add(
+      "addressImprecise",
+      "the geocoder knew only the street or the town, not the house number; check that the outline is the dealership",
+    );
+  } else if (keys.size > 0 && inside.length > 0) {
+    const area = (parcels: ParcelFeature[]): number =>
+      parcels.reduce((sum, parcel) => sum + parcel.areaSqm, 0);
+    const others = inside.filter(
+      (parcel) =>
+        addressKeys(parcel.address).length > 0 && !carriesAddress(parcel),
+    );
+    if (area(others) >= OUTLINE_CHECK_LIMITS.otherAddressShare * area(inside)) {
+      const line =
+        "most of the outline carries other house numbers than the dealership";
+      // Without any parcel of its own number the site is often just
+      // registered under a neighbouring one: noted, not a reason to review
+      // (4 of 9 such outlines were right, the wrong ones had other reasons).
+      if (holdsAddress) add("otherAddress", line);
+      else trace.push(line);
+    } else if (
+      !holdsAddress &&
+      input.parcels.some(
+        (parcel) =>
+          !isRoadParcel(parcel, input.parcels) && carriesAddress(parcel),
+      )
+    ) {
+      trace.push("the dealership's address is on a parcel outside the outline");
+    }
+  }
+  const buildings = input.buildings ?? [];
+  if (
+    buildings.length > 0 &&
+    !buildings.some(
+      (ring) =>
+        ringAreaSqm(ring) >= OUTLINE_CHECK_LIMITS.minBuildingSqm &&
+        (geometryContains(polygon, interiorPoint(ring)) ||
+          ring.some((corner) => geometryContains(polygon, corner))),
+    )
+  ) {
+    add("noBuilding", "no building stands inside the outline");
+  }
+  return { flags, trace };
+}
+
 // --- Orchestration ------------------------------------------------------
 
 /**
@@ -400,11 +482,17 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
     flags.push("anchorOffLot");
   }
   const anchorParcel = anchorParcelOf(input);
-  if (input.parcelsTruncated && !anchorParcel) {
-    // The service capped its answer and the parcel at the point is missing;
-    // the result fell back to a weaker stage for want of data.
+  if (!anchorParcel && input.parcels.length > 0) {
+    // Parcels cover the country without gaps: one missing at the point means
+    // an incomplete answer, whatever the service says about its count (v18;
+    // before, only an answer known to be capped was reported). The result
+    // fell back to a weaker stage for want of data.
     flags.push("cadastreIncomplete");
-    trace.push("cadastre answer capped; the parcel at the point is missing");
+    trace.push(
+      input.parcelsTruncated
+        ? "cadastre answer capped; the parcel at the point is missing"
+        : "the cadastre answered without the parcel at the point",
+    );
   }
   if (
     input.vehicles != null &&
@@ -442,6 +530,26 @@ export function runCascade(given: CascadeInput): CascadeOutcome {
         );
       }
     }
+  }
+  if (input.sourcesMissing) {
+    flags.push("sourcesMissing");
+    trace.push(
+      "building footprints or cadastral addresses and land use did not answer; the outline was decided without them",
+    );
+  }
+  if (chosen && !pointOffSite) {
+    const checks = outlineChecks(input, chosen.result.polygon);
+    flags.push(...checks.flags.filter((flag) => !flags.includes(flag)));
+    trace.push(...checks.trace);
+    if (checks.flags.includes("addressImprecise")) {
+      const confidence = Math.min(
+        chosen.result.confidence,
+        OUTLINE_CHECK_LIMITS.impreciseConfidence,
+      );
+      chosen = { ...chosen, result: { ...chosen.result, confidence } };
+    }
+  } else if (input.anchorImprecise) {
+    flags.push("addressImprecise");
   }
   return {
     result: chosen?.result ?? null,

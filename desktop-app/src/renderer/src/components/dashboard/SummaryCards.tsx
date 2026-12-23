@@ -18,6 +18,7 @@ import {
   summedVehicles,
   isAssumedLotEstimate,
   hasHailDefaults,
+  summedEalEur,
 } from "@shared/risk-math";
 import { declinedCount, withoutDeclined } from "@shared/review-scope";
 import { sharedLotTotals } from "@shared/shared-lots";
@@ -91,7 +92,7 @@ export function SummaryCards({
   const declaredExposure = dealerships
     .filter(hasDeclaredExposure)
     .reduce((a, d) => a + (d.risk?.exposureEur ?? 0), 0);
-  const totalEal = dealerships.reduce((a, d) => a + (d.risk?.eal ?? 0), 0);
+  const totalEal = dealerships.reduce((a, d) => a + summedEalEur(d), 0);
   // Without a vehicle count a site has no hail EAL (N = 0 by design), so the
   // sum covers only the counted sites — say how many.
   const coverage = ealCoverage(dealerships);
@@ -108,11 +109,13 @@ export function SummaryCards({
   // uses the current count, which may lie outside the archived counts. The
   // hint therefore names the quantity ("with the stock on archived images").
   const withRange = dealerships.filter(
-    (d) => d.risk?.ealBreakdown?.hailDetail?.stockRange,
+    (d) =>
+      !isAssumedLotEstimate(d) && d.risk?.ealBreakdown?.hailDetail?.stockRange,
   );
   const ealRange = withRange.length
     ? dealerships.reduce(
         (a, d) => {
+          if (isAssumedLotEstimate(d)) return a;
           const r = d.risk?.ealBreakdown?.hailDetail?.stockRange;
           const eal = d.risk?.eal ?? 0;
           return [a[0] + (r?.ealLow ?? eal), a[1] + (r?.ealHigh ?? eal)];

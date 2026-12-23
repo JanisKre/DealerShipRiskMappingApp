@@ -9,6 +9,8 @@ import {
   effectiveVehicleCount,
   isCountUnavailable,
   reinsuranceVerdict,
+  summedEalEur,
+  isAssumedLotEstimate,
 } from "./risk-math";
 import {
   ESTIMATED_EXPOSURE_REVIEW_SHARE,
@@ -97,7 +99,7 @@ export function generateAlerts(
   // The portfolio's hail EAL as the KPI sums it, whatever the filter shows.
   const book = withoutDeclined(portfolio);
   const totalEal = book.reduce(
-    (a, d) => a + (hasEalBasis(d) ? (d.risk?.eal ?? 0) : 0),
+    (a, d) => a + (hasEalBasis(d) ? summedEalEur(d) : 0),
     0,
   );
   const coverage = ealCoverage(book);
@@ -127,6 +129,7 @@ export function generateAlerts(
       shareRuleActive &&
       totalEal > 0 &&
       hasEalBasis(d) &&
+      !isAssumedLotEstimate(d) &&
       !isDeclined(d) &&
       r.eal / totalEal >= parameters.alertEalPortfolioShare
     ) {
@@ -296,11 +299,11 @@ export function computeCoverage(
   });
 
   // Concentration over EAL: HHI + strongest grid cell.
-  const totalEal = scored.reduce((a, d) => a + (d.risk?.eal ?? 0), 0);
+  const totalEal = scored.reduce((a, d) => a + summedEalEur(d), 0);
   let herfindahl = 0;
   if (totalEal > 0) {
     for (const d of scored) {
-      const share = (d.risk?.eal ?? 0) / totalEal;
+      const share = summedEalEur(d) / totalEal;
       herfindahl += share * share;
     }
   }

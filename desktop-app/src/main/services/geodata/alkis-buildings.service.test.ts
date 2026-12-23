@@ -105,6 +105,13 @@ describe("fetchOfficialBuildings", () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("asks Hamburg, which had no building source before v18", async () => {
+    mocks.fetch.mockResolvedValue(ok(collection(ADV_HALL)));
+    const { state, buildings } = await fetchOfficialBuildings(53.55, 10.0);
+    expect(state).toBe("Hamburg");
+    expect(buildings).toHaveLength(1);
+  });
+
   it("filters Thüringen on its UTM 32N grid", async () => {
     // Erfurt also lies in Saxony-Anhalt's rough box; that service has
     // nothing there, so the next candidate state is asked.

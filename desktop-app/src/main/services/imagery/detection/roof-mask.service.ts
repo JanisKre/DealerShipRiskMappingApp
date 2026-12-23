@@ -10,6 +10,7 @@ import {
   type BuildingOverlaySourceStatus,
 } from "@shared/building-overlay";
 import {
+  BAVARIA_LOD2_STATE,
   BUILDING_SEARCH_RADIUS_M,
   fetchOfficialBuildings,
   officialBuildingAttribution,
@@ -23,6 +24,7 @@ import {
   prefetchBkgBuildings,
   type BkgBuildingLookup,
 } from "../../geodata/bkg-buildings.service";
+import type { LonLat } from "../../boundary/boundary-geometry";
 import {
   fetchObjectHeights,
   heightAttribution,
@@ -99,6 +101,61 @@ export async function officialBuildingsBy(
       deadline,
     )) ?? NO_BUILDINGS
   );
+}
+
+/** What `siteBuildingsBy` found, and which source it came from. */
+export interface SiteBuildings {
+  rings: LonLat[][];
+  /** Null when no source answered by the deadline. */
+  source: "state" | "tiles" | null;
+}
+
+/**
+ * Tiles name an underground garage like any building; it stands on nobody's
+ * plot, so it says nothing about which parcels belong together.
+ */
+const UNDERGROUND_LABEL = /tiefgarage/i;
+
+/**
+ * The footprints the boundary reads parcels with: the state's own service
+ * and, where it publishes none or is late, the nationwide building tiles.
+ * Without footprints the outline runs through halls and the model does not
+ * see a building across a parcel line (19 of 160 sites in the check of
+ * December 2026, nearly all in Hamburg and Bayern).
+ *
+ * In Bayern the tiles replace the state's LoD2 model even when that is in:
+ * its download takes seconds to minutes, so the same site would get another
+ * outline on the next analysis, depending on which source was faster
+ * (docs/boundary-model.md, "Cascade v18").
+ */
+export async function siteBuildingsBy(
+  lat: number,
+  lon: number,
+  deadline: number,
+): Promise<SiteBuildings> {
+  const [official, tiles] = await Promise.all([
+    officialBuildingsBy(lat, lon, deadline),
+    byDeadline(
+      fetchBkgBuildings(boxAround(lat, lon, BUILDING_SEARCH_RADIUS_M)).catch(
+        () => undefined,
+      ),
+      deadline,
+    ),
+  ]);
+  const fromState: SiteBuildings = {
+    rings: official.buildings.map((building) => building.ring),
+    source: "state",
+  };
+  const hasState = fromState.rings.length > 0;
+  if (hasState && official.state !== BAVARIA_LOD2_STATE) return fromState;
+  const rings = (tiles?.buildings ?? [])
+    .filter((building) => !UNDERGROUND_LABEL.test(building.label ?? ""))
+    .map((building) => building.ring);
+  if (rings.length > 0) return { rings, source: "tiles" };
+  if (hasState) return fromState;
+  // An answer without a building is one: nothing stands there.
+  if (tiles?.answered) return { rings: [], source: "tiles" };
+  return { rings: [], source: official.state ? "state" : null };
 }
 
 /** What each footprint source answered; undefined: not in by its deadline. */

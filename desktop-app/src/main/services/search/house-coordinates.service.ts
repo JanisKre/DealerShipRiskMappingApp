@@ -1,9 +1,10 @@
 import { degreesAround } from "@shared/geo";
 import { haversineMeters } from "@shared/dedupe";
+import { postcodeOf, streetAndNumbers } from "@shared/address-parts";
 import { cached, TTL } from "../core/cache.service";
 import { firstAccepted } from "./first-answer";
 import { fetchWithResilience } from "../core/http.service";
-import { statesForPoint } from "../geodata/alkis.service";
+import { statesForPoint } from "../geodata/alkis-endpoints";
 
 /**
  * Official house coordinates (Hauskoordinaten, from ALKIS) for refining a
@@ -22,7 +23,8 @@ import { statesForPoint } from "../geodata/alkis.service";
  * Not covered: Hamburg (its INSPIRE WFS fails every spatial filter with a
  * server error), Hessen, Thüringen, Rheinland-Pfalz, Sachsen-Anhalt,
  * Bremen and Bayern (no open address WFS found or none with street names
- * that a client can match). There the Nominatim anchor stays as it is.
+ * that a client can match). In all of them but Bayern the parcels carry
+ * their addresses, and `cadastreAddressPoint` reads the position there.
  */
 
 interface AddressEndpoint {
@@ -104,20 +106,17 @@ export interface StreetAddress {
  * recognisable (a bare town, a PO box).
  */
 export function parseStreetAddress(address: string): StreetAddress | null {
-  const postcode = address.match(/\b(\d{5})\b/)?.[1];
-  for (const part of address.split(",")) {
-    const m = part
-      .replace(/\b\d{5}\b.*$/, "")
-      .trim()
-      .match(/^(.*?\S)\s+(\d{1,4})\s*([a-zA-Z])?(?:\s*[-/].*)?$/);
-    if (m && /[a-zäöüß]/i.test(m[1])) {
-      return {
-        street: m[1],
-        number: m[2],
-        suffix: (m[3] ?? "").toLowerCase(),
-        ...(postcode ? { postcode } : {}),
-      };
-    }
+  const postcode = postcodeOf(address);
+  for (const part of address.split(/[,;\n]/)) {
+    const parsed = streetAndNumbers(part);
+    if (!parsed || !/[a-zäöüß]/i.test(parsed.street)) continue;
+    const [, number, suffix] = /^(\d+)([a-z]?)$/.exec(parsed.numbers[0])!;
+    return {
+      street: parsed.street,
+      number,
+      suffix,
+      ...(postcode ? { postcode } : {}),
+    };
   }
   return null;
 }
@@ -354,6 +353,15 @@ async function candidatesFrom(
   const candidates = parseInspireAddresses(xml).filter(
     (c) => !address.postcode || !c.postcode || c.postcode === address.postcode,
   );
+  return resolveStreets(endpoint.url, candidates, endpoint.resourceIdAlone);
+}
+
+/** INSPIRE address candidates with their street names, by feature id. */
+export async function resolveStreets(
+  url: string,
+  candidates: AddressCandidate[],
+  resourceIdAlone = false,
+): Promise<AddressCandidate[]> {
   const ids = [
     ...new Set(candidates.map((c) => c.streetId).filter(Boolean)),
   ] as string[];
@@ -364,8 +372,8 @@ async function candidatesFrom(
     const chunk = ids.slice(i, i + STREET_IDS_PER_REQUEST);
     for (const [id, name] of parseThoroughfareNames(
       await getXml(
-        `${endpoint.url}?service=WFS&version=2.0.0&request=GetFeature` +
-          (endpoint.resourceIdAlone ? "" : "&typeNames=ad:ThoroughfareName") +
+        `${url}?service=WFS&version=2.0.0&request=GetFeature` +
+          (resourceIdAlone ? "" : "&typeNames=ad:ThoroughfareName") +
           `&RESOURCEID=${encodeURIComponent(chunk.join(","))}`,
       ),
     )) {
@@ -397,7 +405,7 @@ export async function officialHouseCoordinate(
 ): Promise<HouseCoordinate | null> {
   const parsed = parseStreetAddress(address);
   if (!parsed) return null;
-  const key = `house-coordinate:v1:${address.toLowerCase().trim()}:${near.lat.toFixed(3)},${near.lon.toFixed(3)}`;
+  const key = `house-coordinate:v2:${address.toLowerCase().trim()}:${near.lat.toFixed(3)},${near.lon.toFixed(3)}`;
   try {
     return await cached(key, TTL.cadastre, async () => {
       // Boxes of neighbouring states overlap: every candidate is asked at

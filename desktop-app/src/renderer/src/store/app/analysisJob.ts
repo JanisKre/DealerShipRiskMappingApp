@@ -8,6 +8,7 @@ import {
   changesPlace,
   placeChange,
   siteAtPlace,
+  staysOnLot,
   type SitePlace,
 } from "@shared/relocation";
 import type { ReanalysisRequest } from "@shared/reanalysis";
@@ -267,6 +268,17 @@ export function storeReanalysis(
   const latest = get().dealerships.find((x) => x.id === id);
   if (!latest) return;
   if (changesPlace(latest, result)) {
+    // A place that was only near the address is looked up again by the run
+    // and may move; once the user places the site, the mark is gone.
+    if (latest.positionImprecise && recountError == null) {
+      if (!staysOnLot(latest, result)) dropStockSeries(get, id);
+      storeRelocation(set, get, result, {
+        address: latest.address,
+        lat: result.lat,
+        lon: result.lon,
+      });
+      return;
+    }
     console.warn(`Re-analysis dropped, the site was moved meanwhile (${id}).`);
     return;
   }
@@ -282,6 +294,17 @@ export function storeReanalysis(
       analysisErrors: { ...s.analysisErrors, [id]: recountError },
     }));
   }
+}
+
+/** The image series of a site that turned out to stand elsewhere. */
+function dropStockSeries(get: () => AppState, siteId: string): void {
+  const { sessionId } = get();
+  if (!sessionId) return;
+  void window.api
+    .resetStockSeries({ sessionId, siteId })
+    .catch((err: unknown) => {
+      console.error("Resetting the image series failed:", err);
+    });
 }
 
 /**

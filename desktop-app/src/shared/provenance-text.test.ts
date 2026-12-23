@@ -30,7 +30,7 @@ describe("provenanceText", () => {
         "de",
       ),
     ).toBe(
-      "Grenzermittlung: der Punkt liegt auf einem Straßenflurstück; das Grundstück daneben (12 Fahrzeuge) mit Nachbarflurstücken (3, davon 1 umschlossen), 8.200 m², Fahrzeuge darauf: 40; Gebäude über der Flurstücksgrenze ganz einbezogen: 2; fraglich: 1.200 m² weggelassen (Zugehörigkeit 35 %; gemeinsame Grenze +1,1, andere Adresse −0,5)",
+      "Grenzermittlung: der Punkt liegt auf einem Straßenflurstück; das Flurstück daneben (12 Fahrzeuge) mit Nachbarflurstücken (3, davon 1 umschlossen), 8.200 m², Fahrzeuge darauf: 40; Gebäude über der Flurstücksgrenze ganz einbezogen: 2; fraglich: 1.200 m² weggelassen (Zugehörigkeit 35 %; gemeinsame Grenze +1,1, andere Adresse −0,5)",
     );
   });
 

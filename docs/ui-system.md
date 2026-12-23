@@ -192,6 +192,7 @@ of the cards (`map/popupPan.ts`).
 
 | Meaning                            | EN                                                 | DE                                                      |
 | ---------------------------------- | -------------------------------------------------- | ------------------------------------------------------- |
+| The area a dealership uses         | operating area (not "parcel", "property")          | Betriebsfläche (nicht "Grundstück")                     |
 | A boundary that needs a review     | Check boundary; N boundaries to check              | Grenze prüfen; N Grenzen zu prüfen                      |
 | Running an analysis again          | Reanalyze                                          | Neu analysieren                                         |
 | A hail event                       | hailstorm                                          | Hagelunwetter                                           |

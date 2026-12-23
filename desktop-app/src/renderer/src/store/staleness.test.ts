@@ -88,6 +88,7 @@ const api = {
     }),
   ),
   setAnalysisJobParameters: vi.fn(async () => undefined),
+  resetStockSeries: vi.fn(async () => undefined),
 };
 
 const P = DEFAULT_RISK_PARAMETERS;
@@ -218,6 +219,37 @@ describe("DEV-13: a site analysed across a parameter change", () => {
     useAppStore.setState({ parameters: P });
     rescoreIfStale(useAppStore.getState, "one");
     expect(api.scoreRisk).not.toHaveBeenCalled();
+  });
+});
+
+describe("a re-analysis that finds the address (cascade v18)", () => {
+  const run = (result: AnalyzedDealership, error?: string): void =>
+    storeReanalysis(useAppStore.setState, useAppStore.getState, result, error);
+
+  it("moves a site that stood in the middle of its street", () => {
+    useAppStore.setState({
+      dealerships: [site("one", { positionImprecise: true, notes: "Note" })],
+    });
+    run(site("one", { lat: 51.01, notes: "Note" }));
+    expect(stored()).toMatchObject({ lat: 51.01, notes: "Note" });
+    expect(stored().positionImprecise).toBeUndefined();
+    // The image series showed the old place.
+    expect(api.resetStockSeries).toHaveBeenCalledWith({
+      sessionId: "s1",
+      siteId: "one",
+    });
+  });
+
+  it("stays when the count failed, and when a user placed the site", () => {
+    useAppStore.setState({
+      dealerships: [site("one", { positionImprecise: true })],
+    });
+    run(site("one", { lat: 51.01 }), "model missing");
+    expect(stored().lat).toBe(51);
+    useAppStore.setState({ dealerships: [site("one")] });
+    run(site("one", { lat: 51.01 }));
+    expect(stored().lat).toBe(51);
+    expect(api.resetStockSeries).not.toHaveBeenCalled();
   });
 });
 

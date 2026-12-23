@@ -3,6 +3,7 @@ import { point as turfPoint } from "@turf/helpers";
 import { type LonLat } from "../boundary/boundary-geometry";
 import { fromUtm } from "../boundary/utm";
 import { type LandUseSection } from "../parcels/parcel-sections";
+import { type LandUseArea } from "./parcel-attributes";
 
 /** Reading the cadastre services' WFS answers: parcels with their use and attributes, land-use sections, polygon rings in UTM and lon/lat. */
 
@@ -193,13 +194,6 @@ export function parseWfsCounts(xml: string): {
   return { matched: toNumber(matchedRaw), returned: toNumber(returnedRaw) };
 }
 
-export function isTruncated(xml: string, limit: number): boolean {
-  const { matched, returned } = parseWfsCounts(xml);
-  if (matched != null && returned != null) return matched > returned;
-  if (returned != null) return returned >= limit;
-  return false;
-}
-
 /**
  * Geographic (ETRS89) to UTM zone 32N (EPSG:25832), easting and northing in
  * metres. Krüger series to third order: millimetre accuracy within the zone,
@@ -252,6 +246,33 @@ export function mergeRings(
   return [...base, ...extra.filter((ring) => !seen.has(ringKey(ring)))];
 }
 
+/**
+ * True when a WFS page does not prove that the answer is complete: more
+ * features exist than have arrived, or the page is (nearly) full while the
+ * service names no larger total.
+ *
+ * Rheinland-Pfalz and Thüringen cap the answer first, drop the features
+ * outside the box and then report what is left as the total: "244 of 244"
+ * for a box with 619 parcels (found 23 December 2026). Their total is
+ * therefore only believed when the page is clearly not full.
+ */
+export function pageMayContinue(
+  xml: string,
+  startIndex: number,
+  limit: number,
+): boolean {
+  const { matched, returned } = parseWfsCounts(xml);
+  // Some services (Hessen, Hamburg) always write numberReturned="0"; the
+  // members of the page are then the only count there is.
+  const count = returned != null && returned > 0 ? returned : memberCount(xml);
+  if (count === 0) return false;
+  if (matched != null && matched > startIndex + count) return true;
+  return count >= FULL_PAGE_SHARE * limit;
+}
+
+/** A page holding this share of the requested features counts as full. */
+const FULL_PAGE_SHARE = 0.9;
+
 /** Features in a WFS page, counted by their `member` elements. */
 export function memberCount(xml: string): number {
   return (xml.match(/<(?:[\w.-]+:)?(?:member|featureMember)>/g) ?? []).length;
@@ -261,13 +282,21 @@ export function memberCount(xml: string): number {
  * Keeps only the `element` features of an answer that holds several layers
  * (nested feature collections), each wrapped as one `wfs:member`, with the
  * answer's own counts. Other layers (buildings, land use, administrative
- * units) would otherwise be read as parcels.
+ * units) would otherwise be read as parcels. The features of `areas`
+ * (land-use areas) are kept behind them, each as one `landUseArea`, which
+ * the parcel readers do not see (`parseLandUseAreas`).
  */
-export function onlyFeatureMembers(xml: string, element: string): string {
-  const pattern = new RegExp(
-    `<(?:[\\w.-]+:)?${element}\\s+gml:id=[\\s\\S]*?</(?:[\\w.-]+:)?${element}>`,
-    "g",
-  );
+export function onlyFeatureMembers(
+  xml: string,
+  element: string,
+  areas?: string,
+): string {
+  const featuresOf = (name: string): RegExp =>
+    new RegExp(
+      `<(?:[\\w.-]+:)?${name}\\s+gml:id=[\\s\\S]*?</(?:[\\w.-]+:)?${name}>`,
+      "g",
+    );
+  const pattern = featuresOf(element);
   const head = /<wfs:FeatureCollection\b[^>]*>/.exec(xml)?.[0] ?? "";
   const features = [...xml.matchAll(pattern)].map(
     (m) => `<wfs:member>${m[0]}</wfs:member>`,
@@ -279,7 +308,30 @@ export function onlyFeatureMembers(xml: string, element: string): string {
         .replace(/numberReturned="[^"]*"/, `numberReturned="${count}"`)
         .replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`)
     : "<wfs:FeatureCollection>";
-  return `${opening}${features.join("")}</wfs:FeatureCollection>`;
+  const uses = areas
+    ? [...xml.matchAll(featuresOf(areas))].map(
+        (m) => `<landUseArea>${m[0]}</landUseArea>`,
+      )
+    : [];
+  return `${opening}${features.join("")}${uses.join("")}</wfs:FeatureCollection>`;
+}
+
+/** The land-use areas `onlyFeatureMembers` kept, in the answer's own CRS. */
+export function parseLandUseAreas(xml: string): LandUseArea[] {
+  const areas: LandUseArea[] = [];
+  for (const match of xml.matchAll(/<landUseArea>([\s\S]*?)<\/landUseArea>/g)) {
+    const name = xmlField(match[1], "nutzart");
+    if (!name) continue;
+    const use = classifyLandUse(name);
+    for (const { exterior, interiors } of parsePolygons(match[1])) {
+      areas.push({
+        ring: exterior,
+        ...(interiors.length > 0 ? { holes: interiors } : {}),
+        use,
+      });
+    }
+  }
+  return areas;
 }
 
 /** Rings read from a UTM answer ([north, east] after the axis flip) to [lon, lat]. */

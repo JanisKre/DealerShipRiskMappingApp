@@ -7,11 +7,12 @@ import {
   parseLandUse,
   parseParcelFeatures,
   fetchParcelsNear,
-  isTruncated,
   mergeRings,
   onlyFeatureMembers,
   ringsFromUtm,
+  pageMayContinue,
   PARCEL_MAX_PAGES,
+  PARCEL_REQUEST_LIMIT,
   parseExteriorRings,
   toUtm32,
   parseWfsCounts,
@@ -138,31 +139,33 @@ describe("WFS feature counts", () => {
     expect(parseWfsCounts(xml)).toEqual({ matched: 500, returned: 250 });
   });
 
-  it("flags a response the service could not fit in one page", () => {
-    // A truncated set must not be used to assemble a multi-parcel site: which
-    // parcels are missing is arbitrary, so the union would be arbitrary too.
-    const xml =
-      '<wfs:FeatureCollection numberMatched="500" numberReturned="250"/>';
-    expect(isTruncated(xml, 250)).toBe(true);
+  /** An answer of `count` features as a service would write it. */
+  const answer = (matched: string, count: number): string =>
+    `<wfs:FeatureCollection numberMatched="${matched}" numberReturned="${count}"/>`;
+
+  it("reads on when the service names more features than arrived", () => {
+    expect(pageMayContinue(answer("500", 250), 0, 1000)).toBe(true);
+    expect(pageMayContinue(answer("500", 250), 250, 1000)).toBe(false);
   });
 
-  it("does not flag a response that fit", () => {
-    const xml = '<wfs:FeatureCollection numberMatched="7" numberReturned="7"/>';
-    expect(isTruncated(xml, 250)).toBe(false);
+  it("believes a total only when the page is clearly not full", () => {
+    expect(pageMayContinue(answer("7", 7), 0, 250)).toBe(false);
+    // Rheinland-Pfalz: 619 parcels in the box, asked for 250, answered
+    // "244 of 244" (the features outside the box dropped after the cap).
+    expect(pageMayContinue(answer("244", 244), 0, 250)).toBe(true);
+    expect(pageMayContinue(answer("619", 619), 0, 1000)).toBe(false);
   });
 
-  it("treats a full page as possibly truncated when matched is unknown", () => {
-    // Several state services stream without counting first.
-    const xml =
-      '<wfs:FeatureCollection numberMatched="unknown" numberReturned="250"/>';
-    expect(parseWfsCounts(xml).matched).toBeNull();
-    expect(isTruncated(xml, 250)).toBe(true);
+  it("goes by the page's size when the total is unknown", () => {
+    expect(parseWfsCounts(answer("unknown", 250)).matched).toBeNull();
+    expect(pageMayContinue(answer("unknown", 250), 0, 250)).toBe(true);
+    expect(pageMayContinue(answer("unknown", 12), 0, 250)).toBe(false);
   });
 
-  it("is not fooled by a partial page with an unknown match count", () => {
-    const xml =
-      '<wfs:FeatureCollection numberMatched="unknown" numberReturned="12"/>';
-    expect(isTruncated(xml, 250)).toBe(false);
+  it("counts the members where the service writes 0 returned (Hessen)", () => {
+    const xml = `<wfs:FeatureCollection numberMatched="unknown" numberReturned="0">${"<wfs:member></wfs:member>".repeat(10)}</wfs:FeatureCollection>`;
+    expect(pageMayContinue(xml, 0, 10)).toBe(true);
+    expect(pageMayContinue(xml, 0, 100)).toBe(false);
   });
 
   it("returns nulls when the envelope carries no counts", () => {
@@ -170,7 +173,7 @@ describe("WFS feature counts", () => {
       matched: null,
       returned: null,
     });
-    expect(isTruncated("<wfs:FeatureCollection/>", 250)).toBe(false);
+    expect(pageMayContinue("<wfs:FeatureCollection/>", 0, 250)).toBe(false);
   });
 });
 
@@ -219,6 +222,8 @@ describe("fetchParcelRings (paging)", () => {
     crs: 4326,
   };
 
+  const LIMIT = PARCEL_REQUEST_LIMIT;
+
   /** A WFS page with `count` square parcels starting at `first`. */
   function page(first: number, count: number, matched: string): string {
     const members = Array.from({ length: count }, (_, i) => {
@@ -237,13 +242,15 @@ describe("fetchParcelRings (paging)", () => {
       250,
       async (_e, _lat, _lon, _r, startIndex = 0) => {
         calls.push(startIndex);
-        return startIndex === 0 ? page(0, 250, "300") : page(250, 50, "300");
+        return startIndex === 0
+          ? page(0, LIMIT, String(LIMIT + 50))
+          : page(LIMIT, 50, String(LIMIT + 50));
       },
     );
-    expect(calls).toEqual([0, 250]);
+    expect(calls).toEqual([0, LIMIT]);
     expect(result).not.toBe("error");
     if (result === "error") return;
-    expect(result.rings).toHaveLength(300);
+    expect(result.rings).toHaveLength(LIMIT + 50);
     expect(result.truncated).toBe(false);
   });
 
@@ -256,12 +263,12 @@ describe("fetchParcelRings (paging)", () => {
       250,
       async (_e, _lat, _lon, _r, startIndex = 0) => {
         calls.push(startIndex);
-        return page(0, 250, "unknown");
+        return page(0, LIMIT, "unknown");
       },
     );
-    expect(calls).toEqual([0, 250]);
+    expect(calls).toEqual([0, LIMIT]);
     if (result === "error") throw new Error("unexpected");
-    expect(result.rings).toHaveLength(250);
+    expect(result.rings).toHaveLength(LIMIT);
     expect(result.truncated).toBe(true);
   });
 
@@ -272,10 +279,10 @@ describe("fetchParcelRings (paging)", () => {
       7,
       250,
       async (_e, _lat, _lon, _r, startIndex = 0) =>
-        startIndex === 0 ? page(0, 250, "unknown") : "error",
+        startIndex === 0 ? page(0, LIMIT, "unknown") : "error",
     );
     if (result === "error") throw new Error("unexpected");
-    expect(result.rings).toHaveLength(250);
+    expect(result.rings).toHaveLength(LIMIT);
     expect(result.truncated).toBe(true);
   });
 
@@ -294,7 +301,7 @@ describe("fetchParcelRings (paging)", () => {
       250,
       async (_e, _lat, _lon, _r, startIndex = 0) => {
         calls += 1;
-        return page(startIndex, 250, "unknown");
+        return page(startIndex, LIMIT, "unknown");
       },
     );
     expect(calls).toBe(PARCEL_MAX_PAGES);
@@ -383,7 +390,7 @@ describe("parcel attributes (simplified ALKIS)", () => {
       typeName: "x",
       crs: 4258,
     };
-    const full = `<wfs:FeatureCollection numberMatched="unknown" numberReturned="0">${Array.from({ length: 250 }, (_, i) => member(50 + i * 0.001, `Weg ${i + 1}`, "Wohnbaufläche;500")).join("")}</wfs:FeatureCollection>`;
+    const full = `<wfs:FeatureCollection numberMatched="unknown" numberReturned="0">${Array.from({ length: PARCEL_REQUEST_LIMIT }, (_, i) => member(50 + i * 0.001, `Weg ${i + 1}`, "Wohnbaufläche;500")).join("")}</wfs:FeatureCollection>`;
     const result = await fetchParcelRings(
       endpoint,
       50,
@@ -393,10 +400,10 @@ describe("parcel attributes (simplified ALKIS)", () => {
     );
     expect(result).not.toBe("error");
     if (result === "error") return;
-    expect(result.rings).toHaveLength(250);
+    expect(result.rings).toHaveLength(PARCEL_REQUEST_LIMIT);
     // A full page of a service that always reports 0 is a capped answer.
     expect(result.truncated).toBe(true);
-    expect(result.attributes.size).toBe(250);
+    expect(result.attributes.size).toBe(PARCEL_REQUEST_LIMIT);
     expect([...result.attributes.values()][0]).toEqual({
       address: "Weg 1",
       landUse: { residential: 1 },
@@ -417,6 +424,37 @@ describe("services in UTM and with several layers (v10)", () => {
     const features = parseParcelFeatures(only);
     expect(features).toHaveLength(1);
     expect(features[0].address).toBe("Spritzengang 4");
+  });
+
+  it("reads the land-use areas next to the parcels (Schleswig-Holstein)", async () => {
+    const ring = (w: number, e: number): string =>
+      `<gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>6019700 ${w} 6019700 ${e} 6019740 ${e} 6019740 ${w} 6019700 ${w}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>`;
+    const result = await fetchParcelRings(
+      {
+        url: "https://example.test/wfs",
+        typeName: "Flurstueck",
+        crs: 25832,
+        utmZone: 32,
+        featureElement: "Flurstueck",
+        landUseElement: "Nutzung",
+      },
+      54.3,
+      10.1,
+      250,
+      async () =>
+        onlyFeatureMembers(
+          `<wfs:FeatureCollection numberMatched="2" numberReturned="2">
+        <wfs:member><Flurstueck gml:id="A">${ring(573500, 573540)}</Flurstueck></wfs:member>
+        <wfs:member><Nutzung gml:id="B"><nutzart>Industrie- und Gewerbefläche</nutzart>${ring(573490, 573550)}</Nutzung></wfs:member>
+      </wfs:FeatureCollection>`,
+          "Flurstueck",
+          "Nutzung",
+        ),
+    );
+    if (result === "error") throw new Error("unexpected");
+    expect(result.rings).toHaveLength(1);
+    expect(result.landUseAreas).toHaveLength(1);
+    expect(result.landUseAreas[0].use).toBe("commercial");
   });
 
   it("turns rings read from EPSG:25833 into geographic coordinates", () => {

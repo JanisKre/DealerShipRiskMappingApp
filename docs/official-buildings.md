@@ -78,9 +78,9 @@ Verified live on 11 November 2026 with a 190 m request over a city centre
 HB and HE). Sachsen, Sachsen-Anhalt and Brandenburg moved to their
 simplified ALKIS services on 19 November 2026 (with the building function
 and inner courtyards); Saarland's INSPIRE building service was added the same
-day. Not covered: Hamburg (its INSPIRE building WFS answers every BBOX
-request with a mixed-SRID server error; its simplified ALKIS is published as
-OGC API Features, which the app does not read).
+day. Hamburg was added on 23 December 2026 from its simplified ALKIS WFS
+(`WFS_HH_ALKIS_vereinfacht`, `ave:GebaeudeBauwerk`); its INSPIRE building
+WFS answers every BBOX request with a mixed-SRID server error.
 
 **Bayern (since November 2026).** Bayern publishes no open building or
 parcel WFS. Its open data contains the LoD2 building model (CC BY 4.0,
@@ -115,7 +115,7 @@ Baden-Württemberg's service took 3.9 s. The tiles close that gap:
 |                               | State WFS / LoD2                                                         | Building tiles                                                        |
 | ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | Answer time                   | 0.3 s (Sachsen) to 20 s (Schleswig-Holstein); Bayern a 1–160 MB download | 0.04–0.4 s per tile, measured in all 16 states                        |
-| Coverage                      | no service for Hamburg; ±190 m per request                               | every state; any area, by tile                                        |
+| Coverage                      | every state (Bayern LoD2); ±190 m per request                            | every state; any area, by tile                                        |
 | Building function             | missing in the INSPIRE states (MV, SH, SL, BW)                           | everywhere (`klasse`)                                                 |
 | Canopies and other structures | in the simplified ALKIS states                                           | not included                                                          |
 | Currency                      | the state's own                                                          | archive rebuilt monthly, buildings updated by the states twice a year |

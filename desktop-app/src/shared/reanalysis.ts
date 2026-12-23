@@ -114,7 +114,11 @@ export function reanalysisKeepOf(site: AnalyzedDealership): ReanalysisKeep {
 export function reanalysisRequestOf(
   site: AnalyzedDealership,
 ): ReanalysisRequest {
-  return { input: analysisInputOf(site), keep: reanalysisKeepOf(site) };
+  const input = analysisInputOf(site);
+  // A boundary the user drew or confirmed settles where the site is: the
+  // address is not looked up again.
+  if (keepsBoundary(site)) delete input.positionImprecise;
+  return { input, keep: reanalysisKeepOf(site) };
 }
 
 export interface KeptReanalysis {

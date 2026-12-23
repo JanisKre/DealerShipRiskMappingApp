@@ -4,7 +4,12 @@ import { geocodingCacheDays, nominatimSearchUrl } from "../core/policy.service";
 import { getCacheDb } from "../../db/cache-database";
 import { matchesSite } from "../boundary/site-membership";
 import { haversineMeters } from "@shared/dedupe";
-import { houseNumberOf, isPoBox, postcodeOf } from "@shared/address-parts";
+import {
+  houseNumbersOf,
+  isPoBox,
+  postcodeOf,
+  streetAndNumbers,
+} from "@shared/address-parts";
 
 /**
  * Geocoding via Nominatim, called directly from the main process (no CORS).
@@ -188,6 +193,39 @@ export function isSitePoi(hit: GeocodeCandidate, name?: string): boolean {
   );
 }
 
+/** The hit is on one of the address's house numbers ("195" of "195-197"). */
+function hasHouseNumberOf(
+  hit: GeocodeCandidate,
+  address: string | undefined,
+): boolean {
+  if (!hit.houseNumber) return false;
+  const wanted = houseNumbersOf(address);
+  return (
+    streetAndNumbers(hit.houseNumber)?.numbers.some((number) =>
+      wanted.includes(number),
+    ) ?? false
+  );
+}
+
+/**
+ * Whether the hit marks the site itself: its house number, or a building or
+ * POI with the dealership's name. Everything else (the middle of a street,
+ * a town, a neighbour's house) is only near it, and the analysis then says
+ * that the position must be checked.
+ */
+export function marksTheSite(
+  hit: GeocodeCandidate,
+  context: { name?: string; address?: string },
+): boolean {
+  return (
+    hasHouseNumberOf(hit, context.address) ||
+    isSitePoi(hit, context.name) ||
+    ((hit.placeRank ?? 0) >= 30 &&
+      hit.name != null &&
+      matchesSite({ name: hit.name }, context.name))
+  );
+}
+
 /** Below this score gap, two hits further apart than `AMBIGUOUS_DISTANCE_M` are ambiguous. */
 const AMBIGUOUS_SCORE_GAP = 1;
 const AMBIGUOUS_DISTANCE_M = 100;
@@ -213,17 +251,11 @@ export function pickGeocodeHit(
 ): GeocodePick | null {
   if (hits.length === 0) return null;
   const postcode = postcodeOf(context.address);
-  const houseNumber = houseNumberOf(context.address);
 
   const scored = hits.map((hit, index) => {
     let score = 0;
     if (postcode && hit.postcode) score += hit.postcode === postcode ? 2 : -3;
-    if (
-      houseNumber &&
-      hit.houseNumber?.replace(/\s+/g, "").toLowerCase() === houseNumber
-    ) {
-      score += 1;
-    }
+    if (hasHouseNumberOf(hit, context.address)) score += 1;
     if (hit.name && matchesSite({ name: hit.name }, context.name)) score += 2;
     if (VEHICLE_TRADE_TYPES.has(`${hit.category}:${hit.type}`)) score += 1;
     return { hit, index, score };

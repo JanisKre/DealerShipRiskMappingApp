@@ -182,16 +182,27 @@ describe("boundaryReviewReasons (cascade v3)", () => {
     expect(boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS)).toEqual([]);
   });
 
-  it("ignores a neighbour's forecourt of under a quarter of the lot", () => {
-    const result = cascade({ vehiclesOutsideNearby: 24, lotVehicles: 120 });
+  it("ignores a neighbour's forecourt of a third of the lot", () => {
+    const result = cascade({ vehiclesOutsideNearby: 40, lotVehicles: 120 });
     expect(boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS)).toEqual([]);
   });
 
   it("flags a row outside a small lot", () => {
-    const result = cascade({ vehiclesOutsideNearby: 14, lotVehicles: 50 });
+    const result = cascade({ vehiclesOutsideNearby: 18, lotVehicles: 50 });
     expect(boundaryReviewReasons(result, DEFAULT_RISK_PARAMETERS)).toEqual([
       "vehiclesOutside",
     ]);
+  });
+
+  it("flags a few cars beside a lot of few cars", () => {
+    const reasons = (outside: number, lot: number): string[] =>
+      boundaryReviewReasons(
+        cascade({ vehiclesOutsideNearby: outside, lotVehicles: lot }),
+        DEFAULT_RISK_PARAMETERS,
+      );
+    expect(reasons(8, 16)).toEqual(["vehiclesOutside"]);
+    expect(reasons(7, 16)).toEqual([]);
+    expect(reasons(3, 4)).toEqual([]);
   });
 
   it("keeps the old absolute rule for results without a lot size", () => {

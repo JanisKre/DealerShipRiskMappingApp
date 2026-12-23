@@ -34,9 +34,8 @@ import {
  * Bayern publishes no open building WFS; its footprints come from the open
  * LoD2 model, read by 2 km tile (bavaria-lod2.service.ts).
  *
- * Not covered: Hamburg (its INSPIRE WFS fails every BBOX request with a
- * mixed-SRID server error) and Saarland (no open building WFS found). There
- * the mask uses OSM alone, as before.
+ * Where a state service has not answered in time, the boundary takes the
+ * nationwide building tiles (bkg-buildings.service.ts) instead.
  */
 
 interface BuildingEndpoint {
@@ -113,6 +112,13 @@ const BUILDING_ENDPOINTS: Record<string, BuildingEndpoint> = {
   },
   Brandenburg: {
     url: "https://isk.geobasis-bb.de/ows/alkis_vereinf_wfs",
+    typeName: "ave:GebaeudeBauwerk",
+    crs: 4258,
+  },
+  // The simplified ALKIS service that also serves the parcels; the INSPIRE
+  // building service fails every BBOX request (probed 23 December 2026).
+  Hamburg: {
+    url: "https://geodienste.hamburg.de/WFS_HH_ALKIS_vereinfacht",
     typeName: "ave:GebaeudeBauwerk",
     crs: 4258,
   },
@@ -379,6 +385,7 @@ const BUILDING_STATE_CODES: Record<string, GermanState> = {
   "Sachsen-Anhalt": "ST",
   Brandenburg: "BB",
   Saarland: "SL",
+  Hamburg: "HH",
   "Baden-Württemberg": "BW",
 };
 

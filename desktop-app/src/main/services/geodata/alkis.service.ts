@@ -6,7 +6,16 @@ import { checkRing } from "../boundary/boundary-geometry";
 import { createCircuitBreaker } from "../boundary/circuit-breaker";
 import { firstAccepted } from "../search/first-answer";
 import { toUtm } from "../boundary/utm";
-import { withBwAttributesStatus } from "./bw-parcel-attributes";
+import { BERLIN_ATTRIBUTE_LAYERS } from "./berlin-parcel-attributes";
+import { BREMEN_ATTRIBUTE_LAYERS } from "./bremen-parcel-attributes";
+import { BW_ATTRIBUTE_LAYERS } from "./bw-parcel-attributes";
+import { SAARLAND_ATTRIBUTE_LAYERS } from "./saarland-parcel-attributes";
+import {
+  attachParcelAttributes,
+  withAttributeLayers,
+  type AttributeLayers,
+  type LandUseArea,
+} from "./parcel-attributes";
 import {
   splitParcelsByLandUse,
   type LandUseSection,
@@ -19,13 +28,13 @@ import {
 import {
   type ParcelAttributes,
   type ParcelFeature,
-  memberCount,
   mergeRings,
   onlyFeatureMembers,
+  pageMayContinue,
   parcelContainsPoint,
+  parseLandUseAreas,
   parseLandUseSections,
   parseParcelFeatures,
-  parseWfsCounts,
   ringKey,
   ringsFromUtm,
   toUtm32,
@@ -39,9 +48,9 @@ export {
   type ParcelLandUse,
   type ParcelUse,
   classifyLandUse,
-  isTruncated,
   mergeRings,
   onlyFeatureMembers,
+  pageMayContinue,
   parcelContainsPoint,
   parseExteriorRings,
   parseLandUse,
@@ -157,16 +166,19 @@ export function resetAlkisCircuits(): void {
  */
 export const PARCEL_SEARCH_RADIUS_M = 250;
 
-/** Upper bound on features requested per call (one page). */
-const PARCEL_REQUEST_LIMIT = 250;
+/**
+ * Upper bound on features requested per call (one page). Was 250; a 250 m
+ * box held up to 620 parcels in the check of December 2026, and every state
+ * service answered 1,000 per page (probed 23 December 2026).
+ */
+export const PARCEL_REQUEST_LIMIT = 1000;
 
 /**
- * Pages fetched per query at most: 4 × 250 = 1,000 parcels. A 250 m search
- * box in a dense town holds more than one page; a capped answer misses
- * arbitrary parcels, often the one at the point (docs/boundary-model.md,
- * "Complete cadastre").
+ * Pages fetched per query at most. A capped answer misses arbitrary
+ * parcels, often the one at the point (docs/boundary-model.md, "Complete
+ * cadastre").
  */
-export const PARCEL_MAX_PAGES = 4;
+export const PARCEL_MAX_PAGES = 3;
 
 /**
  * Radius of the second, smaller query when the first one stays capped. Some
@@ -209,6 +221,11 @@ export interface ParcelLookup {
    * then stay whole). Absent where the state publishes none.
    */
   landUseSections?: "read" | "failed";
+  /**
+   * The state publishes addresses or land use beside the parcels, but its
+   * layer did not answer: the site model decides without them.
+   */
+  attributesMissing?: true;
 }
 
 /**
@@ -255,11 +272,11 @@ export async function fetchLandUseSections(
       seen.add(key);
       sections.push({ ring, use: section.use });
     }
-    const { matched, returned } = parseWfsCounts(xml);
-    truncated =
-      matched != null && returned != null && returned > 0
-        ? matched > page * PARCEL_REQUEST_LIMIT + returned
-        : memberCount(xml) >= PARCEL_REQUEST_LIMIT;
+    truncated = pageMayContinue(
+      xml,
+      page * PARCEL_REQUEST_LIMIT,
+      PARCEL_REQUEST_LIMIT,
+    );
     if (!truncated || sections.length === before) break;
   }
   return { sections, truncated };
@@ -395,8 +412,16 @@ function parcelCacheKey(
   lon: number,
   radiusM: number,
 ): string {
-  return `alkis:v6:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
+  return `alkis:v7:${state}:${radiusM}:${lat.toFixed(4)},${lon.toFixed(4)}`;
 }
+
+/** States whose parcel address and land use come from separate layers. */
+const ATTRIBUTE_LAYERS: Partial<Record<string, AttributeLayers>> = {
+  "Baden-Württemberg": BW_ATTRIBUTE_LAYERS,
+  Berlin: BERLIN_ATTRIBUTE_LAYERS,
+  Bremen: BREMEN_ATTRIBUTE_LAYERS,
+  Saarland: SAARLAND_ATTRIBUTE_LAYERS,
+};
 
 /** One state's cached answer for the point, null when it must be asked. */
 function cachedStateParcels(
@@ -495,10 +520,21 @@ async function readStateParcels(
       ...attributes.get(ringKey(ring)),
     });
   }
-  // BW publishes address and land use as separate layers.
+  // Land-use areas in the parcels' own answer (Schleswig-Holstein).
+  if (fetched.landUseAreas.length > 0) {
+    parcels = attachParcelAttributes(parcels, [], fetched.landUseAreas);
+  }
+  // Some states publish address and land use as separate layers.
   let attributesFailed = false;
-  if (state === "Baden-Württemberg") {
-    const enriched = await withBwAttributesStatus(parcels, lat, lon, radiusM);
+  const attributeLayers = ATTRIBUTE_LAYERS[state];
+  if (attributeLayers) {
+    const enriched = await withAttributeLayers(
+      attributeLayers,
+      parcels,
+      lat,
+      lon,
+      radiusM,
+    );
     parcels = enriched.parcels;
     attributesFailed = enriched.layerFailed;
   }
@@ -525,9 +561,10 @@ async function readStateParcels(
     status:
       parcels.length === 0 ? "successEmpty" : truncated ? "partial" : "success",
     ...(landUseSections ? { landUseSections } : {}),
+    ...(attributesFailed ? { attributesMissing: true as const } : {}),
   };
   // A degraded answer (INSPIRE fallback without address and land use, a
-  // capped answer, a failed BW attribute layer) is kept for a day only:
+  // capped answer, a failed attribute layer) is kept for a day only:
   // the full answer must replace it once the service recovers, not a
   // month later.
   const degraded = source !== endpoint || truncated || attributesFailed;
@@ -557,12 +594,15 @@ export async function fetchParcelRings(
       truncated: boolean;
       /** Address and land use per ring (`ringKey`), where published. */
       attributes: Map<string, ParcelAttributes>;
+      /** Land-use areas of the answer (`AlkisEndpoint.landUseElement`). */
+      landUseAreas: LandUseArea[];
     }
   | "error"
 > {
   let rings: [number, number][][] = [];
   let truncated = false;
   const attributes = new Map<string, ParcelAttributes>();
+  const landUseAreas: LandUseArea[] = [];
   for (let page = 0; page < PARCEL_MAX_PAGES; page += 1) {
     const xml = await fetchPage(
       endpoint,
@@ -594,19 +634,29 @@ export async function fetchParcelRings(
       rings,
       features.map((feature) => feature.ring),
     );
-    // `numberMatched` counts the whole answer, `numberReturned` this page.
-    const { matched, returned } = parseWfsCounts(xml);
-    // Some services (Hessen, Hamburg) always write numberReturned="0"; the
-    // members of the page are then the only count there is.
-    truncated =
-      matched != null && returned != null && returned > 0
-        ? matched > page * PARCEL_REQUEST_LIMIT + returned
-        : returned != null && returned > 0
-          ? returned >= PARCEL_REQUEST_LIMIT
-          : memberCount(xml) >= PARCEL_REQUEST_LIMIT;
+    if (endpoint.landUseElement) {
+      landUseAreas.push(
+        ...parseLandUseAreas(xml).map((area) =>
+          zone
+            ? {
+                ...area,
+                ring: ringsFromUtm(area.ring, zone),
+                ...(area.holes
+                  ? { holes: area.holes.map((h) => ringsFromUtm(h, zone)) }
+                  : {}),
+              }
+            : area,
+        ),
+      );
+    }
+    truncated = pageMayContinue(
+      xml,
+      page * PARCEL_REQUEST_LIMIT,
+      PARCEL_REQUEST_LIMIT,
+    );
     if (!truncated || rings.length === before) break;
   }
-  return { rings, truncated, attributes };
+  return { rings, truncated, attributes, landUseAreas };
 }
 
 /** "error" = network/HTTP error (counts toward the circuit breaker); null = reachable, but no hit. */
@@ -657,7 +707,11 @@ async function fetchAlkisXml(
     const text = await res.text();
     if (text.includes("ExceptionReport")) return "error";
     return endpoint.featureElement
-      ? onlyFeatureMembers(text, endpoint.featureElement)
+      ? onlyFeatureMembers(
+          text,
+          endpoint.featureElement,
+          endpoint.landUseElement,
+        )
       : text;
   } catch {
     return "error";

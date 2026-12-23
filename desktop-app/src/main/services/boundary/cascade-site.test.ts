@@ -106,7 +106,10 @@ describe("site stage: no reach limit", () => {
     expect(outcome.hasLot).toBe(true);
     expectArea(outcome.result?.areaSqm, 7 * 2500);
     expect(outcome.result?.confidence).toBe(CASCADE_CONFIDENCE.vehicleParcels);
-    expect(outcome.alternatives).toEqual([]);
+    // Nothing in doubt; the parcel at the point alone is always on offer.
+    expect(outcome.alternatives.map((other) => other.provider)).toEqual([
+      "alkis-site-seed",
+    ]);
   });
 });
 
@@ -385,5 +388,91 @@ describe("site stage: image extent", () => {
       }),
     );
     expect(outcome.imageTooSmall).toBeUndefined();
+  });
+});
+
+describe("what a reviewer is told (cascade v18)", () => {
+  const showroom = rect(-10, 0, 15, 20);
+  const flagsOf = (given: CascadeInput): string[] => runCascade(given).flags;
+
+  it("offers the full yard across the street, without joining it", () => {
+    const street = parcel(rect(-200, 25, 200, 35), {
+      landUse: { traffic: 1 },
+    });
+    const yard = parcel(rect(-25, 35, 25, 85), { address: "Hauptstraße 6" });
+    const outcome = siteStage(
+      input({
+        parcels: [home, street, yard],
+        vehicles: [...forecourt, ...cars(-22, 38, 22, 82)],
+        buildings: [showroom],
+      }),
+    );
+    expectArea(outcome.result?.areaSqm, 2500);
+    const other = outcome.alternatives.find(
+      (a) => a.provider === "alkis-site-neighbour",
+    );
+    expectArea(other?.areaSqm, 5000);
+    expect(other?.label).toMatch(/^ALKIS parcels \+ yard with \d+ vehicles$/);
+  });
+
+  it("says when buildings are known but none stands on the lot", () => {
+    const given = input({
+      parcels: [home],
+      vehicles: forecourt,
+      address: "Hauptstraße 5",
+    });
+    expect(flagsOf({ ...given, buildings: [showroom] })).toEqual([]);
+    expect(flagsOf({ ...given, buildings: [rect(60, 0, 80, 20)] })).toEqual([
+      "noBuilding",
+    ]);
+    // No footprints at all say nothing.
+    expect(flagsOf({ ...given, buildings: [] })).toEqual([]);
+  });
+
+  it("says when most of the outline carries other house numbers", () => {
+    const next = parcel(rect(25, -25, 125, 25), { address: "Hauptstraße 9" });
+    const given = input({
+      parcels: [home, next],
+      vehicles: cars(-22, -22, 122, -2),
+      buildings: [rect(-10, 0, 90, 20)],
+      address: "Hauptstraße 5",
+    });
+    const outcome = runCascade(given);
+    expectArea(outcome.result?.areaSqm, 7500);
+    expect(outcome.flags).toContain("otherAddress");
+    expect(
+      flagsOf({ ...given, siteAddresses: ["Hauptstraße 9"] }),
+    ).not.toContain("otherAddress");
+  });
+
+  it("caps the trust in a lot found from the middle of a street", () => {
+    const given = input({
+      parcels: [home],
+      vehicles: forecourt,
+      buildings: [showroom],
+      anchorImprecise: true,
+    });
+    const elsewhere = runCascade({ ...given, address: "Hauptstraße 77" });
+    expect(elsewhere.flags).toContain("addressImprecise");
+    expect(elsewhere.result?.confidence).toBe(0.4);
+    // The parcel with the address settles it.
+    const found = runCascade({ ...given, address: "Hauptstraße 5" });
+    expect(found.flags).toEqual([]);
+    expect(found.result?.confidence).toBe(CASCADE_CONFIDENCE.vehicleParcels);
+  });
+
+  it("reports a cadastre answer without the parcel at the point", () => {
+    const flags = flagsOf(
+      input({ parcels: [parcel(rect(60, 0, 100, 40))], vehicles: forecourt }),
+    );
+    expect(flags).toContain("cadastreIncomplete");
+  });
+
+  it("reports sources that did not answer", () => {
+    expect(
+      flagsOf(
+        input({ parcels: [home], vehicles: forecourt, sourcesMissing: true }),
+      ),
+    ).toEqual(["sourcesMissing"]);
   });
 });

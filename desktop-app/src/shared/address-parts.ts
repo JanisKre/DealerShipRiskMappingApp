@@ -12,25 +12,163 @@ export function postcodeOf(address: string | undefined): string | undefined {
   return beforePlace?.[1] ?? address.match(/\b\d{5}\b/)?.[0];
 }
 
+/** Longest house-number range that is written out ("92-100"). */
+const MAX_NUMBER_RANGE = 40;
+
+const ONE_NUMBER = String.raw`\d{1,4}\s*[a-z]?(?![a-z\d])`;
+const NUMBER_JOIN = String.raw`\s*(?:[-–/+&]|u\.?|und|bis)\s*`;
+/** A street with its house numbers at the end: "Hauptstr. 12a-c", "Weg 5 u. 7". */
+const STREET_WITH_NUMBERS = new RegExp(
+  `^(.*?)\\s*(${ONE_NUMBER}(?:${NUMBER_JOIN}(?:${ONE_NUMBER}|[a-z](?![a-z\\d])))*)$`,
+  "i",
+);
+const FIRST_NUMBER = new RegExp(`^(\\D+?)\\s*(${ONE_NUMBER})`, "i");
+/** What may follow a house number; other words ("Autohaus 24 GmbH") may not. */
+const UNIT_AFTER_NUMBER =
+  /^\s*[-–/]?\s*(?:halle|haus|geb|tor|eingang|einfahrt|block|hof|hinter|rück|[eu]g\b|\d+\.?\s*og\b)/i;
+/** "B 38", "L 3111", "St 2580": the number belongs to the road. */
+const ROAD_NUMBER = /(?:^|\s)(?:[ABKL]|St)\s?\d{1,4}\b/g;
+const ENDS_IN_ROAD_LETTER = /(?:^|\s)(?:[ABKL]|St)$/;
+
+/** "12a-c" → 12a, 12b, 12c; "92-100" → 92 … 100; "5+7" → 5, 7. */
+function expandNumbers(text: string): string[] {
+  const tokens = text
+    .toLowerCase()
+    .split(/\s*([-–/+&]|u\.|\bu\b|und|bis)\s*/)
+    .map((token) => token.replace(/\s+/g, ""));
+  const numbers: string[] = [];
+  const add = (value: string): void => {
+    if (!numbers.includes(value)) numbers.push(value);
+  };
+  let previous: { number: number; letter: string } | null = null;
+  for (let i = 0; i < tokens.length; i += 2) {
+    const range = i > 0 && ["-", "–", "bis"].includes(tokens[i - 1]);
+    const letter: string | undefined = /^[a-z]$/.exec(tokens[i])?.[0];
+    if (letter) {
+      if (!previous) continue;
+      const from: number = previous.letter.charCodeAt(0);
+      const to = letter.charCodeAt(0);
+      if (range && previous.letter && to > from) {
+        for (let code = from + 1; code <= to; code += 1)
+          add(`${previous.number}${String.fromCharCode(code)}`);
+      } else add(`${previous.number}${letter}`);
+      continue;
+    }
+    const match = /^(\d{1,4})([a-z]?)$/.exec(tokens[i]);
+    if (!match) continue;
+    const number = Number(match[1]);
+    if (
+      range &&
+      previous &&
+      number > previous.number &&
+      number - previous.number <= MAX_NUMBER_RANGE
+    ) {
+      for (let n = previous.number + 1; n < number; n += 1) add(String(n));
+      if (match[2]) add(String(number));
+      if (previous.letter) add(String(previous.number));
+    }
+    add(`${number}${match[2]}`);
+    previous = { number, letter: match[2] };
+  }
+  return numbers;
+}
+
+/** The street of one address part and the house numbers written after it. */
+export interface StreetNumbers {
+  /** As written, empty when the part is numbers only ("197"). */
+  street: string;
+  /** Lower case with suffix, ranges written out; the first one written first. */
+  numbers: string[];
+}
+
 /**
- * House number of the street part ("Hauptstr. 12a" → "12a"). Postcodes and
- * ordinals inside a street name ("Straße des 17. Juni 135" → "135") are not
- * house numbers; of several candidates the last one in the street part wins.
+ * Street and house numbers of one part of an address (no commas): numbers
+ * may be a list or a range ("195-197", "5+7", "5 u. 7", "12a-c"). A longer
+ * range than `MAX_NUMBER_RANGE` counts as its two ends. The number of a
+ * federal or state road is part of the street ("An der B 38 5" is number 5,
+ * "An der B 38" has none), and so is an ordinal ("Straße des 17. Juni 135").
+ */
+export function streetAndNumbers(part: string): StreetNumbers | null {
+  const text = part
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/(?<!\d)\d{5}(?!\d).*$/s, "")
+    .trim();
+  const match = STREET_WITH_NUMBERS.exec(text);
+  if (match) {
+    const street = match[1].trim();
+    if (ENDS_IN_ROAD_LETTER.test(street)) return null;
+    const rest = street.replace(ROAD_NUMBER, " ").replace(/\d+\./g, " ");
+    if (!/\d/.test(rest)) return { street, numbers: expandNumbers(match[2]) };
+  }
+  // Text after the number ("Hauptstr. 12 Halle 3"): the first number counts.
+  const first = FIRST_NUMBER.exec(text);
+  if (!first || !UNIT_AFTER_NUMBER.test(text.slice(first[0].length)))
+    return null;
+  if (ENDS_IN_ROAD_LETTER.test(first[1].trim())) return null;
+  return { street: first[1].trim(), numbers: expandNumbers(first[2]) };
+}
+
+/** A part that only continues the numbers before it ("195;197"). */
+const NUMBER_ONLY = /^\s*\d{1,4}\s*[a-z]?\s*$/i;
+
+/** The part of an address line that holds the street and its numbers. */
+function streetPart(address: string): StreetNumbers | null {
+  const parts = address.split(/[,;\n]/);
+  for (const [index, part] of parts.entries()) {
+    const parsed = streetAndNumbers(part);
+    if (!parsed || !/\p{L}{3,}/u.test(parsed.street)) continue;
+    const numbers = [...parsed.numbers];
+    for (const next of parts.slice(index + 1)) {
+      if (!NUMBER_ONLY.test(next)) break;
+      numbers.push(next.replace(/\s+/g, "").toLowerCase());
+    }
+    return { street: parsed.street, numbers };
+  }
+  return null;
+}
+
+/**
+ * First house number of the street part ("Hauptstr. 12a" → "12a",
+ * "195-197" → "195"). Postcodes, road numbers and ordinals inside a street
+ * name are not house numbers.
  */
 export function houseNumberOf(address: string | undefined): string | undefined {
-  if (!address) return undefined;
-  const withoutPostcodes = address.replace(/\b\d{5}\b/g, " ");
-  const parts = withoutPostcodes.split(",");
-  // The street is the part that holds a number; usually the first.
-  const street =
-    parts.find((part) => /\d/.test(part) && /\p{L}{3,}/u.test(part)) ??
-    withoutPostcodes;
-  const candidates = [
-    ...street.matchAll(/\b(\d{1,4})\s*([a-z])?\b(?!\s*\.)/gi),
-  ];
-  const last = candidates.at(-1);
-  if (!last) return undefined;
-  return `${last[1]}${last[2] ?? ""}`.toLowerCase();
+  return address ? streetPart(address)?.numbers[0] : undefined;
+}
+
+/** Every house number of the street part, ranges written out. */
+export function houseNumbersOf(address: string | undefined): string[] {
+  return address ? (streetPart(address)?.numbers ?? []) : [];
+}
+
+/**
+ * The address with only its first house number, for services that know no
+ * lists, ranges or units ("Weg 195;197, 01237 Dresden" and "Weg 195 Halle 2,
+ * 01237 Dresden" → "Weg 195, 01237 Dresden"). Null when there is nothing to
+ * simplify.
+ */
+export function withFirstHouseNumber(address: string): string | null {
+  const parts = address
+    .split(/[,;\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const at = parts.findIndex((part) => {
+    const parsed = streetAndNumbers(part);
+    return parsed != null && /\p{L}{3,}/u.test(parsed.street);
+  });
+  if (at < 0) return null;
+  const { street, numbers } = streetAndNumbers(parts[at])!;
+  const postcode = /(?<!\d)\d{5}(?!\d).*$/.exec(parts[at])?.[0];
+  const simple = [
+    ...parts.slice(0, at),
+    `${street} ${numbers[0]}`,
+    ...(postcode ? [postcode] : []),
+    // "195;197": the parts that only continue the numbers go as well.
+    ...parts.slice(at + 1).filter((part) => !NUMBER_ONLY.test(part)),
+  ].join(", ");
+  const bare = (text: string): string =>
+    text.replace(/[\s,;]+/g, "").toLowerCase();
+  return bare(simple) === bare(address) ? null : simple;
 }
 
 /** A post-office box, which names no site to geocode or analyse. */

@@ -7,7 +7,11 @@ vi.mock("../core/cache.service", () => ({
 }));
 vi.mock("../core/http.service", () => ({ fetchWithResilience: vi.fn() }));
 
-import { pickGeocodeHit, type GeocodeCandidate } from "./geocoding.service";
+import {
+  marksTheSite,
+  pickGeocodeHit,
+  type GeocodeCandidate,
+} from "./geocoding.service";
 
 const ADDRESS = "Industriestraße 12, 01159 Dresden";
 const NAME = "Autohaus Musterfeld GmbH";
@@ -83,5 +87,28 @@ describe("pickGeocodeHit", () => {
     expect(pickGeocodeHit([a, b], { address: ADDRESS })?.ambiguity).toBe(
       undefined,
     );
+  });
+});
+
+describe("marksTheSite", () => {
+  const at = (patch: Partial<GeocodeCandidate>, address = ADDRESS): boolean =>
+    marksTheSite(hit(patch), { name: NAME, address });
+
+  it("accepts the house number, also as one of a list", () => {
+    expect(at({ houseNumber: "12" })).toBe(true);
+    expect(at({ houseNumber: "10-14" })).toBe(true);
+    expect(at({ houseNumber: "14" }, "Industriestr. 12;14, Dresden")).toBe(
+      true,
+    );
+  });
+
+  it("does not take a street, a town or another house for the site", () => {
+    expect(at({ category: "highway", placeRank: 26 })).toBe(false);
+    expect(at({ category: "place", type: "city", placeRank: 16 })).toBe(false);
+    expect(at({ houseNumber: "99", placeRank: 30 })).toBe(false);
+  });
+
+  it("accepts a building with the dealership's name", () => {
+    expect(at({ name: NAME, placeRank: 30 })).toBe(true);
   });
 });

@@ -40,19 +40,26 @@ function exposureOf(d: Pick<AnalyzedDealership, "risk">): number {
 }
 
 /**
- * A site whose vehicles are doubly assumed: nothing was counted (lot area ÷
- * space per vehicle), and the lot itself is the fallback circle. Its figure
- * follows from the assumed radius alone (150 m make some 2 900 vehicles), so
- * it is shown at the site but enters no sum over sites. A reviewed count or
- * a declared value is a figure of its own and does count.
+ * A site whose lot is only the fallback circle, so that its figures follow
+ * from the assumed radius: lot area ÷ space per vehicle (150 m make some
+ * 2 900 vehicles), or whatever the detector counted within the circle, the
+ * street and the neighbours included (123 vehicles at a workshop with 3 in
+ * the check of December 2026). They are shown at the site but enter no sum
+ * over sites. A reviewed count, a declared value or a boundary a user
+ * confirmed is a figure of its own and does count.
  */
 export function isAssumedLotEstimate(
   d: Pick<AnalyzedDealership, "boundary" | "detection" | "assetValue">,
 ): boolean {
-  return (
-    d.boundary?.source === "synthetic" &&
-    exposureSource(d.detection, d.assetValue) === "areaEstimate"
-  );
+  if (d.boundary?.source !== "synthetic" || d.boundary.confirmedAt != null)
+    return false;
+  const source = exposureSource(d.detection, d.assetValue);
+  return source === "areaEstimate" || source === "detected";
+}
+
+/** Hail EAL of a site as it enters a sum over sites (EUR per year). */
+export function summedEalEur(d: AnalyzedDealership): number {
+  return isAssumedLotEstimate(d) ? 0 : (d.risk?.eal ?? 0);
 }
 
 /** Exposure of a site as it enters a sum over sites (EUR). */
@@ -152,7 +159,7 @@ export function computeClusterRisk(
     const gridLon = Math.floor(d.lon / gridSizeDeg) * gridSizeDeg;
     const key = `${gridLat.toFixed(4)}_${gridLon.toFixed(4)}`;
 
-    const eal = d.risk?.eal ?? 0;
+    const eal = summedEalEur(d);
     const score = d.risk?.overallScore ?? 0;
 
     const existing = cells.get(key);
@@ -479,13 +486,8 @@ export function groupSummary(
     declinedCount: count - counted.length,
     insuredCount: members.filter((m) => m.insured === true).length,
     totalExposureEur: Math.round(totalExposureEur),
-    totalVehicles: counted.reduce(
-      (s, m) => s + effectiveVehicleCount(m.detection),
-      0,
-    ),
-    totalEalEur: Math.round(
-      counted.reduce((s, m) => s + (m.risk?.eal ?? 0), 0),
-    ),
+    totalVehicles: counted.reduce((s, m) => s + summedVehicles(m), 0),
+    totalEalEur: Math.round(counted.reduce((s, m) => s + summedEalEur(m), 0)),
     maxHailScore: Math.max(0, ...hailScores),
     meanHailScore: Math.round(meanHailScoreOf(counted)),
     productLimitBreaches: counted.filter(
@@ -577,7 +579,7 @@ export function computeAccumulationClusters(
       (s, m) => s + summedExposureEur(m),
       0,
     );
-    const totalEalEur = members.reduce((s, m) => s + (m.risk?.eal ?? 0), 0);
+    const totalEalEur = members.reduce((s, m) => s + summedEalEur(m), 0);
     const maxHailScore = Math.max(0, ...members.map(hailScoreOf));
     const meanHailScore = meanHailScoreOf(members);
     const natCatKpiEur = Math.round(

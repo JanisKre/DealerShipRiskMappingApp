@@ -35,11 +35,13 @@ import {
   profileCovers,
 } from "../parcels/profiles";
 import { vegetationMask } from "../boundary/vegetation";
+import { cadastreAddressPoint } from "../search/cadastre-address.service";
 import { officialHouseCoordinate } from "../search/house-coordinates.service";
 import {
   geocodeCandidates,
   isHouseLevel,
   isSitePoi,
+  marksTheSite,
   pickGeocodeHit,
 } from "../search/geocoding.service";
 import { websiteFromEvidence } from "../search/osmDetails.service";
@@ -70,7 +72,7 @@ import type { LonLat } from "../boundary/boundary-geometry";
 import { resolveNatCatSource } from "./natcat.service";
 import { withNatCatFailure } from "./risk/evidence";
 import { cachedHailZoneAt } from "../hail/hail-zone-overlay/overlay.service";
-import { isPoBox } from "@shared/address-parts";
+import { isPoBox, withFirstHouseNumber } from "@shared/address-parts";
 import { withAbortSignal } from "./job-signal";
 
 /**
@@ -131,6 +133,16 @@ async function detectWebsite(
     : undefined;
 }
 
+/** Where an analysis starts, and how far that place can be trusted. */
+interface SiteAnchor {
+  lat: number;
+  lon: number;
+  ambiguity?: string;
+  source?: string;
+  /** Only the street or the town was found, not the house. */
+  imprecise?: boolean;
+}
+
 /**
  * Anchor for a record that has only an address. The name query often finds
  * the dealership POI where the address query only finds the street; both are
@@ -143,11 +155,17 @@ async function detectWebsite(
  * number and postcode near the pick replaces it: Nominatim often lands on
  * the street or interpolates the number. The dealership's own POI is kept,
  * since it marks the lot rather than the address building.
+ *
+ * A hit that marks neither the house number nor the dealership (the middle
+ * of a street) is looked up in the cadastre next; when that does not know
+ * the address either, the anchor is `imprecise` and the boundary goes to
+ * review (cascade v18). A list or range of numbers ("195;197") is asked for
+ * by its first number when the full text finds no house.
  */
 async function geocodeDealership(
   address: string,
   name?: string,
-): Promise<{ lat: number; lon: number; ambiguity?: string; source?: string }> {
+): Promise<SiteAnchor> {
   if (isPoBox(address)) {
     throw new DomainError(
       "ADDRESS_PO_BOX",
@@ -155,7 +173,12 @@ async function geocodeDealership(
       { address },
     );
   }
-  const byAddress = await geocodeCandidates(address);
+  let byAddress = await geocodeCandidates(address);
+  const oneNumber = withFirstHouseNumber(address);
+  if (oneNumber && !byAddress.some(isHouseLevel)) {
+    const simpler = await geocodeCandidates(oneNumber).catch(() => []);
+    byAddress = [...simpler, ...byAddress];
+  }
   const byName =
     name && !byAddress.some(isHouseLevel)
       ? await geocodeCandidates(`${name}, ${address}`).catch(() => [])
@@ -178,7 +201,62 @@ async function geocodeDealership(
       };
     }
   }
+  if (!marksTheSite(pick.hit, { name, address })) {
+    const parcel = await cadastreAddressPoint(address, pick.hit);
+    if (parcel) {
+      return {
+        lat: parcel.lat,
+        lon: parcel.lon,
+        ambiguity: pick.ambiguity,
+        source: `parcel with the address (ALKIS ${parcel.state})`,
+      };
+    }
+    return {
+      lat: pick.hit.lat,
+      lon: pick.hit.lon,
+      ambiguity: pick.ambiguity,
+      imprecise: true,
+    };
+  }
   return { lat: pick.hit.lat, lon: pick.hit.lon, ambiguity: pick.ambiguity };
+}
+
+/**
+ * Fewest vehicles inside the outline the roof mask must have removed, and
+ * their share of all found there, for the count to go to review: a building
+ * demolished since the cadastre was drawn, a canopy or a roof car park.
+ */
+const ROOF_VEHICLES_MIN = 5;
+const ROOF_VEHICLES_SHARE = 0.25;
+
+/** Sends a boundary to review when the roof mask took many of its vehicles. */
+function withRoofVehicles(
+  boundary: BoundaryResult,
+  unmasked: DetectionResult,
+  masked: DetectionResult,
+): BoundaryResult {
+  if (!boundary.quality || boundary.source === "synthetic") return boundary;
+  const inside = (detection: DetectionResult): number =>
+    (vehicleCentres(detection) ?? []).filter((centre) =>
+      booleanPointInPolygon(centre, boundary.polygon),
+    ).length;
+  const found = inside(unmasked);
+  const removed = found - inside(masked);
+  if (removed < ROOF_VEHICLES_MIN || removed < ROOF_VEHICLES_SHARE * found) {
+    return boundary;
+  }
+  return {
+    ...boundary,
+    reviewRequired: true,
+    quality: {
+      ...boundary.quality,
+      reviewFlags: [...(boundary.quality.reviewFlags ?? []), "roofVehicles"],
+      reasons: [
+        ...boundary.quality.reasons,
+        `${removed} of ${found} vehicles inside the outline stand on a building footprint and are not counted`,
+      ],
+    },
+  };
 }
 
 /** Notes on the boundary's provenance where the anchor came from. */
@@ -273,16 +351,26 @@ async function analyzeSite(
   let { lat, lon } = input;
   let anchorAmbiguity: string | undefined;
   let anchorSource: string | undefined;
+  let imprecise = input.positionImprecise === true;
 
-  if ((lat == null || lon == null) && input.address) {
+  // A position that was only near the address is looked up again: the
+  // geocoder or the cadastre may know the house by now.
+  const known = lat != null && lon != null;
+  if ((!known || imprecise) && input.address) {
     const anchor = await timer.time(
       "geocode",
-      geocodeDealership(input.address, input.name),
+      geocodeDealership(input.address, input.name).catch((error: unknown) => {
+        if (known) return null;
+        throw error;
+      }),
     );
-    lat = anchor.lat;
-    lon = anchor.lon;
-    anchorAmbiguity = anchor.ambiguity;
-    anchorSource = anchor.source;
+    if (anchor) {
+      lat = anchor.lat;
+      lon = anchor.lon;
+      anchorAmbiguity = anchor.ambiguity;
+      anchorSource = anchor.source;
+      imprecise = anchor.imprecise === true;
+    }
   }
   if (lat == null || lon == null) {
     throw new DomainError(
@@ -319,12 +407,18 @@ async function analyzeSite(
   // (P5): the vehicles are what the boundary is built from, so a boundary
   // must never decide which vehicles the model gets to see. Roofs are masked
   // first so a car park on a roof deck cannot pull the lot onto a building.
-  const archiveScenes = archiveScenesOf(sessionId, input.id);
+  // The scanned series shows the old place when the site has moved.
+  const archiveScenes =
+    input.lat === siteLat && input.lon === siteLon
+      ? archiveScenesOf(sessionId, input.id)
+      : [];
   const runContext = async (
     radiusM: number,
     centre: LonLat = [siteLon, siteLat],
   ): Promise<{
     image: Awaited<ReturnType<typeof aerialImageForContext>>;
+    /** The vehicles found, before the roof mask. */
+    detected: DetectionResult;
     detection: DetectionResult;
     boundary: BoundaryResult;
     capture: CaptureFrame;
@@ -378,11 +472,13 @@ async function analyzeSite(
           ...(input.siteAddresses?.length
             ? { siteAddresses: input.siteAddresses }
             : {}),
+          ...(imprecise ? { anchorImprecise: true } : {}),
         },
       ),
     );
     return {
       image,
+      detected,
       detection,
       boundary,
       capture: { lat: centre[1], lon: centre[0], radiusM },
@@ -421,7 +517,10 @@ async function analyzeSite(
   const contextImage = site.image;
   const boundary = withImageryFlags(
     withAnchorSource(
-      withAnchorAmbiguity(site.boundary, anchorAmbiguity),
+      withAnchorAmbiguity(
+        withRoofVehicles(site.boundary, site.detected, site.detection),
+        anchorAmbiguity,
+      ),
       anchorSource,
     ),
     contextImage.imagery?.chosen.capturedAt ?? null,
@@ -472,6 +571,8 @@ async function analyzeSite(
     ...input,
     lat: siteLat,
     lon: siteLon,
+    // Explicit, also when undefined: the address may be found by now.
+    positionImprecise: imprecise || undefined,
     boundary,
     detection,
     risk,

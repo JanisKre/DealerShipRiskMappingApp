@@ -5,12 +5,8 @@ import {
   type LonLat,
 } from "../boundary/boundary-geometry";
 import type { ParcelFeature } from "./alkis.service";
-import {
-  attachBwAttributes,
-  joinAddresses,
-  parseBwAddressPoints,
-  parseBwLandUse,
-} from "./bw-parcel-attributes";
+import { parseBwAddressPoints, parseBwLandUse } from "./bw-parcel-attributes";
+import { attachParcelAttributes, joinAddresses } from "./parcel-attributes";
 
 const ORIGIN: LonLat = [9.17, 48.77];
 const at = (e: number, n: number): LonLat => unprojectPoint([e, n], ORIGIN);
@@ -86,7 +82,7 @@ describe("BW address points and land use", () => {
         { ring: rect(30, 0, 50, 40), name: "Straßenverkehr" },
       ]),
     );
-    const [withAttrs, roadAttrs] = attachBwAttributes(
+    const [withAttrs, roadAttrs] = attachParcelAttributes(
       [yard, road],
       parseBwAddressPoints(
         addressXml([{ p: at(10, 10), street: "Hirschstraße", number: "14" }]),

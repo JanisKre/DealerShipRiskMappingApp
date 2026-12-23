@@ -252,7 +252,7 @@ export function analysisActions(
       const row =
         s.pendingAnalysis.find((p) => p.id === id) ?? s.failedInputs[id];
       if (!row || s.dealerships.some((d) => d.id === id)) return;
-      const { address: _notFound, ...rest } = row;
+      const { address: _notFound, positionImprecise: _guess, ...rest } = row;
       const located = {
         ...rest,
         ...(place.address ? { address: place.address } : {}),

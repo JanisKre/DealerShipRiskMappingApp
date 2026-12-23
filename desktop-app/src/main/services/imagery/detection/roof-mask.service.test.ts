@@ -39,6 +39,7 @@ import {
   buildingOverlayAt,
   maskRoofDetections,
   prefetchRoofFootprints,
+  siteBuildingsBy,
 } from "./roof-mask.service";
 import { toUtm } from "../../boundary/utm";
 
@@ -450,5 +451,31 @@ describe("buildingOverlayAt", () => {
     expect(overlay.sources.heights).toBe("answered");
     expect(overlay.attributions).toContain("© Höhen");
     expect(overlay.vehiclesOnRoofs).toBe(0);
+  });
+});
+
+describe("siteBuildingsBy", () => {
+  const official = (state: string | null): object => ({
+    buildings: [],
+    state,
+    truncated: false,
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.osmEvidenceBy.mockResolvedValue({ evidence: null });
+  });
+
+  it("tells a place without buildings from sources that did not answer", async () => {
+    mocks.fetchOfficialBuildings.mockResolvedValue(official(null));
+    mocks.fetchBkgBuildings.mockResolvedValue({ ...NO_TILES, answered: true });
+    expect(await siteBuildingsBy(52, 13, Date.now() + 1000)).toEqual({
+      rings: [],
+      source: "tiles",
+    });
+    mocks.fetchBkgBuildings.mockResolvedValue(NO_TILES);
+    expect(await siteBuildingsBy(52, 13, Date.now() + 1000)).toEqual({
+      rings: [],
+      source: null,
+    });
   });
 });

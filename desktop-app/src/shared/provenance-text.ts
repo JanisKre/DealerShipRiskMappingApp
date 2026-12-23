@@ -318,7 +318,7 @@ function startText(
       )
     : say(
         locale,
-        `das Grundstück daneben (${number(vehicles, locale)} Fahrzeuge)`,
+        `das Flurstück daneben (${number(vehicles, locale)} Fahrzeuge)`,
         `the plot beside it (${number(vehicles, locale)} vehicles)`,
         `le terrain voisin (${number(vehicles, locale)} véhicules)`,
       );
@@ -981,14 +981,14 @@ const LIMITATIONS: Rule[] = [
   [
     "Manual boundary review recommended",
     {
-      de: "Manuelle Prüfung der Grundstücksgrenze empfohlen",
+      de: "Manuelle Prüfung der Grenze empfohlen",
       fr: "Vérification manuelle de la limite recommandée",
     },
   ],
   [
     "Boundary requires review before underwriting use",
     {
-      de: "Grundstücksgrenze muss vor der Underwriting-Nutzung geprüft werden",
+      de: "Die Grenze der Betriebsfläche muss vor der Underwriting-Nutzung geprüft werden",
       fr: "La limite doit être vérifiée avant son utilisation en souscription",
     },
   ],
@@ -1444,7 +1444,7 @@ const BOUNDARY_NOTES: Rule[] = [
   [
     "parcel at the point is a road, not a plot",
     {
-      de: "das Flurstück am Punkt ist eine Straße, kein Grundstück",
+      de: "das Flurstück am Punkt ist eine Straße, kein Betriebsgelände",
       fr: "la parcelle au point est une route, pas un terrain",
     },
   ],
@@ -1463,6 +1463,55 @@ const BOUNDARY_NOTES: Rule[] = [
     },
   ],
   // Current engine, one note each.
+  [
+    "the geocoder knew only the street or the town, not the house number; check that the outline is the dealership",
+    {
+      de: "Die Adresssuche kannte nur die Straße oder den Ort, nicht die Hausnummer; prüfen, ob die Fläche zum Autohaus gehört",
+      fr: "La recherche d’adresse ne connaissait que la rue ou la localité, pas le numéro ; vérifier que la surface est celle de la concession",
+    },
+  ],
+  [
+    "most of the outline carries other house numbers than the dealership",
+    {
+      de: "Der größte Teil der Fläche trägt andere Hausnummern als das Autohaus",
+      fr: "La plus grande partie de la surface porte d’autres numéros que la concession",
+    },
+  ],
+  [
+    "the dealership's address is on a parcel outside the outline",
+    {
+      de: "Die Adresse des Autohauses liegt auf einem Flurstück außerhalb der Fläche",
+      fr: "L’adresse de la concession se trouve sur une parcelle hors de la surface",
+    },
+  ],
+  [
+    "no building stands inside the outline",
+    {
+      de: "Auf der Fläche steht kein Gebäude",
+      fr: "Aucun bâtiment ne se trouve sur la surface",
+    },
+  ],
+  [
+    "the cadastre answered without the parcel at the point",
+    {
+      de: "Das Kataster hat ohne das Flurstück am Punkt geantwortet",
+      fr: "Le cadastre a répondu sans la parcelle au point",
+    },
+  ],
+  [
+    "building footprints or cadastral addresses and land use did not answer; the outline was decided without them",
+    {
+      de: "Gebäudeumrisse oder Adressen und Nutzungsarten des Katasters waren nicht abrufbar; die Fläche wurde ohne sie bestimmt",
+      fr: "Les emprises de bâtiments ou les adresses et l’utilisation du sol du cadastre n’ont pas répondu ; la surface a été déterminée sans elles",
+    },
+  ],
+  [
+    /^(\d+) of (\d+) vehicles inside the outline stand on a building footprint and are not counted$/,
+    {
+      de: "{1:n} von {2:n} Fahrzeugen auf der Fläche stehen auf einem Gebäudeumriss und werden nicht gezählt",
+      fr: "{1:n} véhicules sur {2:n} dans la surface se trouvent sur l’emprise d’un bâtiment et ne sont pas comptés",
+    },
+  ],
   [
     /^the dealership's address is on a parcel (\d+) m from the point; the boundary starts there$/,
     {
@@ -1508,7 +1557,7 @@ const BOUNDARY_NOTES: Rule[] = [
   [
     /^the point lies on a road parcel and no plot within (\d+) m holds vehicles$/,
     {
-      de: "der Punkt liegt auf einem Straßenflurstück, und im Umkreis von {1:n} m steht auf keinem Grundstück ein Fahrzeugbestand",
+      de: "der Punkt liegt auf einem Straßenflurstück, und im Umkreis von {1:n} m steht auf keinem Flurstück ein Fahrzeugbestand",
       fr: "le point se trouve sur une parcelle de voirie et aucun terrain à moins de {1:n} m ne porte de véhicules",
     },
   ],

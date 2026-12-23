@@ -77,7 +77,7 @@ export function hasDeclaredExposure(d: AnalyzedDealership): boolean {
   );
 }
 
-/** How many analysed locations carry a hail EAL basis. */
+/** How many analysed locations have a hail EAL that is in the sums. */
 export function ealCoverage(dealerships: readonly AnalyzedDealership[]): {
   withBasis: number;
   analyzed: number;
@@ -87,7 +87,7 @@ export function ealCoverage(dealerships: readonly AnalyzedDealership[]): {
   for (const d of dealerships) {
     if (!d.risk) continue;
     analyzed += 1;
-    if (hasEalBasis(d)) withBasis += 1;
+    if (hasEalBasis(d) && !isAssumedLotEstimate(d)) withBasis += 1;
   }
   return { withBasis, analyzed };
 }
@@ -117,7 +117,7 @@ export function estimatedExposure(dealerships: readonly AnalyzedDealership[]): {
   estimatedEur: number;
   /** 0..1; 0 when there is no exposure. */
   share: number;
-  /** Sites left out of the sum: neither count nor real lot. */
+  /** Sites left out of the sum: only a fallback circle, no real lot. */
   leftOut: number;
 } {
   let totalEur = 0;

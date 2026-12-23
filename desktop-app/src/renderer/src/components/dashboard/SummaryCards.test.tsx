@@ -141,8 +141,36 @@ describe("SummaryCards", () => {
     expect(pageText()).toContain("2.000.000 €");
     expect(pageText()).not.toContain("74.400.000");
     expect(pageText()).toContain(
-      "1 Standort ohne Zählung und echte Grenze nicht mitgezählt",
+      "1 Standort ohne erkannte Betriebsfläche (nur Ersatzkreis) nicht mitgezählt",
     );
+  });
+
+  it("leaves out what was counted in a fallback circle, not a reviewed count", () => {
+    const circle = (extra: object): AnalyzedDealership =>
+      site("c", 53, {
+        boundary: { source: "synthetic" } as AnalyzedDealership["boundary"],
+        detection: {
+          vehicleCount: 123,
+          confidence: 0.7,
+          model: "dealer_vehicles ONNX",
+          ...extra,
+        },
+        risk: { ...portfolio[0].risk!, eal: 987_654, exposureEur: 3_000_000 },
+      });
+    const { unmount } = renderWithProviders(
+      <SummaryCards dealerships={[...portfolio, circle({})]} />,
+    );
+    expect(pageText()).toContain("2.000.000 €");
+    expect(pageText()).not.toContain("987.654");
+    expect(pageText()).toContain("nur Ersatzkreis");
+    unmount();
+    renderWithProviders(
+      <SummaryCards
+        dealerships={[...portfolio, circle({ manualVehicleCount: 120 })]}
+      />,
+    );
+    expect(pageText()).toContain("5.000.000 €");
+    expect(pageText()).not.toContain("nur Ersatzkreis");
   });
 
   it("shows no calibration badge once the parameters are calibrated", () => {

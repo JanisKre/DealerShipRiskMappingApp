@@ -31,6 +31,11 @@ the project follows [Semantic Versioning](https://semver.org/).
   - The simulation runs in its own process with a thread pool and keeps the
     results per location on disk. A thread that crashes fails only the
     calculation it worked for.
+- **Operating area: more hints and alternatives.** The app now says when only
+  the street was found, when most of the area carries other house numbers,
+  when no building stands on it, when many vehicles stand on a building
+  footprint and when a source did not answer. It offers the parcel at the
+  point alone and the area with a neighbouring yard as suggestions.
 
 ### Changed
 
@@ -39,6 +44,20 @@ the project follows [Semantic Versioning](https://semver.org/).
   which macOS 27 reports as deprecated. It now uses `diskutil image attach`
   and `diskutil eject`, and `hdiutil` only where that fails, as on older
   macOS versions without `diskutil image`. Nothing changes in what you see.
+- **Operating area found more reliably** (boundary cascade v18,
+  docs/boundary-model.md). On 160 checked locations 116 instead of 111
+  outlines are fine, and 5 instead of 10 wrong ones pass without a hint.
+  Existing results stay until a location is analysed again.
+  - Parcels are complete in Rheinland-Pfalz and Thüringen; Hamburg has
+    buildings; Berlin, Bremen, Saarland and Schleswig-Holstein have land use
+    and addresses.
+  - "195;197", "195-197" and "12a-c" are read as house numbers. If the search
+    knows only the street, the parcel with the address is used.
+- **Locations with only a fallback circle count in no total**, not even with
+  vehicles detected in it: vehicles, exposure and hail EAL. A manual count, a
+  sum insured or a confirmed boundary brings them back.
+- "Parcel boundary" is now called "Operating area" ("Betriebsfläche"), with a
+  note that it is an estimate and no proof of property lines.
 
 ## [0.8.1] – 2026-12-23
 

@@ -213,7 +213,7 @@ const LABELS: Record<ExportLocale, EventExportLabels> = {
       "Bestand, Werte und Vertragsdaten von heute, nicht vom Tag des Ereignisses; die Fahrzeugzahl stammt vom angegebenen Bilddatum.",
       "Brutto = Exposure × Schadensatz der stärksten Hagelklasse innerhalb des Wirkradius. Korngröße am Standort, Dauer und Hagelschutz sind nicht modelliert.",
       "Netto je Standort = min(max(brutto − Selbstbehalt, 0), Höchstentschädigung), je Schadenereignis. Ohne beide Vertragswerte ist netto gleich brutto. Nicht enthalten: Selbstbehalt je Fahrzeug, Jahreshöchstleistung, bereits verbrauchte Deckung, Rückversicherung.",
-      "Abstand = kürzeste Entfernung vom Standort zum Zellumriss; 0 = Zelle über dem Standort. Ein Treffer belegt keinen Hagel auf dem Grundstück.",
+      "Abstand = kürzeste Entfernung vom Standort zum Zellumriss; 0 = Zelle über dem Standort. Ein Treffer belegt keinen Hagel auf der Betriebsfläche.",
     ],
     deductibleTextNote: (rows) =>
       `Bei ${rows} Zeile(n) nennt die Datei einen Selbstbehalt, mit dem die App nicht rechnen kann. Ihr Netto-Schaden und die Netto-Summe berücksichtigen ihn nicht und sind insoweit zu hoch.`,

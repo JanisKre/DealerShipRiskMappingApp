@@ -23,12 +23,19 @@ export function candidateLabel(
     "alkis-vehicle-parcels": "dashboard.detailDialog.candidate.vehicleParcels",
     "alkis-site-core": "dashboard.detailDialog.candidate.siteCore",
     "alkis-site-extended": "dashboard.detailDialog.candidate.siteExtended",
+    "alkis-site-seed": "dashboard.detailDialog.candidate.siteSeed",
     "vehicle-hull": "dashboard.detailDialog.candidate.vehicleHull",
     "alkis-parcel": "dashboard.detailDialog.candidate.parcel",
     "osm-dealer-area": "dashboard.detailDialog.candidate.osmDealerArea",
     synthetic: "dashboard.detailDialog.candidate.synthetic",
     "manual-parcels": "dashboard.detailDialog.candidate.manualParcels",
   };
+  // "ALKIS parcels + yard with 40 vehicles": two yards tell apart by count.
+  const yard = candidate.label?.match(/ \+ yard with (\d+) vehicles$/);
+  if (candidate.provider === "alkis-site-neighbour" && yard)
+    return t("dashboard.detailDialog.candidate.siteNeighbour", {
+      count: Number(yard[1]),
+    });
   const k = candidate.provider ? key[candidate.provider] : undefined;
   if (!k) {
     // Labels written by the boundary engine in English (stored per site).

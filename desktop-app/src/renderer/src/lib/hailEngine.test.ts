@@ -42,6 +42,23 @@ describe("hail engine inputs", () => {
     expect(hailSiteInput(site("a"))?.outdoorVehicles).toBeNull();
   });
 
+  it("takes the count of a fallback circle for unknown, a reviewed one not", () => {
+    const circle = (extra: object): AnalyzedDealership =>
+      site("a", {
+        boundary: { source: "synthetic" } as AnalyzedDealership["boundary"],
+        detection: {
+          vehicleCount: 123,
+          confidence: 0.7,
+          model: "m",
+          ...extra,
+        },
+      });
+    expect(hailSiteInput(circle({}))?.outdoorVehicles).toBeNull();
+    expect(
+      hailSiteInput(circle({ manualVehicleCount: 3 }))?.outdoorVehicles,
+    ).toBe(3);
+  });
+
   it("counts unmarked sites as new business and leaves declined ones out", () => {
     const declined = { status: "decline" } as AnalyzedDealership["review"];
     const split = hailEngineSplit([

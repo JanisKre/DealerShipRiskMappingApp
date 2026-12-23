@@ -1802,6 +1802,111 @@ repeats are dropped, others may remain.
   are in-sample.
 - Everything else in "Limitations of v16" still holds.
 
+## Cascade v18 (December 2026)
+
+`CASCADE_VERSION` 18. On 23 December 2026 four reviewers (an underwriter, a
+critical tester, a cadastre clerk, a developer) judged 160 sites drawn at
+random from the dealer directory, all states, none within 300 m of an
+earlier set. v17 was fine on 111, wrong on 33 (10 of them without any
+review flag) and unclear or disputed on 16. The model itself was rarely the
+cause; most errors came from data that was missing without a word.
+
+### What the check found
+
+- **Parcels cut off silently.** Rheinland-Pfalz and Thüringen apply the
+  feature limit first, drop what lies outside the box and report the rest
+  as the total: "244 of 244" for a box with 619 parcels. The app took that
+  for complete and drew the site from the parcels that happened to come.
+- **Evidence missing in some states.** No buildings in Hamburg and Bayern
+  (when the tile came late), no addresses or land use in Bremen, no land
+  use in Berlin, Schleswig-Holstein and Saarland, no addresses in Saarland.
+- **A point in the middle of the street** when the geocoder knew the street
+  but not the house number, and nothing said so. "195;197", "195-197" and
+  "12a-c" were not understood as house numbers.
+- **Flags that said too little and too much:** 37 correct outlines flagged,
+  10 wrong ones not, and most flagged ones without an alternative.
+
+### What changed
+
+- **Complete parcels** (`pageMayContinue` in `alkis-parse.ts`): 1,000
+  features per request, up to 3 pages; a total is believed only when the
+  page is less than 90 % full.
+- **Address points and land-use areas** are read beside the parcels in
+  Berlin, Bremen and Saarland as before in Baden-Württemberg
+  (`parcel-attributes.ts`), and from the answer itself in
+  Schleswig-Holstein. Land use inside a hole of a polygon (a block inside
+  the road network) no longer counts as that polygon's use.
+- **Buildings:** Hamburg's simplified ALKIS; in every state the nationwide
+  tiles stand in when the state's service has none. In Bayern they
+  come first, so the outline does not depend on how fast the LoD2 tile loads. "Answered, nothing
+  there" is told apart from "did not answer".
+- **Address before position.** House-number lists and ranges are read
+  (`shared/address-parts.ts`). A geocoder hit that marks neither the house
+  number nor the dealership by name is replaced by the parcel that carries
+  the address within 400 m (`cadastre-address.service.ts`), if there is one
+  place with it. Otherwise the point stays, the site is marked
+  (`positionImprecise`), confidence is capped at 0.4 and a later analysis
+  looks the address up again.
+- **New review reasons:** only the street was found (`addressImprecise`);
+  at least half of the outline carries other house numbers although its own
+  is known (`otherAddress`); buildings are known but none stands inside
+  (`noBuilding`); at least 5 and 25 % of the vehicles inside stand on a
+  building footprint and are not counted (`roofVehicles`); a source did not
+  answer (`sourcesMissing`). The incomplete cadastre is now reported
+  whenever the parcel at the point is missing.
+- **Sharper old ones:** `vehiclesOutside` needs 35 % of the lot (was 25 %);
+  on small lots 4 vehicles and 50 % suffice. A doubtful parcel lowers the
+  confidence only from 15 % of the outline on.
+- **Alternatives to choose from:** the parcel at the point alone, and the
+  site together with a yard of at least 5 vehicles within 25 m, also across
+  a street (`neighbourYards`). Neither changes the result.
+- **A detected count inside the fallback circle enters no sum** over sites
+  (see risk-model.md).
+
+### Measured
+
+The 160 sites, replayed on the frozen images with the sources read again;
+changed outlines were judged again from before/after images. In-sample:
+the thresholds were set on these sites.
+
+|                                | v17 | v18 |
+| ------------------------------ | --- | --- |
+| Fine                           | 111 | 116 |
+| Wrong                          | 33  | 25  |
+| … of which not flagged         | 10  | 5   |
+| Unclear or disputed            | 16  | 19  |
+| Fine but flagged               | 37  | 30  |
+| Flagged without an alternative | 33  | 5   |
+
+The earlier sets carry frozen data without the new sources, so they show
+the rules alone. Nothing was tuned on the blind set.
+
+|                                  | v17 | v18 |
+| -------------------------------- | --- | --- |
+| Reference lots fine (of 68)      | 47  | 47  |
+| … result or an alternative       | 49  | 53  |
+| … wrong and not flagged          | 11  | 12  |
+| Labelled directory sites (of 91) | 84  | 84  |
+| … fine but flagged               | 29  | 26  |
+| … wrong and not flagged          | 1   | 1   |
+| Blind sites fine (of 45)         | 36  | 36  |
+| … result or an alternative       | 39  | 42  |
+| … fine but flagged               | 9   | 9   |
+| … wrong and not flagged          | 1   | 1   |
+
+### Limitations of v18
+
+- A second yard under another house number still does not join by itself: a
+  dealer's yard and a neighbour's look the same in the open cadastre, and
+  the owner is not published. It is offered as an alternative, so the count
+  is too low until someone picks it.
+- Bayern publishes no parcel addresses: there neither the parcel lookup nor
+  `otherAddress` works.
+- `roofVehicles` could not be calibrated on the stored runs, which hold
+  only the counted vehicles; its limits are assumptions.
+- 5 of the 160 outlines are still wrong without a flag. The image and the
+  cadastre show nothing unusual there.
+
 ## Earlier engines (removed)
 
 Version 0.2 ranked candidates from ALKIS, OSM, Nominatim and Overture; 0.2.x
@@ -1822,11 +1927,11 @@ GetCapabilities and a live GetFeature at a known point before it was added:
 | Sachsen, Niedersachsen, Sachsen-Anhalt, Hamburg | AdV simplified `ave:Flurstueck`, EPSG:4258; INSPIRE `cp:CadastralParcel` as fallback | Address and land use. Sachsen answers EPSG:4326 with an HTML page. Hamburg always reports `numberReturned="0"`; a full page counts as capped. |
 | Hessen, Brandenburg                             | AdV simplified `ave:Flurstueck`, EPSG:4258; INSPIRE as fallback                      | Address on the parcel (no `tntxt`); land use from the sections since v15.                                                                     |
 | Mecklenburg-Vorpommern                          | AdV simplified `ave:Flurstueck`, EPSG:25833 (UTM 33); INSPIRE as fallback            | Address and land use. Box and geometry converted (`utm.ts`).                                                                                  |
-| Schleswig-Holstein                              | AdV simplified, stored query `ave-by-bbox`, EPSG:25832; INSPIRE as fallback          | Address only. Only the `Flurstueck` members of the all-layer answer are read.                                                                 |
+| Schleswig-Holstein                              | AdV simplified, stored query `ave-by-bbox`, EPSG:25832; INSPIRE as fallback          | Address on the parcel, land use from the `Nutzung` areas of the same all-layer answer (v18).                                                  |
 | Baden-Württemberg                               | INSPIRE `cp:CadastralParcel`, EPSG:4258, plus `nora:` address points and land use    | Address and land use attached from the separate layers (`bw-parcel-attributes.ts`).                                                           |
-| Saarland                                        | INSPIRE `cp:CadastralParcel`, EPSG:4258                                              | Geometry only. Reports `numberReturned="0"` like Hessen.                                                                                      |
-| Bremen (city and Bremerhaven)                   | AdV `adv:AX_Flurstueck` (simple features), EPSG:4258                                 | Served by LGLN Niedersachsen. Geometry only.                                                                                                  |
-| Berlin                                          | `alkis_flurstuecke:flurstuecke`, EPSG:4326                                           | Geometry only.                                                                                                                                |
+| Saarland                                        | INSPIRE `cp:CadastralParcel`, EPSG:4258                                              | Addresses and land use (HILUCS) from the INSPIRE layers since v18. Reports `numberReturned="0"` like Hessen.                                  |
+| Bremen (city and Bremerhaven)                   | AdV `adv:AX_Flurstueck` (simple features), EPSG:4258                                 | Served by LGLN Niedersachsen. Building addresses and land use from its own layers since v18.                                                  |
+| Berlin                                          | `alkis_flurstuecke:flurstuecke`, EPSG:4326                                           | Address points and land use from separate layers since v18.                                                                                   |
 | Bayern                                          | Parcel map (WMS, raster), read back into polygons                                    | No vector parcels are open. Land use from the fill colour; no addresses. See "Cascade v9".                                                    |
 
 All 16 states have parcels since v10 (Saarland's service had moved). In
@@ -1997,10 +2102,8 @@ first.
   coverage"; in Bayern read from a rendered map); in Austria the answer is
   the outline of the detected vehicles, a cached OSM dealer area or the
   circle.
-- Parcel addresses are available in twelve states and land use in eleven
-  (Bayern: land use only; Hessen and Brandenburg from the land-use
-  sections since v15); in Berlin and Bremen the site model works from
-  borders, buildings and vehicles alone.
+- Parcel addresses are available in every state but Bayern, land use in all
+  (since v18). A layer that does not answer is reported (`sourcesMissing`).
 - Which neighbouring parcels belong to a site is an estimate from the image
   and the cadastre (see "Site model"), not a statement about ownership.
 - Imagery vintage is provider-dependent and often unknown, so a recently

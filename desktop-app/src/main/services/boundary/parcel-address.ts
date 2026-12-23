@@ -1,3 +1,5 @@
+import { streetAndNumbers } from "@shared/address-parts";
+
 /**
  * Street-and-house-number keys of an address, for comparing the address a
  * cadastre service publishes for a parcel (`lagebeztxt`: "Schmiedstraße 12",
@@ -9,9 +11,6 @@
  * a street alone is also what road parcels carry.
  */
 
-/** Longest house-number range that is expanded ("92-100"). */
-const MAX_RANGE = 40;
-
 function normaliseStreet(text: string): string {
   return text
     .toLowerCase()
@@ -20,21 +19,6 @@ function normaliseStreet(text: string): string {
     .replace(/strasse/g, "str")
     .replace(/str\./g, "str")
     .replace(/[^a-z0-9äöü]/g, "");
-}
-
-/** "10 a" → ["10a"]; "92-100" → ["92", "93", …, "100"]. */
-function houseNumbers(token: string): string[] {
-  const compact = token.toLowerCase().replace(/\s+/g, "");
-  const single = compact.match(/^(\d{1,4})([a-z]?)$/);
-  if (single) return [compact];
-  const range = compact.match(/^(\d{1,4})([a-z]?)[-–](\d{1,4})([a-z]?)$/);
-  if (!range) return [];
-  const from = Number(range[1]);
-  const to = Number(range[3]);
-  if (to < from || to - from > MAX_RANGE) return [];
-  const numbers = new Set<string>([`${from}${range[2]}`, `${to}${range[4]}`]);
-  for (let n = from; n <= to; n += 1) numbers.add(String(n));
-  return [...numbers];
 }
 
 /**
@@ -54,22 +38,15 @@ export function addressKeys(address: string | undefined): string[] {
     // "Wandsbeker Chaussee 195;197": a part that starts with a number
     // continues the street before it.
     for (const segment of part.split(",")) {
-      const match = segment.trim().match(/^(\D*?)\s*(\d.*)$/);
-      if (!match) continue;
-      const named = normaliseStreet(match[1]);
+      const text = segment.trim();
+      // A postcode and town ("12345 Musterstadt") end the house numbers.
+      if (/^\d{5}(?!\d)/.test(text)) break;
+      const parsed = streetAndNumbers(text);
+      if (!parsed) continue;
+      const named = normaliseStreet(parsed.street);
       if (named.length >= 3) street = named;
       if (street.length < 3) continue;
-      let ended = false;
-      for (const token of match[2].split("/")) {
-        const numbers = houseNumbers(token.trim());
-        // A postcode and town ("12345 Musterstadt") end the house numbers.
-        if (numbers.length === 0) {
-          ended = named.length < 3;
-          break;
-        }
-        for (const number of numbers) keys.add(`${street}|${number}`);
-      }
-      if (ended) break;
+      for (const number of parsed.numbers) keys.add(`${street}|${number}`);
     }
   }
   return [...keys];

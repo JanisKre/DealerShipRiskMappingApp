@@ -129,6 +129,13 @@ export const SITE_MODEL = {
   doubtFrom: 0.3,
   /** Doubts about parcels smaller than this are not reported. */
   doubtMinSqm: 500,
+  /**
+   * Doubts that together make less than this share of the outline do not
+   * lower the confidence (v18): they are offered as a variant, but do not
+   * move the vehicle count enough to stop at. On the 160 sites checked in
+   * December 2026 the sites with smaller doubts were 6 correct, 1 wrong.
+   */
+  doubtMinShare: 0.15,
   /** Log-odds per feature, in `SITE_FEATURES` order (fitted). */
   weights: [
     -2.87, 1.25, 0.94, -1.21, -0.34, -0.78, 2.39, -0.51, 1.71, 1.71, 1.13, 1.22,

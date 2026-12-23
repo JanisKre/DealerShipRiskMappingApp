@@ -8,7 +8,7 @@ import { boundaryNeedsReview } from "@shared/boundary-review";
 import type { ParcelFeature, ParcelLookup } from "../geodata/alkis.service";
 import type { LonLat } from "./boundary-geometry";
 import { osmEvidenceBy } from "./osm-evidence.service";
-import { officialBuildingsBy } from "../imagery/detection/roof-mask.service";
+import { siteBuildingsBy } from "../imagery/detection/roof-mask.service";
 import { countryProfileAt, noParcelSource } from "../parcels/profiles";
 import { vegetationAt, type VegetationMask } from "./vegetation";
 import { roofRings } from "../imagery/detection/roof-mask";
@@ -95,6 +95,8 @@ export interface BoundaryRunOptions {
    * edge of that image.
    */
   parcelCentre?: LonLat;
+  /** The point is only near the site (`CascadeInput.anchorImprecise`). */
+  anchorImprecise?: boolean;
 }
 
 /**
@@ -125,7 +127,7 @@ export async function detectBoundary(
     cadastre
       ? cadastre.parcelsNear(lat, lon).catch(() => null)
       : Promise.resolve(noParcelSource()),
-    officialBuildingsBy(lat, lon, options.buildingsDeadline ?? Infinity),
+    siteBuildingsBy(lat, lon, options.buildingsDeadline ?? Infinity),
   ]);
   let parcels = parcelLookup?.parcels ?? [];
   // The lookup the parcels come from, when it is a gap filler's.
@@ -186,10 +188,7 @@ export async function detectBoundary(
   // Footprints from both sources; a building mapped twice only weighs once
   // where it matters (containment), and twice in the unbuilt area, which is
   // floored at a share of the parcel anyway.
-  const buildings = [
-    ...official.buildings.map((building) => building.ring),
-    ...roofRings(osmLookup.evidence),
-  ];
+  const buildings = [...official.rings, ...roofRings(osmLookup.evidence)];
 
   const cascade = runCascade({
     anchor,
@@ -206,6 +205,14 @@ export async function detectBoundary(
     parcels,
     parcelsTruncated: usedLookup?.truncated ?? false,
     buildings,
+    // Asked for and not answered; a country without such a source is not
+    // missing one.
+    sourcesMissing:
+      profile != null &&
+      parcels.length > 0 &&
+      ((official.source == null && buildings.length === 0) ||
+        usedLookup?.attributesMissing === true),
+    ...(options.anchorImprecise ? { anchorImprecise: true } : {}),
     ...(isStreetAt ? { isStreetAt } : {}),
     ...(isVegetationAt ? { vegetationAt: isVegetationAt } : {}),
     ...(options.imageBounds ? { imageBounds: options.imageBounds } : {}),
