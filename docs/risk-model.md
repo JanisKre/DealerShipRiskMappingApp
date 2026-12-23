@@ -18,6 +18,203 @@ The orchestration entry point is
 Every new risk result includes a model version, overall confidence, source
 evidence, and limitations.
 
+## Hail engine (December 2026)
+
+The hail engine replaces the placeholders of the hail EAL with
+location-specific values and adds a storm-based accumulation. It is the
+runtime part of a model built in Noah Volz's master's thesis (MBS), ported
+from Python to TypeScript; both implementations give the same numbers
+(see Tests).
+
+**What it delivers**
+
+- **λ_z per location**: expected damaging hail events per year at the lot,
+  by class S, M, L and in total. λ depends on the lot size: the more cars
+  stand in the open, the more often at least one is hit.
+- **p_S, p_M, p_L per location**: the shares of the classes among the
+  location's events (p_k = λ_k / λ).
+- **S per class**: the loss per vehicle and event, averaged over all vehicles
+  on the lot, from the model's manifest.
+- **Storm-based accumulation** of the existing business (`insured: true`):
+  loss levels of the portfolio and clusters of locations that the same
+  storms hit.
+- **Candidate assessment** for new business (`insured: false`), each
+  candidate on its own against the existing business.
+
+The hail engine works only with an installed hail model. Without one nothing
+changes; the risk model version stays `screening-0.6.0`, because no stored
+result changes.
+
+### Two definitions of λ and S
+
+|                                        | λ                                            | S                                                                                |
+| -------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| Postcode loss table, zones, parameters | damaging hits per **vehicle** and year       | loss per **damaged** vehicle                                                     |
+| Hail model                             | damaging hail events per year at the **lot** | loss per vehicle on the lot, **averaged over all** vehicles, also undamaged ones |
+
+Both give a hail EAL as `N × λ × Σ p_k·S_k`, but their parts must never be
+combined: the model's λ with the severities of the parameters would count
+every vehicle on the lot as damaged. `computeEalBreakdown`
+(`risk/financial-loss.ts`) therefore takes λ, p and S together from one
+source, and the net view (`siteNetHail`) uses the classes stored with the
+result (`hailDetail.hailModel`).
+
+Where an installed model covers a location it comes before a licensed
+provider, an edited zone value and the postcode loss table: installing a model
+is a deliberate step, and its λ, p and S belong to one calibration. Outside
+its area `resolveHailFrequency` decides as before. The parameters page says so
+while a model is installed.
+
+`hailDetail.hailModelVersion` records which model was installed at the time,
+also for a location outside its area. The dashboard offers a recalculation
+when it differs from the installed one, so installing a model never leaves
+older results unnoticed. The result carries the model as evidence ("Hail
+model") and its own limitation instead of the calibration status of the
+parameters; reports, exports, the assumption check and the assistant say so.
+The confidence cap of 0.6 stays for these results, also when the parameters
+are marked as calibrated.
+
+### In the app
+
+- Dashboard tile "Hail accumulation (storm model)": installs the model,
+  simulates the existing business (`insured: true`) and assesses the new
+  business one location at a time. As everywhere, a location not marked as
+  existing is new business and declined locations do not count. At most 100
+  locations of new business are assessed, highest hail EAL first.
+- The tile always covers the whole portfolio, whatever the filter shows.
+- The accumulations by distance stay as they are and serve as the comparison;
+  capacity, filters and the map layer still use them.
+
+### Model files and installation
+
+The model is a folder (format `hail-model`, version 1):
+
+| File                    | Content                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `manifest.json`         | parameters, provenance, grid, seeds, SHA-256 of every file                                         |
+| `cells.f32`             | per 2 km cell (EPSG:3035): expected storms per season with the cell in class S, M, L; hazard index |
+| `templates.i8.gz`       | hazard bin 0–6 of each historic 72 h storm footprint (gzip)                                        |
+| `storm_*.{u16,i16,f64}` | per simulated storm: template, shift in cells, season, storm factor Z                              |
+| `season_S.f64`          | season factor per simulated season                                                                 |
+
+The files contain parameters calibrated on insurer claims and storm
+footprints derived from DWD KONRAD3D; they are **never committed** and not
+shipped with the app. "Install hail model …" on the dashboard tile asks for
+the folder, checks every file against its SHA-256 (also after copying) and
+replaces `userData/hail-model`. The decompressed templates are limited to
+the size the manifest declares. A file that fails its checksum is rejected;
+the tile then shows the error.
+
+### Method
+
+**Hazard.** Historic 72 h storm footprints (2018–24) from KONRAD3D radar
+cells, graded into bins 1–6 by the probability of hail ≥ 2 cm. Classes: S =
+bins 1–4, M = bin 5, L = bin 6. The simulated storms replay them over many
+seasons: a template, shifted by a Gaussian offset, a season factor S and a
+storm factor Z (both Gamma). Counts and parameters are in the manifest.
+
+**Event at a lot.** In a storm the lot is damaged with probability `1 −
+exp(−rate_class × S × Z × U × g)`: rate per site and storm by class, the local
+hail field U (log-Gaussian, exponential covariance, random Fourier features),
+the lot-size factor g (0 cars, 1–10, 11–50, > 50; unknown: pooled for a new
+site, calibrated for a portfolio site). Events outside every footprint are
+added as class S, scaled with the hazard index. A damaged lot costs `min(max
+payout, max(0, N × S_class − deductible))`; the max payout is the product
+limit; defaults for a missing value are in the manifest.
+
+**λ lookup** (main process, `shared/hail-engine/frequency.ts`):
+`λ_class(cell, lot) = f_class(lot) × storms per season with the cell in the
+class`, with `f(x) = E[1 − exp(−x·S·Z·U)]` tabulated in the manifest. No
+simulation is needed for the EAL.
+
+**Accumulation** (engine worker, `shared/hail-engine/portfolio.ts`):
+
+- Storm loss = sum over the portfolio sites a storm damages. Per season the
+  largest storm counts (OEP), and the season total (AEP).
+- Tail loss = the mean largest-storm loss over the worst 5 % of seasons.
+- Clusters: sites that the same storms put in the damaging zone (bins 5–6),
+  within 60 km. Co-exposure `C = n_ij / max(n_i, n_j)`, complete linkage,
+  cut at 0.5 (an exact port of SciPy's algorithm).
+- Class of a cluster: its tail loss relative to the portfolio's (low < 1 %,
+  mid 1–5 %, high ≥ 5 %).
+- A candidate joins the existing cluster where all members have `C ≥ 0.5`
+  with it (the highest mean `C`), or forms its own.
+- The effect of a candidate on the portfolio is the change of the tail loss.
+  The 1-in-200 loss is not used for this: in a small portfolio it is a step
+  function of whole-lot losses and often does not move at all.
+- Traffic light: hazard flag (hazard index ≥ 2) and accumulation flag (the
+  cluster is high afterwards); red = both, amber = one, green = none.
+
+### Determinism and running time
+
+The random draws are stateless hashes of (seed, storm, site id), so a site's
+result depends only on itself. Python and TypeScript draw the same numbers:
+32-bit Murmur3 finaliser, FNV-1a site id, positions in whole millimetres of
+EPSG:3035. Without the rounding, PROJ and the TypeScript projection differ
+by up to ~10 nm, which the field's centimetre-scale features would carry
+into the 9th digit of λ.
+
+The simulation costs roughly 0.2 s per site (the field is evaluated for every
+storm that reaches the site). The engine runs in a utilityProcess
+(`main/workers/hail-engine.worker.ts`) with a pool of threads
+(`hail-sim.thread.ts`) sharing the model in shared memory. Per-site results
+are kept in memory and in `userData/hail-model-cache/<model>/` (they depend
+on the id, position and lot-size class, not on N, deductible or payout). The
+first run over a large book therefore takes minutes and later runs only
+simulate new or moved sites.
+
+### Code
+
+- `shared/hail-engine/`: projection, hash draws, model format, λ lookup,
+  simulation, clusters, portfolio, cache format, IPC contract.
+- `main/services/hail/hail-model/load.ts`: reading and verifying a model
+  folder.
+- `main/services/hail/hail-model/hail-model.service.ts`: install, status, λ
+  lookup for the EAL, engine client.
+- IPC: `hailModel:status`, `hailModel:install`, `hailModel:portfolio`,
+  `hailModel:assess`; progress over `hailModel:progress`.
+- Renderer: `HailEnginePanel.tsx` (dashboard tile "Hail accumulation (storm
+  model)"), `HailSections.tsx` (λ and shares in the EAL detail).
+
+### Tests
+
+- `shared/hail-engine/parity.test.ts`: parity with the Python engine on a
+  **synthetic** fixture model (invented storms; parameters unrelated to the
+  calibrated model), with duplicates, cell-edge positions and unknown car
+  counts:
+  - site preparation, λ lookup and the simulated events storm by storm;
+  - return levels, clusters and their classes;
+  - every candidate assessment field.
+- `site-cache.test.ts`: the cache format round-trips exactly.
+- `e2e/hail-engine.spec.ts`: model in the profile, engine process, threads,
+  disk cache across a restart, IPC; a corrupted file is rejected; the tile;
+  installing a model, the recalculation it asks for and the resulting EAL.
+- `risk/financial-loss.test.ts`, `shared/risk-math.net.test.ts`: λ, p and S
+  come from one source, gross and net.
+- Local only, with the real model (environment variables, nothing
+  committed):
+  - `main/services/hail/hail-model/real-model.test.ts` (λ within 1e-9, identical events);
+  - the E7 part of the e2e test (full book, assessment time per candidate).
+- The λ table was checked against the simulation in the thesis (not part of
+  this repository).
+
+### Data sources and limitations
+
+- Storm footprints: DWD KONRAD3D (CC BY 4.0), seven seasons 2018–24. The
+  record is short; regional differences carry sampling error.
+- Rates, lot-size factors, field and severities are calibrated on insurer
+  claims; their values are only in the model files.
+- No trend: the model represents 2018–24 and the price level named in its
+  manifest.
+- Classes are relative to the portfolio, not absolute EUR limits.
+- Unknown car counts: a new site gets the pooled lot factor, a portfolio
+  site the factor calibrated on portfolio sites without a count. Both give
+  events but no loss (N = 0).
+- The EAL lookup treats every location as a new site (pooled factor for an
+  unknown count). The accumulation uses the portfolio factor for existing
+  business.
+- A model estimate, not a pricing or underwriting decision.
+
 ## Parameter set of a result (December 2026)
 
 A risk result also carries `parametersId`, a fingerprint of the parameters

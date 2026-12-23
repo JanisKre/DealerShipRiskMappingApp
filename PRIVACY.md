@@ -15,7 +15,8 @@ through Electron `safeStorage`. Before a database update the app keeps a
 copy of `dealership-risk.db` (the last three, without the cache). Backups
 you make under **Settings → Data sources → Backup** go where you save them
 and contain the same data as the database (keys stay encrypted for this
-user on this computer).
+user on this computer). An installed hail model (`hail-model/`) and its
+results per location (`hail-model-cache/`) stay on this computer.
 
 The API cache keeps geocoding answers for up to 30 days (an administrator
 can set 1–30 days in the [policy file](./docs/admin-guide.md#policy-file)),
@@ -41,7 +42,8 @@ before you pass it on.
 **Settings → General → App & support → Delete all data** removes the
 database (portfolios, chats, dashboards, settings, API keys, dealer
 directory) with its backups, the cache database (API answers, imagery
-tiles), cached map data, the log files and the
+tiles), cached map data, an installed hail model with its results per
+location, the log files and the
 browser storage, then restarts the app. Only the downloaded vehicle detection
 model is kept, because it contains no user data. Deleting the `userData`
 directory by hand has the same effect.
