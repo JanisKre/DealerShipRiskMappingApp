@@ -178,7 +178,7 @@ Hardening of the packaged app and its supply chain:
   anyone) blocks force-pushes and deletion of `main` and requires a linear
   history; "Release tags: immutable" (no bypass) stops `v*` and `model-*`
   tags from being moved or deleted; "Protect release tags" lets only admins
-  create them; "Main: review and CI" requires a pull request with
+  create tags, of any name since 2026-12-23; "Main: review and CI" requires a pull request with
   code-owner approval, the CI checks and CodeQL results, **with a bypass
   for repository admins**: the maintainer pushes to `main` directly, so
   review and CI gates do not bind the maintainer's own commits (CI still
