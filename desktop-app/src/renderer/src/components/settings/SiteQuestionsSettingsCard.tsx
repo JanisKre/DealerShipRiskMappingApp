@@ -17,6 +17,7 @@ import {
   type DecisionSettings,
 } from "@shared/decision-engines";
 import {
+  QUESTION_SET,
   calibrate,
   type CalibrationRow,
   type DecisionEngine,
@@ -50,6 +51,7 @@ import { num, pct } from "@renderer/lib/format";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
+import { SiteQuestionExamples } from "./SiteQuestionExamples";
 import { ScreeningBudgetRows } from "./ScreeningBudgetRows";
 import { RemoteModelNotice } from "./RemoteModelNotice";
 import { SettingInfo } from "./SettingInfo";
@@ -318,7 +320,7 @@ function LocalModels({
             : t("siteQuestions.settings.ollamaModelHint")
         }
         value={decisions?.ollamaModel}
-        placeholder="d1:2b"
+        placeholder="d3.1-nano"
         onSave={(ollamaModel) => onUpdate({ ollamaModel })}
       />
       {forwarded && <RemoteModelNotice origin={OLLAMA_CLOUD_ORIGIN} />}
@@ -328,6 +330,16 @@ function LocalModels({
 
 function fmt(value: number | null, percent = false): string {
   return percent ? pct(value) : num(value, 3);
+}
+
+/** How a group of answers was asked, where it is not today's plain wording. */
+function wordingNote(
+  questionSet: string | undefined,
+): "olderQuestions" | "withExample" | null {
+  if (questionSet === QUESTION_SET) return null;
+  return questionSet?.startsWith(`${QUESTION_SET}+`)
+    ? "withExample"
+    : "olderQuestions";
 }
 
 /**
@@ -392,6 +404,16 @@ function Calibration({
                   <span className="font-mono text-xs text-muted-foreground">
                     {list[0].model}
                   </span>
+                  {wordingNote(list[0].questionSet) && (
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {" "}
+                      (
+                      {t(
+                        `siteQuestions.settings.${wordingNote(list[0].questionSet)}`,
+                      )}
+                      )
+                    </span>
+                  )}
                 </p>
                 <div className="flex gap-2">
                   {measured && (
@@ -616,13 +638,16 @@ export function SiteQuestionsSettingsCard({
       </p>
 
       {engine === "openai" && (
-        <TextSetting
-          label={t("siteQuestions.settings.model")}
-          hint={t("siteQuestions.settings.openaiHint")}
-          value={decisions?.openaiModel}
-          placeholder={OPENAI_DECISIONS_DEFAULT_MODEL}
-          onSave={(openaiModel) => update({ openaiModel })}
-        />
+        <>
+          <TextSetting
+            label={t("siteQuestions.settings.model")}
+            hint={t("siteQuestions.settings.openaiHint")}
+            value={decisions?.openaiModel}
+            placeholder={OPENAI_DECISIONS_DEFAULT_MODEL}
+            onSave={(openaiModel) => update({ openaiModel })}
+          />
+          <SiteQuestionExamples />
+        </>
       )}
       {engine === "google" && (
         <>

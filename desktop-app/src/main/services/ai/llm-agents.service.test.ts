@@ -11,7 +11,9 @@ vi.mock("../core/settings.service", () => ({
   getLlmApiKey: () => "sk-test",
 }));
 
+import { z } from "zod";
 import {
+  completeJson,
   draftScenario,
   explainSystemPrompt,
   planChatTools,
@@ -55,6 +57,47 @@ beforeEach(() => {
   };
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("structured answers", () => {
+  const schema = z.object({ a: z.string(), b: z.number().optional() });
+  const ask = [{ role: "user" as const, content: "q" }];
+  const image = { mediaType: "image/jpeg" as const, base64: "AAAA" };
+  const body = (call: number): Record<string, unknown> =>
+    JSON.parse(String(fetchMock.mock.calls[call][1]?.body)) as Record<
+      string,
+      unknown
+    >;
+
+  it("sends the schema and reads null as left out", async () => {
+    fetchMock.mockResolvedValueOnce(reply({ a: "x", b: null }));
+    expect(await completeJson(ask, schema, 100)).toEqual({ a: "x" });
+    expect(body(0).response_format).toMatchObject({
+      type: "json_schema",
+      json_schema: { strict: true, schema: { required: ["a", "b"] } },
+    });
+  });
+
+  it("asks again with the image when the provider discards the answer", async () => {
+    mocks.settings = {
+      language: "de",
+      llm: { provider: "claude", model: "claude-opus-5-6" },
+    };
+    const claude = (text: string, stop_reason: string): Response =>
+      new Response(
+        JSON.stringify({ content: [{ type: "text", text }], stop_reason }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    fetchMock
+      .mockResolvedValueOnce(claude("{", "schema_enforcement_failed"))
+      .mockResolvedValueOnce(claude('{"a":"x","b":1}', "end_turn"));
+    expect(await completeJson(ask, schema, 100, [image])).toEqual({
+      a: "x",
+      b: 1,
+    });
+    expect(JSON.stringify(body(1))).toContain("AAAA");
+    expect(JSON.stringify(body(1))).not.toContain("rejected");
+  });
+});
 
 describe("explanations", () => {
   it("fences the facts, forbids invented figures and uses the app language", () => {

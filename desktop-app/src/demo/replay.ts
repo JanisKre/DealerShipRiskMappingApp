@@ -79,6 +79,7 @@ const REFUSED = new Set([
   "setNatCatApiKey",
   "setWeatherApiKey",
   "setDecisionKey",
+  "setSiteQuestionExample",
   "setMcpServerToken",
   "rotateGatewayToken",
   "copyGatewaySetup",

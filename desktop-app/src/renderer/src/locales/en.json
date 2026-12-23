@@ -4182,7 +4182,7 @@
       "aiNotSetUp": "The AI assistant is not set up yet: the site questions are answered by hand only, and “Screening up to review” runs without AI. Set it up in the “AI assistant” section above.",
       "model": "Model",
       "openaiHint": "Uses the OpenAI key from the AI settings. Processing in Europe can be set in the OpenAI project.",
-      "googleHint": "Gemini Decision 1 through the Gemini API. On the free tier Google uses the input to improve its products.",
+      "googleHint": "Gemini Decision 2 through the Gemini API. Thresholds measured with another model do not apply to it. On the free tier Google uses the input to improve its products.",
       "serverUrl": "Server address",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) or your own server in the same format on this computer, e.g. SGLang with Clef (http://localhost:30000) or laya-serve (http://localhost:8000).",
       "apiKey": "API key",
@@ -4195,9 +4195,10 @@
       "ollamaUrlHint": "This computer only. Empty: http://localhost:11434.",
       "ollamaUnreachable": "Ollama is not reachable. Install and start Ollama (ollama.com), then open this page again.",
       "ollamaModel": "Model in Ollama",
-      "ollamaModelHint": "Name of an installed decision model, e.g. d1:2b.",
+      "ollamaModelHint": "Name of an installed decision model, e.g. d3.1-nano or d1:2b.",
       "otherInstalled": "Also installed: {{models}}",
       "modelNote": {
+        "smallest": "Very small, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. New, not yet checked on aerial images. License: {{licence}}.",
         "small": "Small and fast, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}.",
         "balanced": "Medium, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}.",
         "large": "Large, about {{size}} GB, reads images, needs {{ram}} GB of memory or more. License: {{licence}}."
@@ -4207,7 +4208,7 @@
       "download": "Download (~{{size}} GB)",
       "installed": "{{model}} installed and chosen",
       "llmHint": "The AI model from the settings above answers the questions in words, without probabilities. It needs a model with image input.",
-      "openSourceHint": "Open source: with Ollama, open decision models (Liquid d1, Cloudflare Clef) can be downloaded that answer locally with probabilities. To use one, choose \"Open-source model in Ollama\" above.",
+      "openSourceHint": "Open source: with Ollama, open decision models (D3.1 Nano, Liquid d1, Cloudflare Clef) can be downloaded that answer locally with probabilities. To use one, choose \"Open-source model in Ollama\" above.",
       "test": "Test connection",
       "testOk": "Connected ({{model}}): test question answered {{p}}% \"yes\".",
       "testOkNoProbability": "Set up ({{model}}). The AI model answers without probabilities.",
@@ -4228,7 +4229,18 @@
       "resetThresholds": "Reset",
       "measuredInUse": "Measured thresholds are adopted and used for display.",
       "thresholdsSaved": "Thresholds saved",
-      "summary": "An image model pre-answers site questions on the aerial image. Optional."
-    }
+      "summary": "An image model pre-answers site questions on the aerial image. Optional.",
+      "olderQuestions": "earlier questions",
+      "withExample": "with example image",
+      "examplesTitle": "Example images",
+      "examplesSummary": "{{count}} of {{total}}",
+      "examplesHint": "OpenAI gets the example together with the question and can compare. To add one: open a location with visible protection, answer the question yourself with “yes” and choose “Use as example image”. The aerial image is stored on this computer and sent along with every check. Thresholds are measured anew for each example image.",
+      "exampleNone": "No example",
+      "exampleFrom": "{{name}}, aerial image {{date}}",
+      "exampleRemove": "Remove the example for “{{question}}”",
+      "exampleAlt": "Example image: {{question}}"
+    },
+    "useAsExample": "Use as example image",
+    "exampleSaved": "Example image saved. OpenAI Decisions now gets it with this question for comparison."
   }
 }

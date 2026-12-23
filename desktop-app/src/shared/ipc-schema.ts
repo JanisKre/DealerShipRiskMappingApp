@@ -84,7 +84,12 @@ import {
 } from "./review-plan";
 import { ScenarioDraftSchema } from "./scenario-draft";
 import { BoundaryOpinionSchema, SiteCheckResultSchema } from "./site-check";
-import { DecisionEngineSchema, DecisionRunSchema } from "./site-questions";
+import {
+  DecisionEngineSchema,
+  DecisionRunSchema,
+  ExampleQuestionSchema,
+  SiteQuestionExampleSchema,
+} from "./site-questions";
 import {
   StockSceneBoxesSchema,
   StockScanProgressSchema,
@@ -627,6 +632,15 @@ export const ipcRequest = {
     /** Empty removes the stored key. */
     key: z.string().max(4_000),
   }),
+  "decisions:examples": z.void(),
+  "decisions:setExample": z.object({
+    question: ExampleQuestionSchema,
+    name: z.string().max(300),
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    boundary: BoundaryResultSchema.optional(),
+  }),
+  "decisions:removeExample": z.object({ question: ExampleQuestionSchema }),
   "llm:evidenceMemo": z.object({
     dealership: AnalyzedDealershipSchema,
     parameters: RiskParametersSchema.optional(),
@@ -918,6 +932,9 @@ export const ipcResponse = {
     remote: z.array(z.string()),
   }),
   "decisions:setKey": z.object({ ok: z.boolean() }),
+  "decisions:examples": z.array(SiteQuestionExampleSchema),
+  "decisions:setExample": z.array(SiteQuestionExampleSchema),
+  "decisions:removeExample": z.array(SiteQuestionExampleSchema),
   // `model`: the model that wrote it, named in the note when adopted.
   "llm:evidenceMemo": EvidenceMemoSchema.extend({
     model: z.string().max(200).optional(),

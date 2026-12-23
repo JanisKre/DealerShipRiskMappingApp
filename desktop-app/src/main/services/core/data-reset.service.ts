@@ -10,7 +10,7 @@ import { join } from "node:path";
  * API keys, dealer directory) with its WAL files and migration backups, the
  * cache database (API answers, imagery tiles), the cached hail-zone
  * outlines, the installed hail model (may hold confidential calibration) with its
- * results per site, and the log files. Kept: the downloaded detection model
+ * results per site, the example images of the site questions, and the log files. Kept: the downloaded detection model
  * (`models/`), which holds no user data.
  */
 
@@ -22,6 +22,7 @@ const REMOVED_DIRECTORIES = [
   "hail-zones",
   "hail-model",
   "hail-model-cache",
+  "site-question-examples",
   "logs",
 ] as const;
 

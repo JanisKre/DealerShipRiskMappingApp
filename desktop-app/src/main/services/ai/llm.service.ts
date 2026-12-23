@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { fenced } from "@shared/prompt-fence";
 import type { ChatMessage } from "@shared/types";
 import {
@@ -33,6 +34,7 @@ import {
   type StreamResult,
 } from "./llm-client";
 import { withAiPrompt } from "./ai-log.service";
+import { answerJsonSchema } from "./answer-schema";
 import { remoteModelOrigin, remoteOriginOf } from "./ollama-cloud.service";
 
 /**
@@ -339,7 +341,7 @@ async function probeVision(): Promise<Capability> {
         ],
         16,
         [PROBE_IMAGE],
-        { temperature: JSON_TEMPERATURE },
+        { temperature: JSON_TEMPERATURE, effort: "low" },
       ),
     );
     return /\bred\b/i.test(answer) ? "yes" : "no";
@@ -348,6 +350,10 @@ async function probeVision(): Promise<Capability> {
     return classifyLlmError(error) === "error" ? "no" : "unknown";
   }
 }
+
+const PROBE_JSON_SCHEMA = answerJsonSchema(
+  z.object({ ok: z.boolean(), count: z.number() }),
+);
 
 /** Whether the model answers with a valid JSON object when asked to. */
 async function probeJsonAnswers(): Promise<Capability> {
@@ -364,7 +370,12 @@ async function probeJsonAnswers(): Promise<Capability> {
         ],
         64,
         [],
-        { temperature: JSON_TEMPERATURE },
+        // Asked the way the JSON features ask (completeJson).
+        {
+          temperature: JSON_TEMPERATURE,
+          effort: "low",
+          jsonSchema: PROBE_JSON_SCHEMA,
+        },
       ),
     );
     const parsed = parseLLMJson(answer, {
@@ -642,6 +653,7 @@ export async function generateDashboardSurface(
     const content = await withAiPrompt("dashboardSurface@1", () =>
       chatComplete(messages, DASHBOARD_MAX_TOKENS, [], {
         temperature: JSON_TEMPERATURE,
+        effort: "medium",
       }),
     );
     let raw: unknown;
@@ -722,7 +734,7 @@ chat — anything else, including questions about the portfolio or a location.`,
         ],
         16,
         [],
-        { temperature: JSON_TEMPERATURE },
+        { temperature: JSON_TEMPERATURE, effort: "low" },
       ),
     );
     const word = content

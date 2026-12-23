@@ -13,6 +13,7 @@ import { fetchWithResilience } from "../core/http.service";
 import { recordAiCall, type AiUsage } from "./ai-log.service";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 import { assertModelDestinationAllowed } from "./ollama-cloud.service";
+import type { JsonSchema } from "./answer-schema";
 
 /** Provider-agnostic LLM client: provider resolution, token limits, full and streamed completions for OpenAI-compatible endpoints and Claude. API keys come from safeStorage; every request is written to the AI record book. */
 
@@ -130,6 +131,9 @@ interface Completion {
   usage?: AiUsage;
 }
 
+/** How much a reasoning model may think before it answers. */
+export type ReasoningEffort = "low" | "medium";
+
 /** Per-request options of {@link chatComplete} and {@link chatCompleteStream}. */
 export interface CompletionOptions {
   /** Aborts the provider request (the cancel button of the feature). */
@@ -157,6 +161,17 @@ export interface CompletionOptions {
    * stream, like `promptId`, because its body runs outside the context.
    */
   siteId?: string;
+  /**
+   * JSON schema of the answer (answer-schema.ts), for the provider's
+   * structured outputs. Best effort: a server that refuses it is asked
+   * again without, and the caller still validates the answer.
+   */
+  jsonSchema?: JsonSchema | null;
+  /**
+   * `low` for a short mapping, `medium` for a text that weighs facts. Sent
+   * to OpenAI, Claude and Gemini; without it the model's own default holds.
+   */
+  effort?: ReasoningEffort;
 }
 
 /** Low temperature for answers parsed as JSON (column mapping, plans …). */
@@ -185,6 +200,137 @@ function temperatureField(
   temperature: number | undefined,
 ): Record<string, number> {
   return temperature != null && acceptsTemperature(p) ? { temperature } : {};
+}
+
+// --- Structured outputs and effort -----------------------------------------
+
+/** Optional request fields a server or an older model may refuse. */
+interface OptionalFields {
+  jsonSchema: boolean;
+  effort: boolean;
+}
+
+/**
+ * What a model refused in this session, by endpoint and model, so only the
+ * first request pays for finding out.
+ */
+const refusedFields = new Map<string, OptionalFields>();
+
+const fieldsKey = (p: ResolvedProvider): string => `${p.baseUrl} ${p.model}`;
+
+/** For the tests: forget what models refused. */
+export function resetRefusedFields(): void {
+  refusedFields.clear();
+}
+
+/** The options without the fields this model is known to refuse. */
+function supportedOptions(
+  p: ResolvedProvider,
+  options: CompletionOptions,
+): CompletionOptions {
+  const refused = refusedFields.get(fieldsKey(p));
+  return {
+    ...options,
+    // Ollama's cloud models take no answer schema (`destination` is set).
+    jsonSchema:
+      p.destination || refused?.jsonSchema ? undefined : options.jsonSchema,
+    // Unknown and local servers keep the behaviour the user set up there.
+    effort:
+      !reasonsByDefault(p) || refused?.effort ? undefined : options.effort,
+  };
+}
+
+/** The provider answered with an HTTP error status. */
+class ProviderError extends Error {
+  constructor(
+    label: "LLM" | "Claude",
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`${label} ${status}: ${body}`);
+  }
+}
+
+/**
+ * The options for one more try after the provider turned the request down
+ * because of an optional field, or null when it had other reasons. The
+ * message usually names the field; if it names neither, both go.
+ */
+function withoutRefused(
+  error: unknown,
+  sent: CompletionOptions,
+): CompletionOptions | null {
+  if (!(error instanceof ProviderError)) return null;
+  if (error.status !== 400 && error.status !== 422) return null;
+  if (!sent.jsonSchema && !sent.effort) return null;
+  const effort = sent.effort != null && /effort/i.test(error.body);
+  const schema =
+    sent.jsonSchema != null &&
+    /schema|response_format|output_config\.format|structured/i.test(error.body);
+  const neither = !effort && !schema;
+  return {
+    ...sent,
+    effort: effort || neither ? undefined : sent.effort,
+    jsonSchema: schema || neither ? undefined : sent.jsonSchema,
+  };
+}
+
+/** Remembers which fields had to go for the request to succeed. */
+function rememberRefused(
+  p: ResolvedProvider,
+  asked: CompletionOptions,
+  accepted: CompletionOptions,
+): void {
+  const jsonSchema = Boolean(asked.jsonSchema) && !accepted.jsonSchema;
+  const effort = Boolean(asked.effort) && !accepted.effort;
+  if (!jsonSchema && !effort) return;
+  const known = refusedFields.get(fieldsKey(p));
+  refusedFields.set(fieldsKey(p), {
+    jsonSchema: jsonSchema || Boolean(known?.jsonSchema),
+    effort: effort || Boolean(known?.effort),
+  });
+}
+
+/** `response_format` and `reasoning_effort` of an OpenAI-style request. */
+function openAiAnswerFields(options: CompletionOptions): JsonSchema {
+  return {
+    ...(options.jsonSchema
+      ? {
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "answer",
+              strict: true,
+              schema: options.jsonSchema,
+            },
+          },
+        }
+      : {}),
+    ...(options.effort ? { reasoning_effort: options.effort } : {}),
+  };
+}
+
+/** Claude keeps both in `output_config`. */
+function claudeAnswerFields(options: CompletionOptions): JsonSchema {
+  if (!options.jsonSchema && !options.effort) return {};
+  return {
+    output_config: {
+      ...(options.jsonSchema
+        ? { format: { type: "json_schema", schema: options.jsonSchema } }
+        : {}),
+      ...(options.effort ? { effort: options.effort } : {}),
+    },
+  };
+}
+
+/**
+ * The provider could not make the answer fit the schema and says the
+ * answer must be discarded; the same request may succeed when sent again.
+ */
+export class SchemaNotMetError extends Error {
+  constructor() {
+    super("The AI answer did not fit the requested schema");
+  }
 }
 
 /**
@@ -426,14 +572,32 @@ export async function chatComplete(
     imageCount: images.length,
     startedAt,
   };
+  /** One request, repeated without a field the model refuses. */
+  const ask = async (attempt: number): Promise<Completion> => {
+    const asked = supportedOptions(p, options);
+    let sent = asked;
+    for (;;) {
+      try {
+        const completion = await completeWith(
+          p,
+          messages,
+          providerTokenLimit(p, maxTokens, attempt),
+          images,
+          sent,
+        );
+        rememberRefused(p, asked, sent);
+        return completion;
+      } catch (error) {
+        const next = withoutRefused(error, sent);
+        if (!next) throw error;
+        recordAiCall({ ...logged, error });
+        logged.startedAt = Date.now();
+        sent = next;
+      }
+    }
+  };
   try {
-    let completion = await completeWith(
-      p,
-      messages,
-      providerTokenLimit(p, maxTokens, 0),
-      images,
-      options,
-    );
+    let completion = await ask(0);
     if (cutByReasoning(completion)) {
       // Each request to the provider gets its own line in the record book.
       recordAiCall({
@@ -444,13 +608,7 @@ export async function chatComplete(
         error: new Error(`${LLM_TRUNCATED} (${maxTokens}); asked again`),
       });
       logged.startedAt = Date.now();
-      completion = await completeWith(
-        p,
-        messages,
-        providerTokenLimit(p, maxTokens, 1),
-        images,
-        options,
-      );
+      completion = await ask(1);
     }
     const response = checkCompletion(
       completion.text,
@@ -553,17 +711,20 @@ async function openAiComplete(
         messages: body,
         ...openAiTokenLimit(p, maxTokens),
         ...temperatureField(p, options.temperature),
+        ...openAiAnswerFields(options),
       }),
       signal: options.signal,
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
-  if (!res.ok) throw new Error(`LLM ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new ProviderError("LLM", res.status, await res.text());
   const data = (await res.json()) as {
     model?: unknown;
     choices?: Array<{
       message?: {
-        content?: string;
+        content?: string | null;
+        /** OpenAI: the model declined; `content` is then null. */
+        refusal?: string | null;
         // Ollama and vLLM / DeepSeek name the reasoning text differently.
         reasoning?: string;
         reasoning_content?: string;
@@ -575,6 +736,8 @@ async function openAiComplete(
     };
   };
   const choice = data.choices?.[0];
+  if (choice?.message?.refusal && !choice.message.content)
+    throw new Error(MODEL_DECLINED);
   return {
     text: choice?.message?.content ?? "",
     truncated: choice?.finish_reason === "length",
@@ -629,12 +792,13 @@ async function claudeComplete(
         max_tokens: maxTokens,
         system: claudeSystem(system, options.cachePrefixChars),
         messages: rest,
+        ...claudeAnswerFields(options),
       }),
       signal: options.signal,
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
-  if (!res.ok) throw new Error(`Claude ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new ProviderError("Claude", res.status, await res.text());
   const data = (await res.json()) as {
     model?: unknown;
     content?: Array<{ type?: string; text?: string }>;
@@ -642,6 +806,8 @@ async function claudeComplete(
     usage?: unknown;
   };
   if (data.stop_reason === "refusal") throw new Error(CLAUDE_DECLINED);
+  if (data.stop_reason === "schema_enforcement_failed")
+    throw new SchemaNotMetError();
   const text =
     data.content
       ?.filter((c) => c.type == null || c.type === "text")
@@ -662,6 +828,9 @@ async function claudeComplete(
 
 /** Claude's safety classifiers ended the answer (`stop_reason: "refusal"`). */
 const CLAUDE_DECLINED = "Claude declined to answer this request";
+
+/** An OpenAI-style answer that holds a refusal instead of text. */
+const MODEL_DECLINED = "The AI model declined to answer this request";
 
 // --- Streaming --------------------------------------------------------------
 
@@ -684,7 +853,16 @@ export async function* chatCompleteStream(
   options: Omit<CompletionOptions, "signal"> = {},
 ): AsyncGenerator<string, StreamResult, unknown> {
   const p = await providerForRequest();
-  const startedAt = Date.now();
+  let startedAt = Date.now();
+  const logged = {
+    provider: p.provider,
+    model: p.model,
+    baseUrl: p.baseUrl,
+    destination: p.destination,
+    messages,
+    promptId: options.promptId,
+    siteId: options.siteId,
+  };
   let response = "";
   let error: unknown;
   let finished = false;
@@ -692,9 +870,10 @@ export async function* chatCompleteStream(
   /** Model and usage of the provider requests so far. */
   let reported: string | undefined;
   let usage: AiUsage | undefined;
-  const settled = { signal, ...options };
+  const asked = supportedOptions(p, { signal, ...options });
+  let settled = asked;
   try {
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 0; ;) {
       // Claude needs a limit; without one its stream gets the default.
       const limit =
         maxTokens ?? (p.provider === "claude" ? CLAUDE_STREAM_TOKENS : null);
@@ -705,16 +884,28 @@ export async function* chatCompleteStream(
           ? claudeStream(p, messages, settled, sent ?? CLAUDE_STREAM_TOKENS)
           : openAiStream(p, messages, settled, sent);
       let end: StreamEnd;
-      for (;;) {
-        const step = await inner.next();
-        if (step.done) {
-          end = step.value;
-          break;
+      try {
+        for (;;) {
+          const step = await inner.next();
+          if (step.done) {
+            end = step.value;
+            break;
+          }
+          response += step.value;
+          yield step.value;
         }
-        response += step.value;
-        yield step.value;
+      } catch (err) {
+        // Refused before the first character: once more without the field.
+        const next = response === "" ? withoutRefused(err, settled) : null;
+        if (!next) throw err;
+        inner = undefined;
+        settled = next;
+        recordAiCall({ ...logged, startedAt, error: err });
+        startedAt = Date.now();
+        continue;
       }
       inner = undefined;
+      rememberRefused(p, asked, settled);
       reported = end.model ?? reported;
       // Cut before the first character: the limit went into reasoning. Ask
       // once more with more room; text already shown is never replaced.
@@ -727,18 +918,13 @@ export async function* chatCompleteStream(
         throw new Error(`${LLM_TRUNCATED} (${limit ?? "provider default"})`);
       }
       recordAiCall({
-        provider: p.provider,
-        model: p.model,
-        baseUrl: p.baseUrl,
-        destination: p.destination,
-        messages,
+        ...logged,
         startedAt,
-        promptId: options.promptId,
-        siteId: options.siteId,
         resolvedModel: end.model,
         usage: end.usage,
         error: new Error(`${LLM_TRUNCATED} (${limit}); asked again`),
       });
+      attempt++;
     }
     finished = true;
     return { model: reported ?? p.model };
@@ -750,14 +936,8 @@ export async function* chatCompleteStream(
     await inner?.return({ truncated: false }).catch(() => undefined);
     // Not finished and no error: the consumer stopped reading (cancel).
     recordAiCall({
-      provider: p.provider,
-      model: p.model,
-      baseUrl: p.baseUrl,
-      destination: p.destination,
-      messages,
+      ...logged,
       startedAt,
-      promptId: options.promptId,
-      siteId: options.siteId,
       response,
       error,
       resolvedModel: reported,
@@ -802,13 +982,14 @@ async function* openAiStream(
         stream_options: { include_usage: true },
         ...(maxTokens ? openAiTokenLimit(p, maxTokens) : {}),
         ...temperatureField(p, options.temperature),
+        ...openAiAnswerFields(options),
       }),
       signal,
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
-    throw new Error(`LLM ${res.status}: ${await res.text()}`);
+    throw new ProviderError("LLM", res.status, await res.text());
   let truncated = false;
   let model: string | undefined;
   let usage: AiUsage | undefined;
@@ -861,13 +1042,14 @@ async function* claudeStream(
         system: claudeSystem(system, options.cachePrefixChars),
         messages: rest,
         stream: true,
+        ...claudeAnswerFields(options),
       }),
       signal,
     },
     { timeoutMs: p.timeoutMs ?? CLOUD_TIMEOUT_MS, ...LLM_RETRY },
   );
   if (!res.ok || !res.body)
-    throw new Error(`Claude ${res.status}: ${await res.text()}`);
+    throw new ProviderError("Claude", res.status, await res.text());
   let truncated = false;
   let model: string | undefined;
   /** Input counts arrive with `message_start`, the output count at the end. */

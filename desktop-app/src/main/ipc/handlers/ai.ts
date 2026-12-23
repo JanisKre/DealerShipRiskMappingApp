@@ -50,6 +50,11 @@ import {
   boundaryOpinion,
   checkSite,
 } from "../../services/ai/site-check.service";
+import {
+  listExamples,
+  removeExample,
+  setExample,
+} from "../../services/ai/site-examples.service";
 import { handle, mainWindow } from "../handle";
 
 /**
@@ -120,6 +125,9 @@ export function registerAiHandlers(): void {
   handle(IPC.decisionsAnswer, ({ siteId, lat, lon, boundary, engine }) =>
     withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
   );
+  handle(IPC.decisionsExamples, () => listExamples());
+  handle(IPC.decisionsSetExample, (request) => setExample(request));
+  handle(IPC.decisionsRemoveExample, ({ question }) => removeExample(question));
   handle(IPC.decisionsTest, ({ engine }) => testDecisionEngine(engine));
   handle(IPC.decisionsEngine, async () => {
     let engine: ReturnType<typeof currentEngine> | null;

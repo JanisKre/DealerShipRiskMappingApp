@@ -1114,6 +1114,22 @@ const api = {
       kind,
       key,
     } satisfies IpcRequest["decisions:setKey"]),
+  /** Example images sent along with the protection questions (OpenAI). */
+  siteQuestionExamples: (): Promise<IpcResponse["decisions:examples"]> =>
+    ipcRenderer.invoke(IPC.decisionsExamples),
+  setSiteQuestionExample: (
+    request: IpcRequest["decisions:setExample"],
+  ): Promise<IpcResponse["decisions:setExample"]> =>
+    ipcRenderer.invoke(
+      IPC.decisionsSetExample,
+      request satisfies IpcRequest["decisions:setExample"],
+    ),
+  removeSiteQuestionExample: (
+    question: IpcRequest["decisions:removeExample"]["question"],
+  ): Promise<IpcResponse["decisions:removeExample"]> =>
+    ipcRenderer.invoke(IPC.decisionsRemoveExample, {
+      question,
+    } satisfies IpcRequest["decisions:removeExample"]),
   /** Note whose figures were checked against the app's facts. */
   writeEvidenceMemo: (
     request: IpcRequest["llm:evidenceMemo"],

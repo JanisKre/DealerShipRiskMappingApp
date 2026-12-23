@@ -247,6 +247,18 @@ memo and the dealership-reply notes name it in their heading.
 - JSON agents ask for temperature 0.1, but only from custom and local
   servers: Anthropic's current models and OpenAI's reasoning models refuse
   a sampling setting, so none is sent to them.
+- **Structured outputs.** OpenAI and Claude, custom servers and Ollama models
+  on this computer get the answer's JSON schema with the request
+  (`answer-schema.ts` derives a strict one from the Zod schema; optional
+  fields become nullable). Ollama's cloud does not support it. A schema with
+  free keys has no strict form and is left out. The Zod check in the app
+  stays the one that counts.
+- **Effort.** Claude and OpenAI's own API get a reasoning effort: low for
+  mappings, plans and tests, medium for notes, assessments and images. The
+  chat keeps the model's default.
+- A server that refuses one of the two fields (HTTP 400 or 422) is asked once
+  more without it, and the app remembers this per server and model until it
+  is closed. Both requests are in the record book.
 - Prompt caching: for Claude, the stable start of the system prompt (rules
   and the portfolio context) gets `cache_control: {type: "ephemeral"}` and
   the per-question part (lookup results) follows uncached. OpenAI caches

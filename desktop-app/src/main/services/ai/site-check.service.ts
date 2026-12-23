@@ -141,6 +141,8 @@ async function checkCapture(
     SiteCheckAnswerSchema,
     SITE_CHECK_MAX_TOKENS,
     [image],
+    undefined,
+    { effort: "medium" },
   );
   return {
     checkedAt: new Date().toISOString(),
@@ -208,6 +210,8 @@ export async function boundaryOpinion(
     BoundaryOpinionAnswerSchema,
     SITE_CHECK_MAX_TOKENS,
     [image],
+    undefined,
+    { effort: "medium" },
   );
   return {
     checkedAt: new Date().toISOString(),

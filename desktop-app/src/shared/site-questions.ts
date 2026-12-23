@@ -78,6 +78,56 @@ export const MODEL_INSTRUCTIONS: Record<SiteQuestionId, string> = {
     "Does the image show a car dealership or vehicle storage site (rows of parked vehicles, showroom, workshop)?",
 };
 
+/**
+ * Version of the wording below. Raise it when a question or a criterion
+ * changes: thresholds measured on the old wording then no longer apply to
+ * new answers (see `engineKey`). Answers without a version are from before
+ * the criteria (November 2026).
+ */
+export const QUESTION_SET = "2";
+
+/** The yes/no questions, with the image check asked first. */
+export type YesNoQuestionId =
+  Exclude<SiteQuestionId, "openAirShare"> | "imageUsable";
+
+/**
+ * What counts as yes and as no. Engines with criteria of their own get
+ * them there, the others as part of the question.
+ */
+export const YES_NO_CRITERIA: Record<
+  YesNoQuestionId,
+  { yes: string; no: string }
+> = {
+  imageUsable: {
+    yes: "Single vehicles or parking rows can be told apart on most of the lot.",
+    no: "Clouds, snow, heavy shadow, blur or missing imagery hide most of the lot.",
+  },
+  hailNet: {
+    yes: "A regular mesh on masts covers at least one parking row; the vehicles are dimmed or seen through the mesh.",
+    no: "The vehicles in the parking rows are plainly visible with nothing above them. Shadows, tree crowns, power lines and solid roofs are not nets.",
+  },
+  canopy: {
+    yes: "A carport, solar canopy or free-standing roof stands over parking spaces, with vehicles partly visible at its edge or parking rows leading under it.",
+    no: "Parking rows are uncovered. The roof of the showroom, workshop or a neighbouring building alone does not count.",
+  },
+  parkingStructure: {
+    yes: "A building or steel deck with parked vehicles on its upper level, usually with a ramp.",
+    no: "All visible vehicles stand on the ground, or no building carries parked vehicles.",
+  },
+  boundaryFits: {
+    yes: "The line follows the operating area; at most small strips are missing or too much.",
+    no: "The line leaves out clearly related parking rows or buildings, or takes in a public road, a neighbouring business, fields or housing.",
+  },
+  construction: {
+    yes: "Excavated ground, a building shell, cranes, scaffolding or building material lie on the lot.",
+    no: "The surface is finished and in use; bare or gravel parking alone is not construction.",
+  },
+  dealershipVisible: {
+    yes: "Rows of densely parked vehicles beside a showroom or workshop, or a large vehicle storage area.",
+    no: "Housing, farmland, forest, or a business whose few vehicles belong to staff and customers.",
+  },
+};
+
 /** Descriptions of the open-air levels, for choice questions. */
 export const OPEN_AIR_DESCRIPTIONS: Record<OpenAirLevel, string> = {
   few: "Few of the vehicles stand in the open; most are protected.",
@@ -150,6 +200,11 @@ export const SiteAnswerSchema = z.object({
    * boundary second opinion). Feeds the review point "image unusable".
    */
   imageUsable: z.boolean().optional(),
+  /**
+   * Decision engines: the wording asked (`QUESTION_SET`), with a mark of the
+   * example image sent along, if any. Thresholds hold for one of these.
+   */
+  questionSet: z.string().max(40).optional(),
 });
 export type SiteAnswer = z.infer<typeof SiteAnswerSchema>;
 
@@ -217,9 +272,17 @@ export type Threshold = z.infer<typeof ThresholdSchema>;
  */
 export const DEFAULT_THRESHOLD: Threshold = { yes: 0.8, no: 0.2 };
 
-/** Key of the thresholds of one engine and model. */
-export function engineKey(engine: DecisionEngine, model: string): string {
-  return `${engine}:${model}`.slice(0, 240);
+/**
+ * Key of the thresholds of one engine, model and wording. Answers from
+ * before the wording had a version keep the key they were measured under.
+ */
+export function engineKey(
+  engine: DecisionEngine,
+  model: string,
+  questionSet?: string,
+): string {
+  const suffix = questionSet ? `#${questionSet}` : "";
+  return `${engine}:${model}`.slice(0, 240 - suffix.length) + suffix;
 }
 
 export const ThresholdTableSchema = z.record(
@@ -235,7 +298,9 @@ export function measuredThreshold(
 ): Threshold | null {
   if (!answer.engine || !answer.model) return null;
   const found =
-    table?.[engineKey(answer.engine, answer.model)]?.[answer.question];
+    table?.[engineKey(answer.engine, answer.model, answer.questionSet)]?.[
+      answer.question
+    ];
   return found?.n != null ? found : null;
 }
 
@@ -276,6 +341,32 @@ export function shownProbability(
   const p = answer.probabilities?.[value];
   return p == null ? null : p;
 }
+
+// --- Example images --------------------------------------------------------
+
+/**
+ * An aerial image of a location whose answer a person confirmed as yes,
+ * sent with the question to engines that take images per question (OpenAI
+ * Decisions). One per protection question, chosen by the user.
+ */
+export const ExampleQuestionSchema = z.enum(PROTECTION_QUESTIONS);
+export type ExampleQuestionId = z.infer<typeof ExampleQuestionSchema>;
+
+export function takesExample(id: string): id is ExampleQuestionId {
+  return ExampleQuestionSchema.safeParse(id).success;
+}
+
+export const SiteQuestionExampleSchema = z.object({
+  question: ExampleQuestionSchema,
+  /** The location's name, to recognise the example. */
+  name: z.string().max(300),
+  imageCapturedAt: z.string().max(40).nullable(),
+  imageLabel: z.string().max(200),
+  savedAt: z.string().max(40),
+  /** Small preview as a JPEG data URL. */
+  thumbnail: z.string().max(200_000).startsWith("data:image/jpeg;base64,"),
+});
+export type SiteQuestionExample = z.infer<typeof SiteQuestionExampleSchema>;
 
 // --- The answer shown -----------------------------------------------------
 
@@ -392,6 +483,8 @@ export function toRun(input: {
   /** Probability that the image is usable; null when not asked. */
   imageUsable: number | null;
   answers: Partial<Record<SiteQuestionId, EngineAnswer>>;
+  /** The wording each question was asked in (decision engines). */
+  questionSet?: (id: SiteQuestionId) => string;
   at?: string;
 }): DecisionRun {
   const at = input.at ?? new Date().toISOString();
@@ -415,6 +508,7 @@ export function toRun(input: {
       imageCapturedAt: input.imageCapturedAt,
       imageLabel: input.imageLabel.slice(0, 200),
       imageUsable: usable,
+      ...(input.questionSet ? { questionSet: input.questionSet(id) } : {}),
     });
   }
   return {
@@ -448,6 +542,8 @@ export interface CalibrationRow {
   key: string;
   engine: DecisionEngine;
   model: string;
+  /** The wording asked; absent for answers from before it had a version. */
+  questionSet?: string;
   question: SiteQuestionId;
   /** Locations with a person's yes/no and this engine's probability. */
   n: number;
@@ -532,6 +628,7 @@ export function calibrate(
     {
       engine: DecisionEngine;
       model: string;
+      questionSet?: string;
       question: SiteQuestionId;
       pairs: Pair[];
     }
@@ -550,11 +647,12 @@ export function calibrate(
         continue;
       const label = labelOf(answers, a.question);
       if (label == null) continue;
-      const key = engineKey(a.engine, a.model);
+      const key = engineKey(a.engine, a.model, a.questionSet);
       const id = `${key}|${a.question}`;
       const group = groups.get(id) ?? {
         engine: a.engine,
         model: a.model,
+        ...(a.questionSet ? { questionSet: a.questionSet } : {}),
         question: a.question,
         pairs: [],
       };
@@ -563,7 +661,13 @@ export function calibrate(
     }
   }
   const rows: CalibrationRow[] = [];
-  for (const { engine, model, question, pairs } of groups.values()) {
+  for (const {
+    engine,
+    model,
+    questionSet,
+    question,
+    pairs,
+  } of groups.values()) {
     const positives = pairs.filter((x) => x.label).length;
     const brier =
       pairs.reduce((s, x) => s + (x.p - (x.label ? 1 : 0)) ** 2, 0) /
@@ -582,9 +686,10 @@ export function calibrate(
       ? suggestThreshold(pairs, CALIBRATION_TARGET)
       : null;
     rows.push({
-      key: engineKey(engine, model),
+      key: engineKey(engine, model, questionSet),
       engine,
       model,
+      ...(questionSet ? { questionSet } : {}),
       question,
       n: pairs.length,
       positives,

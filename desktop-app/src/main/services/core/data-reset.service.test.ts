@@ -35,6 +35,7 @@ function userData(): string {
     "hail-zones",
     "hail-model",
     "hail-model-cache",
+    "site-question-examples",
     "logs",
     "models",
     "Local Storage",
@@ -74,6 +75,7 @@ describe("data reset", () => {
       "hail-zones",
       "hail-model",
       "hail-model-cache",
+      "site-question-examples",
       "logs",
       RESET_MARKER_FILE,
     ]) {
@@ -100,6 +102,7 @@ describe("data reset", () => {
       "hail-model-cache",
       "hail-zones",
       "logs",
+      "site-question-examples",
     ]);
   });
 });

@@ -251,6 +251,9 @@ export const IPC = {
   decisionsEngine: "decisions:engine", // which engine answers, and is it local
   decisionsLocalModels: "decisions:localModels", // models in the local Ollama
   decisionsSetKey: "decisions:setKey", // key of a decision endpoint (keychain)
+  decisionsExamples: "decisions:examples", // example images of the site questions
+  decisionsSetExample: "decisions:setExample", // keep a location as the example
+  decisionsRemoveExample: "decisions:removeExample", // forget an example
   llmEvidenceMemo: "llm:evidenceMemo", // note whose figures are checked against the facts
   llmQuestionnaireAnswers: "llm:questionnaireAnswers", // dealership reply -> answers with quotes
   llmCancel: "llm:cancel", // aborts an invoke-based AI request by its request id

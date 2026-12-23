@@ -52,9 +52,12 @@ import {
   chatComplete,
   chatCompleteStream,
   responseLanguageName,
+  SchemaNotMetError,
+  type CompletionOptions,
   type LlmImage,
   type StreamResult,
 } from "./llm-client";
+import { answerJsonSchema, withoutNulls } from "./answer-schema";
 import { withAiPrompt, withAiSite } from "./ai-log.service";
 import { parseLLMJson } from "./llm.service";
 
@@ -113,6 +116,7 @@ export function explainStream(
   ];
   return chatCompleteStream(messages, signal, EXPLAIN_MAX_TOKENS, {
     promptId: `explain/${topic}@1`,
+    effort: "medium",
     ...(siteId ? { siteId } : {}),
   });
 }
@@ -134,10 +138,23 @@ export const AGENT_PROMPT_IDS = {
 
 // --- Structured answers ------------------------------------------------------
 
+/** Parses against `schema`; null stands for "left out" where it must. */
+function parseAnswer<T>(content: string, schema: z.ZodType<T>): T {
+  return parseLLMJson(content, {
+    parse: (value) => {
+      const direct = schema.safeParse(value);
+      return direct.success ? direct.data : schema.parse(withoutNulls(value));
+    },
+  });
+}
+
 /**
  * One JSON answer validated against `schema`; on a parse or schema error the
  * model gets the error once to correct itself. Throws when the second
  * answer is still invalid, so the caller keeps its deterministic result.
+ *
+ * The schema also goes to the provider as a structured output where it has
+ * a strict form (answer-schema.ts), which makes the correction round rare.
  */
 export async function completeJson<T>(
   messages: ChatMessage[],
@@ -147,20 +164,32 @@ export async function completeJson<T>(
   images: readonly LlmImage[] = [],
   /** Aborts the request (a cancel button). */
   signal?: AbortSignal,
+  /** `effort`: low unless the answer weighs facts or reads an image. */
+  {
+    effort = "low",
+    jsonSchema = answerJsonSchema(schema),
+  }: Pick<CompletionOptions, "effort" | "jsonSchema"> = {},
 ): Promise<T> {
   const conversation = [...messages];
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     // The images belong to the question; a correction round is text only.
     // A low temperature where the provider takes one: the answer is data.
-    const content = await chatComplete(
-      conversation,
-      maxTokens,
-      attempt === 0 ? images : [],
-      { temperature: JSON_TEMPERATURE, signal },
-    );
+    let content: string;
     try {
-      return parseLLMJson(content, schema);
+      content = await chatComplete(
+        conversation,
+        maxTokens,
+        lastError ? [] : images,
+        { temperature: JSON_TEMPERATURE, signal, jsonSchema, effort },
+      );
+    } catch (err) {
+      // Discarded by the provider: the same question once more.
+      if (attempt === 0 && err instanceof SchemaNotMetError) continue;
+      throw err;
+    }
+    try {
+      return parseAnswer(content, schema);
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
       conversation.push(
@@ -215,6 +244,9 @@ export async function proposeReviewOrder(
       ],
       ReviewPlanAnswerSchema,
       REVIEW_PLAN_MAX_TOKENS,
+      [],
+      undefined,
+      { effort: "medium" },
     ),
   );
   return {
@@ -398,6 +430,7 @@ export async function writeEvidenceMemo(
         EVIDENCE_MEMO_MAX_TOKENS,
         [],
         signal,
+        { effort: "medium" },
       ),
     ),
   );
@@ -447,6 +480,7 @@ export async function extractQuestionnaireAnswers(
       QUESTIONNAIRE_ANSWERS_MAX_TOKENS,
       [],
       signal,
+      { effort: "medium" },
     ),
   );
   return groundAnswers(

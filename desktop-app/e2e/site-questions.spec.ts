@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { DrmApi } from "../src/preload";
 import { dismissModelWizard, launchApp, type LaunchedApp } from "./app";
@@ -206,7 +208,7 @@ test("a cloud model of Ollama is not presented as staying on this computer", asy
   const card = page
     .locator("[data-slot=card]", { hasText: "Standort-Fragen am Luftbild" })
     .first();
-  const model = card.getByPlaceholder("d1:2b");
+  const model = card.getByPlaceholder("d3.1-nano");
   await model.fill("clef:cloud");
   await model.press("Tab");
   await expect(card).toContainText(
@@ -215,4 +217,41 @@ test("a cloud model of Ollama is not presented as staying on this computer", asy
   await expect(card).not.toContainText(
     "Das Luftbild bleibt auf diesem Computer",
   );
+});
+
+test("example images are listed for OpenAI and can be removed", async () => {
+  // Kept as the app writes it; fetching the aerial image needs the internet.
+  const userData = await launched.app.evaluate(({ app }) =>
+    app.getPath("userData"),
+  );
+  const folder = join(userData, "site-question-examples");
+  mkdirSync(folder, { recursive: true });
+  const jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////2Q==";
+  writeFileSync(
+    join(folder, "hailNet.json"),
+    JSON.stringify({
+      question: "hailNet",
+      name: top.name,
+      imageCapturedAt: "2024-05-01",
+      imageLabel: "Esri World Imagery",
+      savedAt: "2026-12-23T10:00:00.000Z",
+      thumbnail: `data:image/jpeg;base64,${jpeg}`,
+      lat: 48.1,
+      lon: 11.5,
+      image: jpeg,
+    }),
+  );
+  const card = page
+    .locator("[data-slot=card]", { hasText: "Standort-Fragen am Luftbild" })
+    .first();
+  await card.getByRole("combobox", { name: "Wer antwortet" }).click();
+  await page.getByRole("option", { name: "OpenAI Decisions API" }).click();
+  await card.getByRole("button", { name: /^Beispielbilder/ }).click();
+  await expect(card).toContainText("1 von 3");
+  await expect(card).toContainText(`${top.name}, Luftbild`);
+  await page.screenshot({ path: test.info().outputPath("examples.png") });
+  await card
+    .getByRole("button", { name: "Beispiel für „Hagelnetz“ entfernen" })
+    .click();
+  await expect(card).toContainText("0 von 3");
 });

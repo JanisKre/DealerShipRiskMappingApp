@@ -29,6 +29,32 @@ A model is also asked first whether the image can be judged at all
 image. The wording sent to the models is in `MODEL_INSTRUCTIONS`
 (`src/shared/site-questions.ts`).
 
+Every yes/no question also says what counts as yes and as no
+(`YES_NO_CRITERIA`), for example that tree crowns and shadows are not hail
+nets. Google and Ollama have a field for this; the other engines get it as
+part of the question. Whether the criteria make the answers better has **not
+been measured yet**.
+
+## Example images
+
+The OpenAI Decisions API takes an image per question. For the three
+protection questions the app can send one aerial image where the answer is
+known to be yes, so the model can compare. The examples are the user's own:
+open a location with visible protection, answer the question yourself with
+"yes" and choose "Use as example image" (offered while OpenAI answers the
+site questions). Settings → AI → site questions → "Example images" lists and
+removes them.
+
+- One example per question; a new one replaces the old one. It is a copy of
+  the aerial image with the boundary drawn on it, at most 1024 px, with the
+  location's name, the image date and source, in
+  `userData/site-question-examples/`. "Delete all data" removes it.
+- It is sent with every check through OpenAI, also for locations of other
+  portfolios. The name is not sent. An example is left out for its own
+  location (within about 100 m), because it would show the answer.
+- Other engines get no example: there it would be read as a second view of
+  the location in question.
+
 ## Which answer is shown
 
 Every answer keeps its source, time and, for a model, the engine, model,
@@ -62,19 +88,21 @@ chosen, else the local AI model.
 | Engine               | Endpoint                                                 | Probabilities | Image leaves the computer     |
 | -------------------- | -------------------------------------------------------- | ------------- | ----------------------------- |
 | OpenAI Decisions     | `POST https://api.openai.com/v1/decisions`, `gpt-6-luna` | yes           | yes                           |
-| Gemini Decisions     | `POST …/v1beta/decisions`, `gemini-decision-1`           | yes           | yes                           |
+| Gemini Decisions     | `POST …/v1beta/decisions`, `gemini-decision-2`           | yes           | yes                           |
 | SystemOne / Jev      | `POST <server>/v1/systemone` (TypeSafe Jev by default)   | yes           | only for a server elsewhere   |
 | Open model in Ollama | `POST http://localhost:11434/v1/systemone`               | yes           | no                            |
 | AI model (fallback)  | the configured chat model, as JSON                       | no            | as with the other AI features |
 
 - **Anthropic** has no decision endpoint on the pages read (November 2026).
   With Claude the fallback answers in words, without probabilities.
-- **Open source.** The settings offer three open-weight decision models that
-  read images, downloaded into a local Ollama: Liquid AI `d1:2b` (a 3.9 GB
+- **Open source.** The settings offer four open-weight decision models that
+  read images, downloaded into a local Ollama: Semantic Router Labs
+  `d3.1-nano` (2.2B, 2.6 GB, Apache 2.0; listed in December 2026, **not yet
+  tried on aerial images**), Liquid AI `d1:2b` (a 3.9 GB
   download, LFM Open License v1.0), Cloudflare `clef-flash` (9B, 10.6 GB;
   on a Mac Ollama fetches the 12.4 GB MLX build, Apache 2.0) and `clef`
   (27B, 20.2 GB, Apache 2.0). The settings name the memory each needs:
-  8, 24 and 32 GB. On a Mac the graphics chip may use only about 70 % of
+  8, 8, 24 and 32 GB. On a Mac the graphics chip may use only about 70 % of
   the memory, so `clef-flash` (11.5 GiB loaded) does not fit a 16 GB Mac;
   Ollama refuses it, and the app says so in plain words. The GGUF build
   `clef-flash:9b-q8_0` (10 GB) does load on 16 GB but spills to the CPU
@@ -130,8 +158,17 @@ advise setting thresholds on one's own labelled examples. The app does that:
   has at least 0.6, else "unclear".
 
 Thresholds measured on one portfolio may not hold for another (other
-regions, other image sources). They are stored per engine and model, with
-the number of comparisons and the date.
+regions, other image sources). They are stored per engine, model and wording
+of the questions, with the number of comparisons and the date.
+
+**A threshold holds only for the wording it was measured on.** Each answer
+of a decision engine stores the version of the questions (`QUESTION_SET`) and
+a short hash of the example image, if one was sent. After a change of either,
+new answers use the default thresholds until enough of them are measured
+again; earlier answers keep theirs. The same applies to a change of model,
+for example from `gemini-decision-1` to `gemini-decision-2`, the default
+since December 2026. "Comparison with your answers" lists the groups apart
+("earlier questions", "with example image").
 
 ## Where the answers are used
 

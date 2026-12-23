@@ -9,6 +9,18 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Site questions: criteria, example images and newer models**
+  (docs/site-questions.md). Each yes/no question now tells the model what
+  counts as yes and as no. With OpenAI you can keep the aerial image of a
+  location you confirmed as an example, one per protection question; it is
+  sent along for comparison. Google answers with Gemini Decision 2, and the
+  small open model D3.1 Nano can be loaded in Ollama. Thresholds you measured
+  apply only to answers from the same questions and model; new answers use the
+  default thresholds until you measure again.
+- **AI answers in a fixed format.** OpenAI, Claude and local Ollama models get
+  the expected answer format with the request, which makes unreadable answers
+  rarer. The app still checks every answer itself. Short tasks ask OpenAI and
+  Claude for little reasoning, notes and assessments for more.
 - **Hail model: events per location and storm-based accumulation**
   (docs/risk-model.md, "Hail engine"). Without an installed model nothing
   changes.

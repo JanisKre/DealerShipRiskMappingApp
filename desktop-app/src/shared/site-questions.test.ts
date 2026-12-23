@@ -109,6 +109,33 @@ describe("site answers", () => {
     ).toBe("no");
   });
 
+  it("applies a measured threshold only to the wording it was measured on", () => {
+    const old = model("hailNet", 0.7);
+    const current = { ...old, questionSet: "2" };
+    const measured = { hailNet: { yes: 0.65, no: 0.3, n: 40 } };
+    const table: ThresholdTable = {
+      [engineKey("openai", "gpt-6-luna")]: measured,
+    };
+    expect(modelValue(old, table)).toBe("yes");
+    expect(modelValue(current, table)).toBe("unclear");
+    expect(shownProbability(current, table)).toBeNull();
+    const withNew: ThresholdTable = {
+      ...table,
+      [engineKey("openai", "gpt-6-luna", "2")]: measured,
+    };
+    expect(modelValue(current, withNew)).toBe("yes");
+    // Another example image is another wording.
+    expect(modelValue({ ...old, questionSet: "2+abcd1234" }, withNew)).toBe(
+      "unclear",
+    );
+  });
+
+  it("keeps the wording in the key of a very long model name", () => {
+    const long = "m".repeat(300);
+    expect(engineKey("ollama", long, "2")).toHaveLength(240);
+    expect(engineKey("ollama", long, "2")).not.toBe(engineKey("ollama", long));
+  });
+
   it("shows a probability only once it is backed by a measurement", () => {
     const a = model("hailNet", 0.9);
     expect(shownProbability(a, undefined)).toBeNull();
@@ -260,6 +287,23 @@ describe("comparison with labelled locations", () => {
     expect(s!.n).toBe(pairs.length);
     expect(rows[0].brier).toBeGreaterThan(0);
     expect(rows[0].brier).toBeLessThan(0.1);
+  });
+
+  it("compares answers of different wordings apart", () => {
+    const site = (questionSet?: string): { siteAnswers: SiteAnswer[] } => ({
+      siteAnswers: [
+        { ...model("hailNet", 0.9), ...(questionSet ? { questionSet } : {}) },
+        person("hailNet", "yes", "underwriter"),
+      ],
+    });
+    const rows = calibrate([site(), site("2"), site("2")]);
+    expect(rows.map((r) => [r.questionSet, r.n])).toEqual(
+      expect.arrayContaining([
+        [undefined, 1],
+        ["2", 2],
+      ]),
+    );
+    expect(new Set(rows.map((r) => r.key)).size).toBe(2);
   });
 
   it("ignores model answers without a decision probability", () => {

@@ -4182,7 +4182,7 @@
       "aiNotSetUp": "L’assistant IA n’est pas encore configuré : les questions se renseignent uniquement à la main, et « Screening jusqu'à la vérification » s’exécute sans IA. Configurez-le dans la section « Assistant IA » ci-dessus.",
       "model": "Modèle",
       "openaiHint": "Utilise la clé OpenAI des paramètres d'IA. Le traitement en Europe se règle dans le projet OpenAI.",
-      "googleHint": "Gemini Decision 1 via l'API Gemini. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits.",
+      "googleHint": "Gemini Decision 2 via l'API Gemini. Les seuils mesurés avec un autre modèle ne s'y appliquent pas. Avec le niveau gratuit, Google utilise les entrées pour améliorer ses produits.",
       "serverUrl": "Adresse du serveur",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) ou votre propre serveur au même format sur cet ordinateur, p. ex. SGLang avec Clef (http://localhost:30000) ou laya-serve (http://localhost:8000).",
       "apiKey": "Clé API",
@@ -4195,9 +4195,10 @@
       "ollamaUrlHint": "Cet ordinateur uniquement. Vide : http://localhost:11434.",
       "ollamaUnreachable": "Ollama n'est pas joignable. Installez et lancez Ollama (ollama.com), puis rouvrez cette page.",
       "ollamaModel": "Modèle dans Ollama",
-      "ollamaModelHint": "Nom d'un modèle de décision installé, p. ex. d1:2b.",
+      "ollamaModelHint": "Nom d'un modèle de décision installé, p. ex. d3.1-nano ou d1:2b.",
       "otherInstalled": "Également installés : {{models}}",
       "modelNote": {
+        "smallest": "Très petit, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Récent, pas encore vérifié sur des images aériennes. Licence : {{licence}}.",
         "small": "Petit et rapide, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}.",
         "balanced": "Moyen, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}.",
         "large": "Grand, environ {{size}} Go, lit les images, à partir de {{ram}} Go de mémoire. Licence : {{licence}}."
@@ -4207,7 +4208,7 @@
       "download": "Télécharger (~{{size}} Go)",
       "installed": "{{model}} installé et choisi",
       "llmHint": "Le modèle d'IA des paramètres ci-dessus répond en mots, sans probabilités. Il faut un modèle qui accepte les images.",
-      "openSourceHint": "Open source : avec Ollama, des modèles de décision ouverts (Liquid d1, Cloudflare Clef) se téléchargent et répondent localement avec des probabilités. Pour en utiliser un, choisissez « Modèle open source dans Ollama » ci-dessus.",
+      "openSourceHint": "Open source : avec Ollama, des modèles de décision ouverts (D3.1 Nano, Liquid d1, Cloudflare Clef) se téléchargent et répondent localement avec des probabilités. Pour en utiliser un, choisissez « Modèle open source dans Ollama » ci-dessus.",
       "test": "Tester la connexion",
       "testOk": "Connecté ({{model}}) : question test répondue « oui » à {{p}} %.",
       "testOkNoProbability": "Configuré ({{model}}). Le modèle d'IA répond sans probabilités.",
@@ -4228,7 +4229,18 @@
       "resetThresholds": "Réinitialiser",
       "measuredInUse": "Des seuils mesurés sont adoptés et servent à l'affichage.",
       "thresholdsSaved": "Seuils enregistrés",
-      "summary": "Un modèle d’image pré-remplit les questions sur le site à partir de l’image aérienne. Facultatif."
-    }
+      "summary": "Un modèle d’image pré-remplit les questions sur le site à partir de l’image aérienne. Facultatif.",
+      "olderQuestions": "questions antérieures",
+      "withExample": "avec image d'exemple",
+      "examplesTitle": "Images d'exemple",
+      "examplesSummary": "{{count}} sur {{total}}",
+      "examplesHint": "OpenAI reçoit l'exemple avec la question et peut comparer. Pour en ajouter un : ouvrez un site dont la protection est visible, répondez vous-même « oui » à la question et choisissez « Utiliser comme image d'exemple ». L'image aérienne est enregistrée sur cet ordinateur et envoyée à chaque vérification. Les seuils sont à mesurer de nouveau pour chaque image d'exemple.",
+      "exampleNone": "Aucun exemple",
+      "exampleFrom": "{{name}}, image aérienne {{date}}",
+      "exampleRemove": "Supprimer l'exemple pour « {{question}} »",
+      "exampleAlt": "Image d'exemple : {{question}}"
+    },
+    "useAsExample": "Utiliser comme image d'exemple",
+    "exampleSaved": "Image d'exemple enregistrée. OpenAI Decisions la reçoit désormais avec cette question pour comparer."
   }
 }

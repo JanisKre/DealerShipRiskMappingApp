@@ -4182,7 +4182,7 @@
       "aiNotSetUp": "Der KI-Assistent ist noch nicht eingerichtet: Die Standort-Fragen werden nur von Hand beantwortet, und „Screening bis zur Prüfung“ läuft ohne KI. Richte ihn oben im Abschnitt „KI-Assistent“ ein.",
       "model": "Modell",
       "openaiHint": "Nutzt den OpenAI-Schlüssel aus den KI-Einstellungen. Verarbeitung in Europa lässt sich im OpenAI-Projekt einstellen.",
-      "googleHint": "Gemini Decision 1 über die Gemini API. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte.",
+      "googleHint": "Gemini Decision 2 über die Gemini API. Schwellen, die mit einem anderen Modell gemessen wurden, gelten dafür nicht. Im kostenlosen Kontingent nutzt Google die Eingaben zur Verbesserung seiner Produkte.",
       "serverUrl": "Server-Adresse",
       "systemoneHint": "TypeSafe Jev (https://api.typesafe.ai) oder ein eigener Server im selben Format auf diesem Computer, z. B. SGLang mit Clef (http://localhost:30000) oder laya-serve (http://localhost:8000).",
       "apiKey": "API-Schlüssel",
@@ -4195,9 +4195,10 @@
       "ollamaUrlHint": "Nur auf diesem Computer. Leer: http://localhost:11434.",
       "ollamaUnreachable": "Ollama ist nicht erreichbar. Ollama installieren und starten (ollama.com), dann diese Seite neu öffnen.",
       "ollamaModel": "Modell in Ollama",
-      "ollamaModelHint": "Name eines installierten Entscheidungsmodells, z. B. d1:2b.",
+      "ollamaModelHint": "Name eines installierten Entscheidungsmodells, z. B. d3.1-nano oder d1:2b.",
       "otherInstalled": "Außerdem installiert: {{models}}",
       "modelNote": {
+        "smallest": "Sehr klein, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Neu, mit Luftbildern noch nicht geprüft. Lizenz: {{licence}}.",
         "small": "Klein und schnell, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}.",
         "balanced": "Mittelgroß, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}.",
         "large": "Groß, rund {{size}} GB, liest Bilder, ab {{ram}} GB Arbeitsspeicher. Lizenz: {{licence}}."
@@ -4207,7 +4208,7 @@
       "download": "Laden (~{{size}} GB)",
       "installed": "{{model}} installiert und gewählt",
       "llmHint": "Das KI-Modell aus den Einstellungen oben beantwortet die Fragen in Worten, ohne Wahrscheinlichkeiten. Es braucht ein Modell mit Bildeingabe.",
-      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Entscheidungsmodelle (Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür oben „Open-Source-Modell in Ollama“ wählen.",
+      "openSourceHint": "Open Source: Mit Ollama lassen sich offene Entscheidungsmodelle (D3.1 Nano, Liquid d1, Cloudflare Clef) laden, die lokal mit Wahrscheinlichkeiten antworten. Dafür oben „Open-Source-Modell in Ollama“ wählen.",
       "test": "Verbindung testen",
       "testOk": "Verbunden ({{model}}): Testfrage mit {{p}} % „ja“ beantwortet.",
       "testOkNoProbability": "Eingerichtet ({{model}}). Das KI-Modell antwortet ohne Wahrscheinlichkeiten.",
@@ -4228,7 +4229,18 @@
       "resetThresholds": "Zurücksetzen",
       "measuredInUse": "Gemessene Schwellen sind übernommen und gelten für die Anzeige.",
       "thresholdsSaved": "Schwellen gespeichert",
-      "summary": "Ein Bildmodell beantwortet Standort-Fragen am Luftbild vor. Optional."
-    }
+      "summary": "Ein Bildmodell beantwortet Standort-Fragen am Luftbild vor. Optional.",
+      "olderQuestions": "frühere Fragen",
+      "withExample": "mit Beispielbild",
+      "examplesTitle": "Beispielbilder",
+      "examplesSummary": "{{count}} von {{total}}",
+      "examplesHint": "OpenAI bekommt das Beispiel zusammen mit der Frage und kann vergleichen. So legst du eins an: Standort mit sichtbarem Schutz öffnen, die Frage selbst mit „ja“ beantworten und „Als Beispielbild nutzen“ wählen. Das Luftbild wird auf diesem Computer gespeichert und bei jeder Prüfung mitgesendet. Schwellen werden je Beispielbild neu gemessen.",
+      "exampleNone": "Kein Beispiel",
+      "exampleFrom": "{{name}}, Luftbild {{date}}",
+      "exampleRemove": "Beispiel für „{{question}}“ entfernen",
+      "exampleAlt": "Beispielbild: {{question}}"
+    },
+    "useAsExample": "Als Beispielbild nutzen",
+    "exampleSaved": "Beispielbild gespeichert. OpenAI Decisions bekommt es ab jetzt bei dieser Frage zum Vergleich."
   }
 }

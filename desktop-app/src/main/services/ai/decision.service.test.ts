@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   openAiKey: null as string | null,
   decisionKeys: {} as Record<string, string | null>,
   llmAnswer: {} as Record<string, string>,
+  examples: new Map<
+    string,
+    { image: { mediaType: "image/jpeg"; base64: string }; mark: string }
+  >(),
   logged: [] as Array<{ provider: string; baseUrl: string; error?: unknown }>,
 }));
 
@@ -38,6 +42,9 @@ vi.mock("./site-check.service", () => ({
     imageLabel: "Esri World Imagery",
   }),
 }));
+vi.mock("./site-examples.service", () => ({
+  exampleImages: async () => mocks.examples,
+}));
 vi.mock("../imagery/tiles.service", () => ({
   aerialImageForBoundary: async () => ({}),
 }));
@@ -56,6 +63,11 @@ import {
   testDecisionEngine,
 } from "./decision.service";
 import { LLM_NOT_CONFIGURED } from "@shared/llm-config";
+import {
+  MODEL_INSTRUCTIONS,
+  QUESTION_SET,
+  YES_NO_CRITERIA,
+} from "@shared/site-questions";
 
 const fetchMock = vi.fn<typeof fetch>();
 const image = { mediaType: "image/jpeg" as const, base64: "AAAA" };
@@ -82,6 +94,7 @@ beforeEach(() => {
   mocks.openAiKey = null;
   mocks.decisionKeys = {};
   mocks.llmAnswer = {};
+  mocks.examples = new Map();
   mocks.logged = [];
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -131,7 +144,14 @@ describe("request formats", () => {
       data: "AAAA",
       mime_type: "image/jpeg",
     });
-    expect(body.questions.hailNet.type).toBe("noul");
+    expect(body.questions.hailNet).toEqual({
+      type: "noul",
+      instructions: MODEL_INSTRUCTIONS.hailNet,
+      criteria: {
+        true_description: YES_NO_CRITERIA.hailNet.yes,
+        false_description: YES_NO_CRITERIA.hailNet.no,
+      },
+    });
     expect(Object.keys(body.questions.openAirShare.criteria ?? {})).toEqual([
       "few",
       "aboutHalf",
@@ -169,6 +189,19 @@ describe("request formats", () => {
     };
     expect(list.images).toEqual(["AAAA"]);
     expect(list.assets).toBeUndefined();
+    // Ollama has a field for the criteria; other servers get them as text.
+    const hailNet = (body: unknown): { instructions: string } =>
+      (body as { questions: Record<string, { instructions: string }> })
+        .questions.hailNet;
+    expect(hailNet(list)).toMatchObject({
+      instructions: MODEL_INSTRUCTIONS.hailNet,
+      criteria: {
+        true: YES_NO_CRITERIA.hailNet.yes,
+        false: YES_NO_CRITERIA.hailNet.no,
+      },
+    });
+    expect(hailNet(assets)).not.toHaveProperty("criteria");
+    expect(hailNet(assets).instructions).toContain(YES_NO_CRITERIA.hailNet.no);
   });
 });
 
@@ -362,6 +395,56 @@ describe("answering a location", () => {
     ]);
     expect(mocks.logged).toHaveLength(1);
     expect(mocks.logged[0].provider).toBe("decisions:openai");
+    expect(run.answers[0].questionSet).toBe(QUESTION_SET);
+  });
+
+  const example = {
+    image: { mediaType: "image/jpeg" as const, base64: "EXAMPLE" },
+    mark: "abcd1234",
+  };
+
+  it("sends an example image with its question only, and marks the answer", async () => {
+    mocks.openAiKey = "sk-test";
+    mocks.settings = { language: "en", decisions: { engine: "openai" } };
+    mocks.examples.set("hailNet", example);
+    fetchMock.mockResolvedValueOnce(
+      json({
+        answers: [
+          { type: "predicate", name: "hailNet", probability: 0.9 },
+          { type: "predicate", name: "canopy", probability: 0.1 },
+        ],
+      }),
+    );
+    const run = await answerSiteQuestions(48.1, 11.5, undefined);
+    const questions = sent().questions as Array<{
+      name: string;
+      instructions: unknown;
+    }>;
+    const instructions = (name: string): unknown =>
+      questions.find((q) => q.name === name)?.instructions;
+    expect(instructions("hailNet")).toContainEqual({
+      type: "input_image",
+      image_url: "data:image/jpeg;base64,EXAMPLE",
+    });
+    expect(typeof instructions("canopy")).toBe("string");
+    expect(run.answers.map((a) => [a.question, a.questionSet])).toEqual([
+      ["hailNet", `${QUESTION_SET}+abcd1234`],
+      ["canopy", QUESTION_SET],
+    ]);
+    expect(mocks.logged[0]).toMatchObject({ imageCount: 2 });
+  });
+
+  it("sends no example image to another engine", async () => {
+    mocks.decisionKeys = { google: "g-test" };
+    mocks.settings = { language: "en", decisions: { engine: "google" } };
+    mocks.examples.set("hailNet", example);
+    fetchMock.mockResolvedValueOnce(
+      json({ answers: { hailNet: { type: "noul", noul: 0.9 } } }),
+    );
+    const run = await answerSiteQuestions(48.1, 11.5, undefined);
+    expect(JSON.stringify(sent())).not.toContain("EXAMPLE");
+    expect(run.model).toBe("gemini-decision-2");
+    expect(run.answers[0].questionSet).toBe(QUESTION_SET);
   });
 
   it("asks a local open model through Ollama", async () => {

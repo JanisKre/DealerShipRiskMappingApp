@@ -25,7 +25,9 @@ import {
   MODEL_INSTRUCTIONS,
   OPEN_AIR_DESCRIPTIONS,
   OPEN_AIR_LEVELS,
+  QUESTION_SET,
   SITE_QUESTION_IDS,
+  YES_NO_CRITERIA,
   cleanProbabilities,
   likelierYesNo,
   modelContext,
@@ -39,6 +41,7 @@ import {
 } from "@shared/site-questions";
 import type { BoundaryResult, Settings } from "@shared/types";
 import { recordAiCall } from "./ai-log.service";
+import { answerJsonSchema, type JsonSchema } from "./answer-schema";
 import { fetchWithResilience } from "../core/http.service";
 import type { LlmImage } from "./llm-client";
 import { completeJson } from "./llm-agents.service";
@@ -48,6 +51,7 @@ import {
   getSettings,
 } from "../core/settings.service";
 import { encodeAerialImage, provenance } from "./site-check.service";
+import { exampleImages } from "./site-examples.service";
 import { aerialImageForBoundary } from "../imagery/tiles.service";
 import { assertAiEndpointAllowed } from "../core/policy.service";
 import {
@@ -73,6 +77,15 @@ export interface EngineQuestion {
   id: SiteQuestionId | "imageUsable";
   kind: "yesNo" | "openAirShare";
   instructions: string;
+  /** What counts as yes and as no (yes/no questions). */
+  criteria?: { yes: string; no: string };
+}
+
+/** The question with its criteria in one text, for engines without a field. */
+function withCriteria(q: EngineQuestion): string {
+  return q.criteria
+    ? `${q.instructions} Yes: ${q.criteria.yes} No: ${q.criteria.no}`
+    : q.instructions;
 }
 
 export function questionsFor(outlined: boolean): EngineQuestion[] {
@@ -81,12 +94,14 @@ export function questionsFor(outlined: boolean): EngineQuestion[] {
       id: "imageUsable",
       kind: "yesNo",
       instructions: IMAGE_USABLE_INSTRUCTIONS,
+      criteria: YES_NO_CRITERIA.imageUsable,
     },
     ...SITE_QUESTION_IDS.filter((id) => outlined || !needsBoundary(id)).map(
       (id) => ({
         id,
         kind: questionKind(id),
         instructions: MODEL_INSTRUCTIONS[id],
+        ...(id === "openAirShare" ? {} : { criteria: YES_NO_CRITERIA[id] }),
       }),
     ),
   ];
@@ -144,11 +159,35 @@ function choiceAnswer(
 
 // --- OpenAI Decisions API -------------------------------------------------
 
+/** Example images by question (site-examples.service.ts). */
+export type ExampleImages = Partial<Record<string, LlmImage>>;
+
+/**
+ * The instructions of one question; with an example image, as parts of
+ * their own, so only this question sees it.
+ */
+function openAiInstructions(q: EngineQuestion, example?: LlmImage): unknown {
+  const text = withCriteria(q);
+  if (!example) return text;
+  return [
+    { type: "input_text", text },
+    {
+      type: "input_text",
+      text: "For comparison, an aerial image of another site where the answer is yes. Judge only the image in the input:",
+    },
+    {
+      type: "input_image",
+      image_url: `data:${example.mediaType};base64,${example.base64}`,
+    },
+  ];
+}
+
 export function openAiRequest(
   model: string,
   image: LlmImage,
   questions: readonly EngineQuestion[],
   outlined: boolean,
+  examples: ExampleImages = {},
 ): unknown {
   return {
     model,
@@ -167,7 +206,11 @@ export function openAiRequest(
     ],
     questions: questions.map((q) =>
       q.kind === "yesNo"
-        ? { type: "predicate", name: q.id, instructions: q.instructions }
+        ? {
+            type: "predicate",
+            name: q.id,
+            instructions: openAiInstructions(q, examples[q.id]),
+          }
         : {
             type: "choice",
             name: q.id,
@@ -232,23 +275,43 @@ export function googleRequest(
       { type: "text", text: modelContext(outlined) },
       { type: "image", data: image.base64, mime_type: image.mediaType },
     ],
-    questions: Object.fromEntries(questions.map((q) => [q.id, jevQuestion(q)])),
+    questions: Object.fromEntries(
+      questions.map((q) => [q.id, jevQuestion(q, "google")]),
+    ),
   };
 }
 
 // --- SystemOne / Jev (TypeSafe, Clef, Laya, Ollama) -----------------------
 
-/** A question in the SystemOne format (also Google's). */
-function jevQuestion(q: EngineQuestion): unknown {
-  return q.kind === "yesNo"
-    ? { type: "noul", instructions: q.instructions }
-    : {
-        type: "choice",
-        instructions: q.instructions,
-        criteria: Object.fromEntries(
-          OPEN_AIR_LEVELS.map((level) => [level, OPEN_AIR_DESCRIPTIONS[level]]),
-        ),
-      };
+/**
+ * A question in the SystemOne format (also Google's). Google and Ollama
+ * name the two outcomes of a yes/no question differently; for other
+ * servers the field is not documented, so the criteria go into the text.
+ */
+function jevQuestion(
+  q: EngineQuestion,
+  style: "google" | "ollama" | "text",
+): unknown {
+  if (q.kind === "yesNo") {
+    if (!q.criteria || style === "text")
+      return { type: "noul", instructions: withCriteria(q) };
+    const { yes, no } = q.criteria;
+    return {
+      type: "noul",
+      instructions: q.instructions,
+      criteria:
+        style === "google"
+          ? { true_description: yes, false_description: no }
+          : { true: yes, false: no },
+    };
+  }
+  return {
+    type: "choice",
+    instructions: q.instructions,
+    criteria: Object.fromEntries(
+      OPEN_AIR_LEVELS.map((level) => [level, OPEN_AIR_DESCRIPTIONS[level]]),
+    ),
+  };
 }
 
 /**
@@ -264,7 +327,10 @@ export function systemOneRequest(
   assetId: string = randomUUID(),
 ): unknown {
   const questionMap = Object.fromEntries(
-    questions.map((q) => [q.id, jevQuestion(q)]),
+    questions.map((q) => [
+      q.id,
+      jevQuestion(q, imageStyle === "images" ? "ollama" : "text"),
+    ]),
   );
   if (imageStyle === "images") {
     return {
@@ -320,10 +386,28 @@ export function readJevAnswers(
 
 const LlmAnswerSchema = z.record(z.string(), z.string().max(40));
 
+/** The same answer with its keys and words listed, for structured outputs. */
+function llmAnswerJsonSchema(
+  questions: readonly EngineQuestion[],
+): JsonSchema | null {
+  return answerJsonSchema(
+    z.object(
+      Object.fromEntries(
+        questions.map((q) => [
+          q.id,
+          q.kind === "yesNo"
+            ? z.enum(["yes", "no", "unclear"])
+            : z.enum(["few", "aboutHalf", "most", "unclear"]),
+        ]),
+      ),
+    ),
+  );
+}
+
 export function llmSystemPrompt(questions: readonly EngineQuestion[]): string {
   const lines = questions.map((q) =>
     q.kind === "yesNo"
-      ? `- ${q.id}: ${q.instructions} Answer "yes", "no" or "unclear".`
+      ? `- ${q.id}: ${withCriteria(q)} Answer "yes", "no" or "unclear".`
       : `- ${q.id}: ${q.instructions} Answer "few", "aboutHalf", "most" or "unclear".`,
   );
   const example = Object.fromEntries(questions.map((q) => [q.id, "unclear"]));
@@ -563,11 +647,15 @@ export async function runEngine(
   engine: DecisionEngine,
   image: LlmImage,
   outlined: boolean,
+  examples: ExampleImages = {},
 ): Promise<{ model: string; result: EngineResult }> {
   const questions = questionsFor(outlined);
   const target = engineTarget(engine);
   const questionsText = questions
-    .map((q) => `${q.id}: ${q.instructions}`)
+    .map(
+      (q) =>
+        `${q.id}: ${withCriteria(q)}${engine === "openai" && examples[q.id] ? " (with an example image)" : ""}`,
+    )
     .join("\n");
   if (engine === "llm") {
     const raw = await completeJson(
@@ -578,12 +666,14 @@ export async function runEngine(
       LlmAnswerSchema,
       600,
       [image],
+      undefined,
+      { effort: "medium", jsonSchema: llmAnswerJsonSchema(questions) },
     );
     return { model: target.model, result: readLlmAnswers(raw, questions) };
   }
   const body =
     engine === "openai"
-      ? openAiRequest(target.model, image, questions, outlined)
+      ? openAiRequest(target.model, image, questions, outlined, examples)
       : engine === "google"
         ? googleRequest(target.model, image, questions, outlined)
         : systemOneRequest(
@@ -593,7 +683,9 @@ export async function runEngine(
             outlined,
             engine === "ollama" ? "images" : "assets",
           );
-  const raw = await postDecision(target, body, questionsText, 1);
+  const imageCount =
+    1 + (engine === "openai" ? Object.keys(examples).length : 0);
+  const raw = await postDecision(target, body, questionsText, imageCount);
   try {
     return {
       model: target.model,
@@ -625,7 +717,16 @@ export async function answerSiteQuestions(
   const capture = await aerialImageForBoundary(lat, lon, boundary);
   const image = await encodeAerialImage(capture, boundary);
   if (!image) throw new Error(NO_IMAGE);
-  const { model, result } = await runEngine(engine, image, boundary != null);
+  // Only OpenAI takes images per question; elsewhere an example would be
+  // read as a second view of this location.
+  const examples =
+    engine === "openai" ? await exampleImages({ lat, lon }) : new Map();
+  const { model, result } = await runEngine(
+    engine,
+    image,
+    boundary != null,
+    Object.fromEntries([...examples].map(([id, e]) => [id, e.image])),
+  );
   const { imageCapturedAt, imageLabel } = provenance(capture);
   return toRun({
     engine,
@@ -634,6 +735,14 @@ export async function answerSiteQuestions(
     imageLabel,
     imageUsable: result.imageUsable,
     answers: result.answers,
+    ...(engine === "llm"
+      ? {}
+      : {
+          questionSet: (id) => {
+            const example = examples.get(id);
+            return example ? `${QUESTION_SET}+${example.mark}` : QUESTION_SET;
+          },
+        }),
   });
 }
 

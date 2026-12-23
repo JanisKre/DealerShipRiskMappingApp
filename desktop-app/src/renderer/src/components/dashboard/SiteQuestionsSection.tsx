@@ -8,6 +8,8 @@ import {
   questionOptions,
   resolveAll,
   shownProbability,
+  takesExample,
+  type ExampleQuestionId,
   type ResolvedAnswer,
   type SiteAnswer,
   type SiteQuestionId,
@@ -64,12 +66,15 @@ function ResolvedRow({
   source,
   answers,
   onChange,
+  onUseAsExample,
 }: Readonly<{
   resolved: ResolvedAnswer;
   thresholds: ThresholdTable | undefined;
   source: PersonSource;
   answers: readonly SiteAnswer[];
   onChange: (question: SiteQuestionId, value: string | null) => void;
+  /** Offered where the engine takes example images. */
+  onUseAsExample?: (question: ExampleQuestionId) => void;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const id = resolved.question;
@@ -124,6 +129,19 @@ function ResolvedRow({
               {probability != null && ` · ${pct(probability)}`}
             </Badge>
             <span>{answerOrigin(t, shown)}</span>
+            {onUseAsExample &&
+              takesExample(id) &&
+              shown.source === "underwriter" &&
+              shown.value === "yes" && (
+                <Button
+                  variant="link"
+                  size="inline"
+                  className="text-xs"
+                  onClick={() => onUseAsExample(id)}
+                >
+                  {t("siteQuestions.useAsExample")}
+                </Button>
+              )}
           </>
         ) : (
           <span>{t("siteQuestions.unanswered")}</span>
@@ -182,6 +200,19 @@ export function SiteQuestionsSection({
     void setSiteAnswer(d.id, question, value, source).catch((err: unknown) =>
       notify.failed(err, t("common.saveFailed")),
     );
+  }
+
+  function keepExample(question: ExampleQuestionId): void {
+    window.api
+      .setSiteQuestionExample({
+        question,
+        name: d.name.slice(0, 300),
+        lat: d.lat,
+        lon: d.lon,
+        boundary: d.boundary,
+      })
+      .then(() => notify.success(t("siteQuestions.exampleSaved")))
+      .catch((err: unknown) => notify.failed(err, t("common.saveFailed")));
   }
 
   async function ask(): Promise<void> {
@@ -248,6 +279,7 @@ export function SiteQuestionsSection({
               source={source}
               answers={answers}
               onChange={change}
+              onUseAsExample={engine === "openai" ? keepExample : undefined}
             />
           ))}
         </ul>

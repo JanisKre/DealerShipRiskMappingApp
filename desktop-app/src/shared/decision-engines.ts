@@ -29,7 +29,7 @@ export type DecisionEngineChoice = (typeof DECISION_ENGINE_CHOICES)[number];
 
 export const OPENAI_DECISIONS_DEFAULT_MODEL = "gpt-6-luna";
 export const OPENAI_DECISIONS_BASE_URL = "https://api.openai.com/v1";
-export const GOOGLE_DECISIONS_DEFAULT_MODEL = "gemini-decision-1";
+export const GOOGLE_DECISIONS_DEFAULT_MODEL = "gemini-decision-2";
 export const GOOGLE_DECISIONS_BASE_URL =
   "https://generativelanguage.googleapis.com/v1beta";
 export const SYSTEMONE_DEFAULT_BASE_URL = "https://api.typesafe.ai";
@@ -42,6 +42,15 @@ export const OLLAMA_DEFAULT_ORIGIN = "http://localhost:11434";
  * commercial use.
  */
 export const LOCAL_DECISION_MODELS = [
+  {
+    name: "d3.1-nano",
+    label: "Semantic Router Labs D3.1 Nano 2.2B",
+    // Size as the Ollama registry lists it (December 2026).
+    sizeGb: 2.6,
+    ramGb: 8,
+    licence: "Apache 2.0",
+    note: "smallest",
+  },
   {
     name: "d1:2b",
     label: "Liquid AI d1 2B",

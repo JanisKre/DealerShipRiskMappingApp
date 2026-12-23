@@ -27,6 +27,8 @@ import {
   captureAiModel,
   chatComplete,
   chatCompleteStream,
+  resetRefusedFields,
+  SchemaNotMetError,
 } from "./llm-client";
 import {
   configureAiLog,
@@ -76,6 +78,7 @@ beforeEach(() => {
   logged = [];
   configureAiLog((entry) => logged.push(entry));
   mocks.apiKey = "sk-test";
+  resetRefusedFields();
 });
 
 afterEach(() => {
@@ -441,5 +444,135 @@ describe("OpenAI's regional addresses", () => {
     expect(eu).not.toHaveProperty("max_tokens");
     const proxy = await ask("https://proxy.example/v1");
     expect(proxy.max_tokens).toBe(100);
+  });
+});
+
+describe("structured outputs and effort", () => {
+  const QUESTION = [{ role: "user" as const, content: "map" }];
+  const jsonSchema = { type: "object", properties: {}, required: [] };
+  const openAiAnswer = (): Response =>
+    json({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] });
+  const use = (llm: Settings["llm"]): void => {
+    mocks.settings = { language: "en", llm };
+  };
+
+  it("go to OpenAI as response_format and reasoning_effort", async () => {
+    use({ provider: "openai", model: "gpt-alias" });
+    fetchMock.mockResolvedValueOnce(openAiAnswer());
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" });
+    expect(sentBody()).toMatchObject({
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "answer", strict: true, schema: jsonSchema },
+      },
+      reasoning_effort: "low",
+    });
+  });
+
+  it("go to Claude as output_config", async () => {
+    use({ provider: "claude", model: "claude-alias" });
+    fetchMock.mockResolvedValueOnce(
+      json({ content: [{ type: "text", text: "{}" }] }),
+    );
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "medium" });
+    expect(sentBody().output_config).toEqual({
+      format: { type: "json_schema", schema: jsonSchema },
+      effort: "medium",
+    });
+  });
+
+  it("a local server gets the schema but no effort", async () => {
+    use({ provider: "local", model: "llama" });
+    fetchMock.mockResolvedValueOnce(openAiAnswer());
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" });
+    expect(sentBody()).toHaveProperty("response_format");
+    expect(sentBody()).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("drops only the field the model names, and remembers it", async () => {
+    use({ provider: "openai", model: "gpt-old" });
+    fetchMock
+      .mockResolvedValueOnce(
+        json({ error: "Unsupported parameter: 'reasoning_effort'" }, 400),
+      )
+      .mockImplementation(async () => openAiAnswer());
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" });
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    for (const call of [1, 2]) {
+      expect(sentBody(call)).toHaveProperty("response_format");
+      expect(sentBody(call)).not.toHaveProperty("reasoning_effort");
+    }
+    // The refused request has its own line in the record book.
+    expect(logged.map((l) => l.status)).toEqual(["error", "ok", "ok"]);
+  });
+
+  it("drops both when the message names neither", async () => {
+    use({ provider: "claude", model: "claude-old" });
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "invalid request" }, 400))
+      .mockResolvedValueOnce(json({ content: [{ type: "text", text: "{}" }] }));
+    await chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" });
+    expect(sentBody(1)).not.toHaveProperty("output_config");
+  });
+
+  it("an error with another reason is reported and nothing is remembered", async () => {
+    use({ provider: "openai", model: "gpt-alias" });
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "context too long" }, 400))
+      .mockResolvedValueOnce(json({ error: "context too long" }, 400))
+      .mockResolvedValueOnce(openAiAnswer());
+    await expect(
+      chatComplete(QUESTION, 50, [], { effort: "low" }),
+    ).rejects.toThrow("LLM 400");
+    await chatComplete(QUESTION, 50, [], { effort: "low" });
+    expect(sentBody(2)).toHaveProperty("reasoning_effort", "low");
+  });
+
+  it("a rejected key is not asked twice", async () => {
+    use({ provider: "openai", model: "gpt-alias" });
+    fetchMock.mockResolvedValueOnce(json({ error: "bad key" }, 401));
+    await expect(
+      chatComplete(QUESTION, 50, [], { jsonSchema, effort: "low" }),
+    ).rejects.toThrow("LLM 401");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("a stream refused for its effort starts again without", async () => {
+    use({ provider: "claude", model: "claude-old" });
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "effort is not supported" }, 400))
+      .mockResolvedValueOnce(
+        sse([
+          {
+            type: "content_block_delta",
+            delta: { type: "text_delta", text: "Hi" },
+          },
+        ]),
+      );
+    const { text } = await drain(
+      chatCompleteStream(QUESTION, undefined, 50, { effort: "medium" }),
+    );
+    expect(text).toBe("Hi");
+    expect(sentBody(0)).toHaveProperty("output_config.effort", "medium");
+    expect(sentBody(1)).not.toHaveProperty("output_config");
+    expect(logged).toHaveLength(2);
+  });
+
+  it("reports an answer Claude discarded and a refusal as errors", async () => {
+    use({ provider: "claude", model: "claude-alias" });
+    fetchMock.mockResolvedValueOnce(
+      json({ content: [], stop_reason: "schema_enforcement_failed" }),
+    );
+    await expect(
+      chatComplete(QUESTION, 50, [], { jsonSchema }),
+    ).rejects.toBeInstanceOf(SchemaNotMetError);
+    use({ provider: "openai", model: "gpt-alias" });
+    fetchMock.mockResolvedValueOnce(
+      json({ choices: [{ message: { content: null, refusal: "No." } }] }),
+    );
+    await expect(
+      chatComplete(QUESTION, 50, [], { jsonSchema }),
+    ).rejects.toThrow("declined");
   });
 });
