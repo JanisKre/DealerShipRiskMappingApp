@@ -23,7 +23,10 @@ const ticked = template.replace(
 );
 
 function passes(body: string, author = "contributor"): boolean {
-  const run = spawnSync("bash", ["-e", "-c", script], {
+  // GitHub's own flags. Without --norc, bash reads the .bashrc of the machine
+  // when its input is a socket, as it is here; on the macOS runner that fails.
+  const flags = ["--noprofile", "--norc", "-eo", "pipefail", "-c"];
+  const run = spawnSync("bash", [...flags, script], {
     env: { PATH: process.env["PATH"], AUTHOR: author, BODY: body },
     encoding: "utf8",
   });
