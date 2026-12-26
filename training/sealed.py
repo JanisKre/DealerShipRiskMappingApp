@@ -390,8 +390,9 @@ def main() -> None:
         folder = TASKS / set_name(data)
         print(f"commitment {data['commitment']}")
         print(f"tiles {len(list(TILES.glob('*.jpg')))} of {len(data['draw']['sites']) * GRID**2}, checked: {'yes' if HASHES.exists() else 'no'}")
-        finished = [s["key"] for s in data["draw"]["sites"] if ((read(folder / f"{s['key']}.json", {}).get("passes") or {}).get("blind") or {}).get("done")]
-        print(f"sites clicked: {len(finished)} of {len(data['draw']['sites'])} (from {data['draw']['minSites']} on they can be scored)")
+        done = [bool(((read(folder / f"{s['key']}.json", {}).get("passes") or {}).get("blind") or {}).get("done")) for s in data["draw"]["sites"]]
+        counted = done.index(False) if False in done else len(done)  # as sealed_score.finished_sites
+        print(f"sites clicked: {counted} of {len(done)} (from {data['draw']['minSites']} on they can be scored)" + (f", {sum(done) - counted} more out of turn, which do not count" if sum(done) > counted else ""))
         print(f"scored: {'yes, ' + read(SCORED, {})['started'] if SCORED.exists() else 'no'}")
 
 

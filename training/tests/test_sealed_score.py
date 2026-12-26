@@ -7,6 +7,8 @@ No model runs: the boxes the app's pipeline would write are made up here.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import random
 import sys
@@ -100,6 +102,10 @@ class Once(ScoreCase):
         self.click_all()
         self.click("T003", done=False)
         self.assertEqual([s["key"] for s in score.finished_sites()], ["T001", "T002"])
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["sealed.py", "status"]), contextlib.redirect_stdout(out):
+            sealed.main()
+        self.assertRegex(out.getvalue(), r"sites clicked: 2 of \d+ .*, \d+ more out of turn")
 
     def test_the_set_is_marked_before_the_model_runs_and_serves_one_model(self):
         self.click_all()

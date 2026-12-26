@@ -130,6 +130,10 @@ next one.
 - The interval holds the truth in about 91 to 92 % of simulated cases, a
   little less often than 95 %, and in about 75 % if person and model miss the
   same vehicles far more often than assumed.
+- Two boxes of a model on one vehicle that hardly overlap become two
+  questions, and both may be answered with "vehicle". In a rehearsal with
+  made-up clicks this moved the result down by about 0.25 points. Known
+  before the first real click; the analysis was not changed because of it.
 - One person counts. Their idea of what is a vehicle is part of the result.
 - Sites are left in nine states only: Baden-Württemberg, Bavaria, Berlin,
   Hesse, Lower Saxony, North Rhine-Westphalia, Rhineland-Palatinate, Saxony
