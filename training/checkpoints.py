@@ -49,8 +49,8 @@ START_WEIGHTS = {
 }
 
 # Every name the checkpoints of train.py import (read from the finished runs of 2026
-# and a fresh one, Ultralytics 8.4.174 and 8.4.231). A new Ultralytics version or another start model may
-# need a further one; `problems` names it. Look the name up before adding it here: it must
+# and fresh ones, Ultralytics 8.4.174, 8.4.231 and 8.4.244). A new Ultralytics version or
+# another start model may need a further one; `problems` names it. Look the name up before adding it here: it must
 # be a plain model class, never a function and never a whole module.
 CLASSES = frozenset({
     "torch.FloatStorage",

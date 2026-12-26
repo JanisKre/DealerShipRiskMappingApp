@@ -33,6 +33,7 @@ import re
 import shutil
 import tarfile
 import tempfile
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 import checkpoints
@@ -51,6 +52,10 @@ CODE = [
 ]
 RUN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # as studio.py accepts it
 RUN_FILES = (".csv", ".jpg", ".json", ".png", ".yaml")
+# Ultralytics draws its plots as SVG since 8.4.244. An SVG can carry scripts, so one from
+# the other machine is kept only when it holds nothing but these shapes and texts.
+SVG_SHAPES = {f"{{http://www.w3.org/2000/svg}}{tag}" for tag in ("svg", "rect", "text", "tspan", "polyline")}
+SVG_ATTRIBUTE = re.compile(r"(?!on|href|style)[a-zA-Z][a-zA-Z0-9-]*")
 MAX_RESULT_BYTES = 4 * 1024**3  # unpacked; a run is about 50 MB
 MAX_RESULT_FILES = 5000
 LOCAL_KEYS = ("parent", "trainingData", "lineageSources", "dataset", "labelProposers", "code")
@@ -209,9 +214,29 @@ def remote_evals(tag: str) -> Path:
     return DATA / "studio" / "evals" / "remote" / tag
 
 
+def is_plain_svg(path: Path) -> bool:
+    """Whether an SVG is a drawing only: no script, event handler, link or declaration."""
+    try:
+        text = path.read_text(encoding="utf-8")
+        if "<!" in text or "<?" in text:  # entities, another encoding, a style sheet
+            return False
+        return all(
+            element.tag in SVG_SHAPES
+            and all(SVG_ATTRIBUTE.fullmatch(name) and "url(" not in value.lower() for name, value in element.attrib.items())
+            for element in ElementTree.fromstring(text).iter()
+        )
+    except (ValueError, ElementTree.ParseError):
+        return False
+
+
+def is_run_file(path: Path) -> bool:
+    suffix = path.suffix.lower()
+    return path.name == "best.pt" or suffix in RUN_FILES or (suffix == ".svg" and is_plain_svg(path))
+
+
 def left_out(folder: str, names: list[str]) -> set[str]:
     """What copying a run leaves out: everything but best.pt, plots, tables and settings."""
-    return {n for n in names if (Path(folder) / n).is_file() and n != "best.pt" and Path(n).suffix.lower() not in RUN_FILES}
+    return {n for n in names if (Path(folder) / n).is_file() and not is_run_file(Path(folder) / n)}
 
 
 def cmd_import(args) -> None:

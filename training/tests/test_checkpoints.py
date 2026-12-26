@@ -200,6 +200,28 @@ class ImportResults(Folder):
         files = sorted(p.relative_to(common.RUNS / self.RUN).as_posix() for p in (common.RUNS / self.RUN).rglob("*") if p.is_file())
         self.assertEqual(files, ["passport.json", "results.csv", "weights/best.pt"])
 
+    def test_a_plot_is_imported_only_when_it_is_a_drawing(self):
+        def svg(inside: str, root: str = "", before: str = "") -> bytes:
+            return f'{before}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"{root}>{inside}</svg>'.encode()
+
+        plain = svg('<rect x="0" y="0" width="9" height="9" fill="#fff"/><text x="1" y="1">a<tspan dy="2">b</tspan></text><polyline points="0,0 9,9" stroke-width="2"/>')
+        refused = {
+            "script": svg("<script>alert(1)</script>"),
+            "handler": svg("", root=' onload="alert(1)"'),
+            "link": svg('<a href="https://example.com"><text>x</text></a>'),
+            "html": svg('<foreignObject><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject>'),
+            "xhtml": svg('<script xmlns="http://www.w3.org/1999/xhtml">alert(1)</script>'),
+            "url": svg('<rect fill="URL(https://example.com/x#y)"/>'),
+            "style": svg('<rect style="fill:red"/>'),
+            "entity": svg("&x;", before='<!DOCTYPE svg [<!ENTITY x "y">]>'),
+            "encoding": svg("", before='<?xml version="1.0" encoding="utf-7"?>'),
+            "utf16": plain.decode().encode("utf-16"),
+            "broken": b"<svg",
+        }
+        files = {f"runs/{self.RUN}/{name}.svg": data for name, data in {"results": plain, **refused}.items()}
+        package_job.cmd_import(self.results(archive(b"}."), **files))
+        self.assertEqual([p.name for p in (common.RUNS / self.RUN).rglob("*.svg")], ["results.svg"])
+
     def test_the_job_file_not_the_archive_says_where_a_model_comes_from(self):
         package_job.cmd_import(self.results(archive(b"}.")))
         p = json.loads((common.RUNS / self.RUN / "passport.json").read_text())
