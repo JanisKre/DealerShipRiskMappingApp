@@ -69,7 +69,9 @@
     "box_outside_tile": "A box lies outside the tile. Move it back onto the tile.",
     "audit_merged": "This audit tile has already been merged and can no longer be changed.",
     "path_invalid": "Invalid path.",
-    "job_lost": "The step stopped: the studio or the computer was shut down, or the process was killed."
+    "job_lost": "The step stopped: the studio or the computer was shut down, or the process was killed.",
+    "answers_invalid": "The answers are not valid.",
+    "quick_held_out": "Test sites are not answered in the quick check but tile by tile."
   },
   "duration": {
     "minutes_one": "about {{count}} minute",
@@ -166,7 +168,8 @@
       "export_install": "Export {{run}} and install it in the app",
       "measure": "Measure: {{run}}",
       "round": "Round {{n}}: {{sites}} sites, {{epochs}} epochs from {{base}}"
-    }
+    },
+    "wentOnWithout": "Went on without: {{stages}}. The round still has its model; the log names the reason."
   },
   "chart": {
     "empty": "No measurements yet."
@@ -392,6 +395,57 @@
       "wheel": "Mouse wheel: zoom",
       "help": "This overview"
     }
+  },
+  "quick": {
+    "viewLabel": "View",
+    "viewTile": "Tile",
+    "title": "Quick check",
+    "kind": {
+      "label": "Are these labels right?",
+      "missing": "Is a vehicle label missing here?",
+      "second": "Did your model miss these vehicles?",
+      "disagree": "Are these vehicles? The models disagree",
+      "check": "Are these vehicles?",
+      "candidate": "Are these vehicles? Weak hits"
+    },
+    "why": {
+      "label": "Your labels that no model sees.",
+      "missing": "Confident model hits without a label of yours.",
+      "second": "Only the second model found them.",
+      "disagree": "Your model is sure, the second one sees nothing here.",
+      "check": "Your model is not quite sure.",
+      "candidate": "Your model rather thinks these are not vehicles."
+    },
+    "how": "Click the exceptions (1–8), then one key for all others. Unclear: clock or Shift + digit.",
+    "edge": "The thin line is the tile edge: each part of a vehicle counts on its own, so a remaining part is a vehicle too.",
+    "restYes_one": "{{count, number}} unmarked: vehicle",
+    "restYes_other": "{{count, number}} unmarked: vehicle",
+    "restNo_one": "{{count, number}} unmarked: not a vehicle",
+    "restNo_other": "{{count, number}} unmarked: not a vehicle",
+    "exception": "Exception",
+    "cropAria": "Mark crop {{n}} from {{stem}} as an exception",
+    "later": "Later: leave crop {{n}} open",
+    "laterUndo": "Answer crop {{n}} after all",
+    "openTile": "Open in the tile",
+    "undo": "Last page back",
+    "stale_one": "{{count, number}} answer not saved: the box has changed meanwhile. The questions were loaded again.",
+    "stale_other": "{{count, number}} answers not saved: the boxes have changed meanwhile. The questions were loaded again.",
+    "heldOut_one": "{{count, number}} question about test sites is left out: you check test sites tile by tile.",
+    "heldOut_other": "{{count, number}} questions about test sites are left out: you check test sites tile by tile.",
+    "done": "All questions answered",
+    "doneLater_one": "Done except {{count, number}} question for later",
+    "doneLater_other": "Done except {{count, number}} questions for later",
+    "doneLabel": "Now look at each tile once: is a vehicle missing? Then “Tile done”.",
+    "doneAudit": "Answered tiles can go into your labels together.",
+    "showLater": "Show the ones left open",
+    "finishAnswered_one": "Accept {{count, number}} answered tile",
+    "finishAnswered_other": "Accept {{count, number}} answered tiles",
+    "finishTitle_one": "Accept {{count, number}} tile?",
+    "finishTitle_other": "Accept {{count, number}} tiles?",
+    "finishText": "Your answers go into the labels of these tiles. Tiles without an open question are included. Afterwards they can no longer be changed in the audit. Test sites stay open.",
+    "finishConfirm": "Accept",
+    "finished_one": "{{count, number}} tile accepted.",
+    "finished_other": "{{count, number}} tiles accepted."
   },
   "training": {
     "subtitle": "Training rounds, learning curves and the current dataset.",

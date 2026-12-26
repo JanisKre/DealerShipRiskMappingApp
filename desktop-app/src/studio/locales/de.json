@@ -69,7 +69,9 @@
     "box_outside_tile": "Eine Box liegt außerhalb der Kachel. Schieb sie zurück auf die Kachel.",
     "audit_merged": "Diese Audit-Kachel ist schon übernommen und lässt sich nicht mehr ändern.",
     "path_invalid": "Ungültiger Pfad.",
-    "job_lost": "Der Schritt lief nicht weiter: das Studio oder der Rechner wurde beendet, oder der Prozess wurde abgebrochen."
+    "job_lost": "Der Schritt lief nicht weiter: das Studio oder der Rechner wurde beendet, oder der Prozess wurde abgebrochen.",
+    "answers_invalid": "Die Antworten sind ungültig.",
+    "quick_held_out": "Teststandorte werden nicht in der Schnellprüfung beantwortet, sondern Kachel für Kachel."
   },
   "duration": {
     "minutes_one": "etwa {{count}} Minute",
@@ -166,7 +168,8 @@
       "export_install": "Exportieren: {{run}} und in der App installieren",
       "measure": "Messen: {{run}}",
       "round": "Runde {{n}}: {{sites}} Standorte, {{epochs}} Epochen ab {{base}}"
-    }
+    },
+    "wentOnWithout": "Weitergelaufen ohne: {{stages}}. Das Modell der Runde gibt es trotzdem; den Grund nennt das Protokoll."
   },
   "chart": {
     "empty": "Noch keine Messwerte."
@@ -392,6 +395,57 @@
       "wheel": "Mausrad: zoomen",
       "help": "Diese Übersicht"
     }
+  },
+  "quick": {
+    "viewLabel": "Ansicht",
+    "viewTile": "Kachel",
+    "title": "Schnellprüfung",
+    "kind": {
+      "label": "Sind diese Labels richtig?",
+      "missing": "Fehlt hier ein Fahrzeug-Label?",
+      "second": "Hat dein Modell diese Fahrzeuge übersehen?",
+      "disagree": "Sind das Fahrzeuge? Die Modelle sind sich uneinig",
+      "check": "Sind das Fahrzeuge?",
+      "candidate": "Sind das Fahrzeuge? Schwache Treffer"
+    },
+    "why": {
+      "label": "Deine Labels, die kein Modell sieht.",
+      "missing": "Sichere Treffer des Modells ohne Label von dir.",
+      "second": "Nur das zweite Modell hat sie gefunden.",
+      "disagree": "Dein Modell ist sicher, das zweite sieht hier nichts.",
+      "check": "Dein Modell ist nicht ganz sicher.",
+      "candidate": "Dein Modell hält das eher nicht für Fahrzeuge."
+    },
+    "how": "Ausnahmen anklicken (1–8), dann eine Taste für alle anderen. Unklar: Uhr oder Umschalt + Ziffer.",
+    "edge": "An der dünnen Linie endet die Kachel: Jedes Stück eines Fahrzeugs zählt für sich, auch ein Rest ist ein Fahrzeug.",
+    "restYes_one": "{{count, number}} unmarkiertes: Fahrzeug",
+    "restYes_other": "{{count, number}} unmarkierte: Fahrzeug",
+    "restNo_one": "{{count, number}} unmarkiertes: kein Fahrzeug",
+    "restNo_other": "{{count, number}} unmarkierte: kein Fahrzeug",
+    "exception": "Ausnahme",
+    "cropAria": "Ausschnitt {{n}} aus {{stem}} als Ausnahme markieren",
+    "later": "Später: Ausschnitt {{n}} offen lassen",
+    "laterUndo": "Ausschnitt {{n}} doch beantworten",
+    "openTile": "In der Kachel öffnen",
+    "undo": "Letzte Seite zurück",
+    "stale_one": "{{count, number}} Antwort nicht gespeichert: Die Box hat sich inzwischen geändert. Die Fragen sind neu geladen.",
+    "stale_other": "{{count, number}} Antworten nicht gespeichert: Die Boxen haben sich inzwischen geändert. Die Fragen sind neu geladen.",
+    "heldOut_one": "{{count, number}} Frage zu Teststandorten fehlt hier: Teststandorte prüfst du Kachel für Kachel.",
+    "heldOut_other": "{{count, number}} Fragen zu Teststandorten fehlen hier: Teststandorte prüfst du Kachel für Kachel.",
+    "done": "Alle Fragen beantwortet",
+    "doneLater_one": "Fertig bis auf {{count, number}} Frage für später",
+    "doneLater_other": "Fertig bis auf {{count, number}} Fragen für später",
+    "doneLabel": "Jetzt noch jede Kachel einmal ansehen: Fehlt ein Fahrzeug? Dann „Kachel fertig“.",
+    "doneAudit": "Beantwortete Kacheln lassen sich zusammen in die Labels übernehmen.",
+    "showLater": "Zurückgestellte zeigen",
+    "finishAnswered_one": "{{count, number}} beantwortete Kachel übernehmen",
+    "finishAnswered_other": "{{count, number}} beantwortete Kacheln übernehmen",
+    "finishTitle_one": "{{count, number}} Kachel übernehmen?",
+    "finishTitle_other": "{{count, number}} Kacheln übernehmen?",
+    "finishText": "Deine Antworten gehen in die Labels dieser Kacheln. Kacheln ohne offene Frage sind dabei. Danach lassen sie sich im Audit nicht mehr ändern. Teststandorte bleiben offen.",
+    "finishConfirm": "Übernehmen",
+    "finished_one": "{{count, number}} Kachel übernommen.",
+    "finished_other": "{{count, number}} Kacheln übernommen."
   },
   "training": {
     "subtitle": "Trainingsrunden, Lernkurven und der aktuelle Datensatz.",

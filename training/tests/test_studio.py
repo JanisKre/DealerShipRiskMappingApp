@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SANDBOX = tempfile.mkdtemp(prefix="studio-test-")
 os.environ["TRAINING_DATA_DIR"] = str(Path(SANDBOX) / "data")
@@ -118,6 +119,92 @@ class Saving(unittest.TestCase):
         self.assertEqual(err.exception.code, "box_outside_tile")
 
 
+class QuickCheck(unittest.TestCase):
+    """Answering the open questions of many tiles at once (studio's "Schnellprüfung")."""
+
+    STEM = "BY-osm7__0_0"
+
+    def setUp(self):
+        shutil.rmtree(DATA, ignore_errors=True)
+
+    def answer(self, index: int, decision, stem: str = STEM, corners=None) -> dict:
+        return {"stem": stem, "index": index, "corners": corners or box()["corners"], "decision": decision}
+
+    def tile(self, stem: str = STEM, folder: Path | None = None) -> dict:
+        return json.loads(((folder or review.AUTOLABEL) / f"{stem}.json").read_text())
+
+    def test_questions_name_their_kind_and_the_boxes_around(self):
+        second = {**box(), "proposedBy": "second"}
+        unsure = {**box(), "proposedBy": "own", "score": 0.9, "votes": 8, "support": None}
+        write_tile(review.AUTOLABEL, self.STEM, [box(bucket="sure"), box(bucket="candidate"), box(), unsure, second, box(decision="no")])
+        path = review.AUTOLABEL / f"{self.STEM}.json"
+        path.write_text(json.dumps({**self.tile(), "proposers": {"own": "a", "second": "b"}, "buckets": {"sure_score": 0.55, "sure_votes": 7}}))
+        out = studio.quick_questions("label")
+        self.assertEqual([(q["kind"], q["index"]) for q in out["questions"]], [("second", 4), ("disagree", 3), ("check", 2), ("candidate", 1)])
+        self.assertEqual(out["boxes"], {self.STEM: [box()["corners"]]})  # the sure one only
+
+    def test_answers_change_the_decision_only_and_finish_no_tile(self):
+        write_tile(review.AUTOLABEL, self.STEM, [box(), box(), box()])
+        out = studio.save_answers("label", [self.answer(0, "car"), self.answer(2, "no")])
+        self.assertEqual((out["saved"], out["stale"]), (2, 0))
+        self.assertEqual(out["tiles"], {self.STEM: {"done": False, "questions": 1}})
+        tile = self.tile()
+        self.assertEqual([b["decision"] for b in tile["boxes"]], ["car", None, "no"])
+        self.assertEqual([b.get("decidedBy") for b in tile["boxes"]], ["human", None, "human"])
+        self.assertFalse(tile["done"])
+        self.assertFalse((common.RAW / f"{self.STEM}.json").exists())  # nothing reached the labels yet
+
+    def test_an_answer_can_be_taken_back(self):
+        write_tile(review.AUTOLABEL, self.STEM, [box()])
+        studio.save_answers("label", [self.answer(0, "no")])
+        out = studio.save_answers("label", [self.answer(0, None)])
+        self.assertEqual(out["tiles"][self.STEM]["questions"], 1)
+        self.assertIsNone(self.tile()["boxes"][0]["decision"])
+
+    def test_answer_to_a_box_that_changed_is_not_written(self):
+        write_tile(review.AUTOLABEL, self.STEM, [box(), box(decision="car"), box("manual", "car", "manual")])
+        elsewhere = [[100, 100], [130, 100], [130, 115], [100, 115]]
+        out = studio.save_answers("label", [self.answer(0, "no", corners=elsewhere), self.answer(1, "no"), self.answer(2, "no"), self.answer(9, "no")])
+        self.assertEqual((out["saved"], out["stale"]), (0, 4))
+        self.assertEqual([b["decision"] for b in self.tile()["boxes"]], [None, "car", "car"])
+
+    def test_malformed_answers_are_refused(self):
+        write_tile(review.AUTOLABEL, self.STEM, [box()])
+        for bad in (None, [], ["x"], [{**self.answer(0, "car"), "index": True}], [self.answer(0, "maybe")], [{"stem": self.STEM, "index": 0, "corners": box()["corners"]}]):
+            with self.assertRaises(studio.ApiError) as err:
+                studio.save_answers("label", bad)
+            self.assertEqual(err.exception.code, "answers_invalid")
+        with self.assertRaises(studio.ApiError) as err:
+            studio.save_answers("label", [self.answer(0, "car", stem="../../etc")])
+        self.assertEqual(err.exception.code, "tile_unknown")
+
+    def test_test_sites_stay_a_tile_by_tile_job(self):
+        write_tile(review.AUTOLABEL, self.STEM, [box()])
+        write_tile(review.AUTOLABEL_AUDIT, self.STEM, [])
+        raw_label(self.STEM, 1)
+        common.TEST_SITES.write_text("BY-osm7\n")
+        out = studio.quick_questions("label")
+        self.assertEqual((out["questions"], out["boxes"], out["heldOut"]), ([], {}, 1))
+        with self.assertRaises(studio.ApiError) as err:
+            studio.save_answers("label", [self.answer(0, "car")])
+        self.assertEqual(err.exception.code, "quick_held_out")
+        self.assertEqual(studio.finish_answered_audit()["finished"], 0)
+        self.assertTrue(studio.label_queue("audit")["sites"][0]["heldOut"])
+
+    def test_answered_audit_tiles_are_finished_together(self):
+        answered, empty, waiting = "BY-osm8__0_0", "BY-osm8__0_1", "BY-osm8__0_2"
+        for stem in (answered, empty, waiting):
+            raw_label(stem, 2)
+        write_tile(review.AUTOLABEL_AUDIT, answered, [box(), box("label", label_index=0)])
+        write_tile(review.AUTOLABEL_AUDIT, empty, [])
+        write_tile(review.AUTOLABEL_AUDIT, waiting, [box(), box()])
+        studio.save_answers("audit", [self.answer(0, "car", answered), self.answer(1, "no", answered), self.answer(0, "car", waiting)])
+        self.assertEqual(studio.finish_answered_audit()["finished"], 2)
+        labels = {s: len(json.loads((common.RAW / f"{s}.json").read_text())["shapes"]) for s in (answered, empty, waiting)}
+        self.assertEqual(labels, {answered: 2, empty: 2, waiting: 2})  # one added and one removed; untouched; still open
+        self.assertEqual([self.tile(s, review.AUTOLABEL_AUDIT)["done"] for s in (answered, empty, waiting)], [True, True, False])
+
+
 class ReviewServer(unittest.TestCase):
     """review.py's own page: the same rules as the studio for who may change labels."""
 
@@ -192,6 +279,50 @@ class Rounds(unittest.TestCase):
             for stem in [*stems, "BE-open__0_0"]:
                 (common.RAW / f"{stem}.jpg").unlink(missing_ok=True)
                 (common.RAW / f"{stem}.json").unlink(missing_ok=True)
+
+    def test_only_measuring_and_exporting_may_fail_without_ending_the_round(self):
+        (common.RUNS / "base" / "weights").mkdir(parents=True, exist_ok=True)
+        (common.RUNS / "base" / "weights" / "best.pt").write_bytes(b"")
+        with mock.patch.object(studio, "finished_sites", return_value={f"BE-osm{i}" for i in range(studio.MIN_ROUND_SITES)}):
+            stages = studio.build_round({"base": "base", "epochs": 3})["stages"]
+        must = [s["key"] for s in stages if not s.get("optional")]
+        self.assertEqual([k for k in must if k != "suggest_open"], ["dataset", "finetune"])
+        # A deliberate "Messen" still fails loudly.
+        self.assertFalse(any(s.get("optional") for s in studio.build_job("measure", {"weights": "base"})["stages"]))
+
+    def run_stages(self, stages: list[dict]) -> tuple[dict, str]:
+        """Runs a job with these stages through the real driver process."""
+        studio.JOBS.mkdir(parents=True, exist_ok=True)
+        log = studio.JOBS / "driver-test.log"
+        log.unlink(missing_ok=True)
+        studio.write_json(studio.JOB_FILE, {"id": "d1", "step": "round", "status": "running", "pid": None, "started": studio.now(), "logFile": str(log), "stage": 0, "stages": stages})
+        studio.write_json(studio.ROUNDS_FILE, [{"run": "round-01", "jobId": "d1", "state": "running"}])
+        subprocess.run([sys.executable, str(studio.ROOT / "studio.py"), "--run-job"], check=True, timeout=60)
+        entry = json.loads(studio.ROUNDS_FILE.read_text())[0]
+        studio.JOB_FILE.unlink()
+        studio.ROUNDS_FILE.unlink()
+        return entry, log.read_text()
+
+    def test_round_goes_on_after_a_failed_measurement(self):
+        def step(key: str, code: str, **more) -> dict:
+            return studio.stage(key, [sys.executable, "-c", code], **more)
+
+        entry, log = self.run_stages(
+            [
+                step("finetune", "print('trained')"),
+                studio.optional(step("export", "raise SystemExit('no disk')")),
+                studio.optional(step("measure_app", "print('measured the old export')", needs="export")),
+                step("suggest_open", "print('suggested')"),
+            ]
+        )
+        self.assertEqual((entry["state"], entry["failedStages"]), ("done", ["export", "measure_app"]))
+        self.assertIn("suggested", log)
+        self.assertNotIn("\nmeasured the old export", log)
+
+    def test_round_still_stops_when_training_fails(self):
+        entry, log = self.run_stages([studio.stage("finetune", [sys.executable, "-c", "raise SystemExit(2)"]), studio.stage("suggest_open", [sys.executable, "-c", "print('suggested')"])])
+        self.assertEqual((entry["state"], entry["failedStageKey"]), ("failed", "finetune"))
+        self.assertNotIn("\nsuggested", log)
 
     def test_outcome_is_recorded_in_the_round(self):
         studio.write_json(studio.ROUNDS_FILE, [{"run": "round-01", "jobId": "j1", "state": "running"}])

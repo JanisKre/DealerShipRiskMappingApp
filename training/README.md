@@ -155,6 +155,24 @@ three files have the same keys and that every code, stage and job title
   analysis, site list, tiles, app corrections, Claude sheets) are in the
   "Werkzeuge" menu; a step that cannot run says why underneath.
 
+  The neighbouring tiles are shown dimmed around the tile, so a vehicle cut
+  at the edge is seen whole. Each part still gets its own box on its own
+  tile, also when the other part has one already.
+
+  **Schnellprüfung** (switch above the site list) asks the open questions of
+  all tiles together: eight crops per page, one kind of question per page
+  (labels no model sees, missing labels, found by the second model only, the
+  two models disagree, unsure, weak hits). Mark the exceptions with a click or
+  `1`–`8`, then `J` (all others are vehicles) or `N` (all others are not).
+  The clock or Shift + digit leaves a crop open, `U` takes the last page back.
+  Nothing counts as "no" unanswered here, and no tile is finished: in "Offene
+  Standorte" look at every tile once afterwards (vehicles the model missed)
+  and press "Kachel fertig". In the audit, "beantwortete Kacheln übernehmen"
+  finishes all tiles without an open question together, including those that
+  had none. Test sites are left out of both; they stay a tile-by-tile job
+  (`quick_questions`, `save_answers` and `finish_answered_audit` in
+  `studio.py`).
+
   Saving rules: a finished tile stays finished when you edit it again (the
   change goes into its labels at once). In the Audit tab, an unanswered
   "Ist dieses Label richtig?" keeps the label; only unanswered model
@@ -189,6 +207,13 @@ trainieren". The studio runs, in the background:
 You keep labelling meanwhile; only while step 5 rewrites the suggestions
 are saves paused for a minute or two (they resume by themselves). A round
 needs at least 5 finished sites and is refused before it starts otherwise.
+The round runs unattended. If a step of 3 or 4 fails, the round goes on, so
+the suggestions are ready afterwards; the round then shows which steps are
+missing (`failedStages`), and "Messen" under "Modelle" repeats them. A step
+that needs a failed one is skipped (the app benchmark without a fresh export
+would measure the previous model). A failed dataset or training still ends the
+round. On a Mac the job keeps the computer awake until it ends; closing the
+lid still puts it to sleep.
 Its outcome is kept in `data/studio/rounds.json`: a failed, cancelled or
 interrupted round shows as such, with its stage, and does not reset the
 "since the last round" counter. Nothing is installed automatically:

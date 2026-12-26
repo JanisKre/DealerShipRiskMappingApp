@@ -1,11 +1,16 @@
 import { BrainCircuit, CircleCheck, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
 import { Progress } from "@renderer/components/ui/progress";
 import { ScrollArea } from "@renderer/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@renderer/components/ui/tabs";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@renderer/components/ui/toggle-group";
 import { cn } from "@renderer/lib/utils";
 import {
   api,
@@ -15,7 +20,9 @@ import {
   type Status,
 } from "@studio/api";
 import { RoundDialog } from "@studio/components/RoundDialog";
+import { askConfirm } from "@studio/components/ConfirmDialog";
 import { SetupAction } from "@studio/components/SetupAction";
+import { QuickCheck } from "@studio/editor/QuickCheck";
 import { saveQueue, TileEditor } from "@studio/editor/TileEditor";
 import { roundBlocked, setupStep, showError, stageName } from "@studio/lib";
 
@@ -31,6 +38,7 @@ export function LabelView({
   const [queue, setQueue] = useState<Queue | null>(null);
   const [stem, setStem] = useState<string | null>(null);
   const [roundOpen, setRoundOpen] = useState(false);
+  const [quick, setQuick] = useState(false);
 
   const loadQueue = useCallback(
     async (m: LabelMode, pickFirst: boolean): Promise<void> => {
@@ -62,6 +70,15 @@ export function LabelView({
     () => queue?.sites.flatMap((s) => s.tiles.map((x) => x.stem)) ?? [],
     [queue],
   );
+  const stems = useMemo(() => new Set(order), [order]);
+  // Audit tiles with nothing left to answer; test sites stay a tile-by-tile job.
+  const answeredTiles =
+    mode === "audit"
+      ? (queue?.sites
+          .filter((s) => !s.heldOut)
+          .flatMap((s) => s.tiles)
+          .filter((x) => !x.done && !x.questions).length ?? 0)
+      : 0;
   const index = stem ? order.indexOf(stem) : -1;
 
   // The sidebar shows what the server stored, not what the page assumes.
@@ -124,6 +141,23 @@ export function LabelView({
     [index, order, queue],
   );
 
+  const finishAnswered = async (): Promise<void> => {
+    const ok = await askConfirm({
+      title: t("quick.finishTitle", { count: answeredTiles }),
+      text: t("quick.finishText"),
+      confirm: t("quick.finishConfirm"),
+    });
+    if (!ok) return;
+    try {
+      const { finished } = await api.finishAnswered();
+      toast.success(t("quick.finished", { count: finished }));
+      await loadQueue(mode, false);
+      reload();
+    } catch (e) {
+      showError(e);
+    }
+  };
+
   // Progress since the last round: only complete sites enter the training set.
   // Counted since the last round that finished; a failed round trained nothing.
   const last = [...status.rounds].reverse().find((r) => r.state === "done");
@@ -179,6 +213,22 @@ export function LabelView({
               className="mt-1.5 h-1.5"
             />
           </div>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            value={quick ? "quick" : "tile"}
+            onValueChange={(v) => v && setQuick(v === "quick")}
+            aria-label={t("quick.viewLabel")}
+          >
+            <ToggleGroupItem value="tile" className="flex-1">
+              {t("quick.viewTile")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="quick" className="flex-1">
+              {t("quick.title")}
+            </ToggleGroupItem>
+          </ToggleGroup>
           <div className="bg-card rounded-lg border p-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               <BrainCircuit className="size-4" /> {t("label.roundCard")}
@@ -276,7 +326,10 @@ export function LabelView({
                           { n: k + 1, site: s.site },
                         )}
                         aria-current={tile.stem === stem ? "true" : undefined}
-                        onClick={() => setStem(tile.stem)}
+                        onClick={() => {
+                          setStem(tile.stem);
+                          setQuick(false);
+                        }}
                         className={cn(
                           "focus-visible:ring-ring h-4 rounded-[3px] border transition-colors outline-none focus-visible:ring-2",
                           tile.done
@@ -308,11 +361,26 @@ export function LabelView({
         </ScrollArea>
       </aside>
       <section className="min-h-0">
-        {stem ? (
+        {quick && queue && total > 0 ? (
+          <QuickCheck
+            key={mode}
+            mode={mode}
+            stems={stems}
+            locked={locked}
+            answeredTiles={answeredTiles}
+            onFinishAnswered={() => void finishAnswered()}
+            onOpenTile={(s) => {
+              setStem(s);
+              setQuick(false);
+            }}
+            onSaved={onSaved}
+          />
+        ) : stem ? (
           <TileEditor
             key={`${mode}:${stem}`}
             mode={mode}
             stem={stem}
+            stems={stems}
             position={t("label.position", { n: index + 1, total })}
             locked={locked}
             hasPrev={index > 0}

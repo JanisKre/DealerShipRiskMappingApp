@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../renderer/src/styles/theme.css";
 @source "../renderer/src/components/ui";
+@source "../renderer/src/components/common/EmptyState.tsx";
 @source "./";
 
 /* Series colours for runs (categorical, dark steps; validated adjacent-pair

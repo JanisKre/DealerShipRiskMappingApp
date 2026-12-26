@@ -30,7 +30,7 @@ import {
 } from "@renderer/components/ui/table";
 import { runColor, type Round, type Run, type Status } from "@studio/api";
 import { RunLines } from "@studio/components/LineChartCard";
-import { stageName, startStep } from "@studio/lib";
+import { stageName, stageNames, startStep } from "@studio/lib";
 import { dateTime, fmt, parseWhole, pct, TRAIN_EPOCHS } from "@studio/numbers";
 
 const RUN_STATE: Record<
@@ -178,6 +178,15 @@ export function TrainingView({
                                   stage: failedAt,
                                 })
                               : t(`training.roundState.${r.state}`)}
+                          </Badge>
+                        ) : r.failedStages?.length ? (
+                          <Badge
+                            variant="outline"
+                            className="h-auto text-left whitespace-normal"
+                          >
+                            {t("jobs.wentOnWithout", {
+                              stages: stageNames(r.failedStages),
+                            })}
                           </Badge>
                         ) : runInfo ? (
                           <Badge variant={RUN_STATE[runInfo.state]}>

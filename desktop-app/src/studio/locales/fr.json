@@ -69,7 +69,9 @@
     "box_outside_tile": "Une boîte se trouve hors de la tuile. Replacez-la sur la tuile.",
     "audit_merged": "Cette tuile d’audit a déjà été intégrée et ne peut plus être modifiée.",
     "path_invalid": "Chemin invalide.",
-    "job_lost": "L’étape s’est arrêtée : le studio ou l’ordinateur a été arrêté, ou le processus a été interrompu."
+    "job_lost": "L’étape s’est arrêtée : le studio ou l’ordinateur a été arrêté, ou le processus a été interrompu.",
+    "answers_invalid": "Les réponses ne sont pas valides.",
+    "quick_held_out": "Les sites de test ne se traitent pas dans la vérification rapide, mais tuile par tuile."
   },
   "duration": {
     "minutes_one": "environ {{count}} minute",
@@ -166,7 +168,8 @@
       "export_install": "Exporter {{run}} et l’installer dans l’app",
       "measure": "Mesurer : {{run}}",
       "round": "Cycle {{n}} : {{sites}} sites, {{epochs}} époques à partir de {{base}}"
-    }
+    },
+    "wentOnWithout": "Poursuivi sans : {{stages}}. Le modèle du cycle existe quand même ; le journal donne la raison."
   },
   "chart": {
     "empty": "Pas encore de mesures."
@@ -392,6 +395,57 @@
       "wheel": "Molette : zoomer",
       "help": "Cet aperçu"
     }
+  },
+  "quick": {
+    "viewLabel": "Vue",
+    "viewTile": "Tuile",
+    "title": "Vérification rapide",
+    "kind": {
+      "label": "Ces étiquettes sont-elles justes ?",
+      "missing": "Manque-t-il ici une étiquette de véhicule ?",
+      "second": "Ton modèle a-t-il manqué ces véhicules ?",
+      "disagree": "S’agit-il de véhicules ? Les modèles ne sont pas d’accord",
+      "check": "S’agit-il de véhicules ?",
+      "candidate": "S’agit-il de véhicules ? Détections faibles"
+    },
+    "why": {
+      "label": "Tes étiquettes qu’aucun modèle ne voit.",
+      "missing": "Détections sûres du modèle sans étiquette de ta part.",
+      "second": "Seul le deuxième modèle les a trouvés.",
+      "disagree": "Ton modèle est sûr, le deuxième ne voit rien ici.",
+      "check": "Ton modèle n’est pas tout à fait sûr.",
+      "candidate": "Pour ton modèle, ce ne sont plutôt pas des véhicules."
+    },
+    "how": "Clique sur les exceptions (1–8), puis une touche pour toutes les autres. Pas clair : horloge ou Maj + chiffre.",
+    "edge": "La ligne fine est le bord de la tuile : chaque partie d’un véhicule compte à part, un reste est donc aussi un véhicule.",
+    "restYes_one": "{{count, number}} non marqué : véhicule",
+    "restYes_other": "{{count, number}} non marqués : véhicule",
+    "restNo_one": "{{count, number}} non marqué : pas un véhicule",
+    "restNo_other": "{{count, number}} non marqués : pas un véhicule",
+    "exception": "Exception",
+    "cropAria": "Marquer l’extrait {{n}} de {{stem}} comme exception",
+    "later": "Plus tard : laisser l’extrait {{n}} ouvert",
+    "laterUndo": "Répondre quand même à l’extrait {{n}}",
+    "openTile": "Ouvrir dans la tuile",
+    "undo": "Annuler la page",
+    "stale_one": "{{count, number}} réponse non enregistrée : la boîte a changé entre-temps. Les questions ont été rechargées.",
+    "stale_other": "{{count, number}} réponses non enregistrées : les boîtes ont changé entre-temps. Les questions ont été rechargées.",
+    "heldOut_one": "{{count, number}} question sur les sites de test n’est pas ici : ces sites se vérifient tuile par tuile.",
+    "heldOut_other": "{{count, number}} questions sur les sites de test ne sont pas ici : ces sites se vérifient tuile par tuile.",
+    "done": "Toutes les questions ont une réponse",
+    "doneLater_one": "Terminé, sauf {{count, number}} question pour plus tard",
+    "doneLater_other": "Terminé, sauf {{count, number}} questions pour plus tard",
+    "doneLabel": "Regarde encore chaque tuile une fois : manque-t-il un véhicule ? Puis « Tuile terminée ».",
+    "doneAudit": "Les tuiles traitées peuvent être reprises ensemble dans tes étiquettes.",
+    "showLater": "Afficher les questions reportées",
+    "finishAnswered_one": "Reprendre {{count, number}} tuile traitée",
+    "finishAnswered_other": "Reprendre {{count, number}} tuiles traitées",
+    "finishTitle_one": "Reprendre {{count, number}} tuile ?",
+    "finishTitle_other": "Reprendre {{count, number}} tuiles ?",
+    "finishText": "Tes réponses vont dans les étiquettes de ces tuiles. Les tuiles sans question ouverte sont comprises. Ensuite, elles ne peuvent plus être modifiées dans l’audit. Les sites de test restent ouverts.",
+    "finishConfirm": "Reprendre",
+    "finished_one": "{{count, number}} tuile reprise.",
+    "finished_other": "{{count, number}} tuiles reprises."
   },
   "training": {
     "subtitle": "Cycles d’entraînement, courbes d’apprentissage et jeu de données actuel.",

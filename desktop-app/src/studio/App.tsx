@@ -19,7 +19,7 @@ import { ConfirmHost } from "./components/ConfirmDialog";
 import { JobSheet } from "./components/JobSheet";
 import { ToolsMenu } from "./components/ToolsMenu";
 import { LANGUAGES, setLanguage, type Language } from "./i18n";
-import { jobTitle, OFFLINE_EVENT, stageName } from "./lib";
+import { jobTitle, OFFLINE_EVENT, stageName, stageNames } from "./lib";
 import { LabelView } from "./views/LabelView";
 import { ModelsView } from "./views/ModelsView";
 import { OverviewView } from "./views/OverviewView";
@@ -102,7 +102,13 @@ export function App(): React.JSX.Element {
               title: jobTitle(job),
               state: t(`jobs.state.${job.status}`),
             });
-            if (job.status === "done") toast.success(title);
+            if (job.status === "done" && job.failedStages?.length)
+              toast.warning(title, {
+                description: t("jobs.wentOnWithout", {
+                  stages: stageNames(job.failedStages),
+                }),
+              });
+            else if (job.status === "done") toast.success(title);
             else {
               const reason = job.error
                 ? job.error.code === "job_lost"

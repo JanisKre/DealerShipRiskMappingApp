@@ -43,6 +43,10 @@ export function stageName(
   return key && i18n.exists(k) ? i18n.t(k) : (name ?? "");
 }
 
+/** Several stages by key, as a list in one line. */
+export const stageNames = (keys: string[] = []): string =>
+  keys.map((k) => stageName(k, k)).join(", ");
+
 /**
  * Shows an error once: "Studio nicht erreichbar" as the page's banner (no toast
  * per failed request), "Seite neu laden" as one lasting toast with a reload

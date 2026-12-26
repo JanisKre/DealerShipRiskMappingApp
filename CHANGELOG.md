@@ -44,6 +44,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Training studio, quick check:** the open questions of all tiles, eight
+  crops per page: mark the exceptions, then one key answers the others.
+  Crops and the tile editor show the neighbouring tiles, so a vehicle cut at
+  the tile edge is seen whole. Answered audit tiles are finished together.
+  Test sites stay a tile-by-tile job.
+- **Training studio, unattended rounds:** a failed measurement or export no
+  longer ends a round before the new suggestions; the round names the steps
+  that are missing. A Mac stays awake until the job ends.
 - Calls to your own MCP data sources appear in the AI record book.
 
 ### Changed

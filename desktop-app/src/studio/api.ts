@@ -1,4 +1,6 @@
 import type { TileBox, TileData } from "./editor/boxes";
+import type { Pt } from "./editor/geometry";
+import type { Answer, Question } from "./editor/quick";
 
 /** Types of training/studio.py's JSON API. */
 
@@ -57,6 +59,8 @@ export interface Round {
   /** Stage the round stopped in (failed, stopped or lost). */
   failedStage?: string | null;
   failedStageKey?: string | null;
+  /** Keys of the measuring and export steps that failed without stopping the round. */
+  failedStages?: string[];
   appBest: Threshold | null;
 }
 
@@ -75,6 +79,8 @@ export interface Job {
   /** `key` is stable (studio.py STAGES); `name` is the German text. */
   stages: { key?: string; name: string }[];
   locked?: boolean;
+  /** Keys of the steps that failed (or were skipped) without stopping the job. */
+  failedStages?: string[];
   log: string[];
   /** A lost job whose commands still run without their driver (Abbrechen stops them). */
   orphans?: boolean;
@@ -162,6 +168,8 @@ export interface QueueSite {
   tiles: { stem: string; done: boolean; questions: number }[];
   done: number;
   questions: number;
+  /** A test site: answered tile by tile, never in the quick check. */
+  heldOut: boolean;
 }
 
 export interface Queue {
@@ -176,6 +184,16 @@ export interface SaveResult {
   ok: true;
   done: boolean;
   questions: number;
+}
+
+/** Every open question with the boxes of its tile (the quick check). */
+export interface QuickQuestions {
+  mode: LabelMode;
+  questions: Question[];
+  /** Vehicles already accepted on the tiles with a question. */
+  boxes: Record<string, Pt[][]>;
+  /** Open questions of test sites, left out here. */
+  heldOut: number;
 }
 
 /**
@@ -243,6 +261,21 @@ export const api = {
     post<SaveResult>(
       `/api/label/tile/${encodeURIComponent(stem)}?mode=${mode}`,
       { boxes, done },
+    ),
+  questions: (mode: LabelMode) =>
+    get<QuickQuestions>(`/api/label/questions?mode=${mode}`),
+  saveAnswers: (mode: LabelMode, answers: Answer[]) =>
+    post<{
+      ok: true;
+      saved: number;
+      /** Answers not written: the box changed or was decided elsewhere. */
+      stale: number;
+      tiles: Record<string, { done: boolean; questions: number }>;
+    }>(`/api/label/answers?mode=${mode}`, { answers }),
+  finishAnswered: () =>
+    post<{ ok: true; finished: number }>(
+      "/api/label/finish-answered?mode=audit",
+      {},
     ),
   uploadDealers: (csv: string) =>
     post<{ rows: number }>("/api/sites/upload", { csv }),

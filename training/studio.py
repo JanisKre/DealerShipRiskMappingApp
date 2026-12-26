@@ -65,8 +65,10 @@ from common import (
     SANDBOX,
     base_weight_dirs,
     find_base_weights,
+    test_sites,
 )
 from review import Store, TileError, validate_boxes
+from tiles import accepted_boxes, box_key
 
 DIST = ROOT / "studio-dist"
 STUDIO = DATA / "studio"
@@ -152,6 +154,8 @@ MESSAGES = {
     "labels_locked": "Vorschläge werden gerade neu berechnet. Gespeichert wird danach automatisch.",
     "boxes_invalid": "Die Boxen sind ungültig ({detail}).",
     "box_outside_tile": "Eine Box liegt außerhalb der Kachel. Schieb sie zurück auf die Kachel.",
+    "answers_invalid": "Die Antworten sind ungültig.",
+    "quick_held_out": "Teststandorte werden nicht in der Schnellprüfung beantwortet, sondern Kachel für Kachel.",
     "audit_merged": "Diese Audit-Kachel ist schon übernommen und lässt sich nicht mehr ändern.",
     "path_invalid": "Ungültiger Pfad.",
 }
@@ -793,10 +797,17 @@ def build_job(step: str, opts: dict) -> dict:
     return {"step": step, **title, "run": run, "stages": stages, "options": opts}
 
 
-def stage(key: str, argv: list[str], *, env: dict | None = None, cwd: Path | None = None, lock: bool = False) -> dict:
+def stage(key: str, argv: list[str], *, env: dict | None = None, cwd: Path | None = None, lock: bool = False, needs: str | None = None) -> dict:
     """One command of a job. `key` is stable (STAGES; the page translates by it), `name` the
-    German text for the log. `lock` blocks label saves meanwhile (the stage rewrites tile files)."""
-    return {"key": key, "name": STAGES[key], "argv": argv, "env": env or {}, "cwd": str(cwd or ROOT), "lock": lock}
+    German text for the log. `lock` blocks label saves meanwhile (the stage rewrites tile files).
+    `needs`: key of an earlier stage this one builds on; skipped when that one failed."""
+    return {"key": key, "name": STAGES[key], "argv": argv, "env": env or {}, "cwd": str(cwd or ROOT), "lock": lock, "needs": needs}
+
+
+def optional(st: dict) -> dict:
+    """A stage whose failure must not cost the rest of an unattended job: it is recorded in
+    the job's `failedStages` and the next stage runs."""
+    return {**st, "optional": True}
 
 
 def job_title(key: str, **params) -> dict:
@@ -857,7 +868,7 @@ def measure_stages(run: str, stamp: str) -> list[dict]:
     stages = [
         stage("measure_ultralytics", awake(py("evaluate.py", "--weights", weights_path(run), "--sweep", "--json", str(EVALS / f"ultralytics-{run}-{stamp}.json")))),
         stage("export", py("export.py", "--weights", weights_path(run), "--version", export_version(run))),
-        stage("export_record", py("studio.py", "--record-export", run)),
+        stage("export_record", py("studio.py", "--record-export", run), needs="export"),
     ]
     npm = shutil.which("npm")
     if npm and (DESKTOP_APP / "node_modules").exists():
@@ -872,6 +883,7 @@ def measure_stages(run: str, stamp: str) -> list[dict]:
                     "DETECTION_SWEEP_RUN": run,
                 },
                 cwd=DESKTOP_APP,
+                needs="export",  # else it would measure the previous export under this run's name
             )
         )
     return stages
@@ -882,6 +894,9 @@ def build_round(opts: dict) -> dict:
     fresh suggestions for the open tiles (skipped once every site is finished). Human labels only unless `pseudo` is set:
     a model that saw its own pseudo-labels would be over-confident on exactly the
     tiles it suggests boxes for next.
+
+    Runs unattended: once the model is trained, a failed measurement or export is recorded
+    (`failedStages`) and the round goes on, so the suggestions are there in the morning.
 
     Refused before anything is recorded when make_dataset.py would refuse anyway."""
     base = opt_run(opts, "base")
@@ -898,7 +913,7 @@ def build_round(opts: dict) -> dict:
     stages = [
         stage("dataset", py("make_dataset.py", *(["--pseudo"] if pseudo else []))),
         stage("finetune", awake(py("train.py", "--name", run, "--model", weights_path(base), "--epochs", str(epochs)))),
-        *measure_stages(run, stamp),
+        *(optional(st) for st in measure_stages(run, stamp)),
     ]
     if {site_of(p.stem) for p in RAW.glob("*.jpg")} - done:  # everything labelled: autolabel.py would refuse
         stages.append(stage("suggest_open", awake(py("autolabel.py", "--weights", weights_path(run))), lock=True))
@@ -957,6 +972,8 @@ def record_round_outcome(job: dict) -> None:
             if job["status"] in ("failed", "stopped", "lost"):
                 r["failedStage"] = stage_name(job)
                 r["failedStageKey"] = stage_key(job)
+            if job.get("failedStages"):
+                r["failedStages"] = job["failedStages"]
             write_json(ROUNDS_FILE, entries)
             return
 
@@ -1095,10 +1112,20 @@ def run_job() -> None:
 
     signal.signal(signal.SIGTERM, on_term)
     set_job_fields(job["id"], pid=os.getpid())
+    # Keep the Mac awake for the whole job, also between the GPU steps; caffeinate ends with this process.
+    if caffeinate := shutil.which("caffeinate"):
+        subprocess.Popen([caffeinate, "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    failed_stages: list[str] = []
     with log.open("a") as out:
         for i, st in enumerate(job["stages"]):
             if stopping:
                 break
+            if st.get("needs") in failed_stages:
+                out.write(f"\n▶ {st['name']}\n[übersprungen: {STAGES.get(st['needs'], st['needs'])} ist fehlgeschlagen]\n")
+                out.flush()
+                failed_stages.append(st["key"])
+                set_job_fields(job["id"], failedStages=failed_stages)
+                continue
             set_job_fields(job["id"], stage=i, locked=bool(st.get("lock")))
             shown = " ".join("python" if a == sys.executable else a.replace(f"{ROOT}/", "") for a in st["argv"])
             out.write(f"\n▶ {st['name']}\n$ {shown}\n")
@@ -1111,6 +1138,11 @@ def run_job() -> None:
                 break
             if code != 0:
                 out.write(f"\n[exit {code}]\n")
+                if st.get("optional"):
+                    out.flush()
+                    failed_stages.append(st["key"])
+                    set_job_fields(job["id"], failedStages=failed_stages)
+                    continue
                 finish("failed", code)
                 return
     if stopping:
@@ -1146,12 +1178,125 @@ def label_queue(mode: str) -> dict:
     summary = store.summary()
     tiles = summary["tiles"]
     sites: dict[str, dict] = {}
+    held_out = test_sites()
     for t in tiles:
-        site = sites.setdefault(t["site"], {"site": t["site"], "state": t["site"].split("-", 1)[0], "tiles": [], "done": 0, "questions": 0})
+        site = sites.setdefault(t["site"], {"site": t["site"], "state": t["site"].split("-", 1)[0], "tiles": [], "done": 0, "questions": 0, "heldOut": t["site"] in held_out})
         site["tiles"].append({"stem": t["stem"], "done": t["done"], "questions": t["questions"]})
         site["done"] += t["done"]
         site["questions"] += t["questions"] if not t["done"] else 0
     return {"mode": mode, "sites": list(sites.values()), "skipped": summary["skipped"], "classes": summary["classes"], "locked": labels_locked()}
+
+
+# --- quick check: open questions of many tiles, several crops per page -------------------
+
+# One read-change-write of a tile file at a time (the server answers requests in threads).
+_label_lock = threading.Lock()
+MAX_ANSWERS = 200
+# Questions of the same kind come together, the ones most often answered alike first.
+QUESTION_KINDS = ("label", "missing", "second", "disagree", "check", "candidate")
+
+
+def question_kind(b: dict, tile: dict, mode: str) -> str:
+    """Why a box is a question: `label` one of your labels no model sees, `missing` a model box
+    without a label (audit), `second` found by the second model only, `disagree` your model is
+    sure but the second one does not see it, else the bucket (`check`, `candidate`)."""
+    if b.get("origin") == "label":
+        return "label"
+    if b.get("proposedBy") == "second":
+        return "second"
+    if mode == "audit":
+        return "missing"
+    limits = tile.get("buckets") or {}
+    sure = b.get("score", 0) >= limits.get("sure_score", 1.1) and b.get("votes", 0) >= limits.get("sure_votes", 9)
+    if b["bucket"] == "check" and sure and (tile.get("proposers") or {}).get("second"):
+        return "disagree"
+    return "candidate" if b["bucket"] == "candidate" else "check"
+
+
+def is_open_question(b: dict) -> bool:
+    """One box of open_questions()."""
+    return open_questions({"boxes": [b]}) == 1
+
+
+def quick_questions(mode: str) -> dict:
+    """Every open question with the accepted boxes of its tile, for the quick check. Boxes of
+    neighbouring tiles are not sent: each part of a vehicle cut at a tile edge gets its own box,
+    so a box next door is no reason to answer "no". Test sites are left out (counted in
+    `heldOut`): their labels are the yardstick, so each tile is looked at."""
+    store = STORES[mode]
+    held_out = test_sites()
+    tiles = store.summary()["tiles"]
+    questions, around = [], {}
+    for t in tiles:
+        if t["done"] or not t["questions"] or t["site"] in held_out:
+            continue
+        tile = store.tile(t["stem"])
+        # In the audit your labels that are not in question come from the label file ("existing").
+        around[t["stem"]] = [b["corners"] for b in [*tile.get("existing", []), *accepted_boxes(tile)]]
+        for i, b in enumerate(tile["boxes"]):
+            if is_open_question(b):
+                questions.append({"stem": t["stem"], "index": i, "corners": b["corners"], "kind": question_kind(b, tile, mode), "claude": b.get("claude")})
+    questions.sort(key=lambda q: QUESTION_KINDS.index(q["kind"]))  # stable: tile order within a kind
+    return {
+        "mode": mode,
+        "questions": questions,
+        "boxes": around,
+        "heldOut": sum(t["questions"] for t in tiles if not t["done"] and t["site"] in held_out),
+    }
+
+
+def save_answers(mode: str, answers: object) -> dict:
+    """Stores yes/no answers of the quick check (`car`, `no`; null takes an answer back). Only the
+    decision changes, never a box, and no tile is finished here. An answer whose box moved, or
+    was decided elsewhere meanwhile, is not written but counted as `stale`."""
+    store = STORES[mode]
+    if not isinstance(answers, list) or not 0 < len(answers) <= MAX_ANSWERS:
+        raise ApiError("answers_invalid")
+    per_tile: dict[str, list[dict]] = {}
+    held_out = test_sites()
+    for a in answers:
+        if not isinstance(a, dict) or not isinstance(a.get("stem"), str) or type(a.get("index")) is not int or a.get("decision", "") not in ("car", "no", None):
+            raise ApiError("answers_invalid")
+        validate_boxes([{"cls": 0, "corners": a.get("corners"), "origin": "model"}])
+        stem = store.lookup(a["stem"])
+        if stem is None:
+            raise ApiError("tile_unknown", HTTPStatus.NOT_FOUND)
+        if site_of(stem) in held_out:
+            raise ApiError("quick_held_out")
+        per_tile.setdefault(stem, []).append(a)
+    stale, tiles = 0, {}
+    with _label_lock:
+        for stem, given in per_tile.items():
+            tile = store.tile(stem)
+            boxes, changed = tile["boxes"], False
+            for a in given:
+                b = boxes[a["index"]] if 0 <= a["index"] < len(boxes) else None
+                same = b is not None and not tile.get("done") and b.get("origin") != "manual" and b["bucket"] in ("check", "candidate") and box_key(b["corners"]) == box_key(a["corners"])
+                if not same or (a["decision"] is None) == (b.get("decision") is None):
+                    stale += 1
+                    continue
+                b["decision"], changed = a["decision"], True
+                if a["decision"]:
+                    b["cls"] = 0  # one class, as the editor's "Ja" does
+            if changed:
+                tiles[stem] = store.save(stem, boxes, False)
+    return {"ok": True, "saved": len(answers) - stale, "stale": stale, "tiles": tiles}
+
+
+def answered_audit_tiles() -> list[str]:
+    """Open audit tiles without an open question (none asked, or all answered), test sites excluded."""
+    held_out = test_sites()
+    return [t["stem"] for t in STORES["audit"].summary()["tiles"] if not t["done"] and not t["questions"] and t["site"] not in held_out]
+
+
+def finish_answered_audit() -> dict:
+    """Finishes those tiles in one go: the answers go into your labels, as "Kachel fertig" does."""
+    store = STORES["audit"]
+    with _label_lock:
+        stems = answered_audit_tiles()
+        for stem in stems:
+            store.save(stem, store.tile(stem)["boxes"], True)
+    return {"ok": True, "finished": len(stems)}
 
 
 # --- release pin ----------------------------------------------------------------------
@@ -1299,6 +1444,8 @@ def make_handler(port: int, token: str):
                 self.json({"job": job_status()})
             elif path == "/api/label/queue":
                 self.json(label_queue(self.mode()))
+            elif path == "/api/label/questions":
+                self.json(quick_questions(self.mode()))
             elif path.startswith("/api/label/tile/") and (stem := STORES[self.mode()].lookup(path.removeprefix("/api/label/tile/"))):
                 self.json(STORES[self.mode()].tile(stem))
             elif path.startswith("/api/label/img/") and (stem := STORES["label"].lookup(path.removeprefix("/api/label/img/")) or STORES["audit"].lookup(path.removeprefix("/api/label/img/"))):
@@ -1345,8 +1492,14 @@ def make_handler(port: int, token: str):
                     raise ApiError("tile_unknown", HTTPStatus.NOT_FOUND)
                 if labels_locked():
                     raise ApiError("labels_locked", HTTPStatus.CONFLICT)
-                saved = store.save(stem, validate_boxes(body.get("boxes")), bool(body.get("done")))
+                boxes = validate_boxes(body.get("boxes"))
+                with _label_lock:
+                    saved = store.save(stem, boxes, bool(body.get("done")))
                 self.json({"ok": True, **saved})
+            elif path in ("/api/label/answers", "/api/label/finish-answered"):
+                if labels_locked():
+                    raise ApiError("labels_locked", HTTPStatus.CONFLICT)
+                self.json(save_answers(self.mode(), body.get("answers")) if path.endswith("/answers") else finish_answered_audit())
             elif path == "/api/release/pin":
                 self.json(pin_release(str(body.get("source"))))
             else:

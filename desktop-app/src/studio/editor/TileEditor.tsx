@@ -68,6 +68,7 @@ import {
   round2,
   type Pt,
 } from "./geometry";
+import { neighbours } from "./mosaic";
 import { SaveQueue, failureOf, type SaveFailure } from "./saveQueue";
 
 type Tool = "select" | "add" | "draw" | "pan";
@@ -109,7 +110,7 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 /** Elements where typing goes into the element itself: no shortcut at all. */
-const TEXT_ENTRY =
+export const TEXT_ENTRY =
   "input, textarea, select, [contenteditable=''], [contenteditable='true'], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
 const clamp = (v: number, lo: number, hi: number): number =>
@@ -124,6 +125,8 @@ const cardSpace = (width: number): number => (width >= 760 ? 64 : 104);
 export interface TileEditorProps {
   mode: LabelMode;
   stem: string;
+  /** Tiles of the list: the ones next to this tile are shown around it. */
+  stems: ReadonlySet<string>;
   position: string;
   locked: boolean;
   hasPrev: boolean;
@@ -135,6 +138,7 @@ export interface TileEditorProps {
 export function TileEditor({
   mode,
   stem,
+  stems,
   position,
   locked: jobLocked,
   hasPrev,
@@ -231,6 +235,16 @@ export function TileEditor({
         const open = openIndices(start);
         setSelected(open.length ? open[0] : null);
         fit();
+        // Enter and Tab act on the tile at once, also after a click on it in the
+        // list; focus moved there with the keyboard stays where it is.
+        const active = document.activeElement;
+        if (
+          !active ||
+          active === document.body ||
+          (active instanceof HTMLButtonElement &&
+            !active.matches(":focus-visible"))
+        )
+          svgRef.current?.focus({ preventScroll: true });
       })
       .catch((e: unknown) => {
         if (!cancelled) showError(e);
@@ -937,6 +951,18 @@ export function TileEditor({
           onPointerCancel={onPointerUp}
         >
           <g transform={`translate(${view.px} ${view.py}) scale(${view.z})`}>
+            {/* The neighbouring tiles, dimmed: a vehicle cut at the edge is seen whole. */}
+            {neighbours(stem, stems).map((x) => (
+              <image
+                key={x.stem}
+                href={api.imageUrl(x.stem)}
+                x={x.dx}
+                y={x.dy}
+                width={TILE_PX}
+                height={TILE_PX}
+                opacity={0.5}
+              />
+            ))}
             <image
               href={api.imageUrl(stem)}
               width={TILE_PX}
@@ -1346,8 +1372,12 @@ function HintButton({
   );
 }
 
-/** A key name in a tooltip or the shortcut list. */
-function Kbd({ children }: { children: React.ReactNode }): React.JSX.Element {
+/** A key name in a tooltip, on a button or in the shortcut list. */
+export function Kbd({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.JSX.Element {
   return (
     <kbd className="bg-muted text-muted-foreground ml-2 rounded border px-1 font-mono text-[10px]">
       {children}

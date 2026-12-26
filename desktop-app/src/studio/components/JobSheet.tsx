@@ -14,7 +14,7 @@ import {
 import { cn } from "@renderer/lib/utils";
 import { api, type Job } from "@studio/api";
 import { askConfirm } from "@studio/components/ConfirmDialog";
-import { jobTitle, showError, stageName } from "@studio/lib";
+import { jobTitle, showError, stageName, stageNames } from "@studio/lib";
 import { dateTime, sameDay } from "@studio/numbers";
 
 export function JobSheet({
@@ -129,10 +129,11 @@ export function JobSheet({
                 const done = i < job.stage || job.status === "done";
                 const current = i === job.stage && job.status !== "done";
                 const failed =
-                  current &&
-                  (job.status === "failed" ||
-                    job.status === "stopped" ||
-                    job.status === "lost");
+                  (s.key && job.failedStages?.includes(s.key)) ||
+                  (current &&
+                    (job.status === "failed" ||
+                      job.status === "stopped" ||
+                      job.status === "lost"));
                 return (
                   <li
                     key={i}
@@ -162,6 +163,13 @@ export function JobSheet({
                   values={{ state }}
                   components={{ b: <b /> }}
                 />
+              </p>
+            )}
+            {Boolean(job.failedStages?.length) && (
+              <p role="status" className="text-sm">
+                {t("jobs.wentOnWithout", {
+                  stages: stageNames(job.failedStages),
+                })}
               </p>
             )}
             {job.error && (
