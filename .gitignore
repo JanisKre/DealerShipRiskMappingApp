@@ -14,3 +14,16 @@ coverage/
 *.key
 *.p12
 *.pfx
+
+# Training data, weights and job archives (training/.gitignore is authoritative for that
+# folder): a copy elsewhere in the repository is not committed either.
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.db
+job-*/
+job-*.tar.gz
+results-*.tar.gz
+app_sites.csv
+app_feedback.json

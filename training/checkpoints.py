@@ -21,15 +21,20 @@ from __future__ import annotations
 
 import argparse
 import collections
+import os
 import pickle
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
-from common import WORK, find_base_weights, sha256_file
+if __name__ == "__main__" and sys.argv[1:2] == ["fetch"]:
+    os.environ.setdefault("YOLO_OFFLINE", "0")  # common.py turns it on for everything else
+
+from common import ROOT, WORK, find_base_weights, sha256_file  # noqa: E402
 
 # SHA-256 of Ultralytics' start weights in the release START_WEIGHTS_RELEASE of
 # github.com/ultralytics/assets (read 2026-12-23; the published model passports name the
@@ -222,6 +227,12 @@ def fetch(name: str) -> Path:
         return verified(target).replace(WORK / name)
 
 
+def _fetch_apart(name: str) -> Path:
+    """`checkpoints.py fetch` in a process of its own: this one stays offline."""
+    subprocess.run([sys.executable, str(ROOT / "checkpoints.py"), "fetch", name], check=True, env={**os.environ, "YOLO_OFFLINE": "0"})
+    return WORK / name
+
+
 def resolve(weights: str) -> str:
     """The file to load. Start weights are checked against their hash, and fetched when they
     are asked for by name and missing; any other file is returned as it is."""
@@ -231,7 +242,7 @@ def resolve(weights: str) -> str:
     if not path.is_file():
         if str(path) != path.name:
             raise SystemExit(f"{path} not found")
-        path = find_base_weights(path.name) or fetch(path.name)
+        path = find_base_weights(path.name) or _fetch_apart(path.name)
     return str(verified(path))
 
 

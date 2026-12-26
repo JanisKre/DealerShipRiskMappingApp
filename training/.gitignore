@@ -14,3 +14,13 @@ __pycache__/
 studio-dist
 space-dist
 mobileclip*.ts
+# Weights, databases and job archives, wherever they are put
+*.pth
+*.safetensors
+*.db
+job-*/
+job-*.tar.gz
+results-*.tar.gz
+# Sites and corrections from the app (harvest_app.py), also outside data/
+app_sites.csv
+app_feedback.json

@@ -98,6 +98,11 @@ jobs:
       - name: Verify sample dataset subsets
         working-directory: datasets
         run: python3 scripts/make_subsets.py --check
+      # Second net behind the pre-commit hook: only code and text under
+      # training/, no ids of sites from the app.
+      - name: Check that no training data is tracked
+        working-directory: .
+        run: sh .githooks/pre-commit --tracked-files
       # Training tools: statistics, splits, label history, release gates and
       # the Hub bundle checks. No torch here; tests that need it skip.
       - name: Training tool tests

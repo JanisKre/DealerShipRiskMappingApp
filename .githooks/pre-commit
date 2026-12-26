@@ -1,5 +1,5 @@
 #!/bin/sh
-# Blocks a commit that would add an API key, token or private key.
+# Blocks a commit that would add an API key, token or private key, or training data.
 #
 # Installed by `npm run rebuild` (or `npm run hooks`) in desktop-app/, which
 # copies this file into git's hooks folder. With gitleaks installed
@@ -20,6 +20,31 @@ fail() {
   exit 1
 }
 
+# Lists files that must never be in this repository. Works on git's index: staged files
+# here, every tracked file in CI (`pre-commit --tracked-files`).
+check_tracked_files() {
+  top=$(git rev-parse --show-toplevel)
+  # Only code and text under training/. Tiles, labels, weights and archives belong in the
+  # git-ignored training/data, runs and export; .gitignore does not stop `git add -f`.
+  other=$(git -C "$top" ls-files --cached -- training |
+    grep -vE '(^|/)\.gitignore$|\.(py|md|txt|in|json|toml|ya?ml|sh|html)$')
+  # <state>-app<10 hex digits>: a customer's site (training/harvest_app.py). Tests use
+  # made-up ones.
+  id='-app[0-9a-f]{10}'
+  named=$(git -C "$top" ls-files --cached | grep -E -- "$id")
+  inside=$(git -C "$top" grep --cached -lIE -e "$id" -- . ':(exclude)training/tests/*')
+  [ -z "$other$named$inside" ] && return 0
+  [ -n "$other" ] && printf 'not a code or text file, does not belong under training/:\n%s\n' "$other" >&2
+  [ -n "$named" ] && printf 'named after a site from the app:\n%s\n' "$named" >&2
+  [ -n "$inside" ] && printf 'holds the id of a site from the app:\n%s\n' "$inside" >&2
+  return 1
+}
+
+if [ "${1:-}" = "--tracked-files" ]; then
+  check_tracked_files
+  exit
+fi
+
 # 1. Secret files, even when force-added past .gitignore.
 staged_files=$(git diff --cached --name-only --diff-filter=ACMR)
 while IFS= read -r file; do
@@ -33,7 +58,15 @@ done <<EOF
 $staged_files
 EOF
 
-# 2. Key contents in the staged changes.
+# 2. Training data and ids of sites from the app.
+if ! check_tracked_files; then
+  echo "" >&2
+  echo "pre-commit: commit blocked — these files stay on your machine (see above)." >&2
+  echo "Unstage them with: git restore --staged <file>" >&2
+  exit 1
+fi
+
+# 3. Key contents in the staged changes.
 if command -v gitleaks >/dev/null 2>&1; then
   if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
     fail "gitleaks found a secret in the staged changes (see above)."

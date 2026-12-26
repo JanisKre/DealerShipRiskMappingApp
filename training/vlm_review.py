@@ -22,7 +22,8 @@ found. Never on validation or test sites, and never a "yes": a reviewer's "yes"
 stays a hint you see in the studio.
 
 Remote reviewers send the crops (open state orthophotos of OSM dealership sites)
-to the provider: refused without --allow-remote.
+to the provider: refused without --allow-remote. Sites from the app (harvest_app.py)
+are left out for them in every case; only a local reviewer sees those.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ import random
 from pathlib import Path
 
 import reviewers
-from common import DATA, RAW, corrected_labels, test_sites, val_sites, write_json_atomic
+from common import DATA, RAW, corrected_labels, is_app_site, test_sites, val_sites, write_json_atomic
 from geometry import greedy_match
 from reviewers.base import ReviewerError
 from sheets import PER_SHEET, png_bytes, render_sheet
@@ -52,8 +53,11 @@ def kind(box: dict) -> str:
     return "second-only" if box.get("proposedBy") == "second" else box.get("bucket", "check")
 
 
-def questions(src: Path, buckets: tuple[str, ...], reviewer: str, redo: bool):
+def questions(src: Path, buckets: tuple[str, ...], reviewer: str, redo: bool, local: bool):
+    """(tile, box) per question for this reviewer; without sites from the app unless it is local."""
     for path in sorted(src.glob("*.json")):
+        if not local and is_app_site(path.stem):
+            continue
         tile = read_tile(path)
         for b in tile["boxes"]:
             if b.get("origin") != "model" or b.get("decision") is not None:
@@ -83,7 +87,9 @@ def cmd_ask(args) -> None:
     if not r.local and not args.allow_remote:
         raise SystemExit(f"{r.id} sends the crops to {r.host}: pass --allow-remote if that is fine (open state orthophotos of OSM sites)")
     src = AUTOLABEL_EVAL if args.eval else AUTOLABEL
-    items = list(questions(src, tuple(args.buckets), r.id, args.redo))
+    items = list(questions(src, tuple(args.buckets), r.id, args.redo, r.local))
+    if not r.local and (kept := len(list(questions(src, tuple(args.buckets), r.id, args.redo, True))) - len(items)):
+        print(f"{kept} questions on sites from the app are not sent to {r.host}: answer them yourself or with a local reviewer")
     if args.sample and len(items) > args.sample:
         items = sorted(random.Random(args.seed).sample(items, args.sample), key=lambda t: (t[0], t[1]["id"]))
     if not items:

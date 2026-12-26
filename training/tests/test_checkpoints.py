@@ -154,15 +154,33 @@ class StartWeights(Folder):
 
 class ImportResults(Folder):
     RUN = "cand-unit-s0"
+    JOB = {
+        "tag": "unit", "experiment": "E-001", "seeds": [0], "startWeights": {"name": "yolo11s-obb.pt", "sha256": "5" * 64},
+        "parent": {"kind": "base", "name": "yolo11s-obb.pt", "sha256": "5" * 64, "lineageSources": ["dota-pretraining"]},
+        "trainingData": ["state-dop"], "lineageSources": ["dota-pretraining", "state-dop"], "dataset": {"manifestSha256": "d" * 64, "labelSnapshot": "abc"},
+        "labelProposers": [], "code": {"commit": "c0de", "dirty": False},
+    }
 
     def setUp(self):
         super().setUp()
         shutil.rmtree(common.RUNS, ignore_errors=True)
         self.evals = common.DATA / "studio" / "evals"
         shutil.rmtree(self.evals, ignore_errors=True)
+        self.job(self.JOB)
+        self.addCleanup(shutil.rmtree, common.EXPORT / "jobs", ignore_errors=True)
 
-    def results(self, best: bytes, **more: bytes) -> SimpleNamespace:
-        files = {f"runs/{self.RUN}/weights/best.pt": best, f"runs/{self.RUN}/weights/last.pt": b"x", f"runs/{self.RUN}/results.csv": b"epoch\n", "studio/evals/unit.json": b"{}", **more}
+    def job(self, job: dict) -> None:
+        common.write_json_atomic(common.EXPORT / "jobs" / "job-unit.json", job)
+
+    def results(self, best: bytes, passport: dict | None = None, **more: bytes) -> SimpleNamespace:
+        written = {
+            "status": "finished", "weightsSha256": hashlib.sha256(best).hexdigest(), "parent": {"sha256": "5" * 64}, "dataset": {"manifestSha256": "d" * 64},
+            "train": {"seed": 0, "epochs": 120}, "lineageSources": ["made-up"], "code": {"commit": "made-up"}, **(passport or {}),
+        }
+        files = {
+            f"runs/{self.RUN}/weights/best.pt": best, f"runs/{self.RUN}/weights/last.pt": b"x", f"runs/{self.RUN}/results.csv": b"epoch\n",
+            f"runs/{self.RUN}/passport.json": json.dumps(written).encode(), "studio/evals/unit.json": b'{"wape": 0.001}', **more,
+        }
         path = self.tmp / "results-unit.tar.gz"
         with tarfile.open(path, "w:gz") as tar:
             for name, data in files.items():
@@ -171,25 +189,64 @@ class ImportResults(Folder):
                 tar.addfile(info, io.BytesIO(data))
         return SimpleNamespace(results=str(path))
 
+    def refused(self, results: SimpleNamespace, why: str) -> None:
+        with self.assertRaisesRegex(SystemExit, why):
+            package_job.cmd_import(results)
+        self.assertFalse((common.RUNS / self.RUN).exists())
+        self.assertFalse((self.evals / "remote" / "unit" / "unit.json").exists())
+
     def test_a_checked_run_is_imported_without_last_pt(self):
         package_job.cmd_import(self.results(archive(b"}.")))
         files = sorted(p.relative_to(common.RUNS / self.RUN).as_posix() for p in (common.RUNS / self.RUN).rglob("*") if p.is_file())
-        self.assertEqual(files, ["results.csv", "weights/best.pt"])
-        self.assertEqual((self.evals / "unit.json").read_text(), "{}")
+        self.assertEqual(files, ["passport.json", "results.csv", "weights/best.pt"])
+
+    def test_the_job_file_not_the_archive_says_where_a_model_comes_from(self):
+        package_job.cmd_import(self.results(archive(b"}.")))
+        p = json.loads((common.RUNS / self.RUN / "passport.json").read_text())
+        for key in package_job.LOCAL_KEYS:
+            self.assertEqual(p[key], self.JOB[key], key)
+        self.assertEqual(p["train"]["epochs"], 120)
+
+    def test_scores_of_the_other_machine_are_marked_and_set_apart(self):
+        package_job.cmd_import(self.results(archive(b"}.")))
+        self.assertEqual(json.loads((self.evals / "remote" / "unit" / "unit.json").read_text()), {"wape": 0.001, "remote": True})
+        self.assertEqual(list(self.evals.glob("*.json")), [])
+
+    def test_a_run_that_does_not_fit_the_job_is_refused(self):
+        best = archive(b"}.")
+        self.refused(self.results(best, {"weightsSha256": "0" * 64}), "not the file its passport names")
+        self.refused(self.results(best, {"parent": {"sha256": "0" * 64}}), "start weights")
+        self.refused(self.results(best, {"dataset": {"manifestSha256": "0" * 64}}), "dataset of this job")
+        self.refused(self.results(best, {"train": {"seed": 1}}), "seed 1")
+        self.refused(self.results(best, {"status": "failed"}), "did not finish")
+        self.refused(self.results(best, **{f"runs/{self.RUN}/passport.json": b"{}"}), "no complete passport")
+        self.refused(self.results(best, **{"runs/cand-unit-s7/weights/best.pt": best}), "not part of job")
+        self.job({**self.JOB, "seeds": [0, 1]})
+        self.refused(self.results(best), "cand-unit-s1 is missing")
+
+    def test_without_the_job_file_nothing_is_imported(self):
+        (common.EXPORT / "jobs" / "job-unit.json").unlink()
+        self.refused(self.results(archive(b"}.")), "only results of a job packed on this machine")
+        self.job({"tag": "unit", "seeds": [0]})
+        self.refused(self.results(archive(b"}.")), "pack it again")
+
+    def test_an_oversized_archive_is_refused_before_it_is_unpacked(self):
+        results = self.results(archive(b"}."))
+        for limit in ("MAX_RESULT_BYTES", "MAX_RESULT_FILES"):
+            with mock.patch.object(package_job, limit, 3):
+                self.refused(results, "not a result of a training job")
 
     def test_nothing_is_imported_when_a_checkpoint_is_refused(self):
         for bad in (self.results(archive(FOREIGN)), self.results(archive(b"}."), **{f"runs/{self.RUN}/old/best.pt": archive(FOREIGN)})):
-            with self.assertRaisesRegex(SystemExit, "imports torch.hub.load"):
-                package_job.cmd_import(bad)
-            self.assertFalse((common.RUNS / self.RUN).exists())
-            self.assertFalse((self.evals / "unit.json").exists())
+            self.refused(bad, "imports torch.hub.load")
 
     def test_an_evaluation_file_is_not_overwritten(self):
-        self.evals.mkdir(parents=True)
-        (self.evals / "unit.json").write_text('{"mine": 1}')
+        mine = self.evals / "remote" / "unit" / "unit.json"
+        mine.parent.mkdir(parents=True)
+        mine.write_text('{"mine": 1}')
         with self.assertRaisesRegex(SystemExit, "not overwritten"):
             package_job.cmd_import(self.results(archive(b"}.")))
-        self.assertEqual((self.evals / "unit.json").read_text(), '{"mine": 1}')
+        self.assertEqual(mine.read_text(), '{"mine": 1}')
         self.assertFalse((common.RUNS / self.RUN).exists())
 
     def test_the_job_carries_every_module_its_code_needs(self):

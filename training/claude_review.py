@@ -33,7 +33,7 @@ from pathlib import Path
 from PIL import Image
 
 from autolabel import AUTOLABEL, AUTOLABEL_EVAL, BUCKETS, match, read_tile
-from common import DATA, RAW, corrected_labels, test_sites, val_sites, write_json_atomic
+from common import DATA, RAW, corrected_labels, is_app_site, test_sites, val_sites, write_json_atomic
 from sheets import CELL_PX, COLS, PER_SHEET, crop_cell
 
 CLAUDE = DATA / "claude"
@@ -43,8 +43,12 @@ ANSWER_WORDS = {"car": "car", "large": "large_vehicle", "no": "no", "unsure": "u
 LINE = re.compile(r"^\s*(\d+)\s*[:.)-]?\s*(car|large|no|unsure)\b", re.IGNORECASE)
 
 
-def selected_boxes(src: Path, select: str, buckets: tuple[str, ...] = ("check", "candidate")):
+def selected_boxes(src: Path, select: str, buckets: tuple[str, ...] = ("check", "candidate"), app_sites: bool = False):
+    """(tile, box) per crop. The sheets are read by a remote model, so sites from the app
+    (harvest_app.py) are left out; `app_sites` picks exactly those, to count them."""
     for path in sorted(src.glob("*.json")):
+        if is_app_site(path.stem) != app_sites:
+            continue
         tile = read_tile(path)
         boxes = [b for b in tile["boxes"] if b.get("origin") == "model"]
         if select == "questions":
@@ -61,6 +65,8 @@ def cmd_sheets(args) -> None:
     src = AUTOLABEL_EVAL if args.eval else AUTOLABEL
     batch = args.batch or (f"eval-{args.select}" if args.eval else "questions")
     items = list(selected_boxes(src, args.select, tuple(args.buckets)))
+    if kept := len(list(selected_boxes(src, args.select, tuple(args.buckets), app_sites=True))):
+        print(f"{kept} crops of sites from the app are left out: answer them yourself in the studio")
     if args.sample and len(items) > args.sample:
         items = sorted(random.Random(args.seed).sample(items, args.sample), key=lambda t: (t[0], t[1]["id"]))
     if not items:

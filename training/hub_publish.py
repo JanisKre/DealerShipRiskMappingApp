@@ -10,8 +10,8 @@ that folder; it only reads it:
     python hub_publish.py upload export/candidates/<version>/hub --repo-id <owner>/<repo> --tag model-...
 
 `verify` refuses a folder whose SHA256SUMS does not match, that holds files not listed
-there, whose report is not publishable, whose lineage contains a research-only or
-unknown source, whose manifest lacks what the app needs, whose model card lacks its
+there, whose report is not publishable, whose lineage contains a research-only,
+private (sites from the app) or unknown source, whose training did not finish, whose manifest lacks what the app needs, whose model card lacks its
 YAML header, that holds a local path such as /Users/<name> (scrub.py removes them), or
 whose best.pt holds more than the model classes listed in checkpoints.py. `upload` runs
 `verify` first, needs `huggingface_hub>=1.19.0`
@@ -40,7 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checkpoints  # noqa: E402
-from licences import MISSING_YEAR, research_only  # noqa: E402
+from licences import MISSING_YEAR, private, research_only  # noqa: E402
 from scrub import has_local_path  # noqa: E402
 
 MODEL = "dealer_vehicles"
@@ -134,6 +134,10 @@ def verify(hub: Path) -> list[str]:
         problems.append("passport has no lineageSources")
     if bad:
         problems.append(f"lineage contains research-only or unknown sources: {', '.join(bad)}")
+    if private(lineage):
+        problems.append("the weights or their ancestors were trained on sites from the app")
+    if passport.get("status", "finished") != "finished":
+        problems.append(f"the training did not finish (passport status {passport['status']})")
     onnx_sha = sums[f"{MODEL}.onnx"]
     if passport.get("weightsSha256") and passport["weightsSha256"] != sums["best.pt"]:
         problems.append("passport weightsSha256 does not match best.pt")

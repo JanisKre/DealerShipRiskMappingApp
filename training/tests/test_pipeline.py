@@ -509,6 +509,10 @@ class HubPublish(unittest.TestCase):
         problems = hub_publish.verify(make_hub(self.tmp, lineage=["state-dop", "dlr-3k"]))
         self.assertTrue(any("research-only" in p for p in problems))
 
+    def test_a_model_that_saw_sites_from_the_app_is_refused(self):
+        hub = make_hub(self.tmp, lineage=["state-dop", "app-corrections"])
+        self.assertTrue(any("sites from the app" in p for p in hub_publish.verify(hub)))
+
     def test_unpublishable_report_is_refused(self):
         problems = hub_publish.verify(make_hub(self.tmp, publishable=False))
         self.assertTrue(any("not publishable" in p for p in problems))

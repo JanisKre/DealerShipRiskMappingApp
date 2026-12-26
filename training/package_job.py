@@ -7,17 +7,22 @@
 
 What leaves the machine: the train and validation tiles and labels of the current
 dataset (open state orthophotos of OSM dealership sites; tile names carry state and
-OSM id), the start weights and the training code. Never the test sites, never
-data/raw, sites.csv, the app database, app-harvested sites or any key. The package
-lists every file in MANIFEST.txt; `pack` prints its size first. Delete the copy on
-the rented machine afterwards.
+OSM id), its manifest, the start weights, the training code and the one entry of the
+experiment log the job belongs to. Never the test sites, never data/raw, sites.csv, the
+app database or any key. A dataset with sites from the app (harvest_app.py) is not
+packed at all; there is no option for it. The package lists every file in MANIFEST.txt;
+`pack` prints its size first. Delete the copy on the rented machine afterwards.
 
-The job runs train_candidates.py there (release recipe, several seeds, validation
-sweep per seed). `import` copies the runs back and completes their passports with
-what only this machine knows: the label snapshot, the code commit and the split hashes.
-Nothing is imported until everything passed: a checkpoint may hold only what one of our
-models needs (checkpoints.py), and no run or evaluation file is overwritten. last.pt stays
-behind; it is only good for resuming a run, with paths of the other machine.
+The job runs train_candidates.py there (release recipe, several seeds). `import` copies
+the runs back. What decides later whether a model may be published (start weights,
+training data, dataset, code) is taken from the job file `pack` left on this machine,
+never from the archive. Nothing is imported until everything passed: the runs must be the
+seeds of this job, trained from its start weights on its dataset, their best.pt the file
+their passport names and holding only what one of our models needs (checkpoints.py), and
+no run or evaluation file is overwritten. Scores from the other machine go to
+data/studio/evals/remote/<tag>/, marked `remote`; they choose nothing. Measure the seeds
+here: train_candidates.py --skip-trained. last.pt stays behind; it is only good for
+resuming a run, with paths of the other machine.
 """
 
 from __future__ import annotations
@@ -31,17 +36,22 @@ import tempfile
 from pathlib import Path
 
 import checkpoints
+import experiment
 import passport
 import snapshot
-from common import DATA, EXPORT, ROOT, RUNS, VAL_SITES, find_base_weights, sha256_file, write_json_atomic
+from common import DATA, EXPORT, ROOT, RUNS, find_base_weights, is_app_site, sha256_file, site_of, write_json_atomic
 
 CODE = [
     "common.py", "train.py", "train_candidates.py", "evaluate.py", "stats.py", "test_ledger.py",
-    "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "checkpoints.py",
+    "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "checkpoints.py", "geometry.py",
+    "app_benchmark.py", "experiment.py",
     "requirements.lock.txt", "requirements.lock-py311.txt",
 ]
 RUN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # as studio.py accepts it
 RUN_FILES = (".csv", ".jpg", ".json", ".png", ".yaml")
+MAX_RESULT_BYTES = 4 * 1024**3  # unpacked; a run is about 50 MB
+MAX_RESULT_FILES = 5000
+LOCAL_KEYS = ("parent", "trainingData", "lineageSources", "dataset", "labelProposers", "code")
 RUN_SH = """#!/usr/bin/env bash
 # Training job for a rented GPU. Creates a venv, trains the seeds, packs the runs.
 set -euo pipefail
@@ -54,7 +64,7 @@ lock=code/requirements.lock.txt
 export TRAINING_DATA_DIR="$PWD/data" TRAINING_NO_SNAPSHOT=1 YOLO_OFFLINE=1
 printf 'path: %s\\ntrain: images/train\\nval: images/val\\nnames:\\n  0: vehicle\\n' "$PWD/data/dataset" > data/dataset.yaml
 cd code
-../.venv/bin/python train_candidates.py --tag {tag} --seeds {seeds} --model "$TRAINING_DATA_DIR/{weights}" --imgsz {imgsz} --device auto{extra}
+../.venv/bin/python train_candidates.py --tag {tag} --seeds {seeds} --model "$TRAINING_DATA_DIR/{weights}" --imgsz {imgsz} --device auto --experiment {experiment}{extra}
 cd ..
 tar czf results-{tag}.tar.gz -C data runs studio/evals
 echo "done: results-{tag}.tar.gz (bring it back with: python package_job.py import results-{tag}.tar.gz)"
@@ -67,6 +77,12 @@ def cmd_pack(args) -> None:
     dataset = DATA / "dataset"
     if not (dataset / "images" / "train").exists():
         raise SystemExit("no data/dataset — run make_dataset.py first")
+    names = {p.name for split in ("train", "val") for kind in ("images", "labels") for p in (dataset / kind / split).glob("*")}
+    if from_app := {site_of(Path(n)) for n in names if is_app_site(n)}:
+        raise SystemExit(f"the dataset holds {len(from_app)} sites from the app: they do not leave this machine. Train here, or build a dataset without them")
+    if not (dataset / "manifest.json").exists():
+        raise SystemExit("data/dataset has no manifest.json (built before 2026-12-26) — run make_dataset.py again")
+    experiment_id = experiment.require_open(args.experiment)
     weights = find_base_weights(args.model) or (Path(args.model) if Path(args.model).is_file() else None)
     if weights is None:
         raise SystemExit(f"start weights {args.model} not found")
@@ -87,20 +103,23 @@ def cmd_pack(args) -> None:
                 src = dataset / kind / split
                 if src.exists():
                     shutil.copytree(src, root / "data" / "dataset" / kind / split, ignore=shutil.ignore_patterns("*.npy", "*.cache"))
+        shutil.copy2(dataset / "manifest.json", root / "data" / "dataset" / "manifest.json")
         shutil.copy2(weights, root / "data" / weights.name)
+        (root / "data" / "studio").mkdir()
+        entry = next(line for line in experiment.lines() if json.loads(line)["id"] == experiment_id)
+        (root / "data" / "studio" / "experiments.jsonl").write_text(entry + "\n", encoding="utf-8")
         extra = f" --epochs {args.epochs}" if args.epochs else ""
-        script = RUN_SH.format(tag=args.tag, seeds=" ".join(map(str, args.seeds)), weights=weights.name, imgsz=args.imgsz, extra=extra)
+        script = RUN_SH.format(tag=args.tag, seeds=" ".join(map(str, args.seeds)), weights=weights.name, imgsz=args.imgsz, experiment=experiment_id, extra=extra)
         (root / "run.sh").write_text(script)
         (root / "run.sh").chmod(0o755)
+        described = passport.build(f"cand-{args.tag}", str(weights), {}, sid, dataset, experiment_id)
         job = {
             "tag": args.tag,
-            "labelSnapshot": sid,
-            "code": passport.git_state(),
-            "valSitesSha256": sha256_file(VAL_SITES) if VAL_SITES.exists() else None,
+            "experiment": experiment_id,
             "startWeights": {"name": weights.name, "sha256": sha256_file(weights)},
             "seeds": args.seeds,
+            **{k: described[k] for k in LOCAL_KEYS},
         }
-        write_json_atomic(root / "job.json", job, indent=2)
         files = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
         assert not any("/test/" in f for f in files), "test split in the package"
         (root / "MANIFEST.txt").write_text("\n".join(files) + "\n")
@@ -109,7 +128,7 @@ def cmd_pack(args) -> None:
             tar.add(root, arcname=name)
     write_json_atomic(out_dir / f"{name}.json", job, indent=2)
     print(f"{len(files)} files, {size / 1e6:.0f} MB uncompressed → {target}")
-    print("leaves the machine: train + val tiles and labels (no test sites), start weights, training code")
+    print("leaves the machine: train + val tiles and labels (no test sites, no sites from the app), start weights, training code, the experiment entry")
 
 
 def safe_members(tar: tarfile.TarFile, prefix: tuple[str, ...]):
@@ -120,23 +139,68 @@ def safe_members(tar: tarfile.TarFile, prefix: tuple[str, ...]):
         yield m
 
 
-def import_problems(runs: list[Path], evals: list[Path]) -> list[str]:
-    """Why results must not be imported; empty when they may. Loads no checkpoint."""
+def check_size(src: Path) -> None:
+    """Refuses an archive that would unpack to far more than a job can produce."""
+    total = files = 0
+    with tarfile.open(src) as tar:
+        for m in tar:  # one by one: a huge archive is not read to its end
+            total, files = total + m.size, files + 1
+            if total > MAX_RESULT_BYTES or files > MAX_RESULT_FILES:
+                raise SystemExit(f"{src} unpacks to more than {MAX_RESULT_BYTES / 1024**3:.0f} GB or {MAX_RESULT_FILES} files: not a result of a training job")
+
+
+def job_problems(run: Path, job: dict) -> list[str]:
+    """Where a run does not fit the job this machine packed."""
+    try:
+        p = json.loads((run / "passport.json").read_text())
+        weights, start, dataset, seed = p["weightsSha256"], p["parent"]["sha256"], p["dataset"]["manifestSha256"], p["train"]["seed"]
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        return [f"{run.name} has no complete passport"]
     found = []
+    if p.get("status") != "finished":
+        found.append(f"the training of {run.name} did not finish")
+    if weights != sha256_file(run / "weights" / "best.pt"):
+        found.append(f"{run.name}: best.pt is not the file its passport names")
+    if start != job["startWeights"]["sha256"]:
+        found.append(f"{run.name} was not trained from the start weights of this job")
+    if dataset != job["dataset"]["manifestSha256"]:
+        found.append(f"{run.name} was not trained on the dataset of this job")
+    if run.name != f"cand-{job['tag']}-s{seed}":
+        found.append(f"{run.name} was trained with seed {seed}")
+    return found
+
+
+def import_problems(runs: list[Path], evals: list[Path], job: dict) -> list[str]:
+    """Why results must not be imported; empty when they may. Loads no checkpoint."""
+    planned = {f"cand-{job['tag']}-s{seed}" for seed in job["seeds"]}
+    found = [f"{name} is missing" for name in sorted(planned - {r.name for r in runs})]
     for run in runs:
         if not run.is_dir() or not RUN_NAME.fullmatch(run.name):
             found.append(f"not a run folder: {run.name!r}")
+            continue
+        if run.name not in planned:
+            found.append(f"{run.name} is not part of job {job['tag']}")
             continue
         if (RUNS / run.name).exists():
             found.append(f"{RUNS / run.name} exists — not overwritten (move it away first)")
         if not (run / "weights" / "best.pt").is_file():
             found.append(f"{run.name} has no weights/best.pt")
+        else:
+            found += job_problems(run, job)
         for best in sorted(run.rglob("best.pt")):
             found += [f"{best.relative_to(run.parent)}: {p}" for p in checkpoints.problems(best)]
     for f in evals:
-        if (DATA / "studio" / "evals" / f.name).exists():
-            found.append(f"{DATA / 'studio' / 'evals' / f.name} exists — not overwritten (move it away first)")
+        if (remote_evals(job["tag"]) / f.name).exists():
+            found.append(f"{remote_evals(job['tag']) / f.name} exists — not overwritten (move it away first)")
+        try:
+            json.loads(f.read_text())
+        except ValueError:
+            found.append(f"{f.name} is not JSON")
     return found
+
+
+def remote_evals(tag: str) -> Path:
+    return DATA / "studio" / "evals" / "remote" / tag
 
 
 def left_out(folder: str, names: list[str]) -> set[str]:
@@ -148,30 +212,44 @@ def cmd_import(args) -> None:
     src = Path(args.results)
     tag = src.name.removeprefix("results-").removesuffix(".tar.gz")
     job_file = EXPORT / "jobs" / f"job-{tag}.json"
-    job = json.loads(job_file.read_text()) if job_file.exists() else {}
+    if not job_file.exists():
+        raise SystemExit(f"{job_file} is missing: only results of a job packed on this machine are imported")
+    job = json.loads(job_file.read_text())
+    if job.get("tag") != tag or any(k not in job for k in LOCAL_KEYS):
+        raise SystemExit(f"{job_file} does not describe job {tag} (packed by an older version?): pack it again")
+    check_size(src)
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(src) as tar:
-            tar.extractall(tmp, members=list(safe_members(tar, ("runs", "studio"))), filter="data")
+            tar.extractall(tmp, members=list(safe_members(tar, ("runs/", "studio/"))), filter="data")
         runs = sorted((Path(tmp) / "runs").iterdir()) if (Path(tmp) / "runs").exists() else []
         evals = sorted((Path(tmp) / "studio" / "evals").glob("*.json"))
-        if found := import_problems(runs, evals):
+        if found := import_problems(runs, evals, job):
             raise SystemExit("nothing imported:\n" + "\n".join(f"  {p}" for p in found))
         for run_dir in runs:
             dest = RUNS / run_dir.name
             shutil.copytree(run_dir, dest, ignore=left_out)
-            p = passport.load(run_dir.name)
-            if p:
-                p.setdefault("dataset", {})
-                p["dataset"]["labelSnapshot"] = job.get("labelSnapshot")
-                p["dataset"]["valSitesSha256"] = job.get("valSitesSha256")
-                p["code"] = job.get("code")
-                p["parent"]["sha256"] = p["parent"].get("sha256") or (job.get("startWeights") or {}).get("sha256")
-                p["trainedOn"] = "rented GPU (package_job.py)"
-                passport.write(run_dir.name, p)
+            remote = json.loads((run_dir / "passport.json").read_text())
+            passport.write(run_dir.name, {
+                "schema": passport.SCHEMA,
+                "run": run_dir.name,
+                "status": "finished",
+                "created": remote.get("created"),
+                "finished": remote.get("finished"),
+                "imported": passport.now(),
+                "trainedOn": "rented GPU (package_job.py)",
+                "experiment": job.get("experiment"),
+                "weightsSha256": sha256_file(dest / "weights" / "best.pt"),
+                **{k: job[k] for k in LOCAL_KEYS},
+                # Reported by the other machine: how it trained, nothing about what may be published.
+                **{k: remote.get(k) for k in ("train", "optimizer", "environment")},
+            })
             print(f"imported {dest}")
         for f in evals:
-            (DATA / "studio" / "evals").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(f, DATA / "studio" / "evals" / f.name)
+            report = json.loads(f.read_text())
+            if isinstance(report, dict):
+                write_json_atomic(remote_evals(tag) / f.name, {**report, "remote": True})
+    print("scores of the other machine choose nothing. Measure the seeds here:")
+    print(f"  python train_candidates.py --tag {tag} --seeds {' '.join(map(str, job['seeds']))} --skip-trained")
 
 
 def main() -> None:
@@ -183,6 +261,7 @@ def main() -> None:
     p.add_argument("--model", default="yolo11s-obb.pt")
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--epochs", type=int)
+    p.add_argument("--experiment", help="entry in the experiment log (default: the only open one)")
     i = sub.add_parser("import")
     i.add_argument("results")
     args = ap.parse_args()
