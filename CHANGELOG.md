@@ -63,11 +63,15 @@ the project follows [Semantic Versioning](https://semver.org/).
   Crops and the tile editor show the neighbouring tiles, so a vehicle cut at
   the tile edge is seen whole. Answered audit tiles are finished together.
   Test and validation sites stay a tile-by-tile job.
+- **Training studio, one task list:** everything only a person can decide is on
+  the page "Tasks", with what is left and an estimate of the time: checking the
+  validation labels, open training questions, sealed test sites.
 - **Training studio, validation check:** three looks at the labels the
-  thresholds are chosen on, at whole sites: click six sites without any help,
+  thresholds are chosen on: click one random section per site without any help,
   search all sites with the known vehicles covered, then answer the open
-  questions one at a time. "Cannot tell" is an answer of its own. Labels
-  change only afterwards, with a snapshot first.
+  questions one at a time, only those that can change a count. "Cannot tell" is
+  an answer of its own. Labels change only afterwards, with a snapshot first;
+  one command then applies the answers, rebuilds the dataset and measures again.
 - **Training studio, unattended rounds:** a failed measurement or export no
   longer ends a round before the new suggestions; the round names the steps
   that are missing. A Mac stays awake until the job ends.

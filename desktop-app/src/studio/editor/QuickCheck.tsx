@@ -42,7 +42,8 @@ export interface QuickCheckProps {
   /** Tiles whose questions are all answered (audit): ready to be finished together. */
   answeredTiles: number;
   onFinishAnswered: () => void;
-  onOpenTile: (stem: string) => void;
+  /** Opens the tile editor, where there is one. */
+  onOpenTile?: (stem: string) => void;
   onSaved: (stem: string, result: SaveResult) => void;
 }
 
@@ -99,6 +100,7 @@ export function QuickCheck({
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<Question[] | null>(null);
   const sending = useRef(false);
+  const [withSkipped, setWithSkipped] = useState(false);
 
   const load = useCallback(
     async (alive: () => boolean = () => true): Promise<void> => {
@@ -107,7 +109,7 @@ export function QuickCheck({
         await new Promise((r) => setTimeout(r, 200));
       if (!alive()) return;
       try {
-        const next = await api.questions(mode);
+        const next = await api.questions(mode, withSkipped);
         if (!alive()) return;
         setData(next);
         setQuestions(next.questions);
@@ -117,7 +119,7 @@ export function QuickCheck({
         showError(e);
       }
     },
-    [mode],
+    [mode, withSkipped],
   );
 
   // New suggestions change the questions: load again once they are written.
@@ -273,11 +275,23 @@ export function QuickCheck({
           })}
         </span>
       </div>
-      {(locked || data.heldOut > 0) && (
+      {(locked || (onOpenTile && data.heldOut > 0)) && (
         <p role="status" className="text-muted-foreground px-3 pt-2 text-xs">
           {locked
             ? t("editor.noticeLocked")
             : t("quick.heldOut", { count: data.heldOut })}
+        </p>
+      )}
+      {data.left > 0 && !withSkipped && (
+        <p className="text-muted-foreground flex items-center gap-2 px-3 pt-2 text-xs">
+          {t("quick.left", { count: data.left })}
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => setWithSkipped(true)}
+          >
+            {t("quick.askLeft")}
+          </Button>
         </p>
       )}
       {page.length ? (
@@ -302,7 +316,7 @@ export function QuickCheck({
                     later={later.has(k)}
                     onMark={() => setMarked((s) => toggled(s, k))}
                     onLater={() => setLater((s) => toggled(s, k))}
-                    onOpen={() => onOpenTile(q.stem)}
+                    onOpen={onOpenTile && (() => onOpenTile(q.stem))}
                   />
                 );
               })}
@@ -384,7 +398,7 @@ function CropCard({
   later: boolean;
   onMark: () => void;
   onLater: () => void;
-  onOpen: () => void;
+  onOpen?: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
   const crop = cropAround(question.corners);
@@ -465,14 +479,16 @@ function CropCard({
         >
           <Clock />
         </HintButton>
-        <HintButton
-          size="icon-xs"
-          variant="ghost"
-          aria-label={t("quick.openTile")}
-          onClick={onOpen}
-        >
-          <SquareArrowOutUpRight />
-        </HintButton>
+        {onOpen && (
+          <HintButton
+            size="icon-xs"
+            variant="ghost"
+            aria-label={t("quick.openTile")}
+            onClick={onOpen}
+          >
+            <SquareArrowOutUpRight />
+          </HintButton>
+        )}
       </div>
     </div>
   );

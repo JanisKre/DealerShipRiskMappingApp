@@ -54,45 +54,52 @@ export function OverviewView({
         label: t("overview.runningLabel"),
         view: "label",
       }
-    : rv.questions > 0
+    : status.tasksOpen
       ? {
-          title: t("overview.questionsTitle", {
-            count: rv.questions,
-            inSites: t("overview.inSites", { count: rv.openSites }),
-          }),
-          text: t("overview.questionsText"),
-          label: t("overview.questionsLabel"),
-          view: "label",
+          title: t("overview.tasksTitle"),
+          text: t("overview.tasksText"),
+          label: t("app.nav.check"),
+          view: "check",
         }
-      : au.questions > 0
+      : rv.questions > 0
         ? {
-            title: t("overview.auditTitle", { count: au.questions }),
-            text: t("overview.auditText"),
-            label: t("overview.auditLabel"),
+            title: t("overview.questionsTitle", {
+              count: rv.questions,
+              inSites: t("overview.inSites", { count: rv.openSites }),
+            }),
+            text: t("overview.questionsText"),
+            label: t("overview.questionsLabel"),
             view: "label",
           }
-        : rv.tiles > rv.doneTiles
+        : au.questions > 0
           ? {
-              title: t("overview.notDoneTitle", {
-                count: rv.tiles - rv.doneTiles,
-              }),
-              text: t("overview.notDoneText"),
-              label: t("app.nav.label"),
-              view: "label",
+              title: t("overview.auditTitle", { count: au.questions }),
+              text: t("overview.auditText"),
+              label: t("app.nav.check"),
+              view: "check",
             }
-          : lastDone
+          : rv.tiles > rv.doneTiles
             ? {
-                title: t("overview.compareTitle"),
-                text: t("overview.compareText"),
-                label: t("app.nav.models"),
-                view: "models",
+                title: t("overview.notDoneTitle", {
+                  count: rv.tiles - rv.doneTiles,
+                }),
+                text: t("overview.notDoneText"),
+                label: t("app.nav.label"),
+                view: "label",
               }
-            : {
-                title: t("overview.firstTitle"),
-                text: t("overview.firstText"),
-                label: t("app.nav.training"),
-                view: "training",
-              };
+            : lastDone
+              ? {
+                  title: t("overview.compareTitle"),
+                  text: t("overview.compareText"),
+                  label: t("app.nav.models"),
+                  view: "models",
+                }
+              : {
+                  title: t("overview.firstTitle"),
+                  text: t("overview.firstText"),
+                  label: t("app.nav.training"),
+                  view: "training",
+                };
 
   const flow = [
     {

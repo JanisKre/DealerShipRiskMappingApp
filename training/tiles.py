@@ -42,6 +42,12 @@ def open_questions(tile: dict) -> list[dict]:
     return [b for b in tile["boxes"] if b["bucket"] in ("check", "candidate") and b.get("decision") is None and b.get("origin") != "manual"]
 
 
+def asked_questions(tile: dict) -> list[dict]:
+    """The open questions the owner is asked: not those left out for a reason (`skip`,
+    with its reason). Finishing the tile answers them as any unanswered one."""
+    return [b for b in open_questions(tile) if not b.get("skip")]
+
+
 def val_sites() -> set[str]:
     from common import val_sites as canonical
 

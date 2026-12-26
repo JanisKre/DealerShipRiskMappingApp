@@ -207,7 +207,10 @@ export function App(): React.JSX.Element {
           ) : view === "label" ? (
             <LabelView status={status} reload={reload} />
           ) : view === "check" ? (
-            <CheckView />
+            <CheckView
+              locked={Boolean(running && status.job?.locked)}
+              onLabelled={reload}
+            />
           ) : view === "training" ? (
             <TrainingView status={status} reload={reload} />
           ) : view === "models" ? (

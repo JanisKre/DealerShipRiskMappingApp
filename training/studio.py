@@ -47,6 +47,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import contextlib
 import fcntl
@@ -69,8 +70,9 @@ from common import (
     val_sites,
 )
 import site_check
+import site_tasks
 from review import Store, TileError, validate_boxes
-from tiles import accepted_boxes, box_key
+from tiles import accepted_boxes, asked_questions, box_key, open_questions
 
 DIST = ROOT / "studio-dist"
 STUDIO = DATA / "studio"
@@ -166,7 +168,10 @@ MESSAGES = {
     "check_blind_first": "Dieser Standort gehört zur Blindkontrolle: zuerst dort klicken, dann suchen.",
     "check_blind_closed": "Die Blindkontrolle dieses Standorts ist zu: Der Suchlauf hat schon gezeigt, wo Labels sind.",
     "check_pass_open": "Erst den Standort fertig ansehen, dann kommen seine Fragen.",
-    "check_sections_open": "Es sind noch nicht alle neun Abschnitte angesehen.",
+    "check_sections_open": "Es sind noch nicht alle Abschnitte angesehen.",
+    "check_repeat_early": "Der zweite Blick kommt erst, wenn alle Standorte einmal angesehen sind.",
+    "check_set_invalid": "Diese Aufgabe ist nicht richtig vorbereitet ({detail}).",
+    "check_closed": "Diese Klicks sind schon ausgewertet und ändern sich nicht mehr.",
     "check_question_gone": "Diese Frage gibt es nicht mehr. Die Liste wird neu geladen.",
     "check_applied": "Die Antworten dieses Standorts sind schon in den Labels.",
     "check_invalid": "Die Angaben sind ungültig ({detail}).",
@@ -349,15 +354,6 @@ def is_negative(site: str) -> bool:
     return "neg" in site
 
 
-def open_questions(tile: dict) -> int:
-    """Same rule as autolabel.open_questions (kept here so the studio starts without torch)."""
-    return sum(
-        1
-        for b in tile.get("boxes", [])
-        if b.get("bucket") in ("check", "candidate") and b.get("decision") is None and b.get("origin") != "manual"
-    )
-
-
 def sites_status() -> dict:
     sites = []
     try:
@@ -397,7 +393,7 @@ def review_status(folder: Path) -> dict:
     total_q = done = 0
     for path in tiles:
         tile = read_json(path, {}) or {}
-        q = open_questions(tile) if not tile.get("done") else 0
+        q = len(asked_questions(tile)) if not tile.get("done") else 0
         site = site_of(path.stem)
         s = per_site.setdefault(site, {"tiles": 0, "done": 0, "questions": 0})
         s["tiles"] += 1
@@ -596,6 +592,7 @@ def status() -> dict:
         "sandbox": {"data": str(DATA), "appModels": str(APP_MODELS_DIR) if APP_MODELS_OVERRIDDEN else None} if SANDBOX else None,
         "minRoundSites": MIN_ROUND_SITES,
         "finishedSites": len(finished_sites()),
+        "tasksOpen": site_check.work_left() or site_tasks.work_left(),
         "dealersCsv": DEALERS_CSV.exists(),
         "defaultBase": DEFAULT_BASE,
     }
@@ -1146,7 +1143,8 @@ def run_job() -> None:
             env = {**os.environ, "PYTHONUNBUFFERED": "1", "YOLO_AUTOINSTALL": "false", "YOLO_OFFLINE": "1", **st.get("env", {})}
             child = subprocess.Popen(st["argv"], cwd=st.get("cwd") or ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
             code = child.wait()
-            if stopping:
+            if stopping or code == -signal.SIGTERM:  # stopped from outside: not a failure
+                stopping = True
                 break
             if code != 0:
                 out.write(f"\n[exit {code}]\n")
@@ -1238,34 +1236,36 @@ def question_kind(b: dict, tile: dict, mode: str) -> str:
     return "candidate" if b["bucket"] == "candidate" else "check"
 
 
-def is_open_question(b: dict) -> bool:
-    """One box of open_questions()."""
-    return open_questions({"boxes": [b]}) == 1
-
-
-def quick_questions(mode: str) -> dict:
+def quick_questions(mode: str, skipped: bool = False) -> dict:
     """Every open question with the accepted boxes of its tile, for the quick check. Boxes of
     neighbouring tiles are not sent: each part of a vehicle cut at a tile edge gets its own box,
     so a box next door is no reason to answer "no". Test and validation sites are left out
-    (counted in `heldOut`): their labels are the yardstick, so each tile is looked at."""
+    (counted in `heldOut`): their labels are the yardstick, so each tile is looked at.
+    A box can carry `order` (lower first inside its kind) and `skip` (a reason not to ask;
+    counted in `left`, and asked with `skipped`)."""
     store = STORES[mode]
     held_out = quick_excluded()
     tiles = store.summary()["tiles"]
-    questions, around = [], {}
+    questions, around, left = [], {}, 0
     for t in tiles:
-        if t["done"] or not t["questions"] or t["site"] in held_out:
+        if t["done"] or t["site"] in held_out:
+            continue
+        left += t["left"]
+        if not t["questions"] and not (skipped and t["left"]):
             continue
         tile = store.tile(t["stem"])
+        ask = {id(b) for b in (open_questions if skipped else asked_questions)(tile)}
+        for i, b in enumerate(tile["boxes"]):
+            if id(b) in ask:
+                questions.append({"stem": t["stem"], "index": i, "corners": b["corners"], "kind": question_kind(b, tile, mode), "claude": b.get("claude"), "order": b.get("order", 0)})
         # In the audit your labels that are not in question come from the label file ("existing").
         around[t["stem"]] = [b["corners"] for b in [*tile.get("existing", []), *accepted_boxes(tile)]]
-        for i, b in enumerate(tile["boxes"]):
-            if is_open_question(b):
-                questions.append({"stem": t["stem"], "index": i, "corners": b["corners"], "kind": question_kind(b, tile, mode), "claude": b.get("claude")})
-    questions.sort(key=lambda q: QUESTION_KINDS.index(q["kind"]))  # stable: tile order within a kind
+    questions.sort(key=lambda q: (QUESTION_KINDS.index(q["kind"]), q.pop("order")))  # stable: else tile order within a kind
     return {
         "mode": mode,
         "questions": questions,
         "boxes": around,
+        "left": left,
         "heldOut": sum(t["questions"] for t in tiles if not t["done"] and t["site"] in held_out),
     }
 
@@ -1306,6 +1306,13 @@ def save_answers(mode: str, answers: object) -> dict:
             if changed:
                 tiles[stem] = store.save(stem, boxes, False)
     return {"ok": True, "saved": len(answers) - stale, "stale": stale, "tiles": tiles}
+
+
+def train_questions() -> dict:
+    """Open questions about train sites, and tiles waiting only to be finished."""
+    held_out = quick_excluded()
+    tiles = [t for t in STORES["audit"].summary()["tiles"] if not t["done"] and t["site"] not in held_out]
+    return {"open": sum(t["questions"] for t in tiles), "answered": sum(not t["questions"] for t in tiles)}
 
 
 def answered_audit_tiles() -> list[str]:
@@ -1426,9 +1433,12 @@ def make_handler(port: int, token: str):
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
             return "audit" if "mode=audit" in query.split("&") else "label"
 
-        def check_pass(self) -> str:
-            query = self.path.split("?", 1)[1] if "?" in self.path else ""
-            return "blind" if "pass=blind" in query.split("&") else "search"
+        def query(self, key: str) -> str:
+            return parse_qs(self.path.partition("?")[2]).get(key, [""])[0]
+
+        def check_place(self, path: str) -> tuple[str, str]:
+            """(set, site) of /api/check/site/<site>?set=...; no set: the validation sites."""
+            return self.query("set"), path.rsplit("/", 1)[1]
 
         def safely(self, handle) -> None:
             """Every refusal as {"error", "code"}; an unexpected error as one 500, logged."""
@@ -1474,15 +1484,19 @@ def make_handler(port: int, token: str):
             elif path == "/api/label/queue":
                 self.json(label_queue(self.mode()))
             elif path == "/api/label/questions":
-                self.json(quick_questions(self.mode()))
+                self.json(quick_questions(self.mode(), self.query("skipped") == "1"))
             elif path.startswith("/api/label/tile/") and (stem := STORES[self.mode()].lookup(path.removeprefix("/api/label/tile/"))):
                 self.json(STORES[self.mode()].tile(stem))
             elif path == "/api/check":
-                self.json(site_check.overview())
+                self.json({**site_check.overview(), "sets": site_tasks.overview(), "train": train_questions()})
             elif path == "/api/check/questions":
-                self.json(site_check.questions())
+                name = self.query("set")
+                self.json(site_tasks.questions(name) if name else site_check.questions())
             elif path.startswith("/api/check/site/"):
-                self.json(site_check.view(path.removeprefix("/api/check/site/"), self.check_pass()))
+                name, site = self.check_place(path)
+                self.json(site_tasks.view(name, site, self.query("pass")) if name else site_check.view(site, self.query("pass")))
+            elif path.startswith("/api/check/img/") and (file := site_tasks.image(self.query("set"), path.removeprefix("/api/check/img/"))):
+                self.send(200, file.read_bytes(), "image/jpeg")
             elif path.startswith("/api/label/img/") and (stem := image_stem(path.removeprefix("/api/label/img/"))):
                 self.send(200, (RAW / f"{stem}.jpg").read_bytes(), "image/jpeg")
             else:
@@ -1544,14 +1558,16 @@ def make_handler(port: int, token: str):
                 raise ApiError("not_found", HTTPStatus.NOT_FOUND)
 
         def check(self, action: str, body: dict) -> dict:
-            """The Validierung page: only its own files change, never a label (site_check.py)."""
+            """The page "Aufgaben": only its own files change, never a label (site_check.py)."""
             if action == "rules":
                 site_check.approve_rules()
                 return {"ok": True}
             if action == "answer":
-                return site_check.save_answer(body.get("site"), body.get("id"), body.get("answer"))
+                name = self.query("set")
+                return site_tasks.save_answer(name, body.get("id"), body.get("answer")) if name else site_check.save_answer(body.get("site"), body.get("id"), body.get("answer"))
             if action.startswith("site/"):
-                return site_check.save_pass(action.removeprefix("site/"), self.check_pass(), body)
+                name, site = self.check_place(action)
+                return site_tasks.save(name, site, self.query("pass"), body) if name else site_check.save_pass(site, self.query("pass"), body)
             raise ApiError("not_found", HTTPStatus.NOT_FOUND)
 
     return Handler
@@ -1577,6 +1593,7 @@ def main() -> None:
     url = f"http://127.0.0.1:{args.port}/"
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.port, token))
     print(f"training studio at {url} — Ctrl+C to stop (running steps keep going)")
+    threading.Thread(target=site_check.warm, daemon=True).start()
     if not args.no_browser:
         webbrowser.open(url)
     try:

@@ -154,6 +154,20 @@ class QuickCheck(unittest.TestCase):
         self.assertFalse(tile["done"])
         self.assertFalse((common.RAW / f"{self.STEM}.json").exists())  # nothing reached the labels yet
 
+    def test_questions_can_be_ordered_and_left_out_but_still_asked(self):
+        write_tile(review.AUTOLABEL_AUDIT, self.STEM, [{**box(), "order": 2}, {**box(), "order": 1}, {**box(), "skip": "measured 97 %"}])
+        raw_label(self.STEM, 1)
+        out = studio.quick_questions("audit")
+        self.assertEqual(([q["index"] for q in out["questions"]], out["left"]), ([1, 0], 1))
+        self.assertEqual(studio.train_questions(), {"open": 2, "answered": 0})
+        self.assertEqual([q["index"] for q in studio.quick_questions("audit", skipped=True)["questions"]], [2, 1, 0])
+        studio.save_answers("audit", [self.answer(0, "no"), self.answer(1, "no")])
+        self.assertEqual(studio.train_questions(), {"open": 0, "answered": 1})
+        kept = self.tile(folder=review.AUTOLABEL_AUDIT)["boxes"]
+        self.assertEqual((kept[2]["skip"], kept[2]["decision"], kept[0]["order"]), ("measured 97 %", None, 2))
+        studio.save_answers("audit", [self.answer(2, "car")])  # asked after all
+        self.assertEqual(self.tile(folder=review.AUTOLABEL_AUDIT)["boxes"][2]["decidedBy"], "human")
+
     def test_an_answer_can_be_taken_back(self):
         write_tile(review.AUTOLABEL, self.STEM, [box()])
         studio.save_answers("label", [self.answer(0, "no")])

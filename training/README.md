@@ -188,8 +188,10 @@ three files have the same keys and that every code, stage and job title
   lists them all, and the buttons' tooltips name their key. "Später"
   leaves a question open (on the last one it just deselects it; "Kachel
   fertig" then counts it as "no").
-- **Validierung** – checks the labels of the validation sites, on which the
-  thresholds are chosen; see "Checking the validation labels" below.
+- **Aufgaben** – everything only a person can decide, in one list and in the
+  best order: checking the validation labels, open training questions, sealed
+  test sites. Shows what is left and roughly how long it takes; see "Checking
+  the validation labels" below.
 - **Training** – rounds, mAP curves, dataset, and a full training from the
   DOTA weights.
 - **Modelle** – count error per threshold (app pipeline and Ultralytics),
@@ -366,49 +368,77 @@ agents never open `data/sealed/raw`.
 
 Thresholds are chosen on the validation sites, so a vehicle missing there
 makes a correct detection look like an error. Showing model boxes cannot
-reveal what the model missed as well. The studio's **Validierung** page
-therefore looks three times, always at whole sites (the nine tiles as one
-picture, in nine sections):
+reveal what the model missed as well. The studio's **Aufgaben** page
+therefore looks three times, always at the nine tiles of a site as one picture:
 
-1. **Kontrolle** – on six randomly drawn sites you click every vehicle, with
-   nothing drawn in and no hint that labels exist.
-2. **Suche** – on every site the labelled vehicles are covered, and you click
-   each one left.
+1. **Kontrolle** – on every site you click each vehicle in one randomly drawn
+   section (64 × 64 m), with nothing drawn in and no hint that labels exist.
+2. **Suche** – the labelled vehicles are covered, and you click each one left,
+   in six wide views per site.
 3. **Fragen** – one crop at a time, without scores: model boxes without a
    label (own models from 0.15, a second model from 0.25), labels no model
-   supports, two labels on one vehicle, disputed places (`extra.json`), and
-   what the control and the labels disagree on. "Nicht erkennbar" is a third
-   answer, never a silent "no".
+   supports, two labels on one vehicle, slivers at the picture edge, disputed
+   places (`extra.json`), and what the control and the labels disagree on.
+   "Nicht erkennbar" is a third answer, never a silent "no". Similar questions
+   come in a row; nothing is filled in or skipped.
+
+Only questions that can change a count are asked: labels are read as
+`make_dataset.py` reads them (its duplicates are already gone, and
+`geometry.seam_groups` joins the halves of a vehicle at a tile seam), and a
+model box that is only a sliver at the picture edge does not count anyway.
 
 If the search finds less than 70 % of the unlabelled vehicles that the control
-found, it is not good enough, and every site is clicked like a control site.
-Clicks of the control that you later judge not to be vehicles do not count.
-The control sites are searched after eight others, yet you have seen them
-once before, so the search may look slightly better than it is.
+found, it is not good enough, and every site is clicked completely without
+help. Clicks of the control that you later judge not to be vehicles do not
+count. One section on each of the 28 sites costs about half the clicks of six
+whole sites and decides nearly as reliably (simulated). You have seen each
+control section once before the search, so the search may look slightly better
+than it is.
 
 ```bash
 python site_proposals.py --weights runs/<a>/weights/best.pt --second yolo26x-obb.pt --second-dota
                                     # model boxes on whole sites; use models never trained on them
-python site_check.py draw           # once: draws the control sites and the order
+python site_check.py draw           # once: draws the control sections and the order
 python site_check.py status         # progress and the control's result
 python site_check.py apply          # shows what the answers change; --write changes the labels
+python site_check.py finish         # after the last answer: everything below, in one go
 ```
+
+`finish` applies the answers, rebuilds the dataset and measures the shipped
+model (or `--models a.onnx b.onnx`) with the app's own code. Its report
+(`data/site-check/result/finish.json`, `--json` for a copy) holds the numbers
+before and after, and with every "cannot tell" counted as no vehicle and as a
+vehicle. It exits with 3 and changes nothing while answers are missing, and it
+can run again. It changes no threshold. It runs the model, so nothing else
+heavy should run beside it.
 
 Points and answers are kept in `data/site-check/<site>.json` in site pixels
 (tile row r, column c starts at 640 c, 640 r), each with who, when and how. No
-label changes before `apply --write`, which takes a label snapshot first and
-keeps the control's result. New labels carry `origin: site-check` and where
-their box comes from (a model, or estimated from the vehicles around).
+label changes before `apply --write` or `finish`, which take a label snapshot
+first and keep the control's result. New labels carry `origin: site-check` and
+where their box comes from (a model, or estimated from the vehicles around).
 "Nicht erkennbar" becomes an entry in `ignore`: neither a vehicle nor empty
 ground; a label there stays and is marked `difficult`. Two vehicles that touch
-exactly at a tile seam can still count as one; `apply` names such sites. Test
-sites are refused everywhere here.
+exactly at a tile seam can still count as one; `apply` names such sites. Old
+test sites are refused everywhere here.
+
+**Sealed sets on the same page.** `data/site-tasks/<name>/plan.json` (format:
+`site_tasks.py`; for the new test sites `sealed.py release-tasks` writes it)
+adds sites that are clicked with nothing drawn in, and a second look at some
+sections. After the one model run, `review.json` brings back the disputed
+places as plain questions, without a hint who found them. There is no field for a proposal or score, only tile images are
+served, and a set with other files beside its tiles is refused.
+
+**Training questions** that would hardly change the count carry `skip` (the
+reason) in the proposal; the page says how many and asks them on request.
+`order` sorts the questions. Both are set by whoever writes the proposals;
+nothing is skipped on validation and test sites.
 
 **What counts as a vehicle** (the page shows these rules and asks for your
 approval before the first click):
 
 - Cars, vans, lorries, buses and motorhomes, anywhere in the picture. No
-  motorcycles. One vehicle, one click, also across a section line.
+  motorcycles. One vehicle, one click, in the section that holds its middle.
 - Cut by the edge of the picture: from about a third visible (1.5 m of a car).
 - Hidden or in shadow: if a visible part shows a vehicle. If you only suppose
   it, for example from a gap in the row: "cannot tell".

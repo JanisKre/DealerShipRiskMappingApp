@@ -14,30 +14,31 @@ import { Button } from "@renderer/components/ui/button";
 import { Toggle } from "@renderer/components/ui/toggle";
 import {
   api,
+  preload,
   type CheckAnswer,
   type CheckQuestion,
   type CheckQuestions,
 } from "@studio/api";
 import { showError } from "@studio/lib";
-import { GRID, questionView, SECTIONS } from "./site";
+import { questionView, tilesOf } from "./site";
 import { polygonPoints, SiteCanvas } from "./SiteCanvas";
 import { PointMark } from "./SitePass";
 import { Kbd, TEXT_ENTRY } from "./TileEditor";
 
-const tilesOf = (site: string): string[] =>
-  Array.from(
-    { length: SECTIONS },
-    (_, i) => `${site}__${Math.floor(i / GRID)}_${i % GRID}`,
-  );
+/** Questions whose sites are loaded ahead. */
+const AHEAD = 4;
 
 /**
- * The questions about the validation sites, one at a time and never a page at
- * once: each answer decides what counts as true. No scores are shown, so the
- * image decides and not the model.
+ * The questions about the validation sites or a scored test set, one at a time
+ * and never a page at once: each answer decides what counts as true. No scores
+ * are shown, so the image decides and not the model.
  */
 export function SiteQuestions({
+  set,
   onAnswered,
 }: {
+  /** A set of its own (training/site_tasks.py); none: the validation sites. */
+  set?: string;
   onAnswered: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
@@ -51,13 +52,13 @@ export function SiteQuestions({
 
   const load = useCallback(async (): Promise<void> => {
     try {
-      const next = await api.checkQuestions();
+      const next = await api.checkQuestions(set);
       setData(next);
       setCurrent(keyOf(next.questions.find((q) => !q.answer)));
     } catch (e) {
       showError(e);
     }
-  }, []);
+  }, [set]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -65,12 +66,24 @@ export function SiteQuestions({
   const question = data?.questions.find((q) => keyOf(q) === current) ?? null;
   const open = data?.questions.filter((q) => !q.answer).length ?? 0;
 
+  // Questions of one kind jump between sites: have the next images ready.
+  useEffect(() => {
+    const next = data?.questions
+      .filter((q) => !q.answer && keyOf(q) !== current)
+      .slice(0, AHEAD);
+    preload(
+      [...new Set(next?.map((q) => q.site))]
+        .flatMap(tilesOf)
+        .map((s) => api.imageUrl(s, set)),
+    );
+  }, [data, current, set]);
+
   const answer = async (value: CheckAnswer): Promise<void> => {
     if (!question || !data || sending.current) return;
     sending.current = true;
     setBusy(true);
     try {
-      await api.answerCheck(question.site, question.id, value);
+      await api.answerCheck(question.site, question.id, value, set);
       const questions = data.questions.map((q) =>
         q === question ? { ...q, answer: value } : q,
       );
@@ -181,6 +194,7 @@ export function SiteQuestions({
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <SiteCanvas
+          set={set}
           tiles={tilesOf(question.site)}
           focus={focus}
           brighten={brighten}

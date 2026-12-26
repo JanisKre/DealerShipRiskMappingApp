@@ -15,7 +15,7 @@
       "label": "Labeln",
       "training": "Training",
       "models": "Modelle",
-      "check": "Validierung"
+      "check": "Aufgaben"
     },
     "sandbox": "Sandbox",
     "sandboxData": "Daten: {{data}}",
@@ -79,10 +79,13 @@
     "check_blind_first": "Dieser Standort gehört zur Blindkontrolle: zuerst dort klicken, dann suchen.",
     "check_blind_closed": "Die Blindkontrolle dieses Standorts ist zu: Der Suchlauf hat schon gezeigt, wo Labels sind.",
     "check_pass_open": "Erst den Standort fertig ansehen, dann kommen seine Fragen.",
-    "check_sections_open": "Es sind noch nicht alle neun Abschnitte angesehen.",
+    "check_sections_open": "Es sind noch nicht alle Abschnitte angesehen.",
     "check_question_gone": "Diese Frage gibt es nicht mehr. Die Liste wird neu geladen.",
     "check_applied": "Die Antworten dieses Standorts sind schon in den Labels.",
-    "check_invalid": "Die Angaben sind ungültig ({{detail}})."
+    "check_invalid": "Die Angaben sind ungültig ({{detail}}).",
+    "check_repeat_early": "Der zweite Blick kommt erst, wenn alle Standorte einmal angesehen sind.",
+    "check_closed": "Diese Klicks sind schon ausgewertet und ändern sich nicht mehr.",
+    "check_set_invalid": "Diese Aufgabe ist nicht richtig vorbereitet ({{detail}})."
   },
   "duration": {
     "minutes_one": "etwa {{count}} Minute",
@@ -256,7 +259,6 @@
     "auditTitle_one": "{{count, number}} Audit-Frage",
     "auditTitle_other": "{{count, number}} Audit-Fragen",
     "auditText": "Fehlende oder falsche Labels in fertigen Standorten finden.",
-    "auditLabel": "Audit",
     "notDoneTitle_one": "{{count, number}} Kachel noch nicht fertig",
     "notDoneTitle_other": "{{count, number}} Kacheln noch nicht fertig",
     "notDoneText": "Keine offenen Fragen mehr, aber die Kacheln sind noch nicht mit „Kachel fertig“ abgeschlossen. Nur ganze Standorte gehen ins Training.",
@@ -288,7 +290,9 @@
     "notMeasured": "Noch nicht gemessen.",
     "shippedWith": "Wird mit der App ausgeliefert ({{tag}}).",
     "shipping": "Ausgeliefert wird {{tag}}.",
-    "shippingNone": "Ausgeliefert wird noch kein Modell."
+    "shippingNone": "Ausgeliefert wird noch kein Modell.",
+    "tasksTitle": "Validierung prüfen",
+    "tasksText": "Von Hand zu tun: Aufgaben stehen in einer Liste, in der besten Reihenfolge."
   },
   "label": {
     "tabOpen": "Offene Standorte",
@@ -456,7 +460,10 @@
     "finishText": "Deine Antworten gehen in die Labels dieser Kacheln. Kacheln ohne offene Frage sind dabei. Danach lassen sie sich im Audit nicht mehr ändern. Test- und Validierungsstandorte bleiben offen.",
     "finishConfirm": "Übernehmen",
     "finished_one": "{{count, number}} Kachel übernommen.",
-    "finished_other": "{{count, number}} Kacheln übernommen."
+    "finished_other": "{{count, number}} Kacheln übernommen.",
+    "left_one": "{{count, number}} Frage ist ausgelassen: Sie ändert die Zählung kaum.",
+    "left_other": "{{count, number}} Fragen sind ausgelassen: Sie ändern die Zählung kaum.",
+    "askLeft": "Trotzdem fragen"
   },
   "training": {
     "subtitle": "Trainingsrunden, Lernkurven und der aktuelle Datensatz.",
@@ -567,9 +574,9 @@
   },
   "check": {
     "notReady": "Noch nicht vorbereitet",
-    "notReadyHint": "Einmal „python site_check.py draw“ ausführen: Es lost die Standorte der Blindkontrolle aus. Fertige Validierungsstandorte: {{count, number}}.",
+    "notReadyHint": "Einmal „python site_check.py draw“ ausführen: Es lost die Abschnitte der Blindkontrolle aus. Fertige Validierungsstandorte: {{count, number}}.",
     "rulesTitle": "Zuerst: die Label-Regeln",
-    "rulesIntro": "Entwurf. Lies die Regeln einmal durch. Sie gelten für alle drei Schritte; danach bitte nicht mehr wechseln.",
+    "rulesIntro": "Entwurf. Lies die Regeln einmal durch. Sie gelten für alle Aufgaben auf dieser Seite; danach bitte nicht mehr wechseln.",
     "rulesApprove": "Regeln gelten so",
     "rulesChange": "Etwas soll anders sein? Dann noch nicht bestätigen und die Änderung nennen.",
     "rules": "Label-Regeln",
@@ -580,7 +587,7 @@
       },
       "seam": {
         "title": "Ein Fahrzeug, ein Klick",
-        "text": "Klick etwa in die Mitte. Die gestrichelte Linie teilt nur die Ansicht: Ein Fahrzeug darauf klickst du einmal an."
+        "text": "Klick etwa in die Mitte. Die gestrichelte Linie teilt nur die Ansicht: Ein Fahrzeug darauf klickst du einmal an, in dem Abschnitt, in dem seine Mitte liegt."
       },
       "border": {
         "title": "Am Rand des Bilds abgeschnitten",
@@ -603,29 +610,16 @@
         "text": "Container, Paletten, Boote, Baumaschinen, Gabelstapler, Dachfenster und Klimageräte."
       }
     },
-    "step": {
-      "blind": "1 Kontrolle",
-      "search": "2 Suche",
-      "questions": "3 Fragen"
-    },
-    "stepHint": {
-      "blind": "Ausgeloste Standorte ohne jede Einzeichnung: jedes Fahrzeug anklicken.",
-      "search": "Gelabelte Fahrzeuge sind lila abgedeckt: nur anklicken, was übrig ist.",
-      "questions": "Eine Frage nach der anderen. Es kommen nur Standorte, die du fertig angesehen hast."
-    },
     "control": {
       "confirm": "Die Suche hat wenig gefunden: zuerst die Fragen zur Kontrolle beantworten",
       "enough": "Die Suche reicht aus",
-      "blindAll": "Die Suche reicht nicht: Jetzt alle Standorte wie in der Kontrolle anklicken"
+      "blindAll": "Die Suche reicht nicht: Jetzt alle Standorte ganz wie in der Kontrolle anklicken"
     },
     "controlNone": "Die Kontrolle fand kein Fahrzeug ohne Label.",
     "controlShare": "Von {{gaps, number}} Fahrzeugen ohne Label aus der Kontrolle fand die Suche {{found, number}} ({{share}}). Nötig sind 70 %.",
     "sitesDone": "{{done, number}} / {{total, number}} Standorte fertig",
-    "waitsForControl": "erst Kontrolle",
-    "noSite": "Hier ist nichts zu tun.",
-    "siteSaved": "Standort fertig.",
     "how": {
-      "blind": "Jedes Fahrzeug einmal anklicken, auch jenseits der gestrichelten Linie. Klick auf einen Punkt entfernt ihn. Mausrad: zoomen, ziehen: verschieben. Umschalt + Klick: nicht erkennbar.",
+      "blind": "Jedes Fahrzeug einmal anklicken, dessen Mitte im hellen Rahmen liegt. Klick auf einen Punkt entfernt ihn. Mausrad: zoomen, ziehen: verschieben. Umschalt + Klick: nicht erkennbar.",
       "search": "Jedes Fahrzeug anklicken, das nicht lila abgedeckt ist. Klick auf einen Punkt entfernt ihn. Mausrad: zoomen, ziehen: verschieben. Umschalt + Klick: nicht erkennbar."
     },
     "readOnly": "Nur ansehen: Dieser Schritt ist für den Standort abgeschlossen.",
@@ -666,12 +660,45 @@
       "seam": "Zwei Labels an einer Kachelgrenze, vielleicht nur ein Fahrzeug.",
       "duplicate": "Zwei Labels liegen übereinander, das andere ist orange gestrichelt.",
       "label": "Dieses Label sieht kein Modell.",
-      "unseen": "Dieses Label hast du in der Kontrolle nicht angeklickt."
+      "unseen": "Dieses Label hast du in der Kontrolle nicht angeklickt.",
+      "edge": "Von diesem Label ist nur ein schmaler Rest im Bild. Gezählt wird ab etwa einem Drittel.",
+      "review": "Es zählt, was genau am Punkt steht."
     },
     "questionKeys": "H hellt Schatten auf, M blendet die Boxen aus, Mausrad zoomt.",
     "allAnswered": "Alle Fragen beantwortet",
-    "allAnsweredHint": "Sind auch Kontrolle und Suche fertig, werden die Antworten mit „site_check.py apply“ in die Labels übernommen. Bis dahin ist dort nichts geändert.",
+    "allAnsweredHint": "Sind auch Kontrolle und Suche fertig, übernimmt „site_check.py finish“ die Antworten in die Labels und misst neu. Bis dahin ist dort nichts geändert.",
     "none": "Noch keine Fragen",
-    "noneHint": "Sie erscheinen, sobald ein Standort fertig angesehen ist."
+    "noneHint": "Sie erscheinen, sobald ein Standort fertig angesehen ist.",
+    "task": {
+      "blind": "Kontrolle",
+      "search": "Suche",
+      "questions": "Fragen",
+      "train": "Fragen beantworten",
+      "repeat": "Zweiter Blick",
+      "faulty": "Nicht bereit",
+      "first": "Fahrzeuge anklicken",
+      "review": "Strittige Stellen"
+    },
+    "taskHint": {
+      "blind": "Bilder ohne jede Einzeichnung: jedes Fahrzeug im hellen Rahmen anklicken.",
+      "search": "Gelabelte Fahrzeuge sind lila abgedeckt: nur anklicken, was übrig ist.",
+      "questions": "Eine Frage nach der anderen, ähnliche hintereinander.",
+      "train": "Acht Ausschnitte auf einmal: Ausnahmen markieren, dann eine Taste für den Rest.",
+      "repeat": "Einige Abschnitte noch einmal, ohne deine ersten Klicks: So zeigt sich, wie genau das Klicken ist.",
+      "first": "Bilder ohne jede Einzeichnung: jedes Fahrzeug im hellen Rahmen anklicken. Diese Standorte hat noch kein Modell gesehen.",
+      "review": "Stellen, an denen deine Klicks und die Modelle nicht alle übereinstimmen, dazwischen einige sichere. Wer was gefunden hat, steht nicht dabei: nur das Bild entscheidet."
+    },
+    "group": {
+      "val": "Validierung",
+      "train": "Training",
+      "set": "Neue Teststandorte"
+    },
+    "tasksLabel": "Aufgabenliste",
+    "taskDone": "fertig",
+    "taskLeft": "{{open, number}} · {{minutes, number}} Min.",
+    "timeLeft": "Zusammen noch etwa {{minutes, number}} Min. (geschätzt)",
+    "allDone": "Alles erledigt",
+    "allDoneHint": "Von Hand ist nichts mehr zu tun. Sag Claude, dass du fertig bist: Übernehmen und Nachmessen laufen dann mit einem Befehl.",
+    "outside": "Hier wird nicht gezählt: nur im hellen Rahmen klicken."
   }
 }

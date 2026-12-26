@@ -142,6 +142,9 @@ class TileLabels:
     kept: list[tuple[int, Poly]] = field(default_factory=list)
     dropped: list[tuple[int, Poly]] = field(default_factory=list)
     suspects: list[tuple[Poly, Poly, float]] = field(default_factory=list)
+    # Position of every kept and dropped label in the label file.
+    kept_at: list[int] = field(default_factory=list)
+    dropped_at: list[int] = field(default_factory=list)
 
 
 def clean_labels(rows: list[tuple[int, Poly]], size: int = TILE_PX) -> TileLabels:
@@ -154,6 +157,8 @@ def clean_labels(rows: list[tuple[int, Poly]], size: int = TILE_PX) -> TileLabel
         kept=[row for i, row in enumerate(rows) if i not in drop],
         dropped=[rows[i] for i in drop],
         suspects=[(rows[i][1], rows[j][1], v) for i, j, v in suspects],
+        kept_at=[i for i in range(len(rows)) if i not in drop],
+        dropped_at=list(drop),
     )
 
 

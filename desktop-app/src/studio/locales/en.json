@@ -15,7 +15,7 @@
       "label": "Label",
       "training": "Training",
       "models": "Models",
-      "check": "Validation"
+      "check": "Tasks"
     },
     "sandbox": "Sandbox",
     "sandboxData": "Data: {{data}}",
@@ -79,10 +79,13 @@
     "check_blind_first": "This site belongs to the blind control: click there first, then search.",
     "check_blind_closed": "The blind control of this site is closed: the search has already shown where labels are.",
     "check_pass_open": "Look at the whole site first, then its questions come.",
-    "check_sections_open": "Not all nine sections have been looked at yet.",
+    "check_sections_open": "Not all sections have been looked at yet.",
     "check_question_gone": "This question no longer exists. The list is loaded again.",
     "check_applied": "The answers for this site are already in the labels.",
-    "check_invalid": "The data is invalid ({{detail}})."
+    "check_invalid": "The data is invalid ({{detail}}).",
+    "check_repeat_early": "The second look comes once every site has been looked at.",
+    "check_closed": "These clicks have been used and do not change any more.",
+    "check_set_invalid": "This task is not set up correctly ({{detail}})."
   },
   "duration": {
     "minutes_one": "about {{count}} minute",
@@ -256,7 +259,6 @@
     "auditTitle_one": "{{count, number}} audit question",
     "auditTitle_other": "{{count, number}} audit questions",
     "auditText": "Find missing or wrong labels in finished sites.",
-    "auditLabel": "Audit",
     "notDoneTitle_one": "{{count, number}} tile not finished yet",
     "notDoneTitle_other": "{{count, number}} tiles not finished yet",
     "notDoneText": "No open questions left, but the tiles have not been closed with “Tile done” yet. Only whole sites go into training.",
@@ -288,7 +290,9 @@
     "notMeasured": "Not measured yet.",
     "shippedWith": "Ships with the app ({{tag}}).",
     "shipping": "The app ships {{tag}}.",
-    "shippingNone": "The app ships no model yet."
+    "shippingNone": "The app ships no model yet.",
+    "tasksTitle": "Check the validation sites",
+    "tasksText": "To do by hand: the tasks are in one list, in the best order."
   },
   "label": {
     "tabOpen": "Open sites",
@@ -456,7 +460,10 @@
     "finishText": "Your answers go into the labels of these tiles. Tiles without an open question are included. Afterwards they can no longer be changed in the audit. Test and validation sites stay open.",
     "finishConfirm": "Accept",
     "finished_one": "{{count, number}} tile accepted.",
-    "finished_other": "{{count, number}} tiles accepted."
+    "finished_other": "{{count, number}} tiles accepted.",
+    "left_one": "{{count, number}} question is left out: it hardly changes the count.",
+    "left_other": "{{count, number}} questions are left out: they hardly change the count.",
+    "askLeft": "Ask anyway"
   },
   "training": {
     "subtitle": "Training rounds, learning curves and the current dataset.",
@@ -567,9 +574,9 @@
   },
   "check": {
     "notReady": "Not prepared yet",
-    "notReadyHint": "Run “python site_check.py draw” once: it draws the sites of the blind control. Finished validation sites: {{count, number}}.",
+    "notReadyHint": "Run “python site_check.py draw” once: it draws the sections of the blind control. Finished validation sites: {{count, number}}.",
     "rulesTitle": "First: the labeling rules",
-    "rulesIntro": "Draft. Read the rules once. They apply to all three steps; please do not change them midway.",
+    "rulesIntro": "Draft. Read the rules once. They apply to every task on this page; please do not change them midway.",
     "rulesApprove": "Use these rules",
     "rulesChange": "Should something be different? Then do not confirm yet and say what to change.",
     "rules": "Labeling rules",
@@ -580,7 +587,7 @@
       },
       "seam": {
         "title": "One vehicle, one click",
-        "text": "Click roughly in the middle. The dashed line only divides the view: click a vehicle on it once."
+        "text": "Click roughly in the middle. The dashed line only divides the view: click a vehicle on it once, in the section that holds its middle."
       },
       "border": {
         "title": "Cut off at the edge of the image",
@@ -603,29 +610,16 @@
         "text": "Containers, pallets, boats, construction machines, forklifts, skylights and air conditioners."
       }
     },
-    "step": {
-      "blind": "1 Control",
-      "search": "2 Search",
-      "questions": "3 Questions"
-    },
-    "stepHint": {
-      "blind": "Drawn sites with nothing marked in: click every vehicle.",
-      "search": "Labeled vehicles are covered in purple: click only what is left.",
-      "questions": "One question after the other. Only sites you have finished looking at come up."
-    },
     "control": {
       "confirm": "The search found little: answer the control’s questions first",
       "enough": "The search is good enough",
-      "blindAll": "The search is not good enough: now click every site as in the control"
+      "blindAll": "The search is not good enough: now click all sites completely, as in the control"
     },
     "controlNone": "The control found no vehicle without a label.",
     "controlShare": "Of {{gaps, number}} vehicles without a label from the control, the search found {{found, number}} ({{share}}). 70% are needed.",
     "sitesDone": "{{done, number}} / {{total, number}} sites done",
-    "waitsForControl": "control first",
-    "noSite": "Nothing to do here.",
-    "siteSaved": "Site done.",
     "how": {
-      "blind": "Click every vehicle once, also beyond the dashed line. A click on a point removes it. Wheel: zoom, drag: move. Shift + click: cannot tell.",
+      "blind": "Click every vehicle once whose middle lies in the bright frame. A click on a point removes it. Wheel: zoom, drag: move. Shift + click: cannot tell.",
       "search": "Click every vehicle that is not covered in purple. A click on a point removes it. Wheel: zoom, drag: move. Shift + click: cannot tell."
     },
     "readOnly": "View only: this step is closed for the site.",
@@ -666,12 +660,45 @@
       "seam": "Two labels at a tile edge, perhaps only one vehicle.",
       "duplicate": "Two labels lie on top of each other; the other one is dashed in orange.",
       "label": "No model sees this label.",
-      "unseen": "You did not click this label in the control."
+      "unseen": "You did not click this label in the control.",
+      "edge": "Only a thin rest of this label is in the image. A vehicle counts from about a third.",
+      "review": "What counts is what stands exactly at the point."
     },
     "questionKeys": "H brightens shadows, M hides the boxes, the wheel zooms.",
     "allAnswered": "All questions answered",
-    "allAnsweredHint": "Once control and search are done too, “site_check.py apply” puts the answers into the labels. Until then nothing has changed there.",
+    "allAnsweredHint": "Once control and search are done too, “site_check.py finish” puts the answers into the labels and measures again. Until then nothing has changed there.",
     "none": "No questions yet",
-    "noneHint": "They appear once a site has been looked at completely."
+    "noneHint": "They appear once a site has been looked at completely.",
+    "task": {
+      "blind": "Control",
+      "search": "Search",
+      "questions": "Questions",
+      "train": "Answer questions",
+      "repeat": "Second look",
+      "faulty": "Not ready",
+      "first": "Click the vehicles",
+      "review": "Disputed places"
+    },
+    "taskHint": {
+      "blind": "Images with nothing marked in: click every vehicle in the bright frame.",
+      "search": "Labeled vehicles are covered in purple: click only what is left.",
+      "questions": "One question after the other, similar ones in a row.",
+      "train": "Eight crops at a time: mark the exceptions, then one key for the rest.",
+      "repeat": "Some sections once more, without your first clicks: this shows how exact the clicking is.",
+      "first": "Images with nothing marked in: click every vehicle in the bright frame. No model has seen these sites.",
+      "review": "Places where your clicks and the models do not all agree, with some certain ones in between. It does not say who found what: only the image decides."
+    },
+    "group": {
+      "val": "Validation",
+      "train": "Training",
+      "set": "New test sites"
+    },
+    "tasksLabel": "Task list",
+    "taskDone": "done",
+    "taskLeft": "{{open, number}} · {{minutes, number}} min",
+    "timeLeft": "About {{minutes, number}} min left in total (estimate)",
+    "allDone": "All done",
+    "allDoneHint": "Nothing is left to do by hand. Tell Claude that you are finished: applying and measuring then run with one command.",
+    "outside": "This part does not count: click only in the bright frame."
   }
 }

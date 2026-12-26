@@ -7,9 +7,11 @@ import { contains, TILE_PX, type Pt } from "./geometry";
  */
 export const GRID = 3;
 export const SITE_PX = GRID * TILE_PX;
-export const SECTIONS = GRID * GRID;
 
-export type PassName = "blind" | "search";
+export type PassName = "blind" | "search" | "repeat";
+/** How a pass cuts a site into views: the nine tiles, or two wide halves a row. */
+export type Layout = "tiles" | "wide";
+const COLUMNS: Record<Layout, number> = { tiles: GRID, wide: 2 };
 export type PointKind = "vehicle" | "unsure";
 
 export interface SitePoint {
@@ -32,17 +34,27 @@ const MARGIN = 48;
 /** A click this close to a point of yours takes the point away (0.8 m). */
 const ON_POINT = 8;
 
+/** The tiles of a site, row by row. */
+export const tilesOf = (site: string): string[] =>
+  Array.from(
+    { length: GRID * GRID },
+    (_, i) => `${site}__${Math.floor(i / GRID)}_${i % GRID}`,
+  );
+
 /** Section `index` (rows from the north, west to east), without the margin. */
-export const section = (index: number): Rect => ({
-  x: (index % GRID) * TILE_PX,
-  y: Math.floor(index / GRID) * TILE_PX,
-  w: TILE_PX,
-  h: TILE_PX,
-});
+export function section(index: number, layout: Layout): Rect {
+  const w = SITE_PX / COLUMNS[layout];
+  return {
+    x: (index % COLUMNS[layout]) * w,
+    y: Math.floor(index / COLUMNS[layout]) * TILE_PX,
+    w,
+    h: TILE_PX,
+  };
+}
 
 /** What the page shows for a section. */
-export function sectionView(index: number): Rect {
-  const s = section(index);
+export function sectionView(index: number, layout: Layout): Rect {
+  const s = section(index, layout);
   return {
     x: s.x - MARGIN,
     y: s.y - MARGIN,
@@ -51,13 +63,13 @@ export function sectionView(index: number): Rect {
   };
 }
 
-/** A square around a box with room to see what is next to it (at least 26 m). */
+/** A square around a box with room to see what is next to it (at least 20 m). */
 export function questionView(corners: Pt[]): Rect {
   const xs = corners.map((p) => p[0]);
   const ys = corners.map((p) => p[1]);
   const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
   const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
-  const size = Math.max(260, 2.5 * Math.max(x1 - x0, y1 - y0));
+  const size = Math.max(200, 2.5 * Math.max(x1 - x0, y1 - y0));
   return {
     x: (x0 + x1 - size) / 2,
     y: (y0 + y1 - size) / 2,
@@ -66,22 +78,23 @@ export function questionView(corners: Pt[]): Rect {
   };
 }
 
-/** The next section you have not looked at, after `from`, wrapping around; null when all are done. */
+/** The next section of `need` you have not looked at, after `from`, wrapping around; null when all are done. */
 export function nextSection(
+  need: readonly number[],
   seen: readonly number[],
   from: number,
 ): number | null {
-  for (let k = 1; k <= SECTIONS; k++) {
-    const i = (from + k) % SECTIONS;
-    if (!seen.includes(i)) return i;
-  }
-  return null;
+  const open = need.filter((i) => !seen.includes(i));
+  return open.find((i) => i > from) ?? open[0] ?? null;
 }
+
+const holds = (r: Rect, [x, y]: Pt): boolean =>
+  x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
 
 export type Click =
   | { type: "add"; points: SitePoint[] }
   | { type: "remove"; points: SitePoint[] }
-  /** On a covered vehicle or off the image: nothing changes. */
+  /** On a covered vehicle, or outside the sections of the pass: nothing changes. */
   | { type: "masked" | "outside"; points: SitePoint[] };
 
 /** What a click does: it takes your point under it away, or sets a new one. */
@@ -90,10 +103,10 @@ export function clickAt(
   [x, y]: Pt,
   kind: PointKind,
   masks: Pt[][],
+  areas: Rect[],
   id: string,
 ): Click {
-  if (x < 0 || y < 0 || x > SITE_PX || y > SITE_PX)
-    return { type: "outside", points };
+  if (!areas.some((a) => holds(a, [x, y]))) return { type: "outside", points };
   const near = points
     .map((p, i) => ({ i, d: Math.hypot(p.x - x, p.y - y) }))
     .filter((p) => p.d <= ON_POINT)

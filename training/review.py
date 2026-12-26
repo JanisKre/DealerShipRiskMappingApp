@@ -37,7 +37,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from tiles import AUTOLABEL, AUTOLABEL_AUDIT, accepted_boxes, box_key, open_questions, read_tile
+from tiles import AUTOLABEL, AUTOLABEL_AUDIT, accepted_boxes, asked_questions, box_key, open_questions, read_tile
 from common import CLASS_NAMES, RAW, ROOT, TILE_PX, corrected_labels, site_of, tile_checked, write_json_atomic
 from label import GENERATED
 
@@ -264,7 +264,7 @@ class Store:
                 skipped.append(stem)
                 continue
             tile = read_tile(self.dir / f"{stem}.json")
-            tiles.append({"stem": stem, "site": site_of(Path(stem)), "questions": len(open_questions(tile)), "done": bool(tile.get("done"))})
+            tiles.append({"stem": stem, "site": site_of(Path(stem)), "questions": len(asked := asked_questions(tile)), "left": len(open_questions(tile)) - len(asked), "done": bool(tile.get("done"))})
         return {"mode": "audit" if self.audit else "label", "tiles": tiles, "skipped": skipped, "classes": CLASS_NAMES}
 
     def tile(self, stem: str) -> dict:
@@ -302,7 +302,7 @@ class Store:
         write_json_atomic(path, tile)
         if done:
             write_xanylabeling(stem, tile, self.audit)
-        return {"done": done, "questions": len(open_questions(tile)) if not done else 0}
+        return {"done": done, "questions": len(asked_questions(tile)) if not done else 0}
 
 
 # --- HTTP ------------------------------------------------------------------------

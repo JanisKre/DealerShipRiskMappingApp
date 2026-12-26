@@ -15,7 +15,7 @@
       "label": "Annoter",
       "training": "Entraînement",
       "models": "Modèles",
-      "check": "Validation"
+      "check": "Tâches"
     },
     "sandbox": "Bac à sable",
     "sandboxData": "Données : {{data}}",
@@ -79,10 +79,13 @@
     "check_blind_first": "Ce site fait partie du contrôle à l’aveugle : clique d’abord là, puis cherche.",
     "check_blind_closed": "Le contrôle à l’aveugle de ce site est clos : la recherche a déjà montré où sont les étiquettes.",
     "check_pass_open": "Regarde d’abord tout le site, ses questions viennent ensuite.",
-    "check_sections_open": "Les neuf sections n’ont pas encore toutes été regardées.",
+    "check_sections_open": "Toutes les sections n’ont pas encore été regardées.",
     "check_question_gone": "Cette question n’existe plus. La liste est rechargée.",
     "check_applied": "Les réponses de ce site sont déjà dans les étiquettes.",
-    "check_invalid": "Les données ne sont pas valides ({{detail}})."
+    "check_invalid": "Les données ne sont pas valides ({{detail}}).",
+    "check_repeat_early": "Le second regard vient quand tous les sites ont été regardés une fois.",
+    "check_closed": "Ces clics ont déjà servi et ne changent plus.",
+    "check_set_invalid": "Cette tâche n’est pas bien préparée ({{detail}})."
   },
   "duration": {
     "minutes_one": "environ {{count}} minute",
@@ -256,7 +259,6 @@
     "auditTitle_one": "{{count, number}} question d’audit",
     "auditTitle_other": "{{count, number}} questions d’audit",
     "auditText": "Repérer les étiquettes manquantes ou fausses dans les sites terminés.",
-    "auditLabel": "Audit",
     "notDoneTitle_one": "{{count, number}} tuile pas encore terminée",
     "notDoneTitle_other": "{{count, number}} tuiles pas encore terminées",
     "notDoneText": "Plus aucune question ouverte, mais les tuiles n’ont pas encore été clôturées avec « Tuile terminée ». Seuls les sites complets entrent dans l’entraînement.",
@@ -288,7 +290,9 @@
     "notMeasured": "Pas encore mesuré.",
     "shippedWith": "Livré avec l’app ({{tag}}).",
     "shipping": "L’app livre {{tag}}.",
-    "shippingNone": "L’app ne livre encore aucun modèle."
+    "shippingNone": "L’app ne livre encore aucun modèle.",
+    "tasksTitle": "Vérifier les sites de validation",
+    "tasksText": "À faire à la main : les tâches sont dans une liste, dans le meilleur ordre."
   },
   "label": {
     "tabOpen": "Sites ouverts",
@@ -456,7 +460,10 @@
     "finishText": "Tes réponses vont dans les étiquettes de ces tuiles. Les tuiles sans question ouverte sont comprises. Ensuite, elles ne peuvent plus être modifiées dans l’audit. Les sites de test et de validation restent ouverts.",
     "finishConfirm": "Reprendre",
     "finished_one": "{{count, number}} tuile reprise.",
-    "finished_other": "{{count, number}} tuiles reprises."
+    "finished_other": "{{count, number}} tuiles reprises.",
+    "left_one": "{{count, number}} question est laissée de côté : elle ne change guère le comptage.",
+    "left_other": "{{count, number}} questions sont laissées de côté : elles ne changent guère le comptage.",
+    "askLeft": "Poser quand même"
   },
   "training": {
     "subtitle": "Cycles d’entraînement, courbes d’apprentissage et jeu de données actuel.",
@@ -567,9 +574,9 @@
   },
   "check": {
     "notReady": "Pas encore préparé",
-    "notReadyHint": "Lance une fois « python site_check.py draw » : les sites du contrôle à l’aveugle sont tirés au sort. Sites de validation terminés : {{count, number}}.",
+    "notReadyHint": "Lance une fois « python site_check.py draw » : les sections du contrôle à l’aveugle sont tirées au sort. Sites de validation terminés : {{count, number}}.",
     "rulesTitle": "D’abord : les règles d’étiquetage",
-    "rulesIntro": "Brouillon. Lis les règles une fois. Elles valent pour les trois étapes ; n’en change plus en cours de route.",
+    "rulesIntro": "Brouillon. Lis les règles une fois. Elles valent pour toutes les tâches de cette page ; n’en change plus en cours de route.",
     "rulesApprove": "Appliquer ces règles",
     "rulesChange": "Quelque chose à changer ? Alors ne confirme pas encore et dis quoi.",
     "rules": "Règles d’étiquetage",
@@ -580,7 +587,7 @@
       },
       "seam": {
         "title": "Un véhicule, un clic",
-        "text": "Clique à peu près au milieu. La ligne pointillée ne fait que diviser la vue : un véhicule dessus se clique une fois."
+        "text": "Clique à peu près au milieu. La ligne pointillée ne fait que diviser la vue : un véhicule dessus se clique une fois, dans la section où se trouve son milieu."
       },
       "border": {
         "title": "Coupé au bord de l’image",
@@ -603,29 +610,16 @@
         "text": "Conteneurs, palettes, bateaux, engins de chantier, chariots élévateurs, fenêtres de toit et climatiseurs."
       }
     },
-    "step": {
-      "blind": "1 Contrôle",
-      "search": "2 Recherche",
-      "questions": "3 Questions"
-    },
-    "stepHint": {
-      "blind": "Sites tirés au sort, sans aucun marquage : clique chaque véhicule.",
-      "search": "Les véhicules étiquetés sont couverts en violet : clique seulement ce qui reste.",
-      "questions": "Une question après l’autre. Seuls les sites que tu as fini de regarder apparaissent."
-    },
     "control": {
       "confirm": "La recherche a trouvé peu : réponds d’abord aux questions du contrôle",
       "enough": "La recherche suffit",
-      "blindAll": "La recherche ne suffit pas : clique maintenant tous les sites comme au contrôle"
+      "blindAll": "La recherche ne suffit pas : clique maintenant tous les sites en entier, comme au contrôle"
     },
     "controlNone": "Le contrôle n’a trouvé aucun véhicule sans étiquette.",
     "controlShare": "Sur {{gaps, number}} véhicules sans étiquette du contrôle, la recherche en a trouvé {{found, number}} ({{share}}). Il en faut 70 %.",
     "sitesDone": "{{done, number}} / {{total, number}} sites terminés",
-    "waitsForControl": "contrôle d’abord",
-    "noSite": "Rien à faire ici.",
-    "siteSaved": "Site terminé.",
     "how": {
-      "blind": "Clique chaque véhicule une fois, aussi au-delà de la ligne pointillée. Un clic sur un point l’enlève. Molette : zoom, glisser : déplacer. Maj + clic : impossible à dire.",
+      "blind": "Clique une fois chaque véhicule dont le milieu est dans le cadre clair. Un clic sur un point l’enlève. Molette : zoom, glisser : déplacer. Maj + clic : impossible à dire.",
       "search": "Clique chaque véhicule qui n’est pas couvert en violet. Un clic sur un point l’enlève. Molette : zoom, glisser : déplacer. Maj + clic : impossible à dire."
     },
     "readOnly": "Lecture seule : cette étape est close pour ce site.",
@@ -666,12 +660,45 @@
       "seam": "Deux étiquettes au bord d’une tuile, peut-être un seul véhicule.",
       "duplicate": "Deux étiquettes se superposent ; l’autre est en pointillé orange.",
       "label": "Aucun modèle ne voit cette étiquette.",
-      "unseen": "Tu n’as pas cliqué cette étiquette au contrôle."
+      "unseen": "Tu n’as pas cliqué cette étiquette au contrôle.",
+      "edge": "Il ne reste qu’une mince partie de cette étiquette sur l’image. Un véhicule compte à partir d’environ un tiers.",
+      "review": "Seul compte ce qui se trouve exactement au point."
     },
     "questionKeys": "H éclaircit les ombres, M masque les cadres, la molette zoome.",
     "allAnswered": "Toutes les questions ont une réponse",
-    "allAnsweredHint": "Une fois le contrôle et la recherche terminés, « site_check.py apply » reporte les réponses dans les étiquettes. D’ici là, rien n’y a changé.",
+    "allAnsweredHint": "Une fois le contrôle et la recherche terminés, « site_check.py finish » reporte les réponses dans les étiquettes et mesure à nouveau. D’ici là, rien n’y a changé.",
     "none": "Pas encore de questions",
-    "noneHint": "Elles apparaissent dès qu’un site a été entièrement regardé."
+    "noneHint": "Elles apparaissent dès qu’un site a été entièrement regardé.",
+    "task": {
+      "blind": "Contrôle",
+      "search": "Recherche",
+      "questions": "Questions",
+      "train": "Répondre aux questions",
+      "repeat": "Second regard",
+      "faulty": "Pas prêt",
+      "first": "Cliquer les véhicules",
+      "review": "Endroits contestés"
+    },
+    "taskHint": {
+      "blind": "Images sans aucun marquage : clique chaque véhicule dans le cadre clair.",
+      "search": "Les véhicules étiquetés sont couverts en violet : clique seulement ce qui reste.",
+      "questions": "Une question après l’autre, les semblables à la suite.",
+      "train": "Huit extraits à la fois : marque les exceptions, puis une touche pour le reste.",
+      "repeat": "Quelques sections encore une fois, sans tes premiers clics : on voit ainsi la précision des clics.",
+      "first": "Images sans aucun marquage : clique chaque véhicule dans le cadre clair. Aucun modèle n’a vu ces sites.",
+      "review": "Endroits où tes clics et les modèles ne concordent pas tous, avec quelques cas sûrs entre eux. Qui a trouvé quoi n’est pas indiqué : seule l’image décide."
+    },
+    "group": {
+      "val": "Validation",
+      "train": "Entraînement",
+      "set": "Nouveaux sites de test"
+    },
+    "tasksLabel": "Liste des tâches",
+    "taskDone": "terminé",
+    "taskLeft": "{{open, number}} · {{minutes, number}} min",
+    "timeLeft": "Encore environ {{minutes, number}} min en tout (estimation)",
+    "allDone": "Tout est fait",
+    "allDoneHint": "Il n’y a plus rien à faire à la main. Dis à Claude que tu as terminé : l’application et la mesure se font ensuite en une commande.",
+    "outside": "Cette partie ne compte pas : clique seulement dans le cadre clair."
   }
 }

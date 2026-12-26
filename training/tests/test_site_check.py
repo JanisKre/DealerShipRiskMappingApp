@@ -24,13 +24,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_studio  # noqa: E402,F401  (sets the one sandbox env before any training module loads)
 import common  # noqa: E402
 import review  # noqa: E402
+import sealed  # noqa: E402
 import site_check as sc  # noqa: E402
+import site_finish  # noqa: E402
+import site_tasks as st  # noqa: E402
 import studio  # noqa: E402
 
 SITES = [f"BY-osm{i}" for i in range(10)]
 TEST_SITE = "BY-osm99"
 SITE = SITES[0]
-ALL = list(range(9))
+WIDE = list(range(6))
 
 
 def car(x: float, y: float, w: float = 46, h: float = 20) -> list[list[float]]:
@@ -59,8 +62,13 @@ def point(x: float, y: float, kind: str = "vehicle", pid: str | None = None) -> 
     return {"id": pid or f"p{round(x)}-{round(y)}", "x": x, "y": y, "kind": kind}
 
 
-def body(points=(), sections=ALL, done: bool = True) -> dict:
+def body(points=(), sections=WIDE, done: bool = True) -> dict:
     return {"points": list(points), "sections": list(sections), "done": done}
+
+
+def looked(points=(), sections=(0,)) -> dict:
+    """A finished control: its one section."""
+    return body(points, sections)
 
 
 def shapes(site: str, tile: str) -> list[dict]:
@@ -77,9 +85,12 @@ class CheckCase(unittest.TestCase):
         # A test site that slipped into the validation list still is a test site.
         common.VAL_SITES.write_text("\n".join([*SITES, TEST_SITE]))
         common.TEST_SITES.write_text(TEST_SITE)
-        self.plan = sc.draw(random.Random(1))
-        self.control = self.plan["control"]
-        self.other = self.plan["search"][0]
+        with mock.patch.object(sc, "CONTROL_SECTIONS", 6):  # so that some sites have no control
+            drawn = sc.draw(random.Random(1))
+        self.plan = {**drawn, "control": {s: [0] for s in drawn["control"]}}  # where the labels are
+        sc.write_json_atomic(sc.PLAN, self.plan)
+        self.control = list(self.plan["control"])
+        self.other = self.plan["sites"][-1]
         sc.approve_rules()
 
     def refused(self, code: str, call, *args) -> None:
@@ -92,20 +103,23 @@ class CheckCase(unittest.TestCase):
         total, the search finds `gaps_found` of them."""
         for i, s in enumerate(self.control):
             mine = [point(300, 100 + 50 * k) for k in range(gaps)] if i == 0 else []
-            sc.save_pass(s, "blind", body([point(101, 100), *mine]))
+            sc.save_pass(s, "blind", looked([point(101, 100), *mine]))
             sc.save_pass(s, "search", body(mine[:gaps_found]))
 
     def kinds(self, site: str) -> dict[str, list[dict]]:
         out: dict[str, list[dict]] = {}
-        for q in sc.site_questions(site, sc.load(site)):
+        for q in sc.site_questions(site, sc.load(site), sc.needs(site, sc.plan(), False)):
             out.setdefault(q["kind"], []).append(q)
         return out
 
 
 class Draw(CheckCase):
-    def test_six_control_sites_none_of_them_a_test_site(self):
-        self.assertEqual(len(set(self.control)), sc.CONTROL_SITES)
-        self.assertEqual(sorted(self.plan["search"]), SITES)
+    def test_one_control_section_a_site_and_never_a_test_site(self):
+        sc.PLAN.unlink()
+        plan = sc.draw()
+        self.assertEqual(sorted(plan["control"]), SITES)
+        self.assertTrue(all(len(v) == 1 and 0 <= v[0] < 9 for v in plan["control"].values()))
+        self.assertEqual(sorted(plan["sites"]), SITES)
         self.assertNotIn(TEST_SITE, sc.check_sites())
         self.refused("check_site_unknown", sc.view, TEST_SITE, "search")
 
@@ -133,7 +147,7 @@ class Passes(CheckCase):
         site = self.control[0]
         propose(site, [(car(300, 300), "own", 0.9)])
         out = sc.view(site, "blind")
-        self.assertEqual(set(out), {"site", "pass", "tiles", "points", "sections", "done", "readOnly"})
+        self.assertEqual(set(out), {"site", "pass", "layout", "need", "tiles", "points", "sections", "done", "readOnly"})
         self.refused("check_blind_first", sc.view, site, "search")
         self.refused("check_blind_first", sc.save_pass, site, "search", body())
 
@@ -143,7 +157,7 @@ class Passes(CheckCase):
 
     def test_the_control_is_closed_once_the_search_has_started(self):
         site = self.control[0]
-        sc.save_pass(site, "blind", body())
+        sc.save_pass(site, "blind", looked())
         sc.save_pass(site, "search", body([], [0], False))
         self.assertTrue(sc.view(site, "blind")["readOnly"])
         self.refused("check_blind_closed", sc.save_pass, site, "blind", body([point(5, 5)]))
@@ -157,8 +171,8 @@ class Passes(CheckCase):
         stored = sc.load(self.other)["passes"]["search"]["points"]
         self.assertEqual([(p["by"], p["how"], p["at"]) for p in stored], [("human", "search", "T1"), ("human", "search", "T2")])
 
-    def test_a_pass_ends_only_when_all_nine_sections_were_seen(self):
-        self.refused("check_sections_open", sc.save_pass, self.other, "search", body([], range(8)))
+    def test_a_pass_ends_only_when_all_sections_were_seen(self):
+        self.refused("check_sections_open", sc.save_pass, self.other, "search", body([], range(5)))
         sc.save_pass(self.other, "search", body())
         self.assertTrue(sc.view(self.other, "search")["done"])
 
@@ -166,7 +180,7 @@ class Passes(CheckCase):
         a = point(1, 1)
         for bad in (
             {"points": "x", "sections": []},
-            body([], [9]),
+            body([], [6]),
             body([], [True]),
             body([a, a]),
             body([{**a, "kind": "car"}]),
@@ -178,6 +192,8 @@ class Passes(CheckCase):
             with self.subTest(bad=bad):
                 self.refused("check_invalid", sc.save_pass, self.other, "search", bad)
         self.refused("check_site_unknown", sc.save_pass, "../raw/x", "search", body())
+        self.refused("check_invalid", sc.save_pass, self.control[0], "blind", looked([point(700, 100)]))  # beside its section
+        self.refused("check_invalid", sc.view, self.other, "blind ")
 
 
 class Control(CheckCase):
@@ -185,7 +201,7 @@ class Control(CheckCase):
         return sc.control_result(sc.plan())
 
     def test_open_until_both_passes_are_done(self):
-        sc.save_pass(self.control[0], "blind", body())
+        sc.save_pass(self.control[0], "blind", looked())
         self.assertEqual(self.state(), {"state": "open"})
 
     def test_a_search_that_finds_enough_passes(self):
@@ -204,8 +220,9 @@ class Control(CheckCase):
         site = self.control[0]
         waiting = self.kinds(site)["blind"]
         self.assertEqual(len(waiting), 7)
-        for q in waiting:
+        for q in waiting[:2]:  # 3 of 5: decided, whatever the others are
             sc.save_answer(site, q["id"], "vehicle")
+        self.refused("check_pass_open", sc.save_answer, site, waiting[2]["id"], "vehicle")
         self.assertEqual((self.state()["state"], self.state()["share"]), ("blindAll", 0.3))
         rows = {r["site"]: r["needs"] for r in sc.overview()["sites"]}
         self.assertEqual({tuple(n) for n in rows.values()}, {("blind",)})
@@ -251,11 +268,24 @@ class Questions(CheckCase):
         self.assertEqual(self.kinds(self.site), {})
 
     def test_doubtful_labels(self):
-        self.labels({"0_0": [car(100, 100), car(300, 100), car(302, 101, 40, 16), car(500, 500)]})
+        self.labels({"0_0": [car(100, 100), car(300, 100), car(302, 101, 24, 16), car(500, 500)]})
         propose(self.site, [(car(100, 100), "own", 0.9), (car(300, 100), "own", 0.9)])
         kinds = self.kinds(self.site)
         self.assertEqual({k: [q["id"] for q in v] for k, v in kinds.items()}, {"duplicate": ["v302-101"], "label": ["v500-500"]})
         self.assertIn("other", kinds["duplicate"][0])
+
+    def test_second_labels_the_dataset_drops_anyway_are_not_asked(self):
+        self.labels({"0_0": [car(100, 100), car(101, 100)]})
+        propose(self.site, [(car(100, 100), "own", 0.9)])
+        self.assertEqual(self.kinds(self.site), {})
+        self.assertEqual([len(p["at"]) for v in sc.base(self.site)["vehicles"] for p in v["parts"]], [2])
+
+    def test_slivers_at_the_edge_of_the_picture(self):
+        self.labels({"0_0": [car(100, 100), car(300, 100), car(500, 100), car(300, 0, 46, 8)]})
+        propose(self.site, [(car(x, 100), "own", 0.9) for x in (100, 300, 500)] + [(car(300, 0, 46, 8), "own", 0.9), (car(500, 0, 46, 8), "own", 0.9), (car(600, 0, 46, 20), "own", 0.9)])
+        kinds = self.kinds(self.site)
+        # Too little of it in the picture: no question about a model box, one about a label.
+        self.assertEqual({k: [q["id"] for q in v] for k, v in kinds.items()}, {"missing": ["m600-0"], "edge": ["v300-0"]})
 
     def test_without_model_boxes_no_label_is_doubted(self):
         self.assertEqual(self.kinds(self.site), {})
@@ -277,7 +307,9 @@ class Questions(CheckCase):
     def test_a_label_the_control_did_not_click_is_asked(self):
         site = self.control[0]
         propose(site, [(car(100, 100), "own", 0.9)])
-        sc.save_pass(site, "blind", body())
+        write_site(site, {"0_0": [car(100, 100), car(620, 300)], "0_1": [car(100, 100)]})
+        propose(site, [(car(100, 100), "own", 0.9), (car(620, 300), "own", 0.9), (car(740, 100), "own", 0.9)])
+        sc.save_pass(site, "blind", looked([point(620, 300)]))
         self.assertEqual([q["id"] for q in self.kinds(site)["unseen"]], ["v100-100"])
 
     def test_answers_are_stored_taken_back_and_checked(self):
@@ -300,20 +332,13 @@ class Geometry(unittest.TestCase):
         self.assertEqual(sc.match_points([(100, 109), (100, 112)], row), [0, 1])
         self.assertEqual(sc.match_points([(100, 100), (100, 101), (100, 160)], row), [0, 1, -1])
 
-    def test_parts_of_one_vehicle_are_joined_neighbours_in_a_slanted_row_are_not(self):
-        one = [(car(625, 100, 30, 20), (0, 0)), (car(650, 100, 20, 20), (0, 1))]
-        self.assertEqual(sc.seam_groups(one), [[0, 1]])
-        two = [(car(625, 100, 30, 20), (0, 0)), (car(650, 118, 20, 20), (0, 1))]
-        self.assertEqual(sc.seam_groups(two), [[0], [1]])
-        self.assertEqual(sc.seam_groups([one[0], (car(700, 100), (0, 1))]), [[0], [1]])
-
     def test_a_vehicle_across_tiles_becomes_parts_that_count_once(self):
         for x, y, parts in ((300, 300, 1), (640, 300, 2), (300, 640, 2), (640, 640, 4), (662, 300, 1)):
             with self.subTest(x=x, y=y):
                 out = sc.tile_parts([tuple(p) for p in car(x, y)])
                 self.assertEqual(len(out), parts)
                 back = [(sc.shift(b, c * 640, r * 640), (r, c)) for r, c, b in out]
-                self.assertEqual(len(sc.seam_groups(back)), 1)
+                self.assertEqual(len(sc.seam_groups(back, 640)), 1)
                 self.assertTrue(all(-1 <= v <= 641 for _, _, b in out for p in b for v in p))
 
 
@@ -323,7 +348,7 @@ class Apply(CheckCase):
     def setUp(self):
         super().setUp()
         self.site = self.other
-        write_site(self.site, {"0_0": [car(100, 100), car(300, 100), car(302, 101, 40, 16), car(500, 500), car(500, 400)]})
+        write_site(self.site, {"0_0": [car(100, 100), car(300, 100), car(302, 101, 24, 16), car(500, 500), car(500, 400)]})
         propose(self.site, [(car(100, 100), "own", 0.9), (car(300, 100), "own", 0.9), (car(640, 300), "own", 0.5), (car(900, 900), "own", 0.3), (car(1200, 900), "own", 0.3)])
         for s in SITES:
             if s != self.site:
@@ -379,7 +404,7 @@ class Apply(CheckCase):
         for site in self.control[:1]:  # one gap, found by the search as well
             data = sc.load(site)
             for name in sc.PASSES:
-                data["passes"][name]["points"].append({**point(800, 800), "by": "human", "at": "T", "how": name})
+                data["passes"][name]["points"].append({**point(300, 300), "by": "human", "at": "T", "how": name})
             sc.write_json_atomic(sc.site_file(site), data)
         self.answer_all()
         before = sc.control_result(sc.plan())
@@ -393,19 +418,163 @@ class Apply(CheckCase):
         data["passes"]["search"]["done"] = None
         sc.write_json_atomic(sc.site_file(self.control[0]), data)
         with self.assertRaisesRegex(SystemExit, "control is not decided"):
-            sc.apply(write=True, partial=True)
-
-    def test_partial_applies_only_complete_sites(self):
-        self.assertEqual(sc.apply(write=True, partial=True)["sites"], len(SITES) - 1)
-        self.assertFalse(sc.load(self.site).get("applied"))
+            sc.apply(write=True)
 
     def test_blind_clicks_become_labels_when_all_sites_are_clicked_blind(self):
         site = self.control[0]
         data = sc.load(site)
         data["passes"]["search"] = {"points": [], "sections": [], "done": None}
         data["passes"]["blind"]["points"].append({**point(800, 800), "by": "human", "at": "T", "how": "blind"})
-        todo = sc.changes(site, data)
+        data["passes"]["blind"]["sections"] = sc.section_ids("tiles")
+        todo = sc.changes(site, data, {"blind": sc.section_ids("tiles")})
         self.assertEqual([(a["how"], a["box"]) for a in todo["add"]], [("blind", "estimated")])
+
+
+class Finish(CheckCase):
+    """One command after the last answer; the model run itself is replaced."""
+
+    def setUp(self):
+        super().setUp()
+        self.site = self.other
+        write_site(self.site, {"0_0": [car(100, 100), car(300, 100), car(500, 100)]})
+        propose(self.site, [(car(100, 100), "own", 0.9), (car(300, 100), "own", 0.9), (car(900, 900), "own", 0.3)])
+        self.finish(0, 0)
+        for s in SITES:
+            if s not in self.control:
+                sc.save_pass(s, "search", body([point(1500, 1500)] if s == self.site else []))
+        self.model = common.DATA / "m" / "x.onnx"
+        self.model.parent.mkdir()
+        self.model.write_bytes(b"x")
+        self.build = self.enterContext(mock.patch.object(site_finish.subprocess, "run"))
+        self.enterContext(mock.patch.object(site_finish.app_benchmark, "available", return_value=True))
+        self.enterContext(mock.patch.object(site_finish.app_benchmark, "app_benchmark", side_effect=self.benchmark))
+        self.enterContext(mock.patch.object(site_finish.snapshot, "current_id", return_value="abc"))
+        self.enterContext(mock.patch("snapshot.take", return_value="0" * 40))
+        self.enterContext(mock.patch("snapshot.take_or_warn"))
+        self.enterContext(mock.patch("builtins.print"))
+
+    def benchmark(self, *_args) -> dict:
+        """The model counts one vehicle a site, and four on the changed one at 0.3."""
+        rows = {s: {"expected": len(sc.base(s)["vehicles"]), "predicted": {"0.3": 4 if s == self.site else 1, "0.5": 1}} for s in SITES}
+        return {"thresholds": [{"conf": 0.3}, {"conf": 0.5}], "mosaic": {"perSite": rows}}
+
+    def test_missing_answers_change_nothing(self):
+        before = {p: p.read_bytes() for p in common.DATA.rglob("*.json")}
+        self.assertEqual(site_finish.run([str(self.model)], None), site_finish.OPEN)
+        self.assertEqual({p: p.read_bytes() for p in common.DATA.rglob("*.json")}, before)
+        self.build.assert_not_called()
+
+    def test_applies_rebuilds_and_measures_against_every_truth(self):
+        sc.save_answer(self.site, "m900-900", "unsure")
+        sc.save_answer(self.site, "v500-100", "unsure")
+        out = common.DATA / "out.json"
+        self.assertEqual(site_finish.run([str(self.model)], str(out)), 0)
+        self.assertIn("make_dataset.py", self.build.call_args.args[0])
+        report = json.loads(out.read_text())
+        self.assertEqual(report["changes"], {"added": 1, "removed": 0, "unsure": 2})
+        truth = report["models"][0]["truth"]
+        # 9 other sites with one vehicle each; this one had 3, a click adds one, two are undecidable.
+        self.assertEqual({k: v["vehicles"] for k, v in truth.items()}, {"before": 12, "after": 13, "unsureNone": 12, "unsureAll": 14})
+        self.assertEqual((truth["after"]["picked"], truth["after"]["rows"][0]["wape"]), (0.3, 0.0))
+        # Interrupted or asked again: nothing is applied twice, the numbers are the same.
+        self.assertEqual(site_finish.run([str(self.model)], str(out)), 0)
+        self.assertEqual(json.loads(out.read_text())["models"], report["models"])
+
+
+class Sets(CheckCase):
+    """Sealed sites: bare images, own clicks, nothing else."""
+
+    def setUp(self):
+        super().setUp()
+        self.tiles = common.DATA / "sealed" / "raw"
+        self.tiles.mkdir(parents=True)
+        for s in ("T001", "T002"):
+            for t in sc.stems(s):
+                (self.tiles / f"{t}.jpg").write_bytes(b"sealed")
+        self.write()
+
+    def write(self, **change) -> None:
+        plan = {"formatVersion": 1, "kind": "blind", "title": "New", "tiles": "sealed/raw", "sites": ["T001", "T002"], "sections": {"T001": [0, 4]}, "repeat": [["T001", 4]]}
+        (st.TASKS / "new").mkdir(parents=True, exist_ok=True)
+        (st.TASKS / "new" / "plan.json").write_text(json.dumps({**plan, **change}))
+
+    def test_from_the_first_click_to_the_second_look(self):
+        self.assertEqual(set(st.view("new", "T001", "blind")), {"site", "pass", "layout", "need", "points", "sections", "done", "tiles", "readOnly"})
+        self.assertEqual((st.view("new", "T001", "blind")["need"], st.view("new", "T002", "blind")["need"]), ([0, 4], list(range(9))))
+        self.refused("check_repeat_early", st.view, "new", "T001", "repeat")
+        self.refused("check_invalid", st.save, "new", "T001", "blind", body([point(700, 100)], [0, 4]))
+        st.save("new", "T001", "blind", body([point(100, 100)], [0, 4]))
+        st.save("new", "T002", "blind", body([], range(9)))
+        self.assertFalse(st.task_done("new"))
+        self.assertEqual(st.view("new", "T001", "repeat")["points"], [])  # not the first clicks
+        st.save("new", "T001", "repeat", body([], [4]))
+        self.assertTrue(st.task_done("new"))
+        self.assertTrue(st.view("new", "T001", "blind")["readOnly"])
+        self.refused("check_closed", st.save, "new", "T001", "blind", body([], [0, 4]))
+        self.assertEqual([(p["x"], p["by"], p["how"]) for p in st.task_points("new", "T001")], [(100, "human", "blind")])
+        self.write(closed="2026-12-30")
+        self.refused("check_closed", st.save, "new", "T001", "repeat", body([], [4]))
+
+    def test_disputed_places_come_back_as_plain_questions(self):
+        folder = st.TASKS / "new"
+        self.assertEqual(st.questions("new")["questions"], [])
+        asked = [{"id": "q001", "site": "T002", "x": 900.0, "y": 4.5}, {"id": "q002", "site": "T001", "x": 100, "y": 100}]
+        (folder / st.REVIEW).write_text(json.dumps({"formatVersion": 1, "title": "x", "questions": asked}))
+        self.assertTrue(st.work_left() and st.overview()[0]["closed"])
+        self.assertTrue(st.view("new", "T001", "blind")["readOnly"])  # the clicks were used
+        found = st.questions("new")
+        self.assertEqual(found["vehicles"], {})
+        self.assertEqual([set(q) for q in found["questions"]], [{"site", "id", "kind", "corners", "point", "answer"}] * 2)
+        st.save_answer("new", "q001", "unsure")
+        self.refused("check_question_gone", st.save_answer, "new", "q009", "no")
+        self.refused("check_invalid", st.save_answer, "new", "q001", "maybe")
+        self.assertEqual(st.overview()[0]["review"], {"total": 2, "open": 1})
+        st.save_answer("new", "q002", "vehicle")
+        self.assertFalse(st.work_left())
+        # As sealed_score.py reads them.
+        self.assertEqual({q: a["answer"] for q, a in json.loads((folder / st.ANSWERS).read_text())["answers"].items()}, {"q001": "unsure", "q002": "vehicle"})
+        st.save_answer("new", "q001", None)
+        self.assertEqual([q["answer"] for q in st.questions("new")["questions"]], [None, "vehicle"])
+
+    def test_a_question_that_tells_who_found_the_place_is_refused(self):
+        for q in ({"id": "q1", "site": "T001", "x": 1, "y": 1, "score": 0.9}, {"id": "q1", "site": "T009", "x": 1, "y": 1}, {"id": "q1", "site": "T001", "x": -1, "y": 1}, {"id": "../q", "site": "T001", "x": 1, "y": 1}):
+            with self.subTest(q=q):
+                (st.TASKS / "new" / st.REVIEW).write_text(json.dumps({"formatVersion": 1, "questions": [q]}))
+                self.refused("check_set_invalid", st.questions, "new")
+                self.assertIn("error", st.overview()[0])
+
+    def test_the_plan_of_the_sealed_test_set_is_understood(self):
+        """sealed.py writes the plan, this page reads it."""
+        sites = [{"key": "T001", "sections": [2, 5]}, {"key": "T002", "sections": [0, 7]}]
+        drawn = {"commitment": "c" * 64, "draw": {"sites": sites, "repeat": [["T002", 7]], "minSites": 1}}
+        with mock.patch.object(sealed, "private", return_value=drawn), mock.patch.object(sealed, "HASHES", self.tiles), mock.patch.object(sealed, "TASKS", st.TASKS), mock.patch.object(sealed, "set_name", return_value="sealed-a"):
+            sealed.release_tasks()
+        self.assertEqual(st.load_set("sealed-a")["sections"], {"T001": [2, 5], "T002": [0, 7]})
+        self.assertEqual([p["site"] for p in next(s for s in st.overview() if s["name"] == "sealed-a")["repeat"]], ["T002"])
+
+    def test_unfinished_clicks_are_not_handed_out(self):
+        st.save("new", "T001", "blind", body([point(100, 100)], [0], False))
+        with self.assertRaises(SystemExit):
+            st.task_points("new", "T001")
+
+    def test_the_rules_come_first(self):
+        sc.write_json_atomic(sc.PLAN, {**self.plan, "rulesApproved": None})
+        self.refused("check_rules_open", st.view, "new", "T001", "blind")
+
+    def test_faulty_plans_are_refused_and_named(self):
+        for change in ({"tiles": "raw"}, {"tiles": "../x"}, {"tiles": "/etc"}, {"tiles": ""}, {"sites": ["../a"]}, {"sites": ["T001", "T001"]}, {"sites": ["T003"]}, {"sections": {"T001": [9]}}, {"sections": {"T001": [0, 0]}}, {"repeat": [["T001", 5]]}, {"kind": "search"}):
+            with self.subTest(change=change):
+                self.write(**change)
+                self.refused("check_set_invalid", st.view, "new", "T001", "blind")
+                self.assertIn("error", st.overview()[0])
+
+    def test_proposals_near_a_sealed_set_close_it(self):
+        for place in (self.tiles / "T001__0_0.json", st.TASKS / "new" / "proposals", st.TASKS / "new" / "scores.json"):
+            with self.subTest(place=place.name):
+                place.write_text("{}")
+                self.refused("check_set_invalid", st.view, "new", "T001", "blind")
+                place.unlink()
+        self.assertEqual(st.view("new", "T001", "blind")["points"], [])
 
 
 class Server(CheckCase):
@@ -439,6 +608,22 @@ class Server(CheckCase):
         self.assertEqual(self.call("POST", "/api/check/answer", {"site": site, "id": "m300-300", "answer": "no"}), (200, {"ok": True}))
         self.assertEqual(len(shapes(site, "0_0")), 1)  # answers never touch a label
 
+    def test_a_sealed_set_over_http(self):
+        tiles = common.DATA / "sealed" / "raw"
+        tiles.mkdir(parents=True)
+        for t in sc.stems("T001"):
+            (tiles / f"{t}.jpg").write_bytes(b"sealed")
+        (st.TASKS / "new").mkdir(parents=True)
+        (st.TASKS / "new" / "plan.json").write_text(json.dumps({"formatVersion": 1, "kind": "blind", "tiles": "sealed/raw", "sites": ["T001"]}))
+        self.assertEqual([s["name"] for s in self.call("GET", "/api/check")[1]["sets"]], ["new"])
+        self.assertNotIn("masks", self.call("GET", "/api/check/site/T001?pass=blind&set=new")[1])
+        self.assertEqual(self.call("POST", "/api/check/site/T001?pass=blind&set=new", body([point(5, 5)], [0], False))[0], 200)
+        self.assertEqual(len(self.call("GET", "/api/check/site/T001?pass=blind&set=new")[1]["points"]), 1)
+        self.assertEqual(self.call("GET", "/api/check/img/T001__0_0?set=new")[1], b"sealed")
+        self.assertEqual(self.call("GET", "/api/check/img/T009__0_0?set=new")[0], 404)
+        self.assertEqual(self.call("GET", "/api/label/img/T001__0_0")[0], 404)
+        self.assertEqual(self.call("GET", "/api/check/img/T001__0_0?set=../new")[1]["code"], "check_invalid")
+
     def test_refusals_carry_a_code(self):
         self.assertEqual(self.call("GET", f"/api/check/site/{self.control[0]}?pass=search")[1]["code"], "check_blind_first")
         self.assertEqual(self.call("GET", f"/api/check/site/{TEST_SITE}?pass=search")[1]["code"], "check_site_unknown")
@@ -448,7 +633,7 @@ class Server(CheckCase):
 
     def test_every_refusal_of_the_check_has_a_text(self):
         source = Path(sc.__file__).read_text(encoding="utf-8")
-        codes = set(re.findall(r'"(check_[a-z_]+)"', source))
+        codes = set(re.findall(r'"(check_[a-z_]+)"', source + Path(st.__file__).read_text(encoding="utf-8")))
         self.assertTrue(codes)
         self.assertLessEqual(codes, set(studio.MESSAGES))
 

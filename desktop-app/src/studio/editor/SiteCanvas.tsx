@@ -18,6 +18,7 @@ const DRAG_PX = 4;
  */
 export function SiteCanvas({
   tiles,
+  set,
   focus,
   brighten,
   label,
@@ -27,6 +28,8 @@ export function SiteCanvas({
 }: {
   /** The nine tile names, row by row. */
   tiles: string[];
+  /** The set of sites the tiles belong to; none: the labelled ones. */
+  set?: string;
   focus: Rect;
   /** Lifts the shadows; bright parts stay as they are. */
   brighten: boolean;
@@ -146,7 +149,7 @@ export function SiteCanvas({
           {tiles.map((stem, i) => (
             <image
               key={stem}
-              href={api.imageUrl(stem)}
+              href={api.imageUrl(stem, set)}
               x={(i % GRID) * TILE_PX}
               y={Math.floor(i / GRID) * TILE_PX}
               width={TILE_PX}
