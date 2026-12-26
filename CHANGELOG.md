@@ -118,6 +118,11 @@ the project follows [Semantic Versioning](https://semver.org/).
   answer to three trained and measured models with a report. It goes on after a
   crash, a restart or a flat battery, and never opens the test sites or
   installs a model.
+- **AI evaluation with the key saved in the app:** `npm run eval:ai --
+  --from-app` (macOS, app started from the repository) scores the frozen cases
+  with the provider, model and key from the settings; the database is only
+  read, and the program is in no release. First result for "goal in one
+  sentence" in `docs/agentic-workflows.md`.
 
 ### Changed
 

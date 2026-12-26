@@ -119,8 +119,20 @@ measurement supports it.
 - **Goal in one sentence** ("get the new business in Munich ready for my
   review"). Not in the app. The translation into steps and a filter
   (`src/shared/goal-plan.ts`, `translateGoal`) exists for the evaluation set
-  only, and no model has been scored yet. On the 26 invented cases the fixed
-  list of steps gets 1 right and keyword rules without AI get 16. The rules
-  also gave a step for 2 of the 8 sentences that must get none, so they are not
-  offered either. A model has to do clearly better than the rules and must
-  refuse all 8 before this becomes a feature.
+  only. The bar was set before any model was scored: clearly better than the
+  keyword rules, and a refusal of all 8 sentences that must get no step.
+
+  | Planner (26 invented cases)         | Right | Refused, of 8 |
+  | ----------------------------------- | ----- | ------------- |
+  | Fixed list of steps                 | 1     | 0             |
+  | Keyword rules without AI            | 16    | 6             |
+  | `claude-opus-5-6`, 26 December 2026 | 25    | 8             |
+
+  The one miss (`gp17`, French, "ready for the decision") left out the last
+  step, the decisions; it named no wrong one. Limits: one run of one model
+  on 26 sentences written by the same author as the prompt, so the figure
+  is likely better than on real sentences, and 8 refusals in a row do not show
+  that a refusal never fails. Other providers and local models are not
+  measured. If this becomes a feature, the steps are shown for confirmation
+  before anything runs, and a model without a score of its own is not
+  offered.

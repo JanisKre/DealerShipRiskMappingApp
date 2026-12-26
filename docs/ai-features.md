@@ -430,16 +430,26 @@ npm run eval:ai -- --provider local --model qwen3:1.7b
 DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model <id>
 npm run eval:ai -- --provider custom --model <id> --base-url https://…/v1 \
   [--tasks columnMapping,dealerReply] [--out scores.json] [--language de]
+npm run eval:ai -- --from-app [--check] [--tasks goalPlan] [--out scores.json]
 ```
 
-The run (`scripts/eval-ai.mjs` → `ai-eval/ai-eval.run.test.ts`, skipped
-unless started this way) reads neither the app's settings nor its keychain:
+Without `--from-app` the run (`scripts/eval-ai.mjs` →
+`ai-eval/ai-eval.run.test.ts`, skipped unless started this way) reads neither the app's settings nor its keychain:
 the provider comes from the flags, the key from `DRM_EVAL_API_KEY`. It
 sends about 105 short requests, one at a time, and writes nothing to the AI
 record book. A score is a measurement on 104 invented cases, not a
 guarantee for real files; the cases are frozen, so scores of different
 models and app versions can be compared. Change a case only with a new
 `version` in its fixture file.
+
+`--from-app` (macOS, app started from the repository) uses the provider,
+model and key saved in the app instead, so the key never has to be typed into
+a terminal. `ai-eval/stored-key.main.ts` is built on demand as a separate
+Electron program and is in no release. It opens the app's database read-only,
+sends the key only to the endpoint it was saved for, prints and writes no key,
+ignores keys from the environment, and asks each case once, four at a time.
+`--check` shows provider, model and whether a key is stored, and sends
+nothing.
 
 ## Testing against a real model
 
