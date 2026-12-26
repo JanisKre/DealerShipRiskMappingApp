@@ -144,4 +144,9 @@ next one.
 
 ## Commitment
 
-The draw has not taken place yet.
+Drawn on 2026-12-26, before any image was loaded. SHA-256 of the draw (seed,
+sites, sections, order, repeats and the places kept away from):
+
+`c03cd1003cf4689139dbdf79a3ccc5dbd0e641066ea84079910b1aebad6b3baf`
+
+`sealed.py verify` recomputes it and the draw.
