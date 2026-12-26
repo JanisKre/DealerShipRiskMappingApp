@@ -115,9 +115,9 @@ the project follows [Semantic Versioning](https://semver.org/).
   answer only the places that move the count. Places nobody can decide, and
   vehicle halves without a label on a tile seam, are hidden from the training.
 - **Training tools, one command for a new round** (`next_round.py`): from the last
-  answer to three trained and measured models with a report. It goes on after a
-  crash, a restart or a flat battery, and never opens the test sites or
-  installs a model.
+  answer to three trained and measured models with a report. It goes on when the
+  terminal is closed and after a crash, a restart or a flat battery, and never
+  opens the test sites or installs a model.
 - **AI evaluation with the key saved in the app:** `npm run eval:ai --
   --from-app` (macOS, app started from the repository) scores the frozen cases
   with the provider, model and key from the settings; the database is only

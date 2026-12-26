@@ -1,6 +1,8 @@
 """From the owner's last answer to a measured model, in one command that can be repeated.
 
-    caffeinate -i python next_round.py            # everything that is still to do
+    python next_round.py --background             # everything that is still to do; goes on when the terminal or an app is closed
+    python next_round.py                          # the same in this terminal
+    python next_round.py --stop                   # stops it; the next start goes on from there
     python next_round.py --status                 # what is done, what is missing
     python next_round.py --rehearse               # the same chain, very short, only in a copy (TRAINING_DATA_DIR)
 
@@ -144,6 +146,20 @@ def heavy_job(lock: Path | None, what: str):
         yield
     finally:
         shutil.rmtree(lock, ignore_errors=True)
+
+
+def keep_awake() -> None:
+    """No idle sleep while this process runs on mains power (macOS)."""
+    if sys.platform == "darwin":
+        subprocess.Popen(["caffeinate", "-s", "-w", str(os.getpid())], start_new_session=True)
+
+
+def in_background(args: list[str], log: Path) -> int:
+    """Starts this script again in a session of its own, so that closing the terminal or the app
+    it was started from does not end it. Returns its pid."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as out:
+        return subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *args], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=listen_to_interrupts if os.name == "posix" else None).pid
 
 
 def listen_to_interrupts() -> None:
@@ -470,8 +486,18 @@ def main() -> None:
     ap.add_argument("--accept-open", action="store_true", help="go on although important questions about training sites are open (those places are greyed out)")
     ap.add_argument("--lock", type=Path, metavar="FOLDER", help="share the computer with other jobs: compute only while this folder is ours")
     ap.add_argument("--rehearse", action="store_true", help="tiny trainings, only with TRAINING_DATA_DIR set to a copy")
+    ap.add_argument("--background", action="store_true", help="go on without this terminal; output in next-round/<tag>/next_round.log")
+    ap.add_argument("--stop", action="store_true", help="stop the running round; the next start goes on from there")
     ap.add_argument("--status", action="store_true")
     args = ap.parse_args()
+    lock = FOLDER / "running.pid"
+    pid = int(lock.read_text() or 0) if lock.exists() else 0
+    active = pid if pid and alive(pid, "next_round.py") else None
+    if args.stop:
+        if active:
+            os.kill(active, signal.SIGINT)
+        print(f"stopping (pid {active}), a training after its last finished epoch" if active else "no round is running")
+        return
     if args.rehearse and not SANDBOX:
         ap.error("--rehearse needs TRAINING_DATA_DIR pointing at a copy of the data")
     tag = args.tag or latest_tag(args.rehearse) or f"{dt.date.today():%Y-%m-%d}{'-probe' if args.rehearse else ''}"
@@ -479,13 +505,19 @@ def main() -> None:
     if args.status:
         for name, _ in r.steps():
             print(f"  {name:10} {r.state['steps'].get(name, {}).get('finished', 'open')}")
+        print(f"running, pid {active}" if active else "not running")
         return
     if not app_benchmark.available():
         raise Stop("npm or desktop-app/node_modules is missing: run `npm ci` in desktop-app/ first")
+    if active:
+        raise Stop(f"next_round.py is running already (pid {active})")
+    if args.background:
+        log = r.folder / "next_round.log"
+        started = in_background([*(a for a in sys.argv[1:] if a != "--background"), *([] if args.tag else ["--tag", tag])], log)
+        print(f"round {tag} runs in the background (pid {started})\n  output: {log}\n  state:  python next_round.py --status\n  stop:   python next_round.py --stop")
+        return
+    keep_awake()
     FOLDER.mkdir(parents=True, exist_ok=True)
-    lock = FOLDER / "running.pid"
-    if lock.exists() and alive(int(lock.read_text() or 0), "next_round.py"):
-        raise Stop("next_round.py is running already")
     lock.write_text(str(os.getpid()))
     try:
         r.go()

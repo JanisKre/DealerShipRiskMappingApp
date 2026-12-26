@@ -157,6 +157,23 @@ class NextRound(unittest.TestCase):
         self.test_battery_pauses_a_training()
         self.assertLess(time.monotonic() - started, 20)
 
+    @unittest.skipUnless(os.name == "posix", "sessions")
+    def test_a_background_round_has_a_session_of_its_own_and_can_be_stopped(self):
+        script = common.DATA / "next_round.py"
+        script.write_text("import time\ntry:\n    print('up', flush=True)\n    time.sleep(60)\nexcept KeyboardInterrupt:\n    print('stopped', flush=True)\n")
+        log = common.DATA / "next_round.log"
+        with mock.patch.object(nr, "__file__", str(script)), mock.patch.object(nr, "ROOT", common.DATA):
+            pid = nr.in_background([], log)
+        self.assertNotEqual(os.getsid(pid), os.getsid(0))
+        while "up" not in log.read_text():
+            time.sleep(0.05)
+        nr.FOLDER.mkdir(parents=True, exist_ok=True)
+        (nr.FOLDER / "running.pid").write_text(str(pid))
+        with mock.patch.object(sys, "argv", ["next_round.py", "--stop"]), contextlib.redirect_stdout(io.StringIO()):
+            nr.main()
+        os.waitpid(pid, 0)
+        self.assertIn("stopped", log.read_text())
+
     def test_a_pid_of_another_program_is_not_ours(self):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         self.addCleanup(child.wait)

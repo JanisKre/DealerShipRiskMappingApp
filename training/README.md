@@ -799,16 +799,19 @@ completed at the end; an aborted run keeps it, marked as failed, and cannot
 become a candidate. `passport.py backfill <run> --start <weights> --data
 state-dop` writes one for older runs.
 
-**From the last answer to a measured model.** `caffeinate -i python next_round.py`
+**From the last answer to a measured model.** `python next_round.py --background`
 applies your answers about validation and training sites, builds the dataset,
 opens the experiment entry, trains three seeds with `release-full`, measures
 them and the shipped model with the app's pipeline on the validation sites and
-writes `data/studio/next-round/<tag>/bericht.md`. Start it again after a crash, a
-restart or a flat battery: finished steps are skipped and a training goes on from
-its last epoch. Without the charger a training pauses; below 15 GB of free disk it
-stops. If answers are missing it says so and changes nothing. It never opens
-the test sites, installs or publishes a model. `--status` shows what is done,
-`--rehearse` runs the whole chain with made-up answers and tiny trainings, only on
+writes `data/studio/next-round/<tag>/bericht.md`. It goes on when the terminal or
+the app it was started from is closed; `--status` shows what is done, `--stop`
+ends it. Start it again after a crash, a restart or a flat battery: finished
+steps are skipped and a training goes on from its last epoch. Without the charger
+a training pauses; below 15 GB of free disk it stops. If answers are missing it
+says so and changes nothing. It never opens the test sites, installs or publishes
+a model. Do not update the Python packages while a round is open: its trainings
+are compared with each other. `--rehearse` runs the whole chain with made-up
+answers and tiny trainings, only on
 a copy (`TRAINING_DATA_DIR`).
 
 **Recipes under test.** `train.py` and `train_candidates.py` take `--recipe
