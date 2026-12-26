@@ -42,6 +42,8 @@ from common import ROOT, WORK, find_base_weights, sha256_file  # noqa: E402
 START_WEIGHTS_RELEASE = "v8.4.0"
 START_WEIGHTS = {
     "yolo11s-obb.pt": "43fa63102922e0701501241b307420d24fc55e080816888b18bf8c6f96b1a45a",
+    # Read from the release's file list on 2026-12-26; the file itself was not downloaded yet.
+    "yolo11m-obb.pt": "41832a4349c08190335bbc11a8e64726750702eb49cf09abb262bc394a13498c",
     "yolo26s-obb.pt": "38dbd72ef6804f9bbbea7ad20f486e6ca6e093c8cd9bc857207a846565bd6e0b",
     "yolo26x-obb.pt": "d7b1d805b0ec149890efde89119ef9d60481566ec83166052c04b5d89d9e3cb7",
 }

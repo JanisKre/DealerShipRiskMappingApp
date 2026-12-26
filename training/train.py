@@ -10,9 +10,21 @@ Recipes: `default` is the fine-tuning used for labelling rounds. `release` is ho
 a model meant for publication is trained: from the DOTA start weights on all
 labelled data (never chained from an earlier round, whose checkpoint was picked on
 the same validation sites every round), 120 epochs with a cosine schedule and a
-longer patience. It needs an open entry in the experiment log (experiment.py): what
-the run should show is written down before it starts. Train several seeds of it (train_candidates.py): one run says
-nothing about how much a result moves by chance.
+longer patience. Every recipe but `default` needs an open entry in the experiment log
+(experiment.py): what the run should show is written down before it starts. Train several
+seeds (train_candidates.py): one run says nothing about how much a result moves by chance.
+
+Recipes under test (December 2026); a recipe names all its settings, and `release` stays the
+one for publication until another passes its rule in the experiment log:
+
+* `steady`: 60 epochs, never stopped early. In `release` the early stop usually comes
+  before the last ten epochs, in which mosaic is off and whole tiles are seen as the app
+  sees them: of the two runs so far one had one such epoch, the other none. The optimizer
+  is named, because `auto` would switch to another one at about five times today's data.
+* `steady-photo`: `steady`, and augment.py's shadow, contrast and sharpness changes.
+* `steady-960`: `steady` at 960 px, a tile enlarged 1.5 times. The app then resamples
+  imagery to 0.067 m per pixel (export.py writes that into the manifest).
+* `steady-m`: `steady` from YOLO11m, about three times the computing in the app.
 
 `runs/<name>/passport.json` records the weights' lineage, data, label snapshot, code
 commit, arguments and package versions (passport.py). It is written before the first
@@ -45,6 +57,20 @@ RECIPES = {
     "default": {"epochs": 60, "patience": 15, "cos_lr": False},
     "release": {"epochs": 120, "patience": 30, "cos_lr": True},
 }
+# AdamW with these values is what `optimizer=auto` has chosen for our data so far.
+STEADY = {"epochs": 60, "patience": 0, "cos_lr": True, "optimizer": "AdamW", "lr0": 0.002, "momentum": 0.9, "warmup_bias_lr": 0.0}
+RECIPES |= {
+    "steady": STEADY,
+    "steady-photo": {**STEADY, "photo": True},
+    "steady-960": {**STEADY, "imgsz": 960},
+    "steady-m": {**STEADY, "model": "yolo11m-obb.pt"},
+}
+COMMON = {"model": "yolo11s-obb.pt", "imgsz": 640, "batch": 8, "photo": False}
+
+
+def recipe_settings(name: str, **chosen) -> dict:
+    """Everything a recipe sets, with the options given on the command line on top."""
+    return {**COMMON, **RECIPES[name], **{k: v for k, v in chosen.items() if v is not None}}
 
 
 def pick_device(requested: str) -> str:
@@ -102,11 +128,11 @@ def recorded(run: str):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default="yolo11s-obb.pt", help="DOTA-pretrained start weights (e.g. yolo26s-obb.pt) or an earlier run's best.pt")
+    ap.add_argument("--model", help="DOTA-pretrained start weights (e.g. yolo26s-obb.pt) or an earlier run's best.pt (default from the recipe, yolo11s-obb.pt)")
     ap.add_argument("--recipe", choices=sorted(RECIPES), default="default")
-    ap.add_argument("--epochs", type=int, help="default from the recipe (60 default, 120 release)")
-    ap.add_argument("--batch", type=int, default=8)
-    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--epochs", type=int, help="default from the recipe")
+    ap.add_argument("--batch", type=int, help="default from the recipe, 8")
+    ap.add_argument("--imgsz", type=int, help="default from the recipe, 640")
     ap.add_argument("--device", default="mps", help="mps, cpu, a CUDA index, or auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--hsv-h", type=float, default=0.015, help="hue jitter (Ultralytics default 0.015; try 0.05 against colour-specific misses like yellow vans)")
@@ -129,31 +155,33 @@ def main() -> None:
         else:  # started before passports were written at the start
             start_passport(args.name, str(model.overrides.get("model", "unknown")), {"resumed": True}, Path(args.data), None)
         with recorded(args.name) as details:
-            model.train(resume=True)
+            if ((passport.load(args.name) or {}).get("train") or {}).get("photo"):
+                from photo_trainer import PhotoTrainer
+
+                model.train(resume=True, trainer=PhotoTrainer)
+            else:
+                model.train(resume=True)
             details["optimizer"] = chosen_optimizer(model)
         return
 
     experiment_id = None
     if args.smoke:
         args.epochs, args.fraction = args.epochs or 3, min(args.fraction, 0.1)
-    elif args.recipe == "release" or args.experiment:
+    elif args.recipe != "default" or args.experiment:
         import experiment
 
         experiment_id = experiment.require_open(args.experiment)
         print(f"experiment {experiment_id}: {experiment.entries()[experiment_id]['question']}")
 
-    recipe = RECIPES[args.recipe]
+    recipe = recipe_settings(args.recipe, model=args.model, imgsz=args.imgsz, batch=args.batch, epochs=args.epochs)
+    start, photo = recipe.pop("model"), recipe.pop("photo")
     train_args = {
+        **recipe,
         "data": args.data,
-        "imgsz": args.imgsz,
-        "batch": args.batch,
-        "epochs": args.epochs or recipe["epochs"],
         "device": pick_device(args.device),
         "fraction": args.fraction,
         "workers": args.workers,
         "cache": "disk",
-        "patience": recipe["patience"],
-        "cos_lr": recipe["cos_lr"],
         "close_mosaic": 10,
         "seed": args.seed,
         "deterministic": True,
@@ -165,12 +193,17 @@ def main() -> None:
         "scale": 0.3,
         "hsv_h": args.hsv_h,
     }
-    model = load_model(args.model)
-    start_passport(args.name, args.model, {**train_args, "recipe": args.recipe, "model": args.model}, Path(args.data), experiment_id)
+    model = load_model(start)
+    start_passport(args.name, start, {**train_args, "recipe": args.recipe, "model": start, "photo": photo}, Path(args.data), experiment_id)
+    trainer = {}
+    if photo:
+        from photo_trainer import PhotoTrainer
+
+        trainer = {"trainer": PhotoTrainer}
     with recorded(args.name) as details:
         if args.smoke:
             details["smoke"] = True
-        model.train(**train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
+        model.train(**trainer, **train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
         details["optimizer"] = chosen_optimizer(model)
 
 

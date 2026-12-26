@@ -82,6 +82,21 @@ def choose_threshold(val: dict) -> tuple[float, list[dict]]:
     return pick["conf"], rows
 
 
+def held_out_wape(val: dict) -> float:
+    """WAPE when every site is counted at the threshold the rule picks on the other sites.
+    `choose_threshold` picks and scores on the same sites, which flatters every model a little."""
+    sites = sorted(val["mosaic"]["perSite"])
+    counts = [(t["conf"], *per_site(val, t["conf"])) for t in val["thresholds"]]
+    off = 0
+    for left_out in sites:
+        others = [s for s in sites if s != left_out]
+        rows = [(conf, m["wape"], m["bias"]) for conf, expected, predicted in counts for m in [stats.metrics([(expected[s], predicted[s]) for s in others])]]
+        limit = min(w for _, w, _ in rows) * FLAT_OPTIMUM + 1e-9
+        pick = min((r for r in rows if r[1] <= limit), key=lambda r: (abs(r[2]), r[0]))[0]
+        off += next(abs(predicted[left_out] - expected[left_out]) for conf, expected, predicted in counts if conf == pick)
+    return round(off / (sum(counts[0][1].values()) or 1), 4)
+
+
 def print_table(rows: list[dict], picked: float) -> None:
     print(f"{'conf':>6} {'WAPE':>7} {'bias':>7} {'MAE':>6}")
     for r in rows:

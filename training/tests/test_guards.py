@@ -305,7 +305,7 @@ class ExperimentLog(Clean):
         self.report("base", {"BE-osm1": 90, "BE-osm2": 50})
         self.report("one", {"BE-osm1": 97, "BE-osm2": 50}, {"BE-osm1": 98, "BE-osm2": 50})
         with self.assertRaisesRegex(SystemExit, "different labels"):
-            experiment.result(["one"], "base")
+            experiment.result(["one"], ["base"])
 
     def test_a_site_id_does_not_reach_the_table(self):
         experiment.append({"id": "E-001", "state": "registered", "question": "Why is HE-osm123 off?", "change": "c", "adoptIf": "a"})

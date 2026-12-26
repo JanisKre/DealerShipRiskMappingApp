@@ -1,12 +1,12 @@
 """Train a release candidate several times (seeds), measure each on val, pick one.
 
     caffeinate -i python train_candidates.py --tag 2026-12 --seeds 0 1 2
-    caffeinate -i python train_candidates.py --tag 2026-12 --seeds 0 1 2 --model yolo26s-obb.pt --imgsz 960
+    caffeinate -i python train_candidates.py --tag 2027-01 --recipe steady-photo      # another recipe of train.py
 
 Write down first what the training should show: experiment.py open. Every seed trains
-the `release` recipe of train.py from the start weights on the current dataset (runs
+the `release` recipe of train.py (or --recipe) from the start weights on the current dataset (runs
 `cand-<tag>-s<seed>`), is exported to ONNX and measured on the validation sites with
-the app's own pipeline (app_benchmark.py), at the threshold the release rule picks. The
+the app's own pipeline (rescore.py), at the threshold the release rule picks. The
 summary (data/studio/evals/candidates-<tag>.json) gives the spread over seeds — a
 difference between two recipes smaller than this spread is noise — and names the seed
 with the lowest WAPE. That run goes to release_candidate.py. The test sites are not
@@ -30,7 +30,10 @@ import sys
 
 import app_benchmark
 import experiment
-from common import DATA, EXPORT, ROOT, RUNS, dataset_record, sha256_file, write_json_atomic
+import rescore
+import site_score
+from common import DATA, ROOT, RUNS, dataset_record, write_json_atomic
+from train import RECIPES, pick_device, recipe_settings
 
 EVALS = DATA / "studio" / "evals"
 
@@ -40,18 +43,12 @@ def best_threshold(report: dict) -> dict:
 
 
 def measure_app(run: str) -> dict:
-    """WAPE, bias and MAE of a run through the app's pipeline on the validation sites. A report
-    of the same weights on the same dataset is used again."""
-    weights = RUNS / run / "weights" / "best.pt"
-    out = EVALS / f"app-{run}-val.json"
-    want = {"weightsSha256": sha256_file(weights), **dataset_record()}
-    report = json.loads(out.read_text()) if out.exists() else {}
-    if want["datasetSha256"] is None or any(report.get(k) != v for k, v in want.items()):
-        folder = EXPORT / "seeds" / run
-        subprocess.run([sys.executable, str(ROOT / "export.py"), "--weights", str(weights), "--version", run, "--out-dir", str(folder)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
-        report = app_benchmark.app_benchmark(folder / "dealer_vehicles.onnx", "val", out, None, run, weights=weights)
-    conf, rows = app_benchmark.choose_threshold(report)
-    return next(r for r in rows if r["conf"] == conf)
+    """WAPE, bias, missed and spurious of a run through the app's pipeline on the validation
+    sites (rescore.py): boxes found before are used again, the score is always a fresh one."""
+    dataset = DATA / "dataset"
+    report = rescore.measure([run], ["r0"], "single", dataset, site_score.site_truth(dataset))
+    write_json_atomic(EVALS / f"app-{run}-val.json", report)
+    return rescore.line(report)
 
 
 def summarise(rows: list[dict]) -> dict:
@@ -71,14 +68,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tag", required=True, help="name part of the runs, e.g. 2026-12")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    ap.add_argument("--model", default="yolo11s-obb.pt")
-    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--recipe", choices=sorted(set(RECIPES) - {"default"}), default="release", help="see train.py")
+    ap.add_argument("--model", help="default from the recipe")
+    ap.add_argument("--imgsz", type=int, help="default from the recipe")
     ap.add_argument("--epochs", type=int)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--hsv-h", type=float)
     ap.add_argument("--skip-trained", action="store_true", help="only evaluate seeds whose run already has weights")
     ap.add_argument("--experiment", help="entry in the experiment log (default: the only open one)")
     args = ap.parse_args()
+    recipe = recipe_settings(args.recipe, model=args.model, imgsz=args.imgsz, epochs=args.epochs)
 
     to_train = [s for s in args.seeds if not (args.skip_trained and (RUNS / f"cand-{args.tag}-s{s}" / "weights" / "best.pt").exists())]
     experiment_id = experiment.require_open(args.experiment) if to_train else args.experiment
@@ -90,7 +89,7 @@ def main() -> None:
         run = f"cand-{args.tag}-s{seed}"
         weights = RUNS / run / "weights" / "best.pt"
         if seed in to_train:
-            cmd = [sys.executable, str(ROOT / "train.py"), "--recipe", "release", "--seed", str(seed), "--name", run, "--model", args.model, "--imgsz", str(args.imgsz), "--device", args.device, "--experiment", experiment_id]
+            cmd = [sys.executable, str(ROOT / "train.py"), "--recipe", args.recipe, "--seed", str(seed), "--name", run, "--model", recipe["model"], "--imgsz", str(recipe["imgsz"]), "--device", args.device, "--experiment", experiment_id]
             if args.epochs:
                 cmd += ["--epochs", str(args.epochs)]
             if args.hsv_h is not None:
@@ -98,18 +97,17 @@ def main() -> None:
             print(f"→ training {run}", flush=True)
             subprocess.run(cmd, check=True, cwd=ROOT)
         out = EVALS / f"ultralytics-{run}-val.json"
-        from train import pick_device
-
         device = pick_device(args.device)
-        subprocess.run([sys.executable, str(ROOT / "evaluate.py"), "--weights", str(weights), "--sweep", "--imgsz", str(args.imgsz), "--device", device, "--json", str(out)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
+        subprocess.run([sys.executable, str(ROOT / "evaluate.py"), "--weights", str(weights), "--sweep", "--imgsz", str(recipe["imgsz"]), "--device", device, "--json", str(out)], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
         best = best_threshold(json.loads(out.read_text()))
         tiles = {"conf": best["conf"], "wape": best["counts"]["wape"], "recall": best["recall"], "precision": best["precision"]}
         rows.append({"run": run, "seed": seed, "app": measure_app(run) if in_app else None, "tiles": tiles})
 
     summary = {
         "tag": args.tag,
-        "model": args.model,
-        "imgsz": args.imgsz,
+        "recipe": args.recipe,
+        "model": recipe["model"],
+        "imgsz": recipe["imgsz"],
         "experiment": experiment_id,
         **dataset_record(),
         "seeds": rows,

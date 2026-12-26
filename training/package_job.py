@@ -13,7 +13,7 @@ app database or any key. A dataset with sites from the app (harvest_app.py) is n
 packed at all; there is no option for it. The package lists every file in MANIFEST.txt;
 `pack` prints its size first. Delete the copy on the rented machine afterwards.
 
-The job runs train_candidates.py there (release recipe, several seeds). `import` copies
+The job runs train_candidates.py there (one recipe, several seeds). `import` copies
 the runs back. What decides later whether a model may be published (start weights,
 training data, dataset, code) is taken from the job file `pack` left on this machine,
 never from the archive. Nothing is imported until everything passed: the runs must be the
@@ -40,11 +40,13 @@ import experiment
 import passport
 import snapshot
 from common import DATA, EXPORT, ROOT, RUNS, SEALED_KEY, find_base_weights, is_app_site, sha256_file, site_of, write_json_atomic
+from train import RECIPES, recipe_settings
 
 CODE = [
     "common.py", "train.py", "train_candidates.py", "evaluate.py", "stats.py", "test_ledger.py",
     "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "checkpoints.py", "geometry.py",
     "app_benchmark.py", "experiment.py", "sealed.py", "select_sites.py",
+    "site_score.py", "rescore.py", "augment.py", "photo_trainer.py",
     "requirements.lock.txt", "requirements.lock-py311.txt",
 ]
 RUN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # as studio.py accepts it
@@ -64,7 +66,7 @@ lock=code/requirements.lock.txt
 export TRAINING_DATA_DIR="$PWD/data" TRAINING_NO_SNAPSHOT=1 YOLO_OFFLINE=1
 printf 'path: %s\\ntrain: images/train\\nval: images/val\\nnames:\\n  0: vehicle\\n' "$PWD/data/dataset" > data/dataset.yaml
 cd code
-../.venv/bin/python train_candidates.py --tag {tag} --seeds {seeds} --model "$TRAINING_DATA_DIR/{weights}" --imgsz {imgsz} --device auto --experiment {experiment}{extra}
+../.venv/bin/python train_candidates.py --tag {tag} --recipe {recipe} --seeds {seeds} --model "$TRAINING_DATA_DIR/{weights}" --imgsz {imgsz} --device auto --experiment {experiment}{extra}
 cd ..
 tar czf results-{tag}.tar.gz -C data runs studio/evals
 echo "done: results-{tag}.tar.gz (bring it back with: python package_job.py import results-{tag}.tar.gz)"
@@ -85,9 +87,10 @@ def cmd_pack(args) -> None:
     if not (dataset / "manifest.json").exists():
         raise SystemExit("data/dataset has no manifest.json (built before 2026-12-26) — run make_dataset.py again")
     experiment_id = experiment.require_open(args.experiment)
-    weights = find_base_weights(args.model) or (Path(args.model) if Path(args.model).is_file() else None)
+    recipe = recipe_settings(args.recipe, model=args.model, imgsz=args.imgsz)
+    weights = find_base_weights(recipe["model"]) or (Path(recipe["model"]) if Path(recipe["model"]).is_file() else None)
     if weights is None:
-        raise SystemExit(f"start weights {args.model} not found")
+        raise SystemExit(f"start weights {recipe['model']} not found")
     if weights.name in checkpoints.START_WEIGHTS:
         checkpoints.verified(weights)
     name = f"job-{args.tag}"
@@ -111,13 +114,14 @@ def cmd_pack(args) -> None:
         entry = next(line for line in experiment.lines() if json.loads(line)["id"] == experiment_id)
         (root / "data" / "studio" / "experiments.jsonl").write_text(entry + "\n", encoding="utf-8")
         extra = f" --epochs {args.epochs}" if args.epochs else ""
-        script = RUN_SH.format(tag=args.tag, seeds=" ".join(map(str, args.seeds)), weights=weights.name, imgsz=args.imgsz, experiment=experiment_id, extra=extra)
+        script = RUN_SH.format(tag=args.tag, seeds=" ".join(map(str, args.seeds)), weights=weights.name, imgsz=recipe["imgsz"], recipe=args.recipe, experiment=experiment_id, extra=extra)
         (root / "run.sh").write_text(script)
         (root / "run.sh").chmod(0o755)
         described = passport.build(f"cand-{args.tag}", str(weights), {}, sid, dataset, experiment_id)
         job = {
             "tag": args.tag,
             "experiment": experiment_id,
+            "recipe": args.recipe,
             "startWeights": {"name": weights.name, "sha256": sha256_file(weights)},
             "seeds": args.seeds,
             **{k: described[k] for k in LOCAL_KEYS},
@@ -260,8 +264,9 @@ def main() -> None:
     p = sub.add_parser("pack")
     p.add_argument("--tag", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    p.add_argument("--model", default="yolo11s-obb.pt")
-    p.add_argument("--imgsz", type=int, default=640)
+    p.add_argument("--recipe", choices=sorted(set(RECIPES) - {"default"}), default="release", help="see train.py")
+    p.add_argument("--model", help="start weights (default from the recipe)")
+    p.add_argument("--imgsz", type=int, help="default from the recipe")
     p.add_argument("--epochs", type=int)
     p.add_argument("--experiment", help="entry in the experiment log (default: the only open one)")
     i = sub.add_parser("import")

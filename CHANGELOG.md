@@ -103,6 +103,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Training tools, publishing check:** only the listed files leave, without
   site ids, coordinates or picture metadata, and no text may claim a smaller
   error than the measured interval supports.
+- **Training tools:** `rescore.py` scores every stored model and way of counting
+  again after the validation labels changed, and names the experiments that now
+  come out differently. Four training recipes to try (`--recipe steady`,
+  `steady-photo`, `steady-960`, `steady-m`); the one for releases is unchanged.
 - **Training tools:** an experiment log (`experiment.py`) in which a training's
   question, metric and stop rule are written down first, a manifest for every
   dataset, and model passports that are written when a training starts.

@@ -751,6 +751,58 @@ labelled is still missing, and a box that is badly off at a seam can still be
 joined wrongly. The labelled sites are all German state orthophotos in 3 × 3
 tiles.
 
+## Several views of one site (2026-12-26)
+
+**Question.** Does the count get better when the app looks at a site more than
+once: turned by quarter turns, mirrored, or cut into windows at other places?
+No training needed, but every look costs a full pass of the model.
+
+**Method.** The app's own pipeline ran on the 28 validation sites (4,254
+labelled vehicles) for two models trained alike with different seeds
+(`npm run benchmark:detection:boxes`, scored by `training/rescore.py`). Boxes of
+several looks on the same place become one, with the mean score over all looks.
+Each variant got its threshold by the usual rule. The main variant, four quarter
+turns, and the bar were written down before the run: WAPE lower with an interval
+that leaves out zero, or missed plus spurious boxes at least 0.5 points lower
+with such an interval. More than four looks were ruled out for their cost.
+
+| Counted from                           | WAPE, points          | Missed + spurious, points | Decision                 |
+| -------------------------------------- | --------------------- | ------------------------- | ------------------------ |
+| four quarter turns, fused (main)       | 0.00 (−0.40 … +0.40)  | −0.35 (−0.76 … +0.07)     | not adopted              |
+| both models, fused                     | −0.20 (−0.67 … +0.26) | −0.48 (−0.93 … −0.07)     | not adopted              |
+| one model with averaged weights        | finds nothing         |                           | not adopted              |
+| four quarter turns, mean of the counts | −0.09 (−0.41 … +0.22) | not defined               | looked at only           |
+| plain and shifted windows, fused       | −0.16 (−0.52 … +0.16) | −0.38 (−0.76 … −0.02)     | looked at only           |
+| plain and mirrored, fused              | −0.12 (−0.44 … +0.21) | −0.19 (−0.48 … +0.12)     | looked at only           |
+| all six looks, fused                   | −0.32 (−0.63 … +0.01) | −0.69 (−1.11 … −0.32)     | looked at only, too slow |
+
+Differences against one plain look; a negative number is better. In brackets:
+95 % interval over the sites. **The app keeps counting one plain look.** Six
+looks clear the bar, but they were one of several variants tried out and exceed
+the limit set before, so this is a lead and not a result.
+
+**Cost.** One look at a 192 m site takes about 0.7 s on a MacBook Air M4 (16
+windows), every further look the same again; shifted windows take 1.1 s.
+
+**Where the remaining errors are.** Measured on the same sites with the lot
+boundary and the roof mask the app would use:
+
+- 70 % of the spurious boxes and 75 % of the missed vehicles lie outside the
+  lot boundary, where the app does not count.
+- Inside, off the roofs, 3.3 % of 1,924 vehicles are missed, and spurious
+  boxes amount to 3.4 to 3.6 % of them; the WAPE there is 2.8 to 2.9 %, the bias 0 to +0.3 %.
+- Vehicles in deep shadow are missed about twice as often as others (10 %
+  against 5 %), long ones as well (10 to 11 %).
+- The roof mask matters little for these models: at most 7 of about 230
+  spurious boxes lie on a roof.
+
+**Limitations.** The validation labels have not been checked by a person a
+second time. In a look at 60 of the errors inside the boundary, a good part were
+the labels': vehicles nobody labelled, and two cars parked bumper to bumper that
+the seam rule had joined into one. At least 9 of the 293 joins are of that kind
+(both models see two whole cars), which makes the labelled count 0.2 % too low.
+28 sites show differences from about 1.7 points on.
+
 ## Benchmark runs
 
 | Date       | Model                                                       | Imagery                    | Sites | Count MAE     | Bias    | Within 10 % |

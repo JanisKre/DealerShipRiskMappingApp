@@ -13,9 +13,19 @@ hypothesis, metric and stop rule are fixed first: `train.py --recipe release` re
 start without an open entry (a run with `--smoke` needs none and can never be released).
 
 The metric is always the same: WAPE of the app's pipeline on the validation sites
-(app_benchmark.py), each run at the threshold the release rule picks. `close` reads those
-files, compares every run with the baseline site by site and stores the result; it refuses a
-comparison of numbers that were measured against different labels.
+(app_benchmark.py, rescore.py), each run at the threshold the release rule picks. `close`
+reads those files, compares the runs with the baseline site by site and stores the result; it
+refuses a comparison of numbers that were measured against different labels.
+
+With several runs on a side the errors of the seeds are averaged per site first. Next to
+WAPE, `compare` looks at the misplaced vehicles, missed plus spurious per labelled vehicle:
+the two cancel in a count, so their sum moves less by chance. Its verdict is
+
+* `better` when either interval lies below 0, the misplaced one by at least MIN_GAIN points
+  on average, and WAPE is not worse by more than SEED_SD;
+* `worse` in the mirrored case, `not shown` otherwise.
+
+The intervals resample sites, not seeds: one seed a side says little, whatever its interval.
 
 The log is data/studio/experiments.jsonl: one line per event, never rewritten. Each line
 holds the hash of the line before it (`verify`), and every snapshot of the label history
@@ -37,10 +47,13 @@ import snapshot
 import stats
 from app_benchmark import choose_threshold, per_site
 from common import DATA, RUNS, dataset_record, sha256_file
+from site_score import paired
 
 LOG = DATA / "studio" / "experiments.jsonl"
 EVALS = DATA / "studio" / "evals"
 DECISIONS = ("adopted", "rejected", "unclear", "aborted")
+MIN_GAIN = 0.5  # points of misplaced vehicles a change has to save to be worth a new recipe
+SEED_SD = 0.4  # points of WAPE two seeds of one recipe differ by (standard deviation, Dec 2026)
 ADOPT_IF = "the paired 95 % interval against the baseline lies entirely below 0"
 # Never in a table that may be published.
 PRIVATE_TEXT = re.compile(r"\b[A-Z]{2}-(?:osm|app|neg)\w+|/(?:Users|home)/|[A-Za-z]:\\")
@@ -115,8 +128,59 @@ def measured(run: str) -> tuple[dict, dict[str, int], dict[str, int]]:
     return {"run": run, "weightsSha256": report.get("weightsSha256"), "datasetSha256": report.get("datasetSha256"), **row}, *per_site(report, conf)
 
 
-def result(runs: list[str], baseline: str | None) -> dict:
+def baseline_runs(entry: dict) -> list[str]:
+    """The runs an experiment compares with; entries from before 27 Dec 2026 name one."""
+    return entry.get("baselineRuns") or ([entry["baseline"]["run"]] if entry.get("baseline") else [])
+
+
+def errors(run: str) -> tuple[dict[str, int], dict[str, dict[str, float]]]:
+    """(labelled vehicles per site, error per site by kind) at the threshold the rule picks."""
+    report = json.loads(eval_path(run).read_text())
+    _, expected, predicted = measured(run)
+    conf = choose_threshold(report)[0]
+    found = {"count": {s: abs(predicted[s] - expected[s]) for s in expected}}
+    sites = report["mosaic"]["perSite"]
+    if all(row.get("missed") for row in sites.values()):
+        key = next(k for k in next(iter(sites.values()))["missed"] if abs(float(k) - conf) < 1e-9)
+        found["misplaced"] = {s: row["missed"][key] + row["spurious"][key] for s, row in sites.items()}
+    return expected, found
+
+
+def compare(runs: list[str], baselines: list[str]) -> dict:
+    """Runs against baselines on the same sites, in points of the labelled vehicles
+    (negative: the runs are better), with a 95 % bootstrap interval over sites."""
+    ours, theirs = [errors(r) for r in runs], [errors(r) for r in baselines]
+    expected = ours[0][0]
+    if any(e != expected for e, _ in (*ours, *theirs)):
+        raise SystemExit(f"{', '.join(runs)} and {', '.join(baselines)} were measured against different labels or sites: run rescore.py first")
+    per_vehicle = 100 * len(expected) / (sum(expected.values()) or 1)
+
+    def difference(kind: str) -> dict | None:
+        if any(kind not in found for _, found in (*ours, *theirs)):
+            return None
+        d = [statistics.mean(f[kind][s] for _, f in ours) - statistics.mean(f[kind][s] for _, f in theirs) for s in sorted(expected)]
+        p = paired(d)
+        return {"points": round(p["mean"] * per_vehicle, 2), "interval": [round(v * per_vehicle, 2) for v in p["interval"]]}
+
+    count, misplaced = difference("count"), difference("misplaced")
+    out = {"runs": len(runs), "baselines": len(baselines), **count, "misplaced": misplaced}
+    return {**out, "verdict": verdict(count, misplaced)}
+
+
+def verdict(count: dict, misplaced: dict | None) -> str:
+    for word, sign in (("better", 1), ("worse", -1)):
+        def below(d: dict) -> bool:
+            return max(sign * v for v in d["interval"]) < 0
+
+        moved = below(count) or (misplaced is not None and below(misplaced) and sign * misplaced["points"] <= -MIN_GAIN)
+        if moved and sign * count["points"] <= SEED_SD:
+            return word
+    return "not shown"
+
+
+def result(runs: list[str], baselines: list[str]) -> dict:
     rows = []
+    baseline = baselines[0] if baselines else None
     base = measured(baseline) if baseline else None
     for run in runs:
         row, expected, predicted = measured(run)
@@ -134,6 +198,7 @@ def result(runs: list[str], baseline: str | None) -> dict:
         "runs": rows,
         "wapeMean": round(statistics.mean(wapes), 4) if wapes else None,
         "baseline": base[0] if base else None,
+        "comparison": compare(runs, baselines) if baselines else None,
     }
 
 
@@ -141,11 +206,12 @@ def cmd_open(args) -> None:
     known = entries()
     number = max((int(i.split("-")[1]) for i in known), default=0) + 1
     base = None
-    if args.baseline != "none":
-        weights = RUNS / args.baseline / "weights" / "best.pt"
+    baselines = [] if args.baseline == ["none"] else args.baseline
+    for run in baselines:
+        weights = RUNS / run / "weights" / "best.pt"
         if not weights.exists():
-            raise SystemExit(f"no run {args.baseline}; pass --baseline none if there is nothing to compare with")
-        base = {"run": args.baseline, "weightsSha256": sha256_file(weights)}
+            raise SystemExit(f"no run {run}; pass --baseline none if there is nothing to compare with")
+        base = base or {"run": run, "weightsSha256": sha256_file(weights)}
     words = set(re.findall(r"--[a-z-]+|\w+\.py", args.change))
     similar = [i for i, e in known.items() if words & set(re.findall(r"--[a-z-]+|\w+\.py", e.get("change", "")))]
     entry = {
@@ -155,6 +221,7 @@ def cmd_open(args) -> None:
         "question": args.question,
         "change": args.change,
         "baseline": base,
+        "baselineRuns": baselines,
         "metric": "WAPE",
         "pipeline": "app-mosaic",
         "split": "val",
@@ -180,8 +247,9 @@ def cmd_close(args) -> None:
     runs = args.runs or runs_of(args.id)
     if not runs and args.decision != "aborted":
         raise SystemExit(f"no finished run belongs to {args.id}: name them with --runs, or close it as aborted")
-    found = result(runs, (entry.get("baseline") or {}).get("run")) if runs and args.decision != "aborted" else None
-    missing = [s for s in entry["seeds"] if not any(((passport.load(r) or {}).get("train") or {}).get("seed") == s for r in runs)]
+    found = result(runs, baseline_runs(entry)) if runs and args.decision != "aborted" else None
+    trained = [r for r in runs if passport.load(r)]  # a way of counting (rescore.py) has no seed of its own
+    missing = [s for s in entry["seeds"] if (trained or not runs) and not any(((passport.load(r) or {}).get("train") or {}).get("seed") == s for r in runs)]
     append({
         "id": args.id,
         "state": "closed",
@@ -198,6 +266,11 @@ def cmd_close(args) -> None:
     for row in (found or {}).get("runs", []):
         vs = f", against the baseline {row['paired']['meanAbsErrorDifference']:+.2f} vehicles per site ({row['paired']['interval'][0]:+.2f} … {row['paired']['interval'][1]:+.2f})" if "paired" in row else ""
         print(f"  {row['run']}: WAPE {row['wape']:.2%}, bias {row['bias']:+.2%} at {row['conf']}{vs}")
+    if c := (found or {}).get("comparison"):
+        for name, d in (("WAPE", c), ("misplaced", c["misplaced"])):
+            if d:
+                print(f"  {name}: {d['points']:+.2f} points against the baseline ({d['interval'][0]:+.2f} … {d['interval'][1]:+.2f})")
+        print(f"  verdict of the numbers: {c['verdict']}")
     if missing:
         print(f"  note: seeds {', '.join(map(str, missing))} were planned and did not run (recorded)")
     print(f"  the rule was: adopt if {entry['adoptIf']}; stop if {entry['stopIf']}")
@@ -223,7 +296,7 @@ def main() -> None:
     o = sub.add_parser("open", help="write down an experiment before it runs")
     o.add_argument("--question", required=True)
     o.add_argument("--change", required=True, help="the one thing that differs from the baseline, best as the option that does it")
-    o.add_argument("--baseline", required=True, help="run to compare with, or none")
+    o.add_argument("--baseline", nargs="+", required=True, help="run to compare with, several seeds of it, or none")
     o.add_argument("--stop-if", required=True, help="when the idea is dropped")
     o.add_argument("--adopt-if", default=ADOPT_IF)
     o.add_argument("--expected", help="the size of the effect you expect")

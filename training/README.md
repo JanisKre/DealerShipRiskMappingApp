@@ -809,6 +809,37 @@ the test sites, installs or publishes a model. `--status` shows what is done,
 `--rehearse` runs the whole chain with made-up answers and tiny trainings, only on
 a copy (`TRAINING_DATA_DIR`).
 
+**Recipes under test.** `train.py` and `train_candidates.py` take `--recipe
+<name>`; `package_job.py pack` too. A name stands for all settings, so a result
+belongs to one recipe and not to a list of options. `release` is the default
+and stays it until another recipe has passed its rule in the experiment log.
+
+| Recipe | Against `release` |
+|---|---|
+| `steady` | 60 epochs that always run to the end. `release` usually stops early and so skips its last ten epochs, which show whole tiles (no mosaic) |
+| `steady-photo` | `steady`, and part of the training tiles get shadow, contrast, blur or coarse pixels (`augment.py`) |
+| `steady-960` | `steady` at 960 px; the app then needs about 2.25 times the computing |
+| `steady-m` | `steady` from YOLO11m; about three times the computing. Its start weights are not downloaded by themselves |
+
+None of the four has been trained yet (26 December 2026).
+
+**Scoring everything again.** After the labels changed:
+
+```bash
+python make_dataset.py
+python rescore.py            # add --ignore to leave out places marked "cannot tell"
+```
+
+This scores every stored model that never saw a validation site, and every way
+of counting tried so far, then decides each closed experiment again and names
+the ones that now come out differently. No training: the boxes a model finds are
+kept in `data/studio/predictions/`, and only a model without them needs
+computing (under a minute). `python rescore.py <run> --views r0,r90 --method
+fuse` measures a way of counting. A comparison gives WAPE and, more sensitive,
+missed and spurious boxes per vehicle, each with an interval over the sites.
+With one seed a side the interval leaves out how much training itself scatters
+(about 0.4 points of WAPE).
+
 **Dataset manifest.** `make_dataset.py` writes `data/dataset/manifest.json`:
 options, label snapshot, code commit, and per split the number of sites, tiles
 and boxes with one hash over all files. `label-report.json` next to it lists the
