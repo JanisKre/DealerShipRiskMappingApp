@@ -62,7 +62,7 @@ only, most sites in training with a newer image.
 | --- | ------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | 0   | Correct the seam rule of the truth (done, see detection-benchmark.md, "Seam rule")                | done                                  |
 | 1   | App: smooth coarse archive images before counting (done, see stock-over-time.md)                  | done                                  |
-| 2   | Choose the threshold again on validation (0.40 looked better than 0.55 with a first seam fix)     | small; changes counts and EAL         |
+| 2   | Choose the threshold again on validation (measured, see below; adopting it is open)               | measured; adopting changes the EAL    |
 | 3   | Repair labels: 301 validation disagreements, then an out-of-fold audit of the training tiles      | about 10 h labelling                  |
 | 4   | Training: blocks, blur, haze, grey, JPEG and 0.2 to 0.5 m on all tiles; seam crops; full schedule | two seeds per recipe, 3 to 3.5 h each |
 | 5   | At most 8 ablation runs; choose by F1 at a fixed rule, larger model (YOLO26m) only if it wins     | 25 to 30 h on the M4, or a rented GPU |
@@ -73,6 +73,31 @@ Rule for step 5: adopt a change only if mean F1 rises by at least 0.5 points,
 both seeds improve and the paired 90 % interval over sites excludes zero.
 More clean, current sites have low priority: 112 instead of 60 training sites
 brought no visible gain in count error.
+
+## Threshold on validation (step 2, 2026-12-26)
+
+Shipped model `2026-12-22`, 28 validation sites with 4,254 labelled vehicles
+(current seam rule and label corrections), app mosaic pipeline, thresholds from
+0.20 to 0.70 in steps of 0.025. The test split was not opened.
+
+| Base confidence | WAPE (95 %)        | Bias (95 %)           | Within 10 % |
+| --------------- | ------------------ | --------------------- | ----------- |
+| 0.35            | 3.2 % (2.2 to 4.5) | +0.6 % (−1.1 to +2.1) | 26 of 28    |
+| **0.40**        | 3.0 % (1.9 to 4.5) | −0.2 % (−2.0 to +1.3) | 26 of 28    |
+| 0.45            | 3.0 % (1.8 to 4.6) | −0.9 % (−2.8 to +0.6) | 26 of 28    |
+| 0.55 (shipped)  | 3.5 % (2.3 to 5.4) | −2.3 % (−4.3 to −0.6) | 25 of 28    |
+
+- **The release rule picks 0.40**, also when each site is left out once in turn
+  (27 of 28 times; WAPE 3.1 %, bias −0.3 % on the left-out sites). When the
+  sites are resampled it picks 0.35 to 0.45 in 86 % of the cases and 0.55 in 1 %.
+- **What is shown:** 0.55 counts too few on these sites. **What is not shown:**
+  a smaller error per site. Against 0.55 the WAPE changes by −0.5 points
+  (−1.4 to +0.3); 13 sites get better, 11 worse, 4 stay.
+- **Effect of 0.40:** 2.1 % more vehicles in total, at most 11.7 % on one site.
+  The hail EAL grows with the count.
+- **Limits:** 28 sites, whose labels are still being checked and were partly
+  drawn with a model's help; whole tiles without boundary clip and roof mask;
+  current state orthophotos only. The shipped value is unchanged.
 
 ## Open decision outside the model
 
