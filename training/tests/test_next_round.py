@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -78,9 +79,14 @@ class NextRound(unittest.TestCase):
 
         r.call = call
         r.train(0)
-        self.assertIn("release", self.calls[0])
+        self.assertIn(nr.RECIPE, self.calls[0])
         self.assertEqual(self.calls[1], ("--name", run, "--resume"))
         self.assertTrue(r.done("seed-0"))
+
+    def test_the_last_epochs_without_mosaic_are_never_skipped(self):
+        found = re.search(r'"' + nr.RECIPE + r'": \{\*\*STEADY, "epochs": 120\}', (common.ROOT / "train.py").read_text())
+        steady = re.search(r'^STEADY = .*"patience": 0,', (common.ROOT / "train.py").read_text(), re.M)
+        self.assertTrue(found and steady)  # read as text: train.py needs torch
 
     def test_a_training_that_died_after_its_last_epoch_is_complete(self):
         r, run = self.round(), "cand-t-s0"

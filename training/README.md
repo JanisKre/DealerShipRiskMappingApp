@@ -799,7 +799,7 @@ state-dop` writes one for older runs.
 
 **From the last answer to a measured model.** `caffeinate -i python next_round.py`
 applies your answers about validation and training sites, builds the dataset,
-opens the experiment entry, trains three seeds with the release recipe, measures
+opens the experiment entry, trains three seeds with `release-full`, measures
 them and the shipped model with the app's pipeline on the validation sites and
 writes `data/studio/next-round/<tag>/bericht.md`. Start it again after a crash, a
 restart or a flat battery: finished steps are skipped and a training goes on from

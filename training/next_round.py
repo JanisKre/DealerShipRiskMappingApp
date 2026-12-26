@@ -10,7 +10,7 @@ Steps, each done once and noted in `data/studio/next-round/<tag>/state.json`:
 2. train     the answers about the training sites become labels (train_check.py finish)
 3. dataset   label snapshot, then make_dataset.py
 4. plan      an entry in the experiment log, written before the first training
-5. seeds     three trainings with the release recipe (train.py --recipe release)
+5. seeds     three trainings with RECIPE (train.py)
 6. measure   each seed and the shipped model with the app's pipeline on the validation sites,
              each at the threshold the existing rule picks (app_benchmark.py)
 7. report    comparison site by site, `bericht.md` in German, experiment entry closed
@@ -49,6 +49,8 @@ from common import DATA, ROOT, RUNS, SANDBOX, base_weight_dirs, dataset_record, 
 
 FOLDER = DATA / "studio" / "next-round"
 SEEDS = (0, 1, 2)
+# `release` without its early stop, so that the last ten epochs, in which whole tiles are seen, really run.
+RECIPE = "release-full"
 START = "yolo11s-obb.pt"
 # The model the app ships and the threshold it uses there.
 SHIPPED = "cand-2026-12-s0"
@@ -163,7 +165,7 @@ def end(child: subprocess.Popen) -> None:
 
 
 class Round:
-    def __init__(self, tag: str, rehearse: bool, seeds: tuple[int, ...] = SEEDS, recipe: str = "release", accept_open: bool = False, lock: Path | None = None):
+    def __init__(self, tag: str, rehearse: bool, seeds: tuple[int, ...] = SEEDS, recipe: str = RECIPE, accept_open: bool = False, lock: Path | None = None):
         self.tag, self.rehearse, self.accept_open, self.lock = tag, rehearse, accept_open, lock
         self.folder = FOLDER / tag
         self.path = self.folder / "state.json"
@@ -270,7 +272,7 @@ class Round:
         if not mine:
             self.must(
                 "plan", "experiment.py", "open",
-                "--question", "Does the release recipe on checked labels count better than the shipped model?" + (" (rehearsal)" if self.rehearse else ""),
+                "--question", f"Does {self.state['recipe']} on checked labels count better than the shipped model?" + (" (rehearsal)" if self.rehearse else ""),
                 "--change", change, "--baseline", SHIPPED, "--adopt-if", RULE,
                 "--stop-if", "the mean over the seeds is not better than the shipped model", "--seeds", *map(str, self.seeds),
             )
@@ -314,8 +316,7 @@ class Round:
             raise Stop(f"the weights of the shipped model are missing: {RUNS / SHIPPED}")
         with heavy_job(self.lock, "app benchmark"):
             train_candidates.measure_app(SHIPPED)
-        recipe = [] if self.state["recipe"] == "release" else ["--recipe", self.state["recipe"]]
-        self.must("measure", "train_candidates.py", *recipe, "--tag", self.tag, "--seeds", *map(str, self.seeds), "--skip-trained", "--experiment", self.state["steps"]["plan"]["experiment"])
+        self.must("measure", "train_candidates.py", "--recipe", self.state["recipe"], "--tag", self.tag, "--seeds", *map(str, self.seeds), "--skip-trained", "--experiment", self.state["steps"]["plan"]["experiment"])
         summary = json.loads((train_candidates.EVALS / f"candidates-{self.tag}.json").read_text())
         if not summary["picked"]:
             raise Stop("no seed was picked: the app benchmark did not run (npm, desktop-app/node_modules)")
@@ -465,7 +466,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tag", help="name of the round (default: the open one, else today's date)")
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
-    ap.add_argument("--recipe", default="release", help="recipe of train.py (default release)")
+    ap.add_argument("--recipe", default=RECIPE, help=f"recipe of train.py (default {RECIPE})")
     ap.add_argument("--accept-open", action="store_true", help="go on although important questions about training sites are open (those places are greyed out)")
     ap.add_argument("--lock", type=Path, metavar="FOLDER", help="share the computer with other jobs: compute only while this folder is ours")
     ap.add_argument("--rehearse", action="store_true", help="tiny trainings, only with TRAINING_DATA_DIR set to a copy")
