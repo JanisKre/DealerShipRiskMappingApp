@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_studio  # noqa: E402,F401  (sets the sandbox env before any training module loads)
 import hub_watch  # noqa: E402
 
 
