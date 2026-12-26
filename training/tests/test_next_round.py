@@ -208,7 +208,18 @@ class NextRound(unittest.TestCase):
         r.state["steps"] |= {"dataset": {"datasetSha256": "d" * 64, "labelSnapshot": "e" * 40}, "train": {"result": str(common.DATA / "none.json")}}
         text = nr.german_report(r, found)
         self.assertIn("| Neu, Lauf 0 (ausgewählt) | 0,40 | 1,0 % | −1,0 % |", text)
+        self.assertIn("Im Mittel über 2 Läufe: −2,50 Fahrzeuge Fehler je Standort gegenüber dem ausgelieferten Modell, beide mit ihrer Schwelle nach der Regel", text)
         self.assertNotIn("Probelauf", text)
+
+    def test_a_small_difference_of_one_run_is_not_called_better(self):
+        write_eval(nr.SHIPPED, 2)
+        write_eval("cand-t-s0", 1)
+        found = nr.compare(["cand-t-s0"], "cand-t-s0") | {"decision": "unclear"}
+        r = self.round()
+        r.state["steps"] |= {"dataset": {"datasetSha256": "d" * 64, "labelSnapshot": "e" * 40}, "train": {"result": str(common.DATA / "none.json")}}
+        text = nr.german_report(r, found)
+        self.assertIn("nicht nachgewiesen", text)
+        self.assertIn("Ein Lauf: ", text)
 
     def test_the_rule_decides(self):
         self.assertEqual([nr.decide(*v) for v in ((-1.0, [-2.0, -0.1]), (-1.0, [-2.0, 0.1]), (0.2, [-1.0, 1.0]))], ["adopted", "unclear", "rejected"])

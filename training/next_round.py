@@ -435,9 +435,10 @@ def german_report(r: Round, found: dict) -> str:
     d, picked = found["meanOverSeeds"], next(s for s in found["seeds"] if s["run"] == found["picked"])
     verdict = {
         "adopted": "**Das neue Modell zählt besser als das ausgelieferte**, und der Unterschied ist größer als der Zufall zwischen den Standorten.",
-        "unclear": "**Das neue Modell sieht etwas besser aus, bewiesen ist es nicht.** Nach der vorher festgelegten Regel bleibt es beim ausgelieferten Modell.",
+        "unclear": "**Ein Vorteil des neuen Modells ist nicht nachgewiesen.** Der Unterschied kann Zufall zwischen den Standorten sein. Nach der vorher festgelegten Regel bleibt es beim ausgelieferten Modell.",
         "rejected": "**Das neue Modell zählt nicht besser.** Nach der vorher festgelegten Regel bleibt es beim ausgelieferten Modell.",
     }[found["decision"]]
+    runs = "Ein Lauf" if len(found["seeds"]) == 1 else f"Im Mittel über {len(found['seeds'])} Läufe"
     moved = sorted(found["perSite"], key=lambda s: abs(s["new"] - s["labelled"]) - abs(s["shipped"] - s["labelled"]))
     show = [*moved[:5], *(s for s in moved[-5:] if s not in moved[:5])]
     train = Path(r.state["steps"]["train"]["result"])
@@ -447,7 +448,7 @@ def german_report(r: Round, found: dict) -> str:
         *(["> **Probelauf mit erfundenen Antworten und Kurztraining. Die Zahlen bedeuten nichts.**", ""] if r.rehearse else []),
         f"# Neue Runde {r.tag}", "",
         verdict, "",
-        f"Im Mittel über {len(found['seeds'])} Läufe: {de(d['difference'], 2, True)} Fahrzeuge Fehler je Standort gegenüber heute (95 %: {de(d['interval'][0], 2, True)} bis {de(d['interval'][1], 2, True)}; negativ ist besser).", "",
+        f"{runs}: {de(d['difference'], 2, True)} Fahrzeuge Fehler je Standort gegenüber dem ausgelieferten Modell, beide mit ihrer Schwelle nach der Regel (95 %: {de(d['interval'][0], 2, True)} bis {de(d['interval'][1], 2, True)}; negativ ist besser).", "",
         f"## Zahlen auf {found['sites']} Validierungsstandorten ({found['vehicles']} Fahrzeuge)", "",
         "| Modell | Schwelle | Zählfehler je Standort (WAPE) | Gesamtabweichung | Fahrzeuge je Standort daneben |", "| --- | --- | --- | --- | --- |",
         row("Ausgeliefert, Schwelle wie heute in der App", found["shippedToday"]),
