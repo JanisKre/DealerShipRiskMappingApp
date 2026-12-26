@@ -10,16 +10,19 @@ import {
   PortfolioQuerySchema,
   type PortfolioQueryContext,
 } from "@shared/portfolio-query";
+import { GoalPlanSchema } from "@shared/goal-plan";
 import columnMappingJson from "./fixtures/column-mapping.json";
 import dealerRepliesJson from "./fixtures/dealer-replies.json";
+import goalPlanJson from "./fixtures/goal-plan.json";
 import portfolioQueryJson from "./fixtures/portfolio-query.json";
 import scenarioDraftJson from "./fixtures/scenario-draft.json";
 
 /**
  * The frozen evaluation set of the AI functions whose result can be checked
  * without judgement (docs/ai-features.md, "Evaluation set"): column mapping,
- * scenario from one sentence, the sorting of a dealership's reply and the
- * translation of a portfolio question into a structured query. The
+ * scenario from one sentence, the sorting of a dealership's reply, the
+ * translation of a portfolio question into a structured query and of a goal
+ * into the app's steps. The
  * cases are invented, contain no customer data and are validated here, so a
  * broken fixture fails loudly instead of skewing a score.
  */
@@ -71,6 +74,14 @@ export const PortfolioQueryCaseSchema = z.object({
 });
 export type PortfolioQueryCase = z.infer<typeof PortfolioQueryCaseSchema>;
 
+export const GoalPlanCaseSchema = z.object({
+  id: z.string().min(1),
+  sentence: z.string().min(1),
+  /** The plan after cleaning; null when none may come out. */
+  expected: GoalPlanSchema.nullable(),
+});
+export type GoalPlanCase = z.infer<typeof GoalPlanCaseSchema>;
+
 function set<T extends z.ZodTypeAny>(
   caseSchema: T,
 ): z.ZodObject<{
@@ -96,6 +107,10 @@ export const PortfolioQuerySetSchema = set(PortfolioQueryCaseSchema).extend({
   context: PortfolioQueryContextSchema,
 });
 
+export const GoalPlanSetSchema = set(GoalPlanCaseSchema).extend({
+  context: PortfolioQueryContextSchema,
+});
+
 export interface EvalSet {
   columnMapping: ColumnMappingCase[];
   scenarioDraft: ScenarioCase[];
@@ -105,6 +120,8 @@ export interface EvalSet {
   portfolioQuery: PortfolioQueryCase[];
   /** The portfolio the questions are asked about (names only). */
   portfolioContext: PortfolioQueryContext;
+  goalPlan: GoalPlanCase[];
+  goalContext: PortfolioQueryContext;
 }
 
 /** The frozen set, validated; ids are unique per task. */
@@ -115,11 +132,13 @@ export function loadEvalSet(): EvalSet {
   const scenarioDraft = set(ScenarioCaseSchema).parse(scenarioDraftJson).cases;
   const replies = DealerReplySetSchema.parse(dealerRepliesJson);
   const queries = PortfolioQuerySetSchema.parse(portfolioQueryJson);
+  const goals = GoalPlanSetSchema.parse(goalPlanJson);
   for (const [task, cases] of [
     ["columnMapping", columnMapping],
     ["scenarioDraft", scenarioDraft],
     ["dealerReply", replies.cases],
     ["portfolioQuery", queries.cases],
+    ["goalPlan", goals.cases],
   ] as const) {
     const ids = cases.map((c) => c.id);
     if (new Set(ids).size !== ids.length) {
@@ -133,5 +152,7 @@ export function loadEvalSet(): EvalSet {
     questionTexts: replies.questionTexts,
     portfolioQuery: queries.cases,
     portfolioContext: queries.context,
+    goalPlan: goals.cases,
+    goalContext: goals.context,
   };
 }

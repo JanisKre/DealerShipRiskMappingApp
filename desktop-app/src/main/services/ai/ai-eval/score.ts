@@ -1,6 +1,7 @@
 import { IMPORT_FIELDS, type ColumnOverrides } from "@shared/import-fields";
 import type { QuestionId } from "@shared/dealer-questionnaire";
 import type { ScenarioDraft } from "@shared/scenario-draft";
+import type { GoalPlan } from "@shared/goal-plan";
 import type {
   PortfolioQuery,
   PortfolioQueryContext,
@@ -9,6 +10,7 @@ import {
   draftScenario,
   extractQuestionnaireAnswers,
   suggestColumnMapping,
+  translateGoal,
   translatePortfolioQuery,
 } from "../llm-agents.service";
 import type {
@@ -16,6 +18,7 @@ import type {
   DealerReplyCase,
   EvalSet,
   ExpectedPlace,
+  GoalPlanCase,
   PortfolioQueryCase,
   ScenarioCase,
 } from "./cases";
@@ -37,12 +40,17 @@ import type {
  */
 
 export type EvalTask =
-  "columnMapping" | "scenarioDraft" | "dealerReply" | "portfolioQuery";
+  | "columnMapping"
+  | "scenarioDraft"
+  | "dealerReply"
+  | "portfolioQuery"
+  | "goalPlan";
 export const EVAL_TASKS: readonly EvalTask[] = [
   "columnMapping",
   "scenarioDraft",
   "dealerReply",
   "portfolioQuery",
+  "goalPlan",
 ];
 
 /** How one comparison came out. */
@@ -153,6 +161,26 @@ export function compareQuery(
     measure: q.measure,
     groupBy: q.groupBy,
     top: q.top,
+  });
+  const want = flat(expected);
+  const got = flat(actual);
+  const keys = [...new Set([...Object.keys(want), ...Object.keys(got)])];
+  const right = keys.filter((k) => want[k] === got[k]).length;
+  return { exact: right === keys.length, right, total: keys.length };
+}
+
+/** Plan vs. expected: each step and each filter field; "no plan" is one. */
+export function compareGoalPlan(
+  expected: GoalPlan | null,
+  actual: GoalPlan | null,
+): Comparison {
+  if (expected == null || actual == null) {
+    const exact = expected == null && actual == null;
+    return { exact, right: exact ? 1 : 0, total: 1 };
+  }
+  const flat = (p: GoalPlan): Record<string, unknown> => ({
+    ...Object.fromEntries(p.steps.map((s) => [`step.${s}`, true])),
+    ...p.filter,
   });
   const want = flat(expected);
   const got = flat(actual);
@@ -377,6 +405,42 @@ export async function scorePortfolioQueries(
   return summarise("portfolioQuery", results);
 }
 
+/**
+ * Goals against any planner: the AI, or the fixed plan and the keyword rules
+ * it has to beat (shared/goal-plan.ts).
+ */
+export async function scoreGoalPlans(
+  cases: GoalPlanCase[],
+  plan: (sentence: string) => Promise<GoalPlan | null> | GoalPlan | null,
+  options: EvalRunOptions = {},
+): Promise<TaskScore> {
+  const results: CaseResult[] = [];
+  for (const c of cases) {
+    options.beforeCase?.("goalPlan", c.id);
+    let actual: GoalPlan | null;
+    try {
+      actual = await plan(c.sentence);
+    } catch (error) {
+      results.push({
+        id: c.id,
+        outcome: "unclear",
+        right: 0,
+        total: 1,
+        detail: message(error),
+      });
+      continue;
+    }
+    results.push(
+      fromComparison(
+        c.id,
+        compareGoalPlan(c.expected, actual),
+        `got ${JSON.stringify(actual)}`,
+      ),
+    );
+  }
+  return summarise("goalPlan", results);
+}
+
 /** Every task of the set, one after the other (one request at a time). */
 export async function scoreEvalSet(
   set: EvalSet,
@@ -397,6 +461,14 @@ export async function scoreEvalSet(
       await scorePortfolioQueries(
         set.portfolioQuery,
         set.portfolioContext,
+        options,
+      ),
+    );
+  if (tasks.includes("goalPlan"))
+    scores.push(
+      await scoreGoalPlans(
+        set.goalPlan,
+        (sentence) => translateGoal(sentence, set.goalContext),
         options,
       ),
     );

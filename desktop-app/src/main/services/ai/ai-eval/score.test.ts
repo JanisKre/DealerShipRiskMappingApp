@@ -32,6 +32,7 @@ vi.mock("../../core/settings.service", () => ({
   getLlmApiKey: () => null,
 }));
 
+import { FIXED_GOAL_PLAN, ruleGoalPlan } from "@shared/goal-plan";
 import { loadEvalSet } from "./cases";
 import {
   compareAnswered,
@@ -41,6 +42,7 @@ import {
   formatEvalReport,
   samePlace,
   scoreEvalSet,
+  scoreGoalPlans,
   type EvalTask,
 } from "./score";
 
@@ -91,6 +93,7 @@ describe("eval set fixtures", () => {
       scenarioDraft: set.scenarioDraft.map((c) => c.id),
       dealerReply: set.dealerReply.map((c) => c.id),
       portfolioQuery: set.portfolioQuery.map((c) => c.id),
+      goalPlan: set.goalPlan.map((c) => c.id),
     };
     for (const task of Object.keys(ids) as EvalTask[]) {
       expect(Object.keys(fakeAnswers[task]).sort()).toEqual(
@@ -178,6 +181,20 @@ describe("comparisons", () => {
   });
 });
 
+describe("goal plans without AI", () => {
+  it("states what a model has to beat", async () => {
+    const { goalPlan, goalContext } = loadEvalSet();
+    const fixed = await scoreGoalPlans(goalPlan, () => FIXED_GOAL_PLAN);
+    const rules = await scoreGoalPlans(goalPlan, (sentence) =>
+      ruleGoalPlan(sentence, goalContext),
+    );
+    expect(fixed).toMatchObject({ cases: 26, correct: 1 });
+    // As first written, before the set was scored. Not tuned on it since:
+    // the set would no longer say how the rules do on other sentences.
+    expect(rules).toMatchObject({ cases: 26, correct: 16 });
+  });
+});
+
 describe("scoring the fake answers offline", () => {
   it("computes accuracy, unclear rate and the misses per task", async () => {
     const scores = await scoreEvalSet(loadEvalSet(), {
@@ -242,6 +259,18 @@ describe("scoring the fake answers offline", () => {
     expect(misses("portfolioQuery")).toEqual({
       "pq21-en-count": "wrong",
       "pq28-fr-eal-city": "unclear",
+    });
+
+    // A refused request answered with a step (wrong) and a step the app does
+    // not have, twice (unclear). Order and spelling are put right.
+    expect(byTask.goalPlan).toMatchObject({
+      cases: 26,
+      correct: 24,
+      unclear: 1,
+    });
+    expect(misses("goalPlan")).toEqual({
+      "gp11-de-not-boundaries": "unclear",
+      "gp19-de-no-decline": "wrong",
     });
 
     const report = formatEvalReport(scores, "fake answers");

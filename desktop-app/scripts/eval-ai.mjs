@@ -4,7 +4,7 @@
 //   npm run eval:ai -- --provider local --model qwen3:1.7b
 //   DRM_EVAL_API_KEY=sk-... npm run eval:ai -- --provider openai --model gpt-5-mini
 //   npm run eval:ai -- --provider custom --model m --base-url https://llm.example/v1 \
-//     [--tasks columnMapping,scenarioDraft,dealerReply,portfolioQuery] [--out scores.json] [--language de]
+//     [--tasks columnMapping,scenarioDraft,dealerReply,portfolioQuery,goalPlan] [--out scores.json] [--language de]
 //
 // The API key is read from DRM_EVAL_API_KEY only, never from a flag (shell
 // history) and never from the app's keychain.
@@ -18,6 +18,7 @@ const TASKS = [
   "scenarioDraft",
   "dealerReply",
   "portfolioQuery",
+  "goalPlan",
 ];
 const LANGUAGES = ["de", "en", "fr"];
 

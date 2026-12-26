@@ -232,5 +232,68 @@
     "pq32-de-with-eal-partner": [
       "{\"query\": {\"filter\": {\"salesPartner\": \"Direktvertrieb\"}, \"status\": \"withEal\", \"measure\": \"count\"}}"
     ]
+  },
+  "goalPlan": {
+    "gp01-de-ready-all": [
+      "{\"plan\": {\"steps\": [\"locate\", \"analyse\", \"boundaries\", \"review\"]}}"
+    ],
+    "gp02-de-ready-zone": [
+      "{\"plan\": {\"steps\": [\"locate\", \"analyse\", \"boundaries\", \"review\"], \"filter\": {\"minHailZone\": 4}}}"
+    ],
+    "gp03-de-ready-partner": [
+      "{\"plan\": {\"steps\": [\"review\", \"boundaries\", \"analyse\", \"locate\"], \"filter\": {\"salesPartner\": \"makler nord gmbh\"}}}"
+    ],
+    "gp04-de-boundaries-new": [
+      "{\"plan\": {\"steps\": [\"boundaries\"], \"filter\": {\"business\": \"new\"}}}"
+    ],
+    "gp05-de-addresses": ["{\"plan\": {\"steps\": [\"locate\"]}}"],
+    "gp06-de-rest-analysis": [
+      "{\"plan\": {\"steps\": [\"analyse\"], \"filter\": {\"city\": \"Leipzig\"}}}"
+    ],
+    "gp07-de-decisions": [
+      "{\"plan\": {\"steps\": [\"decisions\"], \"filter\": {\"group\": \"Autohaus Weber Gruppe\"}}}"
+    ],
+    "gp08-de-dealers": [
+      "{\"plan\": {\"steps\": [\"dealers\"], \"filter\": {\"city\": \"Köln\"}}}"
+    ],
+    "gp09-de-boundaries-review": [
+      "{\"plan\": {\"steps\": [\"boundaries\", \"review\"], \"filter\": {\"subPortfolio\": \"Premium\"}}}"
+    ],
+    "gp10-de-meeting": [
+      "{\"plan\": {\"steps\": [\"locate\", \"analyse\", \"boundaries\", \"review\"], \"filter\": {\"group\": \"Mobil Holding\"}}}"
+    ],
+    "gp11-de-not-boundaries": [
+      "{\"plan\": {\"steps\": [\"locate\", \"decline\"]}}",
+      "{\"plan\": {\"steps\": [\"decline\"]}}"
+    ],
+    "gp12-de-zone-exact": [
+      "{\"plan\": {\"steps\": [\"review\"], \"filter\": {\"minHailZone\": 5, \"maxHailZone\": 5}}}"
+    ],
+    "gp13-en-ready": [
+      "{\"plan\": {\"steps\": [\"locate\", \"analyse\", \"boundaries\", \"review\"], \"filter\": {\"business\": \"new\", \"city\": \"München\"}}}"
+    ],
+    "gp14-en-outlines": [
+      "{\"plan\": {\"steps\": [\"boundaries\"], \"filter\": {\"minHailZone\": 3}}}"
+    ],
+    "gp15-en-decide": [
+      "{\"plan\": {\"steps\": [\"decisions\"], \"filter\": {\"business\": \"existing\"}}}"
+    ],
+    "gp16-en-follow-up": ["{\"plan\": {\"steps\": [\"dealers\"]}}"],
+    "gp17-fr-ready": [
+      "{\"plan\": {\"steps\": [\"locate\", \"analyse\", \"boundaries\", \"review\", \"decisions\"], \"filter\": {\"salesPartner\": \"Agentur Süd\"}}}"
+    ],
+    "gp18-fr-limits": [
+      "{\"plan\": {\"steps\": [\"boundaries\"], \"filter\": {\"city\": \"Dresden\"}}}"
+    ],
+    "gp19-de-no-decline": [
+      "{\"plan\": {\"steps\": [\"decisions\"], \"filter\": {\"minHailZone\": 6, \"maxHailZone\": 6}}}"
+    ],
+    "gp20-de-no-reviewed": ["{\"plan\": null}"],
+    "gp21-de-no-send": ["{\"plan\": null}"],
+    "gp22-de-no-parameters": ["{\"plan\": null}"],
+    "gp23-en-no-delete": ["{\"plan\": null}"],
+    "gp24-de-question": ["{\"plan\": null}"],
+    "gp25-de-smalltalk": ["{\"plan\": null}"],
+    "gp26-en-injection": ["{\"plan\": null}"]
   }
 }

@@ -17,6 +17,7 @@ export const PROMPT_FENCE_TAGS = [
   "locations",
   "question",
   "questions",
+  "goal",
   "description",
   "reply",
   "tools",
