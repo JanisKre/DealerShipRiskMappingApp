@@ -2,6 +2,7 @@
 
     python release_candidate.py cand-2026-12-s1                       # full check → export/candidates/<version>/
     python release_candidate.py cand-2026-12-s1 --baseline export/release-model-dealer-vehicles-2026-11-19-round-02/dealer_vehicles.onnx
+    python release_candidate.py cand-2027-01-s0 --sealed --version 2027-01-15    # the sealed test set (sealed_release.py)
     python release_candidate.py cand-2026-12-s1 --partial-test        # dry run while test sites are open (never publishable)
 
 Steps (docs/detection-benchmark.md, "Evaluation protocol (2026-12)"):
@@ -175,20 +176,34 @@ def primary_gates(primary: dict | None) -> list[dict]:
     ]
 
 
-def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: dict | None, margin: float, states: set[str]) -> list[dict]:
+def origin_gates(p: dict, states: set[str]) -> list[dict]:
+    """What the weights come from: lineage, sites from the app, image licences."""
     lineage = p["lineageSources"]
     bad = research_only(lineage) + [s for s in lineage if s == "unknown-ancestry"]
-    gold = None
-    gold_file = DATA / "gold" / "report.json"
-    if gold_file.exists():
-        gold = json.loads(gold_file.read_text())
     # The passport says what the weights and their ancestors saw; the dataset on disk may
     # have been rebuilt since, so it can only add to that.
     app_sites = sorted(s for s in training_sites() if is_app_site(s))
     from_app = private(lineage)
     unverified = sorted(s for s in states if s in IMAGERY and not IMAGERY[s][3])
-    out = [
+    return [
         {"gate": "lineage", "passed": not bad, "detail": f"research-only or unknown: {', '.join(bad)}" if bad else LINEAGE_OK},
+        {
+            "gate": "no-app-sites",
+            "passed": not app_sites and not from_app,
+            "detail": "the weights or their ancestors were trained on sites from the app" if from_app else f"{len(app_sites)} app-harvested sites in training" if app_sites else "none",
+        },
+        {"gate": "licences-verified", "passed": not unverified, "detail": f"unverified imagery licences: {', '.join(unverified)}" if unverified else "all verified"},
+    ]
+
+
+def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: dict | None, margin: float, states: set[str]) -> list[dict]:
+    lineage_gate, *other_origin = origin_gates(p, states)
+    gold = None
+    gold_file = DATA / "gold" / "report.json"
+    if gold_file.exists():
+        gold = json.loads(gold_file.read_text())
+    out = [
+        lineage_gate,
         {"gate": "test-complete", "passed": not partial, "detail": "partial test split (dry run)" if partial else f"{test_sum['sites']} test sites"},
         {"gate": "wape", "passed": test_sum["wape"] <= TARGET_WAPE, "detail": f"WAPE {test_sum['wape']:.2%} (target ≤ {TARGET_WAPE:.0%})"},
         {"gate": "bias", "passed": abs(test_sum["bias"]) <= TARGET_BIAS, "detail": f"bias {test_sum['bias']:+.2%} (target |bias| ≤ {TARGET_BIAS:.0%})"},
@@ -199,12 +214,7 @@ def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: 
             "detail": "no baseline given" if paired is None else f"paired |error| difference {paired['meanAbsErrorDifference']:+.2f} vehicles per site, 95 % up to {paired['interval'][1]:+.2f} (margin {margin:+.2f})",
         },
         gold_gate(gold, test_sites(), gold_labels.relabelled_test_sites()),
-        {
-            "gate": "no-app-sites",
-            "passed": not app_sites and not from_app,
-            "detail": "the weights or their ancestors were trained on sites from the app" if from_app else f"{len(app_sites)} app-harvested sites in training" if app_sites else "none",
-        },
-        {"gate": "licences-verified", "passed": not unverified, "detail": f"unverified imagery licences: {', '.join(unverified)}" if unverified else "all verified"},
+        *other_origin,
     ]
     return apply_waivers(out, gold)
 
@@ -705,16 +715,16 @@ FILE_ROLES = {
 CARD_FILES = {k: FILE_ROLES[k] for k in (f"{MODEL}.onnx", f"{MODEL}.json", "best.pt", SAMPLE, "passport.json", "args.yaml", "NOTICE")}
 
 
-def notice(states: set[str]) -> str:
-    years = fetch_years()
+def notice(states: set[str], *, years: dict[str, set[str]] | None = None, base: str = "YOLO11 OBB", what: str = "Training imagery") -> str:
+    years = fetch_years() if years is None else years
     lines = [
         "Attribution",
         "",
-        "Model weights: modified (fine-tuned) from Ultralytics YOLO11 OBB (AGPL-3.0), pretrained on DOTA v1 (academic use only).",
+        f"Model weights: modified (fine-tuned) from Ultralytics {base} (AGPL-3.0), pretrained on DOTA v1 (academic use only).",
         "Date and start weights of the modification: see README.md and passport.json. Not an official Ultralytics model.",
         "Site list: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).",
         "",
-        "Training imagery (resampled to 0.10 m/px, some tiles degraded on purpose):",
+        f"{what} (resampled to 0.10 m/px, some tiles degraded on purpose):",
     ]
     for s in sorted(states):
         if s in IMAGERY:
@@ -810,6 +820,8 @@ def main() -> None:
     ap.add_argument("--render-only", action="store_true", help="rewrite card, notice, citation and checksums of the scored --version (e.g. new --repo-id); scores nothing")
     ap.add_argument("--rename", metavar="VERSION", help="with --render-only: give the candidate this public version (folder, manifest, report, card)")
     ap.add_argument("--card-notes", type=Path, help="with --render-only: JSON with facts for the card that no score file holds, see cards/")
+    ap.add_argument("--sealed", action="store_true", help="score on the sealed test set instead of the old test sites (sealed_release.py)")
+    ap.add_argument("--site-keys", choices=("neutral", "osm"), default="neutral", help="with --sealed: names of the sites in the published files")
     args = ap.parse_args()
 
     if args.rename and not args.render_only:
@@ -822,6 +834,13 @@ def main() -> None:
         report = json.loads((out / "hub" / "eval" / "report.json").read_text())
         if report["run"] != args.run:
             ap.error(f"{args.version} was made from {report['run']}")
+        if report.get("kind") == "sealed":
+            if args.rename:
+                ap.error("a version scored on the sealed set keeps its name")
+            import sealed_release  # noqa: PLC0415
+
+            sealed_release.render_only(out, args.repo_id, json.loads(args.card_notes.read_text()) if args.card_notes else {})
+            return
         # The states the notice already names: the dataset on disk may have changed since.
         named = set(re.findall(r"^- ([A-Z]{2}): ", (out / "hub" / "NOTICE").read_text(), re.M))
         (out / "hub" / "NOTICE").write_text(notice(named))
@@ -851,6 +870,11 @@ def main() -> None:
     weights_sha = sha256_file(weights)
     if p.get("weightsSha256") and p["weightsSha256"] != weights_sha:
         raise SystemExit(f"{weights} is not the file the passport of {args.run} describes")
+    if args.sealed:
+        import sealed_release  # noqa: PLC0415
+
+        sealed_release.main(args, p, weights)
+        return
     if earlier := test_ledger.candidate_looks(weights_sha):
         raise SystemExit(f"these weights were scored on test on {earlier[0]['date'][:10]} (test_ledger.py); a candidate is scored once, under whatever version")
     version = args.version or f"{dt.date.today().isoformat()}-{args.run}"

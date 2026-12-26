@@ -12,7 +12,9 @@ that folder; it only reads it:
 `verify` refuses a folder whose SHA256SUMS does not match, that holds files not listed
 there, whose report is not publishable, whose lineage contains a research-only,
 private (sites from the app) or unknown source, whose training did not finish, whose manifest lacks what the app needs, whose model card lacks its
-YAML header, that holds a local path such as /Users/<name> (scrub.py removes them), or
+YAML header, that holds a file outside the exact list of a release, a site id (new versions use
+neutral names), coordinates or picture metadata, whose texts claim more than the interval supports,
+that holds a local path such as /Users/<name> (scrub.py removes them), or
 whose best.pt holds more than the model classes listed in checkpoints.py. `upload` runs
 `verify` first, needs `huggingface_hub>=1.19.0`
 (requirements-publish.txt, hash-pinned) and a token in HF_TOKEN — locally a
@@ -53,6 +55,22 @@ EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za
 TEXT_SUFFIXES = (".md", ".json", ".yaml", ".cff", "")
 MAX_BUNDLE_BYTES = 2 * 1024**3
 MAX_MEMBERS = 200
+# Exactly these files may be published, per kind of report (release_candidate.py FILE_ROLES,
+# sealed_release.py FILES; a test keeps the lists equal). A forgotten note, a label file or a
+# picture of a site cannot slip through with a valid checksum.
+COMMON_FILES = {f"{MODEL}.onnx", f"{MODEL}.json", "best.pt", "args.yaml", "passport.json", "example.jpg", "sample.jpg", "LICENSE", "NOTICE", "CITATION.cff", "README.md", "SHA256SUMS", "eval/README.md", "eval/report.json", "eval/app-val.json"}
+ALLOWED = {
+    None: COMMON_FILES | {"eval/app-test.json", "eval/baseline-test.json", "eval/ultralytics-test.json"},
+    "sealed": COMMON_FILES | {"DATA.md", "eval/sealed-test.json"},
+}
+# Names that lead to a place. The card of 2026-12-22 and its revisions already names its sites.
+OSM_ID = re.compile(rb"osm\d{5,}|openstreetmap\.org/(?:node|way|relation)/\d+")
+APP_ID = re.compile(rb"[A-Z]{2}-app[0-9a-f]{10}(?![0-9a-z])")
+COORDINATES = re.compile(rb"\"(?:lat|lon|lng|latitude|longitude)\"\s*:")
+NAMED_BEFORE = re.compile(r"2026-12-22(\.\d+)?")
+CLAIM_LIMITS = (0.01, 0.02, 0.03, 0.05)
+WITHIN = re.compile(r"\bwithin\s*±?\s*(\d+(?:\.\d+)?)\s*(?:%|percent)", re.IGNORECASE)
+ACCURACY = re.compile(r"\b\d+(?:\.\d+)?\s*(?:%|percent)\s+accura|\baccura\w*[^.\n]{0,30}\b\d+(?:\.\d+)?\s*(?:%|percent)", re.IGNORECASE)
 
 
 def sha256(path: Path) -> str:
@@ -76,6 +94,72 @@ def read_sums(hub: Path) -> dict[str, str]:
             raise ValueError(f"bad SHA256SUMS line: {line!r}")
         sums[name] = digest
     return sums
+
+
+def picture_metadata(data: bytes) -> list[str]:
+    """Blocks of a JPEG or PNG that can name a place, a person or a program: EXIF (with GPS),
+    XMP, IPTC, comments. Reads the file structure, so nothing has to be installed."""
+    if data[:2] == b"\xff\xd8":
+        found, i = [], 2
+        names = {0xE1: "EXIF or XMP", 0xED: "IPTC", 0xFE: "comment"}
+        while i + 4 <= len(data) and data[i] == 0xFF and data[i + 1] != 0xDA:
+            if data[i + 1] == 0xFF:  # fill byte
+                i += 1
+                continue
+            if data[i + 1] in names:
+                found.append(names[data[i + 1]])
+            i += 2 + int.from_bytes(data[i + 2 : i + 4], "big")
+        return found
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        found, i = [], 8
+        while i + 8 <= len(data):
+            kind = data[i + 4 : i + 8]
+            if kind in (b"eXIf", b"tEXt", b"iTXt", b"zTXt", b"tIME"):
+                found.append(kind.decode())
+            i += 12 + int.from_bytes(data[i : i + 4], "big")
+        return found
+    return ["neither JPEG nor PNG"]
+
+
+def place_problems(hub: Path, names: set[str], report: dict) -> list[str]:
+    """Site ids, coordinates and picture metadata. The findings do not repeat what was found:
+    this output lands in public CI logs."""
+    named = report.get("siteKeys") == "osm" or (report.get("kind") is None and NAMED_BEFORE.fullmatch(str(report.get("version"))) is not None)
+    problems = []
+    for name in sorted(names):
+        data = (hub / name).read_bytes()
+        if APP_ID.search(data):
+            problems.append(f"site from the app named in {name}")
+        if OSM_ID.search(data) and not named:
+            problems.append(f"OpenStreetMap id in {name} (new versions use neutral site names)")
+        if Path(name).suffix == ".json" and COORDINATES.search(data):
+            problems.append(f"coordinates in {name}")
+        if Path(name).suffix in (".jpg", ".png") and (found := picture_metadata(data)):
+            problems.append(f"metadata in {name}: {', '.join(sorted(set(found)))}")
+    return problems
+
+
+def claim_problems(hub: Path, report: dict) -> list[str]:
+    """The texts may not promise more than the numbers support."""
+    texts = {n: (hub / n).read_text() for n in ("README.md", "DATA.md", "eval/README.md") if (hub / n).is_file()}
+    out = [f"{n} states an accuracy in percent; the result is an error of the total and an error per site" for n, t in texts.items() if report.get("kind") == "sealed" and ACCURACY.search(t)]
+    if report.get("kind") != "sealed":
+        return [f"{n} claims an error within 1 %, which this evaluation cannot support" for n, t in texts.items() if any(float(v) <= 1 for v in WITHIN.findall(t))]
+    s = report["sealed"]
+    lo, hi = s["biasInterval"]
+    supported = next((limit for limit in CLAIM_LIMITS if -limit <= lo and hi <= limit), None)
+    if s.get("claim") != supported:
+        out.append("the claim in eval/report.json does not follow from its interval")
+    for n, t in texts.items():
+        if any(supported is None or abs(float(v) / 100 - supported) > 1e-9 for v in WITHIN.findall(t)):
+            out.append(f"{n} names a limit for the error that the interval does not support")
+    if "A single lot is less certain" not in texts["README.md"]:
+        out.append("the card does not give the error per site beside the total")
+    rows = json.loads((hub / "eval" / "sealed-test.json").read_text())["perSite"].values()
+    true, found = (sum(sum(r[k]) for r in rows) for k in ("expected", "predicted"))
+    if (true, found) != (s["vehicles"], s["predicted"]) or abs(found / true - 1 - s["bias"]) > 6e-5:
+        out.append("the counts per site do not add up to the result")
+    return out
 
 
 def verify(hub: Path) -> list[str]:
@@ -114,6 +198,14 @@ def verify(hub: Path) -> list[str]:
     problems += [f"best.pt: {p}" for p in checkpoints.problems(hub / "best.pt")]
 
     report = json.loads((hub / "eval" / "report.json").read_text())
+    if report.get("kind") not in ALLOWED:
+        return [*problems, "unknown kind of report"]
+    if unexpected := sorted(present - ALLOWED[report.get("kind")]):
+        problems.append(f"files that do not belong into a release: {', '.join(unexpected)}")
+    if report.get("kind") == "sealed" and (missing := {"DATA.md", "eval/sealed-test.json", "eval/app-val.json"} - present):
+        return [*problems, f"required file missing: {', '.join(sorted(missing))}"]
+    problems += place_problems(hub, present, report)
+    problems += claim_problems(hub, report)
     if not report.get("publishable"):
         failed = [g["gate"] for g in report.get("gates", []) if not g.get("passed")]
         problems.append(f"report is not publishable (failed gates: {', '.join(failed) or 'unknown'})")

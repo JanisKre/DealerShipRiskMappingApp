@@ -98,7 +98,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Training tools, sealed test set:** new test sites for the next vehicle
   model are drawn at random, loaded under neutral names and kept away from
   every script that trains or suggests labels. Sample size, analysis and what
-  may be claimed are fixed beforehand (docs/vehicle-model-sealed-test.md).
+  may be claimed are fixed beforehand (docs/vehicle-model-sealed-test.md). A
+  model is scored on them once; the published files name sites neutrally.
+- **Training tools, publishing check:** only the listed files leave, without
+  site ids, coordinates or picture metadata, and no text may claim a smaller
+  error than the measured interval supports.
 - **Training tools:** an experiment log (`experiment.py`) in which a training's
   question, metric and stop rule are written down first, a manifest for every
   dataset, and model passports that are written when a training starts.

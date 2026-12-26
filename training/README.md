@@ -849,6 +849,32 @@ it does not block the release, but it stays marked as failed in the report
 and the card (`docs/detection-benchmark.md`).
 `--partial-test` is a dry run while test sites are open.
 
+**Release on the sealed test set.** The next model is scored on the new
+sites, not on the old ones. From 45 clicked sites on
+(`python sealed.py status`), and only for a finished run chosen on the
+validation sites:
+
+```bash
+python release_candidate.py <run> --sealed --version YYYY-MM-DD --repo-id <owner>/<repo>
+```
+
+The first call exports the run, chooses the confidence on validation, marks
+the set as used and counts it with this model and the shipped one. It shows
+no result, but puts the disputed places into the studio and ends with exit
+code 3. Once they are answered, the same command computes the result, checks
+the gates and writes `export/candidates/<version>/`:
+
+- `hub/`: the files to publish, with a data card (`DATA.md`). Site names are
+  neutral (`T001`, `V001`); `--site-keys osm` would publish the ids and use the
+  test set up for good.
+- `pin/`: `model-release.json`, the notices and a changelog text for the app,
+  prepared and not switched. The commit id of the Hub copy is added after the
+  upload.
+- `site-keys.json`: which name is which site. Never publish it.
+
+There is no second try: the set refuses another model, other clicks and
+another confidence. The sentence about the total follows from the interval.
+
 **Publishing.** Releases and their tags cannot be changed afterwards, so
 check the tag first. `hub_publish.py verify` and `bundle` check and pack the
 hub folder; the GitHub release gets the ONNX, the manifest and
@@ -919,7 +945,9 @@ proposers, the example picture (`hub/example.jpg`, never a test site, no
 names or signs), the same picture without boxes for the usage example
 (`hub/sample.jpg`, with the count the example prints) and the scores of the
 unchanged start weights. The card explains the model; how to read the score
-files is in the generated `hub/eval/README.md`. `hub_publish.py verify` also refuses local paths, e-mail
+files is in the generated `hub/eval/README.md`. `hub_publish.py verify` accepts exactly the files of a
+release, refuses site ids (from the next version on), coordinates, picture metadata and sentences that claim more than the
+interval supports, and also local paths, e-mail
 addresses and unexpected imports in `best.pt`.
 
 ## Licences

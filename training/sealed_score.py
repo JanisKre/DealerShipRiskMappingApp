@@ -89,30 +89,45 @@ def open_repeats(keys: set[str]) -> list[str]:
 # --- using the set up -------------------------------------------------------------------------
 
 
-def open_set(*, version: str, weights: str, weights_sha: str, onnx_sha: str, conf: float, baseline_sha: str | None) -> dict:
-    """Marks the set as used before the model sees the first tile. The same call may continue
-    after a crash; anything else is a second look and refused."""
-    sites = finished_sites()
-    keys = [s["key"] for s in sites]
-    need = sealed.private()["draw"]["minSites"]
-    state = {"version": version, "weightsSha256": weights_sha, "onnxSha256": onnx_sha, "conf": conf, "baselineSha256": baseline_sha, "sites": keys}
+def used_up(before: dict) -> SystemExit:
+    return SystemExit(f"the sealed test set was used up on {before['started'][:10]} by version {before['version']}: it is scored once, for one model, with the clicks of that day")
+
+
+def ready(version: str, *hashes: str) -> None:
+    """Stops unless everything the one score needs is there. Marks nothing."""
     if sealed.SCORED.exists():
         before = json.loads(sealed.SCORED.read_text())
-        if any(before.get(k) != v for k, v in state.items()) or before["clicksSha256"] != clicks_hash(keys):
-            raise SystemExit(f"the sealed test set was used up on {before['started'][:10]} by version {before['version']}: it is scored once, for one model, with the clicks of that day")
-        return before
+        if (before["version"], before["weightsSha256"]) != (version, hashes[0]):
+            raise used_up(before)
+        return  # continues after the questions, or after a crash
+    sites = finished_sites()
+    need = sealed.private()["draw"]["minSites"]
     if len(sites) < need:
         raise SystemExit(f"{len(sites)} sites are clicked, {need} are needed: nothing was scored")
-    if waiting := open_repeats(set(keys)):
+    if waiting := open_repeats({s["key"] for s in sites}):
         raise SystemExit(f"{len(waiting)} sites still have a second pass to click: nothing was scored")
     if problems := sealed.check()["problems"]:
         raise SystemExit(f"the sealed tiles have {len(problems)} problems (sealed.py check): nothing was scored")
-    if test_ledger.candidate_looks(weights_sha, onnx_sha):
+    if test_ledger.candidate_looks(*hashes):
         raise SystemExit("these weights were scored on test sites before: the sealed set is for a model that never was")
     if not available():
         raise SystemExit("npm or desktop-app/node_modules missing — the app's pipeline runs in desktop-app/ (npm ci)")
     if BOXES_SCRIPT not in json.loads((DESKTOP_APP / "package.json").read_text())["scripts"]:
         raise SystemExit(f"this checkout has no npm script {BOXES_SCRIPT}: nothing was scored")
+
+
+def open_set(*, version: str, weights: str, weights_sha: str, onnx_sha: str, conf: float, baseline_sha: str | None) -> dict:
+    """Marks the set as used before the model sees the first tile. The same call may continue
+    after a crash; anything else is a second look and refused."""
+    sites = finished_sites()
+    keys = [s["key"] for s in sites]
+    state = {"version": version, "weightsSha256": weights_sha, "onnxSha256": onnx_sha, "conf": conf, "baselineSha256": baseline_sha, "sites": keys}
+    if sealed.SCORED.exists():
+        before = json.loads(sealed.SCORED.read_text())
+        if any(before.get(k) != v for k, v in state.items()) or before["clicksSha256"] != clicks_hash(keys):
+            raise used_up(before)
+        return before
+    ready(version, weights_sha, onnx_sha)
     state = {"started": dt.datetime.now().isoformat(timespec="seconds"), **state, "clicksSha256": clicks_hash(keys), "commitment": sealed.private()["commitment"]}
     write_json_atomic(sealed.SCORED, state)
     test_ledger.record(sha256=onnx_sha, weights=weights, purpose=PURPOSE, sites=len(keys), partial=False, pipeline="app-mosaic", weights_sha256=weights_sha, extra={"version": version, "set": sealed.set_name()})
@@ -148,6 +163,10 @@ def model_boxes(onnx: Path, name: str, keys: list[str]) -> dict[str, list[list[f
 
 
 # --- clicks and boxes side by side ----------------------------------------------------------------
+
+
+def on_site(v: float) -> float:
+    return min(float(sealed.GRID * TILE_PX), max(0.0, v))  # a box at the edge may have its centre just outside
 
 
 def section_of(x: float, y: float) -> int:
@@ -229,7 +248,7 @@ def write_questions(places: dict[str, list[dict]]) -> int:
     write_json_atomic(folder() / QUESTIONS, {
         "formatVersion": 1,
         "title": "Neue Testorte: strittige Stellen",
-        "questions": [{"id": q, "site": k, "x": places[k][i]["x"], "y": places[k][i]["y"]} for q, (k, i) in ids.items()],
+        "questions": [{"id": q, "site": k, "x": on_site(places[k][i]["x"]), "y": on_site(places[k][i]["y"])} for q, (k, i) in ids.items()],
     })
     return len(ids)
 

@@ -50,6 +50,7 @@ MARKER = SEALED / "SEALED"
 TASKS = DATA / "site-tasks"
 GRID = 3
 MIN_DISTANCE_M = 400.0
+MAX_PLAIN = 0.02  # share of a tile without coverage
 # Fixed by simulation before the draw (docs/vehicle-model-sealed-test.md).
 SITES = 60
 SECTIONS = 2
@@ -264,9 +265,13 @@ def fetch() -> int:
 
 
 def plain_share(img) -> float:
-    """Share of the pixels in the most frequent colour: a missing part of a service is one flat colour."""
-    small = img.resize((160, 160), 0)  # nearest neighbour: no new colours
-    return max(n for n, _ in small.getcolors(160 * 160)) / (160 * 160)
+    """Share of the 16 px blocks that are pure white or pure black: what a service sends where it
+    has no image. Overexposed roofs can be one flat colour too, but not this one."""
+    import numpy as np  # noqa: PLC0415
+
+    n = TILE_PX // 16
+    blocks = np.asarray(img).reshape(n, 16, n, 16, 3).swapaxes(1, 2).reshape(n * n, -1)
+    return float(((blocks.min(axis=1) == 255) | (blocks.max(axis=1) == 0)).mean())
 
 
 def check() -> dict:
@@ -296,7 +301,7 @@ def check() -> dict:
                     continue
                 if im.getexif() or im.info.get("comment"):
                     problems.append(f"{name}: holds metadata")
-                if looks_empty(im) or plain_share(im) > 0.10:
+                if looks_empty(im) or plain_share(im) > MAX_PLAIN:
                     problems.append(f"{name}: blank, or partly without coverage")
             row = meta.get(name)
             url, layer, licence = SERVICES[s["state"]][1].split("?", 1)[0], str(SERVICES[s["state"]][2]), SERVICES[s["state"]][4]

@@ -1,10 +1,11 @@
 # Vehicle model: the sealed test set
 
-How the next vehicle model is tested on sites nobody has used before. The
-sites, the sample size and the analysis on this page were fixed before a
+How the next vehicle model is tested on sites that were never used to train or
+tune a vehicle model. The sites, the sample size and the analysis on this page were fixed before a
 single image was loaded. Tools: `training/sealed.py` (draw, load, check) and
-`training/sealed_score.py` (the one score). As of 2026-12-26: no site has been
-counted and no model has been scored on this set.
+`training/sealed_score.py` (the one score). As of 2026-12-26: all 540 tiles are
+loaded and passed the technical check (complete, right state, no blank parts,
+licence); no site has been counted and no model has been scored on this set.
 
 ## What may be claimed
 
@@ -136,8 +137,8 @@ next one.
   says nothing about the other states.
 - The result holds for the state orthophotos of the day they were loaded,
   not for archive or satellite images.
-- About half of the eligible sites were seen in December 2026 when plot
-  outlines were checked. No vehicles were counted there and no vehicle model
+- About half of the eligible sites were seen by an AI in December 2026 when
+  plot outlines were checked. No vehicles were counted there and no vehicle model
   was changed because of it.
 - The error spread behind the table comes from 40 validation sites whose
   labels started from model suggestions.
