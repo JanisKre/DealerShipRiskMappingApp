@@ -25,6 +25,7 @@ import test_studio  # noqa: E402,F401  (sets the one sandbox env before any trai
 import common  # noqa: E402
 import review  # noqa: E402
 import sealed  # noqa: E402
+import sheets  # noqa: E402
 import site_check as sc  # noqa: E402
 import site_finish  # noqa: E402
 import site_tasks as st  # noqa: E402
@@ -573,6 +574,15 @@ class Sets(CheckCase):
         self.refused("check_closed", st.save, "new", "T001", "blind", body([], [0, 4]))
         self.assertTrue(st.overview()[0]["closed"])
         self.assertFalse(st.work_left())
+
+    def test_no_sheet_for_an_ai_is_cut_from_a_sealed_tile(self):
+        """By its name, and by its content under another name."""
+        copy = common.RAW / "HE-osm5__0_0.jpg"
+        copy.write_bytes((self.tiles / "T001__0_0.jpg").read_bytes())
+        self.addCleanup(copy.unlink)
+        for image in (self.tiles / "T001__0_0.jpg", copy):
+            with self.subTest(image=image.name), mock.patch.object(sealed, "tile_hashes", return_value=frozenset({common.sha256_file(copy)})), self.assertRaisesRegex(SystemExit, "sheets.py: 1 tiles"):
+                sheets.render_sheet([(image, car(20, 20))])
 
     def test_unfinished_clicks_are_not_handed_out(self):
         st.save("new", "T001", "blind", body([point(100, 100)], [0], False))

@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import sealed
+
 PER_SHEET = 20
 COLS = 5
 CROP_PX = 112  # 11.2 m at 0.10 m/px: a car plus its neighbours
@@ -35,6 +37,7 @@ def crop_cell(tile: Image.Image, corners: list[list[float]], number: int) -> Ima
 
 def render_sheet(items: list[tuple[Path, list[list[float]]]]) -> Image.Image:
     """One sheet: (tile image, box corners) per crop, numbered from 1 in reading order."""
+    sealed.refuse(sorted({image for image, _ in items}), "sheets.py")
     rows = -(-len(items) // COLS)
     sheet = Image.new("RGB", (COLS * CELL_PX + (COLS - 1) * 4, rows * CELL_PX + (rows - 1) * 4), (255, 255, 255))
     cache: dict[Path, Image.Image] = {}
