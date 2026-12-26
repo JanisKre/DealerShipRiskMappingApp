@@ -803,7 +803,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run")
     ap.add_argument("--baseline", help="ONNX of the model to beat (default: the release the app pins, if found in export/)")
-    ap.add_argument("--margin", type=float, default=1.0, help="vehicles per site the candidate may be worse than the baseline (upper 95 % bound)")
+    ap.add_argument("--margin", type=float, default=1.0, help="vehicles per site the candidate may be worse than the baseline (upper 95 %% bound)")
     ap.add_argument("--partial-test", action="store_true", help="dry run on the finished test sites; never publishable")
     ap.add_argument("--repo-id", default="<owner>/dealer-vehicles-obb", help="Hugging Face repo id written into the card")
     ap.add_argument("--version", help="default: <date>-<run>")
