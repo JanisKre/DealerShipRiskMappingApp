@@ -92,7 +92,9 @@ new or swapped release on PyPI does not reach the machine by itself.
 packages that are no longer in it, delete `.venv` first. The ranges are in
 `requirements.txt` and `requirements-label.txt`; each lock names the command
 that compiles it. Dependabot raises `requirements.lock.txt`. Afterwards
-recompile the lock for Python 3.11, and after a torch update both.
+recompile the lock for Python 3.11, and after a torch or ultralytics update both.
+`check_locks.sh` (needs uv) says whether every lock can still be installed on
+Linux, Windows and macOS 15 or newer; CI runs it on every pull request.
 
 The scripts turn off Ultralytics' habit of installing packages by itself
 (`YOLO_AUTOINSTALL`, `common.py`). On macOS its export check would otherwise

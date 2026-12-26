@@ -332,6 +332,11 @@ class Locks(Folder):
             for entry in entries:
                 self.assertRegex(entry, r"^[\w.-]+==[\w.]+( ; [^\\]+?)?(\s+--hash=sha256:[0-9a-f]{64})+\s*$", name)
 
+    def test_every_lock_is_checked_for_installing(self):
+        script = (TRAINING / "check_locks.sh").read_text()
+        self.assertEqual(set(re.findall(r"^check (\S+)", script, re.MULTILINE)), set(self.LOCKS))
+        self.assertEqual({p.name for p in TRAINING.glob("requirements*lock*.txt")} - set(self.LOCKS), set())
+
     def test_the_two_locks_differ_only_where_python_does(self):
         def pins(name: str) -> dict[str, set[str]]:
             out: dict[str, set[str]] = {}
