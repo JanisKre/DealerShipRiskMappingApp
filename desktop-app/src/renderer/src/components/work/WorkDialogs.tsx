@@ -4,6 +4,7 @@ import { useMapStore } from "@renderer/store/mapStore";
 import { useWorkDialogStore } from "@renderer/store/workDialogStore";
 import { AddressDialog } from "./AddressDialog";
 import { BoundarySheetDialog } from "./BoundarySheetDialog";
+import { DealerCasesDialog } from "./DealerCasesDialog";
 import { ProposalsDialog } from "./ProposalsDialog";
 
 /** The work dialogs, reachable from every page (store/workDialogStore.ts). */
@@ -27,6 +28,8 @@ export function WorkDialogs(): React.JSX.Element | null {
       return <BoundarySheetDialog onClose={close} onOpenSite={openSite} />;
     case "proposals":
       return <ProposalsDialog onClose={close} />;
+    case "dealers":
+      return <DealerCasesDialog onClose={close} onOpenSite={openSite} />;
     case null:
       return null;
   }

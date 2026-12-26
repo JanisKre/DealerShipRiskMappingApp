@@ -1,38 +1,21 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
-import { notify } from "@renderer/lib/notify";
-import { Copy } from "lucide-react";
 import type { AnalyzedDealership } from "@shared/types";
-import {
-  buildQuestionnaire,
-  type Question,
-} from "@shared/dealer-questionnaire";
+import { openCase } from "@shared/dealer-case";
+import { buildQuestionnaire } from "@shared/dealer-questionnaire";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
-import { Button } from "@renderer/components/ui/button";
+import { DealerCaseEditor } from "@renderer/components/work/DealerCaseEditor";
+import { questionnaireText } from "@renderer/lib/dealerMail";
+import { newCase } from "@renderer/lib/newDealerCase";
 import { QuestionnaireAnswersSection } from "./AiInsightSections";
 import { ReplyPhotosSection } from "./ReplyPhotosSection";
-
-/** Plain text of the questionnaire: a greeting line and numbered questions. */
-export function questionnaireText(
-  t: TFunction,
-  name: string,
-  questions: Question[],
-): string {
-  return [
-    t("questionnaire.intro", { name }),
-    "",
-    ...questions.map(
-      (q, i) => `${i + 1}. ${t(`questionnaire.q.${q.id}`, q.values ?? {})}`,
-    ),
-  ].join("\n");
-}
 
 /**
  * Questions for the dealership, picked by fixed rules from what is missing
  * or uncertain here (estimated stock, high hail zone, boundary to check, old
- * image). Copied as text; the app sends nothing. With an AI provider, the
- * same questions can be reworded into a short message.
+ * image). Opened in the user's mail program or copied; the app sends nothing.
+ * With an AI provider, the same questions can be reworded into a short
+ * message and the reply sorted.
  */
 export function QuestionnaireSection({
   d,
@@ -41,9 +24,17 @@ export function QuestionnaireSection({
   const questions = useMemo(() => buildQuestionnaire(d), [d]);
   const text = questionnaireText(t, d.name, questions);
 
-  async function copy(value: string): Promise<void> {
-    await notify.copy(value, t("questionnaire.copied"));
-  }
+  // Stored with its first step, not by looking at the section. A closed case
+  // makes room for a new one with an id of its own.
+  const stored = openCase(d.dealerCases, "questionnaire");
+  const closed = d.dealerCases?.length ?? 0;
+  const [fresh, setFresh] = useState({
+    closed,
+    case: newCase("questionnaire"),
+  });
+  if (!stored && fresh.closed !== closed)
+    setFresh({ closed, case: newCase("questionnaire") });
+  const dealerCase = stored ?? fresh.case;
 
   return (
     <div className="space-y-3 text-sm">
@@ -60,16 +51,21 @@ export function QuestionnaireSection({
           </li>
         ))}
       </ol>
-      <Button variant="outline" size="sm" onClick={() => void copy(text)}>
-        <Copy /> {t("questionnaire.copy")}
-      </Button>
       <AiExplanation
         topic="questionnaire"
         siteId={d.id}
         facts={`Dealership: ${d.name}\n\n${text}`}
         label={t("questionnaire.reword")}
       />
-      <QuestionnaireAnswersSection d={d} questions={questions} />
+      <DealerCaseEditor key={dealerCase.id} d={d} dealerCase={dealerCase}>
+        {(reply) => (
+          <QuestionnaireAnswersSection
+            d={d}
+            questions={questions}
+            reply={reply}
+          />
+        )}
+      </DealerCaseEditor>
       <ReplyPhotosSection d={d} questions={questions} />
     </div>
   );

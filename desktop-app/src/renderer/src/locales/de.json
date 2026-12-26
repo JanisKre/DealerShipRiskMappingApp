@@ -3499,10 +3499,8 @@
   },
   "questionnaire": {
     "title": "Rückfragen an den Händler",
-    "description": "Fragen, die bei diesem Standort offen sind, nach festen Regeln ausgewählt. Zum Kopieren in eine eigene E-Mail; die App versendet nichts.",
+    "description": "Fragen, die bei diesem Standort offen sind, nach festen Regeln ausgewählt. Die App öffnet dein eigenes Mailprogramm mit dem Text; sie versendet selbst nichts.",
     "intro": "Rückfragen zum Standort {{name}}:",
-    "copy": "Als Text kopieren",
-    "copied": "Rückfragen in die Zwischenablage kopiert",
     "reword": "Als Nachricht formulieren",
     "q": {
       "hailProtection": "Gibt es auf dem Gelände Hagelschutz (Hagelnetze, Überdachungen)? Wenn ja: für wie viele Stellplätze?",
@@ -3526,7 +3524,7 @@
       "construction": "laut Standort-Fragen Baustelle auf dem Gelände"
     },
     "answers": {
-      "description": "Antwort des Händlers einfügen: Die KI ordnet die Textstellen den Fragen zu. Der eingefügte Text wird dafür an den KI-Anbieter gesendet.",
+      "description": "Die KI ordnet die Textstellen der Antwort den Fragen zu. Die Antwort wird dafür an den KI-Anbieter gesendet.",
       "placeholder": "Antwort des Händlers hier einfügen…",
       "extract": "Antworten zuordnen",
       "none": "In der Antwort wurde keine belegbare Aussage zu den Fragen gefunden.",
@@ -4341,7 +4339,9 @@
       "proposals_one": "{{count}} Vorschlag entscheiden",
       "proposals_other": "{{count}} Vorschläge entscheiden",
       "contractData_one": "Bei {{count}} prüffertigen Standort fehlt die Versicherungssumme oder der Selbstbehalt.",
-      "contractData_other": "Bei {{count}} prüffertigen Standorten fehlt die Versicherungssumme oder der Selbstbehalt."
+      "contractData_other": "Bei {{count}} prüffertigen Standorten fehlt die Versicherungssumme oder der Selbstbehalt.",
+      "dealers_one": "{{count}} Händlervorgang bearbeiten",
+      "dealers_other": "{{count}} Händlervorgänge bearbeiten"
     },
     "paused": {
       "screening": "Prüflauf angehalten am {{at}}",
@@ -4430,6 +4430,57 @@
       "failedStale": "Der Wert hat sich seitdem geändert, deshalb bleibt der neuere stehen.",
       "failedBusy": "Eine Analyse läuft. Versuche es danach noch einmal.",
       "failedOther": "Versuche es noch einmal; der Standort ist unverändert."
+    }
+  },
+  "dealerCase": {
+    "title": "Händlervorgänge",
+    "description": "Rückfragen und Schreiben nach Hagel, mit Frist und Antwort. Die App öffnet dein eigenes Mailprogramm; sie versendet selbst nichts und liest kein Postfach.",
+    "none": "Keine offenen Vorgänge.",
+    "group": {
+      "overdue_one": "{{count}} überfällig",
+      "overdue_other": "{{count}} überfällig",
+      "answered_one": "{{count}} Antwort auszuwerten",
+      "answered_other": "{{count}} Antworten auszuwerten",
+      "draft_one": "{{count}} Entwurf",
+      "draft_other": "{{count}} Entwürfe",
+      "sent_one": "{{count}} wartet auf Antwort",
+      "sent_other": "{{count}} warten auf Antwort"
+    },
+    "more_one": "und {{count}} weiterer",
+    "more_other": "und {{count}} weitere",
+    "draftHint": "Standorte mit einer eigenen offenen Frage, etwa einer unsicheren Zählung, für die es noch keine Rückfrage gibt.",
+    "draftQuestions_one": "{{count}} Rückfrage anlegen",
+    "draftQuestions_other": "{{count}} Rückfragen anlegen",
+    "topic": {
+      "questionnaire": "Rückfragen",
+      "hail": "Hagel am {{date}}"
+    },
+    "contact": "E-Mail-Adresse des Händlers",
+    "contactPlaceholder": "name@autohaus.de",
+    "openMail": "Als E-Mail öffnen",
+    "openReminder": "Erinnerung öffnen",
+    "copy": "Text kopieren",
+    "copied": "Text in die Zwischenablage kopiert",
+    "tooLongCopied": "Der Text ist zu lang für den Link und liegt in der Zwischenablage: Füge ihn in die E-Mail ein.",
+    "markSent": "Als gesendet markieren",
+    "markReminded": "Erinnerung gesendet",
+    "sentOn": "Gesendet am {{date}}. Antwort bis:",
+    "remindedOn": "Gesendet am {{date}}, Erinnerung am {{reminded}}. Antwort bis:",
+    "due": "Antwort bis",
+    "dueOn": "Frist {{date}}",
+    "reply": "Antwort des Händlers",
+    "saveReply": "Antwort speichern",
+    "close": "Erledigt",
+    "questionnaire": {
+      "subject": "Rückfragen zum Standort {{name}}"
+    },
+    "hail": {
+      "subject": "Hagel bei {{name}} am {{date}}",
+      "body": "Guten Tag,\n\ndas Wetterradar zeigte am {{date}} eine Hagelzelle über oder nahe Ihrem Standort {{name}}. Radar zeigt, wo Hagel wahrscheinlich war, nicht ob ein Schaden entstand. Bitte teilen Sie uns mit:\n\n1. Hat es bei Ihnen gehagelt, und wie groß waren die Körner etwa?\n2. Sind Fahrzeuge oder Gebäude beschädigt? Wenn ja: etwa wie viele Fahrzeuge?\n3. Wurden Fahrzeuge vor dem Unwetter unter Dach gestellt?\n\nFotos der Schäden helfen uns."
+    },
+    "reminder": {
+      "subject": "Erinnerung: {{subject}}",
+      "intro": "Auf unsere Nachricht vom {{date}} haben wir noch keine Antwort erhalten."
     }
   }
 }

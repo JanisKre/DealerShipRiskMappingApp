@@ -126,17 +126,18 @@ export interface PortfolioFileOptions {
   siteIds?: readonly string[];
 }
 
-/** A site without notes, review reason, editor and change history. */
+/** A site without notes, dealer contact, review reason, editor and history. */
 function withoutNotes<
   T extends Pick<
     AnalyzedDealership,
-    "notes" | "notesUpdatedAt" | "review" | "history"
+    "notes" | "notesUpdatedAt" | "review" | "history" | "dealerCases"
   >,
 >(site: T): T {
   const {
     notes: _notes,
     notesUpdatedAt: _at,
     history: _history,
+    dealerCases: _dealerCases,
     ...rest
   } = site;
   if (!site.review) return rest as T;

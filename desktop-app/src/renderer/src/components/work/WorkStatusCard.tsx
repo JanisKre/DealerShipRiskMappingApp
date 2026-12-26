@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Play } from "lucide-react";
 import type { RunRecord } from "@shared/agent-runs";
+import { needsAction } from "@shared/dealer-case";
+import { localDay } from "@shared/event-notice";
 import { WORK_STEPS, type WorkStep } from "@shared/readiness";
 import { Button } from "@renderer/components/ui/button";
 import { Card } from "@renderer/components/ui/card";
@@ -37,6 +39,14 @@ export function WorkStatusCard({
   const proposals = useAppStore(
     (s) => s.proposals.filter((p) => p.status === "open").length,
   );
+  const dealers = useAppStore((s) => {
+    const today = localDay(Date.now());
+    return s.dealerships.reduce(
+      (n, d) =>
+        n + (d.dealerCases ?? []).filter((c) => needsAction(c, today)).length,
+      0,
+    );
+  });
   const runs = useAppStore((s) => s.runs);
   const paused = runs.filter((r) => r.status === "paused");
   if (!work || work.total === 0) return null;
@@ -48,6 +58,7 @@ export function WorkStatusCard({
   };
   const extra: Array<{ dialog: WorkDialog; count: number }> = [
     { dialog: "proposals", count: proposals },
+    { dialog: "dealers", count: dealers },
   ];
   const steps = WORK_STEPS.filter((step) => work.open[step].length > 0);
   return (

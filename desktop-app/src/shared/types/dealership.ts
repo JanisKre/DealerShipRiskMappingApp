@@ -9,6 +9,7 @@ import {
   EDITOR_SHORT_NAME_MAX_LENGTH,
   REVIEW_REASON_MAX_LENGTH,
 } from "../constants";
+import { DealerCasesSchema } from "../dealer-case";
 import { AnswerSourceSchema, SiteAnswersSchema } from "../site-questions";
 import { isHttpWebsiteUrl, WEBSITE_SOURCES } from "../website";
 import { NatCatAssessmentSchema } from "./evidence";
@@ -285,5 +286,11 @@ export const DealershipInputSchema = z.object({
    * nor the hail EAL.
    */
   siteAnswers: SiteAnswersSchema.optional(),
+  /**
+   * Messages to the dealership and its replies (shared/dealer-case.ts).
+   * Working material like the notes: not part of any AI context, and in a
+   * portfolio file only together with the notes.
+   */
+  dealerCases: DealerCasesSchema.optional(),
 });
 export type DealershipInput = z.infer<typeof DealershipInputSchema>;

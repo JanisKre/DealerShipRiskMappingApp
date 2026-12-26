@@ -103,6 +103,22 @@ export type HailEventDetail = z.infer<typeof HailEventDetailSchema>;
 /** A hail spell ends after this long without a hail cell. */
 export const EVENT_GAP_MS = 3 * 60 * 60 * 1000;
 
+/**
+ * Radar events that are over and ended after `since`, oldest first. An event
+ * is over once the archive reaches `EVENT_GAP_MS` past its last cell; until
+ * then it can still grow. One rule for the agent gateway and the hail watch.
+ */
+export function finishedRadarEvents(
+  events: readonly HailEventSummary[],
+  archiveTo: number,
+  since: number,
+): HailEventSummary[] {
+  const settled = archiveTo - EVENT_GAP_MS;
+  return events
+    .filter((e) => e.source === "radar" && e.end > since && e.end <= settled)
+    .sort((a, b) => a.end - b.end);
+}
+
 /** Most cells one event may carry (import limit and IPC guard). */
 export const MAX_EVENT_CELLS = 50_000;
 /** Largest GeoJSON file accepted for an import. */

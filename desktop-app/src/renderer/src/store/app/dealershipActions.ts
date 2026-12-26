@@ -8,6 +8,7 @@ import { withoutKey, withChange, withChanges } from "./helpers";
 import { editHistory } from "@shared/renewal";
 import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
+import { withCase } from "@shared/dealer-case";
 import { sameHandCounts } from "@shared/review-signals";
 import type { AnalyzedDealership, DealershipChange } from "@shared/types";
 
@@ -60,6 +61,7 @@ export function dealershipActions(
   | "setReviewDecision"
   | "setBoundaryPeriods"
   | "setSiteAnswer"
+  | "saveDealerCases"
   | "recordSiteAnswers"
   | "setAiCommentary"
   | "recordHandCounts"
@@ -207,6 +209,24 @@ export function dealershipActions(
                 ...(before != null ? { before } : {}),
                 ...(after != null ? { after } : {}),
               });
+        }),
+      }));
+      await get().saveSession();
+    },
+
+    saveDealerCases: async (entries) => {
+      if (entries.length === 0) return;
+      set((s) => ({
+        dealerships: s.dealerships.map((d) => {
+          const own = entries.filter((e) => e.siteId === d.id);
+          if (own.length === 0) return d;
+          return {
+            ...d,
+            dealerCases: own.reduce(
+              (cases, e) => withCase(cases, e.dealerCase),
+              d.dealerCases ?? [],
+            ),
+          };
         }),
       }));
       await get().saveSession();

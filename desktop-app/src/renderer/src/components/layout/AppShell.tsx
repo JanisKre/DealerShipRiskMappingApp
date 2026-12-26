@@ -41,6 +41,7 @@ import {
   useUpdateStatus,
 } from "@renderer/components/settings/AppSupportCard";
 import { PortfolioSwitcher } from "@renderer/components/layout/PortfolioSwitcher";
+import { useHailWatch } from "@renderer/lib/hailWatch";
 import { WorkDialogs } from "@renderer/components/work/WorkDialogs";
 import { ThemeToggle } from "@renderer/components/theme/ThemeToggle";
 import { HintButton } from "@renderer/components/ui/hint-button";
@@ -175,6 +176,12 @@ function BoundaryImpactToast(): null {
   useEffect(() => {
     showImpact();
   }, [at]);
+  return null;
+}
+
+/** Drafts letters after hail (lib/hailWatch.ts), on every page. */
+function HailWatchController(): null {
+  useHailWatch();
   return null;
 }
 
@@ -341,6 +348,7 @@ export function AppShell(): React.JSX.Element {
       <AgentControlBridge />
       <ProxyAuthDialog />
       <WorkDialogs />
+      <HailWatchController />
       <BoundaryImpactToast />
       <NarrowWindowWatcher />
       <Sidebar collapsible="icon">

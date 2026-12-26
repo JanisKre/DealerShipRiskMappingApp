@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EVENT_GAP_MS } from "@shared/hail-events";
+import { EVENT_GAP_MS, finishedRadarEvents } from "@shared/hail-events";
 import { RADAR_HAIL_RADIUS_KM } from "@shared/radar-hail";
 import type { Session } from "@shared/types";
 import { resolvePortfolio, type GatewayData } from "./gateway-data";
@@ -199,9 +199,11 @@ export function pollEvents(
 
   const settled = archive.to - EVENT_GAP_MS;
   const limit = Math.min(maxEvents ?? DEFAULT_EVENTS, MAX_EVENTS);
-  const candidates = (data.hailEvents?.() ?? [])
-    .filter((e) => e.source === "radar" && e.end > from && e.end <= settled)
-    .sort((a, b) => a.end - b.end);
+  const candidates = finishedRadarEvents(
+    data.hailEvents?.() ?? [],
+    archive.to,
+    from,
+  );
   const events: Occurrence[] = [];
   for (const [i, event] of candidates.entries()) {
     const found = occurrence(

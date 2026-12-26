@@ -4,7 +4,7 @@ import { create } from "zustand";
  * Which work dialog is open (components/work/WorkDialogs.tsx). In a store,
  * because the dashboard, the map and a finished run all lead to them.
  */
-export type WorkDialog = "addresses" | "boundaries" | "proposals";
+export type WorkDialog = "addresses" | "boundaries" | "proposals" | "dealers";
 
 interface WorkDialogState {
   open: WorkDialog | null;

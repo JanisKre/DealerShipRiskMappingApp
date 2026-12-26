@@ -39,17 +39,15 @@ import {
   type SiteCheck,
   type SiteCheckResult,
 } from "@shared/site-check";
-import {
-  REPLY_MAX_CHARS,
-  type QuestionnaireAnswer,
-} from "@shared/questionnaire-answers";
+import type { QuestionnaireAnswer } from "@shared/questionnaire-answers";
+import { proposalBasis, type Proposal } from "@shared/proposals";
 import type { Question } from "@shared/dealer-questionnaire";
 import { AiWaiting } from "@renderer/components/ai/AiWaiting";
 import { AiExplanation } from "@renderer/components/ai/AiExplanation";
 import { LlmErrorMessage } from "@renderer/components/ai/LlmSetupNotice";
 import { Badge } from "@renderer/components/ui/badge";
 import { Button } from "@renderer/components/ui/button";
-import { Textarea } from "@renderer/components/ui/textarea";
+import { ProposalList } from "@renderer/components/work/ProposalList";
 import { useLlmReady } from "@renderer/lib/useLlmReady";
 import { useAppStore } from "@renderer/store/appStore";
 import { Disclosure } from "./detail/shared";
@@ -551,26 +549,35 @@ export function SiteCheckSection({
 // --- Dealership reply → answers -----------------------------------------------
 
 /**
- * Paste the dealership's reply; the AI assigns passages to the questions
- * asked. Only answers whose quote is literally in the reply are shown.
- * Rendered only with an AI provider.
+ * The AI assigns passages of the dealership's reply to the questions asked.
+ * Only answers whose quote is literally in the reply are shown. What they say
+ * about a site question becomes a proposal the user accepts one by one.
+ * Rendered only with an AI provider; the reply field stands above it.
  */
 export function QuestionnaireAnswersSection({
   d,
   questions,
+  reply,
 }: Readonly<{
   d: AnalyzedDealership;
   questions: Question[];
+  reply: string;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const ready = useLlmReady("json");
-  const [reply, setReply] = useState("");
   const [answers, setAnswers] = useState<QuestionnaireAnswer[] | null>(null);
   /** The model that assigned the answers, named in the note. */
   const [answersModel, setAnswersModel] = useState<string | null>(null);
   const { busy, run, cancel } = useCancellableAiRequest();
   const [error, setError] = useState<string | null>(null);
   const appendNote = useAppendNote(d);
+  const addProposals = useAppStore((s) => s.addProposals);
+  const allProposals = useAppStore((s) => s.proposals);
+  const proposals = allProposals.filter(
+    (p) => p.siteId === d.id && p.change.kind === "dealerAnswer",
+  );
+  // The sorting belongs to the reply it was made from.
+  useEffect(() => setAnswers(null), [reply]);
 
   if (!ready) return null;
 
@@ -591,6 +598,7 @@ export function QuestionnaireAnswersSection({
       if (result === AI_REQUEST_CANCELLED) return;
       setAnswers(result.answers);
       setAnswersModel(result.model ?? null);
+      await addProposals(proposalsFrom(d, result.answers, result.model));
     } catch (err) {
       setError(errorText(err));
     }
@@ -610,17 +618,6 @@ export function QuestionnaireAnswersSection({
       <p className="text-xs text-muted-foreground">
         {t("questionnaire.answers.description")}
       </p>
-      <Textarea
-        value={reply}
-        maxLength={REPLY_MAX_CHARS}
-        rows={4}
-        placeholder={t("questionnaire.answers.placeholder")}
-        aria-label={t("questionnaire.answers.placeholder")}
-        onChange={(e) => {
-          setReply(e.target.value);
-          setAnswers(null);
-        }}
-      />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -672,6 +669,36 @@ export function QuestionnaireAnswersSection({
           </Button>
         </div>
       )}
+      {proposals.length > 0 && <ProposalList proposals={proposals} />}
     </div>
+  );
+}
+
+/** What the answers say about site questions, as proposals. */
+function proposalsFrom(
+  d: AnalyzedDealership,
+  answers: QuestionnaireAnswer[],
+  model: string | undefined,
+): Proposal[] {
+  return answers.flatMap((a) =>
+    (a.states ?? []).map(({ question, value }) => {
+      const change = {
+        kind: "dealerAnswer" as const,
+        question,
+        value,
+        quote: a.quote,
+      };
+      return {
+        id: crypto.randomUUID(),
+        siteId: d.id,
+        at: new Date().toISOString(),
+        source: "ai" as const,
+        ...(model ? { by: model } : {}),
+        change,
+        reason: "reply",
+        basis: proposalBasis(change, d),
+        status: "open" as const,
+      };
+    }),
   );
 }

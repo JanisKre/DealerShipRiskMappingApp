@@ -3499,10 +3499,8 @@
   },
   "questionnaire": {
     "title": "Questions for the dealership",
-    "description": "Questions that are open at this location, picked by fixed rules. Copy them into your own e-mail; the app sends nothing.",
+    "description": "Questions that are open at this location, picked by fixed rules. The app opens your own mail program with the text; it sends nothing itself.",
     "intro": "Questions about the location {{name}}:",
-    "copy": "Copy as text",
-    "copied": "Questions copied to the clipboard",
     "reword": "Write as a message",
     "q": {
       "hailProtection": "Is there hail protection on the lot (hail nets, canopies)? If so, for how many parking spaces?",
@@ -3526,7 +3524,7 @@
       "construction": "the site questions report construction on the lot"
     },
     "answers": {
-      "description": "Paste the dealership's reply: the AI assigns its passages to the questions. The pasted text is sent to the AI provider for this.",
+      "description": "The AI assigns the passages of the reply to the questions. The reply is sent to the AI provider for this.",
       "placeholder": "Paste the dealership's reply here…",
       "extract": "Assign answers",
       "none": "No statement on the questions could be found and backed by a quote in the reply.",
@@ -4341,7 +4339,9 @@
       "proposals_one": "Decide {{count}} proposal",
       "proposals_other": "Decide {{count}} proposals",
       "contractData_one": "{{count}} ready location has no sum insured or no deductible.",
-      "contractData_other": "{{count}} ready locations have no sum insured or no deductible."
+      "contractData_other": "{{count}} ready locations have no sum insured or no deductible.",
+      "dealers_one": "{{count}} dealer message to handle",
+      "dealers_other": "{{count}} dealer messages to handle"
     },
     "paused": {
       "screening": "Screening run stopped on {{at}}",
@@ -4430,6 +4430,57 @@
       "failedStale": "The value has changed since, so the newer one stays.",
       "failedBusy": "An analysis is running. Try again when it is done.",
       "failedOther": "Try again; the location is unchanged."
+    }
+  },
+  "dealerCase": {
+    "title": "Dealer messages",
+    "description": "Questions and letters after hail, with due day and reply. The app opens your own mail program; it sends nothing itself and reads no mailbox.",
+    "none": "No open messages.",
+    "group": {
+      "overdue_one": "{{count}} overdue",
+      "overdue_other": "{{count}} overdue",
+      "answered_one": "{{count}} reply to read",
+      "answered_other": "{{count}} replies to read",
+      "draft_one": "{{count}} draft",
+      "draft_other": "{{count}} drafts",
+      "sent_one": "{{count}} waiting for a reply",
+      "sent_other": "{{count}} waiting for a reply"
+    },
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "draftHint": "Locations with a question of their own, such as an uncertain count, and no questionnaire yet.",
+    "draftQuestions_one": "Draft {{count}} questionnaire",
+    "draftQuestions_other": "Draft {{count}} questionnaires",
+    "topic": {
+      "questionnaire": "Questions",
+      "hail": "Hail on {{date}}"
+    },
+    "contact": "Dealer's email address",
+    "contactPlaceholder": "name@dealership.com",
+    "openMail": "Open as email",
+    "openReminder": "Open reminder",
+    "copy": "Copy text",
+    "copied": "Text copied to the clipboard",
+    "tooLongCopied": "The text is too long for the link and is in the clipboard: paste it into the email.",
+    "markSent": "Mark as sent",
+    "markReminded": "Reminder sent",
+    "sentOn": "Sent on {{date}}. Reply due:",
+    "remindedOn": "Sent on {{date}}, reminder on {{reminded}}. Reply due:",
+    "due": "Reply due",
+    "dueOn": "due {{date}}",
+    "reply": "Dealer's reply",
+    "saveReply": "Save reply",
+    "close": "Done",
+    "questionnaire": {
+      "subject": "Questions about your location {{name}}"
+    },
+    "hail": {
+      "subject": "Hail near {{name}} on {{date}}",
+      "body": "Hello,\n\nweather radar showed a hail cell over or near your location {{name}} on {{date}}. Radar shows where hail was likely, not whether there was damage. Please let us know:\n\n1. Did it hail at your site, and about how large were the stones?\n2. Are vehicles or buildings damaged? If so: about how many vehicles?\n3. Were vehicles moved under cover before the storm?\n\nPhotos of the damage help us."
+    },
+    "reminder": {
+      "subject": "Reminder: {{subject}}",
+      "intro": "We have not received a reply to our message of {{date}} yet."
     }
   }
 }

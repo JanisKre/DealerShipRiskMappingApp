@@ -229,6 +229,7 @@ function mergeReanalysis(
     review: latest.review,
     // Answers given while the run went are in the stored site only.
     siteAnswers: latest.siteAnswers,
+    dealerCases: latest.dealerCases,
     // A link found by this run fills an empty slot only.
     website: latest.website ?? site.website,
     websiteSource: latest.website ? latest.websiteSource : site.websiteSource,

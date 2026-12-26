@@ -104,6 +104,46 @@ describe("site check", () => {
   });
 });
 
+describe("groundAnswers with a quoted question", () => {
+  const question = "Gibt es Hagelnetze auf dem Gelände?";
+  const answer = (
+    quote: string,
+    states?: { question: string; value: string }[],
+  ): Parameters<typeof groundAnswers>[0][number] => ({
+    questionId: "hailProtection",
+    answer: "Ja.",
+    quote,
+    states,
+  });
+
+  it("does not take the question for the dealer's words", () => {
+    const reply = `> 1. Gibt es Hagelnetze\n> auf dem Gelände?\nJa, über der Hauptfläche.`;
+    const ground = (quote: string): number =>
+      groundAnswers([answer(quote)], reply, ["hailProtection"], [question])
+        .length;
+    expect(ground("Gibt es Hagelnetze auf dem Gelände")).toBe(0);
+    expect(ground("auf dem Gelände? Ja, über der Hauptfläche")).toBe(0);
+    expect(ground("Ja, über der Hauptfläche")).toBe(1);
+  });
+
+  it("keeps only statements that belong to the question", () => {
+    const [found] = groundAnswers(
+      [
+        answer("Ja, über der Hauptfläche", [
+          { question: "hailNet", value: "yes" },
+          { question: "hailNet", value: "no" },
+          { question: "construction", value: "yes" },
+          { question: "canopy", value: "maybe" },
+          { question: "boundaryFits", value: "yes" },
+        ]),
+      ],
+      "Ja, über der Hauptfläche.",
+      ["hailProtection"],
+    );
+    expect(found.states).toEqual([{ question: "hailNet", value: "yes" }]);
+  });
+});
+
 describe("groundAnswers", () => {
   const reply =
     "Guten Tag,\nwir haben Hagelnetze über 80 Stellplätzen.\nNachts stehen etwa 60 Fahrzeuge draußen.";

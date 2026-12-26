@@ -3499,10 +3499,8 @@
   },
   "questionnaire": {
     "title": "Questions au concessionnaire",
-    "description": "Questions ouvertes pour ce site, choisies selon des règles fixes. À copier dans votre propre e-mail ; l’application n’envoie rien.",
+    "description": "Questions ouvertes pour ce site, choisies par des règles fixes. L'application ouvre votre propre messagerie avec le texte ; elle n'envoie rien elle-même.",
     "intro": "Questions sur le site {{name}} :",
-    "copy": "Copier en texte",
-    "copied": "Questions copiées dans le presse-papiers",
     "reword": "Rédiger en message",
     "q": {
       "hailProtection": "Le site dispose-t-il d’une protection contre la grêle (filets, auvents) ? Si oui, pour combien de places ?",
@@ -3526,7 +3524,7 @@
       "construction": "selon les questions sur le site, chantier sur le terrain"
     },
     "answers": {
-      "description": "Collez la réponse du concessionnaire : l'IA attribue les passages aux questions. Le texte collé est envoyé au fournisseur d'IA.",
+      "description": "L'IA associe les passages de la réponse aux questions. La réponse est envoyée pour cela au fournisseur d'IA.",
       "placeholder": "Collez ici la réponse du concessionnaire…",
       "extract": "Attribuer les réponses",
       "none": "Aucune affirmation étayée par une citation n'a été trouvée dans la réponse.",
@@ -4341,7 +4339,9 @@
       "proposals_one": "Décider de {{count}} proposition",
       "proposals_other": "Décider de {{count}} propositions",
       "contractData_one": "{{count}} site prêt n'a pas de somme assurée ou de franchise.",
-      "contractData_other": "{{count}} sites prêts n'ont pas de somme assurée ou de franchise."
+      "contractData_other": "{{count}} sites prêts n'ont pas de somme assurée ou de franchise.",
+      "dealers_one": "{{count}} échange avec un concessionnaire à traiter",
+      "dealers_other": "{{count}} échanges avec des concessionnaires à traiter"
     },
     "paused": {
       "screening": "Contrôle interrompu le {{at}}",
@@ -4430,6 +4430,57 @@
       "failedStale": "La valeur a changé depuis ; la plus récente est conservée.",
       "failedBusy": "Une analyse est en cours. Réessayez ensuite.",
       "failedOther": "Réessayez ; le site est inchangé."
+    }
+  },
+  "dealerCase": {
+    "title": "Échanges avec les concessionnaires",
+    "description": "Questions et courriers après la grêle, avec échéance et réponse. L'application ouvre votre propre messagerie ; elle n'envoie rien et ne lit aucune boîte.",
+    "none": "Aucun échange en cours.",
+    "group": {
+      "overdue_one": "{{count}} en retard",
+      "overdue_other": "{{count}} en retard",
+      "answered_one": "{{count}} réponse à traiter",
+      "answered_other": "{{count}} réponses à traiter",
+      "draft_one": "{{count}} brouillon",
+      "draft_other": "{{count}} brouillons",
+      "sent_one": "{{count}} en attente de réponse",
+      "sent_other": "{{count}} en attente de réponse"
+    },
+    "more_one": "et {{count}} autre",
+    "more_other": "et {{count}} autres",
+    "draftHint": "Sites ayant une question propre, par exemple un comptage incertain, sans questionnaire pour l'instant.",
+    "draftQuestions_one": "Préparer {{count}} questionnaire",
+    "draftQuestions_other": "Préparer {{count}} questionnaires",
+    "topic": {
+      "questionnaire": "Questions",
+      "hail": "Grêle du {{date}}"
+    },
+    "contact": "Adresse e-mail du concessionnaire",
+    "contactPlaceholder": "nom@concession.fr",
+    "openMail": "Ouvrir comme e-mail",
+    "openReminder": "Ouvrir la relance",
+    "copy": "Copier le texte",
+    "copied": "Texte copié dans le presse-papiers",
+    "tooLongCopied": "Le texte est trop long pour le lien et se trouve dans le presse-papiers : collez-le dans l'e-mail.",
+    "markSent": "Marquer comme envoyé",
+    "markReminded": "Relance envoyée",
+    "sentOn": "Envoyé le {{date}}. Réponse avant le :",
+    "remindedOn": "Envoyé le {{date}}, relance le {{reminded}}. Réponse avant le :",
+    "due": "Réponse avant le",
+    "dueOn": "échéance {{date}}",
+    "reply": "Réponse du concessionnaire",
+    "saveReply": "Enregistrer la réponse",
+    "close": "Terminé",
+    "questionnaire": {
+      "subject": "Questions sur votre site {{name}}"
+    },
+    "hail": {
+      "subject": "Grêle près de {{name}} le {{date}}",
+      "body": "Bonjour,\n\nle radar météo a montré le {{date}} une cellule de grêle au-dessus ou à proximité de votre site {{name}}. Le radar indique où la grêle était probable, pas si des dommages ont eu lieu. Merci de nous indiquer :\n\n1. A-t-il grêlé chez vous, et quelle était la taille approximative des grêlons ?\n2. Des véhicules ou des bâtiments sont-ils endommagés ? Si oui : combien de véhicules environ ?\n3. Des véhicules ont-ils été mis à l'abri avant l'orage ?\n\nDes photos des dommages nous aident."
+    },
+    "reminder": {
+      "subject": "Relance : {{subject}}",
+      "intro": "Nous n'avons pas encore reçu de réponse à notre message du {{date}}."
     }
   }
 }

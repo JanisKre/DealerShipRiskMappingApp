@@ -17,6 +17,7 @@ import type {
 } from "@shared/types";
 import { type PortfolioMergeResult } from "@shared/portfolio-merge";
 import type { RunRecord } from "@shared/agent-runs";
+import type { DealerCase } from "@shared/dealer-case";
 import type { Proposal } from "@shared/proposals";
 import type { RenewalMatchBy } from "@shared/renewal";
 import type { WaybackImage } from "@shared/imagery-wayback";
@@ -363,6 +364,13 @@ export interface AppState {
     question: SiteQuestionId,
     value: string | null,
     source: "underwriter" | "dealer",
+  ) => Promise<void>;
+  /**
+   * Adds or replaces messages to dealerships (shared/dealer-case.ts), one
+   * entry per location and case, and saves.
+   */
+  saveDealerCases: (
+    entries: ReadonlyArray<{ siteId: string; dealerCase: DealerCase }>,
   ) => Promise<void>;
   /** Stores the answers of a model run (one engine, one image) and saves. */
   recordSiteAnswers: (id: string, answers: SiteAnswer[]) => Promise<void>;
