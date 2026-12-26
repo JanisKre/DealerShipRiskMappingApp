@@ -31,6 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import sealed
 from common import DATA, NEGATIVE_PREFIX, TARGET_GSD_M, TILE_PX
 from fetch_tiles import SERVICES, USER_AGENT
 from select_sites import distance_m
@@ -78,6 +79,7 @@ def main() -> None:
     else:
         print("note: no data/sites.csv — cannot keep negatives away from dealership sites")
 
+    dealers += sealed.sealed_places()
     rng = random.Random(args.seed)
     by_state: dict[str, list[tuple[str, float, float]]] = {}
     for state in sorted(SERVICES):

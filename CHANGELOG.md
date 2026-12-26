@@ -91,6 +91,10 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Runs can be resumed** after a restart, and show what they sent to the AI.
 - **Other AI tools can propose changes** (MCP: `list_open_work`,
   `get_proposals`, `propose_change`). Only you can accept them, in the app.
+- **Training tools, sealed test set:** new test sites for the next vehicle
+  model are drawn at random, loaded under neutral names and kept away from
+  every script that trains or suggests labels. Sample size, analysis and what
+  may be claimed are fixed beforehand (docs/vehicle-model-sealed-test.md).
 - **Training tools:** an experiment log (`experiment.py`) in which a training's
   question, metric and stop rule are written down first, a manifest for every
   dataset, and model passports that are written when a training starts.

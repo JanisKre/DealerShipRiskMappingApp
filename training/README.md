@@ -343,6 +343,25 @@ Label test sites with the same care as val, and check every box on the tile
 check: the suggestions come from our own model, and confirming them without
 looking would bias the test set towards it.
 
+### The sealed test set for the next model
+
+The test sites above are known by now: their ids are in the public report.
+They stay a regression set. A new claim is tested on 60 new sites that no
+model and no AI sees before the one final score. Method, sample size and
+analysis are fixed in `docs/vehicle-model-sealed-test.md`:
+
+```bash
+python sealed.py draw ../datasets/data/car_dealerships_germany_500.csv --avoid avoid.csv
+python sealed.py fetch && python sealed.py check
+python sealed.py release-tasks            # the owner clicks them in the studio
+python sealed.py status
+```
+
+The draw happens once and lands in `data/sealed/` (private, local). The
+tiles are called `T001__0_0.jpg`; every script that trains, pre-labels,
+previews or packs stops when it meets one, also under another name. AI
+agents never open `data/sealed/raw`.
+
 ### Checking the validation labels
 
 Thresholds are chosen on the validation sites, so a vehicle missing there

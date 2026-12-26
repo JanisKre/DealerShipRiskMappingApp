@@ -32,6 +32,7 @@ import re
 from collections import defaultdict
 from datetime import date
 
+import sealed
 from common import DATA, TEST_SITES
 from fetch_tiles import SERVICES
 
@@ -132,7 +133,8 @@ def main() -> None:
         rng.shuffle(candidates)
 
     chosen: list[tuple[str, dict]] = []
-    near = [(float(r["lat"]), float(r["lon"])) for r in existing]
+    # Sealed test sites count as taken, without saying which they are.
+    near = [(float(r["lat"]), float(r["lon"])) for r in existing] + sealed.sealed_places()
     too_close = 0
     # Round-robin over states so every region is represented.
     while len(chosen) < args.count and any(by_state.values()):

@@ -62,19 +62,19 @@ TILE_META = DATA / "tile_meta.csv"
 META_COLUMNS = ["tile", "state", "kind", "service", "layer", "native_gsd_m", "licence", "fetched", "fetched_note"]
 
 
-def read_tile_meta() -> dict[str, dict]:
-    if not TILE_META.exists():
+def read_tile_meta(path: Path = TILE_META) -> dict[str, dict]:
+    if not path.exists():
         return {}
-    with TILE_META.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8") as f:
         return {r["tile"]: r for r in csv.DictReader(f)}
 
 
-def append_tile_meta(rows: list[dict]) -> None:
+def append_tile_meta(rows: list[dict], path: Path = TILE_META) -> None:
     if not rows:
         return
-    new = not TILE_META.exists()
-    TILE_META.parent.mkdir(parents=True, exist_ok=True)
-    with TILE_META.open("a", newline="", encoding="utf-8") as f:
+    new = not path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=META_COLUMNS)
         if new:
             w.writeheader()
@@ -154,6 +154,35 @@ def site_grid(lat: float, lon: float, radius: float) -> tuple[int, float, float,
     return n, cx - n * edge / 2, cy + n * edge / 2, edge
 
 
+def fetch_site(state: str, lat: float, lon: float, out: Path, sid: str, *, radius: float = 80, meta: Path = TILE_META, sealed: bool = False) -> tuple[int, list[tuple[str, str]]]:
+    """Loads the missing tiles of one site as `<sid>__<row>_<col>.jpg`: (number loaded, [(tile, error)])."""
+    import sealed as sealed_set  # lazy: sealed.py reads SERVICES from here
+
+    if not sealed and sealed_set.near_sealed(lat, lon):
+        raise SystemExit(f"{sid} lies within {sealed_set.MIN_DISTANCE_M:.0f} m of a sealed test site: its tiles are not loaded (sealed.py)")
+    kind, url, layer, _, _ = SERVICES[state]
+    n, x0, y1, edge = site_grid(lat, lon, radius)
+    cache: dict = {}
+    loaded, errors = 0, []
+    for row in range(n):
+        for col in range(n):
+            path = out / f"{sid}__{row}_{col}.jpg"
+            if path.exists():
+                continue
+            bbox = (x0 + col * edge, y1 - (row + 1) * edge, x0 + (col + 1) * edge, y1 - row * edge)
+            try:
+                img = wms_tile(url, layer, bbox) if kind == "wms" else xyz_tile(url, layer, bbox, cache)
+                if looks_empty(img):
+                    raise RuntimeError("empty image (no coverage?)")
+                img.save(path, quality=95)
+                append_tile_meta([meta_row(path.name, state, dt.date.today().isoformat())], meta)
+                loaded += 1
+            except Exception as err:  # noqa: BLE001 — keep going, report per tile
+                errors.append((path.name, str(err)))
+            time.sleep(0.2)  # be polite to public services
+    return loaded, errors
+
+
 def looks_empty(img: Image.Image) -> bool:
     """Blank/no-coverage responses are a single colour."""
     return max(ImageStat.Stat(img).stddev) < 3
@@ -175,7 +204,6 @@ def main() -> None:
         return
     if not args.sites_csv:
         ap.error("sites_csv is required")
-    today = dt.date.today().isoformat()
 
     with open(args.sites_csv, newline="") as f:
         sites = list(csv.DictReader(f))
@@ -185,29 +213,13 @@ def main() -> None:
         if state not in SERVICES:
             print(f"skip {site['id']}: no service for state {state!r}")
             continue
-        kind, url, layer, _, licence = SERVICES[state]
         sid = f"{state}-{site['id']}".replace("__", "_").replace("/", "-")
-        lat, lon = float(site["lat"]), float(site["lon"])
         radius = float(site.get("radius_m") or args.radius)
-        n, x0, y1, edge = site_grid(lat, lon, radius)
-        cache: dict = {}
-        for row in range(n):
-            for col in range(n):
-                path = out / f"{sid}__{row}_{col}.jpg"
-                if path.exists():
-                    continue
-                bbox = (x0 + col * edge, y1 - (row + 1) * edge, x0 + (col + 1) * edge, y1 - row * edge)
-                try:
-                    img = wms_tile(url, layer, bbox) if kind == "wms" else xyz_tile(url, layer, bbox, cache)
-                    if looks_empty(img):
-                        raise RuntimeError("empty image (no coverage?)")
-                    img.save(path, quality=95)
-                    append_tile_meta([meta_row(path.name, state, today)])
-                except Exception as err:  # noqa: BLE001 — keep going, report per tile
-                    failed += 1
-                    print(f"  {path.name}: {err}")
-                time.sleep(0.2)  # be polite to public services
-        print(f"[{i}/{len(sites)}] {sid}: {n}x{n} tiles ({licence})")
+        loaded, errors = fetch_site(state, float(site["lat"]), float(site["lon"]), out, sid, radius=radius)
+        failed += len(errors)
+        for name, err in errors:
+            print(f"  {name}: {err}")
+        print(f"[{i}/{len(sites)}] {sid}: {loaded} tiles loaded ({SERVICES[state][4]})")
     print(f"done, {failed} tiles failed" if failed else "done")
 
 

@@ -39,12 +39,12 @@ import checkpoints
 import experiment
 import passport
 import snapshot
-from common import DATA, EXPORT, ROOT, RUNS, find_base_weights, is_app_site, sha256_file, site_of, write_json_atomic
+from common import DATA, EXPORT, ROOT, RUNS, SEALED_KEY, find_base_weights, is_app_site, sha256_file, site_of, write_json_atomic
 
 CODE = [
     "common.py", "train.py", "train_candidates.py", "evaluate.py", "stats.py", "test_ledger.py",
     "passport.py", "snapshot.py", "licences.py", "fetch_tiles.py", "checkpoints.py", "geometry.py",
-    "app_benchmark.py", "experiment.py",
+    "app_benchmark.py", "experiment.py", "sealed.py", "select_sites.py",
     "requirements.lock.txt", "requirements.lock-py311.txt",
 ]
 RUN_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # as studio.py accepts it
@@ -78,6 +78,8 @@ def cmd_pack(args) -> None:
     if not (dataset / "images" / "train").exists():
         raise SystemExit("no data/dataset — run make_dataset.py first")
     names = {p.name for split in ("train", "val") for kind in ("images", "labels") for p in (dataset / kind / split).glob("*")}
+    if any(SEALED_KEY.match(n) for n in names):
+        raise SystemExit("the dataset holds tiles of the sealed test set: nothing is packed (sealed.py)")
     if from_app := {site_of(Path(n)) for n in names if is_app_site(n)}:
         raise SystemExit(f"the dataset holds {len(from_app)} sites from the app: they do not leave this machine. Train here, or build a dataset without them")
     if not (dataset / "manifest.json").exists():

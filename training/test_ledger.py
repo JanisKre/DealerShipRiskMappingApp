@@ -22,7 +22,7 @@ from common import DATA, test_sites, write_json_atomic
 
 LEDGER = DATA / "studio" / "test-ledger.json"
 # Purposes under which release_candidate.py looks at the test sites for a new model.
-CANDIDATE_PURPOSES = ("release-candidate", "release-candidate-tiles")
+CANDIDATE_PURPOSES = ("release-candidate", "release-candidate-tiles", "release-candidate-sealed")
 
 
 def entries() -> list[dict]:

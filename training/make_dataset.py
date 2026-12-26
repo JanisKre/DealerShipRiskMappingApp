@@ -79,6 +79,7 @@ pass --accept-changed-tiles.
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 import hashlib
 import random
@@ -88,6 +89,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageStat
 
+import sealed
 from common import (
     CLASS_NAMES,
     DATA,
@@ -171,6 +173,16 @@ def label_report(labels: dict[str, tuple[str, TileLabels]]) -> dict:
             out["duplicates"] += [{"tile": tile, "split": split, "corners": points(poly)} for _, poly in found.dropped]
             out["suspects"] += [{"tile": tile, "split": split, "iou": round(v, 3), "corners": [points(a), points(b)]} for a, b, v in found.suspects]
     return out
+
+
+def site_places(sites: set[str]) -> list[tuple[str, float, float]]:
+    """(site, lat, lon) of the sites in use, from the lists their tiles were loaded with."""
+    out = []
+    for name in ("sites.csv", "app_sites.csv", "negatives.csv"):
+        if (DATA / name).exists():
+            with (DATA / name).open(newline="", encoding="utf-8") as f:
+                out += [(f"{r.get('state')}-{r['id']}", float(r["lat"]), float(r["lon"])) for r in csv.DictReader(f)]
+    return [row for row in out if row[0] in sites]
 
 
 def split_manifest(dataset: Path, split: str) -> dict:
@@ -399,6 +411,7 @@ def main() -> None:
         raise SystemExit(f"only {len(sites)} sites fully ticked — finish at least 5 (better 40+) first ('Kachel fertig' on every tile of a site in the studio, or label.py)")
 
     own = sorted(p for p in RAW.glob("*.jpg") if site_of(p) in reviewed)
+    sealed.refuse(own, "make_dataset.py", site_places({site_of(p) for p in own}))
     public_dir = DATA / "public" / "images"
     public = [] if args.no_public else sorted(p for p in public_dir.glob("*.jpg") if label_path(p).exists())
 

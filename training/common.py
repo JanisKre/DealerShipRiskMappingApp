@@ -79,6 +79,11 @@ TEST_SITES = DATA / "test_sites.txt"
 VAL_SITES = DATA / "val_sites.txt"
 # Older datasets kept the list inside the dataset folder; read as a fallback only.
 LEGACY_VAL_SITES = DATA / "dataset" / "val_sites.txt"
+# The sealed test set (sealed.py): new sites nobody and nothing sees before the final score.
+SEALED = DATA / "sealed"
+SEALED_KEY = re.compile(r"^T\d{3}(?![0-9A-Za-z])")
+if any((p / "SEALED").exists() for p in (DATA, *DATA.parents)):
+    raise SystemExit("TRAINING_DATA_DIR points into the sealed test set: no script works in there (sealed.py)")
 # A data folder holding this file is a blind labelling folder (gold.py): no model
 # suggestions may be written into it.
 BLIND_MARKER = DATA / "BLIND"
@@ -224,8 +229,12 @@ def xanylabeling_convert(task: str, labels: Path, output: Path) -> None:
 
 
 def site_of(path: Path) -> str:
-    """Site id encoded in a tile filename (`<site>__<row>_<col>.jpg`)."""
-    return path.stem.split("__", 1)[0]
+    """Site id encoded in a tile filename (`<site>__<row>_<col>.jpg`). Every script that trains,
+    pre-labels, reviews or evaluates asks this first, so this is where sealed tiles stop."""
+    site = Path(path).stem.split("__", 1)[0]
+    if SEALED_KEY.match(site):
+        raise SystemExit(f"{site} belongs to the sealed test set: no script may use its tiles (sealed.py)")
+    return site
 
 
 # DLR 3K Munich tiles (convert_public.py) are ~0.13 m/px aerial images.

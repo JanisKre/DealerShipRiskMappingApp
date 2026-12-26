@@ -36,6 +36,7 @@ import math
 import sqlite3
 from pathlib import Path
 
+import sealed
 from autolabel import AUTOLABEL, read_tile
 from common import APP_DB, DATA, TILE_PX, lonlat_to_3857, write_json_atomic
 from fetch_tiles import SERVICES, site_grid
@@ -120,7 +121,7 @@ def cmd_sites(args) -> None:
     if not db.exists():
         raise SystemExit(f"app database not found: {db}")
     sites, feedback, skipped = collect(read_dealerships(db))
-    skipped["near a site in sites.csv"] = drop_near_known(sites, feedback, known_sites())
+    skipped["near a site in sites.csv"] = drop_near_known(sites, feedback, known_sites() + sealed.sealed_places())
     DATA.mkdir(exist_ok=True)
     with open(SITES_CSV, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["id", "lat", "lon", "state", "radius_m"])

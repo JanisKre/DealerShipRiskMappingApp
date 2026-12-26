@@ -22,6 +22,7 @@ from pathlib import Path
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
+import sealed  # noqa: E402
 from checkpoints import load_model  # noqa: E402
 from common import DATA, TILE_PX, label_path, reviewed_sites, site_of, write_classes_file, write_obb_labels  # noqa: E402
 
@@ -41,8 +42,9 @@ def main() -> None:
     args = ap.parse_args()
 
     imgsz = args.imgsz or (448 if args.classes == "dota" else 640)
-    model = load_model(args.model)
     images = sorted(Path(args.images).glob("*.jpg"))
+    sealed.refuse(images, "prelabel.py")
+    model = load_model(args.model)
     done = reviewed_sites()
     todo = [p for p in images if site_of(p) not in done and (args.overwrite or not label_path(p).exists())]
     print(f"{len(todo)} of {len(images)} tiles to label ({len(done)} reviewed sites left untouched)")

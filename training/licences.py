@@ -3,7 +3,7 @@
 release_candidate.py writes these into the model card and the NOTICE file; the
 dataset card uses the same table. Wording follows each provider's own note
 (WMS capabilities or licence page) as read on 2026-12-08; HB, MV, BY, SN and SL
-were checked on the providers' own pages on 2026-12-12 (see VERIFIED_FROM).
+were checked on the providers' own pages on 2026-12-12, ST on 2026-12-26 (see VERIFIED_FROM).
 `verified` is False where the licence was taken from a secondary source and must
 be checked on the provider's page before a publication. Not legal advice.
 
@@ -30,7 +30,7 @@ IMAGERY = {
     "BY": ("CC BY 4.0", "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", True),
     "SN": ("dl-de/by-2-0", "© GeoSN ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", True),
     "SL": ("dl-de/by-2-0", "© GeoBasis DE/LVGL-SL ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", True),
-    "ST": ("dl-de/by-2-0", "© GeoBasis-DE / LVermGeo ST ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", False),
+    "ST": ("dl-de/by-2-0", "© GeoBasis-DE / LVermGeo ST ({year}), dl-de/by-2-0 (Daten geändert)", "https://www.govdata.de/dl-de/by-2-0", True),
 }
 
 # Where a licence was verified (provider's own page or service metadata, 2026-12-12).
@@ -45,6 +45,8 @@ VERIFIED_FROM = {
     "capabilities (dl-de/by-2-0, source note GeoSN)",
     "SL": "https://geoportal.saarland.de/app-article/geobasisdatenuebersicht/ (DOP20: dl-de/by-2-0, "
     "© GeoBasis DE/LVGL-SL (Jahr))",
+    "ST": "https://www.lvermgeo.sachsen-anhalt.de/datei/anzeigen/id/3567,501/nutzungsbedingungen_b.pdf (version 5.0, section 2: "
+    "open data under dl-de/by-2-0, provider to be named © GeoBasis-DE / LVermGeo ST; read on 2026-12-26)",
 }
 
 # Everything a model can inherit through its start weights or training data.

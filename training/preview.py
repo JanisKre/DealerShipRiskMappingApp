@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import sealed
 from common import DATA, label_path, read_obb_labels
 
 COLOURS = {0: (0, 255, 102), 1: (255, 150, 0)}
@@ -26,6 +27,7 @@ def main() -> None:
 
     src = Path(args.path)
     tiles = [src] if src.is_file() else sorted(p for p in src.glob("*.jpg") if label_path(p).exists())[: args.limit]
+    sealed.refuse(tiles, "preview.py")
     out = DATA / "preview"
     out.mkdir(parents=True, exist_ok=True)
     for tile in tiles:

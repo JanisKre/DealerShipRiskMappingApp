@@ -978,13 +978,15 @@ def main() -> None:
 
 
 def default_baseline() -> Path | None:
-    """The ONNX of the release the app pins, if its folder is in export/."""
+    """The ONNX file the app pins, wherever export/ holds it: known by its checksum, not its folder."""
     try:
-        tag = json.loads(RELEASE_PIN.read_text())["tag"]
-    except (FileNotFoundError, KeyError, ValueError):
+        pin = json.loads(RELEASE_PIN.read_text())
+        wanted = next(f["sha256"] for f in pin["files"] if f["name"] == f"{MODEL}.onnx")
+    except (FileNotFoundError, KeyError, ValueError, StopIteration):
         return None
-    path = EXPORT / f"release-{tag}" / f"{MODEL}.onnx"
-    return path if path.exists() else None
+    places = [*sorted(EXPORT.glob(f"release-*/{MODEL}.onnx")), *sorted(CANDIDATES.glob(f"*/hub/{MODEL}.onnx"))]
+    places.sort(key=lambda p: pin["version"] not in p.parts)  # revisions of a version share the file
+    return next((p for p in places if p.with_suffix(".json").exists() and sha256_file(p) == wanted), None)
 
 
 if __name__ == "__main__":

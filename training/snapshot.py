@@ -28,6 +28,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import sealed
 from common import DATA, RAW, sha256_file
 
 HISTORY = DATA / ".label-history"
@@ -51,6 +52,10 @@ TRACKED = [
     "studio/test-ledger.json",
     "studio/experiments.jsonl",
     "site-check/*.json",
+    "site-tasks/*/*.json",
+    "sealed/*.json",
+    "sealed/tiles.sha256",
+    "sealed/tile_meta.csv",
 ]
 TILE_HASHES = DATA / "tiles.sha256"
 
@@ -104,6 +109,8 @@ def changed_tiles(now: dict[str, str] | None = None) -> list[str]:
 def write_tile_hashes(accept: bool = False) -> list[str]:
     """Writes tiles.sha256. Returns the changed tiles; unless `accept` they keep their old hash."""
     now, before = current_hashes(), recorded_hashes()
+    if set(now.values()) & sealed.tile_hashes():
+        raise SystemExit("data/raw holds a tile of the sealed test set — remove it first (sealed.py)")
     changed = changed_tiles(now)
     if not accept:
         now.update({name: before[name] for name in changed})
