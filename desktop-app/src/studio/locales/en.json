@@ -14,7 +14,8 @@
       "overview": "Overview",
       "label": "Label",
       "training": "Training",
-      "models": "Models"
+      "models": "Models",
+      "check": "Validation"
     },
     "sandbox": "Sandbox",
     "sandboxData": "Data: {{data}}",
@@ -71,7 +72,17 @@
     "path_invalid": "Invalid path.",
     "job_lost": "The step stopped: the studio or the computer was shut down, or the process was killed.",
     "answers_invalid": "The answers are not valid.",
-    "quick_held_out": "Test sites are not answered in the quick check but tile by tile."
+    "quick_held_out": "Test and validation sites are not answered in the quick check: confirming whole pages hides gaps.",
+    "check_not_drawn": "The validation check is not prepared yet (site_check.py draw).",
+    "check_rules_open": "Confirm the labeling rules first.",
+    "check_site_unknown": "This is not a finished validation site.",
+    "check_blind_first": "This site belongs to the blind control: click there first, then search.",
+    "check_blind_closed": "The blind control of this site is closed: the search has already shown where labels are.",
+    "check_pass_open": "Look at the whole site first, then its questions come.",
+    "check_sections_open": "Not all nine sections have been looked at yet.",
+    "check_question_gone": "This question no longer exists. The list is loaded again.",
+    "check_applied": "The answers for this site are already in the labels.",
+    "check_invalid": "The data is invalid ({{detail}})."
   },
   "duration": {
     "minutes_one": "about {{count}} minute",
@@ -430,8 +441,8 @@
     "undo": "Last page back",
     "stale_one": "{{count, number}} answer not saved: the box has changed meanwhile. The questions were loaded again.",
     "stale_other": "{{count, number}} answers not saved: the boxes have changed meanwhile. The questions were loaded again.",
-    "heldOut_one": "{{count, number}} question about test sites is left out: you check test sites tile by tile.",
-    "heldOut_other": "{{count, number}} questions about test sites are left out: you check test sites tile by tile.",
+    "heldOut_one": "{{count, number}} question about test and validation sites is left out: you check those sites tile by tile.",
+    "heldOut_other": "{{count, number}} questions about test and validation sites are left out: you check those sites tile by tile.",
     "done": "All questions answered",
     "doneLater_one": "Done except {{count, number}} question for later",
     "doneLater_other": "Done except {{count, number}} questions for later",
@@ -442,7 +453,7 @@
     "finishAnswered_other": "Accept {{count, number}} answered tiles",
     "finishTitle_one": "Accept {{count, number}} tile?",
     "finishTitle_other": "Accept {{count, number}} tiles?",
-    "finishText": "Your answers go into the labels of these tiles. Tiles without an open question are included. Afterwards they can no longer be changed in the audit. Test sites stay open.",
+    "finishText": "Your answers go into the labels of these tiles. Tiles without an open question are included. Afterwards they can no longer be changed in the audit. Test and validation sites stay open.",
     "finishConfirm": "Accept",
     "finished_one": "{{count, number}} tile accepted.",
     "finished_other": "{{count, number}} tiles accepted."
@@ -553,5 +564,114 @@
     "pinnedText": "The app now ships <b>{{tag}}</b>. Still to do: create the model release and commit the change:",
     "copy": "Copy",
     "copied": "Copied."
+  },
+  "check": {
+    "notReady": "Not prepared yet",
+    "notReadyHint": "Run “python site_check.py draw” once: it draws the sites of the blind control. Finished validation sites: {{count, number}}.",
+    "rulesTitle": "First: the labeling rules",
+    "rulesIntro": "Draft. Read the rules once. They apply to all three steps; please do not change them midway.",
+    "rulesApprove": "Use these rules",
+    "rulesChange": "Should something be different? Then do not confirm yet and say what to change.",
+    "rules": "Labeling rules",
+    "rule": {
+      "count": {
+        "title": "What counts",
+        "text": "Cars, vans, trucks, buses and motorhomes. Anywhere in the image, also on the road and next door. No motorcycles."
+      },
+      "seam": {
+        "title": "One vehicle, one click",
+        "text": "Click roughly in the middle. The dashed line only divides the view: click a vehicle on it once."
+      },
+      "border": {
+        "title": "Cut off at the edge of the image",
+        "text": "Counts when about a third or more is visible (about 1.5 m of a car). Do not click thinner remains."
+      },
+      "hidden": {
+        "title": "Hidden or in the shade",
+        "text": "Counts when a visible part shows that a vehicle stands there. If you only suspect it, for example from the gap in the row: “Cannot tell”."
+      },
+      "moving": {
+        "title": "Moving",
+        "text": "Counts, also when half transparent or blurred. The same car twice in the image: only once."
+      },
+      "trailer": {
+        "title": "Trailers",
+        "text": "Caravans and closed trailers count, because from above they can hardly be told from vans. Flat, open trailers do not count. A truck with its trailer: one vehicle. Cars on a car carrier count one by one."
+      },
+      "not": {
+        "title": "What does not count",
+        "text": "Containers, pallets, boats, construction machines, forklifts, skylights and air conditioners."
+      }
+    },
+    "step": {
+      "blind": "1 Control",
+      "search": "2 Search",
+      "questions": "3 Questions"
+    },
+    "stepHint": {
+      "blind": "Drawn sites with nothing marked in: click every vehicle.",
+      "search": "Labeled vehicles are covered in purple: click only what is left.",
+      "questions": "One question after the other. Only sites you have finished looking at come up."
+    },
+    "control": {
+      "confirm": "The search found little: answer the control’s questions first",
+      "enough": "The search is good enough",
+      "blindAll": "The search is not good enough: now click every site as in the control"
+    },
+    "controlNone": "The control found no vehicle without a label.",
+    "controlShare": "Of {{gaps, number}} vehicles without a label from the control, the search found {{found, number}} ({{share}}). 70% are needed.",
+    "sitesDone": "{{done, number}} / {{total, number}} sites done",
+    "waitsForControl": "control first",
+    "noSite": "Nothing to do here.",
+    "siteSaved": "Site done.",
+    "how": {
+      "blind": "Click every vehicle once, also beyond the dashed line. A click on a point removes it. Wheel: zoom, drag: move. Shift + click: cannot tell.",
+      "search": "Click every vehicle that is not covered in purple. A click on a point removes it. Wheel: zoom, drag: move. Shift + click: cannot tell."
+    },
+    "readOnly": "View only: this step is closed for the site.",
+    "clickMeans": "A click means",
+    "vehicle": "Vehicle",
+    "noVehicle": "No vehicle",
+    "unsure": "Cannot tell",
+    "brighten": "Brighten shadows",
+    "outlines": "Outlines only",
+    "masked": "There is a label here already. “Outlines only” (M) shows what is under it.",
+    "sections": "Sections",
+    "section": "Section {{n}}",
+    "sectionSeen": "Section {{n}}, looked at",
+    "canvas": "Site {{site}}, section {{n}}",
+    "canvasQuestion": "Site {{site}}, place of the question",
+    "previous": "Previous section",
+    "undo": "Undo",
+    "back": "Back to the last question",
+    "points_one": "{{count, number}} vehicle clicked",
+    "points_other": "{{count, number}} vehicles clicked",
+    "pointsUnsure_one": "{{count, number}} cannot tell",
+    "pointsUnsure_other": "{{count, number}} cannot tell",
+    "save": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Not saved, trying again"
+    },
+    "sectionDone": "Section {{n}} done",
+    "siteDone": "Site done",
+    "ask": "Is this a vehicle?",
+    "askTwin": "Is the pink box a vehicle of its own?",
+    "twinYes": "Own vehicle",
+    "twinNo": "Belongs to the other",
+    "why": {
+      "blind": "Clicked in the control, not in the search.",
+      "disputed": "Someone had doubts here before.",
+      "missing": "A model thinks a label is missing here. It is often wrong.",
+      "seam": "Two labels at a tile edge, perhaps only one vehicle.",
+      "duplicate": "Two labels lie on top of each other; the other one is dashed in orange.",
+      "label": "No model sees this label.",
+      "unseen": "You did not click this label in the control."
+    },
+    "questionKeys": "H brightens shadows, M hides the boxes, the wheel zooms.",
+    "allAnswered": "All questions answered",
+    "allAnsweredHint": "Once control and search are done too, “site_check.py apply” puts the answers into the labels. Until then nothing has changed there.",
+    "none": "No questions yet",
+    "noneHint": "They appear once a site has been looked at completely."
   }
 }

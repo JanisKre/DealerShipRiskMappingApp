@@ -178,11 +178,17 @@ class QuickCheck(unittest.TestCase):
             studio.save_answers("label", [self.answer(0, "car", stem="../../etc")])
         self.assertEqual(err.exception.code, "tile_unknown")
 
-    def test_test_sites_stay_a_tile_by_tile_job(self):
+    def test_test_and_validation_sites_stay_a_tile_by_tile_job(self):
+        for split in (common.TEST_SITES, common.VAL_SITES):
+            with self.subTest(split=split.name):
+                shutil.rmtree(DATA, ignore_errors=True)
+                self.check_excluded(split)
+
+    def check_excluded(self, split: Path) -> None:
         write_tile(review.AUTOLABEL, self.STEM, [box()])
         write_tile(review.AUTOLABEL_AUDIT, self.STEM, [])
         raw_label(self.STEM, 1)
-        common.TEST_SITES.write_text("BY-osm7\n")
+        split.write_text("BY-osm7\n")
         out = studio.quick_questions("label")
         self.assertEqual((out["questions"], out["boxes"], out["heldOut"]), ([], {}, 1))
         with self.assertRaises(studio.ApiError) as err:

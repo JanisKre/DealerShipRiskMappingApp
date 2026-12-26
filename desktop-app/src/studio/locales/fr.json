@@ -14,7 +14,8 @@
       "overview": "Vue d’ensemble",
       "label": "Annoter",
       "training": "Entraînement",
-      "models": "Modèles"
+      "models": "Modèles",
+      "check": "Validation"
     },
     "sandbox": "Bac à sable",
     "sandboxData": "Données : {{data}}",
@@ -71,7 +72,17 @@
     "path_invalid": "Chemin invalide.",
     "job_lost": "L’étape s’est arrêtée : le studio ou l’ordinateur a été arrêté, ou le processus a été interrompu.",
     "answers_invalid": "Les réponses ne sont pas valides.",
-    "quick_held_out": "Les sites de test ne se traitent pas dans la vérification rapide, mais tuile par tuile."
+    "quick_held_out": "Les sites de test et de validation ne se traitent pas dans la vérification rapide : confirmer des pages entières cache les oublis.",
+    "check_not_drawn": "Le contrôle de la validation n’est pas encore préparé (site_check.py draw).",
+    "check_rules_open": "Confirme d’abord les règles d’étiquetage.",
+    "check_site_unknown": "Ce n’est pas un site de validation terminé.",
+    "check_blind_first": "Ce site fait partie du contrôle à l’aveugle : clique d’abord là, puis cherche.",
+    "check_blind_closed": "Le contrôle à l’aveugle de ce site est clos : la recherche a déjà montré où sont les étiquettes.",
+    "check_pass_open": "Regarde d’abord tout le site, ses questions viennent ensuite.",
+    "check_sections_open": "Les neuf sections n’ont pas encore toutes été regardées.",
+    "check_question_gone": "Cette question n’existe plus. La liste est rechargée.",
+    "check_applied": "Les réponses de ce site sont déjà dans les étiquettes.",
+    "check_invalid": "Les données ne sont pas valides ({{detail}})."
   },
   "duration": {
     "minutes_one": "environ {{count}} minute",
@@ -430,8 +441,8 @@
     "undo": "Annuler la page",
     "stale_one": "{{count, number}} réponse non enregistrée : la boîte a changé entre-temps. Les questions ont été rechargées.",
     "stale_other": "{{count, number}} réponses non enregistrées : les boîtes ont changé entre-temps. Les questions ont été rechargées.",
-    "heldOut_one": "{{count, number}} question sur les sites de test n’est pas ici : ces sites se vérifient tuile par tuile.",
-    "heldOut_other": "{{count, number}} questions sur les sites de test ne sont pas ici : ces sites se vérifient tuile par tuile.",
+    "heldOut_one": "{{count, number}} question sur les sites de test et de validation n’est pas ici : ces sites se vérifient tuile par tuile.",
+    "heldOut_other": "{{count, number}} questions sur les sites de test et de validation ne sont pas ici : ces sites se vérifient tuile par tuile.",
     "done": "Toutes les questions ont une réponse",
     "doneLater_one": "Terminé, sauf {{count, number}} question pour plus tard",
     "doneLater_other": "Terminé, sauf {{count, number}} questions pour plus tard",
@@ -442,7 +453,7 @@
     "finishAnswered_other": "Reprendre {{count, number}} tuiles traitées",
     "finishTitle_one": "Reprendre {{count, number}} tuile ?",
     "finishTitle_other": "Reprendre {{count, number}} tuiles ?",
-    "finishText": "Tes réponses vont dans les étiquettes de ces tuiles. Les tuiles sans question ouverte sont comprises. Ensuite, elles ne peuvent plus être modifiées dans l’audit. Les sites de test restent ouverts.",
+    "finishText": "Tes réponses vont dans les étiquettes de ces tuiles. Les tuiles sans question ouverte sont comprises. Ensuite, elles ne peuvent plus être modifiées dans l’audit. Les sites de test et de validation restent ouverts.",
     "finishConfirm": "Reprendre",
     "finished_one": "{{count, number}} tuile reprise.",
     "finished_other": "{{count, number}} tuiles reprises."
@@ -553,5 +564,114 @@
     "pinnedText": "L’app livre maintenant <b>{{tag}}</b>. Reste à créer la version du modèle et à committer la modification :",
     "copy": "Copier",
     "copied": "Copié."
+  },
+  "check": {
+    "notReady": "Pas encore préparé",
+    "notReadyHint": "Lance une fois « python site_check.py draw » : les sites du contrôle à l’aveugle sont tirés au sort. Sites de validation terminés : {{count, number}}.",
+    "rulesTitle": "D’abord : les règles d’étiquetage",
+    "rulesIntro": "Brouillon. Lis les règles une fois. Elles valent pour les trois étapes ; n’en change plus en cours de route.",
+    "rulesApprove": "Appliquer ces règles",
+    "rulesChange": "Quelque chose à changer ? Alors ne confirme pas encore et dis quoi.",
+    "rules": "Règles d’étiquetage",
+    "rule": {
+      "count": {
+        "title": "Ce qui compte",
+        "text": "Voitures, fourgons, camions, bus et camping-cars. Partout sur l’image, aussi sur la route et chez le voisin. Pas de motos."
+      },
+      "seam": {
+        "title": "Un véhicule, un clic",
+        "text": "Clique à peu près au milieu. La ligne pointillée ne fait que diviser la vue : un véhicule dessus se clique une fois."
+      },
+      "border": {
+        "title": "Coupé au bord de l’image",
+        "text": "Compte si environ un tiers ou plus est visible (environ 1,5 m d’une voiture). Ne clique pas les restes plus minces."
+      },
+      "hidden": {
+        "title": "Caché ou à l’ombre",
+        "text": "Compte si une partie visible montre qu’un véhicule est là. Si tu le supposes seulement, par exemple à cause du vide dans la rangée : « Impossible à dire »."
+      },
+      "moving": {
+        "title": "En mouvement",
+        "text": "Compte, même à moitié transparent ou flou. La même voiture deux fois sur l’image : une seule fois."
+      },
+      "trailer": {
+        "title": "Remorques",
+        "text": "Les caravanes et les remorques fermées comptent, car vues d’en haut elles se distinguent à peine des fourgons. Les remorques plates et ouvertes ne comptent pas. Un camion avec sa remorque : un véhicule. Les voitures sur un porte-voitures comptent une par une."
+      },
+      "not": {
+        "title": "Ce qui ne compte pas",
+        "text": "Conteneurs, palettes, bateaux, engins de chantier, chariots élévateurs, fenêtres de toit et climatiseurs."
+      }
+    },
+    "step": {
+      "blind": "1 Contrôle",
+      "search": "2 Recherche",
+      "questions": "3 Questions"
+    },
+    "stepHint": {
+      "blind": "Sites tirés au sort, sans aucun marquage : clique chaque véhicule.",
+      "search": "Les véhicules étiquetés sont couverts en violet : clique seulement ce qui reste.",
+      "questions": "Une question après l’autre. Seuls les sites que tu as fini de regarder apparaissent."
+    },
+    "control": {
+      "confirm": "La recherche a trouvé peu : réponds d’abord aux questions du contrôle",
+      "enough": "La recherche suffit",
+      "blindAll": "La recherche ne suffit pas : clique maintenant tous les sites comme au contrôle"
+    },
+    "controlNone": "Le contrôle n’a trouvé aucun véhicule sans étiquette.",
+    "controlShare": "Sur {{gaps, number}} véhicules sans étiquette du contrôle, la recherche en a trouvé {{found, number}} ({{share}}). Il en faut 70 %.",
+    "sitesDone": "{{done, number}} / {{total, number}} sites terminés",
+    "waitsForControl": "contrôle d’abord",
+    "noSite": "Rien à faire ici.",
+    "siteSaved": "Site terminé.",
+    "how": {
+      "blind": "Clique chaque véhicule une fois, aussi au-delà de la ligne pointillée. Un clic sur un point l’enlève. Molette : zoom, glisser : déplacer. Maj + clic : impossible à dire.",
+      "search": "Clique chaque véhicule qui n’est pas couvert en violet. Un clic sur un point l’enlève. Molette : zoom, glisser : déplacer. Maj + clic : impossible à dire."
+    },
+    "readOnly": "Lecture seule : cette étape est close pour ce site.",
+    "clickMeans": "Un clic signifie",
+    "vehicle": "Véhicule",
+    "noVehicle": "Pas un véhicule",
+    "unsure": "Impossible à dire",
+    "brighten": "Éclaircir les ombres",
+    "outlines": "Contours seuls",
+    "masked": "Il y a déjà une étiquette ici. « Contours seuls » (M) montre ce qu’il y a dessous.",
+    "sections": "Sections",
+    "section": "Section {{n}}",
+    "sectionSeen": "Section {{n}}, regardée",
+    "canvas": "Site {{site}}, section {{n}}",
+    "canvasQuestion": "Site {{site}}, endroit de la question",
+    "previous": "Section précédente",
+    "undo": "Annuler",
+    "back": "Question précédente",
+    "points_one": "{{count, number}} véhicule cliqué",
+    "points_other": "{{count, number}} véhicules cliqués",
+    "pointsUnsure_one": "{{count, number}} impossible à dire",
+    "pointsUnsure_other": "{{count, number}} impossibles à dire",
+    "save": {
+      "saving": "Enregistrement…",
+      "saved": "Enregistré",
+      "failed": "Non enregistré, nouvel essai"
+    },
+    "sectionDone": "Section {{n}} terminée",
+    "siteDone": "Site terminé",
+    "ask": "Est-ce un véhicule ?",
+    "askTwin": "Le cadre rose est-il un véhicule à part ?",
+    "twinYes": "Véhicule à part",
+    "twinNo": "Fait partie de l’autre",
+    "why": {
+      "blind": "Cliqué au contrôle, pas à la recherche.",
+      "disputed": "Quelqu’un avait déjà un doute ici.",
+      "missing": "Un modèle pense qu’il manque une étiquette ici. Il se trompe souvent.",
+      "seam": "Deux étiquettes au bord d’une tuile, peut-être un seul véhicule.",
+      "duplicate": "Deux étiquettes se superposent ; l’autre est en pointillé orange.",
+      "label": "Aucun modèle ne voit cette étiquette.",
+      "unseen": "Tu n’as pas cliqué cette étiquette au contrôle."
+    },
+    "questionKeys": "H éclaircit les ombres, M masque les cadres, la molette zoome.",
+    "allAnswered": "Toutes les questions ont une réponse",
+    "allAnsweredHint": "Une fois le contrôle et la recherche terminés, « site_check.py apply » reporte les réponses dans les étiquettes. D’ici là, rien n’y a changé.",
+    "none": "Pas encore de questions",
+    "noneHint": "Elles apparaissent dès qu’un site a été entièrement regardé."
   }
 }

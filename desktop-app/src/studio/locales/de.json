@@ -14,7 +14,8 @@
       "overview": "Übersicht",
       "label": "Labeln",
       "training": "Training",
-      "models": "Modelle"
+      "models": "Modelle",
+      "check": "Validierung"
     },
     "sandbox": "Sandbox",
     "sandboxData": "Daten: {{data}}",
@@ -71,7 +72,17 @@
     "path_invalid": "Ungültiger Pfad.",
     "job_lost": "Der Schritt lief nicht weiter: das Studio oder der Rechner wurde beendet, oder der Prozess wurde abgebrochen.",
     "answers_invalid": "Die Antworten sind ungültig.",
-    "quick_held_out": "Teststandorte werden nicht in der Schnellprüfung beantwortet, sondern Kachel für Kachel."
+    "quick_held_out": "Test- und Validierungsstandorte werden nicht in der Schnellprüfung beantwortet: Ganze Seiten zu bestätigen verdeckt Lücken.",
+    "check_not_drawn": "Die Prüfung der Validierung ist noch nicht vorbereitet (site_check.py draw).",
+    "check_rules_open": "Zuerst die Label-Regeln bestätigen.",
+    "check_site_unknown": "Das ist kein fertiger Validierungsstandort.",
+    "check_blind_first": "Dieser Standort gehört zur Blindkontrolle: zuerst dort klicken, dann suchen.",
+    "check_blind_closed": "Die Blindkontrolle dieses Standorts ist zu: Der Suchlauf hat schon gezeigt, wo Labels sind.",
+    "check_pass_open": "Erst den Standort fertig ansehen, dann kommen seine Fragen.",
+    "check_sections_open": "Es sind noch nicht alle neun Abschnitte angesehen.",
+    "check_question_gone": "Diese Frage gibt es nicht mehr. Die Liste wird neu geladen.",
+    "check_applied": "Die Antworten dieses Standorts sind schon in den Labels.",
+    "check_invalid": "Die Angaben sind ungültig ({{detail}})."
   },
   "duration": {
     "minutes_one": "etwa {{count}} Minute",
@@ -430,8 +441,8 @@
     "undo": "Letzte Seite zurück",
     "stale_one": "{{count, number}} Antwort nicht gespeichert: Die Box hat sich inzwischen geändert. Die Fragen sind neu geladen.",
     "stale_other": "{{count, number}} Antworten nicht gespeichert: Die Boxen haben sich inzwischen geändert. Die Fragen sind neu geladen.",
-    "heldOut_one": "{{count, number}} Frage zu Teststandorten fehlt hier: Teststandorte prüfst du Kachel für Kachel.",
-    "heldOut_other": "{{count, number}} Fragen zu Teststandorten fehlen hier: Teststandorte prüfst du Kachel für Kachel.",
+    "heldOut_one": "{{count, number}} Frage zu Test- und Validierungsstandorten fehlt hier: Diese Standorte prüfst du Kachel für Kachel.",
+    "heldOut_other": "{{count, number}} Fragen zu Test- und Validierungsstandorten fehlen hier: Diese Standorte prüfst du Kachel für Kachel.",
     "done": "Alle Fragen beantwortet",
     "doneLater_one": "Fertig bis auf {{count, number}} Frage für später",
     "doneLater_other": "Fertig bis auf {{count, number}} Fragen für später",
@@ -442,7 +453,7 @@
     "finishAnswered_other": "{{count, number}} beantwortete Kacheln übernehmen",
     "finishTitle_one": "{{count, number}} Kachel übernehmen?",
     "finishTitle_other": "{{count, number}} Kacheln übernehmen?",
-    "finishText": "Deine Antworten gehen in die Labels dieser Kacheln. Kacheln ohne offene Frage sind dabei. Danach lassen sie sich im Audit nicht mehr ändern. Teststandorte bleiben offen.",
+    "finishText": "Deine Antworten gehen in die Labels dieser Kacheln. Kacheln ohne offene Frage sind dabei. Danach lassen sie sich im Audit nicht mehr ändern. Test- und Validierungsstandorte bleiben offen.",
     "finishConfirm": "Übernehmen",
     "finished_one": "{{count, number}} Kachel übernommen.",
     "finished_other": "{{count, number}} Kacheln übernommen."
@@ -553,5 +564,114 @@
     "pinnedText": "Ausgeliefert wird jetzt <b>{{tag}}</b>. Noch den Modell-Release anlegen und die Änderung committen:",
     "copy": "Kopieren",
     "copied": "Kopiert."
+  },
+  "check": {
+    "notReady": "Noch nicht vorbereitet",
+    "notReadyHint": "Einmal „python site_check.py draw“ ausführen: Es lost die Standorte der Blindkontrolle aus. Fertige Validierungsstandorte: {{count, number}}.",
+    "rulesTitle": "Zuerst: die Label-Regeln",
+    "rulesIntro": "Entwurf. Lies die Regeln einmal durch. Sie gelten für alle drei Schritte; danach bitte nicht mehr wechseln.",
+    "rulesApprove": "Regeln gelten so",
+    "rulesChange": "Etwas soll anders sein? Dann noch nicht bestätigen und die Änderung nennen.",
+    "rules": "Label-Regeln",
+    "rule": {
+      "count": {
+        "title": "Was zählt",
+        "text": "Autos, Transporter, Lkw, Busse und Wohnmobile. Überall im Bild, auch auf der Straße und beim Nachbarn. Keine Motorräder."
+      },
+      "seam": {
+        "title": "Ein Fahrzeug, ein Klick",
+        "text": "Klick etwa in die Mitte. Die gestrichelte Linie teilt nur die Ansicht: Ein Fahrzeug darauf klickst du einmal an."
+      },
+      "border": {
+        "title": "Am Rand des Bilds abgeschnitten",
+        "text": "Zählt, wenn etwa ein Drittel oder mehr zu sehen ist (bei Autos rund 1,5 m). Schmalere Reste nicht anklicken."
+      },
+      "hidden": {
+        "title": "Verdeckt oder im Schatten",
+        "text": "Zählt, wenn ein sichtbarer Teil zeigt, dass dort ein Fahrzeug steht. Vermutest du es nur, etwa wegen der Lücke in der Reihe: „Nicht erkennbar“."
+      },
+      "moving": {
+        "title": "In Fahrt",
+        "text": "Zählt, auch halb durchsichtig oder verwischt. Dasselbe Auto doppelt im Bild: nur einmal."
+      },
+      "trailer": {
+        "title": "Anhänger",
+        "text": "Wohnwagen und geschlossene Anhänger zählen, denn von oben sind sie von Transportern kaum zu unterscheiden. Flache, offene Anhänger zählen nicht. Lkw mit Auflieger oder Anhänger: ein Fahrzeug. Autos auf einem Transporter zählen einzeln."
+      },
+      "not": {
+        "title": "Was nicht zählt",
+        "text": "Container, Paletten, Boote, Baumaschinen, Gabelstapler, Dachfenster und Klimageräte."
+      }
+    },
+    "step": {
+      "blind": "1 Kontrolle",
+      "search": "2 Suche",
+      "questions": "3 Fragen"
+    },
+    "stepHint": {
+      "blind": "Ausgeloste Standorte ohne jede Einzeichnung: jedes Fahrzeug anklicken.",
+      "search": "Gelabelte Fahrzeuge sind lila abgedeckt: nur anklicken, was übrig ist.",
+      "questions": "Eine Frage nach der anderen. Es kommen nur Standorte, die du fertig angesehen hast."
+    },
+    "control": {
+      "confirm": "Die Suche hat wenig gefunden: zuerst die Fragen zur Kontrolle beantworten",
+      "enough": "Die Suche reicht aus",
+      "blindAll": "Die Suche reicht nicht: Jetzt alle Standorte wie in der Kontrolle anklicken"
+    },
+    "controlNone": "Die Kontrolle fand kein Fahrzeug ohne Label.",
+    "controlShare": "Von {{gaps, number}} Fahrzeugen ohne Label aus der Kontrolle fand die Suche {{found, number}} ({{share}}). Nötig sind 70 %.",
+    "sitesDone": "{{done, number}} / {{total, number}} Standorte fertig",
+    "waitsForControl": "erst Kontrolle",
+    "noSite": "Hier ist nichts zu tun.",
+    "siteSaved": "Standort fertig.",
+    "how": {
+      "blind": "Jedes Fahrzeug einmal anklicken, auch jenseits der gestrichelten Linie. Klick auf einen Punkt entfernt ihn. Mausrad: zoomen, ziehen: verschieben. Umschalt + Klick: nicht erkennbar.",
+      "search": "Jedes Fahrzeug anklicken, das nicht lila abgedeckt ist. Klick auf einen Punkt entfernt ihn. Mausrad: zoomen, ziehen: verschieben. Umschalt + Klick: nicht erkennbar."
+    },
+    "readOnly": "Nur ansehen: Dieser Schritt ist für den Standort abgeschlossen.",
+    "clickMeans": "Ein Klick bedeutet",
+    "vehicle": "Fahrzeug",
+    "noVehicle": "Kein Fahrzeug",
+    "unsure": "Nicht erkennbar",
+    "brighten": "Schatten aufhellen",
+    "outlines": "Nur Umrisse",
+    "masked": "Hier ist schon ein Label. „Nur Umrisse“ (M) zeigt, was darunter liegt.",
+    "sections": "Abschnitte",
+    "section": "Abschnitt {{n}}",
+    "sectionSeen": "Abschnitt {{n}}, angesehen",
+    "canvas": "Standort {{site}}, Abschnitt {{n}}",
+    "canvasQuestion": "Standort {{site}}, Stelle der Frage",
+    "previous": "Vorheriger Abschnitt",
+    "undo": "Rückgängig",
+    "back": "Letzte Frage zurück",
+    "points_one": "{{count, number}} Fahrzeug angeklickt",
+    "points_other": "{{count, number}} Fahrzeuge angeklickt",
+    "pointsUnsure_one": "{{count, number}} nicht erkennbar",
+    "pointsUnsure_other": "{{count, number}} nicht erkennbar",
+    "save": {
+      "saving": "Speichert…",
+      "saved": "Gespeichert",
+      "failed": "Nicht gespeichert, wird wiederholt"
+    },
+    "sectionDone": "Abschnitt {{n}} fertig",
+    "siteDone": "Standort fertig",
+    "ask": "Ist das ein Fahrzeug?",
+    "askTwin": "Ist die pinke Box ein eigenes Fahrzeug?",
+    "twinYes": "Eigenes Fahrzeug",
+    "twinNo": "Gehört zum anderen",
+    "why": {
+      "blind": "In der Kontrolle angeklickt, in der Suche nicht.",
+      "disputed": "Hier hat früher schon einmal jemand gezweifelt.",
+      "missing": "Ein Modell meint, hier fehle ein Label. Oft irrt es sich.",
+      "seam": "Zwei Labels an einer Kachelgrenze, vielleicht nur ein Fahrzeug.",
+      "duplicate": "Zwei Labels liegen übereinander, das andere ist orange gestrichelt.",
+      "label": "Dieses Label sieht kein Modell.",
+      "unseen": "Dieses Label hast du in der Kontrolle nicht angeklickt."
+    },
+    "questionKeys": "H hellt Schatten auf, M blendet die Boxen aus, Mausrad zoomt.",
+    "allAnswered": "Alle Fragen beantwortet",
+    "allAnsweredHint": "Sind auch Kontrolle und Suche fertig, werden die Antworten mit „site_check.py apply“ in die Labels übernommen. Bis dahin ist dort nichts geändert.",
+    "none": "Noch keine Fragen",
+    "noneHint": "Sie erscheinen, sobald ein Standort fertig angesehen ist."
   }
 }

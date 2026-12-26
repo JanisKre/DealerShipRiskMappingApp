@@ -20,14 +20,15 @@ import { JobSheet } from "./components/JobSheet";
 import { ToolsMenu } from "./components/ToolsMenu";
 import { LANGUAGES, setLanguage, type Language } from "./i18n";
 import { jobTitle, OFFLINE_EVENT, stageName, stageNames } from "./lib";
+import { CheckView } from "./views/CheckView";
 import { LabelView } from "./views/LabelView";
 import { ModelsView } from "./views/ModelsView";
 import { OverviewView } from "./views/OverviewView";
 import { TrainingView } from "./views/TrainingView";
 
-export type View = "overview" | "label" | "training" | "models";
+export type View = "overview" | "label" | "check" | "training" | "models";
 
-const VIEWS: View[] = ["overview", "label", "training", "models"];
+const VIEWS: View[] = ["overview", "label", "check", "training", "models"];
 
 const VIEW_KEY = "studio.view";
 
@@ -205,6 +206,8 @@ export function App(): React.JSX.Element {
             </div>
           ) : view === "label" ? (
             <LabelView status={status} reload={reload} />
+          ) : view === "check" ? (
+            <CheckView />
           ) : view === "training" ? (
             <TrainingView status={status} reload={reload} />
           ) : view === "models" ? (

@@ -62,6 +62,10 @@ a clone starts with an empty `training/data/`. Get to the first labels:
   `TRAINING_DATA_DIR=<copy of data>` and `TRAINING_APP_MODELS_DIR=<scratch dir>`.
   runs/, export/ and dataset.yaml then live in the data copy too; shipping a
   release and reading the real app database are refused in that mode.
+- Validation labels are checked on the **Validierung** page
+  (`site_check.py`, `site_proposals.py`; README, "Checking the validation
+  labels"). Only the user answers there; run `site_check.py apply --write`
+  only after they say they are finished.
 - A training round takes about 25 minutes on a MacBook Air M4; tell the user
   before starting one.
 - UI texts live in `desktop-app/src/studio/locales/{de,en,fr}.json`; add a key

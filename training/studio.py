@@ -66,7 +66,9 @@ from common import (
     base_weight_dirs,
     find_base_weights,
     test_sites,
+    val_sites,
 )
+import site_check
 from review import Store, TileError, validate_boxes
 from tiles import accepted_boxes, box_key
 
@@ -155,9 +157,19 @@ MESSAGES = {
     "boxes_invalid": "Die Boxen sind ungültig ({detail}).",
     "box_outside_tile": "Eine Box liegt außerhalb der Kachel. Schieb sie zurück auf die Kachel.",
     "answers_invalid": "Die Antworten sind ungültig.",
-    "quick_held_out": "Teststandorte werden nicht in der Schnellprüfung beantwortet, sondern Kachel für Kachel.",
+    "quick_held_out": "Test- und Validierungsstandorte werden nicht in der Schnellprüfung beantwortet: Ganze Seiten zu bestätigen verdeckt Lücken.",
     "audit_merged": "Diese Audit-Kachel ist schon übernommen und lässt sich nicht mehr ändern.",
     "path_invalid": "Ungültiger Pfad.",
+    "check_not_drawn": "Die Prüfung der Validierung ist noch nicht vorbereitet (site_check.py draw).",
+    "check_rules_open": "Zuerst die Label-Regeln bestätigen.",
+    "check_site_unknown": "Das ist kein fertiger Validierungsstandort.",
+    "check_blind_first": "Dieser Standort gehört zur Blindkontrolle: zuerst dort klicken, dann suchen.",
+    "check_blind_closed": "Die Blindkontrolle dieses Standorts ist zu: Der Suchlauf hat schon gezeigt, wo Labels sind.",
+    "check_pass_open": "Erst den Standort fertig ansehen, dann kommen seine Fragen.",
+    "check_sections_open": "Es sind noch nicht alle neun Abschnitte angesehen.",
+    "check_question_gone": "Diese Frage gibt es nicht mehr. Die Liste wird neu geladen.",
+    "check_applied": "Die Antworten dieses Standorts sind schon in den Labels.",
+    "check_invalid": "Die Angaben sind ungültig ({detail}).",
 }
 
 
@@ -1173,12 +1185,25 @@ def record_export(run: str) -> None:
 STORES = {"label": Store(audit=False), "audit": Store(audit=True)}
 
 
+def image_stem(requested: str) -> str | None:
+    """A tile image the page may load: one of a list, or of a validation site."""
+    if stem := STORES["label"].lookup(requested) or STORES["audit"].lookup(requested):
+        return stem
+    return next((s for site in site_check.check_sites() for s in site_check.stems(site) if s == requested), None)
+
+
+def quick_excluded() -> set[str]:
+    """Sites the quick check never touches: their labels are the yardstick, and confirming
+    whole pages quickly hides what is missing."""
+    return test_sites() | val_sites()
+
+
 def label_queue(mode: str) -> dict:
     store = STORES[mode]
     summary = store.summary()
     tiles = summary["tiles"]
     sites: dict[str, dict] = {}
-    held_out = test_sites()
+    held_out = quick_excluded()
     for t in tiles:
         site = sites.setdefault(t["site"], {"site": t["site"], "state": t["site"].split("-", 1)[0], "tiles": [], "done": 0, "questions": 0, "heldOut": t["site"] in held_out})
         site["tiles"].append({"stem": t["stem"], "done": t["done"], "questions": t["questions"]})
@@ -1221,10 +1246,10 @@ def is_open_question(b: dict) -> bool:
 def quick_questions(mode: str) -> dict:
     """Every open question with the accepted boxes of its tile, for the quick check. Boxes of
     neighbouring tiles are not sent: each part of a vehicle cut at a tile edge gets its own box,
-    so a box next door is no reason to answer "no". Test sites are left out (counted in
-    `heldOut`): their labels are the yardstick, so each tile is looked at."""
+    so a box next door is no reason to answer "no". Test and validation sites are left out
+    (counted in `heldOut`): their labels are the yardstick, so each tile is looked at."""
     store = STORES[mode]
-    held_out = test_sites()
+    held_out = quick_excluded()
     tiles = store.summary()["tiles"]
     questions, around = [], {}
     for t in tiles:
@@ -1253,7 +1278,7 @@ def save_answers(mode: str, answers: object) -> dict:
     if not isinstance(answers, list) or not 0 < len(answers) <= MAX_ANSWERS:
         raise ApiError("answers_invalid")
     per_tile: dict[str, list[dict]] = {}
-    held_out = test_sites()
+    held_out = quick_excluded()
     for a in answers:
         if not isinstance(a, dict) or not isinstance(a.get("stem"), str) or type(a.get("index")) is not int or a.get("decision", "") not in ("car", "no", None):
             raise ApiError("answers_invalid")
@@ -1284,8 +1309,8 @@ def save_answers(mode: str, answers: object) -> dict:
 
 
 def answered_audit_tiles() -> list[str]:
-    """Open audit tiles without an open question (none asked, or all answered), test sites excluded."""
-    held_out = test_sites()
+    """Open audit tiles without an open question (none asked, or all answered), test and validation sites excluded."""
+    held_out = quick_excluded()
     return [t["stem"] for t in STORES["audit"].summary()["tiles"] if not t["done"] and not t["questions"] and t["site"] not in held_out]
 
 
@@ -1401,6 +1426,10 @@ def make_handler(port: int, token: str):
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
             return "audit" if "mode=audit" in query.split("&") else "label"
 
+        def check_pass(self) -> str:
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            return "blind" if "pass=blind" in query.split("&") else "search"
+
         def safely(self, handle) -> None:
             """Every refusal as {"error", "code"}; an unexpected error as one 500, logged."""
             try:
@@ -1448,7 +1477,13 @@ def make_handler(port: int, token: str):
                 self.json(quick_questions(self.mode()))
             elif path.startswith("/api/label/tile/") and (stem := STORES[self.mode()].lookup(path.removeprefix("/api/label/tile/"))):
                 self.json(STORES[self.mode()].tile(stem))
-            elif path.startswith("/api/label/img/") and (stem := STORES["label"].lookup(path.removeprefix("/api/label/img/")) or STORES["audit"].lookup(path.removeprefix("/api/label/img/"))):
+            elif path == "/api/check":
+                self.json(site_check.overview())
+            elif path == "/api/check/questions":
+                self.json(site_check.questions())
+            elif path.startswith("/api/check/site/"):
+                self.json(site_check.view(path.removeprefix("/api/check/site/"), self.check_pass()))
+            elif path.startswith("/api/label/img/") and (stem := image_stem(path.removeprefix("/api/label/img/"))):
                 self.send(200, (RAW / f"{stem}.jpg").read_bytes(), "image/jpeg")
             else:
                 raise ApiError("not_found", HTTPStatus.NOT_FOUND)
@@ -1500,10 +1535,24 @@ def make_handler(port: int, token: str):
                 if labels_locked():
                     raise ApiError("labels_locked", HTTPStatus.CONFLICT)
                 self.json(save_answers(self.mode(), body.get("answers")) if path.endswith("/answers") else finish_answered_audit())
+            elif path.startswith("/api/check/"):
+                with _label_lock:
+                    self.json(self.check(path.removeprefix("/api/check/"), body))
             elif path == "/api/release/pin":
                 self.json(pin_release(str(body.get("source"))))
             else:
                 raise ApiError("not_found", HTTPStatus.NOT_FOUND)
+
+        def check(self, action: str, body: dict) -> dict:
+            """The Validierung page: only its own files change, never a label (site_check.py)."""
+            if action == "rules":
+                site_check.approve_rules()
+                return {"ok": True}
+            if action == "answer":
+                return site_check.save_answer(body.get("site"), body.get("id"), body.get("answer"))
+            if action.startswith("site/"):
+                return site_check.save_pass(action.removeprefix("site/"), self.check_pass(), body)
+            raise ApiError("not_found", HTTPStatus.NOT_FOUND)
 
     return Handler
 

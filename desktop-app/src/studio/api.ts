@@ -1,6 +1,7 @@
 import type { TileBox, TileData } from "./editor/boxes";
 import type { Pt } from "./editor/geometry";
 import type { Answer, Question } from "./editor/quick";
+import type { PassName, SitePoint } from "./editor/site";
 
 /** Types of training/studio.py's JSON API. */
 
@@ -168,7 +169,7 @@ export interface QueueSite {
   tiles: { stem: string; done: boolean; questions: number }[];
   done: number;
   questions: number;
-  /** A test site: answered tile by tile, never in the quick check. */
+  /** A test or validation site: answered tile by tile, never in the quick check. */
   heldOut: boolean;
 }
 
@@ -192,8 +193,84 @@ export interface QuickQuestions {
   questions: Question[];
   /** Vehicles already accepted on the tiles with a question. */
   boxes: Record<string, Pt[][]>;
-  /** Open questions of test sites, left out here. */
+  /** Open questions of test and validation sites, left out here. */
   heldOut: number;
+}
+
+interface PassSummary {
+  done: boolean;
+  sections: number;
+  points: number;
+}
+
+/** State of the validation check (training/site_check.py `overview`). */
+export type CheckOverview =
+  | { ready: false; sites: number }
+  | {
+      ready: true;
+      rulesApproved: boolean;
+      control: {
+        /** `confirm`: the control's extra clicks need an answer first. */
+        state: "open" | "confirm" | "enough" | "blindAll";
+        /** Vehicles only the control found, and how many of them the search found. */
+        gaps?: number;
+        found?: number;
+        share?: number | null;
+      };
+      sites: CheckSite[];
+      /** The control sites in the order to click them. */
+      controlOrder: string[];
+      questions: { total: number; open: number };
+    };
+
+export interface CheckSite {
+  site: string;
+  control: boolean;
+  needs: PassName[];
+  blind: PassSummary;
+  search: PassSummary;
+  /** Open questions, null while a pass is missing. */
+  questions: number | null;
+  applied: boolean;
+}
+
+/** One pass over a site; the control gets no `masks`. */
+export interface SiteView {
+  site: string;
+  pass: PassName;
+  tiles: string[];
+  points: SitePoint[];
+  sections: number[];
+  done: boolean;
+  readOnly: boolean;
+  masks?: Pt[][];
+}
+
+export type CheckAnswer = "vehicle" | "no" | "unsure";
+
+export interface CheckQuestion {
+  site: string;
+  id: string;
+  kind:
+    | "blind"
+    | "disputed"
+    | "missing"
+    | "seam"
+    | "duplicate"
+    | "label"
+    | "unseen";
+  corners: Pt[];
+  /** The control's click, when the question is about one. */
+  point?: Pt;
+  /** The label this one may belong to (`seam`, `duplicate`). */
+  other?: Pt[];
+  answer: CheckAnswer | null;
+}
+
+export interface CheckQuestions {
+  questions: CheckQuestion[];
+  /** Labelled vehicles per site. */
+  vehicles: Record<string, Pt[][]>;
 }
 
 /**
@@ -277,6 +354,22 @@ export const api = {
       "/api/label/finish-answered?mode=audit",
       {},
     ),
+  check: () => get<CheckOverview>("/api/check"),
+  approveRules: () => post<{ ok: true }>("/api/check/rules", {}),
+  sitePass: (site: string, pass: PassName) =>
+    get<SiteView>(`/api/check/site/${encodeURIComponent(site)}?pass=${pass}`),
+  saveSitePass: (
+    site: string,
+    pass: PassName,
+    body: { points: SitePoint[]; sections: number[]; done: boolean },
+  ) =>
+    post<{ ok: true; points: number; done: boolean }>(
+      `/api/check/site/${encodeURIComponent(site)}?pass=${pass}`,
+      body,
+    ),
+  checkQuestions: () => get<CheckQuestions>("/api/check/questions"),
+  answerCheck: (site: string, id: string, answer: CheckAnswer | null) =>
+    post<{ ok: true }>("/api/check/answer", { site, id, answer }),
   uploadDealers: (csv: string) =>
     post<{ rows: number }>("/api/sites/upload", { csv }),
   imageUrl: (stem: string) => `/api/label/img/${encodeURIComponent(stem)}`,

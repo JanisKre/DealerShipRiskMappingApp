@@ -22,6 +22,8 @@
   --box-open: #ff2d92;
   --box-no: #ff453a;
   --box-existing: #aeb4bb;
+  /* Covers a labelled vehicle in the search: a colour no car on the image has. */
+  --box-mask: #6d5bd0;
 }
 
 html,

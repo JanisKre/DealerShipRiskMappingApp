@@ -169,7 +169,8 @@ three files have the same keys and that every code, stage and job title
   Standorte" look at every tile once afterwards (vehicles the model missed)
   and press "Kachel fertig". In the audit, "beantwortete Kacheln übernehmen"
   finishes all tiles without an open question together, including those that
-  had none. Test sites are left out of both; they stay a tile-by-tile job
+  had none. Test and validation sites are left out of both; they stay a
+  tile-by-tile job, because confirming whole pages hides what is missing
   (`quick_questions`, `save_answers` and `finish_answered_audit` in
   `studio.py`).
 
@@ -187,6 +188,8 @@ three files have the same keys and that every code, stage and job title
   lists them all, and the buttons' tooltips name their key. "Später"
   leaves a question open (on the last one it just deselects it; "Kachel
   fertig" then counts it as "no").
+- **Validierung** – checks the labels of the validation sites, on which the
+  thresholds are chosen; see "Checking the validation labels" below.
 - **Training** – rounds, mAP curves, dataset, and a full training from the
   DOTA weights.
 - **Modelle** – count error per threshold (app pipeline and Ultralytics),
@@ -328,6 +331,63 @@ the MAE interval is about ±40 %; at 60 test sites it is about 40 % narrower.
 Label test sites with the same care as val, and check every box on the tile
 check: the suggestions come from our own model, and confirming them without
 looking would bias the test set towards it.
+
+### Checking the validation labels
+
+Thresholds are chosen on the validation sites, so a vehicle missing there
+makes a correct detection look like an error. Showing model boxes cannot
+reveal what the model missed as well. The studio's **Validierung** page
+therefore looks three times, always at whole sites (the nine tiles as one
+picture, in nine sections):
+
+1. **Kontrolle** – on six randomly drawn sites you click every vehicle, with
+   nothing drawn in and no hint that labels exist.
+2. **Suche** – on every site the labelled vehicles are covered, and you click
+   each one left.
+3. **Fragen** – one crop at a time, without scores: model boxes without a
+   label (own models from 0.15, a second model from 0.25), labels no model
+   supports, two labels on one vehicle, disputed places (`extra.json`), and
+   what the control and the labels disagree on. "Nicht erkennbar" is a third
+   answer, never a silent "no".
+
+If the search finds less than 70 % of the unlabelled vehicles that the control
+found, it is not good enough, and every site is clicked like a control site.
+Clicks of the control that you later judge not to be vehicles do not count.
+The control sites are searched after eight others, yet you have seen them
+once before, so the search may look slightly better than it is.
+
+```bash
+python site_proposals.py --weights runs/<a>/weights/best.pt --second yolo26x-obb.pt --second-dota
+                                    # model boxes on whole sites; use models never trained on them
+python site_check.py draw           # once: draws the control sites and the order
+python site_check.py status         # progress and the control's result
+python site_check.py apply          # shows what the answers change; --write changes the labels
+```
+
+Points and answers are kept in `data/site-check/<site>.json` in site pixels
+(tile row r, column c starts at 640 c, 640 r), each with who, when and how. No
+label changes before `apply --write`, which takes a label snapshot first and
+keeps the control's result. New labels carry `origin: site-check` and where
+their box comes from (a model, or estimated from the vehicles around).
+"Nicht erkennbar" becomes an entry in `ignore`: neither a vehicle nor empty
+ground; a label there stays and is marked `difficult`. Two vehicles that touch
+exactly at a tile seam can still count as one; `apply` names such sites. Test
+sites are refused everywhere here.
+
+**What counts as a vehicle** (the page shows these rules and asks for your
+approval before the first click):
+
+- Cars, vans, lorries, buses and motorhomes, anywhere in the picture. No
+  motorcycles. One vehicle, one click, also across a section line.
+- Cut by the edge of the picture: from about a third visible (1.5 m of a car).
+- Hidden or in shadow: if a visible part shows a vehicle. If you only suppose
+  it, for example from a gap in the row: "cannot tell".
+- Moving vehicles count, blurred ones too; one that appears twice counts once.
+- Caravans and closed trailers count (from above they look like vans), flat
+  open trailers do not. A lorry with its trailer is one vehicle; cars on a
+  transporter count one by one.
+- Not: containers, pallets, boats, construction machines, forklifts, roof
+  windows, air conditioners.
 
 **Pre-labels:** The DOTA model with `--imgsz 448 --conf 0.15` (the default)
 has high precision on dealership lots. It finds only about half of the

@@ -189,6 +189,11 @@ def predict_tile(model: YOLO, image: Path, device: str, imgsz: int, dota: bool =
     img = cv2.imread(str(image))  # BGR, as Ultralytics expects for arrays
     if img is None or img.shape[0] != img.shape[1]:
         raise SystemExit(f"{image.name}: not a square tile")
+    return predict_array(model, img, device, imgsz, dota)
+
+
+def predict_array(model: YOLO, img: np.ndarray, device: str, imgsz: int, dota: bool = False) -> list[dict]:
+    """Eight passes over a square BGR image, merged (merge_passes)."""
     size = img.shape[0]
     batch = [transform(img, k, flip) for k, flip in ORIENTATIONS]
     per_pass = []
@@ -214,7 +219,10 @@ SECOND_QUESTION_CONF = 0.25
 
 def predict_second(model: YOLO, image: Path, device: str, imgsz: int, dota: bool) -> list[dict]:
     """The second proposer's boxes for a tile: one pass, no test-time augmentation."""
-    img = cv2.imread(str(image))
+    return predict_second_array(model, cv2.imread(str(image)), device, imgsz, dota)
+
+
+def predict_second_array(model: YOLO, img: np.ndarray, device: str, imgsz: int, dota: bool) -> list[dict]:
     res = model.predict(img, imgsz=imgsz, conf=SECOND_PASS_CONF, device=device, verbose=False)[0]
     if res.obb is None or len(res.obb) == 0:
         return []
