@@ -17,9 +17,9 @@ box, the box drawn in magenta), index in <batch>.json. Answers:
 data/claude/answers/<batch>_NNN.txt, one line per crop: `<n> car|large|no|unsure`.
 
 The images leave this machine when Claude reads them (open state orthophotos
-of OSM dealership sites). Answers are hints in review.py; with `apply --auto`
-they also decide the questions where Claude was reliable on your validation
-sites (see training/README.md, "Claude as second reviewer").
+of OSM dealership sites). Answers are hints in review.py. `apply --auto`
+would let them decide where Claude proved reliable enough on your labels; no kind of
+answer has so far (auto_decision; training/README.md, "Claude as second reviewer").
 """
 
 from __future__ import annotations
@@ -35,11 +35,15 @@ from PIL import Image
 from autolabel import AUTOLABEL, AUTOLABEL_EVAL, BUCKETS, match, read_tile
 from common import DATA, RAW, corrected_labels, is_app_site, test_sites, val_sites, write_json_atomic
 from sheets import CELL_PX, COLS, PER_SHEET, crop_cell
+from vlm_review import wilson_lower
 
 CLAUDE = DATA / "claude"
 SHEETS = CLAUDE / "sheets"
 ANSWERS = CLAUDE / "answers"
 ANSWER_WORDS = {"car": "car", "large": "large_vehicle", "no": "no", "unsure": "unsure"}
+# (bucket, answer) → (right, asked) on 200 random questions of the validation sites, 13 November 2026.
+MEASURED = {("candidate", "no"): (59, 61), ("check", "no"): (16, 21)}
+TRUST = 0.95
 LINE = re.compile(r"^\s*(\d+)\s*[:.)-]?\s*(car|large|no|unsure)\b", re.IGNORECASE)
 
 
@@ -140,17 +144,15 @@ def cmd_apply(args) -> None:
 
 
 def auto_decision(box: dict) -> str | None:
-    """Which Claude answers may decide a question without you.
+    """What Claude's answer decides without you: only a kind of answer whose precision on
+    your labels is at least TRUST at the lower end of its 95 % interval.
 
-    Measured on 200 random questions of the 11 validation sites (2026-11-13,
-    training/README.md): Claude's "no" on a weak candidate matched your labels
-    59 of 61 times. Its "no" on a check box (16 of 21) and its "vehicle"
-    answers (17 of 46; partly vehicles missing from the labels) are not
-    reliable enough to skip you, so they stay hints in review.py.
-    """
-    if box.get("claude") == "no" and box["bucket"] == "candidate":
-        return "no"
-    return None
+    None is good enough so far. "No" on a weak candidate, the best one, matched 59 of 61
+    times on validation sites (at least 88.8 %), and on training sites with context crops
+    73 of 82 times even where Claude was sure (train_check.py measure, 26 December 2026)."""
+    answer = box.get("claude")
+    right, asked = MEASURED.get((box["bucket"], answer), (0, 0))
+    return answer if wilson_lower(right, asked) >= TRUST else None
 
 
 def cmd_score(args) -> None:
@@ -196,7 +198,7 @@ def main() -> None:
             p.add_argument("--buckets", nargs="+", choices=["check", "candidate"], default=["check", "candidate"])
             p.add_argument("--seed", type=int, default=7)
         if name == "apply":
-            p.add_argument("--auto", action="store_true", help="let reliable answers decide (auto_decision)")
+            p.add_argument("--auto", action="store_true", help="let answers decide whose precision is proven (none so far, see auto_decision)")
     args = ap.parse_args()
     {"sheets": cmd_sheets, "apply": cmd_apply, "score": cmd_score}[args.cmd](args)
 

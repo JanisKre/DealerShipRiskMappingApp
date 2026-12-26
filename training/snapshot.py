@@ -56,6 +56,7 @@ TRACKED = [
     "sealed/*.json",
     "sealed/tiles.sha256",
     "sealed/tile_meta.csv",
+    "train-check/*.json",
 ]
 TILE_HASHES = DATA / "tiles.sha256"
 

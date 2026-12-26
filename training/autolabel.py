@@ -64,7 +64,7 @@ from checkpoints import load_model  # noqa: E402 — before ultralytics: sets ho
 from ultralytics.utils.metrics import batch_probiou  # noqa: E402
 from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
-from common import CLASS_NAMES, DATA, RAW, RUNS, TILE_PX, blind_folder, corrected_labels, reviewed_sites, site_of, test_sites, write_json_atomic  # noqa: E402
+from common import CLASS_NAMES, DATA, PREDICT_NMS, RAW, RUNS, TILE_PX, blind_folder, corrected_labels, reviewed_sites, site_of, test_sites, write_json_atomic  # noqa: E402
 
 from tiles import (  # noqa: E402,F401 — re-exported for claude_review.py, harvest_app.py, measure_autolabel.py, analyze_errors.py
     AUTOLABEL,
@@ -197,7 +197,7 @@ def predict_array(model: YOLO, img: np.ndarray, device: str, imgsz: int, dota: b
     size = img.shape[0]
     batch = [transform(img, k, flip) for k, flip in ORIENTATIONS]
     per_pass = []
-    for (k, flip), res in zip(ORIENTATIONS, model.predict(batch, imgsz=imgsz, conf=PASS_CONF, device=device, verbose=False)):
+    for (k, flip), res in zip(ORIENTATIONS, model.predict(batch, imgsz=imgsz, conf=PASS_CONF, device=device, verbose=False, **PREDICT_NMS)):
         if res.obb is None or len(res.obb) == 0:
             per_pass.append((np.zeros((0, 4, 2)), np.zeros(0), np.zeros(0)))
             continue
@@ -223,7 +223,7 @@ def predict_second(model: YOLO, image: Path, device: str, imgsz: int, dota: bool
 
 
 def predict_second_array(model: YOLO, img: np.ndarray, device: str, imgsz: int, dota: bool) -> list[dict]:
-    res = model.predict(img, imgsz=imgsz, conf=SECOND_PASS_CONF, device=device, verbose=False)[0]
+    res = model.predict(img, imgsz=imgsz, conf=SECOND_PASS_CONF, device=device, verbose=False, **PREDICT_NMS)[0]
     if res.obb is None or len(res.obb) == 0:
         return []
     corners = res.obb.xyxyxyxy.cpu().numpy()

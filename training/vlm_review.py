@@ -17,9 +17,8 @@ crops, tokens, estimated cost) — never the key.
 Trust rule (`apply --auto`): a reviewer decides a question without you only for an
 answer and a kind of question where `score` measured it on your validation labels
 with at least MIN_SCORED answers and a 95 % Wilson lower bound of MIN_LOWER_BOUND
-— in practice its "no" on weak candidates and on boxes only the second proposer
-found. Never on validation or test sites, and never a "yes": a reviewer's "yes"
-stays a hint you see in the studio.
+(about 75 answers without a single mistake). Never on validation or test sites, and
+never a "yes": a reviewer's "yes" stays a hint you see in the studio.
 
 Remote reviewers send the crops (open state orthophotos of OSM dealership sites)
 to the provider: refused without --allow-remote. Sites from the app (harvest_app.py)
@@ -45,7 +44,7 @@ from tiles import AUTOLABEL, AUTOLABEL_EVAL, read_tile
 REVIEWS = DATA / "reviews"
 LOG = REVIEWS / "log.jsonl"
 MIN_SCORED = 30
-MIN_LOWER_BOUND = 0.90
+MIN_LOWER_BOUND = 0.95
 
 
 def kind(box: dict) -> str:

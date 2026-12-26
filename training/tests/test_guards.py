@@ -119,6 +119,15 @@ class AppSites(Clean):
             self.assertEqual([s for s, _ in claude_review.selected_boxes(Path(tmp), "questions")], ["HE-osm1__0_0"])
             self.assertEqual(len(list(claude_review.selected_boxes(Path(tmp), "questions", app_sites=True))), 1)
 
+    @unittest.skipUnless(HAS_TORCH, "claude_review.py needs torch")
+    def test_claude_decides_only_with_a_proven_precision(self):
+        import claude_review
+
+        box = {"bucket": "candidate", "claude": "no"}
+        self.assertIsNone(claude_review.auto_decision(box))
+        with mock.patch.dict(claude_review.MEASURED, {("candidate", "no"): (120, 121)}):
+            self.assertEqual(claude_review.auto_decision(box), "no")
+
     def test_a_model_that_saw_them_stays_private_and_so_do_its_descendants(self):
         for folder in ({"train": f"{APP}__0_0"}, {"val": f"{APP}__0_0"}):
             shutil.rmtree(common.DATA / "dataset", ignore_errors=True)

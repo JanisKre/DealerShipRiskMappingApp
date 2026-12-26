@@ -49,6 +49,10 @@ go into train only: `sure` boxes plus the questions you or Claude answered.
 Open questions are greyed out in the image copy, so the model learns neither
 "vehicle" nor "background" there. Validation stays 100 % your labels.
 
+Places nobody could decide (`data/train-check/ignore.json`, train_check.py) are greyed out in
+the train tiles, and a label there is left out: the model learns neither "vehicle" nor
+"background" at that spot. Label files and validation tiles are not touched.
+
 Classes (`--classes`): by default every box becomes the one class
 `vehicle`. The app counts all vehicles alike (the hail EAL sums every class,
 size filter and NMS are class-agnostic), so a car / large-vehicle split only
@@ -82,6 +86,7 @@ import argparse
 import csv
 import datetime as dt
 import hashlib
+import json
 import random
 import shutil
 from dataclasses import dataclass, field
@@ -112,7 +117,7 @@ from common import (
     site_of,
     write_obb_labels,
 )
-from geometry import Poly, duplicate_labels, restore_clamped, visible_part
+from geometry import Poly, area, clip, duplicate_labels, rect, restore_clamped, visible_part
 
 FINAL_DATASET = DATA / "dataset"
 # Built here first; renamed to FINAL_DATASET only when the build succeeded.
@@ -230,6 +235,38 @@ def merge_classes(labels_dir: Path) -> None:
     for path in labels_dir.rglob("*.txt"):
         lines = [line.split(maxsplit=1) for line in path.read_text().splitlines() if line.strip()]
         path.write_text("".join(f"0 {rest[1]}\n" for rest in lines if len(rest) == 2))
+
+
+def ignored_places() -> dict[str, list[Poly]]:
+    """Tile → places to grey out, in tile pixels (train_check.py: `site`, `corners` in site pixels)."""
+    path = DATA / "train-check" / "ignore.json"
+    out: dict[str, list[Poly]] = {}
+    for entry in json.loads(path.read_text())["places"] if path.exists() else []:
+        for r in range(3):
+            for c in range(3):
+                part = clip([(x - c * TILE_PX, y - r * TILE_PX) for x, y in entry["corners"]], rect(0, 0, TILE_PX, TILE_PX))
+                if len(part) >= 3 and area(part) > 0:
+                    out.setdefault(f"{entry['site']}__{r}_{c}", []).append(part)
+    return out
+
+
+def without_ignored(rows: list[tuple[int, Poly]], places: list[Poly]) -> list[tuple[int, Poly]]:
+    """The labels that are not hidden: a box more than half under a greyed-out place goes with it."""
+    def hidden(poly: Poly) -> bool:
+        part = visible_part(poly, TILE_PX)
+        return bool(part) and any(area(clip(part, p)) > 0.5 * area(part) for p in places)
+
+    return [row for row in rows if not hidden(row[1])]
+
+
+def grey_out(path: Path, places: list[Poly]) -> None:
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+    fill = tuple(round(v) for v in ImageStat.Stat(im).mean)
+    draw = ImageDraw.Draw(im)
+    for p in places:
+        draw.polygon(p, fill=fill)
+    im.save(path, quality=95)
 
 
 def place(img: Path, label: Path, split: str) -> None:
@@ -395,6 +432,8 @@ def main() -> None:
     ap.add_argument("--accept-changed-tiles", action="store_true", help="build although the image of known tiles changed (after looking at them)")
     args = ap.parse_args()
 
+    if args.seam_crops and ignored_places():
+        ap.error("--seam-crops would show the places data/train-check/ignore.json hides: seam crops do not know them yet")
     check_split_present(args.resplit)
     check_tiles_unchanged(args.accept_changed_tiles)
     snapshot_id = None
@@ -425,14 +464,21 @@ def main() -> None:
 
     shutil.rmtree(DATASET, ignore_errors=True)
     cleaned: dict[str, tuple[str, TileLabels]] = {}
+    ignored, greyed, hidden = ignored_places(), 0, 0
     for img in own:
         site = site_of(img)
         split = "test" if site in held_out else "val" if site in val_sites else "train"
         # Your corrections: X-AnyLabeling JSON → YOLO-OBB (edge-cut boxes kept, clipped to the tile).
         cleaned[img.stem] = (split, tile_labels(img))
-        write_obb_labels(DATASET / "labels" / split / f"{img.stem}.txt", cleaned[img.stem][1].kept)
+        kept = cleaned[img.stem][1].kept
+        places = ignored.get(img.stem, []) if split == "train" else []
+        rows = without_ignored(kept, places)
+        write_obb_labels(DATASET / "labels" / split / f"{img.stem}.txt", rows)
         (DATASET / "images" / split).mkdir(parents=True, exist_ok=True)
         shutil.copy2(img, DATASET / "images" / split / img.name)
+        if places:
+            grey_out(DATASET / "images" / split / img.name, places)
+            greyed, hidden = greyed + len(places), hidden + len(kept) - len(rows)
     for img in public:
         place(img, label_path(img), "train")
 
@@ -478,6 +524,8 @@ def main() -> None:
     for split, row in report["counts"].items():
         if row["duplicates"] or row["suspectPairs"]:
             print(f"{split}: {row['duplicates']} of {row['labels']} labels left out (second box on a vehicle), {row['suspectPairs']} overlapping pairs kept, worth a look → {FINAL_DATASET / 'label-report.json'}")
+    if greyed:
+        print(f"train: {greyed} undecided places greyed out, {hidden} labels under them left out")
     if any(row["appSites"] for row in manifest["splits"].values()):
         print("note: the dataset holds sites from the app: it stays on this machine, and a model trained on it is not published")
     if seam_crops:

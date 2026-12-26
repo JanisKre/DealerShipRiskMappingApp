@@ -98,6 +98,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Training tools:** an experiment log (`experiment.py`) in which a training's
   question, metric and stop rule are written down first, a manifest for every
   dataset, and model passports that are written when a training starts.
+- **Training tools, checking the training labels** (`train_check.py`): models
+  that never trained on a site show where its labels may be wrong, and you
+  answer only the places that move the count. Places nobody can decide, and
+  vehicle halves without a label on a tile seam, are hidden from the training.
+- **Training tools, one command for a new round** (`next_round.py`): from the last
+  answer to three trained and measured models with a report. It goes on after a
+  crash, a restart or a flat battery, and never opens the test sites or
+  installs a model.
 
 ### Changed
 
@@ -110,6 +118,9 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Training tools:** seeds and thresholds are chosen by the app's own pipeline
   in one pass; the sealed test sites need an explicit reason; the manifest of a
   model trained at another input size names the right ground resolution.
+- **Training tools:** Claude's answers no longer decide questions on their own.
+  Measured on answers of a person, none of them is proven to be right at least
+  95 % of the time; the same limit now holds for every other reviewer.
 - Calls over the agent gateway count separately in the AI record book and are
   limited to 600 per minute.
 - What a dealership states in a reply becomes a proposed change with its own

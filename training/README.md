@@ -541,7 +541,7 @@ X-AnyLabeling. The model labels, you answer yes/no.
 | Step | Command | Result |
 |---|---|---|
 | A. Pre-label | `python autolabel.py` | Each tile predicted 8× (4 rotations × mirrored), boxes merged and sorted into `sure` / `check` / `candidate` in `data/autolabel/` |
-| B. Claude (optional) | `python claude_review.py sheets --buckets candidate`, ask Claude Code to answer the sheets, then `python claude_review.py apply --auto` | Claude's answers as hints; its "no" on weak candidates decides them |
+| B. Claude (optional) | `python claude_review.py sheets --buckets candidate`, ask Claude Code to answer the sheets, then `python claude_review.py apply` | Claude's answers as hints |
 | C. Review | `python review.py` | Browser page on 127.0.0.1: J/L/N per question, then one look at the whole tile; Enter writes `data/raw/<tile>.json` (ticked) |
 | D. Dataset | `python make_dataset.py [--pseudo]` | As before; validation sites stay where they were |
 
@@ -586,10 +586,10 @@ Measured on 200 random questions of the validation sites
 (`sheets --eval --sample 200`, `score --eval`): Claude's "no" on a weak
 candidate matched your labels 59 of 61 times; its "no" on a `check` box 16
 of 21; its "vehicle" 17 of 46 (partly vehicles missing from the labels).
-So `apply --auto` lets Claude decide only "no" on candidates; everything
-else stays your question. On the 24 unfinished sites that removed 143 of
-837 questions. The crops leave the machine when Claude reads them (open
-state orthophotos of OSM sites).
+None of these is proven to be right 95 % of the time (59 of 61 is at least
+88.8 %), so `apply --auto` decides nothing and every question stays yours. The
+crops leave the machine when Claude reads them (open state orthophotos of OSM
+sites).
 
 ### Audit finished sites
 
@@ -601,6 +601,33 @@ labels removed. On the 56 finished sites it found 538 likely missing
 vehicles and 236 doubtful labels, about 1.5 questions per tile. Audit the
 validation sites first: their labels are what every score is measured
 against.
+
+### Checking the training labels
+
+`train_check.py` compares the labels of the training sites with models that never
+trained on them, and leaves you only the places worth a look. Validation and
+test sites are refused.
+
+| Step | Command | Result |
+|---|---|---|
+| A. Unseen models | `python train_proposals.py --weights <best.pt> --trained-on <list of sites>` | Boxes for every training site this model did not train on. Two models, each trained on a part of the sites, cover all of them |
+| B. Compare | `python train_check.py collect` | Boxes without a label, labels without support, vehicles on a tile seam with a label on one side only |
+| C. Claude (optional) | `python train_check.py sheets`, let Claude Code answer the sheets | `vehicle+`, `vehicle`, `unsure`, `no`, `no+` per numbered crop. The images hold no site id |
+| D. Questions | `python train_check.py sort`, then `sort --write` | Your questions in the studio, the ones with the most effect on the count first; doubtful places with little effect are put aside |
+| E. Apply | `python train_check.py finish` | Your answers become labels, on both sides of a seam; a label snapshot is taken before |
+
+Nothing here changes a label without your answer. Claude's answers only sort the
+questions: on 448 places of 63 training sites where a person had answered, its
+sure "vehicle" matched 133 of 139 times (at least 90.9 %) and its sure "no" 73 of
+82 (at least 80.4 %). A rule may decide alone from 95 % on at the lower end of
+the interval, measured on other sites than it was chosen on (`train_check.py
+measure`). Some of the differences are slips in the stored answers, so these
+places are asked again.
+
+Places nobody can decide, and halves on a seam without a label, are painted
+over in the training images (`make_dataset.py`, `data/train-check/ignore.json`), as
+the open questions of pseudo-labelled tiles are: the model learns neither
+"vehicle" nor "background" there. The counts of the sites do not change.
 
 ### Pseudo-labels (no human per tile)
 
@@ -704,7 +731,7 @@ that into the X-AnyLabeling attributes.
 variables, hosted ones need `--allow-remote`. `python vlm_review.py ask
 <reviewer> --eval` asks on validation tiles, `score <reviewer>` compares the
 answers with your labels, and only a "no" answer of a question kind with at
-least 30 scored answers and a 95 % lower bound ≥ 90 % may decide anything
+least 30 scored answers and a 95 % lower bound ≥ 95 % may decide anything
 (`apply <reviewer> --auto`), never on validation or test sites. The app and
 the pipeline work without any of them.
 
@@ -738,6 +765,18 @@ optimizer, packages, experiment). It is written before the first epoch and
 completed at the end; an aborted run keeps it, marked as failed, and cannot
 become a candidate. `passport.py backfill <run> --start <weights> --data
 state-dop` writes one for older runs.
+
+**From the last answer to a measured model.** `caffeinate -i python next_round.py`
+applies your answers about validation and training sites, builds the dataset,
+opens the experiment entry, trains three seeds with the release recipe, measures
+them and the shipped model with the app's pipeline on the validation sites and
+writes `data/studio/next-round/<tag>/bericht.md`. Start it again after a crash, a
+restart or a flat battery: finished steps are skipped and a training goes on from
+its last epoch. Without the charger a training pauses; below 15 GB of free disk it
+stops. If answers are missing it says so and changes nothing. It never opens
+the test sites, installs or publishes a model. `--status` shows what is done,
+`--rehearse` runs the whole chain with made-up answers and tiny trainings, only on
+a copy (`TRAINING_DATA_DIR`).
 
 **Dataset manifest.** `make_dataset.py` writes `data/dataset/manifest.json`:
 options, label snapshot, code commit, and per split the number of sites, tiles

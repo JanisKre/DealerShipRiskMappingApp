@@ -194,7 +194,8 @@ class Reviewers(unittest.TestCase):
     def test_only_well_scored_no_answers_are_trusted(self):
         vlm_review.REVIEWS.mkdir(parents=True, exist_ok=True)
         rows = [
-            {"kind": "small", "answer": "no", "n": 40, "right": 40, "wilsonLower": 0.91},
+            {"kind": "small", "answer": "no", "n": 90, "right": 90, "wilsonLower": 0.96},
+            {"kind": "check", "answer": "no", "n": 40, "right": 40, "wilsonLower": 0.91},
             {"kind": "large", "answer": "no", "n": 10, "right": 10, "wilsonLower": 0.72},
             {"kind": "edge", "answer": "car", "n": 80, "right": 80, "wilsonLower": 0.95},
         ]
