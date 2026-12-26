@@ -404,6 +404,11 @@ def write_questions(found: list[dict]) -> None:
         raise SystemExit(f"the answers of this check were applied already ({APPLIED})")
     snapshot.take_or_warn("before new questions about training sites (train_check.py)")
     held, by_tile = val_sites() | test_sites(), {}
+    asked = {key(c) for c in found if c["do"] == "ask"}
+    # Sorted again after new boxes came in: a question you answered stays, even if it would not be asked now.
+    earlier_round = {key(c): c for c in json.loads(DECISIONS.read_text())["candidates"]} if DECISIONS.exists() else {}
+    answered = {b["trainCheck"] for t in queue().values() for b in t["boxes"] if b.get("trainCheck") and answer_of(b)} - asked
+    found = [c for c in found if key(c) not in answered] + [earlier_round[k] for k in sorted(answered)]
     for c in sorted((c for c in found if c["do"] == "ask"), key=lambda c: c["order"]):
         if c["site"] in held:
             raise SystemExit(f"{c['site']} is not a training site")

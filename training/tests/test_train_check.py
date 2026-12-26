@@ -203,6 +203,15 @@ class TrainCheck(unittest.TestCase):
         self.finish()
         self.assertEqual(len(labels_of("1_1")), 1)  # the old answer is not merged a second time
 
+    def test_sorting_again_keeps_every_answer(self):
+        self.say({"missing": "vehicle", "label": "no"})
+        quiet(tc.write_questions, tc.sorted_candidates())
+        self.answer({"missing": "car", "label": "no"})
+        quiet(tc.write_questions, [c for c in tc.sorted_candidates() if c["kind"] != "missing"])  # not asked any more
+        self.assertEqual({b["kind"]: b["decision"] for t in tc.queue().values() for b in t["boxes"]}, {"missing": "car", "label": "no"})
+        self.assertEqual(self.finish(), 0)
+        self.assertEqual((len(labels_of("0_0")), len(labels_of("1_1"))), (2, 1))
+
     def test_a_rule_needs_a_proven_precision(self):
         items = [{"part": "measure", "claude": "no+", "truth": n < 2} for n in range(82)]
         row = next(r for r in tc.rule_table(items, "measure") if r["rule"] == "sure no")
