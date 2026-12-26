@@ -30,7 +30,7 @@ import onnxruntime as ort
 
 import passport
 from checkpoints import load_model
-from common import APP_MODELS_DIR, DATA, EXPORT, RUNS, TARGET_GSD_M
+from common import APP_MODELS_DIR, DATA, EXPORT, RUNS, TARGET_GSD_M, TILE_PX
 
 NAME = "dealer_vehicles"
 # Model class name → the app's vehicle class
@@ -77,6 +77,14 @@ def training_data(weights: Path) -> tuple[list[str], Path | None]:
     return ["Unknown ancestry (no passport)", *dataset_training_data()], None
 
 
+def model_gsd(imgsz: int) -> float:
+    """Ground resolution (m per input pixel) at which a model trained at `imgsz` saw the tiles.
+
+    Ultralytics scales the TILE_PX tiles to `imgsz`: at 960 a tile still covers 64 m, but in
+    960 pixels, so the app has to resample imagery to 0.067 m per pixel for that model."""
+    return round(TARGET_GSD_M * TILE_PX / imgsz, 4)
+
+
 def output_format(onnx_path: Path, task: str, nc: int) -> str:
     shape = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"]).get_outputs()[0].shape
     raw_channels = 4 + nc + (1 if task == "obb" else 0)
@@ -104,6 +112,9 @@ def main() -> None:
     ap.add_argument("--install-dir", default=str(DEFAULT_INSTALL_DIR))
     args = ap.parse_args()
 
+    run = run_of(Path(args.weights))
+    if run and passport.unfinished(passport.load(run)):
+        print(f"warning: the training of {run} did not finish (its passport says so)")
     model = load_model(args.weights)
     task = model.task
     if task not in ("obb", "detect"):
@@ -125,7 +136,7 @@ def main() -> None:
         "task": task,
         "outputFormat": output_format(onnx_path, task, len(names)),
         "imgsz": imgsz,
-        "gsdM": TARGET_GSD_M,
+        "gsdM": model_gsd(imgsz),
         "classes": {str(i): n for i, n in names.items()},
         "vehicleClasses": {str(i): APP_CLASS[n] for i, n in names.items() if n in APP_CLASS},
         "classOffsets": {str(i): CLASS_OFFSETS[n] for i, n in names.items() if n in CLASS_OFFSETS},

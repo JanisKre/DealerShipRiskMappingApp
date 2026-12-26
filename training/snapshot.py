@@ -9,7 +9,10 @@ The repository lives in data/.label-history (git-ignored like all of data/) and
 tracks only small text files: the tile JSONs in data/raw (your labels), the
 autolabel/audit/gold sidecars, the split lists, sites.csv and the studio's round
 log. Images are not stored; `tiles.sha256` in every snapshot lists the hash of
-each tile image instead, so a snapshot names exactly the pixels it labels.
+each tile image instead, so a snapshot names exactly the pixels it labels. A known
+tile whose image changed keeps its recorded hash and is reported every time, until
+`python snapshot.py accept-tiles` (or `make_dataset.py --accept-changed-tiles`)
+confirms the new image: its labels were drawn on the old one.
 
 The snapshot id (a git commit) is what a model passport records as the dataset
 it was trained on. make_dataset.py, autolabel.py --audit and the studio's rounds
@@ -46,6 +49,8 @@ TRACKED = [
     "tile_meta.csv",
     "studio/rounds.json",
     "studio/test-ledger.json",
+    "studio/experiments.jsonl",
+    "site-check/*.json",
 ]
 TILE_HASHES = DATA / "tiles.sha256"
 
@@ -78,15 +83,40 @@ def ensure_repo() -> None:
         (HISTORY / "info" / "exclude").write_text("*\n" + "".join(f"!{p}\n" for p in ("*/", *TRACKED)))
 
 
-def write_tile_hashes() -> None:
-    lines = [f"{sha256_file(p)}  raw/{p.name}\n" for p in sorted(RAW.glob("*.jpg"))]
-    TILE_HASHES.write_text("".join(lines))
+def recorded_hashes() -> dict[str, str]:
+    """Tile name → image hash, as last recorded."""
+    if not TILE_HASHES.exists():
+        return {}
+    rows = (line.split("  raw/", 1) for line in TILE_HASHES.read_text().splitlines())
+    return {row[1]: row[0] for row in rows if len(row) == 2}
 
 
-def take(message: str) -> str:
+def current_hashes() -> dict[str, str]:
+    return {p.name: sha256_file(p) for p in sorted(RAW.glob("*.jpg"))}
+
+
+def changed_tiles(now: dict[str, str] | None = None) -> list[str]:
+    """Known tiles whose image is no longer the recorded one."""
+    now = current_hashes() if now is None else now
+    return sorted(name for name, digest in recorded_hashes().items() if now.get(name, digest) != digest)
+
+
+def write_tile_hashes(accept: bool = False) -> list[str]:
+    """Writes tiles.sha256. Returns the changed tiles; unless `accept` they keep their old hash."""
+    now, before = current_hashes(), recorded_hashes()
+    changed = changed_tiles(now)
+    if not accept:
+        now.update({name: before[name] for name in changed})
+    TILE_HASHES.write_text("".join(f"{digest}  raw/{name}\n" for name, digest in now.items()))
+    return changed
+
+
+def take(message: str, accept_tiles: bool = False) -> str:
     """Records the tracked files; returns the snapshot id (unchanged labels: the last id)."""
     ensure_repo()
-    write_tile_hashes()
+    changed = write_tile_hashes(accept_tiles)
+    if changed and not accept_tiles:
+        print(f"warning: the image of {len(changed)} known tiles changed since their labels were recorded ({', '.join(changed[:3])}{' …' if len(changed) > 3 else ''})", file=sys.stderr)
     existing = [p for p in TRACKED if any(DATA.glob(p))]
     if existing:
         # :(glob) makes git read ** like pathlib does (zero or more folders): without it
@@ -99,10 +129,10 @@ def take(message: str) -> str:
     return git("rev-parse", "HEAD")
 
 
-def take_or_warn(message: str) -> str | None:
+def take_or_warn(message: str, accept_tiles: bool = False) -> str | None:
     """take(), but a missing git never blocks a pipeline step: it prints why instead."""
     try:
-        sid = take(message)
+        sid = take(message, accept_tiles)
         print(f"label snapshot {sid[:12]} ({message})")
         return sid
     except (SnapshotError, OSError, subprocess.CalledProcessError) as err:
@@ -123,6 +153,7 @@ def main() -> None:
     t = sub.add_parser("take")
     t.add_argument("message", nargs="?", default="manual snapshot")
     sub.add_parser("id")
+    sub.add_parser("accept-tiles", help="record the images as they are now, after checking the tiles named as changed")
     lg = sub.add_parser("log")
     lg.add_argument("-n", type=int, default=20)
     sh = sub.add_parser("show")
@@ -133,6 +164,9 @@ def main() -> None:
         print(take(args.message))
     elif args.cmd == "id":
         print(take("snapshot id requested"))
+    elif args.cmd == "accept-tiles":
+        changed = changed_tiles()
+        print(take(f"{len(changed)} changed tile images accepted", accept_tiles=True))
     elif args.cmd == "log":
         ensure_repo()
         print(git("log", f"-n{args.n}", "--format=%h %ad %s", "--date=iso", check=False) or "no snapshots yet")

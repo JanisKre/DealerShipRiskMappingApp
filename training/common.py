@@ -7,7 +7,8 @@ Conventions used by every script:
 * Tile filenames start with the site id (`<site>__<row>_<col>.jpg`) so splits
   can be made per site, never per tile (neighbouring tiles share vehicles).
 * Labels use the Ultralytics YOLO-OBB text format:
-  `class x1 y1 x2 y2 x3 y3 x4 y4` with corners normalised to [0, 1], stored
+  `class x1 y1 x2 y2 x3 y3 x4 y4` with corners normalised to [0, 1] (a box cut
+  by the tile edge has three to eight corners, see write_obb_labels), stored
   in `<image dir>/../labels/` (see label_path). For dealership tiles these
   are machine suggestions; your corrections live in X-AnyLabeling's JSON next
   to each tile (data/raw/*.json) and are converted back by make_dataset.py.
@@ -16,8 +17,9 @@ Conventions used by every script:
 from __future__ import annotations
 
 import json
-import os
 import math
+import os
+import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
@@ -27,9 +29,19 @@ from pathlib import Path
 os.environ["ULTRALYTICS_SAFE_LOAD"] = "1"
 # Nothing is installed on the side: the environment is what requirements.lock.txt says.
 os.environ.setdefault("YOLO_AUTOINSTALL", "false")
+# No update checks or usage reports. Only `checkpoints.py fetch` goes online.
+os.environ.setdefault("YOLO_OFFLINE", "1")
 
 TILE_PX = 640
 TARGET_GSD_M = 0.10
+
+# How Ultralytics turns a model's output into boxes in evaluate.py and analyze_errors.py.
+# Its defaults moved between versions (IoU 0.7 and 300 boxes in 8.4.174, 0.5 and 1000 in
+# 8.4.231), so the numbers would change with the package. 0.5 is also what the app uses for
+# oriented boxes (nmsOptionsFor in yolo.ts); the app's extra rule for a box mostly inside
+# another one has no counterpart here.
+PREDICT_NMS = {"iou": 0.5, "max_det": 1000}
+VAL_NMS = {"iou": 0.7, "max_det": 300}  # mAP, as Ultralytics' validator does it
 
 # Model classes. The app maps them to its vehicle classes via the manifest.
 CLASS_NAMES = {0: "car", 1: "large_vehicle"}
@@ -115,6 +127,14 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def dataset_record() -> dict:
+    """Which dataset and labels a number was measured on, for evaluation files and passports."""
+    path = DATA / "dataset" / "manifest.json"
+    if not path.exists():
+        return {"datasetSha256": None, "labelSnapshot": None}
+    return {"datasetSha256": sha256_file(path), "labelSnapshot": json.loads(path.read_text()).get("labelSnapshot")}
 
 
 def blind_folder() -> bool:
@@ -227,6 +247,17 @@ def native_gsd(site: str) -> float | None:
     return SERVICES[prefix][3] if prefix in SERVICES else None
 
 
+# Sites harvested from the app's database (harvest_app.py): `<state>-app<10 hex digits>`.
+APP_SITE = re.compile(r"^[^-_/]+-app[0-9a-f]{10}(?![0-9a-z])")
+
+
+def is_app_site(name: str | Path) -> bool:
+    """Whether a site id or tile name belongs to a site from the app. Those are somebody's
+    customers: their tiles stay on this machine (package_job.py, vlm_review.py,
+    claude_review.py) and a model trained on them is not published (release_candidate.py)."""
+    return APP_SITE.match(Path(name).name) is not None
+
+
 def is_negative_site(site: str) -> bool:
     """Hard-negative sites (select_negatives.py): tiles of rooftop solar and similar
     vehicle look-alikes, labelled so the model learns not to count them."""
@@ -242,23 +273,37 @@ def obb_corners(cx: float, cy: float, w: float, h: float, angle_rad: float):
     return out
 
 
-def write_obb_labels(path: Path, rows: list[tuple[int, list[tuple[float, float]]]], size: int = TILE_PX) -> None:
-    """Writes YOLO-OBB labels; corners are pixel coordinates within the tile."""
+def write_obb_labels(path: Path, rows: list[tuple[int, list[tuple[float, float]]]], size: int = TILE_PX, cut: bool = True) -> None:
+    """Writes YOLO-OBB labels; corners are pixel coordinates in the tile.
+
+    A box that reaches over the tile edge is cut there: its row holds the corners of the
+    visible part, three to eight of them. Ultralytics reads such a row as a polygon and
+    trains on the smallest rectangle around it, the same as for vehicles its own
+    augmentations cut off. (Until 2026-12 each corner was moved onto the edge on its own,
+    which bent slanted boxes; geometry.restore_clamped undoes that in older label files.)
+
+    `cut=False` writes the four corners as they are, also outside the tile: suggestions for
+    X-AnyLabeling, whose converter reads exactly four."""
+    from geometry import visible_part
+
     lines = []
     for cls, corners in rows:
-        coords = " ".join(f"{min(max(x / size, 0.0), 1.0):.6f} {min(max(y / size, 0.0), 1.0):.6f}" for x, y in corners)
-        lines.append(f"{cls} {coords}")
+        points = [(min(max(x / size, 0.0), 1.0), min(max(y / size, 0.0), 1.0)) for x, y in visible_part(corners, size)] if cut else [(x / size, y / size) for x, y in corners]
+        if points:
+            lines.append(f"{cls} " + " ".join(f"{x:.6f} {y:.6f}" for x, y in points))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + ("\n" if lines else ""))
 
 
 def read_obb_labels(path: Path) -> list[tuple[int, list[float]]]:
+    """(class, normalised corners x1 y1 x2 y2 ...) per row: four corners, or three to eight
+    where the tile edge cuts the box."""
     if not path.exists():
         return []
     rows = []
     for line in path.read_text().splitlines():
         parts = line.split()
-        if len(parts) == 9:
+        if len(parts) >= 7 and len(parts) % 2 == 1:
             rows.append((int(parts[0]), [float(v) for v in parts[1:]]))
     return rows
 

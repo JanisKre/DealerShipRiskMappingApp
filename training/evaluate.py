@@ -24,8 +24,11 @@ quantiles, BCa and Clopper–Pearson intervals) under `counts` per threshold.
 Test split: refused while test sites are unfinished (`--partial-test` scores the
 finished ones and marks the result partial), and every run is recorded in the
 test ledger (test_ledger.py). Compare models with `compare_models.py`, which
-pairs them site by site. These are tile counts through Ultralytics; the number a
-model card quotes comes from the app's mosaic pipeline (release_candidate.py).
+pairs them site by site. These are tile counts through Ultralytics, a diagnostic: the
+number that chooses a seed or a threshold and that a model card quotes comes from the
+app's mosaic pipeline (app_benchmark.py). The two must not be compared with each
+other; every JSON names its pipeline. NMS IoU and the box limit are fixed
+(common.PREDICT_NMS), so a new Ultralytics version does not move the numbers.
 """
 
 from __future__ import annotations
@@ -47,7 +50,7 @@ from ultralytics.utils.ops import xyxyxyxy2xywhr  # noqa: E402
 
 import stats  # noqa: E402
 import test_ledger  # noqa: E402
-from common import DATA, DATASET_YAML, RUNS, SANDBOX, is_negative_site, native_gsd, read_obb_labels, sha256_file, site_of  # noqa: E402
+from common import DATA, DATASET_YAML, PREDICT_NMS, RUNS, SANDBOX, VAL_NMS, dataset_record, is_negative_site, native_gsd, read_obb_labels, sha256_file, site_of  # noqa: E402
 
 DOTA_VEHICLES = {9, 10}
 BOOTSTRAP_ROUNDS = 2000
@@ -101,6 +104,13 @@ def as_xywhr(res):
     return torch.cat([xywh, torch.zeros_like(xywh[:, :1])], dim=1)
 
 
+def label_boxes(truth: list[tuple[int, list[float]]], width: int, height: int):
+    """Labels as pixel (cx, cy, w, h, angle). A box cut by the tile edge is a polygon with three
+    to eight corners; like Ultralytics in training, it becomes the smallest box around it."""
+    size = torch.tensor([width, height], dtype=torch.float32)
+    return torch.cat([xyxyxyxy2xywhr((torch.tensor(c, dtype=torch.float32).view(1, -1, 2) * size).flatten(1)) for _, c in truth])
+
+
 def vehicle_ids(names: dict[int, str], wanted: str | None, dota: bool) -> set[int] | None:
     """Class ids counted as vehicles; None counts every class (our own models)."""
     if dota:
@@ -152,8 +162,12 @@ def main() -> None:
         model.set_classes([p.strip() for p in args.prompt.split(",") if p.strip()])
     counted = vehicle_ids(model.names, args.classes, args.dota)
     report: dict = {
+        "pipeline": "ultralytics",
+        "metric": "tiles",
         "weights": args.weights,
         "weightsSha256": weights_sha,
+        "nms": PREDICT_NMS,
+        **dataset_record(),
         "date": dt.datetime.now().isoformat(timespec="seconds"),
         "imgsz": args.imgsz,
         "classes": args.classes or ("small vehicle,large vehicle" if args.dota else None),
@@ -165,7 +179,7 @@ def main() -> None:
     if not (args.dota or args.classes or args.prompt or args.no_map):
         # In a sandbox the validation plots stay in its runs/ too (default: Ultralytics' runs/obb).
         where = {"project": str(RUNS), "name": "val", "exist_ok": True} if SANDBOX else {}
-        metrics = model.val(data=str(DATASET_YAML), split=args.split, imgsz=args.imgsz, device=args.device, verbose=False, **where)
+        metrics = model.val(data=str(DATASET_YAML), split=args.split, imgsz=args.imgsz, device=args.device, verbose=False, **VAL_NMS, **where)
         print(f"mAP50 {metrics.box.map50:.3f}   mAP50-95 {metrics.box.map:.3f}")
         report["map50"], report["map50_95"] = round(float(metrics.box.map50), 4), round(float(metrics.box.map), 4)
 
@@ -182,7 +196,7 @@ def main() -> None:
     # grid, so summing tile counts per site gives the site count.
     for i in range(0, len(images), args.batch):
         batch = images[i : i + args.batch]
-        for path, res in zip(batch, model.predict(batch, imgsz=args.imgsz, conf=min(thresholds), device=args.device, verbose=False)):
+        for path, res in zip(batch, model.predict(batch, imgsz=args.imgsz, conf=min(thresholds), device=args.device, verbose=False, **PREDICT_NMS)):
             site = site_of(path)
             tiles[site] += 1
             truth = read_obb_labels(labels_dir / f"{path.stem}.txt")
@@ -194,8 +208,7 @@ def main() -> None:
                 predicted[t][site] += sum(sc >= t for sc in scores)
             if truth and keep:
                 h, w = res.orig_shape
-                corners = torch.tensor([c for _, c in truth], dtype=torch.float32).view(-1, 4, 2) * torch.tensor([w, h])
-                iou = batch_probiou(as_xywhr(res)[keep].float().cpu(), xyxyxyxy2xywhr(corners.view(-1, 8))).tolist()
+                iou = batch_probiou(as_xywhr(res)[keep].float().cpu(), label_boxes(truth, w, h)).tolist()
                 for t in thresholds:
                     matched[t][site] += greedy_matches(iou, scores, t)
 

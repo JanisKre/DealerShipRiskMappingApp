@@ -6,6 +6,15 @@ at the tile edge are kept and clipped to the tile. Unticked
 tiles still hold raw suggestions, which miss about half of the vehicles and
 would teach the model to miss them too.
 
+Two labels on one vehicle (IoU above geometry.DUPLICATE_IOU in the same tile) count
+once: the smaller box is left out of the dataset. The label files are not changed;
+data/dataset/label-report.json lists what was left out, and the pairs that overlap
+less clearly (kept, worth a look) for train and validation tiles.
+
+data/dataset/manifest.json records how the dataset was built: options, label
+snapshot, code commit, and per split the sites, tiles, boxes and a hash over all
+files. train.py copies its hash into the model passport.
+
 Dealership sites are split into train/val per site — never per tile, since
 neighbouring tiles overlap and share vehicles. Public tiles
 (`data/public/images`) only go into train, so the validation score reflects
@@ -62,14 +71,19 @@ data/dataset when the build succeeded; the canonical split lists
 (data/val_sites.txt, data/test_sites.txt) live outside it. A missing
 val_sites.txt next to an existing dataset is refused instead of silently drawing a
 new split (pass --resplit to draw one on purpose). Before building, snapshot.py
-records the labels in the local label history (data/.label-history).
+records the labels in the local label history (data/.label-history). A tile whose
+image is no longer the one its labels were drawn on stops the build; look at it, then
+pass --accept-changed-tiles.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import hashlib
 import random
 import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageStat
@@ -84,15 +98,19 @@ from common import (
     VAL_SITES,
     test_sites,
     val_sites as stored_val_sites,
+    write_json_atomic,
     write_text_atomic,
     corrected_labels,
+    is_app_site,
     is_negative_site,
     label_path,
     native_gsd,
     reviewed_sites,
+    sha256_file,
     site_of,
     write_obb_labels,
 )
+from geometry import Poly, duplicate_labels, restore_clamped, visible_part
 
 FINAL_DATASET = DATA / "dataset"
 # Built here first; renamed to FINAL_DATASET only when the build succeeded.
@@ -108,6 +126,91 @@ DEGRADED_JPEG_QUALITY = (60, 85)
 
 # What the model learns; the tile files keep car / large_vehicle either way.
 TRAIN_CLASSES = {"vehicle": {0: "vehicle"}, "car-large": CLASS_NAMES}
+
+
+@dataclass
+class TileLabels:
+    """The labels of one tile as the dataset uses them, and what was left out."""
+
+    kept: list[tuple[int, Poly]] = field(default_factory=list)
+    dropped: list[tuple[int, Poly]] = field(default_factory=list)
+    suspects: list[tuple[Poly, Poly, float]] = field(default_factory=list)
+
+
+def clean_labels(rows: list[tuple[int, Poly]], size: int = TILE_PX) -> TileLabels:
+    """Bent boxes restored (geometry.restore_clamped), second labels on a vehicle left out.
+    The overlap is measured on the parts inside the tile, which are what the model learns."""
+    rows = [(cls, restore_clamped(poly, size)) for cls, poly in rows]
+    inside = [visible_part(poly, size) for _, poly in rows]
+    drop, suspects = duplicate_labels(inside)
+    return TileLabels(
+        kept=[row for i, row in enumerate(rows) if i not in drop],
+        dropped=[rows[i] for i in drop],
+        suspects=[(rows[i][1], rows[j][1], v) for i, j, v in suspects],
+    )
+
+
+def tile_labels(img: Path) -> TileLabels:
+    """The corrected labels of a finished tile in data/raw, ready for the dataset."""
+    return clean_labels(corrected_labels(img))
+
+
+def label_report(labels: dict[str, tuple[str, TileLabels]]) -> dict:
+    """What clean_labels left out, per split; `labels`: tile → (split, labels). Test tiles are
+    counted, not listed: nobody should go and look at them because of this report."""
+    def points(poly: Poly) -> list[list[float]]:
+        return [[round(x, 1), round(y, 1)] for x, y in poly]
+
+    out: dict = {"counts": {}, "duplicates": [], "suspects": []}
+    for tile, (split, found) in sorted(labels.items()):
+        row = out["counts"].setdefault(split, {"labels": 0, "duplicates": 0, "suspectPairs": 0})
+        row["labels"] += len(found.kept) + len(found.dropped)
+        row["duplicates"] += len(found.dropped)
+        row["suspectPairs"] += len(found.suspects)
+        if split != "test":
+            out["duplicates"] += [{"tile": tile, "split": split, "corners": points(poly)} for _, poly in found.dropped]
+            out["suspects"] += [{"tile": tile, "split": split, "iou": round(v, 3), "corners": [points(a), points(b)]} for a, b, v in found.suspects]
+    return out
+
+
+def split_manifest(dataset: Path, split: str) -> dict:
+    """Sites, tiles, boxes and one hash over every image and label file of a split."""
+    images = sorted((dataset / "images" / split).glob("*.jpg"))
+    labels = [dataset / "labels" / split / f"{p.stem}.txt" for p in images]
+    listing = "".join(f"{sha256_file(p)}  {p.relative_to(dataset).as_posix()}\n" for p in (*images, *labels))
+    sites = {site_of(p) for p in images}
+    return {
+        "sites": len(sites),
+        "tiles": len(images),
+        "boxes": sum(len(p.read_text().splitlines()) for p in labels),
+        "appSites": sum(is_app_site(s) for s in sites),
+        "filesSha256": hashlib.sha256(listing.encode()).hexdigest(),
+    }
+
+
+def build_manifest(dataset: Path, options: dict, snapshot_id: str | None) -> dict:
+    from passport import git_state
+
+    return {
+        "schema": 1,
+        "created": dt.datetime.now().isoformat(timespec="seconds"),
+        "args": options,
+        "labelSnapshot": snapshot_id,
+        "code": git_state(),
+        "splits": {s: split_manifest(dataset, s) for s in ("train", "val", "test") if (dataset / "images" / s).exists()},
+    }
+
+
+def check_tiles_unchanged(accept: bool) -> None:
+    """Labels belong to the image they were drawn on."""
+    import snapshot
+
+    changed = snapshot.changed_tiles()
+    if changed and not accept:
+        raise SystemExit(
+            f"the image of {len(changed)} known tiles is not the one their labels were drawn on: {' '.join(changed[:10])}{' …' if len(changed) > 10 else ''}\n"
+            "Look at them in the studio, correct their labels if needed, then build with --accept-changed-tiles."
+        )
 
 
 def merge_classes(labels_dir: Path) -> None:
@@ -181,7 +284,7 @@ def add_seam_crops(sites: set[str]) -> tuple[int, int]:
         for (row, col), t in cells.items():
             with Image.open(t) as im:
                 mosaic.paste(im.convert("RGB"), (col * TILE_PX, row * TILE_PX))
-            for cls, pts in corrected_labels(t):
+            for cls, pts in tile_labels(t).kept:
                 labelled.append((cls, [(x + col * TILE_PX, y + row * TILE_PX) for x, y in pts], (row, col)))
         joined = merge_seam_boxes(labelled, TILE_PX)
         half = TILE_PX // 2
@@ -277,13 +380,16 @@ def main() -> None:
     ap.add_argument("--classes", choices=sorted(TRAIN_CLASSES), default="vehicle", help="vehicle (one class, default) or car-large (two classes)")
     ap.add_argument("--seam-crops", action="store_true", help="also train on crops centred on the tile seams of train sites")
     ap.add_argument("--no-snapshot", action="store_true", help="skip recording the labels in the label history first")
+    ap.add_argument("--accept-changed-tiles", action="store_true", help="build although the image of known tiles changed (after looking at them)")
     args = ap.parse_args()
 
     check_split_present(args.resplit)
+    check_tiles_unchanged(args.accept_changed_tiles)
+    snapshot_id = None
     if not args.no_snapshot:
         import snapshot
 
-        snapshot.take_or_warn("make_dataset.py: before building the dataset")
+        snapshot_id = snapshot.take_or_warn("make_dataset.py: before building the dataset", args.accept_changed_tiles)
 
     reviewed = reviewed_sites()
     held_out = test_sites()
@@ -305,11 +411,13 @@ def main() -> None:
     n_val = len(val_sites)
 
     shutil.rmtree(DATASET, ignore_errors=True)
+    cleaned: dict[str, tuple[str, TileLabels]] = {}
     for img in own:
         site = site_of(img)
         split = "test" if site in held_out else "val" if site in val_sites else "train"
         # Your corrections: X-AnyLabeling JSON → YOLO-OBB (edge-cut boxes kept, clipped to the tile).
-        write_obb_labels(DATASET / "labels" / split / f"{img.stem}.txt", corrected_labels(img))
+        cleaned[img.stem] = (split, tile_labels(img))
+        write_obb_labels(DATASET / "labels" / split / f"{img.stem}.txt", cleaned[img.stem][1].kept)
         (DATASET / "images" / split).mkdir(parents=True, exist_ok=True)
         shutil.copy2(img, DATASET / "images" / split / img.name)
     for img in public:
@@ -336,6 +444,11 @@ def main() -> None:
     n_train = len(list((DATASET / "images" / "train").glob("*.jpg")))
     n_val_tiles = len(list((DATASET / "images" / "val").glob("*.jpg")))
     boxes = sum(len(p.read_text().splitlines()) for p in (DATASET / "labels").rglob("*.txt"))
+    report = label_report(cleaned)
+    write_json_atomic(DATASET / "label-report.json", report)
+    options = {k: v for k, v in sorted(vars(args).items()) if k not in ("no_snapshot", "accept_changed_tiles")}
+    manifest = build_manifest(DATASET, options, snapshot_id)
+    write_json_atomic(DATASET / "manifest.json", manifest, indent=2)
     # The build succeeded: the split list first (atomic), then swap the folders.
     write_text_atomic(VAL_SITES, split_text)
     old = DATA / "dataset.old"
@@ -349,6 +462,11 @@ def main() -> None:
     print(f"tiles: {n_train} train ({len(public)} public, {degraded} degraded copies, {pseudo_tiles} pseudo-labelled), {n_val_tiles} val, {boxes} vehicles → {yaml}")
     if pseudo_tiles:
         print(f"pseudo-labels: {pseudo_boxes} vehicles from autolabel.py, train only")
+    for split, row in report["counts"].items():
+        if row["duplicates"] or row["suspectPairs"]:
+            print(f"{split}: {row['duplicates']} of {row['labels']} labels left out (second box on a vehicle), {row['suspectPairs']} overlapping pairs kept, worth a look → {FINAL_DATASET / 'label-report.json'}")
+    if any(row["appSites"] for row in manifest["splits"].values()):
+        print("note: the dataset holds sites from the app: it stays on this machine, and a model trained on it is not published")
     if seam_crops:
         print(f"seam crops: {seam_crops} crops with {seam_boxes} vehicles, train only")
 

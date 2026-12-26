@@ -18,6 +18,7 @@ try:
     import evaluate  # noqa: E402
 except ModuleNotFoundError as e:  # CI installs no torch/ultralytics
     raise unittest.SkipTest(f"evaluate.py needs {e.name}") from None
+import export  # noqa: E402
 import select_sites  # noqa: E402
 from common import DATA  # noqa: E402
 
@@ -40,6 +41,22 @@ class CountMetrics(unittest.TestCase):
         self.assertEqual(ci, evaluate.bootstrap(self.expected, pred, ["a", "b", "c"], rounds=500))
 
 
+class Boxes(unittest.TestCase):
+    def test_a_cut_label_becomes_the_box_around_it(self):
+        whole = [0.1, 0.1, 0.2, 0.1, 0.2, 0.15, 0.1, 0.15]
+        five = [0.1, 0.1, 0.2, 0.1, 0.2, 0.12, 0.17, 0.15, 0.1, 0.15]  # one corner cut off
+        boxes = evaluate.label_boxes([(0, whole), (0, five)], 640, 640)
+        self.assertEqual(tuple(boxes.shape), (2, 5))
+        for box in boxes.tolist():
+            self.assertAlmostEqual(max(box[2:4]), 64, delta=0.1)
+            self.assertAlmostEqual(min(box[2:4]), 32, delta=0.1)
+
+    def test_nms_does_not_depend_on_the_package_version(self):
+        source = Path(evaluate.__file__).read_text()
+        self.assertEqual(source.count("model.predict("), source.count("**PREDICT_NMS)"))
+        self.assertEqual(source.count("model.val("), source.count("**VAL_NMS, **where)"))
+
+
 class Matching(unittest.TestCase):
     def test_each_label_is_matched_once_best_score_first(self):
         # Two predictions on label 0, one on label 1 below the IoU floor.
@@ -54,6 +71,11 @@ class Matching(unittest.TestCase):
     def test_precision_recall(self):
         q = evaluate.detection_quality({"a": 10}, {"a": 8}, {"a": 6}, ["a"])
         self.assertEqual((q["precision"], q["recall"]), (0.75, 0.6))
+
+
+class Export(unittest.TestCase):
+    def test_the_manifest_names_the_resolution_the_model_saw(self):
+        self.assertEqual([export.model_gsd(n) for n in (640, 960, 1280, 448)], [0.1, 0.0667, 0.05, 0.1429])
 
 
 class VehicleClasses(unittest.TestCase):

@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 from autolabel import DEFAULT_WEIGHTS, match, val_sites  # noqa: E402
 from checkpoints import load_model  # noqa: E402
-from common import DATA, RAW, TARGET_GSD_M, TILE_PX, corrected_labels, site_of  # noqa: E402
+from common import DATA, PREDICT_NMS, RAW, TARGET_GSD_M, TILE_PX, corrected_labels, site_of  # noqa: E402
 
 ERRORS = DATA / "errors"
 EDGE_PX = 3
@@ -95,7 +95,7 @@ def main() -> None:
     examples: dict[str, list] = {"fn": [], "fp": []}
     for i in range(0, len(images), 16):
         batch = images[i : i + 16]
-        for path, res in zip(batch, model.predict(batch, imgsz=TILE_PX, conf=args.conf, device=args.device, verbose=False)):
+        for path, res in zip(batch, model.predict(batch, imgsz=TILE_PX, conf=args.conf, device=args.device, verbose=False, **PREDICT_NMS)):
             img = np.asarray(Image.open(RAW / path.name).convert("RGB"))
             gt = corrected_labels(RAW / path.name)
             gt_corners = [[list(p) for p in c] for _, c in gt]
