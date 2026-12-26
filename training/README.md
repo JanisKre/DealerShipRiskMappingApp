@@ -249,17 +249,17 @@ tests` (sandboxed, no torch, no network) and `npm test` in `desktop-app/`
 | 0. Sites | `python select_sites.py dealers.csv --count 80` | `data/sites.csv`, spread over all states |
 | 0b. Negatives (optional) | `python select_negatives.py --count 40`, then `python fetch_tiles.py data/negatives.csv` | One tile each of large rooftop solar arrays in `data/raw/` |
 | 1. Tiles | `python fetch_tiles.py data/sites.csv` | 640 px tiles at 0.10 m/px in `data/raw/` |
-| 2. Public data (optional) | `python convert_public.py --src <DLR 3K folder>` | `data/public/images` and `data/public/labels` |
+| 2. Public data (experiments only) | `python convert_public.py --src <DLR 3K folder>` | `data/public/images` and `data/public/labels`. A model trained with DLR 3K, or from one that was, cannot be published (see [Licences](#licences)); build with `--no-public` otherwise |
 | 3. Pre-label | `python prelabel.py` | Suggestions per tile in `data/labels/` |
 | 3b. Check | `python preview.py data/raw` | Labels drawn into `data/preview/` |
 | 4. Correct | `python label.py` | Corrections in `data/raw/*.json`; finished tiles ticked in the tool |
-| 5. Dataset | `python make_dataset.py` | `data/dataset/` from finished sites, split **by site**, plus degraded copies of sharp tiles |
+| 5. Dataset | `python make_dataset.py` | `data/dataset/` from finished sites, split **by site**, plus degraded copies of sharp tiles; second labels on one vehicle are left out (`label-report.json`), `manifest.json` records the build |
 | 6. Baseline | `python evaluate.py --weights yolo11s-obb.pt --dota` | Pretrained model, unchanged |
 | 7. Train | `caffeinate -i python train.py` | `runs/dealer-obb/weights/best.pt` |
 | 8. Evaluate | `python evaluate.py` | mAP50 and per-site count MAE, bias, within-10 %, also per native resolution and false detections on negatives |
-| 8a. Compare | `caffeinate -i python compare_models.py` | Our models against public ones (DOTA YOLO11/YOLO26 in three sizes, YOLOE zero-shot), threshold picked on val, scored on test |
-| 8b. App benchmark | `npm run benchmark:detection` in `desktop-app/` (see below) | Count MAE, bias and within-10 % per threshold through the app's own inference |
-| 9. Install | `python export.py --install --default-conf 0.45` | ONNX and manifest in the app's `userData/models`; the replaced model is kept in `backup-<time>/` |
+| 8a. Compare | `caffeinate -i python compare_models.py` | Our models against public ones (DOTA YOLO11/YOLO26 in three sizes, YOLOE zero-shot) on the validation sites |
+| 8b. App benchmark | `python app_benchmark.py export/dealer_vehicles.onnx` (see below) | WAPE, bias and MAE per threshold through the app's own inference, and the threshold the release rule picks |
+| 9. Install | `python export.py --install --default-conf <threshold from 8b>` | ONNX and manifest in the app's `userData/models`; the replaced model is kept in `backup-<time>/` |
 
 From the second round on, steps 3–4 become `autolabel.py` + `review.py`
 (you confirm instead of draw); see
@@ -270,19 +270,28 @@ after a restart. A model installed this way takes precedence over the one
 the app ships with.
 
 `--default-conf` stores the base confidence the app uses for this model while
-its detection-confidence parameter is still the default. Pick it from the
-count metrics on the held-out sites (lowest bias in the flat MAE optimum),
-not from mAP. `evaluate.py --sweep` counts with Ultralytics' own
-post-processing; the app's size filter and NMS count a few percent lower, so
-take the final value from the app benchmark:
+its detection-confidence parameter is still the default. Omit it for a model
+you have not measured; the app then keeps its global default.
+
+**One number decides.** Thresholds, seeds and experiments are judged by the
+app's own pipeline on whole validation sites, never by mAP or by single tiles:
 
 ```bash
-cd ../desktop-app
-DETECTION_SWEEP_MODEL=../training/export/dealer_vehicles.onnx \
-DETECTION_SWEEP_JSON=../training/data/studio/evals/app-<run>.json \
-npm run benchmark:detection
-``` Omit it for a model you have not
-swept; the app then keeps its global default. See
+python app_benchmark.py export/dealer_vehicles.onnx --json data/studio/evals/app-<run>-val.json
+```
+
+It runs `npm run benchmark:detection` in `desktop-app/`, with the model once
+per window for all thresholds, and prints WAPE, bias and MAE with the
+threshold the rule picks: the lowest |bias| among the thresholds whose WAPE is
+within 5 % of the best. `evaluate.py --sweep` counts single tiles with
+Ultralytics' post-processing instead. That is a diagnostic (recall,
+precision); its counts must not be compared with these. Every result file
+names its pipeline, its weights and its dataset.
+
+The benchmark joins the labels of a vehicle that a tile seam cuts in two.
+`python seam_selftest.py` checks that rule against made-up lots with a known
+count (at most 0.3 % off), `--data` also against the labelled train and
+validation sites. See
 [docs/detection-benchmark.md](../docs/detection-benchmark.md#model-default-threshold-2026-11).
 
 **`sites.csv`** has the columns `id,lat,lon,state[,radius_m]`. `state` is the
@@ -315,12 +324,14 @@ python fetch_tiles.py data/sites.csv      # loads only the missing tiles
 Once finished, test sites go to `data/dataset/images/test`, never to train
 or val, and no pseudo-labels come from them. Training picks its checkpoint
 on val and thresholds are chosen on val, so test is the only score no
-decision has looked at. Score on it at the end of a round, not after each
-experiment:
+decision has looked at. It is sealed: `release_candidate.py` scores a finished
+candidate on it, once, and nothing else needs it. The same weights are refused
+a second time, also under another version or file name. A comparison meant for
+publication can open it with a reason, which goes into the test ledger:
 
 ```bash
-python evaluate.py --split test --sweep
-python compare_models.py                  # every model: tuned on val, scored on test
+python compare_models.py --open-test "public comparison for the model card"
+python test_ledger.py                     # every look so far
 ```
 
 `evaluate.py` reports a 95 % interval for every count metric (bootstrap over
@@ -598,12 +609,12 @@ are painted over with the tile's mean colour, so the model learns neither
 
 Vehicle points you add or remove on the map in the app are labels too.
 `python harvest_app.py sites` reads them from the app database (read-only)
-for analyses on a state DOP, writes `data/app_sites.csv` with anonymous site
-ids, and `harvest_app.py apply` turns them into decisions in
-`data/autolabel/` after `fetch_tiles.py` and `autolabel.py --sites $(python
+for analyses on a state DOP, writes `data/app_sites.csv` with a hash instead
+of a name as the site id, and `harvest_app.py apply` turns them into decisions
+in `data/autolabel/` after `fetch_tiles.py` and `autolabel.py --sites $(python
 harvest_app.py ids)`. An added point confirms the model box under it or
 adds a box; a removed point rejects the box under it. Confirm in review.py
-as usual.
+as usual. These sites stay on this computer, see [Licences](#licences).
 
 ### Where the model fails
 
@@ -678,19 +689,57 @@ least 30 scored answers and a 95 % lower bound ≥ 90 % may decide anything
 (`apply <reviewer> --auto`), never on validation or test sites. The app and
 the pipeline work without any of them.
 
-**Training a release model.** `python train.py --recipe release --seed 1
---model yolo11s-obb.pt --name cand-a-s1` trains 120 epochs with a cosine
-schedule from the public start weights (never from a round that descends
-from research-only data). `train_candidates.py --tag a --seeds 1 2 3` trains
-several seeds and picks the best on validation. Every run gets a passport
+**Experiment log.** Before a release training, write down what it should
+show. With fewer than 30 validation sites a point of WAPE can be chance, and a
+rule picked after seeing the numbers will find an improvement in noise:
+
+```bash
+python experiment.py open --question "Do seam crops lower the count error?" \
+  --change "make_dataset.py --seam-crops" --baseline <run> --seeds 0 1 2 \
+  --expected "-0.5 points WAPE" --stop-if "mean of the seeds not better than the baseline"
+python experiment.py close E-001 --decision rejected --lesson "one sentence"
+python experiment.py list                 # also: verify, render (table without site ids)
+```
+
+`close` reads the measurements, compares every run with the baseline site by
+site and records the decision; it refuses numbers measured on different
+labels. The log (`data/studio/experiments.jsonl`) is append-only and part of the
+label history. `train.py --recipe release` refuses to start without an open
+entry; `--smoke` (3 epochs on a tenth of the tiles) needs none and is never
+released. Labelling rounds from the studio need none either.
+
+**Training a release model.** `python train_candidates.py --tag a --seeds 0 1 2`
+trains the release recipe per seed (120 epochs with a cosine schedule from the
+public start weights, never from a round that descends from research-only
+data), measures every seed with the app's pipeline on the validation sites and
+picks the one with the lowest WAPE. Every run gets a passport
 (`runs/<run>/passport.json`: start weights and their lineage, data sources,
-label snapshot, dataset hash, code commit, environment); `passport.py
-backfill <run> --start <weights> --data state-dop` writes one for older
-runs. `package_job.py pack --tag a --seeds 1 2 3` bundles code, the train and validation split
-and the start weights for a rented GPU (never the test split);
-`package_job.py import` brings the run back with its passport. The rented
-machine counts as untrusted: import checks the checkpoints first, overwrites
-nothing and leaves `last.pt` behind. Both machines install the same lock.
+label snapshot, hash of the dataset manifest, code commit, arguments, chosen
+optimizer, packages, experiment). It is written before the first epoch and
+completed at the end; an aborted run keeps it, marked as failed, and cannot
+become a candidate. `passport.py backfill <run> --start <weights> --data
+state-dop` writes one for older runs.
+
+**Dataset manifest.** `make_dataset.py` writes `data/dataset/manifest.json`:
+options, label snapshot, code commit, and per split the number of sites, tiles
+and boxes with one hash over all files. `label-report.json` next to it lists the
+labels left out because another label covers the same vehicle (IoU above 0.5)
+and the pairs that overlap less clearly, which stay and are worth a look. The
+label files themselves are not changed. If the image of a known tile is no
+longer the one its labels were drawn on, the build stops and names it; look at
+the tile, then pass `--accept-changed-tiles`.
+
+**Rented GPU.** `package_job.py pack --tag a --seeds 0 1 2` bundles code, the
+train and validation split, the start weights and the experiment entry (never
+the test split, and it stops when the dataset holds sites from the app).
+`package_job.py import` brings the runs back. The rented machine counts as
+untrusted: lineage, dataset and code in the passport come from the job file on
+this machine; seeds, start weights, dataset and the hash of `best.pt` must
+match, checkpoints are checked before anything is copied, nothing is
+overwritten and `last.pt` stays behind. Scores from there are kept apart in
+`data/studio/evals/remote/` and choose nothing: `train_candidates.py --tag a
+--seeds 0 1 2 --skip-trained` measures and picks here. Both machines install the
+same lock.
 
 **Release candidate.** `python release_candidate.py <run> --repo-id
 <owner>/<repo>` exports the ONNX, chooses the base confidence on
@@ -758,15 +807,15 @@ commit it: `python hub_watch.py list space-dist > space-files.json`.
 
 - Ultralytics trains on the Apple GPU with `device="mps"`. `batch 8` at 640 px
   fits comfortably in memory.
-- Measured on an M4 Air: about 0.2 s per tile and epoch. 80 sites (720
-  tiles, about 580 for training) take about 2 minutes per epoch, so about 2
-  hours for 60 epochs before throttling. Round 1 (about 50 sites) takes about
-  1–1.5 hours.
+- Measured on an M4 Air: about 0.1 s per tile and epoch, 112 s per epoch for
+  the 1,076 training tiles of December 2026. That is about 30 minutes for a
+  labelling round of 15 epochs and up to 4 hours for the 120 epochs of the
+  release recipe, before throttling.
 - The Air has no fan and throttles on long runs. Keep it on the charger,
   start the run with `caffeinate -i`, and don't do other heavy work at the
   same time.
 - If a run is interrupted, continue it with `python train.py --resume`.
-- For a quick check, run `python train.py --epochs 3 --fraction 0.1`.
+- For a quick check, run `python train.py --smoke --name smoke`.
 - Ops that MPS doesn't support fall back to the CPU
   (`PYTORCH_ENABLE_MPS_FALLBACK=1`, set by the scripts). If MPS still fails,
   use `--model yolo11n-obb.pt` or `--device cpu` as a smoke test.
@@ -800,6 +849,10 @@ addresses and unexpected imports in `best.pt`.
   each source; the model passport and `release_candidate.py` read it. A
   model whose lineage contains a research-only source (DLR 3K) or unknown
   ancestry is never published.
+- **Sites from the app** (`harvest_app.py`) are somebody's customers. They
+  train local models only: they are not packed for a rented GPU, not sent to a
+  hosted reviewer and not put on sheets for Claude, and a model that saw them,
+  or descends from one that did, is not published.
 
 ## How the app uses the model
 
@@ -807,7 +860,8 @@ The manifest (schema: `desktop-app/src/shared/model-manifest.ts`)
 tells the app the following:
 
 - the task (`obb` or `detect`) and the output layout
-- the training resolution `gsdM`
+- the training resolution `gsdM` (0.10 m/px at `--imgsz 640`; a model trained at
+  960 saw the same tiles at 0.067 m/px, and `export.py` writes that)
 - the class mapping and per-class threshold offsets
 
 The app resamples every capture to `gsdM` and slices it into full 640 px

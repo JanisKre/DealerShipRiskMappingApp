@@ -104,7 +104,7 @@ environment variables (`GEMINI_API_KEY`, `LLM_API_KEY`, …). `.env` files and
 
 `npm run rebuild` (or `npm run hooks`) copies the pre-commit hook from
 `.githooks/` into git's own hooks folder. It blocks a commit that adds a key,
-a token or a secrets file. Do not point `core.hooksPath` at `.githooks`: git
+a token or a secrets file, or anything but code and text under `training/`. Do not point `core.hooksPath` at `.githooks`: git
 would then run whatever hooks a checked-out branch contains. Install gitleaks for the full rule set
 (`brew install gitleaks`); without it the hook checks the common provider
 key formats. CI runs gitleaks over the whole history as well. A false

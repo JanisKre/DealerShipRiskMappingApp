@@ -527,6 +527,9 @@ mosaics (280 vehicles, 9 %, were cut by a seam and labelled twice).
   so the shipped threshold stays; a change needs the test split
   (`training/data/test_sites.txt`), not these validation sites.
 
+These mosaic numbers use the seam rule of November 2026, see
+[Seam rule](#seam-rule-2026-12-26).
+
 **Limitations.** round 02 trained on 9 of these 20 sites, so its errors
 here are optimistic. Boundary clip and roof mask are not applied (no
 boundary on training tiles). Only state orthophotos are measured; there is
@@ -565,9 +568,12 @@ lowest |bias| among thresholds whose WAPE is within 5 % of the best one)
 and written into the manifest before the test split is opened.
 
 **Test once.** `training/test_ledger.py` records every look at the test
-split (`data/studio/test-ledger.json`). `release_candidate.py` scores an
-ONNX file on test exactly once and refuses a second time; a new candidate
-needs new weights. Evaluation on test is refused while test sites are
+split (`data/studio/test-ledger.json`). `release_candidate.py` scores a
+model on test exactly once and refuses a second time, whatever file or
+version the same weights (`best.pt`) are exported to; a new candidate
+needs new weights. Every look is followed by a snapshot of the label
+history. `compare_models.py` stays on the validation sites unless it is
+given a reason to open the test split. Evaluation on test is refused while test sites are
 unfinished unless the run is marked a partial dry run, which is never
 publishable.
 
@@ -677,6 +683,73 @@ or other seasons. Capture dates are recorded per tile
 (`data/tile_meta.csv`) but not yet stratified. The gold sample covers a part
 of the test sites only. A passing model is a screening estimate of vehicle
 counts, not an inventory.
+
+## Seam rule (2026-12-26)
+
+**Why.** Labels are drawn tile by tile, the app counts on the stitched site.
+The benchmark therefore has to join the parts of a vehicle that a tile seam
+cuts, or it would count it twice. The rule of November 2026 joined two boxes
+when both came near the seam and overlapped along it. In a slanted parking row
+the boxes of neighbouring cars overlap along the seam as well, so different
+cars were joined and the true count came out too low.
+
+**Rule now** (`geometry.seam_groups` in `training/`, `groupMosaicLabels` in the
+app's benchmark):
+
+1. Every box is cut to its tile.
+2. For each seam, the rule measures the stretch of the seam line the box
+   covers. A box that ends up to 4 px (0.4 m) before the seam still reaches it,
+   because people do not draw to the pixel.
+3. Two boxes on either side are one vehicle when their stretches share at least
+   half of the shorter one.
+4. A box joins at most one box across each seam, the best fit first.
+
+Both implementations are tested on the same cases
+(`training/tests/fixtures/seam-cases.json`, made up).
+
+**Two label corrections come with it**, applied when the dataset is built; the
+label files stay as they are:
+
+- Older label files moved each corner outside the tile onto its edge on its
+  own, which bent slanted boxes. Such boxes are restored, and cut at the edge
+  properly (three to eight corners).
+- A second label on the same vehicle (IoU above 0.5 in the same tile) is left
+  out. Cars parked side by side or bumper to bumper stay far below that, at
+  every angle. Pairs between 0.3 and 0.5 are kept and listed for a look.
+
+**Check with known truth** (`training/seam_selftest.py`). Whole boxes are cut
+by a tile grid the way a person labels, joined again and counted. Allowed: 0.3 %
+off. Measured: at most 0.16 % on made-up lots with rows at all angles, at most
+0.10 % on the vehicles of the 140 labelled train and validation sites with the
+grid moved to new places.
+
+A second rule, written independently for the label check in the training studio
+(two parts are one vehicle when they fill 70 % of the box around both), finds
+4,251 vehicles on the 28 validation sites where this one finds 4,254. The two
+disagree on 27 pairs of boxes.
+
+| Labels drawn                                     | Made-up lots | Labelled sites, grid moved |
+| ------------------------------------------------ | ------------ | -------------------------- |
+| exactly the visible part                         | −0.07 %      | −0.04 %                    |
+| 1 px and 2° of scatter, some whole over the edge | −0.16 %      | −0.10 %                    |
+| twice that scatter                               | −0.04 %      | 0.00 %                     |
+
+**One number for decisions.** The mosaic WAPE on the validation sites now also
+chooses between seeds (`train_candidates.py`), not only the threshold. The model
+runs once for all thresholds, with the same counts as one run per threshold. The
+sweep covers 0.20 to 0.60 (before: 0.30 to 0.60), so that a best threshold does
+not sit at the edge unnoticed.
+
+**What this means for older numbers.** Every mosaic number in this file and in
+the model cards up to version `2026-12-22.4` was measured against labels joined
+by the earlier rule. They are left as published and must not be compared with
+numbers measured from now on. The shipped model, its base confidence and the
+release gates are unchanged.
+
+**Limitations.** The check covers the joining, not the labels: a vehicle nobody
+labelled is still missing, and a box that is badly off at a seam can still be
+joined wrongly. The labelled sites are all German state orthophotos in 3 × 3
+tiles.
 
 ## Benchmark runs
 

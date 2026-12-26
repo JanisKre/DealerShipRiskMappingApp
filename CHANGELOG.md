@@ -39,6 +39,11 @@ the project follows [Semantic Versioning](https://semver.org/).
   fixed checksum; Python packages are installed from locks with hashes; the
   review page accepts changes only with the token of its start; an AI key is
   no longer sent along on a redirect.
+- **Training data stays local:** the pre-commit hook and CI accept only code
+  and text under `training/` and refuse ids of sites taken from the app. Such
+  sites are not packed for a rented GPU and not sent to a hosted reviewer, and
+  a model trained on them is not published. Results from a rented GPU have to
+  match the job packed on this computer.
 - The daily check of the Hugging Face model also covers the browser demo.
 - README and website say how to verify a download before opening it.
 
@@ -58,9 +63,21 @@ the project follows [Semantic Versioning](https://semver.org/).
   longer ends a round before the new suggestions; the round names the steps
   that are missing. A Mac stays awake until the job ends.
 - Calls to your own MCP data sources appear in the AI record book.
+- **Training tools:** an experiment log (`experiment.py`) in which a training's
+  question, metric and stop rule are written down first, a manifest for every
+  dataset, and model passports that are written when a training starts.
 
 ### Changed
 
+- **Detection benchmark:** labels that a tile seam cuts are joined where they
+  meet on the seam, so neighbouring cars in slanted rows no longer count as
+  one; a self-test checks the rule against known counts. Second labels on one
+  vehicle are left out. Published numbers use the earlier rule and are
+  unchanged, as are the shipped model and its base confidence
+  (docs/detection-benchmark.md, "Seam rule").
+- **Training tools:** seeds and thresholds are chosen by the app's own pipeline
+  in one pass; the sealed test sites need an explicit reason; the manifest of a
+  model trained at another input size names the right ground resolution.
 - Calls over the agent gateway count separately in the AI record book and are
   limited to 600 per minute.
 
