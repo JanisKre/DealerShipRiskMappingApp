@@ -1616,7 +1616,7 @@
           "excluded": "Excluded by you: {{reason}}.",
           "archiveCopy": "Esri's copy of a state archive flight that is in the series: counted once, on the state's image."
         },
-        "stale": "Counted with another detection model or a smaller image extent; count again.",
+        "stale": "Counted with another detection model, a smaller image extent or without today’s image preparation; count again.",
         "vehicles": "Vehicles",
         "chartLabel": "Highest vehicle count per year",
         "tooltipCount_one": "{{vehicles}} vehicle",

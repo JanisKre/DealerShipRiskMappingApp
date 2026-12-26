@@ -17,6 +17,7 @@ import type {
   RiskParameters,
 } from "@shared/types";
 import type { DetectionSweep } from "../detection.service";
+import { blockSmoothingM } from "../detection/yolo";
 import { roofAssignments, ROOF_INSET_M } from "../detection/roof-mask";
 import {
   roofMaskFootprints,
@@ -120,16 +121,21 @@ function asBoundary(polygon: BoundaryResult["polygon"]): BoundaryResult {
 }
 
 /**
- * Whether a counted image must be counted again: another detector, or a
- * capture too small for the outlines it is now counted with.
+ * Whether a counted image must be counted again: another detector,
+ * another smoothing (coarse archive flights counted before there was one),
+ * or a capture too small for the outlines it is now counted with.
  */
 export function isStale(
-  scene: Pick<StockScene, "status" | "model" | "radiusM">,
+  scene: Pick<
+    StockScene,
+    "status" | "image" | "model" | "radiusM" | "smoothingM"
+  >,
   modelId: string | null,
   radiusM: number,
 ): boolean {
   if (scene.status !== "done") return false;
   if (modelId != null && scene.model !== modelId) return true;
+  if ((scene.smoothingM ?? 0) !== blockSmoothingM(scene.image)) return true;
   return (scene.radiusM ?? 0) < radiusM;
 }
 
@@ -404,6 +410,7 @@ export class StockScanQueue {
         const image = await this.deps.capture(scene.image, lat, lon, radiusM);
         const sweep = await this.deps.sweep(image, request.parameters);
         const stored = storedVehiclesOf(sweep, footprints);
+        const smoothingM = blockSmoothingM(scene.image);
         if (stopDeleted()) return;
         saveScannedScene(
           site,
@@ -413,6 +420,7 @@ export class StockScanQueue {
             status: "done",
             scannedAt: new Date().toISOString(),
             ...(modelId ? { model: modelId } : {}),
+            ...(smoothingM > 0 ? { smoothingM } : {}),
             radiusM,
             captureZoom: image.zoom,
             tileCoverage:

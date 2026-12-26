@@ -245,6 +245,11 @@ export interface AerialCapture extends AerialImage {
   tileCount: number;
   /** Which source was used and why — provenance for the detection result. */
   imagery?: ImagerySelection;
+  /**
+   * The image, when the caller named it instead of having one selected
+   * (image series, archived versions): then there is no `imagery`.
+   */
+  candidate?: ImageryCandidate;
 }
 
 function boundingBox(b: BoundaryResult): [number, number, number, number] {
@@ -392,11 +397,12 @@ export async function aerialImageForContextFrom(
   lon: number,
   radiusM: number = CONTEXT_CAPTURE_RADIUS_M,
 ): Promise<AerialCapture> {
-  return captureMosaic(
+  const capture = await captureMosaic(
     contextBbox(lat, lon, radiusM),
     Math.min(DETECTION_ZOOM, candidate.zoom),
     tileSourceForCandidate(candidate),
   );
+  return { ...capture, candidate };
 }
 
 function contextBbox(

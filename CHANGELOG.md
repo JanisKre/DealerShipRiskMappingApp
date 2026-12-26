@@ -117,6 +117,12 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 - In portfolios with more than 200 open locations, the screening run reported
   too few locations as not asked by the AI.
+- **Vehicle stock over time:** coarse flights of the state archives (NRW until
+  about 2007, Bavaria until 2005) were counted far too low, because the
+  services deliver them in hard blocks. The app now smooths them first.
+  Counts made before are marked as outdated and counted again by the next
+  scan. Site counts and risk figures do not change
+  (docs/stock-over-time.md).
 
 ## [0.8.2] – 2026-12-23
 

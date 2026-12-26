@@ -273,6 +273,52 @@ describe("image series scan", () => {
     ]);
   });
 
+  it("counts a coarse archive flight again that was counted unsmoothed", async () => {
+    const flight = (year: number, resolutionM: number): ImageryCandidate => ({
+      id: `dop-archive:BY:${year}`,
+      kind: "state-dop",
+      label: `Historische DOP Bayern ${year}`,
+      capturedAt: `${year}-06-17`,
+      dateSource: "state-flight-index",
+      resolutionM,
+      zoom: 20,
+      attribution: "test",
+      state: "BY",
+      vintage: year,
+      archive: true,
+    });
+    const images = [flight(2004, 0.4), flight(2010, 0.2)];
+    const scan = async (n: number): Promise<number> => {
+      const queue = queueWith(images, { 2010: 6, 2004: n });
+      run(queue);
+      await queue.idle();
+      return queue.progress(site)!.total;
+    };
+    const stale = (): (boolean | undefined)[] =>
+      readSeries(site, { current: lot, periods: [] }, null, {
+        modelId: "fake@1",
+        radiusM: 125,
+      }).scenes.map((s) => s.stale);
+
+    expect(await scan(3)).toBe(2);
+    expect(stale()).toEqual([undefined, undefined]);
+    expect(listScenes(site).map((s) => s.smoothingM)).toEqual([
+      0.4 * 0.375,
+      undefined,
+    ]);
+
+    // As an earlier version stored it: no smoothing on record.
+    memoryDb!
+      .prepare(
+        "UPDATE stock_scenes SET data = json_remove(data, '$.smoothingM')",
+      )
+      .run();
+    expect(stale()).toEqual([undefined, true]);
+    expect(await scan(9)).toBe(1);
+    expect(stale()).toEqual([undefined, undefined]);
+    expect(await scan(9)).toBe(0);
+  });
+
   it("keeps the user's review of an image through a recount", async () => {
     const queue = queueWith(IMAGES, { 2024: 9, 2021: 6, 2018: 3 });
     run(queue);

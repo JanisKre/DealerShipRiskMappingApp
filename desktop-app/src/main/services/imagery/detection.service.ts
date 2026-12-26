@@ -16,6 +16,7 @@ import { DomainError, type DomainErrorCode } from "@shared/domain-errors";
 import {
   describeImagerySelection,
   unstatedResolutionLimitations,
+  type ImageryCandidate,
   type ImagerySelection,
 } from "@shared/imagery-sources";
 import {
@@ -45,6 +46,7 @@ import {
 import type { RiskParameters } from "@shared/types";
 import {
   boxCorners,
+  blockSmoothingM,
   coarseImageryLimitations,
   hullSize,
   keptAt,
@@ -305,13 +307,38 @@ function resolveWorkerPath(): string {
 
 // --- Helpers -----------------------------------------------------------------
 
-/** Brings the mosaic to the model's training resolution (see resampleFactor). */
+/** The image a capture shows: the one selected, or the one asked for. */
+function capturedImage(
+  image: Pick<AerialCapture, "imagery" | "candidate">,
+): ImageryCandidate | undefined {
+  return image.imagery?.chosen ?? image.candidate;
+}
+
+/** Smallest Gaussian sigma sharp accepts. */
+const SHARP_MIN_SIGMA = 0.3;
+
+/**
+ * Brings the mosaic to the model's training resolution (see resampleFactor)
+ * and smooths it with a Gaussian of `sigmaPx` output pixels (0: not at all,
+ * see blockSmoothingM).
+ */
 async function resampleRgba(
   rgba: Uint8Array,
   width: number,
   height: number,
   factor: number,
+  sigmaPx: number,
 ): Promise<{ rgba: Uint8Array; width: number; height: number }> {
+  if (sigmaPx > 0) {
+    const resized = await resampleRgba(rgba, width, height, factor, 0);
+    const smooth = await sharp(resized.rgba, {
+      raw: { width: resized.width, height: resized.height, channels: 4 },
+    })
+      .blur(Math.max(SHARP_MIN_SIGMA, sigmaPx))
+      .raw()
+      .toBuffer();
+    return { ...resized, rgba: new Uint8Array(smooth) };
+  }
   if (factor === 1) return { rgba, width, height };
   const newW = Math.max(1, Math.round(width * factor));
   const newH = Math.max(1, Math.round(height * factor));
@@ -705,19 +732,19 @@ export class OnnxYoloDetector implements VehicleDetector {
     if (!image.rgba) throw new Error("No aerial image to run the model on");
     const sourceMpp = mosaicMetersPerPixel(image as AerialCapture);
     const factor = resampleFactor(sourceMpp, this.manifest.gsdM);
+    const source = capturedImage(image as AerialCapture);
+    const smoothingM = blockSmoothingM(source);
     const { rgba, width, height } = await resampleRgba(
       image.rgba,
       image.width,
       image.height,
       factor,
+      (smoothingM * factor) / sourceMpp,
     );
     const metersPerPixel = (sourceMpp * image.width) / width;
     // Real detail of the scene: tiles can be upsampled from coarser imagery,
     // so the source's published resolution counts, not just the tile zoom.
-    const sourceResolutionM = Math.max(
-      sourceMpp,
-      (image as AerialCapture).imagery?.chosen.resolutionM ?? 0,
-    );
+    const sourceResolutionM = Math.max(sourceMpp, source?.resolutionM ?? 0);
 
     const window = this.manifest.imgsz;
     const stride = windowStride(window, metersPerPixel);
@@ -966,6 +993,11 @@ export class OnnxYoloDetector implements VehicleDetector {
     const m = this.manifest;
     const resampleNote =
       resample === 1 ? "" : `, imagery resampled ×${resample.toFixed(2)}`;
+    const smoothingM = blockSmoothingM(capturedImage(image));
+    const smoothingNote =
+      smoothingM > 0
+        ? `, coarse archive image smoothed (σ ${smoothingM.toFixed(2)} m)`
+        : "";
     return {
       vehicleCount,
       confidence: vehicleCount > 0 ? confSum / vehicleCount : 0,
@@ -979,14 +1011,14 @@ export class OnnxYoloDetector implements VehicleDetector {
         dataVersion: m.version,
         method:
           `sliding-window ${m.task === "obb" ? "oriented " : ""}aerial vehicle ` +
-          `detection at ${m.gsdM} m/px${resampleNote}, hard NMS, ` +
+          `detection at ${m.gsdM} m/px${resampleNote}${smoothingNote}, hard NMS, ` +
           `base confidence ${confidence.threshold}` +
           (confidence.fromModel ? " (model default)" : ""),
         confidence: vehicleCount > 0 ? confSum / vehicleCount : 0,
         fallbackUsed: false,
         limitations: [
           ...coarseImageryLimitations(sourceResolutionM),
-          ...unstatedResolutionLimitations(image.imagery?.chosen),
+          ...unstatedResolutionLimitations(capturedImage(image)),
           ...coverageLimitations(image, windows),
           ...captureZoomLimitations(image),
           "Accuracy depends on imagery resolution and capture date",

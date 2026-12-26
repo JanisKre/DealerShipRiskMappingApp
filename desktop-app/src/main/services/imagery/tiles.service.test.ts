@@ -60,7 +60,11 @@ import type {
   ImageryCandidate,
   ImagerySelection,
 } from "@shared/imagery-sources";
-import { aerialImageForBbox, aerialImageForContext } from "./tiles.service";
+import {
+  aerialImageForBbox,
+  aerialImageForContext,
+  aerialImageForContextFrom,
+} from "./tiles.service";
 
 function selectionOf(chosen: Partial<ImageryCandidate>): ImagerySelection {
   const full: ImageryCandidate = {
@@ -348,6 +352,25 @@ describe("aerialImageForContext", () => {
     expect(widthM).toBeGreaterThan(240);
     expect(widthM).toBeLessThan(400);
     expect(heightM).toBeGreaterThan(240);
+  });
+
+  it("names the image it was asked for, which the detector prepares by", async () => {
+    const candidate = {
+      id: "dop-archive:BY:2004",
+      kind: "state-dop",
+      label: "Historische DOP Bayern 2004",
+      capturedAt: "2004-06-17",
+      dateSource: "state-flight-index",
+      resolutionM: 0.4,
+      zoom: 20,
+      attribution: "test",
+      state: "BY",
+      vintage: 2004,
+      archive: true,
+    } satisfies ImageryCandidate;
+    const capture = await aerialImageForContextFrom(candidate, 48.1, 11.6);
+    expect(capture.candidate).toEqual(candidate);
+    expect(capture.imagery).toBeUndefined();
   });
 
   it("does not vary with the coordinates given (no hidden scaling)", async () => {

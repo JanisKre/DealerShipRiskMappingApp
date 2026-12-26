@@ -1616,7 +1616,7 @@
           "excluded": "Exclue par vous : {{reason}}.",
           "archiveCopy": "Copie Esri d’un vol des archives du Land présent dans la série : comptée une fois, sur l’image du Land."
         },
-        "stale": "Compté avec un autre modèle de détection ou une emprise plus petite ; à recompter.",
+        "stale": "Compté avec un autre modèle de détection, une emprise plus petite ou sans la préparation d’image actuelle ; à recompter.",
         "vehicles": "Véhicules",
         "chartLabel": "Nombre de véhicules le plus élevé par année",
         "tooltipCount_one": "{{vehicles}} véhicule",

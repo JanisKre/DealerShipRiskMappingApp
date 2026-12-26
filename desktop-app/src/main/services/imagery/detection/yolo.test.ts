@@ -24,6 +24,7 @@ import {
   windowOffsets,
   windowStride,
   type VehicleCandidate,
+  blockSmoothingM,
   coarseImageryLimitations,
 } from "./yolo";
 
@@ -451,6 +452,26 @@ describe("coarseImageryLimitations", () => {
     expect(coarseImageryLimitations(0.2)).toEqual([]);
     expect(coarseImageryLimitations(0.25)).toEqual([]);
     expect(coarseImageryLimitations(Number.NaN)).toEqual([]);
+  });
+});
+
+describe("blockSmoothingM", () => {
+  it("smooths coarse flights of a state archive by their pixel size", () => {
+    expect(blockSmoothingM({ archive: true, resolutionM: 0.4 })).toBeCloseTo(
+      0.15,
+    );
+    expect(blockSmoothingM({ archive: true, resolutionM: 0.3125 })).toBeCloseTo(
+      0.117,
+      3,
+    );
+  });
+
+  it("leaves sharp flights, other sources and unknown resolutions alone", () => {
+    expect(blockSmoothingM({ archive: true, resolutionM: 0.2 })).toBe(0);
+    expect(blockSmoothingM({ archive: true, resolutionM: 0.25 })).toBe(0);
+    expect(blockSmoothingM({ archive: true, resolutionM: null })).toBe(0);
+    expect(blockSmoothingM({ resolutionM: 0.5 })).toBe(0);
+    expect(blockSmoothingM(undefined)).toBe(0);
   });
 });
 

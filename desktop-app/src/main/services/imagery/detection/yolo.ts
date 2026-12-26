@@ -5,7 +5,10 @@ import {
   VEHICLE_MAX_LENGTH_M,
   VEHICLE_MIN_WIDTH_M,
 } from "@shared/constants";
-import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  type ImageryCandidate,
+} from "@shared/imagery-sources";
 import type { VehicleModelManifest } from "@shared/model-manifest";
 import { keptAtIndex } from "@shared/vehicle-timeline";
 import type { VehicleClass } from "@shared/types";
@@ -569,6 +572,28 @@ export function resampleFactor(
   const factor = metersPerPixel / targetGsdM;
   if (Math.abs(factor - 1) < 0.05) return 1;
   return Math.min(2.5, Math.max(0.5, factor));
+}
+
+/** Blur radius (Gaussian sigma) per native pixel of a blocky archive image. */
+const BLOCK_SMOOTHING_PER_PIXEL = 0.375;
+
+/**
+ * Gaussian sigma, in metres on the ground, that a flight of a state archive
+ * is smoothed with before counting; 0: the image is counted as it is.
+ *
+ * The archive services enlarge their coarse flights to the requested tile by
+ * repeating pixels, so a car arrives as hard blocks of 0.3–0.4 m, which the
+ * detector never saw in training and misses. Sharp flights and every other
+ * source stay untouched: smoothing those costs precision. Numbers:
+ * docs/stock-over-time.md, "Smoothing of coarse flights".
+ */
+export function blockSmoothingM(
+  image: Pick<ImageryCandidate, "archive" | "resolutionM"> | undefined,
+): number {
+  const resolutionM = image?.resolutionM ?? 0;
+  return image?.archive === true && resolutionM > DETECTION_MAX_RESOLUTION_M
+    ? resolutionM * BLOCK_SMOOTHING_PER_PIXEL
+    : 0;
 }
 
 /**

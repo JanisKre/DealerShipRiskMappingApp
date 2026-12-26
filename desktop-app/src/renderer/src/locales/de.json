@@ -1616,7 +1616,7 @@
           "excluded": "Von dir ausgeschlossen: {{reason}}.",
           "archiveCopy": "Esris Kopie eines Landesflugs, der in der Reihe ist: einmal gezählt, auf dem Bild des Landes."
         },
-        "stale": "Mit einem anderen Erkennungsmodell oder einem kleineren Bildausschnitt gezählt; neu zählen.",
+        "stale": "Mit einem anderen Erkennungsmodell, einem kleineren Bildausschnitt oder ohne die heutige Bildaufbereitung gezählt; neu zählen.",
         "vehicles": "Fahrzeuge",
         "chartLabel": "Höchste Fahrzeugzahl je Jahr",
         "tooltipCount_one": "{{vehicles}} Fahrzeug",

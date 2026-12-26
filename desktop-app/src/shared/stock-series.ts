@@ -45,6 +45,11 @@ export const StockSceneSchema = z.object({
   scannedAt: z.string().optional(),
   /** Detector that counted it (`activeModelId`); another one makes it stale. */
   model: z.string().max(200).optional(),
+  /**
+   * Smoothing the image was counted with (Gaussian sigma, metres; absent:
+   * none). Another one than the detector would use now makes it stale.
+   */
+  smoothingM: z.number().positive().optional(),
   /** Half side of the capture around the site point, metres. */
   radiusM: z.number().positive().optional(),
   /** Zoom the capture was made at (below the image's own: tiles failed). */
@@ -129,7 +134,7 @@ export const StockSeriesSceneSchema = StockSceneSchema.extend({
    */
   duplicateOf: StockSceneKeySchema.optional(),
   outline: StockOutlineSchema.optional(),
-  /** Counted with another detector, or on a capture too small for the lot. */
+  /** Counted with another detector or smoothing, or on too small a capture. */
   stale: z.boolean().optional(),
   review: StockSceneReviewSchema.optional(),
 });

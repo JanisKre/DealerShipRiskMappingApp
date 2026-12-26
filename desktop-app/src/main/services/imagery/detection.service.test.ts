@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { utilityProcess } from "electron";
 import type { BoundaryResult, DetectionResult } from "@shared/types";
+import type { AerialCapture } from "./tiles.service";
 
 vi.mock("electron", () => ({
   app: {
@@ -558,6 +559,113 @@ describe("OnnxYoloDetector.detectSweep", () => {
       detectionConfidence: 0.905,
     });
     expect(sweep.detections.at(-1)!.vehicleCount).toBe(fresh.vehicleCount);
+  });
+});
+
+describe("OnnxYoloDetector on coarse archive images", () => {
+  const manifest: VehicleModelManifest = {
+    schemaVersion: 1,
+    name: "dealer_vehicles",
+    version: "test",
+    task: "obb",
+    outputFormat: "raw",
+    imgsz: 640,
+    gsdM: 0.1,
+    classes: { "0": "car" },
+    vehicleClasses: { "0": "car" },
+    classOffsets: {},
+    trainingData: [],
+    limitations: [],
+  };
+  // Hard blocks of 4 px (0.4 m), as the archive services deliver them.
+  const size = 200;
+  const rgba = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const v = ((x >> 2) + (y >> 2)) % 2 === 0 ? 40 : 200;
+      rgba.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  }
+  const span = (size * manifest.gsdM) / 111_320;
+  const flight = (resolutionM: number, archive: boolean): AerialCapture =>
+    ({
+      rgba,
+      width: size,
+      height: size,
+      bbox: [0, -span / 2, span, span / 2],
+      originLon: 0,
+      originLat: span / 2,
+      lonSpan: span,
+      latSpan: span,
+      zoom: 20,
+      tileCount: 1,
+      validTileCount: 1,
+      // As the series captures it: an image asked for, not selected.
+      candidate: { resolutionM, ...(archive ? { archive: true } : {}) },
+    }) as unknown as AerialCapture;
+
+  /** The pixels the model was handed, and the method line of the count. */
+  async function seen(
+    image: AerialCapture,
+    how: "detect" | "detectSweep",
+  ): Promise<{ pixels: Uint8ClampedArray; method: string }> {
+    const windows: Uint8ClampedArray[] = [];
+    const fork = vi.mocked(utilityProcess.fork);
+    fork.mockReset();
+    fork.mockImplementation(() => {
+      const listeners: Array<(message: unknown) => void> = [];
+      const answer = (message: unknown): void =>
+        queueMicrotask(() => listeners.forEach((l) => l(message)));
+      return {
+        on(event: string, listener: (message: unknown) => void) {
+          if (event === "message") listeners.push(listener);
+        },
+        postMessage(message: {
+          type: string;
+          id: string;
+          pixels: Uint8ClampedArray;
+        }) {
+          if (message.type === "init") return answer({ type: "ready" });
+          windows.push(message.pixels);
+          answer({ type: "result", id: message.id, detections: [] });
+        },
+      } as never;
+    });
+    const detector = new OnnxYoloDetector("/models/test.onnx", manifest);
+    const result =
+      how === "detect"
+        ? await detector.detect(image)
+        : (await detector.detectSweep(image)).detections[0];
+    expect(windows).toHaveLength(1);
+    return { pixels: windows[0], method: result.evidence!.method };
+  }
+
+  /** Largest step between neighbouring pixels of the middle row. */
+  function hardestEdge(pixels: Uint8ClampedArray): number {
+    let edge = 0;
+    for (let x = 1; x < size; x++) {
+      const at = ((size / 2) * size + x) * 4;
+      edge = Math.max(edge, Math.abs(pixels[at] - pixels[at - 4]));
+    }
+    return edge;
+  }
+
+  it.each(["detect", "detectSweep"] as const)(
+    "smooths the blocks before the model sees them (%s)",
+    async (how) => {
+      const { pixels, method } = await seen(flight(0.4, true), how);
+      expect(hardestEdge(pixels)).toBeLessThan(60);
+      expect(pixels[3]).toBe(255);
+      expect(method).toContain("coarse archive image smoothed (σ 0.15 m)");
+    },
+  );
+
+  it("hands every other image to the model unchanged", async () => {
+    for (const image of [flight(0.2, true), flight(0.4, false)]) {
+      const { pixels, method } = await seen(image, "detect");
+      expect(pixels).toEqual(new Uint8ClampedArray(rgba));
+      expect(method).not.toContain("smoothed");
+    }
   });
 });
 

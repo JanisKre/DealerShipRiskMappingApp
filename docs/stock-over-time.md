@@ -126,6 +126,43 @@ checked in December 2026):
   live threshold preview are not offered on it, because both would count
   the automatic image.
 
+### Smoothing of coarse flights
+
+The archive services enlarge a coarse flight to the requested tile by
+repeating pixels: a car of 0.4 m pixels arrives as hard blocks. The detector
+never saw such blocks in training and misses about half of the vehicles.
+Since 26 December 2026 a flight of a state archive coarser than 0.25 m
+(`DETECTION_MAX_RESOLUTION_M`; NRW 0.3125 m, Bayern 0.4 m until 2005) is
+smoothed with a Gaussian of 0.375 native pixels before it is counted
+(`blockSmoothingM`: 0.12 m and 0.15 m on the ground).
+
+| Check                                                         | Without | With  |
+| ------------------------------------------------------------- | ------- | ----- |
+| Validation tiles made blocky at 0.40 m, WAPE at 0.55          | 47.6 %  | 7.4 % |
+| Validation tiles made blocky at 0.3125 m, WAPE at 0.55        | 23.3 %  | 5.9 % |
+| Bayern 2004, 0.4 m, app capture at 0.55 (counted blind: 34)   | 13      | 33    |
+| Bayern 2005, 0.4 m, app capture at 0.55 (counted blind: 35)   | 16      | 34    |
+| NRW 2007, 0.3125 m, app capture at 0.55 (counted blind: 27.5) | 26      | 26    |
+
+The error hardly changes between 0.25 and 0.45 native pixels, so the value
+is not tuned to these images.
+
+- **Only these images.** Sharp flights, Esri's images and the site's own
+  count are not smoothed: on sharp tiles smoothing costs precision.
+- **Recount.** Each count stores the smoothing it was made with
+  (`smoothingM`). A coarse flight counted before has none, is listed as
+  outdated and is counted again by the next scan. Hand counts and reviews
+  stay.
+- **On record.** The method line of the detection names the smoothing.
+- **No figure changes.** The flights known to be this coarse (0.3125 m and
+  0.4 m) are shown only (table below). The typical and highest count, the
+  boundary cascade, the stock range and the EAL do not read them.
+- **Limits.** Three real images, each counted on one 64 m tile by two AI
+  counters, not by people; the sites also appear in the training data with a
+  newer image. Validation tiles are artificial. Smoothing does not bring back
+  detail: smeared or low-contrast images stay unreliable. If a service starts
+  to enlarge smoothly, the rule has to be measured again.
+
 ## Which images enter the figures
 
 Every counted image is listed and drawn. Only **comparable** images enter
@@ -402,7 +439,7 @@ only where a roof straddles the outline.
 `derive.test.ts` (both filter orders against `excludeRoofDetections` and
 `filterDetectionToBoundary`, outline periods, thresholds), `scan.service.test.ts`
 (fake archive and fake detector: discovery, resume, cancel, failure keeps a
-count, stale scenes, the queue, reviews kept through a recount, the used
+count, stale scenes, coarse flights counted before the smoothing, the queue, reviews kept through a recount, the used
 area), `stock-series.test.ts` (scene key, comparability, figures, evidence
 grade, confirmed peak, exclusion and hand count, export extract, ranking
 order), `stock-validation.test.ts` (samples, bias and the bar, copy
