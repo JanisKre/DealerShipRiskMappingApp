@@ -2,7 +2,7 @@
 
     caffeinate -i python train.py                 # ~2–4 h on a MacBook Air M4 (16 GB)
     caffeinate -i python train.py --resume        # continue after an interruption
-    python train.py --epochs 3 --fraction 0.1     # smoke test (minutes)
+    python train.py --smoke --name smoke          # smoke test (3 epochs on a tenth of the tiles)
     python train.py --name dealer-obb-pseudo      # experiment next to the current run, not over it
     python train.py --recipe release --seed 1 --name cand-2026-12-s1   # a release candidate (see train_candidates.py)
 
@@ -10,11 +10,13 @@ Recipes: `default` is the fine-tuning used for labelling rounds. `release` is ho
 a model meant for publication is trained: from the DOTA start weights on all
 labelled data (never chained from an earlier round, whose checkpoint was picked on
 the same validation sites every round), 120 epochs with a cosine schedule and a
-longer patience. Train several seeds of it (train_candidates.py): one run says
+longer patience. It needs an open entry in the experiment log (experiment.py): what
+the run should show is written down before it starts. Train several seeds of it (train_candidates.py): one run says
 nothing about how much a result moves by chance.
 
-After training, `runs/<name>/passport.json` records the weights' lineage, data,
-label snapshot, code commit, arguments and package versions (passport.py).
+`runs/<name>/passport.json` records the weights' lineage, data, label snapshot, code
+commit, arguments and package versions (passport.py). It is written before the first
+epoch and completed at the end; an aborted run keeps it, marked as failed.
 
 MacBook Air notes: it has no fan and throttles on long runs — keep it on the
 charger, close other heavy apps, and don't use it for other work meanwhile.
@@ -27,6 +29,7 @@ On a rented GPU (package_job.py) `--device auto` picks CUDA.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 from pathlib import Path
 
@@ -56,19 +59,45 @@ def pick_device(requested: str) -> str:
     return "cpu"
 
 
-def write_passport(run: str, start: str, train_args: dict, dataset_yaml) -> None:
+def dataset_folder(dataset_yaml: Path) -> Path:
+    """The folder a dataset YAML points at."""
+    for line in dataset_yaml.read_text().splitlines():
+        if line.startswith("path:"):
+            dataset = Path(line.split(":", 1)[1].strip())
+            return dataset if dataset.is_absolute() else dataset_yaml.parent / dataset
+    return DATA / "dataset"
+
+
+def start_passport(run: str, start: str, train_args: dict, dataset_yaml: Path, experiment: str | None) -> None:
     import passport
     import snapshot
 
     sid = snapshot.current_id() if not os.environ.get("TRAINING_NO_SNAPSHOT") else None
-    dataset = DATA / "dataset"
-    for line in dataset_yaml.read_text().splitlines():
-        if line.startswith("path:"):
-            dataset = Path(line.split(":", 1)[1].strip())
-            if not dataset.is_absolute():
-                dataset = dataset_yaml.parent / dataset
-    path = passport.write(run, passport.build(run, start, train_args, sid, dataset))
+    path = passport.start(run, passport.build(run, start, train_args, sid, dataset_folder(dataset_yaml), experiment))
     print(f"passport → {path}")
+
+
+def chosen_optimizer(model) -> dict | None:
+    """What `optimizer=auto` became: Ultralytics picks it from the number of steps."""
+    optimizer = getattr(getattr(model, "trainer", None), "optimizer", None)
+    if optimizer is None:
+        return None
+    group = optimizer.param_groups[0]
+    return {"name": type(optimizer).__name__, **{k: group[k] for k in ("initial_lr", "momentum", "betas", "weight_decay") if k in group}}
+
+
+@contextlib.contextmanager
+def recorded(run: str):
+    """Completes the passport when the training inside ends, or records why it did not."""
+    import passport
+
+    details: dict = {}
+    try:
+        yield details
+    except BaseException as err:  # an interruption counts too
+        passport.fail(run, f"{type(err).__name__}: {err}")
+        raise
+    passport.finish(run, details)
 
 
 def main() -> None:
@@ -86,14 +115,32 @@ def main() -> None:
     ap.add_argument("--data", default=str(DATASET_YAML), help="dataset YAML (package_job.py passes its own)")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--experiment", help="entry in the experiment log this run belongs to (default: the only open one)")
+    ap.add_argument("--smoke", action="store_true", help="short test run: no experiment entry, never released")
     args = ap.parse_args()
 
     if args.resume:
+        import passport
+
         last = RUN_DIR / args.name / "weights" / "last.pt"
-        load_model(last).train(resume=True)
-        start = load_model(last).overrides.get("model", "unknown")
-        write_passport(args.name, str(start), {"resumed": True}, Path(args.data))
+        model = load_model(last)
+        if passport.load(args.name):
+            passport.resume(args.name)
+        else:  # started before passports were written at the start
+            start_passport(args.name, str(model.overrides.get("model", "unknown")), {"resumed": True}, Path(args.data), None)
+        with recorded(args.name) as details:
+            model.train(resume=True)
+            details["optimizer"] = chosen_optimizer(model)
         return
+
+    experiment_id = None
+    if args.smoke:
+        args.epochs, args.fraction = args.epochs or 3, min(args.fraction, 0.1)
+    elif args.recipe == "release" or args.experiment:
+        import experiment
+
+        experiment_id = experiment.require_open(args.experiment)
+        print(f"experiment {experiment_id}: {experiment.entries()[experiment_id]['question']}")
 
     recipe = RECIPES[args.recipe]
     train_args = {
@@ -118,8 +165,13 @@ def main() -> None:
         "scale": 0.3,
         "hsv_h": args.hsv_h,
     }
-    load_model(args.model).train(**train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
-    write_passport(args.name, args.model, {**train_args, "recipe": args.recipe, "model": args.model}, Path(args.data))
+    model = load_model(args.model)
+    start_passport(args.name, args.model, {**train_args, "recipe": args.recipe, "model": args.model}, Path(args.data), experiment_id)
+    with recorded(args.name) as details:
+        if args.smoke:
+            details["smoke"] = True
+        model.train(**train_args, project=str(RUN_DIR), name=args.name, exist_ok=True)
+        details["optimizer"] = chosen_optimizer(model)
 
 
 if __name__ == "__main__":

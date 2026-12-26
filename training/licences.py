@@ -57,6 +57,9 @@ SOURCES = {
         "licence": "weights AGPL-3.0 (Ultralytics); DOTA images and annotations: academic use only",
         "research_only": False,  # Ultralytics reads DOTA's terms as binding the dataset, not trained weights: a grey area, stated in the card
     },
+    # Sites and corrections taken from the app (harvest_app.py). Not a licence question: they are
+    # customers' sites, so a model that saw them, or descends from one that did, stays private.
+    "app-corrections": {"name": "Vehicle corrections made in the app", "licence": "private, never published", "research_only": False, "private": True},
     "dlr-3k": {"name": "DLR 3K Munich Vehicle (DLR-MVDA)", "licence": "no licence stated by DLR; research use only", "research_only": True},
 }
 
@@ -74,6 +77,10 @@ MISSING_YEAR = "year of retrieval"
 def attribution(state: str, years: set[str] | None = None) -> str:
     _, text, _, _ = IMAGERY[state]
     return text.replace("{year}", "/".join(sorted(years)) if years else MISSING_YEAR)
+
+
+def private(sources: list[str]) -> list[str]:
+    return [s for s in sources if SOURCES.get(s, {}).get("private")]
 
 
 def research_only(sources: list[str]) -> list[str]:

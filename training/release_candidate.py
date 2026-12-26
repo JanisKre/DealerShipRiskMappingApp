@@ -13,8 +13,9 @@ Steps (docs/detection-benchmark.md, "Evaluation protocol (2026-12)"):
    split val) at every threshold; the base confidence is the threshold with the
    lowest |bias| among those within 5 % of the lowest WAPE. Written into the manifest.
 4. Test, once: the same pipeline on the test sites at that one threshold. Refused
-   while test sites are open (unless --partial-test) and when this ONNX file was
-   scored on test before (test ledger). The baseline (default: the model the app
+   while test sites are open (unless --partial-test) and when these weights were
+   scored on test before (test ledger): it is best.pt that counts, since every export
+   of the same weights gives an ONNX file with another hash. The baseline (default: the model the app
    ships) is scored on the same sites, and the two are compared site by site.
 5. Gates — every one must pass for a publishable candidate:
    lineage (no research-only data, no unknown ancestry), complete test split,
@@ -38,7 +39,6 @@ import argparse
 import csv
 import datetime as dt
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -51,10 +51,10 @@ import passport
 import scrub
 import stats
 import test_ledger
-from common import DATA, EXPORT, RAW, ROOT, RUNS, native_gsd, sha256_file, site_of, test_sites, write_json_atomic
-from licences import IMAGERY, SOURCES, attribution, research_only
+from app_benchmark import FLAT_OPTIMUM, app_benchmark, choose_threshold, per_site
+from common import DATA, EXPORT, RAW, ROOT, RUNS, is_app_site, native_gsd, sha256_file, site_of, test_sites, write_json_atomic
+from licences import IMAGERY, SOURCES, attribution, private, research_only
 
-DESKTOP_APP = ROOT.parent / "desktop-app"
 CANDIDATES = EXPORT / "candidates"
 MODEL = "dealer_vehicles"
 TARGET_WAPE = 0.10
@@ -63,49 +63,7 @@ TARGET_BIAS = 0.05
 # "Analysis fixed before scoring"): this gate may fail without blocking publication, but only
 # with a measured label error, and the report and the card must show the failure.
 WAIVERS = {"gold-labels": "the label error was measured on the gold sites and is published with the results; the owner accepts it for a screening model"}
-FLAT_OPTIMUM = 1.05  # thresholds within 5 % of the lowest validation WAPE count as equally good
 RELEASE_PIN = ROOT.parent / "desktop-app" / "src" / "shared" / "model-release.json"
-
-
-# --- running the app benchmark ---------------------------------------------------------
-
-
-def app_benchmark(onnx: Path, split: str, out: Path, thresholds: list[float] | None, run: str) -> dict:
-    npm = shutil.which("npm")
-    if npm is None or not (DESKTOP_APP / "node_modules").exists():
-        raise SystemExit("npm or desktop-app/node_modules missing — the app benchmark runs in desktop-app/ (npm ci)")
-    env = {
-        **os.environ,
-        "DETECTION_SWEEP_MODEL": str(onnx),
-        "DETECTION_SWEEP_TILES": str(DATA / "dataset"),
-        "DETECTION_SWEEP_JSON": str(out),
-        "DETECTION_SWEEP_RUN": run,
-        "DETECTION_SWEEP_SPLIT": split,
-    }
-    if thresholds:
-        env["DETECTION_SWEEP_THRESHOLDS"] = ",".join(f"{t:g}" for t in thresholds)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    print(f"→ app benchmark on {split} ({onnx.name})", flush=True)
-    subprocess.run([npm, "run", "benchmark:detection"], cwd=DESKTOP_APP, env=env, check=True, stdout=subprocess.DEVNULL)
-    return json.loads(out.read_text())
-
-
-def per_site(report: dict, conf: float) -> tuple[dict[str, int], dict[str, int]]:
-    rows = report["mosaic"]["perSite"]
-    key = next(k for k in next(iter(rows.values()))["predicted"] if abs(float(k) - conf) < 1e-9)
-    return {s: v["expected"] for s, v in rows.items()}, {s: v["predicted"][key] for s, v in rows.items()}
-
-
-def choose_threshold(val: dict) -> tuple[float, list[dict]]:
-    rows = []
-    for t in val["thresholds"]:
-        expected, predicted = per_site(val, t["conf"])
-        m = stats.metrics([(expected[s], predicted[s]) for s in sorted(expected)])
-        rows.append({"conf": t["conf"], "wape": round(m["wape"], 4), "bias": round(m["bias"], 4), "mae": round(m["mae"], 2)})
-    best = min(r["wape"] for r in rows)
-    flat = [r for r in rows if r["wape"] <= best * FLAT_OPTIMUM + 1e-9]
-    pick = min(flat, key=lambda r: (abs(r["bias"]), r["conf"]))
-    return pick["conf"], rows
 
 
 # --- strata, gates, card ----------------------------------------------------------------
@@ -224,7 +182,10 @@ def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: 
     gold_file = DATA / "gold" / "report.json"
     if gold_file.exists():
         gold = json.loads(gold_file.read_text())
-    app_sites = sorted(s for s in training_sites() if "-app" in s)
+    # The passport says what the weights and their ancestors saw; the dataset on disk may
+    # have been rebuilt since, so it can only add to that.
+    app_sites = sorted(s for s in training_sites() if is_app_site(s))
+    from_app = private(lineage)
     unverified = sorted(s for s in states if s in IMAGERY and not IMAGERY[s][3])
     out = [
         {"gate": "lineage", "passed": not bad, "detail": f"research-only or unknown: {', '.join(bad)}" if bad else LINEAGE_OK},
@@ -238,7 +199,11 @@ def gates(p: dict, test_sum: dict, primary: dict | None, partial: bool, paired: 
             "detail": "no baseline given" if paired is None else f"paired |error| difference {paired['meanAbsErrorDifference']:+.2f} vehicles per site, 95 % up to {paired['interval'][1]:+.2f} (margin {margin:+.2f})",
         },
         gold_gate(gold, test_sites(), gold_labels.relabelled_test_sites()),
-        {"gate": "no-app-sites", "passed": not app_sites, "detail": f"{len(app_sites)} app-harvested sites in training" if app_sites else "none"},
+        {
+            "gate": "no-app-sites",
+            "passed": not app_sites and not from_app,
+            "detail": "the weights or their ancestors were trained on sites from the app" if from_app else f"{len(app_sites)} app-harvested sites in training" if app_sites else "none",
+        },
         {"gate": "licences-verified", "passed": not unverified, "detail": f"unverified imagery licences: {', '.join(unverified)}" if unverified else "all verified"},
     ]
     return apply_waivers(out, gold)
@@ -878,7 +843,16 @@ def main() -> None:
     p = passport.load(args.run)
     if p is None:
         raise SystemExit(f"{args.run} has no passport — train it with train.py, or `passport.py backfill {args.run}` if you know its lineage")
+    if passport.unfinished(p):
+        raise SystemExit(f"the training of {args.run} did not finish (passport status: {p['status']}) — finish it (train.py --name {args.run} --resume) or train again")
+    if p.get("smoke"):
+        raise SystemExit(f"{args.run} is a smoke test, not a candidate")
     weights = RUNS / args.run / "weights" / "best.pt"
+    weights_sha = sha256_file(weights)
+    if p.get("weightsSha256") and p["weightsSha256"] != weights_sha:
+        raise SystemExit(f"{weights} is not the file the passport of {args.run} describes")
+    if earlier := test_ledger.candidate_looks(weights_sha):
+        raise SystemExit(f"these weights were scored on test on {earlier[0]['date'][:10]} (test_ledger.py); a candidate is scored once, under whatever version")
     version = args.version or f"{dt.date.today().isoformat()}-{args.run}"
     out = CANDIDATES / version
     if out.exists():
@@ -897,10 +871,10 @@ def main() -> None:
     subprocess.run([sys.executable, str(ROOT / "export.py"), "--weights", str(weights), "--version", version, "--out-dir", str(app_dir)], check=True, cwd=ROOT)
     onnx = app_dir / f"{MODEL}.onnx"
     onnx_sha = sha256_file(onnx)
-    if test_ledger.looks(onnx_sha, "release-candidate"):
+    if test_ledger.candidate_looks(onnx_sha):
         raise SystemExit("this ONNX file was scored on test as a release candidate before")
 
-    val = app_benchmark(onnx, "val", eval_dir / "app-val.json", None, args.run)
+    val = app_benchmark(onnx, "val", eval_dir / "app-val.json", None, args.run, weights=weights)
     conf, val_rows = choose_threshold(val)
     manifest_path = app_dir / f"{MODEL}.json"
     manifest = json.loads(manifest_path.read_text())
@@ -908,8 +882,8 @@ def main() -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"base confidence {conf} (validation: lowest |bias| within {FLAT_OPTIMUM - 1:.0%} of the best WAPE)")
 
-    test = app_benchmark(onnx, "test", eval_dir / "app-test.json", [conf], args.run)
-    test_ledger.record(sha256=onnx_sha, weights=str(onnx), purpose="release-candidate", sites=test["mosaic"]["sites"], partial=bool(missing), pipeline="app-mosaic", extra={"version": version})
+    test = app_benchmark(onnx, "test", eval_dir / "app-test.json", [conf], args.run, weights=weights, open_test=True)
+    test_ledger.record(sha256=onnx_sha, weights=str(onnx), purpose="release-candidate", sites=test["mosaic"]["sites"], partial=bool(missing), pipeline="app-mosaic", weights_sha256=weights_sha, extra={"version": version})
     expected, predicted = per_site(test, conf)
     sites = sorted(expected)
     test_sum = stats.summary(expected, predicted, sites)
@@ -930,7 +904,7 @@ def main() -> None:
     if baseline and baseline.exists():
         bman = json.loads(baseline.with_suffix(".json").read_text())
         bconf = float(bman.get("defaultConfidence") or 0.3)
-        bjson = app_benchmark(baseline, "test", eval_dir / "baseline-test.json", [bconf], "baseline")
+        bjson = app_benchmark(baseline, "test", eval_dir / "baseline-test.json", [bconf], "baseline", open_test=True)
         test_ledger.record(sha256=sha256_file(baseline), weights=str(baseline), purpose="baseline", sites=bjson["mosaic"]["sites"], partial=bool(missing), pipeline="app-mosaic")
         bexp, bpred = per_site(bjson, bconf)
         common_sites = sorted(set(sites) & set(bexp))

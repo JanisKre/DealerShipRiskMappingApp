@@ -1,16 +1,18 @@
 """Compare our vehicle models with public ones on the same validation sites.
 
-    caffeinate -i python compare_models.py                      # every model in MODELS
+    caffeinate -i python compare_models.py                      # every model in MODELS, validation sites
     python compare_models.py --only round-02,dota-yolo11m        # a few
     python compare_models.py --sites data/sites-added-2026-11-19.txt   # report only on these
 
-Each model runs per input size through evaluate.py on val and on the test
-split (count metrics at several thresholds, precision/recall at probIoU 0.5,
-per-site counts); the results land in data/studio/evals/compare-<date>/.
-Each model's input size and threshold are picked by MAE on val and scored on
-test, so no model, ours included, is tuned on the sites it is scored on.
-Without a test split (or with --no-test) it reports on val, which is an
-optimistic upper bound for every model.
+Each model runs per input size through evaluate.py on val (count metrics at
+several thresholds, precision/recall at probIoU 0.5, per-site counts); the results
+land in data/studio/evals/compare-<date>/. Input size and threshold are picked by
+MAE on the same sites, which is optimistic for every model alike.
+
+The test sites are left alone. `--open-test "<reason>"` scores every chosen model on
+them as well, at the size and threshold picked on val. Each of those runs is a look
+at the sealed test sites and goes into the test ledger with the reason, so use it for
+a comparison that will be published, never to choose between our own models.
 
 Public weights are official Ultralytics releases (downloaded on first use
 into training/, about 20–140 MB each). Third-party checkpoints are pickles
@@ -77,7 +79,7 @@ def run(model: Model, imgsz: int, split: str, out: Path) -> Path:
         return target
     cmd = [sys.executable, str(ROOT / "evaluate.py"), "--weights", model.weights, "--imgsz", str(imgsz), "--split", split, "--sweep", "--thresholds", THRESHOLDS, "--no-map", "--json", str(target)]
     if split == "test":
-        cmd += ["--purpose", "compare_models.py", *(["--partial-test"] if PARTIAL_TEST else [])]
+        cmd += ["--purpose", f"compare_models.py: {OPEN_TEST}", *(["--partial-test"] if PARTIAL_TEST else [])]
     if model.classes:
         cmd += ["--classes", model.classes]
     if model.prompt:
@@ -89,6 +91,7 @@ def run(model: Model, imgsz: int, split: str, out: Path) -> Path:
 
 
 PARTIAL_TEST = False
+OPEN_TEST = ""
 
 
 def paired_against(table: list[dict], report: dict[str, dict[int, dict]], reference: str, sites: list[str] | None) -> None:
@@ -152,16 +155,22 @@ def main() -> None:
     ap.add_argument("--only", help="comma-separated model names")
     ap.add_argument("--out", help="result folder (default data/studio/evals/compare-<date>)")
     ap.add_argument("--sites", help="report only on these sites (one id per line), e.g. data/sites-added-<date>.txt")
-    ap.add_argument("--no-test", action="store_true", help="ignore the test split: tune and report on val (optimistic)")
+    ap.add_argument("--open-test", metavar="REASON", help="also score every model on the sealed test sites, for this reason (test ledger)")
     ap.add_argument("--partial-test", action="store_true", help="score on the finished test sites although some are open (marked partial)")
     ap.add_argument("--reference", default="round-02", help="model every other one is compared with, site by site (paired)")
     args = ap.parse_args()
-    global PARTIAL_TEST
-    PARTIAL_TEST = args.partial_test
+    global PARTIAL_TEST, OPEN_TEST
+    PARTIAL_TEST, OPEN_TEST = args.partial_test, (args.open_test or "").strip()
+    if args.open_test is not None and len(OPEN_TEST) < 10:
+        ap.error("--open-test needs the reason, in a few words")
+    if PARTIAL_TEST and not OPEN_TEST:
+        ap.error("--partial-test needs --open-test")
 
     out = Path(args.out) if args.out else DATA / "studio" / "evals" / f"compare-{dt.date.today().isoformat()}"
     out.mkdir(parents=True, exist_ok=True)
-    has_test = not args.no_test and any((DATA / "dataset" / "images" / "test").glob("*.jpg"))
+    has_test = bool(OPEN_TEST)
+    if has_test and not any((DATA / "dataset" / "images" / "test").glob("*.jpg")):
+        ap.error("the dataset has no test split")
     picked = set(args.only.split(",")) if args.only else None
     models = [m for m in MODELS if picked is None or m.name in picked]
     tune: dict[str, dict[int, dict]] = {}
