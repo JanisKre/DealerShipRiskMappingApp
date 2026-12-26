@@ -699,6 +699,8 @@
     "timeLeft": "Zusammen noch etwa {{minutes, number}} Min. (geschätzt)",
     "allDone": "Alles erledigt",
     "allDoneHint": "Von Hand ist nichts mehr zu tun. Sag Claude, dass du fertig bist: Übernehmen und Nachmessen laufen dann mit einem Befehl.",
-    "outside": "Hier wird nicht gezählt: nur im hellen Rahmen klicken."
+    "outside": "Hier wird nicht gezählt: nur im hellen Rahmen klicken.",
+    "least_one": "{{count, number}} von {{total, number}} Standorten genügen, mehr machen das Ergebnis genauer. Sind sie fertig, kannst du zum zweiten Blick wechseln. Damit endet dieser Schritt.",
+    "least_other": "{{count, number}} von {{total, number}} Standorten genügen, mehr machen das Ergebnis genauer. Sind sie fertig, kannst du zum zweiten Blick wechseln. Damit endet dieser Schritt."
   }
 }

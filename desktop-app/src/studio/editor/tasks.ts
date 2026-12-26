@@ -26,6 +26,8 @@ export interface Task {
   /** An earlier task has to be finished first. */
   waits: boolean;
   error?: string;
+  /** So many sites are enough, when that is fewer than all. */
+  least?: number;
   /** Estimated time left. */
   seconds: number;
 }
@@ -121,8 +123,8 @@ export function taskList(o: CheckOverview): Task[] {
     }
     const { name: set, title } = s;
     // Scored, perhaps with part of the sites: open clicks are not wanted any more.
-    const clicks = (task: Task): Task =>
-      s.closed ? { ...task, open: 0, waits: false, seconds: 0 } : task;
+    const clicks = (task: Task, closed: boolean): Task =>
+      closed ? { ...task, open: 0, waits: false, seconds: 0 } : task;
     const first = clicks(
       passTask(
         {
@@ -135,7 +137,9 @@ export function taskList(o: CheckOverview): Task[] {
         },
         s.blind,
       ),
+      s.blindClosed,
     );
+    if (s.minSites < s.blind.length) first.least = s.minSites;
     out.push(first);
     if (s.repeat.length)
       out.push(
@@ -147,10 +151,11 @@ export function taskList(o: CheckOverview): Task[] {
               set,
               title,
               pass: "repeat",
-              waits: first.open > 0,
+              waits: !s.enough,
             },
             s.repeat,
           ),
+          s.closed,
         ),
       );
     if (s.review.total)

@@ -546,11 +546,33 @@ class Sets(CheckCase):
     def test_the_plan_of_the_sealed_test_set_is_understood(self):
         """sealed.py writes the plan, this page reads it."""
         sites = [{"key": "T001", "sections": [2, 5]}, {"key": "T002", "sections": [0, 7]}]
-        drawn = {"commitment": "c" * 64, "draw": {"sites": sites, "repeat": [["T002", 7]], "minSites": 1}}
+        drawn = {"commitment": "c" * 64, "draw": {"sites": sites, "repeat": [["T001", 5]], "minSites": 1}}
         with mock.patch.object(sealed, "private", return_value=drawn), mock.patch.object(sealed, "HASHES", self.tiles), mock.patch.object(sealed, "TASKS", st.TASKS), mock.patch.object(sealed, "set_name", return_value="sealed-a"):
             sealed.release_tasks()
         self.assertEqual(st.load_set("sealed-a")["sections"], {"T001": [2, 5], "T002": [0, 7]})
-        self.assertEqual([p["site"] for p in next(s for s in st.overview() if s["name"] == "sealed-a")["repeat"]], ["T002"])
+        self.assertEqual([p["site"] for p in next(s for s in st.overview() if s["name"] == "sealed-a")["repeat"]], ["T001"])
+
+    def test_the_first_sites_of_the_list_can_be_enough(self):
+        self.write(minSites=1)
+        st.save("new", "T002", "blind", body([], range(9)))  # out of turn: does not count
+        self.refused("check_repeat_early", st.view, "new", "T001", "repeat")
+        (st.TASKS / "new" / "T002.json").unlink()
+        st.save("new", "T001", "blind", body([], [0, 4]))
+        now = st.overview()[0]
+        self.assertEqual((now["enough"], now["blindClosed"], now["minSites"]), (True, False, 1))
+        st.save("new", "T002", "blind", body([], [0], False))  # more is welcome until the second look starts
+        self.assertFalse(st.task_done("new"))
+        st.save("new", "T001", "repeat", body([], [4]))
+        self.refused("check_closed", st.save, "new", "T002", "blind", body([], range(9)))
+        self.assertTrue(st.task_done("new") and st.overview()[0]["blindClosed"])
+        self.assertFalse(st.work_left())
+
+    def test_nothing_changes_once_the_model_ran(self):
+        (self.tiles.parent / st.SCORED).write_text("{}")
+        self.addCleanup((self.tiles.parent / st.SCORED).unlink)
+        self.refused("check_closed", st.save, "new", "T001", "blind", body([], [0, 4]))
+        self.assertTrue(st.overview()[0]["closed"])
+        self.assertFalse(st.work_left())
 
     def test_unfinished_clicks_are_not_handed_out(self):
         st.save("new", "T001", "blind", body([point(100, 100)], [0], False))
@@ -562,7 +584,7 @@ class Sets(CheckCase):
         self.refused("check_rules_open", st.view, "new", "T001", "blind")
 
     def test_faulty_plans_are_refused_and_named(self):
-        for change in ({"tiles": "raw"}, {"tiles": "../x"}, {"tiles": "/etc"}, {"tiles": ""}, {"sites": ["../a"]}, {"sites": ["T001", "T001"]}, {"sites": ["T003"]}, {"sections": {"T001": [9]}}, {"sections": {"T001": [0, 0]}}, {"repeat": [["T001", 5]]}, {"kind": "search"}):
+        for change in ({"tiles": "raw"}, {"tiles": "../x"}, {"tiles": "/etc"}, {"tiles": ""}, {"sites": ["../a"]}, {"sites": ["T001", "T001"]}, {"sites": ["T003"]}, {"sections": {"T001": [9]}}, {"sections": {"T001": [0, 0]}}, {"repeat": [["T001", 5]]}, {"kind": "search"}, {"minSites": 0}, {"minSites": 3}, {"minSites": 1, "repeat": [["T002", 1]]}):
             with self.subTest(change=change):
                 self.write(**change)
                 self.refused("check_set_invalid", st.view, "new", "T001", "blind")

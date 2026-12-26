@@ -82,6 +82,9 @@ describe("the task list", () => {
         blind: [{ site: "T1", ...pass(first, 3) }],
         repeat: [{ site: "T1", ...pass(false, 1) }],
         review: { open: 0, total: 0 },
+        minSites: 1,
+        enough: first,
+        blindClosed: false,
       },
     ];
     const done = [site("a", true, true)];
@@ -101,12 +104,47 @@ describe("the task list", () => {
             blind: [{ site: "T1", ...pass(false, 3) }],
             repeat: [{ site: "T1", ...pass(false, 1) }],
             review: { open, total: 4 },
+            minSites: 1,
+            enough: false,
+            blindClosed: true,
           },
         ],
       });
     expect(now(scored(3))).toBe("new:review");
     expect(minutes(taskList(scored(3)))).toBe(1);
     expect(now(scored(0))).toBeUndefined();
+  });
+
+  it("lets you stop at the smallest number of sites, and closes the rest with the second look", () => {
+    const at = (enough: boolean, blindClosed: boolean): CheckOverview =>
+      overview([site("a", true, true)], {
+        sets: [
+          {
+            name: "new",
+            title: "New",
+            closed: false,
+            minSites: 1,
+            enough,
+            blindClosed,
+            blind: [
+              { site: "T1", ...pass(enough, 2) },
+              { site: "T2", ...pass(false, 2) },
+            ],
+            repeat: [{ site: "T1", ...pass(false, 1) }],
+            review: { open: 0, total: 0 },
+          },
+        ],
+      });
+    const repeat = (o: CheckOverview): boolean | undefined =>
+      taskList(o).find((t) => t.key === "new:repeat")?.waits;
+    expect(repeat(at(false, false))).toBe(true);
+    // More sites are still offered first; the second look is open to choose.
+    expect([now(at(true, false)), repeat(at(true, false))]).toEqual([
+      "new:blind",
+      false,
+    ]);
+    expect(taskList(at(true, false))[3].least).toBe(1);
+    expect(now(at(true, true))).toBe("new:repeat");
   });
 
   it("names a faulty set without offering it", () => {

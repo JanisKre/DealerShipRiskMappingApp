@@ -425,7 +425,8 @@ test sites are refused everywhere here.
 **Sealed sets on the same page.** `data/site-tasks/<name>/plan.json` (format:
 `site_tasks.py`; for the new test sites `sealed.py release-tasks` writes it)
 adds sites that are clicked with nothing drawn in, and a second look at some
-sections. After the one model run, `review.json` brings back the disputed
+sections. With `minSites`, that many sites from the top of the list are enough
+for the second look, which ends the first one. After the one model run, `review.json` brings back the disputed
 places as plain questions, without a hint who found them. There is no field for a proposal or score, only tile images are
 served, and a set with other files beside its tiles is refused.
 

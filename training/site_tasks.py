@@ -7,6 +7,7 @@
      "sites": ["T001", "T002"],          # neutral names, in the order to work through
      "sections": {"T001": [0, 4, 8]},    # optional: only these ninths (row by row)
      "repeat": [["T001", 4]],            # optional: shown once more at the end
+     "minSites": 1,                      # optional: so many from the top of the list are enough
      "closed": null}                     # a time: the clicks were used, nothing changes any more
 
 Tiles are `<tiles>/<site>__<row>_<col>.jpg`, 640 px at 0.10 m. Clicks go to
@@ -42,6 +43,7 @@ SITE = re.compile(r"^[A-Za-z0-9-]{1,40}$")
 PASSES = ("blind", "repeat")
 ALL = sc.section_ids("tiles")
 REVIEW, ANSWERS = "review.json", "review-answers.json"
+SCORED = "SCORED.json"  # beside the tile folder: the one model run has begun (sealed_score.py)
 OWN_FILES = {Path(n).stem for n in ("plan.json", REVIEW, ANSWERS)}
 # Half a car: the crop around a questioned place gets the same size as in the validation check.
 PLACE_PX = 23
@@ -71,6 +73,9 @@ def load_set(name: str) -> dict:
     sections = {s: sorted(sections.get(s, ALL)) for s in sites}
     if not all(isinstance(r, list) and len(r) == 2 and r[0] in sections and r[1] in sections[r[0]] for r in repeat):
         raise wrong("repeat: [site, section] pairs out of the set")
+    least = p.get("minSites", len(sites))
+    if type(least) is not int or not 1 <= least <= len(sites) or not {r[0] for r in repeat} <= set(sites[:least]):
+        raise wrong("minSites: a number of sites from the top of the list, with every repeat among them")
     folder = (DATA / str(p.get("tiles", ""))).resolve()
     if DATA.resolve() not in folder.parents or folder == RAW.resolve() or not folder.is_dir():
         raise wrong("tiles: a folder below data/, not data/raw")
@@ -81,7 +86,7 @@ def load_set(name: str) -> dict:
     extra += [f for f in (TASKS / name).iterdir() if f.stem not in {*sites, *OWN_FILES} and not f.name.startswith(".")]
     if extra:
         raise wrong(f"only tile images and clicks belong here, not {extra[0].name}")
-    return {**p, "sections": sections, "repeat": repeat, "folder": folder}
+    return {**p, "sections": sections, "repeat": repeat, "minSites": least, "folder": folder}
 
 
 def valid_sections(v: object) -> bool:
@@ -118,18 +123,24 @@ def overview() -> list[dict]:
         passes = {n: [{"site": s, **sc.pass_state(load(name, s), n, need)} for s, need in due(p, n).items()] for n in PASSES}
         given = answers(name)
         review = {"total": len(asked), "open": sum(q["id"] not in given for q in asked)}
-        out.append({"name": name, "title": str(p.get("title") or name), "closed": used(p, name), **passes, "review": review})
+        out.append({"name": name, "title": str(p.get("title") or name), "closed": used(p, name), "minSites": p["minSites"], "enough": enough(p, name), "blindClosed": is_closed(p, name, "blind"), **passes, "review": review})
     return out
 
 
 def used(p: dict, name: str) -> bool:
     """The clicks were scored, perhaps before every site was clicked: no click is wanted any more."""
-    return bool(p.get("closed")) or (TASKS / name / REVIEW).exists()
+    return bool(p.get("closed")) or (TASKS / name / REVIEW).exists() or (p["folder"].parent / SCORED).exists()
+
+
+def enough(p: dict, name: str) -> bool:
+    """The first `minSites` sites are clicked. Only these count: the list is in random order,
+    so a gap in it would mean that somebody picked."""
+    return all(sc.finished(load(name, s)["passes"]["blind"], p["sections"][s]) for s in p["sites"][: p["minSites"]])
 
 
 def work_left() -> bool:
     """Clicks nobody has used yet, or places waiting for an answer."""
-    return any(s["review"]["open"] or (not s["closed"] and not all(p["done"] for n in PASSES for p in s[n])) for s in overview() if "error" not in s)
+    return any(s["review"]["open"] or (not s["closed"] and not all(p["done"] for n in PASSES if not (n == "blind" and s["blindClosed"]) for p in s[n])) for s in overview() if "error" not in s)
 
 
 def places(name: str, p: dict) -> list[dict]:
@@ -189,7 +200,7 @@ def open_pass(name: str, site: str, pass_name: str) -> tuple[dict, dict, list[in
     need = due(p, pass_name).get(site) if pass_name in PASSES else None
     if need is None:
         raise sc.fail("check_site_unknown")
-    if pass_name == "repeat" and not all(sc.finished(load(name, s)["passes"]["blind"], n) for s, n in p["sections"].items()):
+    if pass_name == "repeat" and not enough(p, name):
         raise sc.fail("check_repeat_early")
     return p, load(name, site), need
 
@@ -221,9 +232,9 @@ def image(name: str, stem: str) -> Path | None:
 
 
 def task_done(name: str) -> bool:
-    """Both passes of every site are finished."""
+    """Enough sites are clicked, and every second look is finished."""
     p = load_set(name)
-    return all(sc.finished(load(name, s)["passes"][n], need) for n in PASSES for s, need in due(p, n).items())
+    return enough(p, name) and all(sc.finished(load(name, s)["passes"]["repeat"], need) for s, need in due(p, "repeat").items())
 
 
 def task_points(name: str, site: str, pass_name: str = "blind") -> list[dict]:

@@ -699,6 +699,8 @@
     "timeLeft": "About {{minutes, number}} min left in total (estimate)",
     "allDone": "All done",
     "allDoneHint": "Nothing is left to do by hand. Tell Claude that you are finished: applying and measuring then run with one command.",
-    "outside": "This part does not count: click only in the bright frame."
+    "outside": "This part does not count: click only in the bright frame.",
+    "least_one": "{{count, number}} of {{total, number}} sites are enough, more make the result more exact. Once they are done, you can move on to the second look. That ends this step.",
+    "least_other": "{{count, number}} of {{total, number}} sites are enough, more make the result more exact. Once they are done, you can move on to the second look. That ends this step."
   }
 }

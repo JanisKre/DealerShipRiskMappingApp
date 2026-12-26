@@ -218,6 +218,12 @@ export type SiteSet =
       error?: undefined;
       /** The clicks were used: nothing changes any more. */
       closed: boolean;
+      /** So many sites from the top of the list are enough. */
+      minSites: number;
+      /** They are clicked: the second look may start. */
+      enough: boolean;
+      /** The second look has started, or the clicks were used. */
+      blindClosed: boolean;
       blind: ({ site: string } & PassSummary)[];
       /** Sections looked at a second time, at the end. */
       repeat: ({ site: string } & PassSummary)[];

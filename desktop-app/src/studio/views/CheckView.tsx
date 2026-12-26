@@ -154,6 +154,14 @@ export function CheckView({
               {t(`check.taskHint.${task.name}`)}
             </p>
           )}
+          {task?.least !== undefined && task.open > 0 && (
+            <p className="text-muted-foreground text-xs">
+              {t("check.least", {
+                count: task.least,
+                total: task.sites.length,
+              })}
+            </p>
+          )}
           {data.ready && task?.group === "val" && (
             <ControlResult control={data.control} />
           )}
@@ -213,6 +221,11 @@ export function CheckView({
   );
 }
 
+/** After a mouse click the keys belong to the image again, not to the button; keyboard users keep the focus. */
+const releaseKeys = (e: React.MouseEvent<HTMLButtonElement>): void => {
+  if (e.detail > 0) e.currentTarget.blur();
+};
+
 /** The tasks in their order, with what is left and roughly how long it takes. */
 function TaskList({
   tasks,
@@ -244,7 +257,10 @@ function TaskList({
               className="w-full justify-start"
               disabled={task.waits}
               aria-current={task.key === selected ? "step" : undefined}
-              onClick={() => onSelect(task)}
+              onClick={(e) => {
+                releaseKeys(e);
+                onSelect(task);
+              }}
             >
               <span className="text-muted-foreground w-4 text-xs tabular-nums">
                 {done ? (
@@ -395,7 +411,10 @@ function SiteList({
             size="sm"
             className="w-full justify-start"
             aria-current={s.site === selected ? "true" : undefined}
-            onClick={() => onSelect(s.site)}
+            onClick={(e) => {
+              releaseKeys(e);
+              onSelect(s.site);
+            }}
           >
             <span className="truncate font-mono text-xs">{s.site}</span>
             <span className="flex-1" />

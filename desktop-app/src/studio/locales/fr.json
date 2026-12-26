@@ -699,6 +699,8 @@
     "timeLeft": "Encore environ {{minutes, number}} min en tout (estimation)",
     "allDone": "Tout est fait",
     "allDoneHint": "Il n’y a plus rien à faire à la main. Dis à Claude que tu as terminé : l’application et la mesure se font ensuite en une commande.",
-    "outside": "Cette partie ne compte pas : clique seulement dans le cadre clair."
+    "outside": "Cette partie ne compte pas : clique seulement dans le cadre clair.",
+    "least_one": "{{count, number}} sites sur {{total, number}} suffisent, davantage rend le résultat plus précis. Une fois terminés, tu peux passer au second regard. Cela met fin à cette étape.",
+    "least_other": "{{count, number}} sites sur {{total, number}} suffisent, davantage rend le résultat plus précis. Une fois terminés, tu peux passer au second regard. Cela met fin à cette étape."
   }
 }
