@@ -144,6 +144,11 @@ def heavy_job(lock: Path | None, what: str):
         shutil.rmtree(lock, ignore_errors=True)
 
 
+def listen_to_interrupts() -> None:
+    """Runs in a new child: started in the background, it would inherit "ignore" for the signal end() sends."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 def end(child: subprocess.Popen) -> None:
     """Ends a training between two steps; its last finished epoch is on disk."""
     child.send_signal(signal.SIGINT)
@@ -192,7 +197,7 @@ class Round:
         with (self.folder / f"{step}.log").open("a", encoding="utf-8") as log:
             log.write(f"\n--- {now()} {script} {' '.join(args)}\n")
             log.flush()
-            child = subprocess.Popen([sys.executable, str(ROOT / script), *args], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+            child = subprocess.Popen([sys.executable, str(ROOT / script), *args], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, preexec_fn=listen_to_interrupts if os.name == "posix" else None)
             self.state["child"] = {"pid": child.pid, "script": script}
             self.save()
             unplugged = None

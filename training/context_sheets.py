@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import sealed
 from common import RAW, TILE_PX, is_app_site, write_json_atomic
 
 VIEWS_PX = (260, 130)
@@ -62,6 +63,7 @@ other file or folder than your sheets and this one, and do not run image process
 
 
 def mosaic(site: str) -> Image.Image:
+    sealed.refuse([RAW / f"{site}__{r}_{c}.jpg" for r in range(3) for c in range(3)], "context_sheets.py")
     out = Image.new("RGB", (3 * TILE_PX, 3 * TILE_PX))
     for r in range(3):
         for c in range(3):

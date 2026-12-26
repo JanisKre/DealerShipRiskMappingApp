@@ -10,8 +10,10 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -140,6 +142,14 @@ class NextRound(unittest.TestCase):
         r = self.round()
         with mock.patch.object(nr, "ROOT", common.DATA), mock.patch.object(nr, "on_mains", lambda: False), mock.patch.object(nr, "CHECK_EVERY_S", 0.2), mock.patch.object(nr, "BATTERY_PATIENCE_S", 0.3):
             self.assertIsNone(r.call("x", "sleeper.py", training=True))
+
+    @unittest.skipUnless(os.name == "posix", "signals")
+    def test_a_round_in_the_background_can_stop_its_training(self):
+        before = signal.signal(signal.SIGINT, signal.SIG_IGN)  # what a shell sets for `next_round.py &`
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+        started = time.monotonic()
+        self.test_battery_pauses_a_training()
+        self.assertLess(time.monotonic() - started, 20)
 
     def test_a_pid_of_another_program_is_not_ours(self):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])

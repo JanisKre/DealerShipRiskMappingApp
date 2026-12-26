@@ -14,6 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from PIL import Image
 
@@ -23,6 +24,7 @@ import common  # noqa: E402
 import context_sheets  # noqa: E402
 import make_dataset  # noqa: E402
 import review  # noqa: E402
+import sealed  # noqa: E402
 import train_check as tc  # noqa: E402
 
 SITE, VAL, TEST = "BY-osm1", "BY-osm2", "BY-osm3"
@@ -111,6 +113,12 @@ class TrainCheck(unittest.TestCase):
         self.assertFalse([p.name for p in tc.CLAUDE.glob("*.png") if "osm" in p.name])
         with self.assertRaises(SystemExit):
             context_sheets.write_sheets([{"site": "HE-app" + "0a1b2c3d4e", "corners": car(1, 1)}], tc.CLAUDE, "x")
+
+    def test_no_crop_is_cut_from_a_sealed_tile(self):
+        tile = common.sha256_file(common.RAW / f"{SITE}__0_0.jpg")  # a sealed tile under the name of a training site
+        with mock.patch.object(sealed, "tile_hashes", lambda: {tile}), self.assertRaisesRegex(SystemExit, "sealed test set"):
+            context_sheets.write_sheets([{"site": SITE, "corners": car(100, 100)}], tc.CLAUDE, "x")
+        self.assertEqual(list(tc.CLAUDE.glob("*.png")), [])
 
     def test_answer_lines(self):
         read = {m.group(1): m.group(2) for m in map(context_sheets.LINE.match, ("1 vehicle+", "2: no", "3 no+", "4 unsure", "5 nothing", "6 vehicle")) if m}

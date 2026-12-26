@@ -120,6 +120,15 @@ class AppSites(Clean):
             self.assertEqual(len(list(claude_review.selected_boxes(Path(tmp), "questions", app_sites=True))), 1)
 
     @unittest.skipUnless(HAS_TORCH, "claude_review.py needs torch")
+    def test_claude_gets_no_sheet_with_a_sealed_tile(self):
+        import claude_review
+
+        args = SimpleNamespace(eval=False, select="questions", batch="b", buckets=["check"], sample=None, seed=0)
+        chosen = lambda *a, app_sites=False: [] if app_sites else [("T001__0_0", {"id": 1, "corners": []})]  # noqa: E731
+        with mock.patch.object(claude_review, "selected_boxes", chosen), self.assertRaisesRegex(SystemExit, "claude_review.py: 1 tiles"):
+            claude_review.cmd_sheets(args)
+
+    @unittest.skipUnless(HAS_TORCH, "claude_review.py needs torch")
     def test_claude_decides_only_with_a_proven_precision(self):
         import claude_review
 

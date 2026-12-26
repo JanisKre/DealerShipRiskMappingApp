@@ -32,6 +32,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import sealed
 from autolabel import AUTOLABEL, AUTOLABEL_EVAL, BUCKETS, match, read_tile
 from common import DATA, RAW, corrected_labels, is_app_site, test_sites, val_sites, write_json_atomic
 from sheets import CELL_PX, COLS, PER_SHEET, crop_cell
@@ -75,6 +76,7 @@ def cmd_sheets(args) -> None:
         items = sorted(random.Random(args.seed).sample(items, args.sample), key=lambda t: (t[0], t[1]["id"]))
     if not items:
         raise SystemExit("nothing to review")
+    sealed.refuse(sorted({RAW / f"{stem}.jpg" for stem, _ in items}), "claude_review.py")
     SHEETS.mkdir(parents=True, exist_ok=True)
     for old in SHEETS.glob(f"{batch}_*.png"):
         old.unlink()
