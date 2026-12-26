@@ -612,7 +612,7 @@ test sites are refused.
 |---|---|---|
 | A. Unseen models | `python train_proposals.py --weights <best.pt> --trained-on <list of sites>` | Boxes for every training site this model did not train on. Two models, each trained on a part of the sites, cover all of them |
 | B. Compare | `python train_check.py collect` | Boxes without a label, labels without support, vehicles on a tile seam with a label on one side only |
-| C. Claude (optional) | `python train_check.py sheets`, let Claude Code answer the sheets | `vehicle+`, `vehicle`, `unsure`, `no`, `no+` per numbered crop. The images hold no site id |
+| C. Claude (optional) | `python train_check.py sheets`, let Claude Code answer the sheets by `RULES.md` next to them | `vehicle+`, `vehicle`, `unsure`, `no`, `no+` per numbered crop. The images hold no site id |
 | D. Questions | `python train_check.py sort`, then `sort --write` | Your questions in the studio, the ones with the most effect on the count first; doubtful places with little effect are put aside |
 | E. Apply | `python train_check.py finish` | Your answers become labels, on both sides of a seam; a label snapshot is taken before |
 

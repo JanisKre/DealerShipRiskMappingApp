@@ -5,6 +5,8 @@
 
 Crops run across tile seams. The box is magenta; other labels are not drawn, and nothing on a
 sheet or in its file name says which site it is, what a model scored or what somebody answered.
+RULES is what the measured answers were given by; it is written next to the sheets. Give each
+reviewer about ten sheets, copied without the index, and copy the answer files back.
 """
 
 from __future__ import annotations
@@ -25,6 +27,38 @@ PER_SHEET = COLS * ROWS
 GAP = 6
 ANSWERS = ("vehicle+", "vehicle", "unsure", "no", "no+")
 LINE = re.compile(r"^\s*(\d+)\s*[:.)-]?\s*(vehicle\+?|unsure|no\+?)(?=\s|$)", re.IGNORECASE)
+
+RULES = """\
+# Judging crops of aerial images
+
+Each sheet (PNG, about 2360 x 1186 px) shows up to 16 numbered cases, 4 per row. Every case is a pair:
+left 26 m x 26 m of the scene as it is, right a 13 m x 13 m close-up with dark parts lifted (colours are
+exaggerated there). A thin magenta box marks one spot in both. German car dealerships and their surroundings,
+seen straight from above at 10-20 cm per pixel. Black areas are outside the image.
+
+Question for each case: is there ONE vehicle that this box marks (roughly the right place and size)?
+
+Counts as a vehicle: cars, vans, lorries, buses, motorhomes, caravans, closed trailers; also moving or blurred ones;
+cut by the image edge if about a third or more is visible; in shadow or under a tree if a visible part shows a vehicle.
+Not a vehicle: containers, pallets, boats, construction machines, forklifts, flat open trailers, motorcycles, roof
+windows, air conditioners, solar panels, sheds, bushes, shadows, markings, empty parking spaces. A box that lies on
+the shadow or gap between cars, or covers only a small piece of a neighbouring car, is "no".
+
+Answers:
+  vehicle+  clearly a vehicle, you would bet 50:1
+  vehicle   probably a vehicle
+  unsure    cannot tell
+  no        probably not a vehicle
+  no+       clearly not a vehicle, you would bet 50:1
+
+Look at both views. A dark car in shadow often shows only as a slightly lighter roof or windscreen; compare with the
+neighbouring cars, their spacing and direction. A dark rectangle beside a bright car that has the same length may be the car's shadow
+OR a black car: check whether other cars in the scene throw a shadow to that side.
+
+For each sheet write a text file next to it with the same name and the ending .txt, one line per case:
+`<number> <answer>` and nothing else, for every number on the sheet. Judge only from the picture. Do not open any
+other file or folder than your sheets and this one, and do not run image processing or models.
+"""
 
 
 def mosaic(site: str) -> Image.Image:
@@ -66,6 +100,7 @@ def write_sheets(items: list[dict], folder: Path, batch: str) -> list[str]:
     if any(is_app_site(i["site"]) for i in items):
         raise SystemExit("sites from the app are never shown to a remote model")
     folder.mkdir(parents=True, exist_ok=True)
+    (folder / "RULES.md").write_text(RULES, encoding="utf-8")
     places = [(n // PER_SHEET, n % PER_SHEET) for n in range(len(items))]
     sheets = [Image.new("RGB", (COLS * (2 * CELL + GAP) - GAP, ROWS * (CELL + GAP) - GAP), (255, 255, 255)) for _ in range(-(-len(items) // PER_SHEET))]
     for site in sorted({i["site"] for i in items}):
