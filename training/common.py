@@ -82,7 +82,8 @@ LEGACY_VAL_SITES = DATA / "dataset" / "val_sites.txt"
 # The sealed test set (sealed.py): new sites nobody and nothing sees before the final score.
 SEALED = DATA / "sealed"
 SEALED_KEY = re.compile(r"^T\d{3}(?![0-9A-Za-z])")
-if any((p / "SEALED").exists() for p in (DATA, *DATA.parents)):
+# is_file: on a Mac the folder data/sealed answers to this name too.
+if any((p / "SEALED").is_file() for p in (DATA, *DATA.parents)):
     raise SystemExit("TRAINING_DATA_DIR points into the sealed test set: no script works in there (sealed.py)")
 # A data folder holding this file is a blind labelling folder (gold.py): no model
 # suggestions may be written into it.

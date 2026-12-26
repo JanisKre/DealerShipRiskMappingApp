@@ -251,6 +251,10 @@ class Refusals(SealedCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("sealed test set", run.stderr)
 
+    def test_the_data_folder_next_to_it_stays_usable(self):
+        run = subprocess.run([sys.executable, "-c", "import common"], cwd=Path(common.__file__).parent, env={**os.environ, "TRAINING_DATA_DIR": str(common.DATA)}, capture_output=True, text=True)
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+
 
 if __name__ == "__main__":
     unittest.main()
