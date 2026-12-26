@@ -229,6 +229,69 @@ class Control(CheckCase):
         self.assertEqual({tuple(n) for n in rows.values()}, {("blind",)})
         self.assertNotIn("masks", sc.view(self.other, "blind"))
 
+    def blind_all(self) -> dict:
+        """Control and search done, and the search found too little."""
+        self.finish(3, 10)
+        for q in self.kinds(self.control[0])["blind"][:2]:
+            sc.save_answer(self.control[0], q["id"], "vehicle")
+        self.assertEqual(self.state()["state"], "blindAll")
+        return self.state()
+
+    def test_clicking_all_sites_blind_goes_on_after_every_save(self):
+        """The first saved section used to take the result back and close the site for good."""
+        result = self.blind_all()
+        for site in self.plan["sites"]:
+            todo = [r for r in sc.overview()["sites"] if not r["blind"]["done"]]
+            self.assertEqual(todo[0]["site"], site)  # the next site opens
+            seen = sc.view(site, "blind")
+            self.assertEqual((seen["need"], seen["readOnly"]), (sc.section_ids("tiles"), False))
+            points = [{k: q[k] for k in ("id", "x", "y", "kind")} for q in seen["points"]]
+            if site == self.control[0]:  # changed inside the control's section: no matter for the result
+                points = [*points[:3], point(500, 600)]
+            sections = list(seen["sections"])
+            self.assertEqual(sections, [0] if site in self.control else [])
+            if site not in self.control:
+                points.append(point(101, 100))
+            for i in set(sc.section_ids("tiles")) - set(sections):
+                sections.append(i)
+                self.assertTrue(sc.work_left())
+                self.assertEqual(sc.questions()["questions"], [])
+                sc.save_pass(site, "blind", body(points, sections, len(sections) == 9))
+                self.assertEqual(self.state(), result)
+        self.assertEqual({r["blind"]["done"] for r in sc.overview()["sites"]}, {True})
+        self.assertFalse(sc.work_left())
+
+    def test_a_result_reached_before_it_was_kept_comes_back(self):
+        """The files as the older version left them: no result, one site begun as a whole."""
+        result = self.blind_all()
+        site = self.control[0]
+        points = [{k: q[k] for k in ("id", "x", "y", "kind")} for q in sc.view(site, "blind")["points"]]
+        sc.save_pass(site, "blind", body([*points, point(700, 100)], [0, 1], False))
+        sc.write_json_atomic(sc.PLAN, self.plan | {"rulesApproved": sc.plan()["rulesApproved"]})
+        before = {p.name: p.read_bytes() for p in sc.CHECK.glob("BY-*.json")}
+        self.assertNotIn("controlResult", sc.plan())
+        self.assertEqual(self.state(), result)
+        self.assertFalse(sc.view(site, "blind")["readOnly"])
+        self.assertNotIn("controlResult", sc.plan())  # looking writes nothing
+        sc.warm()  # what the studio does when it starts
+        self.assertEqual(sc.plan()["controlResult"], result)
+        self.assertEqual({p.name: p.read_bytes() for p in sc.CHECK.glob("BY-*.json")}, before)
+        self.assertEqual({r["site"]: r["blind"]["sections"] for r in sc.overview()["sites"]}[site], 2)
+
+    def test_a_started_control_is_not_a_finished_one(self):
+        site = self.control[0]
+        sc.save_pass(site, "blind", body([], [0], False))
+        self.assertFalse(sc.control_clicked(sc.load(site), [0]))
+        self.refused("check_blind_first", sc.save_pass, site, "search", body())
+
+    def test_only_the_last_decision_is_kept(self):
+        self.finish(3, 10)
+        self.assertNotIn("controlResult", sc.plan())
+        for q in self.kinds(self.control[0])["blind"][:6]:
+            sc.save_answer(self.control[0], q["id"], "no")
+        self.assertEqual(self.state()["state"], "enough")
+        self.assertNotIn("controlResult", sc.plan())  # an answer taken back may still change it
+
     def test_a_search_without_a_single_find_is_confirmed_first_too(self):
         self.finish(0, 2)
         self.assertEqual(self.state()["state"], "confirm")
@@ -431,6 +494,33 @@ class Apply(CheckCase):
         self.assertEqual([(a["how"], a["box"]) for a in todo["add"]], [("blind", "estimated")])
 
 
+    def test_a_place_clicked_in_both_passes_becomes_one_label(self):
+        """Search and whole site clicked: 15 px apart is the same vehicle, the last word counts."""
+        site, every = self.control[0], sc.section_ids("tiles")
+        data = sc.load(site)
+
+        def stamped(how: str, *points: dict) -> list[dict]:
+            return [{**q, "by": "human", "at": "T", "how": how} for q in points]
+
+        data["passes"]["search"]["points"] = stamped("search", point(800, 800), point(1000, 800, "unsure"), point(1200, 800))
+        data["passes"]["blind"] = {"points": stamped("blind", point(100, 100), point(815, 800), point(1010, 800)), "sections": every, "done": "T"}
+        todo = sc.changes(site, data, {"blind": every})
+        self.assertEqual(sorted((a["how"], sc.centre(a["corners"])[0]) for a in todo["add"]), [("blind", 815), ("blind", 1010), ("search", 1200)])
+        self.assertEqual(todo["ignore"], [])
+
+    def test_a_label_between_two_sections_is_asked_when_the_whole_site_was_clicked(self):
+        site, every = self.control[0], sc.section_ids("tiles")
+        write_site(site, {"0_0": [car(632, 300, 12)]})
+        propose(site, [(car(632, 300, 12), "own", 0.9)])
+        data = sc.load(site)
+        data["passes"]["blind"] = {"points": [], "sections": every, "done": "T"}
+
+        def asked(sections: list[int]) -> list[str]:
+            return [q["kind"] for q in sc.site_questions(site, data, {"blind": sections})]
+
+        self.assertEqual((asked([0]), asked(every)), ([], ["unseen"]))
+
+
 class Finish(CheckCase):
     """One command after the last answer; the model run itself is replaced."""
 
@@ -464,6 +554,28 @@ class Finish(CheckCase):
         self.assertEqual(site_finish.run([str(self.model)], None), site_finish.OPEN)
         self.assertEqual({p: p.read_bytes() for p in common.DATA.rglob("*.json")}, before)
         self.build.assert_not_called()
+
+    def test_works_after_every_site_was_clicked_blind(self):
+        shutil.rmtree(sc.CHECK)
+        sc.write_json_atomic(sc.PLAN, self.plan | {"rulesApproved": {"by": "human", "at": "T"}})
+        self.finish(0, 2)
+        sc.save_answer(self.control[0], self.kinds(self.control[0])["blind"][0]["id"], "vehicle")  # 0 of 1: decided
+        kept = sc.plan()["controlResult"]
+        self.assertEqual((kept["state"], kept["gaps"], kept["found"]), ("blindAll", 2, 0))
+        propose(self.site, [])
+        for s in self.plan["sites"]:
+            self.assertEqual(site_finish.run([str(self.model)], None), site_finish.OPEN)
+            old = [{k: q[k] for k in ("id", "x", "y", "kind")} for q in sc.view(s, "blind")["points"]]
+            new = [point(x, 100, pid=f"n{x}") for x in ((100, 300, 500) if s == self.site else (100,))] if s not in self.control else []
+            sc.save_pass(s, "blind", body([*old, *new], sc.section_ids("tiles")))
+        for q in sc.questions()["questions"]:
+            sc.save_answer(q["site"], q["id"], "vehicle")
+        self.assertFalse(sc.work_left())
+        out = common.DATA / "out.json"
+        self.assertEqual(site_finish.run([str(self.model)], str(out)), 0)
+        report = json.loads(out.read_text())
+        self.assertEqual((report["control"], report["changes"]), (kept, {"added": 2, "removed": 0, "unsure": 0}))
+        self.assertFalse(sc.work_left())
 
     def test_applies_rebuilds_and_measures_against_every_truth(self):
         sc.save_answer(self.site, "m900-900", "unsure")

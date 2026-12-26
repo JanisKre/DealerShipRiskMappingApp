@@ -15,7 +15,8 @@ Showing model boxes hides what the model missed, so the owner looks three times:
    vehicle, and what the control and the labels disagree on.
 
 If the search finds less than 70 % of the vehicles only the control found, it is not good
-enough and every site is clicked like a control section.
+enough and every site is clicked like a control section. That decision is kept in the plan
+with its figures the moment it is reached; nothing done later changes it.
 
 `data/site-check/<site>.json` keeps the points and answers, each with who, when and how.
 Coordinates are site pixels: the nine tiles side by side, 0..1920, tile row r and column c
@@ -338,11 +339,12 @@ def rules_approved() -> bool:
 
 
 def approve_rules() -> dict:
-    data = plan()
-    if not data.get("rulesApproved"):
-        data["rulesApproved"] = {"by": "human", "at": now()}
-        write_json_atomic(PLAN, data)
-    return data
+    with _plan_lock:
+        data = plan()
+        if not data.get("rulesApproved"):
+            data["rulesApproved"] = {"by": "human", "at": now()}
+            write_json_atomic(PLAN, data)
+        return data
 
 
 def needs(site: str, p: dict, blind_all: bool) -> dict[str, list[int]]:
@@ -384,16 +386,25 @@ def nearest_clicks(points: list, others: list) -> list[bool]:
     return got
 
 
+def control_clicked(data: dict, frame: list[int]) -> bool:
+    """Whether the control of a site was finished. The search opens only after it and closes
+    it, so a search with anything in it proves it, also once clicking the whole site has
+    opened the same pass again."""
+    own, search = data["passes"]["blind"], data["passes"]["search"]
+    return finished(own, frame) or bool(set(frame) <= set(own["sections"]) and (search["sections"] or search["points"]))
+
+
 def control_result(p: dict) -> dict:
     """What the search found of the vehicles only the control saw. `state`: open (passes
     missing), confirm (the search looks too weak; first answer whether the control's extra
     clicks are vehicles), enough, or blindAll (every site is clicked like a control section).
-    Kept in the plan once labels change: the corrected labels no longer have the gaps."""
+    Kept in the plan from blindAll on (`settle`), and once labels change: the corrected labels
+    no longer have the gaps."""
     if p.get("controlResult"):
         return p["controlResult"]
     listed = set(check_sites())
     sites = {s: load(s) for s in p["control"] if s in listed}
-    if not sites or not all(ready(d, needs(s, p, False)) for s, d in sites.items()):
+    if not sites or not all(control_clicked(d, p["control"][s]) and finished(d["passes"]["search"], section_ids("wide")) for s, d in sites.items()):
         return {"state": "open"}
     clicked = labels = seen = gaps = found = refuted = waiting = extra = 0
     for site, d in sites.items():
@@ -432,6 +443,20 @@ def control_result(p: dict) -> dict:
     }
 
 
+_plan_lock = threading.Lock()
+
+
+def settle() -> dict:
+    """Keeps the control's result once every site has to be clicked blind: from then on the
+    clicks belong to whole sites and must not count for or against the search any more."""
+    with _plan_lock:
+        p = plan()
+        if not p.get("controlResult") and (result := control_result(p))["state"] == "blindAll":
+            p["controlResult"] = result
+            write_json_atomic(PLAN, p)
+        return p
+
+
 # --- questions --------------------------------------------------------------------------------
 
 
@@ -449,10 +474,12 @@ def base(site: str) -> dict:
 
 
 def warm() -> None:
-    """Matches every site ahead (about five seconds), so the first page does not wait."""
+    """Matches every site ahead (about five seconds), so the first page does not wait, and
+    keeps a control result that was reached before it was stored."""
     if PLAN.exists():
         for site in check_sites():
             base(site)
+        settle()
 
 
 @functools.lru_cache(maxsize=128)
@@ -544,6 +571,8 @@ def site_questions(site: str, data: dict, need: dict[str, list[int]]) -> list[di
             marked += [(g["x"], g["y"]) for g in gaps]
         marked += clicks(data, "blind", "unsure")
     asked_points = [q["corners"] for q in out]
+    # Between two sections of a whole site there is no border: both sides were looked at.
+    border = 0.0 if need.get("blind") == section_ids("tiles") else BORDER_PX
     for q in found["places"]:
         c = centre(q["corners"])
         if any(math.dist(c, m) <= CLICK_PX / 2 or inside(q["corners"], m) for m in marked):
@@ -560,7 +589,7 @@ def site_questions(site: str, data: dict, need: dict[str, list[int]]) -> list[di
         out += [
             {"id": v["id"], "kind": "unseen", "corners": v["corners"], "vehicle": v["id"]}
             for j, v in enumerate(found["vehicles"])
-            if j not in hit and v["id"] not in asked and v["corners"] not in twins and within(centre(v["corners"]), "tiles", need["blind"], BORDER_PX)
+            if j not in hit and v["id"] not in asked and v["corners"] not in twins and within(centre(v["corners"]), "tiles", need["blind"], border)
         ]
     answers = data["answers"]
     return [{**q, "site": site, "answer": answers[q["id"]]["answer"] if q["id"] in answers else None} for q in out]
@@ -668,12 +697,14 @@ def read_only(site: str, name: str, p: dict, data: dict, blind_all: bool) -> str
 
 
 def save_pass(site: str, name: str, body: dict) -> dict:
+    settle()  # before this save can change what the result was made from
     site, p, data, blind_all = check_pass(site, name)
     if code := read_only(site, name, p, data, blind_all):
         raise fail(code)
     need = pass_sections(site, name, p, blind_all)
     data["passes"][name] = new = updated_pass(data["passes"][name], body, need, name, PASS_LAYOUT[name])
     write_json_atomic(site_file(site), data)
+    settle()
     return {"ok": True, "points": len(new["points"]), "done": finished(new, need)}
 
 
@@ -747,6 +778,7 @@ def save_answer(site: object, question: object, answer: object) -> dict:
         kept = {k: q[k] for k in ("kind", "corners", "point", "vehicle", "other", "models") if k in q}
         data["answers"][question] = {"answer": answer, "by": "human", "at": now(), "how": "question", **kept}
     write_json_atomic(site_file(site), data)
+    settle()
     return {"ok": True}
 
 
@@ -804,13 +836,17 @@ def changes(site: str, data: dict, need: dict[str, list[int]]) -> dict:
     def leave(corners: Poly, entry: dict, vehicle: str | None = None) -> None:
         ignore.append({"corners": corners, "at": entry["at"], "how": entry["how"], **({"vehicle": vehicle} if vehicle else {})})
 
-    points = list(data["passes"]["search"]["points"])
-    points += [q for q in data["passes"]["blind"]["points"] if q["kind"] == "unsure"]
+    points = [q for q in data["passes"]["blind"]["points"] if q["kind"] == "unsure"]
+    searched = data["passes"]["search"]["points"]
     if "search" not in need:  # every site clicked blind: those clicks are the truth
         for g in blind_gaps(site, data, need["blind"]):
             earlier = (data["answers"].get(f"b{g['id']}") or {}).get("answer")
             if earlier != "no":
                 points.append({**g, "kind": "unsure"} if earlier == "unsure" else g)
+        # The earlier search still counts where the whole site was not clicked again: one place, one entry.
+        again = nearest_clicks([(q["x"], q["y"]) for q in searched], [(q["x"], q["y"]) for q in points])
+        searched = [q for q, a in zip(searched, again) if not a]
+    points = [*searched, *points]
     for q in points:
         corners, source = box_at((q["x"], q["y"]), found["vehicles"], found["proposals"])
         if q["kind"] == "vehicle":

@@ -174,6 +174,10 @@ export function taskList(o: CheckOverview): Task[] {
   return out;
 }
 
+/** Nothing left in it: also a finished pass that an earlier task keeps closed. */
+export const isDone = (t: Task): boolean =>
+  !t.open && (!t.waits || t.sites.length > 0);
+
 /** The first task with something to do. */
 export const currentTask = (tasks: Task[]): Task | null =>
   tasks.find((t) => t.open > 0 && !t.waits) ?? null;

@@ -3,6 +3,7 @@ import type { CheckOverview, CheckSite, PassSummary } from "@studio/api";
 import {
   currentTask,
   followingSite,
+  isDone,
   minutes,
   openSite,
   SECONDS,
@@ -70,7 +71,24 @@ describe("the task list", () => {
       { open: 3 },
     );
     expect(now(o)).toBe("val:blind");
-    expect(taskList(o)[0].total).toBe(18);
+    const [blind, search, questions] = taskList(o);
+    expect([blind.total, blind.open]).toEqual([18, 18]);
+    // The search stays closed, because it shows where labels are, and counts as done.
+    expect([search.waits, isDone(search)]).toEqual([true, true]);
+    expect(isDone(questions)).toBe(false);
+  });
+
+  it("counts the sections left of a site begun as a whole", () => {
+    const begun = {
+      ...site("a", false, true, ["blind"]),
+      blind: pass(false, 9, 2),
+    };
+    const o = overview([begun, site("b", false, true, ["blind"])]);
+    const [blind] = taskList(o);
+    expect([blind.open, openSite(blind)]).toEqual([16, "a"]);
+    expect(blind.seconds).toBe(16 * SECONDS.blind);
+    const all = overview([site("a", true, true, ["blind"])], { open: 3 });
+    expect(now(all)).toBe("val:questions");
   });
 
   it("goes on with train questions, then the new test sites and their second look", () => {

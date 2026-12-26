@@ -660,7 +660,7 @@
       "seam": "Deux étiquettes au bord d’une tuile, peut-être un seul véhicule.",
       "duplicate": "Deux étiquettes se superposent ; l’autre est en pointillé orange.",
       "label": "Aucun modèle ne voit cette étiquette.",
-      "unseen": "Tu n’as pas cliqué cette étiquette au contrôle.",
+      "unseen": "Tu n’as pas cliqué cette étiquette.",
       "edge": "Il ne reste qu’une mince partie de cette étiquette sur l’image. Un véhicule compte à partir d’environ un tiers.",
       "review": "Seul compte ce qui se trouve exactement au point."
     },

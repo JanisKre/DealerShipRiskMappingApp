@@ -391,7 +391,9 @@ model box that is only a sliver at the picture edge does not count anyway.
 
 If the search finds less than 70 % of the unlabelled vehicles that the control
 found, it is not good enough, and every site is clicked completely without
-help. Clicks of the control that you later judge not to be vehicles do not
+help. That decision and its figures are kept in `plan.json` the moment it is
+reached, and nothing done later changes them. The clicks of the search still
+count; a vehicle clicked in both passes is added once. Clicks of the control that you later judge not to be vehicles do not
 count. One section on each of the 28 sites costs about half the clicks of six
 whole sites and decides nearly as reliably (simulated). You have seen each
 control section once before the search, so the search may look slightly better

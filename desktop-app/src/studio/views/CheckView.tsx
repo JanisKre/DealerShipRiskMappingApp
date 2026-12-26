@@ -18,6 +18,7 @@ import { SiteQuestions } from "@studio/editor/SiteQuestions";
 import {
   currentTask,
   followingSite,
+  isDone,
   minutes,
   openSite,
   taskList,
@@ -243,7 +244,7 @@ function TaskList({
       {tasks.map((task, i) => {
         const heading =
           tasks[i - 1]?.group !== task.group || tasks[i - 1]?.set !== task.set;
-        const done = !task.open && !task.waits;
+        const done = isDone(task);
         return (
           <Fragment key={task.key}>
             {heading && (

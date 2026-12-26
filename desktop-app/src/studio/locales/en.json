@@ -660,7 +660,7 @@
       "seam": "Two labels at a tile edge, perhaps only one vehicle.",
       "duplicate": "Two labels lie on top of each other; the other one is dashed in orange.",
       "label": "No model sees this label.",
-      "unseen": "You did not click this label in the control.",
+      "unseen": "You did not click this label.",
       "edge": "Only a thin rest of this label is in the image. A vehicle counts from about a third.",
       "review": "What counts is what stands exactly at the point."
     },

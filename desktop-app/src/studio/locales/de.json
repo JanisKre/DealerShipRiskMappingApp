@@ -660,7 +660,7 @@
       "seam": "Zwei Labels an einer Kachelgrenze, vielleicht nur ein Fahrzeug.",
       "duplicate": "Zwei Labels liegen übereinander, das andere ist orange gestrichelt.",
       "label": "Dieses Label sieht kein Modell.",
-      "unseen": "Dieses Label hast du in der Kontrolle nicht angeklickt.",
+      "unseen": "Dieses Label hast du nicht angeklickt.",
       "edge": "Von diesem Label ist nur ein schmaler Rest im Bild. Gezählt wird ab etwa einem Drittel.",
       "review": "Es zählt, was genau am Punkt steht."
     },
