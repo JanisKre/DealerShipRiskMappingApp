@@ -1,7 +1,6 @@
 import { savedPortfolioId } from "@renderer/lib/savedPortfolio";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { FileSpreadsheet, Loader2, Save } from "lucide-react";
 import { notify } from "@renderer/lib/notify";
 import type { AnalyzedDealership, Session } from "@shared/types";
@@ -38,42 +37,10 @@ import {
   TableHeader,
   TableRow,
 } from "@renderer/components/ui/table";
-import {
-  eur,
-  exportLocale,
-  formatDateTime,
-  isoDate,
-  num,
-} from "@renderer/lib/format";
+import { eur, exportLocale, isoDate, num } from "@renderer/lib/format";
+import { saveComparisonSnapshot } from "@renderer/lib/comparisonSnapshot";
 import { useAppStore } from "@renderer/store/appStore";
 import { portfolioName } from "@renderer/lib/portfolioName";
-
-/**
- * Saves a copy of the active portfolio under a new id ("… – Stand 13.11.,
- * 18:30") without switching to it: the comparison point for later changes.
- * Autosave keeps overwriting the active portfolio, so it can't be one.
- * Returns the snapshot's name.
- */
-export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
-  const session = useAppStore.getState().currentSession();
-  const date = formatDateTime(new Date());
-  const name = t("ui.snapshotName", {
-    name: portfolioName(session.name, t),
-    date,
-  });
-  await window.api.saveSession({
-    ...session,
-    id: crypto.randomUUID(),
-    name,
-    // Nothing to resume or undo in a snapshot.
-    pendingAnalysis: undefined,
-    boundaryEdits: undefined,
-    // Marks it as a saved state of the active portfolio: it is listed under
-    // "Gespeicherte Stände" and never opened at start-up (UW-09).
-    snapshotOf: session.snapshotOf ?? session.id,
-  });
-  return name;
-}
 
 /** "Stand speichern" with its toasts; shared by the header and the dialog. */
 export function useSaveSnapshot(onSaved?: () => void): {

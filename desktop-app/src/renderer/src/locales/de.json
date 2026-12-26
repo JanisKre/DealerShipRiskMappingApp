@@ -2,7 +2,7 @@
   "workflow": {
     "renewal": {
       "target": "Bestand aktualisieren",
-      "targetDesc": "Vertragsdaten passender Standorte überschreiben; Grenzen, Zählungen und Korrekturen bleiben.",
+      "targetDesc": "Vertragsdaten passender Standorte überschreiben; Grenzen, Zählungen und Korrekturen bleiben. Der bisherige Stand wird vorher gesichert.",
       "done_one": "{{count}} Standort aktualisiert ({{changed}} mit Änderungen), {{added}} neu",
       "done_other": "{{count}} Standorte aktualisiert ({{changed}} mit Änderungen), {{added}} neu",
       "ambiguous": {
@@ -23,7 +23,9 @@
       "missingHint": "Mögliche Abgänge. Sie bleiben mit ihren bisherigen Vertragsdaten im Portfolio. Markiere nur, was beim Aktualisieren entfernt werden soll.",
       "missingRemove": "„{{name}}“ entfernen",
       "removed_one": "{{count}} Standort entfernt.",
-      "removed_other": "{{count}} Standorte entfernt."
+      "removed_other": "{{count}} Standorte entfernt.",
+      "snapshotSaved": "Der bisherige Stand ist als „{{name}}“ gesichert.",
+      "snapshotFailed": "Nichts aktualisiert: Der bisherige Stand ließ sich nicht sichern"
     },
     "business": {
       "existing": "Bestand",
@@ -3015,7 +3017,8 @@
       "noSuggestion": "Die KI hat keine passende Zuordnung gefunden",
       "suggestFailed": "KI-Vorschlag nicht verfügbar",
       "titleReassign": "Spaltenzuordnung ändern",
-      "replaces": "{{field}} (statt „{{column}}“)"
+      "replaces": "{{field}} (statt „{{column}}“)",
+      "recalled": "Spalten zugeordnet wie bei deinem letzten Import mit denselben Überschriften."
     },
     "issue": {
       "missingName": "Name fehlt – Zeile übersprungen",
@@ -3347,7 +3350,12 @@
       "aiNone": "Die KI hat keine Adresse gefunden, die der Geocoder bestätigt.",
       "aiFound_one": "{{count}} Vorschlag der KI, vom Geocoder gefunden",
       "aiFound_other": "{{count}} Vorschläge der KI, vom Geocoder gefunden",
-      "aiFailed": "KI-Vorschlag nicht verfügbar"
+      "aiFailed": "KI-Vorschlag nicht verfügbar",
+      "groupTitle_one": "{{count}} Adresse weicht nur in der Schreibweise ab",
+      "groupTitle_other": "{{count}} Adressen weichen nur in der Schreibweise ab",
+      "groupHint": "Der Geocoder hat jedes Gebäude unter derselben PLZ gefunden. Alle anderen Vorschläge entscheidest du einzeln.",
+      "acceptGroup_one": "{{count}} Korrektur übernehmen",
+      "acceptGroup_other": "{{count}} Korrekturen übernehmen"
     }
   },
   "a2ui": {
@@ -4224,7 +4232,9 @@
       "failed": "Die Standort-Fragen konnten nicht beantwortet werden",
       "done_one": "Standort-Fragen für {{count}} Standort beantwortet ({{failed}} fehlgeschlagen)",
       "done_other": "Standort-Fragen für {{count}} Standorte beantwortet ({{failed}} fehlgeschlagen)",
-      "doneHint": "Im Dashboard lässt sich jetzt nach Hagelschutz filtern."
+      "doneHint": "Im Dashboard lässt sich jetzt nach Hagelschutz filtern.",
+      "left_one": "{{count}} Standort bleibt für den nächsten Lauf.",
+      "left_other": "{{count}} Standorte bleiben für den nächsten Lauf."
     },
     "settings": {
       "title": "Standort-Fragen am Luftbild",

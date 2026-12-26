@@ -86,6 +86,10 @@ function chooseFile(name: string, content = CSV): void {
 }
 
 const importPortfolio = vi.fn(async () => 0);
+const saveSnapshot = vi.hoisted(() => vi.fn(async () => "Bestand – Stand"));
+vi.mock("@renderer/lib/comparisonSnapshot", () => ({
+  saveComparisonSnapshot: saveSnapshot,
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -171,6 +175,40 @@ describe("portfolio import dialog", () => {
     expect(importPortfolio.mock.calls[0]).toMatchObject([
       { target: "renew", business: "file" },
     ]);
+    // Last year's state is saved before anything is overwritten.
+    expect(saveSnapshot.mock.invocationCallOrder[0]).toBeLessThan(
+      importPortfolio.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("renews nothing when the previous state cannot be saved", async () => {
+    saveSnapshot.mockRejectedValueOnce(new Error("disk full"));
+    useAppStore.setState({
+      dealerships: [
+        {
+          id: "x",
+          name: "Autohaus Nord",
+          address: "Weg 1, 01219 Dresden",
+          lat: 51,
+          lon: 13,
+        } as never,
+      ],
+    });
+    mount(
+      parsed([
+        { id: "1", name: "Autohaus Nord", address: "Weg 1, 01219 Dresden" },
+      ] as ImportResult["rows"]),
+    );
+    chooseFile("verlaengerung.csv");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: /Bestand aktualisieren/ }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "1 Standort aktualisieren" }),
+    );
+    await waitFor(() => expect(notifyMock.error).toHaveBeenCalledTimes(1));
+    expect(importPortfolio).not.toHaveBeenCalled();
   });
 
   it("lists sites missing from the file and removes only confirmed ones (UW-12)", async () => {

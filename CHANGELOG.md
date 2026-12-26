@@ -49,6 +49,15 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Renewal keeps last year's state.** Before "Update existing portfolio"
+  overwrites contract data, the app saves the previous state as a comparison
+  point. If that fails, nothing is updated.
+- **Import remembers columns.** Columns assigned by hand are applied again to
+  the next file with the same headers and value types, shown in the dialog
+  and changeable there.
+- **Address corrections in one step.** Corrections that change only the
+  spelling, with the building found under the same postcode, can be accepted
+  together; all others stay single decisions.
 - **Training studio, quick check:** the open questions of all tiles, eight
   crops per page: mark the exceptions, then one key answers the others.
   Crops and the tile editor show the neighbouring tiles, so a vehicle cut at

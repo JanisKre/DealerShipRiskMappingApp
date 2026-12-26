@@ -37,4 +37,9 @@ describe("site question run", () => {
       ),
     ).toEqual(["high", "other", "low"]);
   });
+
+  it("lists every open location, so a run can say how many are left", () => {
+    const many = Array.from({ length: 500 }, (_, i) => loc(`s${i}`, i));
+    expect(siteRunCandidates(many, "openai")).toHaveLength(500);
+  });
 });

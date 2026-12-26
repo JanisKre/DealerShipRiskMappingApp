@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { aiRepairs, confirmsAddress, ruleRepair } from "./rowRepair";
+import {
+  acceptableInGroup,
+  aiRepairs,
+  confirmsAddress,
+  ruleRepair,
+  type RowRepair,
+} from "./rowRepair";
 
 /** A fake geocoder that knows only the listed addresses. */
 function geocoder(
@@ -95,5 +101,33 @@ describe("AI repair", () => {
     const ask = vi.fn(() => Promise.resolve([]));
     await expect(aiRepairs([], ask, geocoder({}))).resolves.toEqual({});
     expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe("group acceptance", () => {
+  const repair: RowRepair = {
+    from: "Daimlerstr.12, 71034 Böblingen",
+    to: "Daimlerstraße 12, 71034 Böblingen",
+    label: "12, Daimlerstraße, 71034 Böblingen, Deutschland",
+    source: "rules",
+    fixes: ["abbreviation"],
+  };
+
+  it("takes spelling fixes found to the house under the same postcode", () => {
+    expect(acceptableInGroup(repair)).toBe(true);
+  });
+
+  it.each<[string, Partial<RowRepair>]>([
+    ["a model's suggestion", { source: "ai", fixes: [] }],
+    ["a range cut to one number", { fixes: ["houseNumberRange"] }],
+    ["a hit on the street", { label: "Daimlerstraße, 71034 Böblingen" }],
+    ["a hit without a postcode", { label: "12, Daimlerstraße, Böblingen" }],
+    ["another postcode", { label: "12, Daimlerstraße, 71032 Böblingen" }],
+    [
+      "an address without a postcode",
+      { from: "Daimlerstr. 12, Böblingen", to: "Daimlerstraße 12, Böblingen" },
+    ],
+  ])("leaves %s to a single decision", (_what, patch) => {
+    expect(acceptableInGroup({ ...repair, ...patch })).toBe(false);
   });
 });

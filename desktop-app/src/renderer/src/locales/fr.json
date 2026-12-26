@@ -2,7 +2,7 @@
   "workflow": {
     "renewal": {
       "target": "Mettre à jour le portefeuille",
-      "targetDesc": "Remplacer les données de contrat des sites correspondants ; limites, comptages et corrections restent.",
+      "targetDesc": "Remplace les données contractuelles des sites correspondants ; limites, comptages et corrections restent. L’état précédent est d’abord enregistré.",
       "done_one": "{{count}} site mis à jour ({{changed}} avec modifications), {{added}} nouveaux",
       "done_other": "{{count}} sites mis à jour ({{changed}} avec modifications), {{added}} nouveaux",
       "ambiguous": {
@@ -23,7 +23,9 @@
       "missingHint": "Départs possibles. Ils restent dans le portefeuille avec leurs données de contrat précédentes. Cochez seulement ce que la mise à jour doit supprimer.",
       "missingRemove": "Supprimer « {{name}} »",
       "removed_one": "{{count}} site supprimé.",
-      "removed_other": "{{count}} sites supprimés."
+      "removed_other": "{{count}} sites supprimés.",
+      "snapshotSaved": "L’état précédent est enregistré sous « {{name}} ».",
+      "snapshotFailed": "Rien n’a été mis à jour : l’état précédent n’a pas pu être enregistré"
     },
     "business": {
       "existing": "Portefeuille existant",
@@ -3015,7 +3017,8 @@
       "noSuggestion": "L’IA n’a trouvé aucune affectation adaptée",
       "suggestFailed": "Suggestion IA indisponible",
       "titleReassign": "Modifier l’affectation des colonnes",
-      "replaces": "{{field}} (au lieu de « {{column}} »)"
+      "replaces": "{{field}} (au lieu de « {{column}} »)",
+      "recalled": "Colonnes attribuées comme lors de votre dernier import avec les mêmes en-têtes."
     },
     "issue": {
       "missingName": "Nom manquant – ligne ignorée",
@@ -3347,7 +3350,12 @@
       "aiNone": "L’IA n’a trouvé aucune adresse confirmée par le géocodeur.",
       "aiFound_one": "{{count}} suggestion de l’IA trouvée par le géocodeur",
       "aiFound_other": "{{count}} suggestions de l’IA trouvées par le géocodeur",
-      "aiFailed": "Suggestion IA indisponible"
+      "aiFailed": "Suggestion IA indisponible",
+      "groupTitle_one": "{{count}} adresse ne diffère que par l’orthographe",
+      "groupTitle_other": "{{count}} adresses ne diffèrent que par l’orthographe",
+      "groupHint": "Le géocodeur a trouvé chaque bâtiment sous le même code postal. Les autres propositions restent à décider une par une.",
+      "acceptGroup_one": "Accepter {{count}} correction",
+      "acceptGroup_other": "Accepter {{count}} corrections"
     }
   },
   "a2ui": {
@@ -4224,7 +4232,9 @@
       "failed": "Les questions sur le site n'ont pas pu être traitées",
       "done_one": "Questions traitées pour {{count}} site ({{failed}} en échec)",
       "done_other": "Questions traitées pour {{count}} sites ({{failed}} en échec)",
-      "doneHint": "Le tableau de bord peut maintenant être filtré par protection grêle."
+      "doneHint": "Le tableau de bord peut maintenant être filtré par protection grêle.",
+      "left_one": "{{count}} site reste pour la prochaine exécution.",
+      "left_other": "{{count}} sites restent pour la prochaine exécution."
     },
     "settings": {
       "title": "Questions sur le site à partir de l’image aérienne",

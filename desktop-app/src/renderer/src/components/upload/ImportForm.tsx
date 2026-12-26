@@ -45,12 +45,16 @@ import { matchRenewalRows, missingSites } from "@shared/renewal";
 import { DeleteSelectedDialog } from "@renderer/components/map/DeleteSelectedDialog";
 import { MissingSites } from "./MissingSites";
 import { portfolioName } from "@renderer/lib/portfolioName";
+import { saveComparisonSnapshot } from "@renderer/lib/comparisonSnapshot";
+import { rememberColumns } from "./columnMemory";
 import type { TextEncodingName } from "./decodeText";
 import { ImportPreviewTable } from "./ImportPreviewTable";
 
 export interface PendingImport {
   fileName: string;
   result: ImportResult;
+  /** The assignment comes from an earlier import of the same layout. */
+  recalled?: boolean;
   /** File content, kept to parse it again with columns assigned by hand. */
   source:
     | { kind: "csv"; content: string; encoding: TextEncodingName }
@@ -279,6 +283,17 @@ export function ImportForm({
 
   async function runImport(mode: ImportBusinessMode): Promise<void> {
     const count = selected.length;
+    let snapshot: string | null = null;
+    if (renewing) {
+      // The renewal overwrites last year's contract data and, with it, the
+      // only basis for a comparison. Without a saved state nothing changes.
+      try {
+        snapshot = await saveComparisonSnapshot(t);
+      } catch (error) {
+        notify.error(t("workflow.renewal.snapshotFailed"), { cause: error });
+        return;
+      }
+    }
     try {
       const skipped = await importPortfolio({
         rows: selected.map((row) => row.row),
@@ -310,6 +325,7 @@ export function ImportForm({
         report,
         ...(assumptionsEditable ? { parameters: assumptions } : {}),
       });
+      rememberColumns(report.columns ?? [], pending.overrides);
       const state = useAppStore.getState();
       const shownName = portfolioName(state.sessionName, t);
       const renewed = renewing
@@ -332,6 +348,9 @@ export function ImportForm({
               : null,
             leaving.length > 0
               ? t("workflow.renewal.removed", { count: leaving.length })
+              : null,
+            snapshot
+              ? t("workflow.renewal.snapshotSaved", { name: snapshot })
               : null,
             state.analyzing ? t("portfolioImport.analysisRunning") : null,
           ]
@@ -437,6 +456,11 @@ export function ImportForm({
                 {t("portfolioImport.annualLimitColumn", { column: c.name })}
               </p>
             ))}
+          {pending.recalled && (
+            <p className="text-xs text-muted-foreground">
+              {t("portfolioImport.assign.recalled")}
+            </p>
+          )}
           <ColumnAssignment
             columns={report.columns ?? []}
             overrides={pending.overrides}

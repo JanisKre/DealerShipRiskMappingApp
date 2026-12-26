@@ -8,6 +8,7 @@ import { useAppStore } from "@renderer/store/appStore";
 import { decodeImportText } from "./decodeText";
 import { isBrokenWorkbookError, looksLikeTable } from "./importMessages";
 import { ImportForm, type PendingImport } from "./ImportForm";
+import { recallColumns } from "./columnMemory";
 
 /** File types the parser reads; anything else is refused with that list. */
 const IMPORTABLE_FILE = /\.(csv|tsv|txt|xlsx)$/i;
@@ -146,7 +147,18 @@ export function usePortfolioImport(onImported?: () => void): {
         });
         return;
       }
-      const result = await parseSource(source);
+      const plain = await parseSource(source);
+      // The same broker's file as before: its columns are assigned already.
+      // Shown in the dialog and changeable there; a layout that no longer
+      // reads falls back to the detection.
+      const known = recallColumns(plain.report.columns ?? []);
+      const again = known
+        ? await parseSource(source, known, plain.report.sheet?.name).catch(
+            () => null,
+          )
+        : null;
+      const recalled = again != null && again.rows.length > 0;
+      const result = recalled ? again : plain;
       if (result.rows.length === 0) {
         setImportReport(result.report);
         if (result.report.totalRows === 0)
@@ -164,7 +176,13 @@ export function usePortfolioImport(onImported?: () => void): {
         return;
       }
       notify.dismiss(id);
-      setPending({ fileName: file.name, result, source, overrides: {} });
+      setPending({
+        fileName: file.name,
+        result,
+        source,
+        overrides: recalled && known ? known : {},
+        recalled,
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // The technical reason stays available, below a plain explanation;
@@ -190,7 +208,7 @@ export function usePortfolioImport(onImported?: () => void): {
     if (!pending) return;
     try {
       const result = await parseSource(pending.source, overrides, sheet);
-      setPending({ ...pending, result, overrides });
+      setPending({ ...pending, result, overrides, recalled: false });
     } catch (error) {
       notify.error(t("portfolioImport.parseFailedTitle"), { cause: error });
     }

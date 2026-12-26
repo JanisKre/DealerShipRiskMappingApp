@@ -10,7 +10,7 @@ import {
   ensureDecisionState,
   useDecisionStore,
 } from "@renderer/store/decisionStore";
-import { siteRunCandidates } from "./siteQuestionsRun";
+import { SITE_RUN_MAX, siteRunCandidates } from "./siteQuestionsRun";
 
 /**
  * Asks the site-question engine about every analysed location it has not
@@ -52,7 +52,8 @@ export function useSiteQuestionsRun(): {
       });
       return;
     }
-    const ids = siteRunCandidates(useAppStore.getState().dealerships, engine);
+    const open = siteRunCandidates(useAppStore.getState().dealerships, engine);
+    const ids = open.slice(0, SITE_RUN_MAX);
     if (ids.length === 0) {
       notify.info(t("siteQuestions.run.nothing"));
       return;
@@ -106,7 +107,19 @@ export function useSiteQuestionsRun(): {
       } else {
         notify.success(
           t("siteQuestions.run.done", { count: answered, failed }),
-          { id: toastId, description: t("siteQuestions.run.doneHint") },
+          {
+            id: toastId,
+            description: [
+              t("siteQuestions.run.doneHint"),
+              open.length > ids.length
+                ? t("siteQuestions.run.left", {
+                    count: open.length - ids.length,
+                  })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" "),
+          },
         );
       }
     } finally {

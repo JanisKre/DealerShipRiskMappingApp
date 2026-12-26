@@ -2,7 +2,7 @@
   "workflow": {
     "renewal": {
       "target": "Update existing book",
-      "targetDesc": "Overwrite the contract data of matching sites; boundaries, counts and corrections stay.",
+      "targetDesc": "Overwrites contract data of matching locations; boundaries, counts and corrections stay. The previous state is saved first.",
       "done_one": "{{count}} site updated ({{changed}} with changes), {{added}} new",
       "done_other": "{{count}} sites updated ({{changed}} with changes), {{added}} new",
       "ambiguous": {
@@ -23,7 +23,9 @@
       "missingHint": "Possible departures. They stay in the portfolio with their previous contract data. Tick only what the update should remove.",
       "missingRemove": "Remove “{{name}}”",
       "removed_one": "{{count}} site removed.",
-      "removed_other": "{{count}} sites removed."
+      "removed_other": "{{count}} sites removed.",
+      "snapshotSaved": "The previous state is saved as “{{name}}”.",
+      "snapshotFailed": "Nothing updated: the previous state could not be saved"
     },
     "business": {
       "existing": "Existing business",
@@ -3015,7 +3017,8 @@
       "noSuggestion": "The AI found no fitting assignment",
       "suggestFailed": "AI suggestion not available",
       "titleReassign": "Change the column assignment",
-      "replaces": "{{field}} (instead of “{{column}}”)"
+      "replaces": "{{field}} (instead of “{{column}}”)",
+      "recalled": "Columns assigned as in your last import of a file with the same headers."
     },
     "issue": {
       "missingName": "Dealership name missing – row skipped",
@@ -3347,7 +3350,12 @@
       "aiNone": "The AI found no address that the geocoder confirms.",
       "aiFound_one": "{{count}} AI suggestion found by the geocoder",
       "aiFound_other": "{{count}} AI suggestions found by the geocoder",
-      "aiFailed": "AI suggestion not available"
+      "aiFailed": "AI suggestion not available",
+      "groupTitle_one": "{{count}} address differs only in spelling",
+      "groupTitle_other": "{{count}} addresses differ only in spelling",
+      "groupHint": "The geocoder found each building under the same postcode. All other suggestions stay single decisions.",
+      "acceptGroup_one": "Accept {{count}} correction",
+      "acceptGroup_other": "Accept {{count}} corrections"
     }
   },
   "a2ui": {
@@ -4224,7 +4232,9 @@
       "failed": "The site questions could not be answered",
       "done_one": "Site questions answered for {{count}} location ({{failed}} failed)",
       "done_other": "Site questions answered for {{count}} locations ({{failed}} failed)",
-      "doneHint": "The dashboard can now be filtered by hail protection."
+      "doneHint": "The dashboard can now be filtered by hail protection.",
+      "left_one": "{{count}} location is left for the next run.",
+      "left_other": "{{count}} locations are left for the next run."
     },
     "settings": {
       "title": "Site questions on the aerial image",

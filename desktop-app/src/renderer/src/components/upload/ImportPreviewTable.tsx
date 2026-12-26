@@ -15,7 +15,17 @@ import {
 } from "lucide-react";
 import { contractValueText } from "@renderer/lib/contractValue";
 import { AiRepairButton, RowRepairDiff } from "./RowRepairParts";
-import { ruleRepair, type GeocodeLabel, type RowRepair } from "./rowRepair";
+import {
+  acceptableInGroup,
+  ruleRepair,
+  type GeocodeLabel,
+  type RowRepair,
+} from "./rowRepair";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Checkbox } from "@renderer/components/ui/checkbox";
@@ -187,6 +197,13 @@ export function ImportPreviewTable({
     setChecks((c) => ({ ...c, [id]: { state: "found", label: repair.label } }));
     dropRepair(id);
   }
+  // Spelling fixes the geocoder confirmed to the house: one decision.
+  const groupable = rows.flatMap((row) => {
+    const repair = repairs[row.row.id];
+    return repair && acceptableInGroup(repair)
+      ? [{ id: row.row.id, repair }]
+      : [];
+  });
   function dismissRepair(id: string): void {
     setDismissed((d) => new Set(d).add(id));
     dropRepair(id);
@@ -261,6 +278,37 @@ export function ImportPreviewTable({
           )
         )}
       </div>
+
+      {groupable.length > 1 && (
+        <Alert>
+          <AlertTitle>
+            {t("importPreview.repair.groupTitle", { count: groupable.length })}
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>{t("importPreview.repair.groupHint")}</p>
+            <ul className="max-h-40 space-y-0.5 overflow-y-auto text-xs">
+              {groupable.map(({ id, repair }) => (
+                <li key={id} className="break-words">
+                  {repair.from} → {repair.to}
+                </li>
+              ))}
+            </ul>
+            <Button
+              size="xs"
+              disabled={checking}
+              onClick={() => {
+                for (const { id, repair } of groupable)
+                  acceptRepair(id, repair);
+              }}
+            >
+              <Check />
+              {t("importPreview.repair.acceptGroup", {
+                count: groupable.length,
+              })}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Above the rows: what the file held but the import leaves out, and
           why. A long list starts closed, so the preview stays in view. */}

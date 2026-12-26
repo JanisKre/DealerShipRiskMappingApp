@@ -4,6 +4,7 @@ import {
   type AddressRepairRow,
   type RepairFix,
 } from "@shared/address-repair";
+import { postcodeOf } from "@shared/address-parts";
 import { geocodePrecision } from "./importPreview";
 
 /**
@@ -37,6 +38,25 @@ export function confirmsAddress(
 ): boolean {
   return (
     label != null && geocodePrecision(address, label).kind !== "postcodeDiffers"
+  );
+}
+
+/**
+ * Whether a suggestion may be accepted together with others in one click: a
+ * fixed rule changed only the spelling, and the geocoder found the house
+ * itself under the postcode as written. A range cut to its first number, a
+ * hit on the street alone, a missing postcode and every suggestion of a
+ * model are decided row by row.
+ */
+export function acceptableInGroup(repair: RowRepair): boolean {
+  if (repair.source !== "rules" || repair.fixes.includes("houseNumberRange"))
+    return false;
+  const postcode = postcodeOf(repair.to);
+  return (
+    postcode != null &&
+    postcode === postcodeOf(repair.from) &&
+    new RegExp(`\\b${postcode}\\b`).test(repair.label) &&
+    geocodePrecision(repair.to, repair.label).kind === "exact"
   );
 }
 
