@@ -39,10 +39,10 @@ export default defineConfig({
       // all source files (see the CHANGELOG entry that set them): raise them
       // when coverage rises, never lower them to make a change pass.
       thresholds: {
-        lines: 63,
-        functions: 52,
-        statements: 61,
-        branches: 52,
+        lines: 70,
+        functions: 60,
+        statements: 68,
+        branches: 60,
       },
     },
   },

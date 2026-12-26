@@ -1,0 +1,126 @@
+# Workflows from import to decision
+
+The app carries a portfolio from the import to the underwriter's decision:
+it says what is still open, does the parts fixed rules can do, and puts
+everything that needs judgement in front of a person. Every step works
+without AI. How the AI layer itself behaves is in
+[ai-features.md](./ai-features.md).
+
+## Rules for every workflow
+
+- **A person decides.** No rule, model or connected program accepts or
+  declines a risk, marks a location as reviewed, changes parameters or deletes
+  a location.
+- **Boundaries, vehicle counts and dealership replies are decided one by one**,
+  never as a group.
+- **Changes are proposed, not made.** A proposal names its source (rule, AI,
+  another program), the reason and the value it was made for.
+- **Nothing resumes by itself.** After a restart a run is paused until the
+  user resumes it.
+- **The app sends nothing to a dealership.** It opens the user's own mail
+  program and reads no mailbox.
+
+## Work status
+
+The dashboard shows how many locations are ready for a decision and one button
+per open step (`src/shared/readiness.ts`):
+
+| Step         | Counted here                                                       |
+| ------------ | ------------------------------------------------------------------ |
+| `locate`     | Imported rows whose address was not found                          |
+| `analyse`    | No result yet, or the analysis failed                              |
+| `boundaries` | The lot boundary is in doubt, or an edited outline is not saved    |
+| `review`     | Other open review points (image, hand count, underwriting notices) |
+
+A location is counted once, under its first open step, so the steps and the
+ready ones add up to the total. "Ready" means a result without an open point;
+it says nothing about whether the risk is a good one. A missing sum insured or
+deductible is mentioned but does not hold a location back, because the app
+cannot tell whether the contract has one.
+
+## Runs
+
+A run (`src/shared/agent-runs.ts`) is stored with the portfolio: what was
+started and by whom, how far it got, which locations failed and why, and the
+requests, images and tokens really sent to an AI provider. Resuming looks at
+what is open now, not at an old list. A location is tried at most twice in one
+run, and only when the cause was temporary. The last 50 runs are kept.
+
+## Proposed changes
+
+Proposals (`src/shared/proposals.ts`) cover addresses, contract fields, what a
+dealership states about its site, and a new analysis. Accepting one stores the
+value before it, so it can be undone. A new analysis cannot be undone. When the
+current value has changed since the proposal was made, it is out of date and
+can no longer be accepted. Another program can add proposals through
+`propose_change` ([agent-protocols.md](./agent-protocols.md)); only the app
+window can accept them.
+
+## Clearing addresses
+
+For rows without a place the app tries the repair rules of the import, then the
+business by its name in the town of the file
+(`src/renderer/src/lib/locateRun.ts`). Every hit is a proposal. Corrections that
+change only the spelling can be accepted together; all others singly. The AI is
+asked only for what is left, after a click.
+
+## Checking boundaries
+
+The boundary sheet shows one uncertain outline after the other on its aerial
+image, highest hail EAL first, to confirm, redraw or skip. Skipping leaves the
+point open.
+
+## Messages to dealerships
+
+A message (`src/shared/dealer-case.ts`) is a draft, sent, answered or done. The
+user marks it as sent; an answer is due after 14 days unless another day is
+picked, and an overdue one comes back to the work status. A pasted reply can be
+sorted by the AI; what it reads as a statement becomes a proposal with the
+dealership's own words next to it.
+
+**Hail watch** (`src/renderer/src/lib/hailWatch.ts`). When the local radar
+archive shows a finished hail event of the last 14 days near a location of the
+existing business, the app drafts a letter. It does so only for the classes
+hail and large hail, not for the rain-hail mixture, which in the cold season is
+mostly graupel. Radar shows where hail was likely, not damage. It works only
+while the app is open and the radar archive is switched on.
+
+Address and reply are treated like notes: files for others leave them out
+unless notes are included on request.
+
+## Decisions
+
+The decision dialog goes through ready locations that have no decision, or one
+from before a renewal changed the contract data
+(`src/shared/decision-list.ts`). It shows the figures and notices and
+recommends nothing.
+
+## Renewal
+
+Updating a portfolio from a new file saves the previous state first and then
+keeps a list of what is left: addresses, analyses, boundaries, notices, the
+comparison with the previous state, decisions. Its progress is read from the
+portfolio. Locations the file does not name are removed only if the user
+ticks them in the import; the others are listed. The
+comparison names what else changed next to the figures (risk model, parameters,
+boundary, image, hand count, vehicle value), so a change is not read as a
+change of the risk.
+
+## Measured before trusted
+
+An AI answer may sort, preselect or be accepted in a group only after a
+measurement supports it.
+
+- **Boundary second opinion.** The boundary sheet counts how often the AI's
+  stored answers agreed with what a person then decided
+  (`src/shared/boundary-agreement.ts`). Reviewers have usually read the answer
+  before deciding, so this is an upper bound, not an accuracy. Nothing is
+  sorted by it.
+- **Goal in one sentence** ("get the new business in Munich ready for my
+  review"). Not in the app. The translation into steps and a filter
+  (`src/shared/goal-plan.ts`, `translateGoal`) exists for the evaluation set
+  only, and no model has been scored yet. On the 26 invented cases the fixed
+  list of steps gets 1 right and keyword rules without AI get 16. The rules
+  also gave a step for 2 of the 8 sentences that must get none, so they are not
+  offered either. A model has to do clearly better than the rules and must
+  refuse all 8 before this becomes a feature.

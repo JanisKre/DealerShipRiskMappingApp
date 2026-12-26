@@ -114,6 +114,8 @@ notification.
 | `compare_portfolios` | Comparison with a baseline (`baselineId`, default: the newest saved comparison state of the portfolio) by `shared/portfolio-diff.ts`: added, removed, changed and unchanged locations, vehicle and hail EAL change, the largest changes (`limit`, at most 100)                                                                                                     |
 | `change_report`      | What changed since the last analysis, from stored data only (`shared/change-report.ts`): radar hail within 1 km after the analysis from the local archive, open review points (boundary to check, image older than two years). Newer aerial imagery is not checked (it needs the online catalogues), and critical underwriting notices are counted only in the app |
 | `event_exposure`     | Locations a real hail event reached (`shared/event-notice.ts`): date, hail class and distance per location, no amounts. Without `eventId` the newest stored event, with the other events listed; `radiusKm` up to 10 (default 1). Generated and drawn storms are scenarios and not offered                                                                         |
+| `list_open_work`     | How many locations are ready for a decision and which wait, each once under its first open step: address, analysis, boundary, other review points ([agentic-workflows.md](./agentic-workflows.md#work-status))                                                                                                                                                     |
+| `get_proposals`      | Proposed changes and what became of them: kind, location and status, no addresses and no values                                                                                                                                                                                                                                                                    |
 
 Connect Claude Code (the settings card copies this command with the token):
 
@@ -186,6 +188,7 @@ tells the host in its `instructions` to call `get_app_state` first:
 | `start_analysis` | Analyses named locations, or `scope` `unanalysed` (default) or `all`; returns at once, or as a task (below)                                                                                                                         | destructive, open world |
 | `stop_analysis`  | Stops the running analysis after the locations in progress, or the running screening run                                                                                                                                            | changes the window      |
 | `run_screening`  | The fixed screening pipeline (analysis, optional AI site questions within a budget, review queue, summary; [ai-features.md](./ai-features.md#screening-run)); returns at once, `get_app_state` reports `screening` with counts only | open world              |
+| `propose_change` | Puts a change (address, contract field, dealership statement or new analysis) with a reason on the user's list. Nothing changes until the user accepts it in the app; there is no tool to accept, decide or mark as reviewed        | adds a proposal         |
 
 How it works: the main process validates the arguments, sends a command
 (`agent:command`) to the window and waits up to 15 s for the answer
@@ -317,7 +320,8 @@ record book as `gateway:ag-ui`. At most two runs at once and 30 per ten minutes
   app is closed or "Enable access" is off; it connects again after a
   restart of the session once the app runs.
 - Remote control acts on the window the user is looking at. It does not
-  import files, edit boundaries, change settings or delete anything.
+  import files, edit boundaries, change settings, accept proposals or
+  delete anything.
 - The protocol implementations are hand-written against the specifications
   and covered by unit tests; they have not been tested against every host.
   MCP Apps and A2A 1.0 are recent; host support varies. MCP revision

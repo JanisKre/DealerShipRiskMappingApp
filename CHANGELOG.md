@@ -72,6 +72,25 @@ the project follows [Semantic Versioning](https://semver.org/).
   longer ends a round before the new suggestions; the round names the steps
   that are missing. A Mac stays awake until the job ends.
 - Calls to your own MCP data sources appear in the AI record book.
+- **Work status on the dashboard** (docs/agentic-workflows.md): how many
+  locations are ready for a decision, and one button per open step (addresses,
+  analysis, boundaries, notices, decisions, proposals, dealer messages).
+  Everything in it works without AI.
+- **Clear addresses.** The app looks for rows without a place by fixed rules
+  and proposes what it finds; you accept or reject.
+- **Boundary sheet.** Uncertain boundaries one after the other on the aerial
+  image, to confirm, redraw or skip.
+- **Dealer messages.** Questions and letters after hail with due day, reminder
+  and reply. The app opens your mail program; it sends nothing itself. After a
+  radar hail event it drafts letters for insured locations nearby.
+- **Decisions in one place.** Ready locations without a decision, or with one
+  from before a renewal, one after the other. The app recommends nothing.
+- **Renewal steps.** After updating a portfolio the app lists what is left to
+  do. The comparison names what else changed, such as the risk model, the
+  boundary or the image.
+- **Runs can be resumed** after a restart, and show what they sent to the AI.
+- **Other AI tools can propose changes** (MCP: `list_open_work`,
+  `get_proposals`, `propose_change`). Only you can accept them, in the app.
 - **Training tools:** an experiment log (`experiment.py`) in which a training's
   question, metric and stop rule are written down first, a manifest for every
   dataset, and model passports that are written when a training starts.
@@ -89,6 +108,15 @@ the project follows [Semantic Versioning](https://semver.org/).
   model trained at another input size names the right ground resolution.
 - Calls over the agent gateway count separately in the AI record book and are
   limited to 600 per minute.
+- What a dealership states in a reply becomes a proposed change with its own
+  words next to it, instead of being taken over directly.
+- An AI objection to a boundary stays an open point when the question is asked
+  again, until you decide.
+
+### Fixed
+
+- In portfolios with more than 200 open locations, the screening run reported
+  too few locations as not asked by the AI.
 
 ## [0.8.2] – 2026-12-23
 

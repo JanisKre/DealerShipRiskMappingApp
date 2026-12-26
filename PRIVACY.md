@@ -10,7 +10,8 @@ Dealership lists, analysis results, imagery captures, the API cache and
 settings are stored in the application's `userData` directory:
 `dealership-risk.db` holds portfolios, chats, dashboards, settings and the
 dealer directory, `dealership-risk-cache.db` the API answers and aerial
-imagery tiles. API keys are encrypted with the operating system's keychain
+imagery tiles. Portfolios include e-mail addresses and replies of dealerships
+if you enter them; the app reads no mailbox and sends no mail. API keys are encrypted with the operating system's keychain
 through Electron `safeStorage`. Before a database update the app keeps a
 copy of `dealership-risk.db` (the last three, without the cache). Backups
 you make under **Settings → Data sources → Backup** go where you save them
