@@ -175,6 +175,8 @@ test("MCP: a client initialises, lists the tools and reads the portfolio", async
     "get_location",
     "compare_portfolios",
     "change_report",
+    "list_open_work",
+    "get_proposals",
     "event_exposure",
   ]);
   const summary = await rpc("/mcp", "tools/call", {

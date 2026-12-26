@@ -3,6 +3,7 @@ import type {
   AnalyzedDealership,
   BoundaryEditState,
   BoundaryResult,
+  DealershipChange,
   DetectionResult,
   BoundaryPeriod,
   DealershipInput,
@@ -15,6 +16,8 @@ import type {
   Session,
 } from "@shared/types";
 import { type PortfolioMergeResult } from "@shared/portfolio-merge";
+import type { RunRecord } from "@shared/agent-runs";
+import type { Proposal } from "@shared/proposals";
 import type { RenewalMatchBy } from "@shared/renewal";
 import type { WaybackImage } from "@shared/imagery-wayback";
 import type { HandCount } from "@shared/hand-count";
@@ -101,6 +104,15 @@ export interface AppState {
    * everything else its file said. Nothing happens when the row is gone.
    */
   locateInput: (id: string, place: SitePlace) => Promise<void>;
+  /** The same for several rows, analysed as one run. */
+  locateInputs: (
+    rows: Array<{
+      id: string;
+      place: SitePlace;
+      /** Marks the history entry of an accepted proposal. */
+      stamp?: Pick<DealershipChange, "origin" | "runId" | "proposalId">;
+    }>,
+  ) => Promise<void>;
   /** IDs whose background analysis is currently running (pin feedback). */
   analyzingIds: string[];
   /** Locations whose manually edited boundary has not been re-detected yet. */
@@ -158,6 +170,30 @@ export interface AppState {
 
   /** Portfolio-wide parameter changes, oldest first (saved with it). */
   parameterLog: ParameterLogEntry[];
+
+  /** Runs started in this portfolio, oldest first (saved with it). */
+  runs: RunRecord[];
+  /** Proposed changes, open and decided (saved with it). */
+  proposals: Proposal[];
+  /** Adds a run or its newer state; the caller decides when to save. */
+  recordRun: (run: RunRecord) => void;
+  /** Ends a paused run without resuming it. */
+  dismissRun: (id: string) => Promise<void>;
+  /** Adds open proposals and saves; how many were new. */
+  addProposals: (proposals: Proposal[]) => Promise<number>;
+  /**
+   * Puts open proposals into force with the same actions the user's own
+   * edits use. One whose basis has changed is left alone (`failed`: "stale",
+   * "busy" or the error).
+   */
+  acceptProposals: (
+    ids: string[],
+  ) => Promise<{ accepted: number; failed: Record<string, string> }>;
+  rejectProposals: (ids: string[]) => Promise<void>;
+  /** Puts the values before accepted proposals back, where still unchanged. */
+  undoProposals: (
+    ids: string[],
+  ) => Promise<{ undone: number; failed: Record<string, string> }>;
 
   setSession: (id: string | null, name: string) => void;
   /**

@@ -93,6 +93,7 @@ export function analysisActions(
   | "resumeAnalysis"
   | "discardUnlocatedInput"
   | "locateInput"
+  | "locateInputs"
   | "discardPendingAnalysis"
   | "retryFailedAnalyses"
   | "addAndAnalyze"
@@ -247,23 +248,29 @@ export function analysisActions(
       await runAnalysisQueue(inputs, set, get);
     },
 
-    locateInput: async (id, place) => {
+    locateInput: (id, place) => get().locateInputs([{ id, place }]),
+
+    locateInputs: async (rows) => {
       const s = get();
-      const row =
-        s.pendingAnalysis.find((p) => p.id === id) ?? s.failedInputs[id];
-      if (!row || s.dealerships.some((d) => d.id === id)) return;
-      const { address: _notFound, positionImprecise: _guess, ...rest } = row;
-      const located = {
-        ...rest,
-        ...(place.address ? { address: place.address } : {}),
-        lat: place.lat,
-        lon: place.lon,
-      };
-      await analyzeNew(
-        [withChange(located, inputPlaceChange(row, place))],
-        set,
-        get,
-      );
+      const present = new Set(s.dealerships.map((d) => d.id));
+      const located = rows.flatMap(({ id, place, stamp }) => {
+        const row =
+          s.pendingAnalysis.find((p) => p.id === id) ?? s.failedInputs[id];
+        if (!row || present.has(id)) return [];
+        const { address: _notFound, positionImprecise: _guess, ...rest } = row;
+        return [
+          withChange(
+            {
+              ...rest,
+              ...(place.address ? { address: place.address } : {}),
+              lat: place.lat,
+              lon: place.lon,
+            },
+            { ...inputPlaceChange(row, place), ...stamp },
+          ),
+        ];
+      });
+      if (located.length > 0) await analyzeNew(located, set, get);
     },
 
     discardUnlocatedInput: (id) => {

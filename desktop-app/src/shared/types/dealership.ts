@@ -87,6 +87,15 @@ const ChangeValueSchema = z.union([
   z.string().max(200),
 ]);
 
+/**
+ * What a change came from. `person`: typed or clicked in the app. `rule`:
+ * the app's own rules. `ai`: an AI suggestion. `agent`: another program
+ * through the agent gateway. Suggestions carry the short name of whoever
+ * accepted them as `editor`.
+ */
+export const CHANGE_ORIGINS = ["person", "rule", "ai", "agent"] as const;
+export type ChangeOrigin = (typeof CHANGE_ORIGINS)[number];
+
 export const DealershipChangeSchema = z.object({
   at: z.string().max(40),
   kind: DealershipChangeKindSchema,
@@ -119,8 +128,26 @@ export const DealershipChangeSchema = z.object({
   editor: z.string().max(EDITOR_SHORT_NAME_MAX_LENGTH).optional(),
   /** Why, when the underwriter gave a reason. */
   reason: z.string().max(REVIEW_REASON_MAX_LENGTH).optional(),
+  /** Absent: see `changeOrigin`. */
+  origin: z.enum(CHANGE_ORIGINS).optional(),
+  /** The run and the accepted proposal behind it (shared/proposals.ts). */
+  runId: z.string().max(80).optional(),
+  proposalId: z.string().max(80).optional(),
+  /** `reviewed`: the review points that were open then. */
+  openPoints: z.array(z.string().max(40)).max(20).optional(),
 });
 export type DealershipChange = z.infer<typeof DealershipChangeSchema>;
+
+/**
+ * Where a change came from. Without a mark it is a person's: every entry
+ * but the analysis itself was written by an action in the app, also before
+ * the mark existed (December 2026).
+ */
+export function changeOrigin(
+  change: Pick<DealershipChange, "kind" | "origin">,
+): ChangeOrigin {
+  return change.origin ?? (change.kind === "analyzed" ? "rule" : "person");
+}
 
 /**
  * The underwriter's review status of a site: still open, write it, write

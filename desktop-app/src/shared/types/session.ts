@@ -3,6 +3,8 @@ import { z } from "zod";
 import { AnalyzedDealershipSchema } from "./analysis";
 import { BoundaryResultSchema } from "./boundary";
 import { DealershipInputSchema } from "./dealership";
+import { RUNS_MAX, RunRecordSchema } from "../agent-runs";
+import { PROPOSALS_MAX, ProposalSchema } from "../proposals";
 import {
   ParameterLogEntrySchema,
   RiskParametersSchema,
@@ -56,5 +58,9 @@ export const SessionSchema = z.object({
   snapshotOf: z.string().min(1).max(200).optional(),
   /** Portfolio-wide parameter changes, oldest first (see ParameterLogEntry). */
   parameterLog: z.array(ParameterLogEntrySchema).max(500).optional(),
+  /** Runs started in this portfolio, oldest first (shared/agent-runs.ts). */
+  runs: z.array(RunRecordSchema).max(RUNS_MAX).optional(),
+  /** Proposed changes, open and decided (shared/proposals.ts). */
+  proposals: z.array(ProposalSchema).max(PROPOSALS_MAX).optional(),
 });
 export type Session = z.infer<typeof SessionSchema>;

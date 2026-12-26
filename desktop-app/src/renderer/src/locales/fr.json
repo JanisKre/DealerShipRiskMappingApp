@@ -2035,6 +2035,11 @@
         "what": "Quels sites existants les mêmes orages de grêle touchent, quel dommage un orage peut causer et ce que chaque site d’affaires nouvelles y ajoute.",
         "how": "Les sites parcourent un catalogue d’orages de grêle simulés. Un orage endommage un parc avec une probabilité qui dépend de sa force sur le parc et de la taille du parc ; le dommage est véhicules × dommage moyen par véhicule, moins la franchise, jusqu’à l’indemnité maximale. Les sites que touchent surtout les mêmes orages forment un cluster. Classe : dommage moyen du cluster dans les {{tail}} pires années face à celui de tout le portefeuille (moyen dès {{mid}}, élevé dès {{high}}). Les affaires nouvelles sont vérifiées site par site : rouge = aléa grêle élevé et cumul élevé, orange = l’un des deux, vert = aucun. Les sites refusés ne comptent pas. {{model}}",
         "limits": "Le modèle repose sur une série radar courte, les différences régionales sont donc incertaines. Les classes sont relatives à ce portefeuille, pas des limites fixes en euros. Indications de criblage, pas une décision de souscription ou de prix."
+      },
+      "workStatus": {
+        "what": "Combien de sites de tout le portefeuille sont prêts pour votre décision, et ce qui reste ouvert pour les autres. Chaque site compte une fois, à sa première étape ouverte.",
+        "how": "Prêt signifie : un résultat existe et aucun point de contrôle n'est ouvert, ou vous avez marqué le site comme vérifié. L'ordre est adresse, analyse, limite, autres remarques.",
+        "limits": "Prêt ne dit rien de la qualité du risque. Les données de contrat manquantes sont signalées, mais ne bloquent pas un site."
       }
     },
     "table": {
@@ -2082,10 +2087,7 @@
       "unlocatedHint": "Les lignes non localisées manquent dans tous les chiffres ci-dessous ; le rapport les mentionne à part. Elles figurent dans la liste des sites sur la carte.",
       "provisional_one": "Provisoire : {{count}} site sur {{total}} n’a pas encore de nombre de véhicules",
       "provisional_other": "Provisoire : {{count}} sites sur {{total}} n’ont pas encore de nombre de véhicules",
-      "provisionalHint": "L’EAL grêle ci-dessous n’additionne que les sites aux véhicules comptés et reste donc incomplète. L’exposition estimée d’après la surface est marquée ≈.",
-      "reviewsOpen_one": "{{count}} point de contrôle reste ouvert",
-      "reviewsOpen_other": "{{count}} points de contrôle restent ouverts",
-      "reviewsOpenHint": "Les limites et nombres de véhicules de ces sites sont automatiques et pas encore vérifiés."
+      "provisionalHint": "L’EAL grêle ci-dessous n’additionne que les sites aux véhicules comptés et reste donc incomplète. L’exposition estimée d’après la surface est marquée ≈."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} ligne non localisée",
@@ -3209,7 +3211,8 @@
     "aiOrderFailed": "Ordre IA indisponible",
     "aiOrderFallback": "La vérification démarre dans l’ordre fixe.",
     "progress": "Site {{position}} sur {{total}} · {{done}} terminés",
-    "marked": "« {{name}} » marqué comme vérifié"
+    "marked": "« {{name}} » marqué comme vérifié",
+    "aiObservationContradicted": "observation IA de {{model}}, {{date}} ; une réponse ultérieure la contredit"
   },
   "hailHistory": {
     "title": "Historique de grêle",
@@ -3860,7 +3863,8 @@
       "budgetImages": "budget d'images atteint",
       "policyBlocked": "bloqué par la politique IA",
       "failures": "trop d'échecs consécutifs",
-      "stopped": "arrêté"
+      "stopped": "arrêté",
+      "setup": "IA injoignable ou mal configurée"
     },
     "todoTitle": "Ce que vous devez regarder",
     "todoNone": "Rien en attente : aucun point à vérifier, aucune analyse échouée.",
@@ -4041,7 +4045,8 @@
     "summary": "Chaque requête envoyée à un fournisseur d’IA, enregistrée uniquement sur cet ordinateur.",
     "summaryOff": "Désactivé : les requêtes ne sont pas enregistrées.",
     "summaryCount_one": "{{total}} requête enregistrée",
-    "summaryCount_other": "{{total}} requêtes enregistrées"
+    "summaryCount_other": "{{total}} requêtes enregistrées",
+    "run": "Exécution {{id}}"
   },
   "mcpServers": {
     "title": "Vos sources de données dans le chat (MCP)",
@@ -4137,7 +4142,8 @@
     "startedAnalysis_one": "Analyse lancée pour {{count}} site",
     "startedAnalysis_other": "Analyse lancée pour {{count}} sites",
     "stoppedAnalysis": "L'analyse est en cours d'arrêt",
-    "startedScreening": "Screening jusqu'à la vérification lancé"
+    "startedScreening": "Screening jusqu'à la vérification lancé",
+    "proposedChange": "Un outil connecté a proposé une modification"
   },
   "importAssumptions": {
     "title": "Hypothèses pour l’analyse",
@@ -4306,5 +4312,124 @@
     },
     "useAsExample": "Utiliser comme image d'exemple",
     "exampleSaved": "Image d'exemple enregistrée. OpenAI Decisions la reçoit désormais avec cette question pour comparer."
+  },
+  "work": {
+    "checkedPoints": "Vérifié : {{points}}",
+    "origin": {
+      "rule": "par une règle fixe",
+      "rule_by": "par une règle fixe, accepté par {{name}}",
+      "ai": "proposé par l'IA, accepté par une personne",
+      "ai_by": "proposé par l'IA, accepté par {{name}}",
+      "agent": "proposé par un outil connecté, accepté par une personne",
+      "agent_by": "proposé par un outil connecté, accepté par {{name}}",
+      "agentStarted": "lancé par un outil connecté"
+    },
+    "status": {
+      "title": "État du travail",
+      "ready_one": "{{ready}} site sur {{count}} prêt pour la décision",
+      "ready_other": "{{ready}} sites sur {{count}} prêts pour la décision",
+      "step": {
+        "locate_one": "Clarifier {{count}} adresse",
+        "locate_other": "Clarifier {{count}} adresses",
+        "analyse_one": "Analyser {{count}} site",
+        "analyse_other": "Analyser {{count}} sites",
+        "boundaries_one": "Vérifier {{count}} limite",
+        "boundaries_other": "Vérifier {{count}} limites",
+        "review_one": "Vérifier les remarques de {{count}} site",
+        "review_other": "Vérifier les remarques de {{count}} sites"
+      },
+      "proposals_one": "Décider de {{count}} proposition",
+      "proposals_other": "Décider de {{count}} propositions",
+      "contractData_one": "{{count}} site prêt n'a pas de somme assurée ou de franchise.",
+      "contractData_other": "{{count}} sites prêts n'ont pas de somme assurée ou de franchise."
+    },
+    "paused": {
+      "screening": "Contrôle interrompu le {{at}}",
+      "locate": "Recherche d'adresses interrompue le {{at}}",
+      "boundaries": "Vérification des limites interrompue le {{at}}",
+      "usage_one": "{{count}} requête IA jusqu'ici",
+      "usage_other": "{{count}} requêtes IA jusqu'ici",
+      "resume": "Reprendre",
+      "dismiss": "Abandonner"
+    },
+    "addresses": {
+      "title": "Clarifier les adresses",
+      "description": "L'application cherche un lieu pour les lignes dont l'adresse n'a pas été trouvée : elle corrige l'orthographe et cherche l'entreprise par son nom dans la même ville. Rien ne change avant votre accord.",
+      "searching": "Recherche d'adresses : {{done}} sur {{total}}",
+      "found_one": "Un lieu trouvé pour {{count}} ligne",
+      "found_other": "Un lieu trouvé pour {{count}} lignes",
+      "nothingFound": "Aucun autre lieu trouvé. Placez les lignes restantes à la main.",
+      "allDone": "Chaque ligne a son lieu.",
+      "left_one": "{{count}} ligne sans proposition",
+      "left_other": "{{count}} lignes sans proposition",
+      "noAddress": "Pas d'adresse dans le fichier",
+      "byHand": "Placer à la main",
+      "search_one": "Chercher {{count}} adresse",
+      "search_other": "Chercher {{count}} adresses",
+      "searchAgain_one": "Chercher à nouveau",
+      "searchAgain_other": "Chercher à nouveau",
+      "resume_one": "Reprendre la recherche",
+      "resume_other": "Reprendre la recherche"
+    },
+    "boundaries": {
+      "title": "Vérifier les limites",
+      "description": "Les limites ouvertes sur leur image aérienne. Décidez pour chacune : la confirmer, prendre un autre contour calculé ou la corriger sur la carte. Si le contour change, les véhicules sont recomptés.",
+      "none": "Aucune limite à vérifier.",
+      "left_one": "{{count}} sur {{total}} encore ouverte",
+      "left_other": "{{count}} sur {{total}} encore ouvertes",
+      "previous": "Retour",
+      "next": "Suivant",
+      "page": "Page {{page}} sur {{pages}}",
+      "decided": "Décidé",
+      "alternatives": "Autres contours calculés",
+      "adopt": "Prendre ce contour",
+      "fits": "La limite convient",
+      "openSite": "Ouvrir le site",
+      "agreement": "L'IA a-t-elle été d'accord avec vous ?",
+      "agreementValue": "{{agreed}} sur {{total}}",
+      "agreementHint": "L'IA jugeait la limite correcte et vous l'avez modifiée : {{missed}}. L'IA avait une objection et vous avez confirmé la limite : {{falseAlarm}}. Vous aviez en général vu la réponse de l'IA avant de décider ; ce n'est donc pas une précision mesurée. L'application ne trie ni ne présélectionne rien d'après elle."
+    },
+    "proposal": {
+      "title": "Modifications proposées",
+      "description": "Proposées par les règles de l'application, l'IA ou un outil connecté. Une modification ne prend effet qu'avec votre accord.",
+      "noneOpen": "Aucune proposition ouverte.",
+      "noValue": "non renseigné",
+      "gone": "Site absent du portefeuille",
+      "kind": {
+        "address": "Adresse",
+        "reanalyse": "Réanalyser"
+      },
+      "source": {
+        "rule": "Règle fixe",
+        "ai": "Proposition de l'IA",
+        "agent": "Outil connecté"
+      },
+      "how": {
+        "rules": "orthographe corrigée",
+        "name": "trouvé par le nom dans la même ville",
+        "ai": "trouvé dans la recherche d'adresses",
+        "reply": "lu dans la réponse du concessionnaire"
+      },
+      "togetherHint": "Les résultats sûrs des règles fixes peuvent être acceptés ensemble.",
+      "acceptTogether_one": "Accepter {{count}} résultat sûr",
+      "acceptTogether_other": "Accepter {{count}} résultats sûrs",
+      "accept": "Accepter",
+      "reject": "Refuser",
+      "undo": "Annuler",
+      "nearOnly": "Le numéro de rue n'a pas été trouvé exactement : vérifiez le lieu après l'avoir accepté.",
+      "quote": "Selon le concessionnaire : « {{quote}} »",
+      "stale": "Périmée : la valeur a changé depuis.",
+      "decided": "Décidées",
+      "status": {
+        "accepted": "Acceptée",
+        "rejected": "Refusée",
+        "undone": "Annulée"
+      },
+      "failed_one": "{{count}} modification n'a pas été appliquée",
+      "failed_other": "{{count}} modifications n'ont pas été appliquées",
+      "failedStale": "La valeur a changé depuis ; la plus récente est conservée.",
+      "failedBusy": "Une analyse est en cours. Réessayez ensuite.",
+      "failedOther": "Réessayez ; le site est inchangé."
+    }
   }
 }

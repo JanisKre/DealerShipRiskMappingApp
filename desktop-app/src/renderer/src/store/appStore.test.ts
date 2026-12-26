@@ -6,6 +6,12 @@ import type {
   RiskParameters,
   Session,
 } from "@shared/types";
+import { NO_USAGE } from "@shared/agent-runs";
+import {
+  proposalBasis,
+  type Proposal,
+  type ProposalChange,
+} from "@shared/proposals";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
   DEFAULT_PORTFOLIO_NAME,
@@ -542,12 +548,17 @@ describe("interrupted batch analysis", () => {
     api.saveSession.mockResolvedValue(undefined);
     useAppStore.setState({
       dealerships: [
-        { ...firstInput, risk: { overallScore: 20 } } as AnalyzedDealership,
+        {
+          ...firstInput,
+          risk: { overallScore: 20, perils: [] },
+          boundary: { reviewRequired: true },
+        } as unknown as AnalyzedDealership,
       ],
     });
     await useAppStore.getState().markReviewed("one");
-    expect(useAppStore.getState().dealerships[0].history?.at(-1)?.kind).toBe(
-      "reviewed",
+    // With what was open then, so the entry says what was checked.
+    expect(useAppStore.getState().dealerships[0].history?.at(-1)).toMatchObject(
+      { kind: "reviewed", openPoints: ["boundary"] },
     );
     expect(api.saveSession).toHaveBeenCalled();
   });
@@ -3592,5 +3603,156 @@ describe("a parameter change while a batch analysis runs (DEV-13)", () => {
     expect(useAppStore.getState().dealerships[0].risk?.parametersId).toBe(
       riskParametersId(useAppStore.getState().parameters),
     );
+  });
+});
+
+describe("proposed changes", () => {
+  const site = {
+    ...firstInput,
+    deductibleEur: 1000,
+    risk: { overallScore: 20, perils: [], computedAt: "2026-12-01T00:00:00Z" },
+  } as unknown as AnalyzedDealership;
+  const make = (
+    id: string,
+    change: ProposalChange,
+    extra: Partial<Proposal> = {},
+  ): Proposal => ({
+    id,
+    siteId: "one",
+    at: "2026-12-02T00:00:00Z",
+    source: "ai",
+    change,
+    basis: proposalBasis(change, site),
+    status: "open",
+    ...extra,
+  });
+  const deductible = (value: number): ProposalChange => ({
+    kind: "contract",
+    field: "deductibleEur",
+    value,
+  });
+  const store = useAppStore.getState;
+  const status = (id: string): string | undefined =>
+    store().proposals.find((p) => p.id === id)?.status;
+
+  beforeEach(() => {
+    api.saveSession.mockResolvedValue(undefined);
+    useAppStore.setState({ dealerships: [site], proposals: [], runs: [] });
+  });
+
+  it("change nothing until they are accepted, and can be undone", async () => {
+    await store().addProposals([
+      make("p", deductible(500), { runId: "run-1" }),
+    ]);
+    expect(store().dealerships[0].deductibleEur).toBe(1000);
+
+    const result = await store().acceptProposals(["p"]);
+    expect(result).toEqual({ accepted: 1, failed: {} });
+    expect(store().dealerships[0].deductibleEur).toBe(500);
+    // The history says where the value came from.
+    expect(store().dealerships[0].history?.at(-1)).toMatchObject({
+      origin: "ai",
+      proposalId: "p",
+      runId: "run-1",
+    });
+
+    expect(await store().undoProposals(["p"])).toEqual({
+      undone: 1,
+      failed: {},
+    });
+    expect(store().dealerships[0].deductibleEur).toBe(1000);
+    expect(status("p")).toBe("undone");
+  });
+
+  it("does not overwrite a value corrected since", async () => {
+    await store().addProposals([make("p", deductible(500))]);
+    store().updateDealershipMeta("one", { deductibleEur: 750 });
+    expect(await store().acceptProposals(["p"])).toEqual({
+      accepted: 0,
+      failed: { p: "stale" },
+    });
+    expect(store().dealerships[0].deductibleEur).toBe(750);
+    expect(status("p")).toBe("open");
+  });
+
+  it("does not undo over a newer correction", async () => {
+    await store().addProposals([make("p", deductible(500))]);
+    await store().acceptProposals(["p"]);
+    store().updateDealershipMeta("one", { deductibleEur: 900 });
+    expect(await store().undoProposals(["p"])).toEqual({
+      undone: 0,
+      failed: { p: "stale" },
+    });
+    expect(store().dealerships[0].deductibleEur).toBe(900);
+  });
+
+  it("stay rejected", async () => {
+    await store().addProposals([make("p", deductible(500))]);
+    await store().rejectProposals(["p"]);
+    expect(status("p")).toBe("rejected");
+    expect(await store().addProposals([make("q", deductible(500))])).toBe(0);
+  });
+
+  it("give a row its place, and undoing puts it back among the unlocated", async () => {
+    const row: DealershipInput = {
+      id: "row",
+      name: "Autohaus Zeile",
+      address: "Alt 1",
+      contractId: "V-9",
+    };
+    useAppStore.setState({ pendingAnalysis: [row] });
+    const change: ProposalChange = {
+      kind: "address",
+      address: "Neu 1, 80331 München",
+      lat: 48,
+      lon: 11,
+      exact: true,
+    };
+    api.analyzeDealership.mockImplementationOnce(async (input) => ({
+      ...input,
+      risk: { overallScore: 10, perils: [] },
+    }));
+    await store().addProposals([
+      make("p", change, {
+        siteId: "row",
+        source: "rule",
+        basis: proposalBasis(change, row),
+      }),
+    ]);
+    await store().acceptProposals(["p"]);
+    await vi.waitFor(() =>
+      expect(
+        store().dealerships.find((d) => d.id === "row")?.risk,
+      ).toBeDefined(),
+    );
+    await vi.waitFor(() => expect(store().analyzing).toBe(false));
+    expect(store().dealerships.find((d) => d.id === "row")).toMatchObject({
+      lat: 48,
+      contractId: "V-9",
+    });
+
+    await store().undoProposals(["p"]);
+    expect(store().dealerships.map((d) => d.id)).toEqual(["one"]);
+    expect(store().pendingAnalysis).toMatchObject([
+      { id: "row", address: "Alt 1", contractId: "V-9" },
+    ]);
+    expect(store().pendingAnalysis[0].lat).toBeUndefined();
+  });
+
+  it("ends a paused run only when the user says so", async () => {
+    store().recordRun({
+      id: "r",
+      kind: "screening",
+      status: "paused",
+      startedAt: "",
+      updatedAt: "",
+      startedBy: "person",
+      ai: true,
+      done: 1,
+      total: 2,
+      usage: NO_USAGE,
+    });
+    await store().dismissRun("r");
+    expect(store().runs[0]).toMatchObject({ id: "r", status: "finished" });
   });
 });

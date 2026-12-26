@@ -66,6 +66,26 @@ describe("site answers", () => {
     ).toBe(false);
   });
 
+  it("remembers the objection when the same engine answers differently later", () => {
+    const no = model("boundaryFits", 0.05);
+    const yes = model("boundaryFits", 0.95, "2026-12-01T00:00:00Z");
+    const [again] = mergeAnswers([no], [yes]);
+    expect(again.earlier).toMatchObject({ value: "no", at: no.at });
+    // Asked a third time, it still remembers the first objection.
+    const [third] = mergeAnswers(
+      [again],
+      [model("boundaryFits", 0.9, "2026-12-02T00:00:00Z")],
+    );
+    expect(third.earlier).toMatchObject({ value: "no", at: no.at });
+    // Nothing to remember about an ordinary answer.
+    expect(
+      mergeAnswers(
+        [model("canopy", 0.05)],
+        [model("canopy", 0.95, "2026-12-01T00:00:00Z")],
+      )[0].earlier,
+    ).toBeUndefined();
+  });
+
   it("shows the underwriter before the dealer before the newest model answer", () => {
     const answers = [
       model("canopy", 0.95),

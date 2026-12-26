@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { SiteQuestionIdSchema } from "./site-questions";
+import { ContractFieldSchema } from "./types/dealership";
 
 /**
  * Remote control of the app window through the agent gateway's MCP server
@@ -8,7 +10,9 @@ import { z } from "zod";
  * A command names something the user can do with a click: open a saved
  * portfolio, show a location, change the page, start or stop an analysis.
  * It carries ids and enum values only: no file path, no URL, no free text
- * that ends up in the data. The main process validates a command before it
+ * that ends up in the data. The one exception is a proposed change
+ * (shared/proposals.ts): its value and reason are kept beside the data and
+ * shown to the user, who alone can accept them. The main process validates a command before it
  * reaches the window and the window's answer before it leaves the app.
  */
 
@@ -40,6 +44,30 @@ export const CONTROL_MAX_LOCATIONS = 500;
 
 const Ref = z.string().trim().min(1).max(200);
 
+/**
+ * A change another program may propose. An address comes without a place:
+ * the app looks it up itself instead of trusting somebody's coordinates.
+ */
+export const ProposedChangeSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("address"),
+    address: z.string().trim().min(3).max(300),
+  }),
+  z.object({
+    kind: z.literal("contract"),
+    field: ContractFieldSchema,
+    value: z.union([z.number(), z.string().max(200), z.boolean()]),
+  }),
+  z.object({
+    kind: z.literal("dealerAnswer"),
+    question: SiteQuestionIdSchema,
+    value: z.string().max(20),
+    quote: z.string().trim().min(1).max(500),
+  }),
+  z.object({ kind: z.literal("reanalyse") }),
+]);
+export type ProposedChange = z.infer<typeof ProposedChangeSchema>;
+
 export const ANALYSIS_SCOPES = ["unanalysed", "all"] as const;
 
 export const AgentCommandSchema = z.discriminatedUnion("type", [
@@ -67,6 +95,15 @@ export const AgentCommandSchema = z.discriminatedUnion("type", [
      */
     type: z.literal("runScreening"),
     siteQuestions: z.boolean(),
+  }),
+  z.object({
+    /** Puts a change on the user's list; it takes no effect by itself. */
+    type: z.literal("proposeChange"),
+    location: Ref,
+    change: ProposedChangeSchema,
+    reason: z.string().trim().max(300).optional(),
+    /** The calling program as it names itself. */
+    by: z.string().max(200).optional(),
   }),
 ]);
 export type AgentCommand = z.infer<typeof AgentCommandSchema>;
@@ -135,6 +172,10 @@ export const AGENT_COMMAND_ERRORS = [
   "analysisRunning",
   "nothingToAnalyse",
   "noAnalysisRunning",
+  /** The value does not fit the field, or is there already. */
+  "invalidChange",
+  /** The address lookup found nothing for the proposed address. */
+  "addressNotFound",
   /** The window did not answer in time (closed, busy or still loading). */
   "noAnswer",
   "failed",
@@ -148,6 +189,8 @@ export const AgentCommandResultSchema = z.discriminatedUnion("ok", [
     state: AppStateSchema,
     /** Locations an analysis was started for. */
     started: z.number().int().nonnegative().optional(),
+    /** Changes put on the list; 0 when the user rejected the same before. */
+    proposed: z.number().int().nonnegative().optional(),
   }),
   z.object({
     ok: z.literal(false),

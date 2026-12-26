@@ -37,6 +37,7 @@ import { useFilteredDealerships } from "@renderer/lib/useFilteredDealerships";
 import { useReviewRun } from "./useReviewRun";
 import { useUnlocatedRows } from "@renderer/lib/useUnlocatedRows";
 import { DataCompletenessBanner } from "./DataCompletenessBanner";
+import { WorkStatusCard } from "@renderer/components/work/WorkStatusCard";
 import { ScreeningRunDialog } from "./ScreeningRunDialog";
 import { useScreeningRunStore } from "@renderer/lib/screeningRun";
 import { useDecisionStore } from "@renderer/store/decisionStore";
@@ -530,10 +531,13 @@ export function DashboardPage(): React.JSX.Element {
             <DashboardTabPanel className="mt-0 space-y-5 p-4 sm:p-6 lg:p-8">
               <ModelVersionBanner dealerships={dealerships} />
               <StaleParametersBanner dealerships={dealerships} />
+              <WorkStatusCard
+                onAnalyse={() => setScreeningOpen(true)}
+                onReview={(ids) => reviewRun.start(undefined, ids)}
+              />
               {/* Follows the filters, like the KPI figures it qualifies. */}
               <DataCompletenessBanner
                 dealerships={filtered}
-                openReviews={reviewRun.openCount}
                 unlocated={unlocated.filtered}
               />
               {/* With no match the empty state below carries the one

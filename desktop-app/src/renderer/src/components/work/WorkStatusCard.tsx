@@ -1,0 +1,150 @@
+import { useTranslation } from "react-i18next";
+import { Play } from "lucide-react";
+import type { RunRecord } from "@shared/agent-runs";
+import { WORK_STEPS, type WorkStep } from "@shared/readiness";
+import { Button } from "@renderer/components/ui/button";
+import { Card } from "@renderer/components/ui/card";
+import { Progress } from "@renderer/components/ui/progress";
+import { TileInfo } from "@renderer/components/dashboard/TileInfo";
+import { formatDateTime } from "@renderer/lib/format";
+import { startLocateRun } from "@renderer/lib/locateRun";
+import { notify } from "@renderer/lib/notify";
+import { startScreeningRun } from "@renderer/lib/screeningRun";
+import { usePortfolioWork } from "@renderer/lib/usePortfolioWork";
+import { useAppStore } from "@renderer/store/appStore";
+import {
+  useWorkDialogStore,
+  type WorkDialog,
+} from "@renderer/store/workDialogStore";
+
+/**
+ * Where the portfolio stands on its way to the underwriter's decision and
+ * the next steps, each leading to the place it is done
+ * (shared/readiness.ts). Counts the whole portfolio, like the review button.
+ */
+export function WorkStatusCard({
+  onAnalyse,
+  onReview,
+}: Readonly<{
+  /** Opens the screening run. */
+  onAnalyse: () => void;
+  /** Starts the review run on these locations. */
+  onReview: (ids: string[]) => void;
+}>): React.JSX.Element | null {
+  const { t } = useTranslation();
+  const work = usePortfolioWork();
+  const show = useWorkDialogStore((s) => s.show);
+  const proposals = useAppStore(
+    (s) => s.proposals.filter((p) => p.status === "open").length,
+  );
+  const runs = useAppStore((s) => s.runs);
+  const paused = runs.filter((r) => r.status === "paused");
+  if (!work || work.total === 0) return null;
+  const action: Record<WorkStep, () => void> = {
+    locate: () => show("addresses"),
+    analyse: onAnalyse,
+    boundaries: () => show("boundaries"),
+    review: () => onReview(work.open.review),
+  };
+  const extra: Array<{ dialog: WorkDialog; count: number }> = [
+    { dialog: "proposals", count: proposals },
+  ];
+  const steps = WORK_STEPS.filter((step) => work.open[step].length > 0);
+  return (
+    <Card className="gap-3 p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h3 className="flex items-center gap-1 text-sm font-medium">
+          {t("work.status.ready", {
+            count: work.total,
+            ready: work.ready.length,
+          })}
+          <TileInfo topic="workStatus" label={t("work.status.title")} />
+        </h3>
+        <Progress
+          value={(work.ready.length / work.total) * 100}
+          className="h-1.5 min-w-24 max-w-64 flex-1"
+          aria-label={t("work.status.title")}
+        />
+      </div>
+      {(steps.length > 0 || extra.some((e) => e.count > 0)) && (
+        <div className="flex flex-wrap gap-2">
+          {steps.map((step) => (
+            <Button
+              key={step}
+              size="xs"
+              variant="outline"
+              onClick={action[step]}
+            >
+              {t(`work.status.step.${step}`, {
+                count: work.open[step].length,
+              })}
+            </Button>
+          ))}
+          {extra.map(
+            ({ dialog, count }) =>
+              count > 0 && (
+                <Button
+                  key={dialog}
+                  size="xs"
+                  variant="outline"
+                  onClick={() => show(dialog)}
+                >
+                  {t(`work.status.${dialog}`, { count })}
+                </Button>
+              ),
+          )}
+        </div>
+      )}
+      {work.contractDataMissing.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("work.status.contractData", {
+            count: work.contractDataMissing.length,
+          })}
+        </p>
+      )}
+      {paused.map((run) => (
+        <PausedRun key={run.id} run={run} />
+      ))}
+    </Card>
+  );
+}
+
+/** A run that was stopped or cut off: resumed only when the user says so. */
+function PausedRun({ run }: Readonly<{ run: RunRecord }>): React.JSX.Element {
+  const { t } = useTranslation();
+  const dismiss = useAppStore((s) => s.dismissRun);
+  const show = useWorkDialogStore((s) => s.show);
+  function resume(): void {
+    if (run.kind === "locate") {
+      show("addresses");
+      void startLocateRun(run).catch((error: unknown) => notify.failed(error));
+    } else if (!startScreeningRun({ ai: run.ai, resume: run }))
+      notify.info(t("screeningRun.busy"));
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        {t(`work.paused.${run.kind}`, {
+          at: formatDateTime(run.updatedAt),
+        })}
+        {run.usage.requests > 0 &&
+          ` · ${t("work.paused.usage", { count: run.usage.requests })}`}
+      </span>
+      <Button size="xs" variant="outline" onClick={resume}>
+        <Play />
+        {t("work.paused.resume")}
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        onClick={() =>
+          void dismiss(run.id).catch((error: unknown) =>
+            notify.failed(error, t("common.saveFailed")),
+          )
+        }
+      >
+        {t("work.paused.dismiss")}
+      </Button>
+    </div>
+  );
+}

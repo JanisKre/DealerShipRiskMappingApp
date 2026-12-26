@@ -61,6 +61,8 @@ function window(overrides: Partial<ReturnType<ControlDeps["app"]>> = {}): {
     resumeAnalysis: vi.fn(async () => undefined),
     retryFailedAnalyses: vi.fn(async () => undefined),
     cancelAnalysis: vi.fn(),
+    failedInputs: {},
+    addProposals: vi.fn(async (list) => list.length),
     ...overrides,
   };
   return {
@@ -320,5 +322,74 @@ describe("remote control in the window", () => {
       expect(w.screening.stop).toHaveBeenCalled();
       expect(w.app.cancelAnalysis).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("a change proposed by another program", () => {
+  const row = { id: "row", name: "Autohaus Zeile", address: "Alt 1" };
+
+  it("goes on the list with the app's own place for the address", async () => {
+    const { deps, app } = window({ pendingAnalysis: [row] });
+    deps.findAddress = async () => ({
+      lat: 51.1,
+      lon: 13.1,
+      label: "Neue Straße, 01067 Dresden",
+    });
+    const result = await executeAgentCommand(
+      {
+        type: "proposeChange",
+        location: "Autohaus Zeile",
+        change: { kind: "address", address: "Neue Straße 5, 01067 Dresden" },
+        reason: "Mail of the broker",
+        by: "Claude Desktop",
+      },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true, proposed: 1 });
+    expect(vi.mocked(app.addProposals).mock.calls[0][0]).toMatchObject([
+      {
+        siteId: "row",
+        source: "agent",
+        by: "Claude Desktop",
+        reason: "Mail of the broker",
+        status: "open",
+        // The lookup found the street only, and the proposal says so.
+        change: { kind: "address", lat: 51.1, lon: 13.1, exact: false },
+      },
+    ]);
+    expect(app.reanalyzeDealerships).not.toHaveBeenCalled();
+  });
+
+  it("is refused when the place, the value or the location is wrong", async () => {
+    const { deps, app } = window({ pendingAnalysis: [row] });
+    deps.findAddress = async () => null;
+    const propose = (
+      location: string,
+      change: Extract<
+        Parameters<typeof executeAgentCommand>[0],
+        { type: "proposeChange" }
+      >["change"],
+    ): ReturnType<typeof executeAgentCommand> =>
+      executeAgentCommand({ type: "proposeChange", location, change }, deps);
+    expect(
+      await propose("a", { kind: "address", address: "Nirgends 1" }),
+    ).toMatchObject({ ok: false, error: "addressNotFound" });
+    expect(
+      await propose("a", {
+        kind: "contract",
+        field: "deductibleEur",
+        value: "viel",
+      }),
+    ).toMatchObject({ ok: false, error: "invalidChange" });
+    // Not on the map yet: there is nothing to analyse again.
+    expect(await propose("row", { kind: "reanalyse" })).toMatchObject({
+      ok: false,
+      error: "invalidChange",
+    });
+    expect(await propose("nobody", { kind: "reanalyse" })).toMatchObject({
+      ok: false,
+      error: "unknownLocation",
+    });
+    expect(app.addProposals).not.toHaveBeenCalled();
   });
 });

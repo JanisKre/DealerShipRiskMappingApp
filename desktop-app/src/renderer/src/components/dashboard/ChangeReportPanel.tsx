@@ -110,7 +110,7 @@ export function ChangeReportPanel({
           radar,
           openReviewPoints: isReviewCurrent(d)
             ? 0
-            : reviewReasons(t, d, dealerships, parameters).length,
+            : reviewReasons(d, dealerships, parameters).length,
         });
         done++;
         setProgress({ done, total: sites.length });

@@ -31,6 +31,7 @@ export function AgentControlBridge(): null {
   useEffect(() => {
     function announce(command: AgentCommand, result: AgentCommandResult): void {
       if (!result.ok || command.type === "getState") return;
+      if (command.type === "proposeChange" && !result.proposed) return;
       const { state } = result;
       const text =
         command.type === "openPortfolio"
@@ -49,7 +50,9 @@ export function AgentControlBridge(): null {
                   })
                 : command.type === "runScreening"
                   ? t("agentControl.startedScreening")
-                  : t("agentControl.stoppedAnalysis");
+                  : command.type === "proposeChange"
+                    ? t("agentControl.proposedChange")
+                    : t("agentControl.stoppedAnalysis");
       notify.info(text, { description: t("agentControl.source") });
     }
 
@@ -71,9 +74,12 @@ export function AgentControlBridge(): null {
         pathname: () => window.location.hash.replace(/^#/, "") || "/",
         navigate: (route) => void navigate(route),
         listPortfolios: () => window.api.listSessions(),
+        findAddress: async (address, name) =>
+          (await window.api.geocode(address, name))[0] ?? null,
         screening: {
           state: screeningState,
-          start: (siteQuestions) => startScreeningRun({ ai: siteQuestions }),
+          start: (siteQuestions) =>
+            startScreeningRun({ ai: siteQuestions, startedBy: "agent" }),
           stop: stopScreeningRun,
         },
       })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnalyzedDealership } from "@shared/types";
 import type { ScreeningDeps } from "@shared/screening-run";
 import {
@@ -147,5 +147,79 @@ describe("one run at a time", () => {
     });
     expect(useScreeningRunStore.getState().unseen).toBe(true);
     expect(JSON.stringify(screeningState())).not.toContain("Autohaus");
+  });
+});
+
+describe("a run kept with the portfolio", () => {
+  const deps = (patch: Partial<ScreeningDeps> = {}): ScreeningDeps => ({
+    analyse: async () => 0,
+    analysisState: () => ({ analysed: 2, failed: 0, waiting: 0, total: 2 }),
+    aiPlan: async () => ({ ok: true, ids: ["a", "b"] }),
+    askSite: async () => undefined,
+    reviewQueue: () => ({ ids: [], byReason: {} as never }),
+    stopRequested: () => useScreeningRunStore.getState().stopRequested,
+    ...patch,
+  });
+  const done = (): Promise<void> =>
+    vi.waitFor(() =>
+      expect(useScreeningRunStore.getState().running).toBe(false),
+    );
+
+  beforeEach(() => {
+    useAppStore.setState({
+      dealerships: [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ] as AnalyzedDealership[],
+      analyzing: false,
+      runs: [],
+      saveSession: async () => undefined,
+    });
+  });
+
+  it("is paused by a stop and goes on under its own id, attempts included", async () => {
+    const asked: string[] = [];
+    startScreeningRun(
+      { ai: true, startedBy: "agent" },
+      deps({
+        askSite: async (id) => {
+          asked.push(id);
+          stopScreeningRun();
+          throw new Error("No usable answer");
+        },
+      }),
+    );
+    await done();
+    const [paused] = useAppStore.getState().runs;
+    expect(paused).toMatchObject({
+      status: "paused",
+      startedBy: "agent",
+      failures: { a: { tries: 1, cause: "content" } },
+    });
+
+    startScreeningRun({ ai: true, resume: paused }, deps());
+    await done();
+    const { runs } = useAppStore.getState();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({
+      id: paused.id,
+      status: "finished",
+      result: { aiAnswered: 2 },
+      failures: { a: { tries: 1 } },
+    });
+  });
+
+  it("is marked as failed when it breaks", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    startScreeningRun(
+      { ai: false },
+      deps({
+        analyse: async () => {
+          throw new Error("broken");
+        },
+      }),
+    );
+    await done();
+    expect(useAppStore.getState().runs[0].status).toBe("failed");
   });
 });

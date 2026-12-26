@@ -3,7 +3,7 @@ import type { ImageryCandidate } from "./imagery-sources";
 import type { StockSeriesScene } from "./stock-series";
 import type { AnalyzedDealership } from "./types";
 import type { SiteAnswer } from "./site-questions";
-import { toRun } from "./site-questions";
+import { mergeAnswers, toRun } from "./site-questions";
 import { VALIDATION_TOLERANCE } from "./stock-validation";
 import {
   HAND_COUNT_TOLERANCE,
@@ -387,5 +387,59 @@ describe("newest signal", () => {
     };
     expect(newestSignalAt(site)).toBe("2026-12-04T00:00:00Z");
     expect(newestSignalAt({})).toBeNull();
+  });
+});
+
+describe("a model that contradicts its own objection", () => {
+  const answer = (
+    verdict: BoundaryOpinion["verdict"],
+    checkedAt: string,
+  ): SiteAnswer =>
+    answerFromBoundaryOpinion({ ...opinion(verdict), checkedAt });
+  const asked = mergeAnswers(
+    [answer("tooLarge", "2026-12-01T09:00:00Z")],
+    [answer("plausible", "2026-12-05T09:00:00Z")],
+  );
+
+  it("does not close the point by itself", () => {
+    expect(
+      boundaryMismatchObservation({ boundary, siteAnswers: asked }),
+    ).toMatchObject({ at: "2026-12-01T09:00:00Z", contradicted: true });
+  });
+
+  it("is settled by the person who confirms the outline or answers", () => {
+    expect(
+      boundaryMismatchObservation({
+        boundary,
+        history: [{ at: "2026-12-02T00:00:00Z", kind: "boundaryConfirmed" }],
+        siteAnswers: asked,
+      }),
+    ).toBeNull();
+    expect(
+      boundaryMismatchObservation({
+        boundary,
+        siteAnswers: mergeAnswers(asked, [
+          {
+            question: "boundaryFits",
+            value: "yes",
+            source: "underwriter",
+            at: "2026-12-06T00:00:00Z",
+          },
+        ]),
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps an unusable image open the same way", () => {
+    const siteAnswers = mergeAnswers(
+      answersFromSiteCheck(check(false, "2026-12-01T00:00:00Z")),
+      answersFromSiteCheck(check(true, "2026-12-03T00:00:00Z")),
+    );
+    expect(
+      imageUnusableObservation({
+        detection: counted("2024-05-01"),
+        siteAnswers,
+      }),
+    ).toMatchObject({ contradicted: true });
   });
 });

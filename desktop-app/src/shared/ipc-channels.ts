@@ -225,6 +225,7 @@ export const IPC = {
   aiLogGet: "aiLog:get",
   aiLogClear: "aiLog:clear",
   aiLogExport: "aiLog:export",
+  aiRunUsage: "ai:runUsage", // what one run has sent to an AI provider
 
   // Local agent gateway (MCP server + MCP App, A2A, AG-UI); off by default
   gatewayStatus: "gateway:status",

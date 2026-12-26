@@ -24,7 +24,9 @@ export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
     ...session,
     id: crypto.randomUUID(),
     name,
-    // Nothing to resume or undo in a snapshot.
+    // Nothing to resume, decide or undo in a snapshot.
+    runs: undefined,
+    proposals: undefined,
     pendingAnalysis: undefined,
     boundaryEdits: undefined,
     // Marks it as a saved state of the active portfolio: it is listed under

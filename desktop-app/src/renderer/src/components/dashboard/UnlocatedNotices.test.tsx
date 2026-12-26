@@ -47,7 +47,6 @@ describe("rows without a location", () => {
       <MemoryRouter>
         <DataCompletenessBanner
           dealerships={[site(10)]}
-          openReviews={0}
           unlocated={unlocated}
         />
       </MemoryRouter>,
@@ -60,11 +59,7 @@ describe("rows without a location", () => {
   it("stands below the provisional total otherwise", () => {
     renderWithProviders(
       <MemoryRouter>
-        <DataCompletenessBanner
-          dealerships={[site(0)]}
-          openReviews={0}
-          unlocated={unlocated}
-        />
+        <DataCompletenessBanner dealerships={[site(0)]} unlocated={unlocated} />
       </MemoryRouter>,
     );
     expect(pageText()).toContain("Versicherungssumme 750.000 €");
@@ -74,7 +69,7 @@ describe("rows without a location", () => {
   it("shows no banner without a gap", () => {
     renderWithProviders(
       <MemoryRouter>
-        <DataCompletenessBanner dealerships={[site(10)]} openReviews={0} />
+        <DataCompletenessBanner dealerships={[site(10)]} />
       </MemoryRouter>,
     );
     expect(pageText()).not.toContain("verortet");

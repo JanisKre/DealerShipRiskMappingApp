@@ -44,12 +44,13 @@ interface Row {
   prompt_id: string | null;
   prompt_hash: string | null;
   site_id: string | null;
+  run_id: string | null;
   request?: string;
   response?: string;
 }
 
 const SUMMARY_COLUMNS =
-  "id, kind, at, feature, provider, model, endpoint_host, local, status, duration_ms, request_chars, response_chars, image_count, error, resolved_model, input_tokens, output_tokens, cached_input_tokens, prompt_id, prompt_hash, site_id";
+  "id, kind, at, feature, provider, model, endpoint_host, local, status, duration_ms, request_chars, response_chars, image_count, error, resolved_model, input_tokens, output_tokens, cached_input_tokens, prompt_id, prompt_hash, site_id, run_id";
 
 /** Optional fields: present only when stored. */
 function optional<K extends string, V>(
@@ -82,6 +83,7 @@ function toEntry(row: Row): AiLogEntry {
     ...optional("promptId", row.prompt_id),
     ...optional("promptHash", row.prompt_hash),
     ...optional("siteId", row.site_id),
+    ...optional("runId", row.run_id),
   };
 }
 
@@ -126,11 +128,11 @@ export function insertAiLogEntry(
     `INSERT INTO ai_log (kind, at, feature, provider, model, endpoint_host, local, status,
        duration_ms, request_chars, response_chars, image_count, error,
        resolved_model, input_tokens, output_tokens, cached_input_tokens,
-       prompt_id, prompt_hash, site_id, request, response)
+       prompt_id, prompt_hash, site_id, run_id, request, response)
      VALUES (@kind, @at, @feature, @provider, @model, @endpointHost, @local, @status,
        @durationMs, @requestChars, @responseChars, @imageCount, @error,
        @resolvedModel, @inputTokens, @outputTokens, @cachedInputTokens,
-       @promptId, @promptHash, @siteId, @request, @response)`,
+       @promptId, @promptHash, @siteId, @runId, @request, @response)`,
   ).run({
     ...entry,
     local: entry.local ? 1 : 0,
@@ -143,6 +145,7 @@ export function insertAiLogEntry(
     promptId: entry.promptId ?? null,
     promptHash: entry.promptHash ?? null,
     siteId: entry.siteId ?? null,
+    runId: entry.runId ?? null,
   });
   pruneAiLog(pruning);
 }

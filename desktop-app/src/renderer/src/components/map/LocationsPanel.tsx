@@ -79,6 +79,7 @@ import {
   unlocatedInputs,
   useAppStore,
 } from "@renderer/store/appStore";
+import { useWorkDialogStore } from "@renderer/store/workDialogStore";
 import {
   matchLocation,
   matchSnippet,
@@ -900,10 +901,22 @@ export function LocationsPanel({
                   count: unlocated.length,
                 })}
               >
-                <li className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+                <li className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
                   {t("map.locationsPanel.unlocatedTitle", {
                     count: unlocated.length,
                   })}
+                  {!batchRunning && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() =>
+                        useWorkDialogStore.getState().show("addresses")
+                      }
+                    >
+                      <Search />
+                      {t("work.addresses.title")}
+                    </Button>
+                  )}
                 </li>
                 {unlocated.map(({ input, error }) => (
                   <li

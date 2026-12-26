@@ -98,7 +98,7 @@ export function ReviewStrip({
   const reanalyze = useAppStore((s) => s.reanalyzeDealership);
   const reanalyzing = useAppStore((s) => s.analyzingIds.includes(d.id));
   const [busy, setBusy] = useState(false);
-  const reasons = reviewReasons(t, d, dealerships, parameters);
+  const reasons = reviewReasons(d, dealerships, parameters);
   const actions = recommendedActions(reasons, d);
   const aiNote = run.notes?.[d.id];
   const byId = new Map(dealerships.map((x) => [x.id, x]));

@@ -37,6 +37,7 @@ import {
 import { useAppStore } from "@renderer/store/appStore";
 import { num, pct } from "@renderer/lib/format";
 import { Disclosure, Metric } from "./shared";
+import { adoptedBoundary, boundaryAlternatives } from "./boundaryChoice";
 import { candidateLabel, boundaryReviewText } from "./boundaryText";
 import { TileInfo } from "../TileInfo";
 import { BoundaryPreview } from "./BoundaryPreview";
@@ -64,31 +65,6 @@ function withoutExtraComponents(boundary: BoundaryResult): BoundaryResult {
     // Area stays unchanged on error.
   }
   return { ...boundary, source: "manual", polygon, areaSqm };
-}
-
-/**
- * The vehicle outline is only a fallback for sites without a usable cadastre.
- * Next to parcels that already hold most of the vehicles (full stage-1
- * confidence) it is always the worse choice — it follows parked cars into the
- * street — so it is not offered there.
- */
-function weakerVehicleOutline(
-  candidate: BoundaryCandidate,
-  current: BoundaryResult,
-): boolean {
-  return (
-    candidate.provider === "vehicle-hull" &&
-    current.provider === "alkis-vehicle-parcels" &&
-    current.confidence >= 0.75
-  );
-}
-
-function sameGeometry(a: BoundaryCandidate, b: BoundaryResult): boolean {
-  return (
-    a.provider === b.provider &&
-    Math.abs(a.areaSqm - b.areaSqm) < 1 &&
-    a.source === b.source
-  );
 }
 
 export function BoundaryPanel({
@@ -119,13 +95,7 @@ export function BoundaryPanel({
   const [hovered, setHovered] = useState<BoundaryCandidate | null>(null);
   const boundary = d.boundary;
   const others = useMemo(
-    () =>
-      (boundary?.candidates ?? []).filter(
-        (candidate) =>
-          boundary != null &&
-          !sameGeometry(candidate, boundary) &&
-          !weakerVehicleOutline(candidate, boundary),
-      ),
+    () => (boundary ? boundaryAlternatives(boundary) : []),
     [boundary],
   );
   const frame = useMemo(
@@ -159,25 +129,7 @@ export function BoundaryPanel({
     // Choosing a computed candidate is a reviewer's decision: it counts as
     // confirmed, and the vehicles are recounted inside it.
     return run(async () => {
-      await updateBoundary(d.id, {
-        ...boundary!,
-        source: candidate.source,
-        role: candidate.role,
-        provider: candidate.provider,
-        polygon: candidate.polygon,
-        areaSqm: candidate.areaSqm,
-        confidence: candidate.confidence,
-        label: candidate.label,
-        evidence: candidate.evidence ?? boundary!.evidence,
-        quality: {
-          ...(candidate.quality ?? boundary!.quality ?? { reasons: [] }),
-          reasons: [
-            `chosen manually from the boundary suggestions (${candidate.provider ?? candidate.source})`,
-          ],
-        } as BoundaryResult["quality"],
-        reviewRequired: false,
-        confirmedAt: new Date().toISOString(),
-      });
+      await updateBoundary(d.id, adoptedBoundary(boundary!, candidate));
       await saveBoundaryEdit(d.id);
       notify.success(
         t("dashboard.detailDialog.boundaryAdopted", {

@@ -1,4 +1,10 @@
 import { AI_BLOCKED_BY_POLICY } from "./policy";
+import {
+  RUN_MAX_TRIES,
+  type FailureCause,
+  type RunFailure,
+  type RunUsage,
+} from "./agent-runs";
 import { REVIEW_REASONS, type ReviewReason } from "./review-plan";
 import {
   SCREENING_DEFAULT_BUDGET,
@@ -14,7 +20,8 @@ import {
  * 2. optionally, the AI site questions on the aerial images, only when an
  *    engine is set up, the AI policy allows it and the model reads images;
  *    within a budget of AI calls and images, stopping on a policy block and
- *    after N failures in a row (the user's budget from the settings, lowered
+ *    after N failures in a row, with one more try for a location that failed
+ *    for a passing reason (the user's budget from the settings, lowered
  *    by the machine-wide policy; shared/screening-budget.ts);
  * 3. the review queue (the same fixed rules as "Prüfung starten");
  * 4. a summary of what needs a human.
@@ -56,6 +63,8 @@ export const SCREENING_AI_STOP_REASONS = [
   "budgetCalls",
   "budgetImages",
   "policyBlocked",
+  /** Key, address or model do not work: the same for every location. */
+  "setup",
   "failures",
   "stopped",
 ] as const;
@@ -67,7 +76,6 @@ export interface ScreeningAiCounter {
   calls: number;
   images: number;
   answered: number;
-  failed: number;
   consecutiveFailures: number;
 }
 
@@ -78,7 +86,7 @@ export interface ScreeningAiCounter {
 export function aiStopBeforeCall(
   counter: ScreeningAiCounter,
   budget: ScreeningBudget,
-): Exclude<ScreeningAiStopReason, "done" | "policyBlocked" | "stopped"> | null {
+): "failures" | "budgetCalls" | "budgetImages" | null {
   if (counter.consecutiveFailures >= budget.maxConsecutiveFailures)
     return "failures";
   if (counter.calls + 1 > budget.maxAiCalls) return "budgetCalls";
@@ -91,6 +99,29 @@ export function aiStopBeforeCall(
 export function isPolicyBlock(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error);
   return text.includes(AI_BLOCKED_BY_POLICY);
+}
+
+/**
+ * Why a request failed, from the message that reaches the window (an IPC
+ * error carries nothing else). What is not recognised counts as this
+ * location's own problem and is not tried again.
+ */
+export function failureCause(error: unknown): FailureCause {
+  if (isPolicyBlock(error)) return "policy";
+  const text = error instanceof Error ? error.message : String(error);
+  if (
+    /\b(408|425|429|5\d\d)\b|time(d)? ?out|ETIMEDOUT|ECONNRESET|ENOTFOUND|network|fetch failed|request failed|overloaded|rate.?limit/i.test(
+      text,
+    )
+  )
+    return "temporary";
+  if (
+    /\b(401|403)\b|api.?key|unauthori[sz]ed|not configured|not set up|model.*not found|ECONNREFUSED|OLLAMA_UNREACHABLE/i.test(
+      text,
+    )
+  )
+    return "setup";
+  return "content";
 }
 
 export interface ScreeningReport {
@@ -121,6 +152,8 @@ export interface ScreeningReport {
         images: number;
         /** Analysed locations the run did not get to (budget, stop). */
         notAsked: number;
+        /** Tokens as the provider reported them; absent when unknown. */
+        tokens?: number;
       };
   review: {
     /** Locations with open review points, highest hail EAL first. */
@@ -183,6 +216,14 @@ export interface ScreeningDeps {
   >;
   /** Asks the site questions for one location and saves the answers. */
   askSite: (id: string) => Promise<void>;
+  /**
+   * What the run has really sent so far, all parts of a resumed run
+   * included. The budget is counted on it: one location can take more than
+   * one request. Without it every location counts as one.
+   */
+  usage?: () => Promise<RunUsage>;
+  /** Called when a location failed, with the attempts it has had. */
+  onFailure?: (id: string, failure: RunFailure) => void;
   /** The review queue after the run, with the reasons it holds. */
   reviewQueue: () => ScreeningReport["review"];
   stopRequested: () => boolean;
@@ -209,7 +250,12 @@ export function countReviewReasons(
 /** Runs the pipeline once; never throws for a failed AI request. */
 export async function runScreening(
   deps: ScreeningDeps,
-  options: { ai: boolean; budget?: ScreeningBudget },
+  options: {
+    ai: boolean;
+    budget?: ScreeningBudget;
+    /** A resumed run: attempts already made per location. */
+    failures?: Readonly<Record<string, RunFailure>>;
+  },
 ): Promise<ScreeningReport> {
   const now = deps.now ?? Date.now;
   const startedAt = now();
@@ -246,13 +292,31 @@ export async function runScreening(
         calls: 0,
         images: 0,
         answered: 0,
-        failed: 0,
         consecutiveFailures: 0,
       };
       let stopReason: ScreeningAiStopReason = "done";
-      let asked = 0;
+      const tries = new Map(
+        Object.entries(options.failures ?? {}).map(([id, f]) => [id, f.tries]),
+      );
+      const failures = new Map<string, FailureCause>();
+      let tokens: number | undefined;
+      const account = async (): Promise<void> => {
+        const usage = await deps.usage?.();
+        if (!usage) return;
+        counter.calls = usage.requests;
+        counter.images = usage.images;
+        tokens = usage.inputTokens + usage.outputTokens;
+      };
+      await account();
+      const asked = new Set<string>();
+      // A location that failed for a passing reason gets one more try, after
+      // the others: by then the trouble may be over.
+      const queue = plan.ids.filter(
+        (id) => (tries.get(id) ?? 0) < RUN_MAX_TRIES,
+      );
       deps.onProgress?.("ai", 0, plan.ids.length);
-      for (const id of plan.ids) {
+      for (let i = 0; i < queue.length; i++) {
+        const id = queue[i];
         if (deps.stopRequested()) {
           stopped = true;
           stopReason = "stopped";
@@ -263,32 +327,44 @@ export async function runScreening(
           stopReason = limit;
           break;
         }
-        asked++;
+        asked.add(id);
         counter.calls++;
         counter.images += SCREENING_IMAGES_PER_CALL;
         try {
           await deps.askSite(id);
+          failures.delete(id);
           counter.answered++;
           counter.consecutiveFailures = 0;
         } catch (error) {
-          counter.failed++;
+          const cause = failureCause(error);
+          const attempt = (tries.get(id) ?? 0) + 1;
+          tries.set(id, attempt);
+          failures.set(id, cause);
+          deps.onFailure?.(id, { tries: attempt, cause });
           counter.consecutiveFailures++;
-          if (isPolicyBlock(error)) {
+          if (cause === "policy") {
             stopReason = "policyBlocked";
             break;
           }
+          if (cause === "setup") {
+            stopReason = "setup";
+            break;
+          }
+          if (cause === "temporary" && attempt < RUN_MAX_TRIES) queue.push(id);
         }
-        deps.onProgress?.("ai", asked, plan.ids.length);
+        await account();
+        deps.onProgress?.("ai", asked.size, plan.ids.length);
       }
       ai = {
         ran: true,
         stopReason,
-        asked,
+        asked: asked.size,
         answered: counter.answered,
-        failed: counter.failed,
+        failed: failures.size,
         calls: counter.calls,
         images: counter.images,
-        notAsked: plan.ids.length - asked,
+        notAsked: plan.ids.length - asked.size,
+        ...(tokens ? { tokens } : {}),
       };
     }
   }

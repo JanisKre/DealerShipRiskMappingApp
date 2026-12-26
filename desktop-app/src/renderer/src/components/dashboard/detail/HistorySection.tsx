@@ -5,6 +5,7 @@ import { type TFunction } from "i18next";
 import { formatDateTime, isoDate } from "@renderer/lib/format";
 import {
   IMAGERY_RECOUNT,
+  changeOrigin,
   type AnalyzedDealership,
   type DealershipChange,
 } from "@shared/types";
@@ -155,10 +156,36 @@ export function HistorySection({
               </time>
               <span className="min-w-0">
                 {changeText(t, change)}
-                {change.editor && (
+                {changeOrigin(change) !== "person" &&
+                  change.kind !== "analyzed" && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ·{" "}
+                      {t(`work.origin.${changeOrigin(change)}`, {
+                        context: change.editor ? "by" : undefined,
+                        name: change.editor,
+                      })}
+                    </span>
+                  )}
+                {change.kind === "analyzed" && change.origin === "agent" && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {t("work.origin.agentStarted")}
+                  </span>
+                )}
+                {change.editor && changeOrigin(change) === "person" && (
                   <span className="text-muted-foreground">
                     {" "}
                     · {change.editor}
+                  </span>
+                )}
+                {change.openPoints && (
+                  <span className="block text-muted-foreground">
+                    {t("work.checkedPoints", {
+                      points: change.openPoints
+                        .map((r) => t(`review.reason.${r}`))
+                        .join(", "),
+                    })}
                   </span>
                 )}
                 {change.reason && (

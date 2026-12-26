@@ -12,8 +12,6 @@ import {
   reviewReasons,
 } from "./reviewQueue";
 
-const t = ((key: string) => key) as unknown as TFunction;
-
 function site(
   id: string,
   patch: Partial<AnalyzedDealership> = {},
@@ -44,7 +42,7 @@ const boundary = {
 describe("review queue", () => {
   it("names the open points of a location", () => {
     expect(
-      reviewReasons(t, site("a"), [site("a")], DEFAULT_RISK_PARAMETERS),
+      reviewReasons(site("a"), [site("a")], DEFAULT_RISK_PARAMETERS),
     ).toEqual([]);
     const flagged = site("b", {
       boundary,
@@ -68,9 +66,10 @@ describe("review queue", () => {
         },
       } as unknown as AnalyzedDealership["detection"],
     });
-    expect(
-      reviewReasons(t, flagged, [flagged], DEFAULT_RISK_PARAMETERS),
-    ).toEqual(["boundary", "imagery"]);
+    expect(reviewReasons(flagged, [flagged], DEFAULT_RISK_PARAMETERS)).toEqual([
+      "boundary",
+      "imagery",
+    ]);
   });
 
   it("drops reviewed locations until their result changes", () => {
@@ -110,10 +109,7 @@ describe("review queue", () => {
     });
     const clean = site("h");
     const all = [low, high, done, clean];
-    expect(buildReviewQueue(t, all, DEFAULT_RISK_PARAMETERS)).toEqual([
-      "f",
-      "e",
-    ]);
+    expect(buildReviewQueue(all, DEFAULT_RISK_PARAMETERS)).toEqual(["f", "e"]);
   });
 
   it("finds the next open stop of a run", () => {
@@ -185,7 +181,6 @@ describe("review recommendations", () => {
   it("gives the AI order only reasons, ranks and provenance", () => {
     const flagged = site("b", { boundary, notes: "geheime Notiz" });
     const items = reviewPlanItems(
-      t,
       ["b", "missing"],
       [flagged],
       DEFAULT_RISK_PARAMETERS,
@@ -249,12 +244,12 @@ describe("review points from stored observations", () => {
       siteAnswers: [mismatch, unusable],
       handCounts: [handCount],
     });
-    expect(reviewReasons(t, d, [d], DEFAULT_RISK_PARAMETERS)).toEqual([
+    expect(reviewReasons(d, [d], DEFAULT_RISK_PARAMETERS)).toEqual([
       "boundaryAi",
       "imageUnusableAi",
       "handCount",
     ]);
-    expect(buildReviewQueue(t, [d], DEFAULT_RISK_PARAMETERS)).toEqual(["j"]);
+    expect(buildReviewQueue([d], DEFAULT_RISK_PARAMETERS)).toEqual(["j"]);
     expect(
       recommendedActions(["boundaryAi", "imageUnusableAi", "handCount"], d),
     ).toEqual(["correctBoundary", "reanalyze", "checkHandCount"]);
@@ -296,7 +291,6 @@ describe("review points from stored observations", () => {
     expect(isReviewCurrent(reviewedAfter)).toBe(true);
     expect(
       buildReviewQueue(
-        t,
         [reviewedBefore, reviewedAfter],
         DEFAULT_RISK_PARAMETERS,
       ),
@@ -305,7 +299,7 @@ describe("review points from stored observations", () => {
 
   it("passes the new reasons to the AI order", () => {
     const d = site("n", { boundary: settled, handCounts: [handCount] });
-    const [item] = reviewPlanItems(t, ["n"], [d], DEFAULT_RISK_PARAMETERS);
+    const [item] = reviewPlanItems(["n"], [d], DEFAULT_RISK_PARAMETERS);
     expect(item.reasons).toEqual(["handCount"]);
   });
 });

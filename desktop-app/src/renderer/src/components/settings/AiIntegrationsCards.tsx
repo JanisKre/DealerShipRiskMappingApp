@@ -235,6 +235,7 @@ function AiLogDetailFacts({
         id: [detail.promptId, detail.promptHash].filter(Boolean).join(" · "),
       }),
     detail.siteId && t("aiLog.site", { id: detail.siteId }),
+    detail.runId && t("aiLog.run", { id: detail.runId }),
   ].filter((line): line is string => Boolean(line));
   if (lines.length === 0) return null;
   return (

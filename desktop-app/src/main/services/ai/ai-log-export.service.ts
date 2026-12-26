@@ -39,6 +39,7 @@ export const AI_LOG_CSV_COLUMNS = [
   "promptId",
   "promptHash",
   "siteId",
+  "runId",
   "error",
   "request",
   "response",

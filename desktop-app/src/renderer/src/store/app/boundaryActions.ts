@@ -4,6 +4,7 @@ import { countedWaybackVersion } from "@shared/imagery-wayback";
 import { attachVehicleTimeline } from "@shared/vehicle-timeline";
 import { BOUNDARY_UNDO_LIMIT, IMAGERY_RECOUNT } from "@shared/types";
 import { scoreAndCommit } from "./commit";
+import { reviewReasons } from "@shared/review-queue";
 import { withManualCount } from "@shared/recompute-site";
 import type {
   AnalyzedDealership,
@@ -336,7 +337,14 @@ export function boundaryActions(
     markReviewed: async (id) => {
       const d = get().dealerships.find((x) => x.id === id);
       if (!d) return;
-      get().upsertDealership(withChange(d, { kind: "reviewed" }));
+      // What was open is kept with it: a later reader sees what was checked.
+      const openPoints = reviewReasons(d, get().dealerships, get().parameters);
+      get().upsertDealership(
+        withChange(d, {
+          kind: "reviewed",
+          ...(openPoints.length > 0 ? { openPoints } : {}),
+        }),
+      );
       await get().saveSession();
     },
 

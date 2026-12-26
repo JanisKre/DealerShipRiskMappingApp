@@ -274,18 +274,18 @@ export function MapPage(): React.JSX.Element {
   const boundaryReviewCount = boundaryReviewIds.length;
   // The Dashboard's review queue: the one number both pages show.
   const reviewQueue = useMemo(
-    () => buildReviewQueue(t, dealerships, parameters),
-    [t, dealerships, parameters],
+    () => buildReviewQueue(dealerships, parameters),
+    [dealerships, parameters],
   );
   const reviewQueueBoundaries = useMemo(() => {
     const byId = new Map(dealerships.map((d) => [d.id, d]));
     return reviewQueue.filter((id) => {
       const d = byId.get(id);
       return d
-        ? reviewReasons(t, d, dealerships, parameters).includes("boundary")
+        ? reviewReasons(d, dealerships, parameters).includes("boundary")
         : false;
     }).length;
-  }, [t, reviewQueue, dealerships, parameters]);
+  }, [reviewQueue, dealerships, parameters]);
   // Fallback circles among them: the least reliable kind, named on their own.
   const fallbackReviewCount = useMemo(
     () =>

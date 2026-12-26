@@ -205,6 +205,20 @@ export const SiteAnswerSchema = z.object({
    * example image sent along, if any. Thresholds hold for one of these.
    */
   questionSet: z.string().max(40).optional(),
+  /**
+   * Model answers: an earlier answer of the same engine that opened a review
+   * point and that this one contradicts. Asking again does not settle the
+   * point; a person does (shared/review-signals.ts).
+   */
+  earlier: z
+    .object({
+      value: z.string().max(20),
+      at: z.string().max(40),
+      model: z.string().max(200).optional(),
+      imageCapturedAt: z.string().max(40).nullable().optional(),
+      imageUsable: z.boolean().optional(),
+    })
+    .optional(),
 });
 export type SiteAnswer = z.infer<typeof SiteAnswerSchema>;
 
@@ -223,6 +237,32 @@ function slot(a: SiteAnswer): string {
   return `${a.question}|${a.source}|${a.source === "model" ? (a.engine ?? "") : ""}`;
 }
 
+/** The answer, or the one before it, when it opened a review point. */
+function objectionOf(a: SiteAnswer): SiteAnswer["earlier"] {
+  const objects =
+    (a.question === "boundaryFits" && modelValue(a, undefined) === "no") ||
+    a.imageUsable === false;
+  if (!objects) return a.earlier;
+  return {
+    value: modelValue(a, undefined),
+    at: a.at,
+    ...(a.model ? { model: a.model } : {}),
+    ...(a.imageCapturedAt === undefined
+      ? {}
+      : { imageCapturedAt: a.imageCapturedAt }),
+    ...(a.imageUsable === undefined ? {} : { imageUsable: a.imageUsable }),
+  };
+}
+
+function keepObjection(
+  before: SiteAnswer | undefined,
+  now: SiteAnswer,
+): SiteAnswer {
+  if (!before || now.source !== "model") return now;
+  const earlier = objectionOf(before);
+  return earlier ? { ...now, earlier } : now;
+}
+
 /** Stores answers: each replaces the earlier one in its slot. */
 export function mergeAnswers(
   existing: readonly SiteAnswer[] | undefined,
@@ -232,7 +272,7 @@ export function mergeAnswers(
   for (const a of existing ?? []) bySlot.set(slot(a), a);
   for (const a of incoming) {
     if (!isValidValue(a.question, a.value)) continue;
-    bySlot.set(slot(a), a);
+    bySlot.set(slot(a), keepObjection(bySlot.get(slot(a)), a));
   }
   return [...bySlot.values()].slice(-SITE_ANSWERS_MAX);
 }

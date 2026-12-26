@@ -10,7 +10,7 @@ vi.mock("./database", async (importOriginal) => ({
   getDb: () => state.db,
 }));
 
-import { migrateDatabase } from "./database";
+import { migrateDatabase, SCHEMA_VERSION } from "./database";
 import {
   allAiLogEntries,
   clearAiLog,
@@ -55,21 +55,23 @@ describe("AI record book migration (schema 8)", () => {
          'claude-x', 'api.anthropic.com', 0, 'ok', 900, 4, 2, 0, NULL,
          'q', 'a')`,
     ).run();
-    migrateDatabase(db, 7, { toVersion: 8 });
+    migrateDatabase(db, 7);
     state.db = db;
 
     const [old] = listAiLog().entries;
     expect(old).toMatchObject({ kind: "model", feature: "llm:stream:chat" });
     expect(old).not.toHaveProperty("inputTokens");
     expect(old).not.toHaveProperty("siteId");
-    expect(Number(db.pragma("user_version", { simple: true }))).toBe(8);
+    expect(Number(db.pragma("user_version", { simple: true }))).toBe(
+      SCHEMA_VERSION,
+    );
   });
 });
 
 describe("AI record book persistence", () => {
   beforeEach(() => {
     state.db = new Database(":memory:");
-    migrateDatabase(state.db, 0, { toVersion: 8 });
+    migrateDatabase(state.db, 0);
   });
 
   it("stores tokens, the reported model, prompt and location", () => {
@@ -82,6 +84,7 @@ describe("AI record book persistence", () => {
         promptId: "evidenceMemo@1",
         promptHash: "0123456789abcdef",
         siteId: "site-7",
+        runId: "run-1",
       }),
       NO_LIMIT,
     );
@@ -94,6 +97,7 @@ describe("AI record book persistence", () => {
       promptId: "evidenceMemo@1",
       promptHash: "0123456789abcdef",
       siteId: "site-7",
+      runId: "run-1",
     });
     expect(getAiLogEntry(stored.id)).toMatchObject({
       siteId: "site-7",

@@ -29,8 +29,9 @@ export function useReviewRun({
   /**
    * Starts the run on the fixed queue, or in the order of an optional AI
    * proposal (merged into the current queue, so it always covers it).
+   * `only` limits it to these locations (one step of the work status).
    */
-  start: (plan?: ReviewPlan) => void;
+  start: (plan?: ReviewPlan, only?: readonly string[]) => void;
   /**
    * Asks the AI for an order and starts the run with it. When the AI fails,
    * the run starts in the fixed order and a toast says so.
@@ -50,14 +51,16 @@ export function useReviewRun({
   const [planning, setPlanning] = useState(false);
 
   const openCount = useMemo(
-    () =>
-      analyzing ? null : buildReviewQueue(t, dealerships, parameters).length,
-    [t, dealerships, parameters, analyzing],
+    () => (analyzing ? null : buildReviewQueue(dealerships, parameters).length),
+    [dealerships, parameters, analyzing],
   );
 
-  function start(plan?: ReviewPlan): void {
+  function start(plan?: ReviewPlan, only?: readonly string[]): void {
     const state = useAppStore.getState();
-    const fixed = buildReviewQueue(t, state.dealerships, state.parameters);
+    const wanted = only && new Set(only);
+    const fixed = buildReviewQueue(state.dealerships, state.parameters).filter(
+      (id) => !wanted || wanted.has(id),
+    );
     if (fixed.length === 0) {
       notify.info(t("review.empty"));
       return;
@@ -71,7 +74,7 @@ export function useReviewRun({
   async function startWithAiOrder(): Promise<void> {
     if (planning) return;
     const state = useAppStore.getState();
-    const fixed = buildReviewQueue(t, state.dealerships, state.parameters);
+    const fixed = buildReviewQueue(state.dealerships, state.parameters);
     if (fixed.length < 2) {
       start();
       return;
@@ -80,7 +83,6 @@ export function useReviewRun({
     try {
       const plan = await window.api.proposeReviewOrder({
         items: reviewPlanItems(
-          t,
           fixed.slice(0, REVIEW_PLAN_MAX_ITEMS),
           state.dealerships,
           state.parameters,

@@ -6,7 +6,14 @@ import {
   type AgentCommandResult,
   type AppState as WindowState,
 } from "@shared/agent-control";
+import { geocodePrecision } from "@renderer/components/upload/importPreview";
+import {
+  isValidChange,
+  proposalBasis,
+  type ProposalChange,
+} from "@shared/proposals";
 import type { AppState } from "@renderer/store/appStore";
+import { markAnalysis } from "@renderer/store/app/helpers";
 
 /**
  * Carries out a remote-control command from the agent gateway (MCP) in the
@@ -14,8 +21,9 @@ import type { AppState } from "@renderer/store/appStore";
  * and of the stores themselves so it is unit-tested on its own; the bridge
  * component (`AgentControlBridge`) supplies the live stores and the router.
  *
- * Nothing here takes a path, a URL or free text: a command names a saved
- * portfolio, locations of the open portfolio and a page.
+ * Nothing here takes a path or a URL: a command names a saved portfolio,
+ * locations of the open portfolio and a page. Only a proposed change carries
+ * values, and it lands on the user's list, not in the data.
  */
 
 type AppActions = Pick<
@@ -34,6 +42,8 @@ type AppActions = Pick<
   | "resumeAnalysis"
   | "retryFailedAnalyses"
   | "cancelAnalysis"
+  | "failedInputs"
+  | "addProposals"
 >;
 
 export interface ControlDeps {
@@ -46,6 +56,11 @@ export interface ControlDeps {
   pathname: () => string;
   navigate: (route: string) => void;
   listPortfolios: () => Promise<Array<{ id: string }>>;
+  /** The first hit for an address, ranked with the location's name. */
+  findAddress?: (
+    address: string,
+    name: string,
+  ) => Promise<{ lat: number; lon: number; label: string } | null>;
   /** The screening run (lib/screeningRun.ts); missing in tests without it. */
   screening?: {
     state: () => NonNullable<WindowState["screening"]>;
@@ -88,6 +103,65 @@ function inBackground(run: Promise<unknown>): void {
   run.catch((error: unknown) => {
     console.error("Analysis started by remote control failed:", error);
   });
+}
+
+/**
+ * Puts another program's change on the user's list. Nothing at the location
+ * changes; the user accepts or rejects it in the app.
+ */
+async function propose(
+  command: Extract<AgentCommand, { type: "proposeChange" }>,
+  deps: ControlDeps,
+): Promise<{ added: number } | Extract<AgentCommandResult, { ok: false }>> {
+  const s = deps.app();
+  // Imported rows without a place can be meant as well.
+  const stored = new Set(s.dealerships.map((d) => d.id));
+  const targets = [
+    ...s.dealerships,
+    ...s.pendingAnalysis.filter((p) => !stored.has(p.id)),
+    ...Object.values(s.failedInputs).filter((p) => !stored.has(p.id)),
+  ];
+  const match = resolveLocationRef(
+    [...new Map(targets.map((x) => [x.id, x])).values()],
+    command.location,
+  );
+  if ("error" in match)
+    return {
+      ok: false,
+      error: match.error,
+      detail: command.location.slice(0, 300),
+    };
+  const target = match.found;
+  let change: ProposalChange;
+  if (command.change.kind === "address") {
+    const { address } = command.change;
+    const hit = await deps.findAddress?.(address, target.name);
+    if (!hit) return { ok: false, error: "addressNotFound" };
+    change = {
+      kind: "address",
+      address,
+      lat: hit.lat,
+      lon: hit.lon,
+      exact: geocodePrecision(address, hit.label).kind === "exact",
+    };
+  } else change = command.change;
+  if (!isValidChange(change)) return { ok: false, error: "invalidChange" };
+  if (change.kind === "reanalyse" && !stored.has(target.id))
+    return { ok: false, error: "invalidChange" };
+  const added = await s.addProposals([
+    {
+      id: crypto.randomUUID(),
+      siteId: target.id,
+      at: new Date().toISOString(),
+      source: "agent",
+      ...(command.by ? { by: command.by } : {}),
+      change,
+      ...(command.reason ? { reason: command.reason } : {}),
+      basis: proposalBasis(change, target),
+      status: "open",
+    },
+  ]);
+  return { added };
 }
 
 export async function executeAgentCommand(
@@ -156,6 +230,7 @@ export async function executeAgentCommand(
           }
           ids.add(match.found.id);
         }
+        markAnalysis({ origin: "agent" });
         inBackground(s.reanalyzeDealerships([...ids]));
         return done(ids.size);
       }
@@ -163,6 +238,7 @@ export async function executeAgentCommand(
         if (s.dealerships.length === 0) {
           return { ok: false, error: "nothingToAnalyse" };
         }
+        markAnalysis({ origin: "agent" });
         inBackground(s.reanalyzeDealerships(s.dealerships.map((d) => d.id)));
         return done(s.dealerships.length);
       }
@@ -170,16 +246,19 @@ export async function executeAgentCommand(
       // then locations that never got a result.
       if (s.pendingAnalysis.length > 0) {
         const waiting = s.pendingAnalysis.length;
+        markAnalysis({ origin: "agent" });
         inBackground(s.resumeAnalysis());
         return done(waiting);
       }
       const failed = Object.keys(s.analysisErrors).length;
       if (failed > 0) {
+        markAnalysis({ origin: "agent" });
         inBackground(s.retryFailedAnalyses());
         return done(failed);
       }
       const open = s.dealerships.filter((d) => d.risk == null).map((d) => d.id);
       if (open.length === 0) return { ok: false, error: "nothingToAnalyse" };
+      markAnalysis({ origin: "agent" });
       inBackground(s.reanalyzeDealerships(open));
       return done(open.length);
     }
@@ -191,6 +270,16 @@ export async function executeAgentCommand(
       if (screening) deps.screening?.stop();
       else s.cancelAnalysis();
       return done();
+    }
+
+    case "proposeChange": {
+      const outcome = await propose(command, deps);
+      if ("ok" in outcome) return outcome;
+      return {
+        ok: true,
+        state: readWindowState(deps),
+        proposed: outcome.added,
+      };
     }
 
     case "runScreening": {

@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { AiLogDetail } from "@shared/ai-log";
 import {
+  aiRunUsage,
   configureAiLog,
   promptHashOf,
   recordAiCall,
   recordToolCall,
   withAiFeature,
   withAiPrompt,
+  withAiRun,
   withAiSite,
 } from "./ai-log.service";
 
@@ -115,5 +117,43 @@ describe("recordToolCall", () => {
       endpoint: "127.0.0.1:47821",
     });
     expect(logged).toHaveLength(0);
+  });
+});
+
+describe("aiRunUsage", () => {
+  const call = (): void =>
+    recordAiCall({
+      provider: "local",
+      model: "m",
+      baseUrl: "http://localhost:11434/v1",
+      messages: [{ role: "user", content: "x" }],
+      startedAt: Date.now(),
+      imageCount: 1,
+      usage: { inputTokens: 100, outputTokens: 10 },
+    });
+
+  it("counts every request of a run, also with the record book off", () => {
+    capture(false);
+    withAiRun("run-a", () => {
+      call();
+      call();
+    });
+    withAiRun("run-b", call);
+    call();
+    expect(logged).toEqual([]);
+    expect(aiRunUsage("run-a")).toEqual({
+      requests: 2,
+      images: 2,
+      inputTokens: 200,
+      outputTokens: 20,
+    });
+    expect(aiRunUsage("run-b").requests).toBe(1);
+    expect(aiRunUsage("unknown").requests).toBe(0);
+  });
+
+  it("files the run with the request", () => {
+    capture();
+    withAiRun("run-c", call);
+    expect(logged[0]).toMatchObject({ runId: "run-c" });
   });
 });

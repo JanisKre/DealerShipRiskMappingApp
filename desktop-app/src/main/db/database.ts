@@ -10,7 +10,7 @@ import { getCacheDb } from "./cache-database";
  * Tables are created by versioned, transactional migrations.
  */
 let db: Database.Database | null = null;
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 /** First schema without the API and tile cache (now `cache-database.ts`). */
 const SCHEMA_WITHOUT_CACHE = 5;
 
@@ -298,6 +298,9 @@ const MIGRATIONS: Record<number, Migration> = {
     ALTER TABLE ai_log ADD COLUMN site_id TEXT;
     CREATE INDEX IF NOT EXISTS ai_log_at ON ai_log (at);
   `),
+  // The run a request belongs to (shared/agent-runs.ts), so the record book
+  // shows what one run sent.
+  9: (database) => database.exec("ALTER TABLE ai_log ADD COLUMN run_id TEXT;"),
 };
 
 /**

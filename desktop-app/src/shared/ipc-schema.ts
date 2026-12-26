@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RunIdSchema, RunUsageSchema } from "./agent-runs";
 import { A2UI_MAX_TOWNS, A2uiSurfaceSchema } from "./a2ui";
 import {
   ADDRESS_REPAIR_MAX_ROWS,
@@ -629,7 +630,10 @@ export const ipcRequest = {
     boundary: BoundaryResultSchema.optional(),
     /** Another engine than the configured one (comparison). */
     engine: DecisionEngineSchema.optional(),
+    /** The run that asks, for its budget and the record book. */
+    runId: RunIdSchema.optional(),
   }),
+  "ai:runUsage": z.object({ runId: RunIdSchema }),
   "decisions:test": z.object({ engine: DecisionEngineSchema.optional() }),
   "decisions:engine": z.void(),
   "decisions:localModels": z.void(),
@@ -936,6 +940,7 @@ export const ipcResponse = {
   "llm:siteCheck": SiteCheckResultSchema,
   "llm:boundaryOpinion": BoundaryOpinionSchema,
   "decisions:answer": DecisionRunSchema,
+  "ai:runUsage": RunUsageSchema,
   "decisions:test": z.object({
     ok: z.boolean(),
     engine: DecisionEngineSchema,

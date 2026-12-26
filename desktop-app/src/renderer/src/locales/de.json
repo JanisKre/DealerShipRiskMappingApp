@@ -2035,6 +2035,11 @@
         "what": "Welche Bestandsstandorte dieselben Hagelunwetter treffen, wie groß der Schaden eines Hagelunwetters werden kann und was jeder Standort im Neugeschäft dazu beiträgt.",
         "how": "Die Standorte durchlaufen einen Katalog simulierter Hagelunwetter. Ein Hagelunwetter beschädigt ein Gelände mit einer Wahrscheinlichkeit, die von seiner Stärke am Gelände und von der Platzgröße abhängt; der Schaden ist Fahrzeuge × mittlerer Schaden je Fahrzeug, abzüglich Selbstbehalt, bis zur Höchstentschädigung. Standorte, die überwiegend dieselben Hagelunwetter treffen, bilden ein Cluster. Klasse: mittlerer Schaden des Clusters in den schlechtesten {{tail}} der Jahre gegen den des ganzen Portfolios (mittel ab {{mid}}, hoch ab {{high}}). Neugeschäft wird Standort für Standort geprüft: rot = hohe Hagelgefährdung und hohe Kumulation, gelb = eines von beiden, grün = keines. Abgelehnte Standorte zählen nicht. {{model}}",
         "limits": "Das Modell beruht auf einer kurzen Radarreihe, regionale Unterschiede sind daher unsicher. Die Klassen sind relativ zu diesem Portfolio, keine festen Euro-Grenzen. Screening-Hinweise, keine Zeichnungs- oder Preisentscheidung."
+      },
+      "workStatus": {
+        "what": "Wie viele Standorte des ganzen Bestands bereit für deine Entscheidung sind und was bei den anderen noch offen ist. Jeder Standort zählt einmal, beim ersten offenen Schritt.",
+        "how": "Prüffertig heißt: Es gibt ein Ergebnis und kein Prüfpunkt ist offen, oder du hast den Standort als geprüft markiert. Die Reihenfolge ist Adresse, Analyse, Grenze, übrige Hinweise.",
+        "limits": "Prüffertig sagt nichts darüber, ob das Risiko gut ist. Fehlende Vertragsdaten werden genannt, halten einen Standort aber nicht zurück."
       }
     },
     "table": {
@@ -2082,10 +2087,7 @@
       "unlocatedHint": "Nicht verortete Zeilen fehlen in allen Zahlen unten; der Bericht nennt sie gesondert. Du findest sie auf der Karte in der Standortliste.",
       "provisional_one": "Vorläufig: {{count}} von {{total}} Standorten hat noch keine Fahrzeugzahl",
       "provisional_other": "Vorläufig: {{count}} von {{total}} Standorten haben noch keine Fahrzeugzahl",
-      "provisionalHint": "Die Hagel-EAL unten summiert nur Standorte mit gezählten Fahrzeugen und ist deshalb unvollständig. Exposure aus Flächenschätzungen ist mit ≈ markiert.",
-      "reviewsOpen_one": "{{count}} Prüfpunkt ist noch offen",
-      "reviewsOpen_other": "{{count}} Prüfpunkte sind noch offen",
-      "reviewsOpenHint": "Grenzen und Fahrzeugzahlen dieser Standorte sind maschinell bestimmt und noch nicht geprüft."
+      "provisionalHint": "Die Hagel-EAL unten summiert nur Standorte mit gezählten Fahrzeugen und ist deshalb unvollständig. Exposure aus Flächenschätzungen ist mit ≈ markiert."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} Zeile nicht verortet",
@@ -3209,7 +3211,8 @@
     "aiOrderFailed": "KI-Reihenfolge nicht verfügbar",
     "aiOrderFallback": "Die Prüfung startet in der festen Reihenfolge.",
     "progress": "Standort {{position}} von {{total}} · {{done}} erledigt",
-    "marked": "„{{name}}“ als geprüft markiert"
+    "marked": "„{{name}}“ als geprüft markiert",
+    "aiObservationContradicted": "KI-Beobachtung von {{model}}, {{date}}; eine spätere Antwort widerspricht"
   },
   "hailHistory": {
     "title": "Hagelhistorie",
@@ -3860,7 +3863,8 @@
       "budgetImages": "Bildbudget erreicht",
       "policyBlocked": "von der KI-Richtlinie blockiert",
       "failures": "zu viele Fehler in Folge",
-      "stopped": "angehalten"
+      "stopped": "angehalten",
+      "setup": "KI nicht erreichbar oder nicht richtig eingerichtet"
     },
     "todoTitle": "Was du dir ansehen musst",
     "todoNone": "Nichts offen: Keine Prüfpunkte, keine fehlgeschlagenen Analysen.",
@@ -4041,7 +4045,8 @@
     "summary": "Jede Anfrage an einen KI-Anbieter, gespeichert nur auf diesem Computer.",
     "summaryOff": "Aus: Anfragen werden nicht protokolliert.",
     "summaryCount_one": "{{total}} Anfrage protokolliert",
-    "summaryCount_other": "{{total}} Anfragen protokolliert"
+    "summaryCount_other": "{{total}} Anfragen protokolliert",
+    "run": "Lauf {{id}}"
   },
   "mcpServers": {
     "title": "Eigene Datenquellen im Chat (MCP)",
@@ -4137,7 +4142,8 @@
     "startedAnalysis_one": "Analyse für {{count}} Standort gestartet",
     "startedAnalysis_other": "Analyse für {{count}} Standorte gestartet",
     "stoppedAnalysis": "Analyse wird gestoppt",
-    "startedScreening": "Screening bis zur Prüfung gestartet"
+    "startedScreening": "Screening bis zur Prüfung gestartet",
+    "proposedChange": "Ein verbundenes Werkzeug hat eine Änderung vorgeschlagen"
   },
   "importAssumptions": {
     "title": "Annahmen für die Analyse",
@@ -4306,5 +4312,124 @@
     },
     "useAsExample": "Als Beispielbild nutzen",
     "exampleSaved": "Beispielbild gespeichert. OpenAI Decisions bekommt es ab jetzt bei dieser Frage zum Vergleich."
+  },
+  "work": {
+    "checkedPoints": "Geprüft: {{points}}",
+    "origin": {
+      "rule": "durch eine feste Regel",
+      "rule_by": "durch eine feste Regel, übernommen von {{name}}",
+      "ai": "von der KI vorgeschlagen, von einem Menschen übernommen",
+      "ai_by": "von der KI vorgeschlagen, übernommen von {{name}}",
+      "agent": "von einem verbundenen Werkzeug vorgeschlagen, von einem Menschen übernommen",
+      "agent_by": "von einem verbundenen Werkzeug vorgeschlagen, übernommen von {{name}}",
+      "agentStarted": "von einem verbundenen Werkzeug gestartet"
+    },
+    "status": {
+      "title": "Arbeitsstand",
+      "ready_one": "{{ready}} von {{count}} Standort prüffertig",
+      "ready_other": "{{ready}} von {{count}} Standorten prüffertig",
+      "step": {
+        "locate_one": "{{count}} Adresse klären",
+        "locate_other": "{{count}} Adressen klären",
+        "analyse_one": "{{count}} Standort analysieren",
+        "analyse_other": "{{count}} Standorte analysieren",
+        "boundaries_one": "{{count}} Grenze prüfen",
+        "boundaries_other": "{{count}} Grenzen prüfen",
+        "review_one": "Hinweise an {{count}} Standort prüfen",
+        "review_other": "Hinweise an {{count}} Standorten prüfen"
+      },
+      "proposals_one": "{{count}} Vorschlag entscheiden",
+      "proposals_other": "{{count}} Vorschläge entscheiden",
+      "contractData_one": "Bei {{count}} prüffertigen Standort fehlt die Versicherungssumme oder der Selbstbehalt.",
+      "contractData_other": "Bei {{count}} prüffertigen Standorten fehlt die Versicherungssumme oder der Selbstbehalt."
+    },
+    "paused": {
+      "screening": "Prüflauf angehalten am {{at}}",
+      "locate": "Adresssuche angehalten am {{at}}",
+      "boundaries": "Grenzprüfung angehalten am {{at}}",
+      "usage_one": "bisher {{count}} KI-Anfrage",
+      "usage_other": "bisher {{count}} KI-Anfragen",
+      "resume": "Fortsetzen",
+      "dismiss": "Verwerfen"
+    },
+    "addresses": {
+      "title": "Adressen klären",
+      "description": "Die App sucht Orte für Zeilen, deren Adresse nicht gefunden wurde: Sie berichtigt die Schreibweise und sucht den Betrieb mit seinem Namen im selben Ort. Nichts ändert sich, bevor du es übernimmst.",
+      "searching": "Adressen werden gesucht: {{done}} von {{total}}",
+      "found_one": "Für {{count}} Zeile einen Ort gefunden",
+      "found_other": "Für {{count}} Zeilen einen Ort gefunden",
+      "nothingFound": "Keinen weiteren Ort gefunden. Die übrigen Zeilen verortest du von Hand.",
+      "allDone": "Jede Zeile hat ihren Ort.",
+      "left_one": "{{count}} Zeile ohne Vorschlag",
+      "left_other": "{{count}} Zeilen ohne Vorschlag",
+      "noAddress": "Keine Adresse in der Datei",
+      "byHand": "Von Hand verorten",
+      "search_one": "{{count}} Adresse suchen",
+      "search_other": "{{count}} Adressen suchen",
+      "searchAgain_one": "Erneut suchen",
+      "searchAgain_other": "Erneut suchen",
+      "resume_one": "Suche fortsetzen",
+      "resume_other": "Suche fortsetzen"
+    },
+    "boundaries": {
+      "title": "Grenzen prüfen",
+      "description": "Die offenen Grenzen auf ihrem Luftbild. Entscheide jede einzeln: bestätigen, einen anderen berechneten Umriss übernehmen oder auf der Karte korrigieren. Ändert sich der Umriss, werden die Fahrzeuge neu gezählt.",
+      "none": "Keine Grenze zu prüfen.",
+      "left_one": "{{count}} von {{total}} noch offen",
+      "left_other": "{{count}} von {{total}} noch offen",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{pages}}",
+      "decided": "Entschieden",
+      "alternatives": "Andere berechnete Umrisse",
+      "adopt": "Umriss übernehmen",
+      "fits": "Grenze passt",
+      "openSite": "Standort öffnen",
+      "agreement": "Wie oft lag die KI wie du?",
+      "agreementValue": "{{agreed}} von {{total}}",
+      "agreementHint": "Die KI hielt die Grenze für passend, du hast sie geändert: {{missed}}. Die KI hatte einen Einwand, du hast die Grenze bestätigt: {{falseAlarm}}. Die Antwort der KI war dir vor der Entscheidung meist bekannt, deshalb ist das keine gemessene Trefferquote. Die App sortiert und wählt nichts danach vor."
+    },
+    "proposal": {
+      "title": "Vorgeschlagene Änderungen",
+      "description": "Vorgeschlagen von den Regeln der App, der KI oder einem verbundenen Werkzeug. Eine Änderung gilt erst, wenn du sie übernimmst.",
+      "noneOpen": "Kein Vorschlag ist offen.",
+      "noValue": "nicht angegeben",
+      "gone": "Standort nicht mehr im Bestand",
+      "kind": {
+        "address": "Adresse",
+        "reanalyse": "Neu analysieren"
+      },
+      "source": {
+        "rule": "Feste Regel",
+        "ai": "KI-Vorschlag",
+        "agent": "Verbundenes Werkzeug"
+      },
+      "how": {
+        "rules": "Schreibweise berichtigt",
+        "name": "mit dem Namen im selben Ort gefunden",
+        "ai": "in der Adresssuche gefunden",
+        "reply": "aus der Antwort des Händlers gelesen"
+      },
+      "togetherHint": "Sichere Treffer der festen Regeln kannst du zusammen übernehmen.",
+      "acceptTogether_one": "{{count}} sicheren Treffer übernehmen",
+      "acceptTogether_other": "{{count}} sichere Treffer übernehmen",
+      "accept": "Übernehmen",
+      "reject": "Ablehnen",
+      "undo": "Rückgängig",
+      "nearOnly": "Kein Treffer auf der Hausnummer selbst: Prüfe den Ort nach dem Übernehmen.",
+      "quote": "Wörtlich vom Händler: „{{quote}}“",
+      "stale": "Überholt: Der Wert hat sich seitdem geändert.",
+      "decided": "Entschieden",
+      "status": {
+        "accepted": "Übernommen",
+        "rejected": "Abgelehnt",
+        "undone": "Rückgängig gemacht"
+      },
+      "failed_one": "{{count}} Änderung wurde nicht ausgeführt",
+      "failed_other": "{{count}} Änderungen wurden nicht ausgeführt",
+      "failedStale": "Der Wert hat sich seitdem geändert, deshalb bleibt der neuere stehen.",
+      "failedBusy": "Eine Analyse läuft. Versuche es danach noch einmal.",
+      "failedOther": "Versuche es noch einmal; der Standort ist unverändert."
+    }
   }
 }

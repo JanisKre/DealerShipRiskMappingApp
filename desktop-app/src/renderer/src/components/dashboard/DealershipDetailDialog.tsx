@@ -268,7 +268,7 @@ function DetailBody({
   // A review run opens each location where its open point is checked: the
   // boundary, the aerial image, the image checks and the hand counts are on
   // the site tab.
-  const reasons = reviewReasons(t, d, dealerships, parameters);
+  const reasons = reviewReasons(d, dealerships, parameters);
   const reviewOpen = inReview && !isReviewCurrent(d);
   const reviewTab: DetailTab = reasons.some((r) => SITE_TAB_REASONS.has(r))
     ? "site"

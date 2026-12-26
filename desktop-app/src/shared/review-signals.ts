@@ -1,6 +1,6 @@
 import type { AnalyzedDealership } from "./types";
 import type { DecisionEngine, SiteAnswer } from "./site-questions";
-import { resolveAnswer } from "./site-questions";
+import { modelValue, resolveAnswer } from "./site-questions";
 import type { StockSeriesScene } from "./stock-series";
 import { validationSamples } from "./stock-validation";
 import {
@@ -26,6 +26,8 @@ export interface AiObservation {
   engine: DecisionEngine | null;
   /** Capture date of the image the model looked at. */
   imageCapturedAt: string | null;
+  /** The model answered differently when it was asked again. */
+  contradicted?: boolean;
 }
 
 type SignalInput = Pick<
@@ -39,6 +41,19 @@ function observationOf(answer: SiteAnswer): AiObservation {
     model: answer.model ?? "",
     engine: answer.engine ?? null,
     imageCapturedAt: answer.imageCapturedAt ?? null,
+  };
+}
+
+/** An objection kept on a later answer of the same engine. */
+function earlierObservation(answer: SiteAnswer): AiObservation | null {
+  const { earlier } = answer;
+  if (!earlier) return null;
+  return {
+    at: earlier.at,
+    model: earlier.model ?? answer.model ?? "",
+    engine: answer.engine ?? null,
+    imageCapturedAt: earlier.imageCapturedAt ?? null,
+    contradicted: true,
   };
 }
 
@@ -64,6 +79,9 @@ function boundarySettledAfter(d: SignalInput, at: string): boolean {
  * and so does a boundary changed or confirmed after the model answered:
  * the observation was about an outline that is no longer the open point.
  * A decision engine's probability is read with the default thresholds.
+ *
+ * A model that says "yes" after it (or another model) said "no" does not
+ * settle the point: the observation stays, marked as contradicted.
  */
 export function boundaryMismatchObservation(
   d: SignalInput,
@@ -71,9 +89,21 @@ export function boundaryMismatchObservation(
   if (!d.boundary) return null;
   const shown = resolveAnswer(d.siteAnswers, "boundaryFits");
   const answer = shown.answer;
-  if (!answer || answer.source !== "model" || shown.value !== "no") return null;
-  if (boundarySettledAfter(d, answer.at)) return null;
-  return observationOf(answer);
+  if (!answer || answer.source !== "model") return null;
+  if (shown.value === "no")
+    return boundarySettledAfter(d, answer.at) ? null : observationOf(answer);
+  const objections = [answer, ...shown.others].flatMap((a) => {
+    if (a.source !== "model") return [];
+    if (modelValue(a, undefined) === "no")
+      return [{ ...observationOf(a), contradicted: true }];
+    const earlier = a.earlier?.value === "no" ? earlierObservation(a) : null;
+    return earlier ? [earlier] : [];
+  });
+  return (
+    objections
+      .filter((o) => !boundarySettledAfter(d, o.at))
+      .sort((a, b) => b.at.localeCompare(a.at))[0] ?? null
+  );
 }
 
 /** YYYY-MM-DD of a date or timestamp; null when absent. */
@@ -94,11 +124,18 @@ export function imageUnusableObservation(d: SignalInput): AiObservation | null {
     if (a.source !== "model" || a.imageUsable == null) continue;
     if (!newest || a.at > newest.at) newest = a;
   }
-  if (!newest || newest.imageUsable !== false) return null;
+  if (!newest) return null;
+  const observation =
+    newest.imageUsable === false
+      ? observationOf(newest)
+      : newest.earlier?.imageUsable === false
+        ? earlierObservation(newest)
+        : null;
+  if (!observation) return null;
   const counted = day(d.detection?.imagery?.chosen.capturedAt);
-  const judged = day(newest.imageCapturedAt);
+  const judged = day(observation.imageCapturedAt);
   if (counted && judged && counted !== judged) return null;
-  return observationOf(newest);
+  return observation;
 }
 
 /**

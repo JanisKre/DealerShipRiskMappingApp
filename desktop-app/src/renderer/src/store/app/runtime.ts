@@ -1,3 +1,4 @@
+import { restoredRuns } from "@shared/agent-runs";
 import type {
   AnalyzedDealership,
   DealershipInput,
@@ -61,6 +62,8 @@ interface SavedSnapshot {
   pendingAnalysis: AppState["pendingAnalysis"];
   boundaryHistory: AppState["boundaryHistory"];
   boundaryEditIds: AppState["boundaryEditIds"];
+  runs: AppState["runs"];
+  proposals: AppState["proposals"];
 }
 
 /** State as last loaded or saved; `null` before either happened. */
@@ -80,6 +83,8 @@ export function snapshotOf(s: AppState): SavedSnapshot {
     pendingAnalysis: s.pendingAnalysis,
     boundaryHistory: s.boundaryHistory,
     boundaryEditIds: s.boundaryEditIds,
+    runs: s.runs,
+    proposals: s.proposals,
   };
 }
 
@@ -92,6 +97,16 @@ export function isSavedState(s: AppState): boolean {
   return (Object.keys(now) as (keyof SavedSnapshot)[]).every(
     (key) => now[key] === saved[key],
   );
+}
+
+/** Runs and proposals of a session just loaded; no run goes on by itself. */
+export function restoredWork(
+  session: Pick<Session, "runs" | "proposals">,
+): Pick<AppState, "runs" | "proposals"> {
+  return {
+    runs: restoredRuns(session.runs ?? []),
+    proposals: session.proposals ?? [],
+  };
 }
 
 /** Makes a loaded session the open portfolio (switching, after a delete). */
@@ -116,6 +131,7 @@ export function applyLoadedSession(
     scenario: null,
     filters: EMPTY_FILTERS,
     pendingAnalysis: session.pendingAnalysis ?? [],
+    ...restoredWork(session),
   });
   get().setDealerships(session.dealerships, session.boundaryEdits);
   get().setParameters(session.parameters, {
@@ -185,7 +201,7 @@ export function resetToBlankPortfolio(
   });
   get().setDealerships([]);
   get().setParameters(DEFAULT_RISK_PARAMETERS);
-  set({ parameterLog: [] });
+  set({ parameterLog: [], runs: [], proposals: [] });
 }
 
 /**

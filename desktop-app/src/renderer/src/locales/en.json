@@ -2035,6 +2035,11 @@
         "what": "Which existing locations the same hailstorms hit, how large the loss of one hailstorm can get, and what each location of new business adds to it.",
         "how": "The locations run through a catalog of simulated hailstorms. A hailstorm damages a lot with a probability that depends on its strength at the lot and on the lot size; the loss is vehicles × average loss per vehicle, less the deductible, up to the maximum indemnity. Locations that mostly the same hailstorms hit form a cluster. Class: the cluster's average loss in the worst {{tail}} of years against the whole portfolio's (medium from {{mid}}, high from {{high}}). New business is checked one location at a time: red = high hail hazard and high accumulation, amber = one of the two, green = neither. Declined locations do not count. {{model}}",
         "limits": "The model rests on a short radar record, so regional differences are uncertain. The classes are relative to this portfolio, not fixed EUR limits. Screening notes, not an underwriting or pricing decision."
+      },
+      "workStatus": {
+        "what": "How many locations of the whole portfolio are ready for your decision, and what is still open at the others. Every location is counted once, under its first open step.",
+        "how": "Ready means: a result exists and no review point is open, or you marked the location as reviewed. The order is address, analysis, boundary, other notices.",
+        "limits": "Ready says nothing about whether the risk is a good one. Missing contract data is named, but does not hold a location back."
       }
     },
     "table": {
@@ -2082,10 +2087,7 @@
       "unlocatedHint": "Rows without a location are missing from all figures below; the report names them separately. You find them in the location list on the map.",
       "provisional_one": "Provisional: {{count}} of {{total}} locations has no vehicle count yet",
       "provisional_other": "Provisional: {{count}} of {{total}} locations have no vehicle count yet",
-      "provisionalHint": "The hail EAL below sums only locations with counted vehicles and is therefore incomplete. Exposure from area estimates is marked with ≈.",
-      "reviewsOpen_one": "{{count}} review point is still open",
-      "reviewsOpen_other": "{{count}} review points are still open",
-      "reviewsOpenHint": "Boundaries and vehicle counts of these locations are machine-made and not checked yet."
+      "provisionalHint": "The hail EAL below sums only locations with counted vehicles and is therefore incomplete. Exposure from area estimates is marked with ≈."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} row not located",
@@ -3209,7 +3211,8 @@
     "aiOrderFailed": "AI order not available",
     "aiOrderFallback": "The review starts in the fixed order.",
     "progress": "Location {{position}} of {{total}} · {{done}} done",
-    "marked": "“{{name}}” marked as reviewed"
+    "marked": "“{{name}}” marked as reviewed",
+    "aiObservationContradicted": "AI observation by {{model}}, {{date}}; a later answer disagrees"
   },
   "hailHistory": {
     "title": "Hail history",
@@ -3860,7 +3863,8 @@
       "budgetImages": "image budget reached",
       "policyBlocked": "blocked by the AI policy",
       "failures": "too many failures in a row",
-      "stopped": "stopped"
+      "stopped": "stopped",
+      "setup": "AI not reachable or not set up correctly"
     },
     "todoTitle": "What you need to look at",
     "todoNone": "Nothing open: no review points, no failed analyses.",
@@ -4041,7 +4045,8 @@
     "summary": "Every request sent to an AI provider, stored on this computer only.",
     "summaryOff": "Off: requests are not recorded.",
     "summaryCount_one": "{{total}} request recorded",
-    "summaryCount_other": "{{total}} requests recorded"
+    "summaryCount_other": "{{total}} requests recorded",
+    "run": "Run {{id}}"
   },
   "mcpServers": {
     "title": "Your own data sources in the chat (MCP)",
@@ -4137,7 +4142,8 @@
     "startedAnalysis_one": "Analysis started for {{count}} location",
     "startedAnalysis_other": "Analysis started for {{count}} locations",
     "stoppedAnalysis": "Analysis is being stopped",
-    "startedScreening": "Screening up to review started"
+    "startedScreening": "Screening up to review started",
+    "proposedChange": "A connected tool proposed a change"
   },
   "importAssumptions": {
     "title": "Assumptions for the analysis",
@@ -4306,5 +4312,124 @@
     },
     "useAsExample": "Use as example image",
     "exampleSaved": "Example image saved. OpenAI Decisions now gets it with this question for comparison."
+  },
+  "work": {
+    "checkedPoints": "Checked: {{points}}",
+    "origin": {
+      "rule": "by a fixed rule",
+      "rule_by": "by a fixed rule, accepted by {{name}}",
+      "ai": "suggested by the AI, accepted by a person",
+      "ai_by": "suggested by the AI, accepted by {{name}}",
+      "agent": "suggested by a connected tool, accepted by a person",
+      "agent_by": "suggested by a connected tool, accepted by {{name}}",
+      "agentStarted": "started by a connected tool"
+    },
+    "status": {
+      "title": "Work status",
+      "ready_one": "{{ready}} of {{count}} location ready for a decision",
+      "ready_other": "{{ready}} of {{count}} locations ready for a decision",
+      "step": {
+        "locate_one": "Clear {{count}} address",
+        "locate_other": "Clear {{count}} addresses",
+        "analyse_one": "Analyze {{count}} location",
+        "analyse_other": "Analyze {{count}} locations",
+        "boundaries_one": "Check {{count}} boundary",
+        "boundaries_other": "Check {{count}} boundaries",
+        "review_one": "Check notices at {{count}} location",
+        "review_other": "Check notices at {{count}} locations"
+      },
+      "proposals_one": "Decide {{count}} proposal",
+      "proposals_other": "Decide {{count}} proposals",
+      "contractData_one": "{{count}} ready location has no sum insured or no deductible.",
+      "contractData_other": "{{count}} ready locations have no sum insured or no deductible."
+    },
+    "paused": {
+      "screening": "Screening run stopped on {{at}}",
+      "locate": "Address search stopped on {{at}}",
+      "boundaries": "Boundary check stopped on {{at}}",
+      "usage_one": "{{count}} AI request so far",
+      "usage_other": "{{count}} AI requests so far",
+      "resume": "Resume",
+      "dismiss": "Discard"
+    },
+    "addresses": {
+      "title": "Clear addresses",
+      "description": "The app looks for places for rows whose address was not found: it repairs the spelling and searches for the business by name in the same town. Nothing changes until you accept it.",
+      "searching": "Searching addresses: {{done}} of {{total}}",
+      "found_one": "Found a place for {{count}} row",
+      "found_other": "Found a place for {{count}} rows",
+      "nothingFound": "No further place found. Set the remaining rows by hand.",
+      "allDone": "Every row has its place.",
+      "left_one": "{{count}} row without a suggestion",
+      "left_other": "{{count}} rows without a suggestion",
+      "noAddress": "No address in the file",
+      "byHand": "Set by hand",
+      "search_one": "Search {{count}} address",
+      "search_other": "Search {{count}} addresses",
+      "searchAgain_one": "Search again",
+      "searchAgain_other": "Search again",
+      "resume_one": "Resume search",
+      "resume_other": "Resume search"
+    },
+    "boundaries": {
+      "title": "Check boundaries",
+      "description": "The open lot boundaries on their aerial image. Decide each one on its own: confirm it, take another computed outline, or correct it on the map. Vehicles are recounted when the outline changes.",
+      "none": "No boundary to check.",
+      "left_one": "{{count}} of {{total}} still open",
+      "left_other": "{{count}} of {{total}} still open",
+      "previous": "Back",
+      "next": "Next",
+      "page": "Page {{page}} of {{pages}}",
+      "decided": "Decided",
+      "alternatives": "Other computed outlines",
+      "adopt": "Use this outline",
+      "fits": "Boundary fits",
+      "openSite": "Open location",
+      "agreement": "How often did the AI agree with you?",
+      "agreementValue": "{{agreed}} of {{total}}",
+      "agreementHint": "The AI called the boundary fitting and you changed it: {{missed}}. The AI objected and you confirmed the boundary: {{falseAlarm}}. You usually saw the AI's answer before deciding, so this is not a measured accuracy; the app does not sort or preselect by it."
+    },
+    "proposal": {
+      "title": "Proposed changes",
+      "description": "Suggested by the app's rules, the AI or a connected tool. A change takes effect only when you accept it.",
+      "noneOpen": "No proposal is open.",
+      "noValue": "not set",
+      "gone": "Location no longer in the portfolio",
+      "kind": {
+        "address": "Address",
+        "reanalyse": "Reanalyze"
+      },
+      "source": {
+        "rule": "Fixed rule",
+        "ai": "AI suggestion",
+        "agent": "Connected tool"
+      },
+      "how": {
+        "rules": "spelling corrected",
+        "name": "found by name in the same town",
+        "ai": "found in the address search",
+        "reply": "read from the dealer's reply"
+      },
+      "togetherHint": "Certain hits of the fixed rules can be accepted together.",
+      "acceptTogether_one": "Accept {{count}} certain hit",
+      "acceptTogether_other": "Accept {{count}} certain hits",
+      "accept": "Accept",
+      "reject": "Reject",
+      "undo": "Undo",
+      "nearOnly": "Not a hit on the house number itself: check the place after accepting it.",
+      "quote": "In the dealer's words: “{{quote}}”",
+      "stale": "Out of date: the value has changed since.",
+      "decided": "Decided",
+      "status": {
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "undone": "Undone"
+      },
+      "failed_one": "{{count}} change was not carried out",
+      "failed_other": "{{count}} changes were not carried out",
+      "failedStale": "The value has changed since, so the newer one stays.",
+      "failedBusy": "An analysis is running. Try again when it is done.",
+      "failedOther": "Try again; the location is unchanged."
+    }
   }
 }

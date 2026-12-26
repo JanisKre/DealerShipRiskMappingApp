@@ -1,4 +1,6 @@
 import type { z } from "zod";
+import { RUNS_MAX, RunRecordSchema } from "@shared/agent-runs";
+import { PROPOSALS_MAX, ProposalSchema } from "@shared/proposals";
 import {
   AnalyzedDealershipSchema,
   BoundaryEditStateSchema,
@@ -174,6 +176,7 @@ function loadStoredSession(id: string, mode: LoadMode): Session | null {
     ...(!Array.isArray(stored) && stored.parameterLog
       ? validParameterLog(stored.parameterLog)
       : {}),
+    ...(!Array.isArray(stored) ? validWork(stored) : {}),
     ...(!Array.isArray(stored) &&
     typeof stored.snapshotOf === "string" &&
     stored.snapshotOf.length > 0
@@ -465,6 +468,31 @@ interface StoredEnvelope {
   pendingErrors?: unknown;
   snapshotOf?: unknown;
   parameterLog?: unknown;
+  runs?: unknown;
+  proposals?: unknown;
+}
+
+/** Entries that still parse; the rest is dropped, not the portfolio. */
+function validEntries<T>(value: unknown, schema: z.ZodType<T>): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const parsed = schema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** Stored runs and proposals. */
+function validWork(
+  stored: StoredEnvelope,
+): Pick<Session, "runs" | "proposals"> {
+  const runs = validEntries(stored.runs, RunRecordSchema).slice(-RUNS_MAX);
+  const proposals = validEntries(stored.proposals, ProposalSchema).slice(
+    -PROPOSALS_MAX,
+  );
+  return {
+    ...(runs.length > 0 ? { runs } : {}),
+    ...(proposals.length > 0 ? { proposals } : {}),
+  };
 }
 
 /** Stored parameter change log; an entry that no longer parses is dropped. */
@@ -666,6 +694,8 @@ function writeSessionRow(
         ...(session.parameterLog && session.parameterLog.length > 0
           ? { parameterLog: session.parameterLog }
           : {}),
+        ...(session.runs?.length ? { runs: session.runs } : {}),
+        ...(session.proposals?.length ? { proposals: session.proposals } : {}),
       }),
     }) as { revision: number };
   return row.revision;

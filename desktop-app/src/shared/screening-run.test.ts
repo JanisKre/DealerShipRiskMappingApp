@@ -3,6 +3,7 @@ import {
   SCREENING_DEFAULT_BUDGET,
   aiStopBeforeCall,
   countReviewReasons,
+  failureCause,
   isPolicyBlock,
   runScreening,
   screeningTodos,
@@ -36,7 +37,6 @@ describe("stop rules", () => {
     calls: 0,
     images: 0,
     answered: 0,
-    failed: 0,
     consecutiveFailures: 0,
   };
 
@@ -220,5 +220,106 @@ describe("runScreening", () => {
     );
     expect(plan).not.toHaveBeenCalled();
     expect(afterAnalysis.stopped).toBe(true);
+  });
+});
+
+describe("failures and real use", () => {
+  const roomy = { maxAiCalls: 50, maxImages: 50, maxConsecutiveFailures: 10 };
+
+  it("tells causes apart by the message", () => {
+    expect(failureCause(new Error("AI_BLOCKED_BY_POLICY: off"))).toBe("policy");
+    expect(failureCause(new Error("HTTP 503"))).toBe("temporary");
+    expect(failureCause(new Error("Request timed out"))).toBe("temporary");
+    expect(failureCause(new Error("HTTP 401 invalid key"))).toBe("setup");
+    expect(failureCause(new Error("connect ECONNREFUSED"))).toBe("setup");
+    expect(failureCause(new Error("The image shows no lot"))).toBe("content");
+  });
+
+  it("tries a passing failure once more, after the others, and nothing else", async () => {
+    const asked: string[] = [];
+    const seen: Array<[string, number, string]> = [];
+    const report = await runScreening(
+      deps({
+        askSite: async (id) => {
+          asked.push(id);
+          if (id === "a" && asked.filter((x) => x === "a").length === 1)
+            throw new Error("HTTP 503");
+          if (id === "b") throw new Error("No usable answer");
+        },
+        onFailure: (id, f) => seen.push([id, f.tries, f.cause]),
+      }),
+      { ai: true, budget: roomy },
+    );
+    expect(asked).toEqual(["a", "b", "c", "a"]);
+    expect(seen).toEqual([
+      ["a", 1, "temporary"],
+      ["b", 1, "content"],
+    ]);
+    expect(report.ai).toMatchObject({ asked: 3, answered: 2, failed: 1 });
+  });
+
+  it("ends at once when the key or the address does not work", async () => {
+    const report = await runScreening(
+      deps({
+        askSite: async () => {
+          throw new Error("HTTP 401");
+        },
+      }),
+      { ai: true, budget: roomy },
+    );
+    expect(report.ai).toMatchObject({
+      stopReason: "setup",
+      asked: 1,
+      notAsked: 2,
+    });
+  });
+
+  it("counts the budget on what was really sent, earlier parts included", async () => {
+    let requests = 6;
+    const report = await runScreening(
+      deps({
+        askSite: async () => {
+          requests += 2;
+        },
+        usage: async () => ({
+          requests,
+          images: requests,
+          inputTokens: 100,
+          outputTokens: 10,
+        }),
+      }),
+      { ai: true, budget: { ...roomy, maxAiCalls: 9 } },
+    );
+    expect(report.ai).toMatchObject({
+      stopReason: "budgetCalls",
+      asked: 2,
+      calls: 10,
+      tokens: 110,
+      notAsked: 1,
+    });
+  });
+
+  it("does not try a location again that used up its attempts before", async () => {
+    const d = deps();
+    const report = await runScreening(d, {
+      ai: true,
+      budget: roomy,
+      failures: { b: { tries: 2, cause: "temporary" } },
+    });
+    expect(d.asked).toEqual(["a", "c"]);
+    expect(report.ai).toMatchObject({ asked: 2, notAsked: 1 });
+  });
+
+  it("reports a portfolio of 500 completely within the budget", async () => {
+    const d = deps({
+      aiPlan: async () => ({
+        ok: true,
+        ids: Array.from({ length: 500 }, (_, i) => `s${i}`),
+      }),
+    });
+    const report = await runScreening(d, { ai: true });
+    if (!report.ai.ran) throw new Error("expected an AI step");
+    expect(report.ai.calls).toBe(SCREENING_DEFAULT_BUDGET.maxAiCalls);
+    expect(report.ai.asked + report.ai.notAsked).toBe(500);
   });
 });

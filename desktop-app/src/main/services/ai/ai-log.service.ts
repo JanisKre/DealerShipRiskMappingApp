@@ -8,6 +8,7 @@ import {
   requestForLog,
   type AiLogDetail,
 } from "@shared/ai-log";
+import { addUsage, NO_USAGE, type RunUsage } from "@shared/agent-runs";
 import { isLoopbackUrl } from "@shared/llm-config";
 
 /**
@@ -38,6 +39,8 @@ interface AiCallContext {
   promptId?: string;
   /** The location the request concerns. */
   siteId?: string;
+  /** The run the request belongs to (shared/agent-runs.ts). */
+  runId?: string;
 }
 
 const callContext = new AsyncLocalStorage<AiCallContext>();
@@ -59,6 +62,42 @@ export function withAiPrompt<T>(promptId: string, fn: () => T): T {
 /** Files the AI calls made inside `fn` under one location. */
 export function withAiSite<T>(siteId: string | undefined, fn: () => T): T {
   return siteId ? withContext({ siteId }, fn) : fn();
+}
+
+/** Files the AI calls made inside `fn` under a run and counts them for it. */
+export function withAiRun<T>(runId: string | undefined, fn: () => T): T {
+  return runId ? withContext({ runId }, fn) : fn();
+}
+
+/** Runs whose requests are counted at once; the oldest is forgotten. */
+const COUNTED_RUNS_MAX = 20;
+const runUsage = new Map<string, RunUsage>();
+
+/**
+ * What a run has sent since the app started. Counted for every request that
+ * left the app, also a failed one or while the record book is switched off:
+ * a budget must not depend on that setting.
+ */
+export function aiRunUsage(runId: string): RunUsage {
+  return runUsage.get(runId) ?? NO_USAGE;
+}
+
+function countForRun(call: AiCallRecord): void {
+  const runId = callContext.getStore()?.runId;
+  if (!runId) return;
+  const tokens = usageFields(call.usage);
+  const next = addUsage(aiRunUsage(runId), {
+    requests: 1,
+    images: call.imageCount ?? 0,
+    inputTokens: tokens.inputTokens ?? 0,
+    outputTokens: tokens.outputTokens ?? 0,
+  });
+  runUsage.delete(runId);
+  runUsage.set(runId, next);
+  for (const oldest of runUsage.keys()) {
+    if (runUsage.size <= COUNTED_RUNS_MAX) break;
+    runUsage.delete(oldest);
+  }
 }
 
 export function currentAiFeature(): string {
@@ -128,6 +167,7 @@ function errorText(error: unknown): string | undefined {
 }
 
 export function recordAiCall(call: AiCallRecord): void {
+  countForRun(call);
   if (!sink) return;
   try {
     if (!enabled()) return;
@@ -163,6 +203,7 @@ export function recordAiCall(call: AiCallRecord): void {
       ...(promptId ? { promptId: promptId.slice(0, 120) } : {}),
       ...(promptHash ? { promptHash } : {}),
       ...(siteId ? { siteId: siteId.slice(0, 200) } : {}),
+      ...(context.runId ? { runId: context.runId.slice(0, 80) } : {}),
       request: requestForLog(call.messages, call.imageCount ?? 0),
       response: clipForLog(response),
     });

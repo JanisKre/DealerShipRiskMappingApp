@@ -7,6 +7,7 @@ import { parameterActions } from "./app/parameterActions";
 import { boundaryActions } from "./app/boundaryActions";
 import { dealershipActions } from "./app/dealershipActions";
 import { analysisActions } from "./app/analysisActions";
+import { workActions } from "./app/workActions";
 
 /**
  * Central renderer store. Holds the active portfolio plus derived UI
@@ -30,6 +31,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   parameters: DEFAULT_RISK_PARAMETERS,
   parametersUpdating: false,
   parameterLog: [],
+  runs: [],
+  proposals: [],
   selectedId: null,
   analyzing: false,
   progress: null,
@@ -72,4 +75,5 @@ export const useAppStore = create<AppState>((set, get) => ({
   ...boundaryActions(set, get),
   ...dealershipActions(set, get),
   ...analysisActions(set, get),
+  ...workActions(set, get),
 }));

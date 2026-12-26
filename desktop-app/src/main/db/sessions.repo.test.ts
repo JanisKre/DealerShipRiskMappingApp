@@ -626,3 +626,42 @@ describe("read-only load for exports", () => {
     }
   });
 });
+
+describe("runs and proposals", () => {
+  const run = {
+    id: "r1",
+    kind: "screening" as const,
+    status: "running" as const,
+    startedAt: "2026-12-01T00:00:00Z",
+    updatedAt: "2026-12-01T00:00:00Z",
+    startedBy: "person" as const,
+    ai: true,
+    done: 3,
+    total: 9,
+    usage: { requests: 3, images: 3, inputTokens: 1, outputTokens: 1 },
+  };
+  const proposal = {
+    id: "p1",
+    siteId: "one",
+    at: "2026-12-01T00:00:00Z",
+    source: "agent" as const,
+    change: { kind: "reanalyse" as const },
+    basis: "null",
+    status: "open" as const,
+  };
+
+  it("are stored with the portfolio; an entry that does not parse is left out", () => {
+    saveSession(
+      session({
+        runs: [run, { ...run, id: "r2", status: "approved" } as never],
+        proposals: [
+          proposal,
+          { ...proposal, change: { kind: "delete" } } as never,
+        ],
+      }),
+    );
+    const loaded = loadSession("s1");
+    expect(loaded?.runs).toEqual([run]);
+    expect(loaded?.proposals).toEqual([proposal]);
+  });
+});

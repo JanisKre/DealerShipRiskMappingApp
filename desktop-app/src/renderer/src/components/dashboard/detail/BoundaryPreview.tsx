@@ -25,6 +25,7 @@ import {
   detectionColor,
   DOT_RADIUS,
 } from "@renderer/lib/detectionDisplay";
+import { cn } from "@renderer/lib/utils";
 import { useMapStore } from "@renderer/store/mapStore";
 
 /** [lon,lat] rings → Leaflet [lat,lon] positions (Polygon or MultiPolygon). */
@@ -139,6 +140,7 @@ export function BoundaryPreview({
   d,
   compare,
   frame,
+  compact = false,
 }: Readonly<{
   d: AnalyzedDealership;
   /** A suggestion to draw next to the current boundary (hovered or chosen). */
@@ -148,6 +150,8 @@ export function BoundaryPreview({
    * so pointing at one does not make the image jump.
    */
   frame?: BoundaryGeometry[];
+  /** In a sheet of many: lower, and without the legend each time. */
+  compact?: boolean;
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const boundary = d.boundary;
@@ -202,7 +206,10 @@ export function BoundaryPreview({
         scrollWheelZoom={false}
         // Isolated: Leaflet's panes carry z-indices of 200 and more, which
         // otherwise paint the image over the dialog's sticky tab bar.
-        className="isolate h-64 w-full overflow-hidden rounded-md border bg-muted"
+        className={cn(
+          "isolate w-full overflow-hidden rounded-md border bg-muted",
+          compact ? "h-52" : "h-64",
+        )}
       >
         <TileLayer
           key={tiles.url}
@@ -238,35 +245,37 @@ export function BoundaryPreview({
         <VehicleDots dots={points} />
         <FitTo geometries={fit} />
       </MapContainer>
-      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-0.5 w-3 bg-[#2563eb]" />
-          {t("dashboard.detailDialog.previewCurrent")}
-        </span>
-        {compared && (
+      {!compact && (
+        <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#f59e0b]" />
-            {t("dashboard.detailDialog.previewCompared")}
+            <span className="inline-block h-0.5 w-3 bg-[#2563eb]" />
+            {t("dashboard.detailDialog.previewCurrent")}
           </span>
-        )}
-        {points.length > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-flex gap-0.5">
-              {legendColors.map((color) => (
-                <span
-                  key={color}
-                  className="inline-block size-1.5 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
+          {compared && (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-0.5 w-3 border-t-2 border-dashed border-[#f59e0b]" />
+              {t("dashboard.detailDialog.previewCompared")}
             </span>
-            {t("dashboard.detailDialog.previewVehicles", {
-              count: points.length,
-              formatted: num(points.length),
-            })}
-          </span>
-        )}
-      </figcaption>
+          )}
+          {points.length > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-flex gap-0.5">
+                {legendColors.map((color) => (
+                  <span
+                    key={color}
+                    className="inline-block size-1.5 rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </span>
+              {t("dashboard.detailDialog.previewVehicles", {
+                count: points.length,
+                formatted: num(points.length),
+              })}
+            </span>
+          )}
+        </figcaption>
+      )}
     </figure>
   );
 }

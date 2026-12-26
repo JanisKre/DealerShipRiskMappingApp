@@ -1096,6 +1096,11 @@ const api = {
       IPC.decisionsAnswer,
       request satisfies IpcRequest["decisions:answer"],
     ),
+  /** What a run has really sent to an AI provider so far. */
+  aiRunUsage: (runId: string): Promise<IpcResponse["ai:runUsage"]> =>
+    ipcRenderer.invoke(IPC.aiRunUsage, {
+      runId,
+    } satisfies IpcRequest["ai:runUsage"]),
   /** One test question to an engine (settings). */
   testDecisionEngine: (
     engine?: IpcRequest["decisions:test"]["engine"],

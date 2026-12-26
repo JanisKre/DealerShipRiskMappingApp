@@ -4,7 +4,7 @@ import {
   currentEditor,
   loadEditorShortName,
 } from "@renderer/lib/editorShortName";
-import { BOUNDARY_UNDO_LIMIT } from "@shared/types";
+import { BOUNDARY_UNDO_LIMIT, changeOrigin } from "@shared/types";
 import type {
   AnalyzedDealership,
   BoundaryEditState,
@@ -195,17 +195,31 @@ export function withChanges(
   if (changes.length === 0) return d;
   void loadEditorShortName();
   const editor = currentEditor();
+  // Only what a person did or accepted carries their short name.
+  const signed = (change: Omit<DealershipChange, "at">): boolean =>
+    changeOrigin(change) === "person" || change.proposalId != null;
   return {
     ...d,
     history: [
       ...(d.history ?? []),
       ...changes.map((change) => ({
         at,
-        ...(editor && change.editor == null ? { editor } : {}),
+        ...(editor && signed(change) ? { editor } : {}),
         ...change,
       })),
     ].slice(-DEALERSHIP_HISTORY_MAX),
   };
+}
+
+let analysisStamp: Pick<DealershipChange, "origin" | "runId"> = {};
+
+/**
+ * Who started the analysis that is running: another program through the
+ * agent gateway, or a run. One analysis runs at a time; without a mark it
+ * was started in the app.
+ */
+export function markAnalysis(stamp: typeof analysisStamp): void {
+  analysisStamp = stamp;
 }
 
 /** History entry for a finished analysis. */
@@ -213,6 +227,7 @@ export function analyzedChange(
   d: AnalyzedDealership,
 ): Omit<DealershipChange, "at"> {
   return {
+    ...analysisStamp,
     kind: "analyzed",
     value: d.boundary?.provider ?? d.boundary?.source,
     ...(d.boundary ? { area: Math.round(d.boundary.areaSqm) } : {}),

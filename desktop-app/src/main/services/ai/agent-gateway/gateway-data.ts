@@ -54,6 +54,14 @@ export function withPlainNames(data: GatewayData): GatewayData {
             ...d,
             name: singleLine(d.name),
           })),
+          ...(session.pendingAnalysis
+            ? {
+                pendingAnalysis: session.pendingAnalysis.map((p) => ({
+                  ...p,
+                  name: singleLine(p.name),
+                })),
+              }
+            : {}),
         }
       );
     },

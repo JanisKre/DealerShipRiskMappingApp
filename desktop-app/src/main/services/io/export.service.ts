@@ -156,7 +156,10 @@ export function portfolioFileContent(
   session: Session,
   options: PortfolioFileOptions = {},
 ): Session {
-  let out = session;
+  // Runs and proposals are this user's work in progress, and proposals quote
+  // the dealer: they stay here. What was accepted is in the history.
+  const { runs: _runs, proposals: _proposals, ...shared } = session;
+  let out: Session = shared;
   if (options.siteIds) {
     const wanted = new Set(options.siteIds);
     const keep = (id: string): boolean => wanted.has(id);

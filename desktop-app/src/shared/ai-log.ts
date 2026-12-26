@@ -108,6 +108,8 @@ export const AiLogEntrySchema = z.object({
   promptHash: z.string().max(64).optional(),
   /** The location the request concerns, when it concerns one. */
   siteId: z.string().max(200).optional(),
+  /** The run it belongs to (shared/agent-runs.ts). */
+  runId: z.string().max(80).optional(),
 });
 export type AiLogEntry = z.infer<typeof AiLogEntrySchema>;
 

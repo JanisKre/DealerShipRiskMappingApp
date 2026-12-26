@@ -2,6 +2,7 @@ import { crossedIntoNarrow } from "@renderer/lib/narrowWindow";
 import {
   parametersSettled,
   restoredPendingErrors,
+  restoredWork,
 } from "@renderer/store/app/runtime";
 import {
   lastOpenSessionId,
@@ -40,6 +41,7 @@ import {
   useUpdateStatus,
 } from "@renderer/components/settings/AppSupportCard";
 import { PortfolioSwitcher } from "@renderer/components/layout/PortfolioSwitcher";
+import { WorkDialogs } from "@renderer/components/work/WorkDialogs";
 import { ThemeToggle } from "@renderer/components/theme/ThemeToggle";
 import { HintButton } from "@renderer/components/ui/hint-button";
 import { Separator } from "@renderer/components/ui/separator";
@@ -248,6 +250,7 @@ function SessionLoader(): null {
           setDealerships(session.dealerships, session.boundaryEdits);
           useAppStore.setState({
             pendingAnalysis: session.pendingAnalysis ?? [],
+            ...restoredWork(session),
             ...restoredPendingErrors(session),
           });
           useAppStore.getState().markSaved();
@@ -337,6 +340,7 @@ export function AppShell(): React.JSX.Element {
       <AutosaveController />
       <AgentControlBridge />
       <ProxyAuthDialog />
+      <WorkDialogs />
       <BoundaryImpactToast />
       <NarrowWindowWatcher />
       <Sidebar collapsible="icon">

@@ -9,7 +9,11 @@ import {
   saveClaudeDesktopPackage,
 } from "../../services/ai/agent-gateway/gateway.service";
 import { exportAiLog } from "../../services/ai/ai-log-export.service";
-import { withAiSite } from "../../services/ai/ai-log.service";
+import {
+  aiRunUsage,
+  withAiRun,
+  withAiSite,
+} from "../../services/ai/ai-log.service";
 import {
   answerSiteQuestions,
   currentEngine,
@@ -127,9 +131,12 @@ export function registerAiHandlers(): void {
   handle(IPC.llmBoundaryOpinion, ({ siteId, lat, lon, boundary }) =>
     withAiSite(siteId, () => boundaryOpinion(lat, lon, boundary)),
   );
-  handle(IPC.decisionsAnswer, ({ siteId, lat, lon, boundary, engine }) =>
-    withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
+  handle(IPC.decisionsAnswer, ({ siteId, lat, lon, boundary, engine, runId }) =>
+    withAiRun(runId, () =>
+      withAiSite(siteId, () => answerSiteQuestions(lat, lon, boundary, engine)),
+    ),
   );
+  handle(IPC.aiRunUsage, ({ runId }) => aiRunUsage(runId));
   handle(IPC.decisionsExamples, () => listExamples());
   handle(IPC.decisionsSetExample, (request) => setExample(request));
   handle(IPC.decisionsRemoveExample, ({ question }) => removeExample(question));

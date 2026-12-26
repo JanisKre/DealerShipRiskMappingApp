@@ -208,6 +208,8 @@ export function sessionActions(
         parameters: s.parameters,
         parametersRevision: PARAMETERS_REVISION,
         ...(s.parameterLog.length > 0 ? { parameterLog: s.parameterLog } : {}),
+        ...(s.runs.length > 0 ? { runs: s.runs } : {}),
+        ...(s.proposals.length > 0 ? { proposals: s.proposals } : {}),
         ...(s.pendingAnalysis.length > 0
           ? { pendingAnalysis: s.pendingAnalysis }
           : {}),

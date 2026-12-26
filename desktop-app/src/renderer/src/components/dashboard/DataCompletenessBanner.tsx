@@ -24,18 +24,15 @@ import { useAppStore } from "@renderer/store/appStore";
  * EAL sums only the locations with a vehicle count, so a portfolio with
  * estimated counts or open boundaries shows a provisional total. Reported
  * rows without a location are in no figure at all and are named with their
- * sum insured. Names the gap and the step that closes it (reanalyze, set up detection). Open
- * review points are started from the page header's "Review" button, the
- * one entry point for the review run.
+ * sum insured. Names the gap and the step that closes it (reanalyze, set up
+ * detection). What else is open stands in the work status above
+ * (components/work/WorkStatusCard.tsx).
  */
 export function DataCompletenessBanner({
   dealerships,
-  openReviews,
   unlocated = [],
 }: Readonly<{
   dealerships: AnalyzedDealership[];
-  /** Open review points of the review run, null while counting. */
-  openReviews: number | null;
   /** Reported rows without a location that match the filter. */
   unlocated?: UnlocatedRow[];
 }>): React.JSX.Element | null {
@@ -53,11 +50,7 @@ export function DataCompletenessBanner({
     .filter((d) => isCountUnavailable(d.detection))
     .map((d) => d.id);
   const missing = analyzed - withBasis;
-  if (
-    unlocated.length === 0 &&
-    (analyzed === 0 || (missing === 0 && !openReviews))
-  )
-    return null;
+  if (unlocated.length === 0 && (analyzed === 0 || missing === 0)) return null;
   const sum = unlocatedSumInsured(unlocated);
   const unlocatedText =
     unlocated.length === 0
@@ -68,8 +61,6 @@ export function DataCompletenessBanner({
             sum: eur(sum.totalEur),
           })
         : t("dashboard.completeness.unlocated", { count: unlocated.length });
-  // Rows missing from every sum come before open reviews.
-  const unlocatedLeads = missing === 0 && unlocatedText != null;
   return (
     <Alert variant="warning">
       <AlertTitle>
@@ -78,19 +69,13 @@ export function DataCompletenessBanner({
               count: missing,
               total: analyzed,
             })
-          : unlocatedLeads
-            ? unlocatedText
-            : t("dashboard.completeness.reviewsOpen", {
-                count: openReviews ?? 0,
-              })}
+          : unlocatedText}
       </AlertTitle>
       <AlertDescription>
         {missing > 0
           ? t("dashboard.completeness.provisionalHint")
-          : unlocatedLeads
-            ? t("dashboard.completeness.unlocatedHint")
-            : t("dashboard.completeness.reviewsOpenHint")}
-        {unlocatedText && !unlocatedLeads && (
+          : t("dashboard.completeness.unlocatedHint")}
+        {unlocatedText && missing > 0 && (
           <span className="block">
             {unlocatedText}. {t("dashboard.completeness.unlocatedHint")}
           </span>

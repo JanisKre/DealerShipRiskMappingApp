@@ -25,6 +25,7 @@ import {
   analyzedChange,
   createCoalescedSaver,
   errorMessage,
+  markAnalysis,
   withChange,
   withoutKey,
 } from "./helpers";
@@ -365,6 +366,7 @@ function applySummary(job: AnalysisJobSummary): void {
 async function finish(jobId: string): Promise<void> {
   if (current?.jobId === jobId) current = null;
   await checkpoint.flush();
+  if (current == null) markAnalysis({});
   if (bound && current == null) {
     bound.set({
       analyzing: false,

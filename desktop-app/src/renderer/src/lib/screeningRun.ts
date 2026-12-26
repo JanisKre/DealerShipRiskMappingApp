@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import type { TFunction } from "i18next";
+import {
+  addUsage,
+  NO_USAGE,
+  usageSince,
+  type RunRecord,
+} from "@shared/agent-runs";
 import { isLlmConfigured } from "@shared/llm-config";
 import { capabilitiesFor, modelServes } from "@shared/llm-capabilities";
 import { aiAllowedAtAll, type ManagedPolicy } from "@shared/policy";
@@ -20,10 +25,10 @@ import {
   reviewReasons,
 } from "@renderer/components/dashboard/reviewQueue";
 import { siteRunCandidates } from "@renderer/components/dashboard/siteQuestionsRun";
-import i18n from "@renderer/i18n";
 import { useAppStore, type AppState } from "@renderer/store/appStore";
 import { useDecisionStore } from "@renderer/store/decisionStore";
 import { portfolioGeneration } from "@renderer/store/app/runtime";
+import { markAnalysis } from "@renderer/store/app/helpers";
 import { onPortfolioChange } from "@renderer/store/portfolioChange";
 
 /**
@@ -126,27 +131,30 @@ export async function analyseOpen(app: () => AnalysisActions): Promise<number> {
 
 /** The review queue with its reasons, as "Prüfung starten" builds it. */
 export function reviewSummary(
-  t: TFunction,
   state: Pick<AppState, "dealerships" | "parameters">,
 ): ScreeningReport["review"] {
-  const ids = buildReviewQueue(t, state.dealerships, state.parameters);
+  const ids = buildReviewQueue(state.dealerships, state.parameters);
   const byId = new Map(state.dealerships.map((d) => [d.id, d]));
   return {
     ids,
     byReason: countReviewReasons(
       ids.flatMap((id) => {
         const d = byId.get(id);
-        return d
-          ? [reviewReasons(t, d, state.dealerships, state.parameters)]
-          : [];
+        return d ? [reviewReasons(d, state.dealerships, state.parameters)] : [];
       }),
     ),
   };
 }
 
-function liveDeps(): ScreeningDeps {
+/** What the parts of a resumed run sent before the app was restarted. */
+type Resumed = Pick<RunRecord, "usage" | "failures">;
+
+function liveDeps(run: RunRecord, resumed: Resumed | null): ScreeningDeps {
   const app = useAppStore.getState;
   const store = useScreeningRunStore;
+  // The main process counts per run since the app started; what this run
+  // had sent before it was resumed is in its record already.
+  const counted = resumed ? window.api.aiRunUsage(run.id) : null;
   return {
     analyse: () => analyseOpen(app),
     analysisState: () => {
@@ -175,7 +183,11 @@ function liveDeps(): ScreeningDeps {
       if (!engine) return { ok: false, reason: "noEngine" };
       return {
         ok: true,
-        ids: siteRunCandidates(app().dealerships, engine),
+        ids: siteRunCandidates(
+          app().dealerships,
+          engine,
+          new Set(buildReviewQueue(app().dealerships, app().parameters)),
+        ),
         // The user's budget, lowered where the policy sets a cap.
         budget: effectiveScreeningBudget(
           settings.screeningBudget,
@@ -188,31 +200,79 @@ function liveDeps(): ScreeningDeps {
       if (!d) return;
       const result = await window.api.answerSiteQuestions({
         siteId: id,
+        runId: run.id,
         lat: d.lat,
         lon: d.lon,
         boundary: d.boundary,
       });
       await app().recordSiteAnswers(id, result.answers);
     },
-    reviewQueue: () => reviewSummary(i18n.t.bind(i18n) as TFunction, app()),
+    usage: async () => {
+      const now = await window.api.aiRunUsage(run.id);
+      if (!resumed || !counted) return now;
+      return addUsage(resumed.usage, usageSince(await counted, now));
+    },
+    reviewQueue: () => reviewSummary(app()),
     stopRequested: () => store.getState().stopRequested,
     onProgress: (phase, done, total) => store.setState({ phase, done, total }),
   };
 }
 
+/** The counts of a finished run, as they are kept with the portfolio. */
+function resultCounts(report: ScreeningReport): Record<string, number> {
+  const { analysis, ai, review } = report;
+  return {
+    analysisStarted: analysis.started,
+    analysed: analysis.analysed,
+    analysisFailed: analysis.failed,
+    ...(ai.ran
+      ? {
+          aiAnswered: ai.answered,
+          aiFailed: ai.failed,
+          aiNotAsked: ai.notAsked,
+        }
+      : {}),
+    needsReview: review.ids.length,
+  };
+}
+
+const newRun = (ai: boolean, startedBy: RunRecord["startedBy"]): RunRecord => {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    kind: "screening",
+    status: "running",
+    startedAt: now,
+    updatedAt: now,
+    startedBy,
+    ai,
+    done: 0,
+    total: 0,
+    usage: NO_USAGE,
+  };
+};
+
 /**
  * Starts a run in the background. Refused (false) while a run or an
- * analysis is running, or with an empty portfolio.
+ * analysis is running, or with an empty portfolio. The run is kept with the
+ * portfolio (shared/agent-runs.ts): closed in the middle, it is offered for
+ * resuming, never resumed by itself. A resumed run keeps its budget and its
+ * count of attempts, and looks at what is open now.
  */
 export function startScreeningRun(
-  options: { ai: boolean },
-  deps: ScreeningDeps = liveDeps(),
+  options: {
+    ai: boolean;
+    startedBy?: RunRecord["startedBy"];
+    resume?: RunRecord;
+  },
+  testDeps?: ScreeningDeps,
 ): boolean {
-  const app = useAppStore.getState();
+  const app = useAppStore.getState;
+  const { resume } = options;
   if (
     useScreeningRunStore.getState().running ||
-    app.analyzing ||
-    app.dealerships.length === 0
+    app().analyzing ||
+    (app().dealerships.length === 0 && app().pendingAnalysis.length === 0)
   )
     return false;
   useScreeningRunStore.setState({
@@ -221,24 +281,86 @@ export function startScreeningRun(
     done: 0,
     total: 0,
     stopRequested: false,
+    report: null,
   });
   const generation = portfolioGeneration();
-  void runScreening(deps, options)
+  let run: RunRecord = resume
+    ? { ...resume, status: "running" }
+    : newRun(options.ai, options.startedBy ?? "person");
+  const update = (patch: Partial<RunRecord>): void => {
+    if (generation !== portfolioGeneration()) return;
+    run = { ...run, ...patch, updatedAt: new Date().toISOString() };
+    app().recordRun(run);
+  };
+  update({});
+  markAnalysis({
+    runId: run.id,
+    ...(run.startedBy === "agent" ? { origin: "agent" } : {}),
+  });
+  const deps =
+    testDeps ??
+    liveDeps(
+      run,
+      resume ? { usage: resume.usage, failures: resume.failures } : null,
+    );
+  const save = (): Promise<void> =>
+    app()
+      .saveSession()
+      .catch((error: unknown) => {
+        console.error("Saving the run failed:", error);
+      });
+  void runScreening(
+    {
+      ...deps,
+      onProgress: (phase, done, total) => {
+        deps.onProgress?.(phase, done, total);
+        // Every answer is saved with its location; the state goes with it.
+        update({ done, total });
+      },
+      onFailure: (id, failure) => {
+        deps.onFailure?.(id, failure);
+        update({ failures: { ...run.failures, [id]: failure } });
+      },
+      ...(deps.usage
+        ? {
+            usage: async () => {
+              const usage = await deps.usage!();
+              update({ usage });
+              return usage;
+            },
+          }
+        : {}),
+    },
+    { ai: run.ai, failures: resume?.failures },
+  )
     .then((report) => {
       // A summary of the portfolio left meanwhile says nothing about this one.
-      if (generation === portfolioGeneration())
-        useScreeningRunStore.setState({ report, unseen: true });
+      if (generation !== portfolioGeneration()) return undefined;
+      update({
+        // Stopped by the user: the rest can be done later.
+        status: report.stopped ? "paused" : "finished",
+        ...(report.stopped
+          ? {}
+          : { finishedAt: new Date(report.finishedAt).toISOString() }),
+        result: resultCounts(report),
+        stopReason: report.ai.ran ? report.ai.stopReason : report.ai.skipReason,
+      });
+      useScreeningRunStore.setState({ report, unseen: true });
+      return save();
     })
     .catch((error: unknown) => {
       console.error("Screening run failed:", error);
+      update({ status: "failed", finishedAt: new Date().toISOString() });
+      return generation === portfolioGeneration() ? save() : undefined;
     })
-    .finally(() =>
+    .finally(() => {
       useScreeningRunStore.setState({
         running: false,
         phase: null,
         stopRequested: false,
-      }),
-    );
+      });
+      markAnalysis({});
+    });
   return true;
 }
 

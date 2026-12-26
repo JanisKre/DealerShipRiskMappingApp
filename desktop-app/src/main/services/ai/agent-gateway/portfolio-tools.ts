@@ -1,4 +1,4 @@
-import type { AnalyzedDealership, Session } from "@shared/types";
+import type { Session } from "@shared/types";
 import { diffPortfolios, type LocationDiff } from "@shared/portfolio-diff";
 import {
   buildChangeReport,
@@ -14,11 +14,10 @@ import {
   type HailEventSummary,
 } from "@shared/hail-events";
 import { RADAR_HAIL_RADIUS_KM } from "@shared/radar-hail";
-import {
-  IMAGERY_STALE_AFTER_YEARS,
-  imageryAgeYears,
-} from "@shared/imagery-metadata";
-import type { DealershipChangeKind } from "@shared/types";
+import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
+import { isReviewCurrent, reviewReasons } from "@shared/review-queue";
+import type { Proposal } from "@shared/proposals";
+import { portfolioWork, type WorkStep } from "@shared/readiness";
 import type { GatewayData } from "./gateway-data";
 import { SCREENING_LIMITATIONS } from "./portfolio-facts";
 
@@ -166,53 +165,12 @@ export interface ChangeReportResult {
   limitations: string[];
 }
 
-/** Changes after which an earlier "reviewed" no longer holds. */
-const REOPENING_CHANGES: ReadonlySet<DealershipChangeKind> = new Set([
-  "analyzed",
-  "boundaryChanged",
-  "vehicleCountChanged",
-  "locationChanged",
-  "reviewUndone",
-]);
-
-function reviewCurrent(d: AnalyzedDealership): boolean {
-  const history = d.history ?? [];
-  for (let i = history.length - 1; i >= 0; i--) {
-    const kind = history[i].kind;
-    if (kind === "reviewed") return true;
-    if (REOPENING_CHANGES.has(kind)) return false;
-  }
-  return false;
-}
-
-/**
- * Open review points the main process can judge: a boundary to check and
- * an outdated aerial image. The window's queue also counts critical
- * underwriting notices, which are built in the window and left out here.
- */
-export function openReviewPoints(
-  d: AnalyzedDealership,
-  now: Date = new Date(),
-): number {
-  if (reviewCurrent(d)) return 0;
-  let points = 0;
-  if (d.boundary?.reviewRequired) points++;
-  const capturedAt = d.detection?.imagery?.chosen.capturedAt;
-  if (
-    capturedAt &&
-    imageryAgeYears(capturedAt, now) >= IMAGERY_STALE_AFTER_YEARS
-  ) {
-    points++;
-  }
-  return points;
-}
-
 export function changeReport(
   session: Session,
   data: GatewayData,
   limit: number = CHANGE_REPORT_MAX_ROWS,
-  now: Date = new Date(),
 ): ChangeReportResult {
+  const parameters = session.parameters ?? DEFAULT_RISK_PARAMETERS;
   const sites = session.dealerships.filter(
     (d) => d.risk != null && Number.isFinite(d.lat) && Number.isFinite(d.lon),
   );
@@ -226,7 +184,10 @@ export function changeReport(
       // Newer imagery needs the imagery catalogues online: not looked up here.
       imagery: null,
       radar,
-      openReviewPoints: openReviewPoints(d, now),
+      // The same rules as the review queue in the window.
+      openReviewPoints: isReviewCurrent(d)
+        ? 0
+        : reviewReasons(d, session.dealerships, parameters).length,
     };
   });
   const rows = buildChangeReport(lookups);
@@ -241,9 +202,132 @@ export function changeReport(
     limitations: [
       "Newer aerial imagery is not checked here: that needs the online imagery catalogues. Run the change report in the app for it.",
       "Radar hail covers only the days on which the app ran (local KONRAD3D archive of the DWD), within 1 km of a location, after its last analysis. Radar shows where hail was likely, not damage.",
-      "Open review points count a boundary to check and an aerial image older than two years; critical underwriting notices are counted only in the app.",
       ...(data.radarHail ? [] : ["The radar archive is not available."]),
     ],
+  };
+}
+
+// --- Open work and proposed changes ----------------------------------------
+
+export const OPEN_WORK_DEFAULT_ROWS = 25;
+export const OPEN_WORK_MAX_ROWS = 100;
+export const PROPOSALS_LIST_MAX = 100;
+
+interface OpenWorkRow {
+  id: string;
+  name: string;
+  /** Review points, for the steps that have them. */
+  points?: string[];
+}
+
+export interface OpenWorkResult {
+  portfolioId: string;
+  total: number;
+  ready: number;
+  /** Ready locations without a sum insured or without a deductible. */
+  readyWithoutContractData: number;
+  open: Record<WorkStep, { count: number; locations: OpenWorkRow[] }>;
+  openProposals: number;
+  pausedRuns: number;
+  limitations: string[];
+}
+
+export function openWork(
+  session: Session,
+  limit: number = OPEN_WORK_DEFAULT_ROWS,
+): OpenWorkResult {
+  const parameters = session.parameters ?? DEFAULT_RISK_PARAMETERS;
+  const work = portfolioWork(session, parameters);
+  const sites = new Map(session.dealerships.map((d) => [d.id, d]));
+  const names = new Map([
+    ...(session.pendingAnalysis ?? []).map((p) => [p.id, p.name] as const),
+    ...session.dealerships.map((d) => [d.id, d.name] as const),
+  ]);
+  const step = (s: WorkStep): OpenWorkResult["open"][WorkStep] => ({
+    count: work.open[s].length,
+    locations: work.open[s].slice(0, limit).map((id) => {
+      const d = sites.get(id);
+      const points = d?.risk
+        ? reviewReasons(d, session.dealerships, parameters)
+        : [];
+      return {
+        id,
+        name: names.get(id) ?? "",
+        ...(points.length > 0 ? { points } : {}),
+      };
+    }),
+  });
+  return {
+    portfolioId: session.id,
+    total: work.total,
+    ready: work.ready.length,
+    readyWithoutContractData: work.contractDataMissing.length,
+    open: {
+      locate: step("locate"),
+      analyse: step("analyse"),
+      boundaries: step("boundaries"),
+      review: step("review"),
+    },
+    openProposals: (session.proposals ?? []).filter((p) => p.status === "open")
+      .length,
+    pausedRuns: (session.runs ?? []).filter((r) => r.status === "paused")
+      .length,
+    limitations: [
+      "Ready means: a result exists and no review point is open. It is not an assessment of the risk; the underwriter decides.",
+    ],
+  };
+}
+
+export interface ProposalListResult {
+  portfolioId: string;
+  count: number;
+  proposals: Array<{
+    id: string;
+    locationId: string;
+    location: string;
+    kind: string;
+    /** Contract field or site question, where the kind has one. */
+    subject?: string;
+    source: string;
+    status: string;
+    at: string;
+    decidedAt?: string;
+  }>;
+}
+
+export function proposalList(
+  session: Session,
+  status: Proposal["status"] | undefined,
+  limit: number = PROPOSALS_LIST_MAX,
+): ProposalListResult {
+  const names = new Map([
+    ...(session.pendingAnalysis ?? []).map((p) => [p.id, p.name] as const),
+    ...session.dealerships.map((d) => [d.id, d.name] as const),
+  ]);
+  const wanted = (session.proposals ?? []).filter(
+    (p) => !status || p.status === status,
+  );
+  return {
+    portfolioId: session.id,
+    count: wanted.length,
+    proposals: [...wanted]
+      .reverse()
+      .slice(0, limit)
+      .map((p) => ({
+        id: p.id,
+        locationId: p.siteId,
+        location: names.get(p.siteId) ?? "",
+        kind: p.change.kind,
+        ...(p.change.kind === "contract"
+          ? { subject: p.change.field }
+          : p.change.kind === "dealerAnswer"
+            ? { subject: p.change.question }
+            : {}),
+        source: p.source,
+        status: p.status,
+        at: p.at,
+        ...(p.decidedAt ? { decidedAt: p.decidedAt } : {}),
+      })),
   };
 }
 
