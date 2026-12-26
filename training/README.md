@@ -817,11 +817,12 @@ and stays it until another recipe has passed its rule in the experiment log.
 | Recipe | Against `release` |
 |---|---|
 | `steady` | 60 epochs that always run to the end. `release` usually stops early and so skips its last ten epochs, which show whole tiles (no mosaic) |
+| `release-full` | `release` without the early stop: always 120 epochs, about 3.5 hours a seed on a MacBook Air M4 |
 | `steady-photo` | `steady`, and part of the training tiles get shadow, contrast, blur or coarse pixels (`augment.py`) |
 | `steady-960` | `steady` at 960 px; the app then needs about 2.25 times the computing |
 | `steady-m` | `steady` from YOLO11m; about three times the computing. Its start weights are not downloaded by themselves |
 
-None of the four has been trained yet (26 December 2026).
+None of the five has been trained yet (26 December 2026).
 
 **Scoring everything again.** After the labels changed:
 

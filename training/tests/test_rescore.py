@@ -180,7 +180,7 @@ class Recipes(unittest.TestCase):
 
     def test_a_trial_recipe_differs_from_steady_in_one_thing(self):
         steady = train.recipe_settings("steady")
-        for name, only in (("steady-photo", "photo"), ("steady-960", "imgsz"), ("steady-m", "model")):
+        for name, only in (("release-full", "epochs"), ("steady-photo", "photo"), ("steady-960", "imgsz"), ("steady-m", "model")):
             other = train.recipe_settings(name)
             self.assertEqual([k for k in other if other[k] != steady.get(k)], [only])
 

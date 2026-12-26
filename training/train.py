@@ -21,6 +21,7 @@ one for publication until another passes its rule in the experiment log:
   before the last ten epochs, in which mosaic is off and whole tiles are seen as the app
   sees them: of the two runs so far one had one such epoch, the other none. The optimizer
   is named, because `auto` would switch to another one at about five times today's data.
+* `release-full`: `steady` with the 120 epochs of `release`, so `release` without the early stop.
 * `steady-photo`: `steady`, and augment.py's shadow, contrast and sharpness changes.
 * `steady-960`: `steady` at 960 px, a tile enlarged 1.5 times. The app then resamples
   imagery to 0.067 m per pixel (export.py writes that into the manifest).
@@ -60,6 +61,7 @@ RECIPES = {
 # AdamW with these values is what `optimizer=auto` has chosen for our data so far.
 STEADY = {"epochs": 60, "patience": 0, "cos_lr": True, "optimizer": "AdamW", "lr0": 0.002, "momentum": 0.9, "warmup_bias_lr": 0.0}
 RECIPES |= {
+    "release-full": {**STEADY, "epochs": 120},
     "steady": STEADY,
     "steady-photo": {**STEADY, "photo": True},
     "steady-960": {**STEADY, "imgsz": 960},
