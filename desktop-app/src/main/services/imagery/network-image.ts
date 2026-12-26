@@ -15,6 +15,11 @@ const MAX_PIXELS = 8_192 * 8_192;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 
+/** Whether the bytes start as a JPEG (which has no transparency). */
+export function isJpeg(bytes: Uint8Array): boolean {
+  return JPEG.equals(bytes.subarray(0, JPEG.length));
+}
+
 /** Whether the bytes start as PNG, JPEG or WebP. */
 export function isNetworkImage(bytes: Uint8Array): boolean {
   const head = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);

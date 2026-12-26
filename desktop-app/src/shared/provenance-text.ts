@@ -279,6 +279,11 @@ const OWN_SOURCE_GAP: Record<string, Texts & { en: string }> = {
     en: "answer is not an image",
     fr: "la réponse n’est pas une image",
   },
+  "image incomplete here": {
+    de: "Bild hier unvollständig",
+    en: "image incomplete here",
+    fr: "image incomplète ici",
+  },
 };
 
 function word(
@@ -1216,6 +1221,14 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    "Image from the state service's second endpoint; its capture date comes from the flight index and can differ from the image shown",
+    {
+      de: "Das Bild kommt vom zweiten Zugang des Landesdienstes; das Aufnahmedatum stammt aus dem Verzeichnis der amtlichen Bildflüge und kann vom gezeigten Bild abweichen",
+      en: "The image comes from the second endpoint of the state service; its capture date is taken from the index of official survey flights and can differ from the image shown",
+      fr: "L’image vient du second accès du service du Land ; la date de prise de vue provient de l’index des vols officiels et peut différer de l’image affichée",
+    },
+  ],
+  [
     /^Image captured at z(\d+) instead of the chosen z(\d+) \(fewer than half its tiles loaded\); vehicles are harder to recognise and the count may be too low$/,
     {
       de: "Das Bild wurde gröber geladen als gewählt, weil weniger als die Hälfte der Kacheln ankam; Fahrzeuge sind schwerer zu erkennen, die Zahl kann zu niedrig sein",
@@ -1264,7 +1277,7 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
-    /^Vehicles counted on (.+) \(([^,;()]+)(?:, ([\d.]+) m)?, z(\d+)(, stepped down from z\d+)?; selection: ([\w-]+)\)(?:; own source "(.+)" has no image at this location \((.+)\))?$/,
+    /^Vehicles counted on (.+) \(([^,;()]+)(?:, ([\d.]+) m)?, z(\d+)(, stepped down from z\d+)?; selection: ([\w-]+)\)(?:; own source "(.+?)" has no image at this location \(([^()]+)\))?(?:; tried first: (.+))?$/,
     (g, locale) => {
       const taken = /^\d/.test(g[2] ?? "")
         ? say(
@@ -1309,16 +1322,41 @@ const LIMITATIONS: Rule[] = [
         `Vehicles counted on ${g[1]} (${facts})`,
         `Véhicules comptés sur ${g[1]} (${facts})`,
       );
-      if (!g[7]) return line;
       const gap = word(OWN_SOURCE_GAP, g[8], locale);
+      const own = g[7]
+        ? say(
+            locale,
+            `; die eigene Quelle „${g[7]}“ hat hier kein Bild (${gap})`,
+            `; the own source “${g[7]}” has no image here (${gap})`,
+            ` ; la source propre « ${g[7]} » n’a pas d’image ici (${gap})`,
+          )
+        : "";
+      const tried = [
+        ...(g[9] ?? "").matchAll(/"([^"]+)"( second endpoint)? \(([^()]+)\)/g),
+      ]
+        .map(([, label, second, why]) => {
+          const endpoint = second
+            ? say(
+                locale,
+                ", zweiter Zugang",
+                ", second endpoint",
+                ", second accès",
+              )
+            : "";
+          return `${label}${endpoint} (${word(OWN_SOURCE_GAP, why, locale)})`;
+        })
+        .join(", ");
       return (
         line +
-        say(
-          locale,
-          `; die eigene Quelle „${g[7]}“ hat hier kein Bild (${gap})`,
-          `; the own source “${g[7]}” has no image here (${gap})`,
-          ` ; la source propre « ${g[7]} » n’a pas d’image ici (${gap})`,
-        )
+        own +
+        (tried
+          ? say(
+              locale,
+              `; zuerst versucht: ${tried}`,
+              `; tried first: ${tried}`,
+              ` ; essayé d’abord : ${tried}`,
+            )
+          : "")
       );
     },
   ],

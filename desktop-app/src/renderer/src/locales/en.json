@@ -766,7 +766,7 @@
       "customShort": "Your own imagery service, otherwise automatic",
       "customNeedsConnect": "Connect your own imagery service under Sources below first.",
       "modeHint": {
-        "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicles are only counted on images at 25 cm or finer, because on coarser ones detection misses vehicles. Among those the app takes the newest; a sharper one at most half a year older takes precedence.",
+        "auto": "In {{count}} German states the app uses the official aerial image (orthophoto) at 10–20 cm per pixel instead of the satellite image at usually 30–50 cm. Vehicles are only counted on images at 25 cm or finer, because on coarser ones detection misses vehicles. Among those the app takes the newest; a sharper one at most half a year older takes precedence. Where a source has no image of a location, the app takes the next one, Esri last.",
         "esri": "Uses the Esri image everywhere, also where an official aerial image is sharper or newer. In Germany, Esri only has 30–50 cm per pixel at about half of the dealerships; there detection counts about 3–23% fewer vehicles, depending on the resolution.",
         "wms": "Uses your own imagery service wherever it has an image, otherwise the automatic choice. The legend and every count show which source applied."
       },
@@ -1155,7 +1155,7 @@
       },
       "imagery": {
         "what": "The app counts vehicles on one aerial image per location. “Automatic” takes the sharpest recent image: in 15 German states the official aerial image at 10–20 cm per pixel. In Germany, Esri itself shows official aerial images at about half of the dealerships, mostly from 2020/21, and only images at 30–50 cm at the other half (sample of 200 locations, November 2026).",
-        "when": "Hardly ever. “Esri World Imagery” to compare, or briefly when a state service is down; “Own source” if you license an imagery service.",
+        "when": "Hardly ever. “Esri World Imagery” to compare; if a state service is down, “Automatic” switches by itself. “Own source” if you license an imagery service.",
         "limits": "The coarser the image, the fewer vehicles detection finds. In a test on 20 lots, compared with 10 cm images the app counted about 3% fewer vehicles at 30 cm, about 10% fewer at 40 cm and about 23% fewer at 50 cm. Real satellite images are also taken at an angle and can differ more."
       }
     }
@@ -1257,9 +1257,14 @@
       "imageryCountedOn": "Vehicles counted on",
       "imageryNotLoaded": "No aerial image could be loaded; no vehicles were counted.",
       "imageryNotLoadedFrom": "{{source}} delivered no aerial image; no vehicles were counted.",
+      "imageryCountedGap": "“{{name}}” delivered no image here; vehicles were counted on “{{shown}}”.",
+      "imageryCountedPartial": "“{{name}}” delivered only part of the image here; vehicles were counted on “{{shown}}”.",
+      "imageryIncomplete": "Image incomplete: only {{share}} of the area has an image. The vehicle count may be too low.",
       "notCountedNoImage": "not counted, image unavailable",
       "attentionNoImageTitle": "Vehicles not counted: aerial image unavailable",
       "attentionNoImageDetail": "No aerial image could be loaded during the analysis, so the detection did not run. This is not a count of 0. Re-analyze the site, or enter the vehicle count under “Site & vehicles”.",
+      "attentionBlankImageTitle": "0 vehicles: the aerial image may have been blank",
+      "attentionBlankImageDetail": "An earlier version of the app counted here on the official aerial image. Some of these images arrived blank, and the app did not notice. Reanalyze the location to get a count on a checked image.",
       "kpiVehiclesNoImage": "not counted, image unavailable",
       "imageryOfLot": "Aerial image of the lot:",
       "imageryUnrecorded": "Image source of the vehicle count not recorded (analysis predates automatic source selection) – re-analyze to get the capture date.",
@@ -2101,7 +2106,11 @@
       "unlocatedHint": "Rows without a location are missing from all figures below; the report names them separately. You find them in the location list on the map.",
       "provisional_one": "Provisional: {{count}} of {{total}} locations has no vehicle count yet",
       "provisional_other": "Provisional: {{count}} of {{total}} locations have no vehicle count yet",
-      "provisionalHint": "The hail EAL below sums only locations with counted vehicles and is therefore incomplete. Exposure from area estimates is marked with ≈."
+      "provisionalHint": "The hail EAL below sums only locations with counted vehicles and is therefore incomplete. Exposure from area estimates is marked with ≈.",
+      "blankImageTitle_one": "Please reanalyze {{count}} location with 0 vehicles",
+      "blankImageTitle_other": "Please reanalyze {{count}} locations with 0 vehicles",
+      "blankImageHint_one": "{{count}} location has 0 vehicles from an earlier version of the app; the aerial image may have been blank. Reanalyze it.",
+      "blankImageHint_other": "{{count}} locations have 0 vehicles from an earlier version of the app; the aerial image may have been blank. Reanalyze them."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} row not located",
@@ -2291,7 +2300,7 @@
       "imageryZoom": "Zoom level",
       "imageryZoomRange": "{{zoom}} (source for z{{min}}–{{max}})",
       "imageryRelease": "Esri release",
-      "imageryHint": "Applies to the map center at this zoom level only. “Automatic” shows the image vehicle detection counts on at this place: the newest source of 0.25 m or finer; a sharper source wins if it is at most 6 months older. Newer, coarser Esri images are listed in the Esri archive of the imagery version list.",
+      "imageryHint": "Applies to the map center at this zoom level only. “Automatic” shows the image vehicle detection counts on at this place: the newest source of 0.25 m or finer; a sharper source wins if it is at most 6 months older. A source without an image at this place is skipped. Newer, coarser Esri images are listed in the Esri archive of the imagery version list.",
       "imageryMoreDetails": "More image details",
       "imagerySourceLabel": "Image source",
       "imageryDateSource": "Date source",
@@ -2317,6 +2326,8 @@
       },
       "imageryAlternatives": "Alternatives checked",
       "imageryOwnSourceGap": "The own source “{{name}}” has no image here; the automatic choice applies.",
+      "imagerySourceGap": "“{{name}}” delivers no image here; “{{shown}}” is shown.",
+      "imagerySourcePartial": "“{{name}}” delivers only part of the image here; “{{shown}}” is shown.",
       "business": "Business type",
       "existingBusiness": "Existing business",
       "newBusiness": "New business (+)",
@@ -2639,6 +2650,8 @@
       "reanalyzeEstimated_other": "Reanalyze {{count}} locations",
       "reanalyzeNoImage_one": "Reanalyze {{count}} location without an image",
       "reanalyzeNoImage_other": "Reanalyze {{count}} locations without an image",
+      "reanalyzeDoubtfulImage_one": "Reanalyze {{count}} location with a doubtful image",
+      "reanalyzeDoubtfulImage_other": "Reanalyze {{count}} locations with a doubtful image",
       "locatingTitle_one": "Locating {{count}} location…",
       "locatingTitle_other": "Locating {{count}} locations…",
       "locatingDescription": "The addresses are being looked up. Each location appears on the map as soon as it is found.",

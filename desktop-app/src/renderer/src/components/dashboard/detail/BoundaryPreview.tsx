@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { num } from "@renderer/lib/format";
 import type { AnalyzedDealership, BoundaryGeometry } from "@shared/types";
-import { stateTileTemplate } from "@shared/imagery-sources";
-import { waybackTileTemplate } from "@shared/imagery-wayback";
-import { candidateStateService } from "@shared/state-dop-archive";
+import { isUnverifiedZero } from "@shared/risk-math";
 import {
   CircleMarker,
   MapContainer,
@@ -18,6 +16,10 @@ import {
   TILE_URLS,
   tileAttributions,
 } from "@renderer/components/map/basemapTiles";
+import {
+  countedImageAtView,
+  imageTiles,
+} from "@renderer/components/map/countedImage";
 import { geometryBounds } from "@renderer/components/map/mapSelection";
 import {
   CONFIDENCE_BANDS,
@@ -25,6 +27,7 @@ import {
   detectionColor,
   DOT_RADIUS,
 } from "@renderer/lib/detectionDisplay";
+import { useImagerySelection } from "@renderer/lib/useImagerySelection";
 import { cn } from "@renderer/lib/utils";
 import { useMapStore } from "@renderer/store/mapStore";
 
@@ -39,24 +42,43 @@ function positionsOf(geometry: BoundaryGeometry): [number, number][][][] {
 
 /**
  * The image the vehicles were counted on, so the outline and the dots sit
- * on the same capture as on the map; Esri otherwise.
+ * on the same capture as on the map. Looked up at the preview's own zoom as
+ * on the map: a state service can answer white where it once had the image,
+ * and then the automatic choice is drawn; Esri until that is known.
  */
-function countedImageTiles(d: AnalyzedDealership): {
-  url: string;
-  maxNativeZoom?: number;
-} {
-  const chosen = d.detection?.imagery?.chosen;
-  if (chosen?.kind === "state-dop" && chosen.state) {
-    const service = candidateStateService(chosen);
-    if (service)
-      return {
-        url: stateTileTemplate(service),
-        maxNativeZoom: service.maxZoom,
-      };
-  }
-  if (chosen?.kind === "esri-wayback" && chosen.wayback)
-    return { url: waybackTileTemplate(chosen.wayback.release) };
-  return { url: TILE_URLS.satellite };
+function CountedImageLayer({
+  d,
+}: Readonly<{ d: AnalyzedDealership }>): React.JSX.Element {
+  const { t } = useTranslation();
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => Math.round(map.getZoom()));
+  useMapEvents({ zoomend: () => setZoom(Math.round(map.getZoom())) });
+  const counted = d.detection?.imagery;
+  const { selection } = useImagerySelection(
+    { lat: d.lat, lon: d.lon, zoom },
+    counted?.chosen.kind === "state-dop",
+  );
+  const image =
+    (counted &&
+      countedImageAtView({
+        counted,
+        unverifiedZero: isUnverifiedZero(d.detection),
+        view: selection,
+        viewZoom: zoom,
+      })?.image) ??
+    selection?.chosen;
+  const tiles = (image && imageTiles(image, zoom)) ?? {
+    url: TILE_URLS.satellite,
+  };
+  return (
+    <TileLayer
+      {...tiles}
+      maxZoom={20}
+      attribution={tileAttributions(t).satellite}
+      // WMS templates of the state orthophotos take a bbox per tile.
+      {...TILE_TEMPLATE_OPTIONS}
+    />
+  );
 }
 
 /** Fits the current boundary and the compared one once both are known. */
@@ -155,7 +177,6 @@ export function BoundaryPreview({
 }>): React.JSX.Element | null {
   const { t } = useTranslation();
   const boundary = d.boundary;
-  const tiles = useMemo(() => countedImageTiles(d), [d]);
   const current = useMemo(
     () => (boundary ? positionsOf(boundary.polygon) : null),
     [boundary],
@@ -211,15 +232,7 @@ export function BoundaryPreview({
           compact ? "h-52" : "h-64",
         )}
       >
-        <TileLayer
-          key={tiles.url}
-          url={tiles.url}
-          maxZoom={20}
-          maxNativeZoom={tiles.maxNativeZoom}
-          attribution={tileAttributions(t).satellite}
-          // WMS templates of the state orthophotos take a bbox per tile.
-          {...TILE_TEMPLATE_OPTIONS}
-        />
+        <CountedImageLayer d={d} />
         <Polygon
           positions={current}
           interactive={false}

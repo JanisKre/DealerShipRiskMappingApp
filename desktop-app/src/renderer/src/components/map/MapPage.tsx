@@ -742,6 +742,7 @@ export function MapPage(): React.JSX.Element {
           attribution={imagery.tileAttribution}
           url={imagery.tileUrl}
           maxZoom={BASEMAP_MAX_ZOOM}
+          minNativeZoom={imagery.tileMinNativeZoom}
           maxNativeZoom={imagery.tileMaxNativeZoom}
           ancestorFallback
           opacity={1}

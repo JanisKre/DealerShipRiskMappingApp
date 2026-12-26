@@ -1192,6 +1192,28 @@ export function isCountUnavailable(
 }
 
 /**
+ * Whether a stored count of 0 may come from a blank image: versions up to
+ * 0.8.2 counted on whatever a state orthophoto service answered, also on
+ * plain white tiles (Baden-Württemberg, December 2026). They stored no
+ * `imagery.coverage`; every later count has one, so its zero was seen on a
+ * real image. The count and the figures stay as stored; the site is only
+ * offered for a re-analysis.
+ */
+export function isUnverifiedZero(
+  detection: DetectionResult | undefined,
+): boolean {
+  return (
+    detection != null &&
+    detection.vehicleCount === 0 &&
+    detection.manualVehicleCount == null &&
+    !isImageMissing(detection) &&
+    !isAreaEstimatedDetection(detection) &&
+    detection.imagery?.chosen.kind === "state-dop" &&
+    detection.imagery.coverage == null
+  );
+}
+
+/**
  * The vehicle count to show; null without a detection and where no image
  * could be loaded. Sums keep `effectiveVehicleCount` (0 there).
  */

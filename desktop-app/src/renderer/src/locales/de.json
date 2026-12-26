@@ -766,7 +766,7 @@
       "customShort": "Eigener Bilddienst, sonst automatisch",
       "customNeedsConnect": "Zuerst unten unter Quellen einen eigenen Bilddienst anbinden.",
       "modeHint": {
-        "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Gezählt wird nur auf Bildern mit 25 cm oder feiner, denn auf gröberen übersieht die Erkennung Fahrzeuge. Unter ihnen nimmt die App das neueste; ein schärferes, höchstens ein halbes Jahr älteres geht vor.",
+        "auto": "In {{count}} Bundesländern nutzt die App das amtliche Luftbild (Orthophoto) mit 10–20 cm pro Pixel statt des Satellitenbilds mit meist 30–50 cm. Gezählt wird nur auf Bildern mit 25 cm oder feiner, denn auf gröberen übersieht die Erkennung Fahrzeuge. Unter ihnen nimmt die App das neueste; ein schärferes, höchstens ein halbes Jahr älteres geht vor. Hat eine Quelle an einem Standort kein Bild, nimmt die App die nächste, zuletzt Esri.",
         "esri": "Nimmt überall das Bild von Esri, auch wo ein amtliches Luftbild schärfer oder neuer ist. In Deutschland hat Esri an rund der Hälfte der Autohäuser nur 30–50 cm pro Pixel; dort zählt die Erkennung je nach Auflösung rund 3–23 % weniger Fahrzeuge.",
         "wms": "Nimmt den eigenen Bilddienst überall, wo er ein Bild liefert, sonst die automatische Auswahl. Welche Quelle galt, steht in der Legende und bei jeder Zählung."
       },
@@ -1155,7 +1155,7 @@
       },
       "imagery": {
         "what": "Die App zählt Fahrzeuge auf einem Luftbild je Standort. „Automatisch“ nimmt das schärfste aktuelle Bild: in 15 Bundesländern das amtliche Luftbild mit 10–20 cm pro Pixel. Esri zeigt in Deutschland an rund der Hälfte der Autohäuser selbst amtliche Luftbilder, meist von 2020/21, an der anderen Hälfte nur Bilder mit 30–50 cm (Stichprobe von 200 Standorten, November 2026).",
-        "when": "Fast nie. „Esri World Imagery“ zum Vergleichen oder kurz, wenn ein Landesdienst gestört ist; „Eigene Quelle“, wenn du einen lizenzierten Bilddienst hast.",
+        "when": "Fast nie. „Esri World Imagery“ zum Vergleichen; fällt ein Landesdienst aus, weicht „Automatisch“ von selbst aus. „Eigene Quelle“, wenn du einen lizenzierten Bilddienst hast.",
         "limits": "Je gröber das Bild, desto weniger Fahrzeuge findet die Erkennung. Im Test an 20 Standorten zählte die App gegenüber 10-cm-Bildern bei 30 cm rund 3 %, bei 40 cm rund 10 % und bei 50 cm rund 23 % weniger. Echte Satellitenbilder sind zusätzlich schräg aufgenommen und können stärker abweichen."
       }
     }
@@ -1257,9 +1257,14 @@
       "imageryCountedOn": "Fahrzeuge gezählt auf",
       "imageryNotLoaded": "Es war kein Luftbild ladbar; Fahrzeuge wurden nicht gezählt.",
       "imageryNotLoadedFrom": "{{source}} hat kein Luftbild geliefert; Fahrzeuge wurden nicht gezählt.",
+      "imageryCountedGap": "„{{name}}“ lieferte hier kein Bild; gezählt wurde auf „{{shown}}“.",
+      "imageryCountedPartial": "„{{name}}“ lieferte hier nur einen Teil des Bildes; gezählt wurde auf „{{shown}}“.",
+      "imageryIncomplete": "Bild unvollständig: Nur {{share}} des Ausschnitts haben ein Bild. Die Fahrzeugzahl kann zu niedrig sein.",
       "notCountedNoImage": "nicht gezählt, Luftbild nicht verfügbar",
       "attentionNoImageTitle": "Fahrzeuge nicht gezählt: Luftbild nicht verfügbar",
       "attentionNoImageDetail": "Bei der Analyse war kein Luftbild ladbar, die Erkennung ist nicht gelaufen. Das ist keine Zählung von 0. Analysiere den Standort neu oder trage die Fahrzeugzahl unter „Gelände & Fahrzeuge“ ein.",
+      "attentionBlankImageTitle": "0 Fahrzeuge: Das Luftbild war möglicherweise leer",
+      "attentionBlankImageDetail": "Eine frühere Version der App hat hier auf dem amtlichen Luftbild gezählt. Manche dieser Bilder kamen leer an, und die App hat das nicht bemerkt. Analysiere den Standort neu, damit die Zählung auf einem geprüften Bild steht.",
       "kpiVehiclesNoImage": "nicht gezählt, Luftbild nicht verfügbar",
       "imageryOfLot": "Luftbild des Geländes:",
       "imageryUnrecorded": "Bildquelle der Fahrzeugzählung nicht erfasst (Analyse vor der automatischen Quellenwahl) – für das Aufnahmedatum neu analysieren.",
@@ -2101,7 +2106,11 @@
       "unlocatedHint": "Nicht verortete Zeilen fehlen in allen Zahlen unten; der Bericht nennt sie gesondert. Du findest sie auf der Karte in der Standortliste.",
       "provisional_one": "Vorläufig: {{count}} von {{total}} Standorten hat noch keine Fahrzeugzahl",
       "provisional_other": "Vorläufig: {{count}} von {{total}} Standorten haben noch keine Fahrzeugzahl",
-      "provisionalHint": "Die Hagel-EAL unten summiert nur Standorte mit gezählten Fahrzeugen und ist deshalb unvollständig. Exposure aus Flächenschätzungen ist mit ≈ markiert."
+      "provisionalHint": "Die Hagel-EAL unten summiert nur Standorte mit gezählten Fahrzeugen und ist deshalb unvollständig. Exposure aus Flächenschätzungen ist mit ≈ markiert.",
+      "blankImageTitle_one": "{{count}} Standort mit 0 Fahrzeugen bitte neu analysieren",
+      "blankImageTitle_other": "{{count}} Standorte mit 0 Fahrzeugen bitte neu analysieren",
+      "blankImageHint_one": "{{count}} Standort hat 0 Fahrzeuge aus einer früheren Version der App; das Luftbild war möglicherweise leer. Analysiere ihn neu.",
+      "blankImageHint_other": "{{count}} Standorte haben 0 Fahrzeuge aus einer früheren Version der App; das Luftbild war möglicherweise leer. Analysiere sie neu."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} Zeile nicht verortet",
@@ -2291,7 +2300,7 @@
       "imageryZoom": "Zoomstufe",
       "imageryZoomRange": "{{zoom}} (Quelle für z{{min}}–{{max}})",
       "imageryRelease": "Esri-Release",
-      "imageryHint": "Gilt nur für die Kartenmitte und diese Zoomstufe. „Automatisch“ zeigt das Bild, auf dem die Fahrzeugerkennung an diesem Ort zählt: die neueste Quelle mit höchstens 0,25 m Auflösung; eine schärfere Quelle gewinnt, wenn sie höchstens 6 Monate älter ist. Neuere, gröbere Esri-Bilder stehen im Esri-Archiv der Bildstand-Liste.",
+      "imageryHint": "Gilt nur für die Kartenmitte und diese Zoomstufe. „Automatisch“ zeigt das Bild, auf dem die Fahrzeugerkennung an diesem Ort zählt: die neueste Quelle mit höchstens 0,25 m Auflösung; eine schärfere Quelle gewinnt, wenn sie höchstens 6 Monate älter ist. Eine Quelle ohne Bild an dieser Stelle wird übersprungen. Neuere, gröbere Esri-Bilder stehen im Esri-Archiv der Bildstand-Liste.",
       "imageryMoreDetails": "Weitere Bilddetails",
       "imagerySourceLabel": "Bildquelle",
       "imageryDateSource": "Datumsquelle",
@@ -2317,6 +2326,8 @@
       },
       "imageryAlternatives": "Geprüfte Alternativen",
       "imageryOwnSourceGap": "Die eigene Quelle „{{name}}“ liefert hier kein Bild; es gilt die automatische Auswahl.",
+      "imagerySourceGap": "„{{name}}“ liefert hier kein Bild; gezeigt wird „{{shown}}“.",
+      "imagerySourcePartial": "„{{name}}“ liefert hier nur einen Teil des Bildes; gezeigt wird „{{shown}}“.",
       "business": "Geschäftsart",
       "existingBusiness": "Bestandsgeschäft",
       "newBusiness": "Neugeschäft (+)",
@@ -2639,6 +2650,8 @@
       "reanalyzeEstimated_other": "{{count}} Standorte neu analysieren",
       "reanalyzeNoImage_one": "{{count}} Standort ohne Bild neu analysieren",
       "reanalyzeNoImage_other": "{{count}} Standorte ohne Bild neu analysieren",
+      "reanalyzeDoubtfulImage_one": "{{count}} Standort mit fraglichem Bild neu analysieren",
+      "reanalyzeDoubtfulImage_other": "{{count}} Standorte mit fraglichem Bild neu analysieren",
       "locatingTitle_one": "{{count}} Standort wird verortet…",
       "locatingTitle_other": "{{count}} Standorte werden verortet…",
       "locatingDescription": "Die Adressen werden gesucht. Jeder gefundene Standort erscheint sofort auf der Karte.",

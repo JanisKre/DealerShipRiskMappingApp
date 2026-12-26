@@ -18,7 +18,10 @@ import {
   satelliteSensorName,
 } from "@shared/imagery-metadata";
 import type { ImagerySelection } from "@shared/imagery-sources";
-import { imageryDisplayName } from "@renderer/lib/imageryFormat";
+import {
+  imageryDisplayName,
+  imageryGapLines,
+} from "@renderer/lib/imageryFormat";
 import {
   CONFIDENCE_BANDS,
   detectionColor,
@@ -376,6 +379,11 @@ function ImageryDetails({
           })}
         </p>
       )}
+      {imageryGapLines(selection, t, i18n.language, "shown").map((line) => (
+        <p key={line} className="mt-1 text-muted-foreground">
+          {line}
+        </p>
+      ))}
       <Disclosure
         title={t("map.legend.imageryMoreDetails")}
         className="mt-1.5 text-xs"

@@ -5,10 +5,14 @@ import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
 } from "@shared/imagery-metadata";
+import { IMAGERY_FULL_COVERAGE } from "@shared/imagery-sources";
 import { isAreaEstimatedDetection, isImageMissing } from "@shared/risk-math";
-import { isoDate, num } from "@renderer/lib/format";
+import { isoDate, num, pct } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
-import { imageryDisplayName } from "@renderer/lib/imageryFormat";
+import {
+  imageryDisplayName,
+  imageryGapLines,
+} from "@renderer/lib/imageryFormat";
 
 /**
  * Which image the vehicle count was made on (or, for an area estimate, which
@@ -50,6 +54,14 @@ export function DetectionImageryNote({
     : t("map.legend.imageryUnknown");
   const ageYears = c.capturedAt ? imageryAgeYears(c.capturedAt) : null;
   const stale = ageYears != null && ageYears >= IMAGERY_STALE_AFTER_YEARS;
+  const areaEstimate = isAreaEstimatedDetection(detection);
+  // Rounded down, so 94.9 % does not read as the 95 % that would be enough.
+  const incomplete =
+    !areaEstimate &&
+    imagery.coverage != null &&
+    imagery.coverage < IMAGERY_FULL_COVERAGE
+      ? pct(Math.floor(imagery.coverage * 100) / 100)
+      : null;
   const resolution =
     c.resolutionM != null ? ` · ${num(c.resolutionM, 2)}\u00a0m` : "";
 
@@ -59,7 +71,7 @@ export function DetectionImageryNote({
       <div>
         <span className="text-muted-foreground">
           {/* An area estimate counted nothing on the image. */}
-          {isAreaEstimatedDetection(detection)
+          {areaEstimate
             ? t("dashboard.detailDialog.imageryOfLot")
             : t("dashboard.detailDialog.imageryCountedOn")}{" "}
         </span>
@@ -83,6 +95,23 @@ export function DetectionImageryNote({
               name: imagery.fallbackFrom.label,
             })}
           </span>
+        )}
+        {imageryGapLines(
+          imagery,
+          t,
+          i18n.language,
+          areaEstimate ? "shown" : "counted",
+        ).map((line) => (
+          <p key={line} className="text-muted-foreground">
+            {line}
+          </p>
+        ))}
+        {incomplete && (
+          <p className="text-warning-foreground">
+            {t("dashboard.detailDialog.imageryIncomplete", {
+              share: incomplete,
+            })}
+          </p>
         )}
       </div>
     </div>

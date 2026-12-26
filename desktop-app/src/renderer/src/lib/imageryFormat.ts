@@ -1,5 +1,8 @@
 import type { TFunction } from "i18next";
-import type { ImageryCandidate } from "@shared/imagery-sources";
+import type {
+  ImageryCandidate,
+  ImagerySelection,
+} from "@shared/imagery-sources";
 
 /** "medium" is unambiguous in every UI language (no 02/04 vs 04/02). */
 export function formatImageryDate(iso: string, language: string): string {
@@ -74,4 +77,36 @@ export function imageryFullSummary(
   language: string,
 ): string {
   return `${imageryCandidateSummary(c, t, language)} · ${imagerySourceName(c, t, language)}`;
+}
+
+/**
+ * One sentence per source that was tried before the shown one and had no
+ * (or too little) image here. A source that was then reached through its
+ * second endpoint is left out: its image is the one shown.
+ */
+export function imageryGapLines(
+  selection: ImagerySelection,
+  t: TFunction,
+  language: string,
+  /** The map says what is shown, a count what it was made on. */
+  about: "shown" | "counted",
+): string[] {
+  const { chosen, unavailable = [] } = selection;
+  const byId = new Map<string, { label: string; partial: boolean }>();
+  for (const { id, label, gap } of unavailable) {
+    if (id === chosen.id || label === chosen.label) continue;
+    const partial = gap === "partial" || byId.get(id)?.partial === true;
+    byId.set(id, { label, partial });
+  }
+  const shown = imageryDisplayName(chosen, t, language);
+  return [...byId.values()].map(({ label, partial }) => {
+    const values = { name: label, shown };
+    if (about === "counted")
+      return partial
+        ? t("dashboard.detailDialog.imageryCountedPartial", values)
+        : t("dashboard.detailDialog.imageryCountedGap", values);
+    return partial
+      ? t("map.legend.imagerySourcePartial", values)
+      : t("map.legend.imagerySourceGap", values);
+  });
 }

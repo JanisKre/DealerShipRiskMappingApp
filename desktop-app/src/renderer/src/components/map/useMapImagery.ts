@@ -2,7 +2,7 @@ import { isoDate } from "@renderer/lib/format";
 import { useEffect, useState } from "react";
 import type { TFunction } from "i18next";
 import type { AnalyzedDealership } from "@shared/types";
-import { haversineKm } from "@shared/risk-math";
+import { haversineKm, isUnverifiedZero } from "@shared/risk-math";
 import {
   useImagerySelection,
   type MapViewPoint,
@@ -16,7 +16,6 @@ import {
   CUSTOM_IMAGERY_LABEL,
   IMAGERY_MIN_SELECTION_ZOOM,
   IMAGERY_TOLERANCE_DAYS,
-  stateImageryDrawableAt,
   stateTileTemplate,
   type ImageryCandidate,
   type ImagerySelection,
@@ -30,6 +29,11 @@ import {
   waybackTileTemplate,
 } from "@shared/imagery-wayback";
 import { candidateStateService } from "@shared/state-dop-archive";
+import {
+  countedImageAtView,
+  stateTileLevels,
+  type TileLevels,
+} from "./countedImage";
 import { useMapStore, type Basemap } from "@renderer/store/mapStore";
 import {
   SITE_IN_VIEW_PX,
@@ -42,6 +46,8 @@ export interface MapImagery {
   /** Tile template and attribution of the basemap to draw. */
   tileUrl: string;
   tileAttribution: string;
+  /** Levels to load tiles from, where that is not the map's own zoom. */
+  tileMinNativeZoom: number | undefined;
   tileMaxNativeZoom: number | undefined;
   /** The image the legend describes (counted, pinned or automatic). */
   shownImagery: ImagerySelection | null;
@@ -128,11 +134,12 @@ export function useMapImagery({
   // state the national source (Esri) is used right away, without waiting for
   // the selection of the new view or keeping a stale state choice.
   // The same holds below the zoom a state service starts to draw at (it
-  // answers with blank tiles there).
+  // answers with blank tiles there), and for a level that is too deep for
+  // this view.
   const viewZoom = mapView?.zoom ?? 0;
   const imagery =
     resolvedImagery?.chosen.kind === "state-dop" &&
-    !stateImageryDrawableAt(resolvedImagery.chosen.state, viewZoom)
+    stateTileLevels(resolvedImagery.chosen, viewZoom) == null
       ? null
       : resolvedImagery;
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
@@ -266,13 +273,18 @@ export function useMapImagery({
     basemap === "satellite" && !customActive && detectionsShown && siteInView
       ? (selected?.detection?.imagery ?? null)
       : null;
-  const countedCandidate =
-    countedAvailable &&
-    ((countedAvailable.chosen.kind === "state-dop" &&
-      stateImageryDrawableAt(countedAvailable.chosen.state, viewZoom)) ||
-      countedAvailable.chosen.kind === "esri-wayback")
-      ? countedAvailable.chosen
-      : null;
+  // A zero that may come from a blank image has no dots to match and no image
+  // to compare with; the map then shows the automatic choice.
+  const unverifiedZero = isUnverifiedZero(selected?.detection);
+  const countedAtView = countedAvailable
+    ? countedImageAtView({
+        counted: countedAvailable,
+        unverifiedZero,
+        view: resolvedImagery,
+        viewZoom,
+      })
+    : null;
+  const countedCandidate = countedAtView?.image ?? null;
   // Shown instead of the automatic choice (unless the user pinned a version,
   // the own source is drawn or it is switched off in the version list), so the dots sit on the
   // cars they were counted from.
@@ -281,14 +293,18 @@ export function useMapImagery({
     useCountedImage &&
     !pinnedWayback &&
     !pinnedArchive;
-  const countedSelection = countedActive ? countedAvailable : null;
+  const countedSelection = countedActive
+    ? (countedAtView?.selection ?? null)
+    : null;
   const countedOn = countedActive ? countedCandidate : null;
   const shownImagery = countedOn ? countedSelection : legendImagery;
 
   // Offered while the map shows another image of the selected site than the
   // one its vehicles were counted on (an archived version, or a newer
   // automatic choice); with the counted image shown there is nothing to do.
-  const countedImage = selected?.detection?.imagery?.chosen;
+  const countedImage = unverifiedZero
+    ? undefined
+    : selected?.detection?.imagery?.chosen;
   const shownCandidate = pinnedWayback
     ? pinnedCandidate
     : pinnedArchive
@@ -399,8 +415,9 @@ export function useMapImagery({
   // year, another provider's registration) land on roofs and empty stalls.
   let tileUrl = TILE_URLS[basemap];
   let tileAttribution = tileAttributions(t)[basemap];
-  // A state service without tiles above some zoom (Bayern: z19) is upscaled.
-  let stateMaxZoom: number | undefined;
+  // A state service without tiles above some zoom (Bayern: z19) is upscaled;
+  // one with the image only at a deeper level is scaled down.
+  let stateLevels: TileLevels | null = null;
   if (basemap === "satellite") {
     const chosen = imagery?.chosen;
     const service = chosen ? candidateStateService(chosen) : undefined;
@@ -416,7 +433,7 @@ export function useMapImagery({
     } else if (archiveService && pinnedArchive) {
       tileUrl = stateTileTemplate(archiveService);
       tileAttribution = escapeHtml(pinnedArchive.attribution);
-      stateMaxZoom = archiveService.maxZoom;
+      stateLevels = { maxNativeZoom: archiveService.maxZoom };
     } else if (pinnedWayback) {
       tileUrl = waybackTileTemplate(pinnedWayback.release);
       tileAttribution = esriCreditHtml(
@@ -425,14 +442,14 @@ export function useMapImagery({
     } else if (countedService && countedOn) {
       tileUrl = stateTileTemplate(countedService);
       tileAttribution = escapeHtml(countedOn.attribution);
-      stateMaxZoom = countedService.maxZoom;
+      stateLevels = stateTileLevels(countedOn, viewZoom);
     } else if (countedOn?.kind === "esri-wayback" && countedOn.wayback) {
       tileUrl = waybackTileTemplate(countedOn.wayback.release);
       tileAttribution = esriCreditHtml(countedOn.attribution);
     } else if (service && chosen) {
       tileUrl = stateTileTemplate(service);
       tileAttribution = escapeHtml(chosen.attribution);
-      stateMaxZoom = service.maxZoom;
+      stateLevels = stateTileLevels(chosen, viewZoom);
     } else if (chosen?.kind === "esri") {
       tileAttribution = esriCreditHtml(chosen.attribution);
     }
@@ -441,10 +458,11 @@ export function useMapImagery({
   return {
     tileUrl,
     tileAttribution,
+    tileMinNativeZoom: stateLevels?.minNativeZoom,
     // OpenTopoMap publishes native tiles only through z17. Leaflet may still
     // zoom farther, but must upscale z17 instead of requesting the provider's
     // conspicuous "max zoom / layer = 17" error tiles.
-    tileMaxNativeZoom: basemap === "terrain" ? 17 : stateMaxZoom,
+    tileMaxNativeZoom: basemap === "terrain" ? 17 : stateLevels?.maxNativeZoom,
     shownImagery,
     timeline: timelineEnabled ? imageryTimeline : null,
     timelineLoading: timelineEnabled && imageryTimelineLoading,

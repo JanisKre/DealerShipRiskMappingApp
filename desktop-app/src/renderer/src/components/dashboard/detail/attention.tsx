@@ -16,6 +16,7 @@ import {
   countedImageDate,
   isAreaEstimatedDetection,
   isCountUnavailable,
+  isUnverifiedZero,
 } from "@shared/risk-math";
 import { hasEalBasis } from "@shared/estimates";
 import { sharedLots } from "@shared/shared-lots";
@@ -144,6 +145,18 @@ export function buildAttention(
       tone: "warning",
       title: t("dashboard.detailDialog.attentionNoImageTitle"),
       detail: t("dashboard.detailDialog.attentionNoImageDetail"),
+      ...(reanalyze
+        ? { action: { label: t("review.reanalyze"), run: reanalyze } }
+        : {}),
+    });
+  }
+  // A zero counted before blank images were told apart (up to 0.8.2).
+  if (isUnverifiedZero(d.detection)) {
+    items.push({
+      key: "blankImage",
+      tone: "warning",
+      title: t("dashboard.detailDialog.attentionBlankImageTitle"),
+      detail: t("dashboard.detailDialog.attentionBlankImageDetail"),
       ...(reanalyze
         ? { action: { label: t("review.reanalyze"), run: reanalyze } }
         : {}),

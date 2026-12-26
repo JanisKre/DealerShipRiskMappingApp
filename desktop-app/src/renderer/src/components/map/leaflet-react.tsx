@@ -36,6 +36,8 @@ import {
   type WmtsTilePart,
 } from "@shared/imagery-sources";
 
+import { MAX_DEEPER_LEVELS } from "./countedImage";
+
 const MapContext = createContext<L.Map | null>(null);
 const LayerContext = createContext<L.Layer | null>(null);
 
@@ -301,10 +303,38 @@ function loadParts(
   ).then((loaded) => loaded.reduce((a, b) => a + b, 0));
 }
 
+/**
+ * With `minNativeZoom` Leaflet loads that level at every lower zoom: a layer
+ * at level 20 would ask for a thousand times the tiles when the user zooms
+ * out to 15. The new source is only known after that zoom step, and a
+ * replaced layer stays on the map for a while, so the layer itself stops
+ * loading: what it has drawn stays, scaled down.
+ */
+export function limitDeepTiles(layer: L.TileLayer): void {
+  const internals = layer as unknown as {
+    _map?: L.Map | null;
+    _tileZoom?: number;
+    _update: (center?: L.LatLng) => void;
+  };
+  const update = internals._update;
+  internals._update = (center) => {
+    const zoom = internals._map?.getZoom();
+    if (
+      zoom != null &&
+      internals._tileZoom != null &&
+      internals._tileZoom - zoom > MAX_DEEPER_LEVELS
+    )
+      return;
+    update.call(layer, center);
+  };
+}
+
 export function TileLayer({
   url,
   opacity,
   attribution,
+  minNativeZoom,
+  maxNativeZoom,
   ancestorFallback = false,
   eventHandlers,
   ...options
@@ -315,7 +345,7 @@ export function TileLayer({
   const layerRef = useRef<L.TileLayer | null>(null);
   // Layers of earlier URLs, kept under the current one until it has drawn.
   const retiredRef = useRef(new Set<L.TileLayer>());
-  // Options other than url, opacity and attribution are creation-time
+  // Options other than url, native zooms, opacity and attribution are creation-time
   // options; callers key the component when they change (see MapPage).
   const [initialOptions] = useState(() => options);
   const attributionRef = useRef(attribution);
@@ -326,6 +356,8 @@ export function TileLayer({
     const layerOptions = {
       ...initialOptions,
       attribution: attributionRef.current,
+      minNativeZoom,
+      maxNativeZoom,
     };
     const grid = wmtsGridOfTemplate(url);
     const layer = grid
@@ -333,6 +365,7 @@ export function TileLayer({
       : ancestorFallback
         ? new FallbackTileLayer(url, layerOptions)
         : L.tileLayer(url, layerOptions);
+    if (minNativeZoom != null) limitDeepTiles(layer);
     // Forwarded to the current handlers before the layer starts loading.
     const forwarded = Object.fromEntries(
       Object.keys(handlersRef.current ?? {}).map((type) => [
@@ -364,7 +397,14 @@ export function TileLayer({
       layerRef.current = null;
       retired.add(layer);
     };
-  }, [map, url, initialOptions, ancestorFallback]);
+  }, [
+    map,
+    url,
+    minNativeZoom,
+    maxNativeZoom,
+    initialOptions,
+    ancestorFallback,
+  ]);
 
   // Unmount (declared after the effect above, so it runs after its cleanup).
   useEffect(() => {
