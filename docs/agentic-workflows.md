@@ -38,6 +38,27 @@ it says nothing about whether the risk is a good one. A missing sum insured or
 deductible is mentioned but does not hold a location back, because the app
 cannot tell whether the contract has one.
 
+## Goal
+
+"Set a goal" in the work status limits the work to a part of the portfolio
+(`src/renderer/src/components/work/GoalDialog.tsx`, `src/shared/goal-work.ts`).
+There are two ways to set it:
+
+- **From the dashboard filter**, without AI: every step for the filtered
+  locations.
+- **From one sentence** ("get the new business in Munich ready for my
+  review"), with a measured AI model. The model picks from the app's six steps
+  and its filter fields and does nothing else. A sentence that asks for
+  something left to a person gets no step.
+
+The dialog shows the selection as chips, how many locations it covers, and what
+is open there per step, counted by the app. Nothing starts until the user
+starts a step; the step then shows only these locations, and closing it leads
+back to the goal. Open steps the sentence did not name are listed separately,
+so a wrong translation hides no work. Locations without a hail zone are named
+when the goal filters by zone. The locations are fixed when the goal is set;
+the goal is forgotten when the app closes or another portfolio opens.
+
 ## Runs
 
 A run (`src/shared/agent-runs.ts`) is stored with the portfolio: what was
@@ -116,11 +137,9 @@ measurement supports it.
   (`src/shared/boundary-agreement.ts`). Reviewers have usually read the answer
   before deciding, so this is an upper bound, not an accuracy. Nothing is
   sorted by it.
-- **Goal in one sentence** ("get the new business in Munich ready for my
-  review"). Not in the app. The translation into steps and a filter
-  (`src/shared/goal-plan.ts`, `translateGoal`) exists for the evaluation set
-  only. The bar was set before any model was scored: clearly better than the
-  keyword rules, and a refusal of all 8 sentences that must get no step.
+- **Goal in one sentence** (`src/shared/goal-plan.ts`, `translateGoal`). The
+  bar was set before any model was scored: clearly better than the keyword
+  rules, and a refusal of all 8 sentences that must get no step.
 
   | Planner (26 invented cases)         | Right | Refused, of 8 |
   | ----------------------------------- | ----- | ------------- |
@@ -133,6 +152,9 @@ measurement supports it.
   on 26 sentences written by the same author as the prompt, so the figure
   is likely better than on real sentences, and 8 refusals in a row do not show
   that a refusal never fails. Other providers and local models are not
-  measured. If this becomes a feature, the steps are shown for confirmation
-  before anything runs, and a model without a score of its own is not
-  offered.
+  measured, so the sentence is not offered with them.
+
+  To offer another model: run `npm run eval:ai -- --tasks goalPlan` with it,
+  and add it to `GOAL_PLAN_SCORES` when it passes the same bar. A test compares
+  the prompt with the one that was scored; changed wording needs a new
+  measurement.

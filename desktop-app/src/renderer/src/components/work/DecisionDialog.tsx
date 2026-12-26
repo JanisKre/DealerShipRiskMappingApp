@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, ClipboardCheck, Eye } from "lucide-react";
 import { openCase } from "@shared/dealer-case";
 import { awaitsDecision, decisionSites } from "@shared/decision-list";
+import { limitTo } from "@shared/goal-work";
 import { countedVehicles, dealershipHailZone } from "@shared/risk-math";
 import type { AnalyzedDealership } from "@shared/types";
 import { EmptyState } from "@renderer/components/common/EmptyState";
@@ -29,9 +30,12 @@ import { useAppStore } from "@renderer/store/appStore";
 export function DecisionDialog({
   onClose,
   onOpenSite,
+  only,
 }: Readonly<{
   onClose: () => void;
   onOpenSite: (id: string) => void;
+  /** Only these locations (a goal); all of them without it. */
+  only?: readonly string[];
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "work.decisions";
@@ -39,7 +43,8 @@ export function DecisionDialog({
   const dealerships = useAppStore((s) => s.dealerships);
   // As it was on opening: a decided location stays until the user goes on.
   const [ids, setIds] = useState<string[] | null>(null);
-  if (ids == null && work) setIds(decisionSites(work.ready, dealerships));
+  if (ids == null && work)
+    setIds(limitTo(decisionSites(work.ready, dealerships), only));
   const [index, setIndex] = useState(0);
   const listed = (ids ?? []).flatMap((id) => {
     const d = dealerships.find((x) => x.id === id);

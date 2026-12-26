@@ -118,6 +118,10 @@ the project follows [Semantic Versioning](https://semver.org/).
   answer to three trained and measured models with a report. It goes on when the
   terminal is closed and after a crash, a restart or a flat battery, and never
   opens the test sites or installs a model.
+- **Set a goal.** The work status can be limited to a part of the portfolio:
+  from the dashboard filter, or from one sentence with an AI model that passed
+  the evaluation set (so far Claude Opus 5.6). The app shows what it understood
+  and what is open there; every step is started by the user.
 - **AI evaluation with the key saved in the app:** `npm run eval:ai --
   --from-app` (macOS, app started from the repository) scores the frozen cases
   with the provider, model and key from the settings; the database is only

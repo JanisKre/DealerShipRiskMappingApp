@@ -115,6 +115,20 @@ describe("startLocateRun", () => {
     expect(asked.some((q) => q.includes("Hauptstraße 5"))).toBe(false);
   });
 
+  it("searches only the rows of a goal", async () => {
+    const names: string[] = [];
+    await startLocateRun(
+      undefined,
+      async (query) => {
+        names.push(query);
+        return [];
+      },
+      ["r2"],
+    );
+    expect(names.some((q) => q.includes("Hauptstr"))).toBe(false);
+    expect(useAppStore.getState().runs[0]).toMatchObject({ total: 1 });
+  });
+
   it("pauses when stopped, and one failed search does not end the others", async () => {
     let calls = 0;
     await startLocateRun(undefined, async () => {

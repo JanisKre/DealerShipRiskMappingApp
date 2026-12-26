@@ -55,6 +55,19 @@ export interface Question {
     | "construction";
 }
 
+/**
+ * Whether a questionnaire is worth drafting: the location has a result, none
+ * was drafted yet, and one question was picked for it, not only those every
+ * dealership gets.
+ */
+export function needsQuestionnaire(d: AnalyzedDealership): boolean {
+  return (
+    d.risk != null &&
+    !d.dealerCases?.some((c) => c.topic === "questionnaire") &&
+    buildQuestionnaire(d).some((q) => q.why !== "always")
+  );
+}
+
 export function buildQuestionnaire(
   d: AnalyzedDealership,
   now: Date = new Date(),

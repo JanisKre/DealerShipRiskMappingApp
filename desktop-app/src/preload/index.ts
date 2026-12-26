@@ -1155,6 +1155,14 @@ const api = {
       IPC.llmPortfolioQuery,
       request satisfies IpcRequest["llm:portfolioQuery"],
     ),
+  /** Translates a goal into steps the app offers; the user starts each one. */
+  translateGoal: (
+    request: IpcRequest["llm:goalPlan"],
+  ): Promise<IpcResponse["llm:goalPlan"]> =>
+    ipcRenderer.invoke(
+      IPC.llmGoalPlan,
+      request satisfies IpcRequest["llm:goalPlan"],
+    ),
   /** Aborts an AI request started with this `requestId` (cancel button). */
   cancelLlmRequest: (requestId: string): Promise<IpcResponse["llm:cancel"]> =>
     ipcRenderer.invoke(IPC.llmCancel, {

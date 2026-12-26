@@ -130,7 +130,9 @@ describe("RenewalDialog", () => {
     expect(text).toContain("Vertragsdaten bei 1 Standort geändert");
     expect(text).toContain("1 Standort fehlte in der Datei");
     fireEvent.click(
-      screen.getByRole("button", { name: "Mit dem Stand davor vergleichen" }),
+      screen.getByRole("button", {
+        name: "Öffnen: Mit dem Stand davor vergleichen",
+      }),
     );
     expect(useWorkDialogStore.getState()).toMatchObject({
       open: "comparison",

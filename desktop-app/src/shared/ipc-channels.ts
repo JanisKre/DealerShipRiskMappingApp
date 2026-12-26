@@ -262,6 +262,7 @@ export const IPC = {
   llmQuestionnaireAnswers: "llm:questionnaireAnswers", // dealership reply -> answers with quotes
   llmCancel: "llm:cancel", // aborts an invoke-based AI request by its request id
   llmPortfolioQuery: "llm:portfolioQuery", // chat question -> validated filter/aggregation
+  llmGoalPlan: "llm:goalPlan", // goal in one sentence -> steps of the app and a filter
 
   // Proxy credential prompt (Basic/Digest): main pushes the challenge to the
   // focused window (`proxy:authRequest`, main -> renderer); the window

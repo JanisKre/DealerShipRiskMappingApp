@@ -2049,6 +2049,11 @@
         "what": "Combien de sites de tout le portefeuille sont prêts pour votre décision, et ce qui reste ouvert pour les autres. Chaque site compte une fois, à sa première étape ouverte.",
         "how": "Prêt signifie : un résultat existe et aucun point de contrôle n'est ouvert, ou vous avez marqué le site comme vérifié. L'ordre est adresse, analyse, limite, autres remarques.",
         "limits": "Prêt ne dit rien de la qualité du risque. Les données de contrat manquantes sont signalées, mais ne bloquent pas un site."
+      },
+      "workGoal": {
+        "what": "Une partie du portefeuille et les étapes à y faire. Une étape de l'objectif ne montre que ces sites ; en la fermant, vous revenez ici.",
+        "how": "L'IA choisit seulement parmi les étapes et les filtres de l'application. L'application compte les sites et montre ce qu'elle a compris avant tout démarrage.",
+        "limits": "{{label}} a traduit correctement {{right}} phrases de test inventées sur {{cases}} et refusé tout ce qui vous revient. Les phrases réelles peuvent donner de moins bons résultats : vérifiez la sélection et les étapes."
       }
     },
     "table": {
@@ -4470,6 +4475,55 @@
       "missing_other": "{{count}} sites absents du fichier",
       "missingHint": "Ils restent dans le portefeuille avec les données de l'année précédente jusqu'à ce que vous les supprimiez.",
       "finish": "Terminer"
+    },
+    "goal": {
+      "set": "Définir un objectif",
+      "continue": "Reprendre l'objectif",
+      "title": "Objectif de travail",
+      "description": "Choisissez une partie du portefeuille. L'application montre ce qui y reste ouvert ; vous lancez chaque étape vous-même.",
+      "label": "Objectif en une phrase",
+      "placeholder": "p. ex. Prépare les nouvelles affaires à Munich pour ma vérification",
+      "sent": "Votre phrase et les noms des partenaires commerciaux, sous-portefeuilles, groupes et villes sont envoyés au fournisseur d'IA. Aucun site et aucun montant.",
+      "translate": "Proposer des étapes",
+      "none": "L'application n'a pas d'étape pour cela. Décider, envoyer, supprimer et modifier des valeurs vous reviennent ; l'assistant IA répond aux questions.",
+      "unmeasured": "Un objectif en une phrase n'est proposé qu'avec un modèle testé : {{measured}}. {{model}} n'a pas été testé pour cela. Le filtre du tableau de bord fonctionne sans IA.",
+      "filterHint": "Sans IA : prendre le filtre du tableau de bord comme objectif.",
+      "filterNone": "Sans IA : définissez d'abord un filtre dans le tableau de bord, puis prenez-le ici comme objectif.",
+      "fromFilter_one": "Prendre {{count}} site filtré",
+      "fromFilter_other": "Prendre {{count}} sites filtrés",
+      "filterChip": "Filtre du tableau de bord",
+      "matched_one": "{{matched}} sur {{count}} site",
+      "matched_other": "{{matched}} sur {{count}} sites",
+      "withoutZone_one": "{{count}} autre site n'a pas encore de zone de grêle et n'est pas inclus.",
+      "withoutZone_other": "{{count}} autres sites n'ont pas encore de zone de grêle et ne sont pas inclus.",
+      "noMatch": "Aucun site ne correspond à cette sélection.",
+      "other": "Hors de l'objectif, mais ouvert ici",
+      "start": "Lancer",
+      "again": "Nouvel objectif",
+      "step": {
+        "locate_one": "Clarifier {{count}} adresse",
+        "locate_other": "Clarifier {{count}} adresses",
+        "analyse_one": "Analyser {{count}} site",
+        "analyse_other": "Analyser {{count}} sites",
+        "boundaries_one": "Vérifier {{count}} limite",
+        "boundaries_other": "Vérifier {{count}} limites",
+        "review_one": "Vérifier les remarques de {{count}} site",
+        "review_other": "Vérifier les remarques de {{count}} sites",
+        "dealers_one": "Traiter les questions au concessionnaire de {{count}} site",
+        "dealers_other": "Traiter les questions aux concessionnaires de {{count}} sites",
+        "decisions_one": "Décider pour {{count}} site",
+        "decisions_other": "Décider pour {{count}} sites"
+      },
+      "stepDone": {
+        "locate": "Toutes les adresses trouvées",
+        "analyse": "Tous les sites analysés",
+        "boundaries": "Aucune limite à vérifier",
+        "review": "Aucun point ouvert",
+        "dealers": "Aucune question à un concessionnaire en cours",
+        "decisions": "Aucun site prêt pour la décision"
+      },
+      "quote": "« {{sentence}} »",
+      "useFilter": "Prendre le filtre"
     }
   },
   "dealerCase": {

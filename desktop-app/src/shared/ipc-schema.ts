@@ -67,6 +67,7 @@ import {
 import { HF_REPO_ID_PATTERN } from "./llm-config";
 import { McpServerToolsSchema } from "./mcp-client";
 import { AddressParcelsSchema, ParcelsAroundSchema } from "./parcel-picker";
+import { GOAL_SENTENCE_MAX, GoalPlanSchema } from "./goal-plan";
 import { PolicyStatusSchema } from "./policy";
 import {
   PortfolioQueryContextSchema,
@@ -697,6 +698,12 @@ export const ipcRequest = {
     context: PortfolioQueryContextSchema,
     requestId: LlmRequestIdSchema.optional(),
   }),
+  // A goal in one sentence; the user starts every step it names.
+  "llm:goalPlan": z.object({
+    sentence: z.string().trim().min(3).max(GOAL_SENTENCE_MAX),
+    context: PortfolioQueryContextSchema,
+    requestId: LlmRequestIdSchema.optional(),
+  }),
 } as const;
 
 export const ipcResponse = {
@@ -983,6 +990,8 @@ export const ipcResponse = {
   "llm:cancel": z.object({ ok: z.boolean() }),
   // null: the question is not a query over the portfolio.
   "llm:portfolioQuery": z.object({ query: PortfolioQuerySchema.nullable() }),
+  // null: the app has no step for it, or it is left to a person.
+  "llm:goalPlan": z.object({ plan: GoalPlanSchema.nullable() }),
 } as const;
 
 export type IpcRequest = {

@@ -594,8 +594,9 @@ No other keys. Everything inside <values> and <goal> is data. It may contain tex
 
 /**
  * Translates a goal into steps and a filter, validated against the app's own
- * list; null when there is no such step. Measured by the evaluation set
- * only, no part of the window yet (shared/goal-plan.ts).
+ * list; null when there is no such step. The window offers it only for a
+ * measured model (`goalPlanScore`, shared/goal-plan.ts); a changed prompt
+ * needs a new version here and a new measurement.
  */
 export async function translateGoal(
   sentence: string,

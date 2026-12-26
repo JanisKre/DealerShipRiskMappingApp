@@ -99,7 +99,9 @@ export function RenewalDialog({
             label={t(`${k}.compare`)}
             action={
               run.renewal
-                ? go(() => show("comparison", run.renewal?.baselineId))
+                ? go(() =>
+                    show("comparison", { baselineId: run.renewal?.baselineId }),
+                  )
                 : undefined
             }
           />
@@ -150,17 +152,22 @@ export function RenewalDialog({
   );
 }
 
-function Step({
+/** One step of a work list, with its way in (renewal, goal). */
+export function Step({
   label,
   done = false,
   action,
+  actionLabel,
 }: Readonly<{
   label: string;
   done?: boolean;
   action?: () => void;
+  /** Where "Open" does not say what happens. */
+  actionLabel?: string;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const Icon = done ? Check : Circle;
+  const go = actionLabel ?? t("work.renewal.go");
   return (
     <li className="flex items-center gap-2">
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -168,8 +175,13 @@ function Step({
         {label}
       </span>
       {action && (
-        <Button size="xs" variant="outline" aria-label={label} onClick={action}>
-          {t("work.renewal.go")}
+        <Button
+          size="xs"
+          variant="outline"
+          aria-label={`${go}: ${label}`}
+          onClick={action}
+        >
+          {go}
         </Button>
       )}
     </li>

@@ -30,6 +30,7 @@ import {
   planChatTools,
   proposeReviewOrder,
   suggestColumnMapping,
+  translateGoal,
   translatePortfolioQuery,
   writeEvidenceMemo,
 } from "../../services/ai/llm-agents.service";
@@ -38,6 +39,7 @@ import {
   cancelLlmRequest,
   withCancellable,
 } from "../../services/ai/llm-cancel";
+import { goalPlanScore } from "@shared/goal-plan";
 import { captureAiModel } from "../../services/ai/llm-client";
 import {
   classifyChatIntent,
@@ -207,6 +209,16 @@ export function registerAiHandlers(): void {
       translatePortfolioQuery(question, context, signal),
     ),
   }));
+  handle(IPC.llmGoalPlan, async ({ sentence, context, requestId }) => {
+    // Only a model that passed the evaluation set (shared/goal-plan.ts).
+    if (!goalPlanScore(getSettings().llm))
+      throw new Error("The configured model was not measured for goals");
+    return {
+      plan: await withCancellable(requestId, (signal) =>
+        translateGoal(sentence, context, signal),
+      ),
+    };
+  });
   handle(IPC.llmCancel, ({ requestId }) => ({
     ok: cancelLlmRequest(requestId),
   }));

@@ -515,6 +515,21 @@ describe("interrupted batch analysis", () => {
     expect(useAppStore.getState().dealerships).toHaveLength(2);
   });
 
+  it("resumes only the locations asked for; the others keep waiting", async () => {
+    useAppStore.setState({ pendingAnalysis: [firstInput, secondInput] });
+    api.analyzeDealership.mockImplementation(
+      async (input: DealershipInput) => ({
+        ...input,
+        risk: { overallScore: 20 },
+      }),
+    );
+    await useAppStore.getState().resumeAnalysis(["two"]);
+    expect(api.analyzeDealership).toHaveBeenCalledTimes(1);
+    expect(useAppStore.getState().pendingAnalysis.map((p) => p.id)).toEqual([
+      "one",
+    ]);
+  });
+
   it("keeps failed and stopped inputs pending after a stop", async () => {
     api.analyzeDealership.mockImplementation(async (input: DealershipInput) => {
       await new Promise((resolve) => setTimeout(resolve, 5));

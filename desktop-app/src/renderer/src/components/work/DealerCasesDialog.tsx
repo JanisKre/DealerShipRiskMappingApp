@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, Mails, MessageSquarePlus } from "lucide-react";
 import { isOverdue, type DealerCase } from "@shared/dealer-case";
-import { buildQuestionnaire } from "@shared/dealer-questionnaire";
+import { needsQuestionnaire } from "@shared/dealer-questionnaire";
 import { localDay } from "@shared/event-notice";
 import type { AnalyzedDealership } from "@shared/types";
 import { Disclosure } from "@renderer/components/common/Disclosure";
@@ -33,11 +33,6 @@ function groupOf(c: DealerCase, today: string): Group | null {
   return isOverdue(c, today) ? "overdue" : c.status;
 }
 
-/** A question picked for this location, not one every dealership gets. */
-function hasOwnQuestion(d: AnalyzedDealership): boolean {
-  return buildQuestionnaire(d).some((q) => q.why !== "always");
-}
-
 /**
  * Every open message to a dealership in the portfolio: overdue and answered
  * ones first. New questionnaires are drafted on request, letters after hail
@@ -46,13 +41,20 @@ function hasOwnQuestion(d: AnalyzedDealership): boolean {
 export function DealerCasesDialog({
   onClose,
   onOpenSite,
+  only,
 }: Readonly<{
   onClose: () => void;
   onOpenSite: (id: string) => void;
+  /** Only these locations (a goal); all of them without it. */
+  only?: readonly string[];
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "dealerCase";
-  const dealerships = useAppStore((s) => s.dealerships);
+  const all = useAppStore((s) => s.dealerships);
+  const dealerships = useMemo(
+    () => (only ? all.filter((d) => only.includes(d.id)) : all),
+    [all, only],
+  );
   const saveCases = useAppStore((s) => s.saveDealerCases);
   const [busy, setBusy] = useState(false);
   const today = localDay(Date.now());
@@ -69,13 +71,7 @@ export function DealerCasesDialog({
     return byGroup;
   }, [dealerships, today]);
   const toAsk = useMemo(
-    () =>
-      dealerships.filter(
-        (d) =>
-          d.risk != null &&
-          !d.dealerCases?.some((c) => c.topic === "questionnaire") &&
-          hasOwnQuestion(d),
-      ),
+    () => dealerships.filter(needsQuestionnaire),
     [dealerships],
   );
   const total = GROUPS.reduce((n, g) => n + groups[g].length, 0);

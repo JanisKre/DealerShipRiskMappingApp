@@ -13,7 +13,11 @@ import { ProposalsDialog } from "./ProposalsDialog";
 export function WorkDialogs(): React.JSX.Element | null {
   const open = useWorkDialogStore((s) => s.open);
   const baselineId = useWorkDialogStore((s) => s.baselineId);
+  const only = useWorkDialogStore((s) => s.only);
+  const show = useWorkDialogStore((s) => s.show);
   const close = useWorkDialogStore((s) => s.close);
+  // A step of a goal leads back to the goal and its other steps.
+  const done = only ? (): void => show("goal") : close;
   const navigate = useNavigate();
 
   /** The location on the map with its detail open: where it is corrected. */
@@ -26,15 +30,21 @@ export function WorkDialogs(): React.JSX.Element | null {
 
   switch (open) {
     case "addresses":
-      return <AddressDialog onClose={close} />;
+      return <AddressDialog onClose={done} only={only} />;
     case "boundaries":
-      return <BoundarySheetDialog onClose={close} onOpenSite={openSite} />;
+      return (
+        <BoundarySheetDialog onClose={done} only={only} onOpenSite={openSite} />
+      );
     case "proposals":
       return <ProposalsDialog onClose={close} />;
     case "dealers":
-      return <DealerCasesDialog onClose={close} onOpenSite={openSite} />;
+      return (
+        <DealerCasesDialog onClose={done} only={only} onOpenSite={openSite} />
+      );
     case "decisions":
-      return <DecisionDialog onClose={close} onOpenSite={openSite} />;
+      return (
+        <DecisionDialog onClose={done} only={only} onOpenSite={openSite} />
+      );
     case "comparison":
       return (
         <ComparisonView
@@ -43,6 +53,7 @@ export function WorkDialogs(): React.JSX.Element | null {
           baselineId={baselineId}
         />
       );
+    case "goal":
     case null:
       return null;
   }

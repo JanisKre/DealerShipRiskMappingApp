@@ -25,6 +25,7 @@ import { reviewReasonTitle } from "@renderer/components/dashboard/reviewQueue";
 import { num } from "@renderer/lib/format";
 import { notify } from "@renderer/lib/notify";
 import { notifyReviewed } from "@renderer/lib/reviewUndo";
+import { limitTo } from "@shared/goal-work";
 import { usePortfolioWork } from "@renderer/lib/usePortfolioWork";
 import { useAppStore } from "@renderer/store/appStore";
 
@@ -40,9 +41,12 @@ const ALTERNATIVES_MAX = 3;
 export function BoundarySheetDialog({
   onClose,
   onOpenSite,
+  only,
 }: Readonly<{
   onClose: () => void;
   onOpenSite: (id: string) => void;
+  /** Only these locations (a goal); all of them without it. */
+  only?: readonly string[];
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "work.boundaries";
@@ -51,7 +55,7 @@ export function BoundarySheetDialog({
   // The list as it was when the dialog opened: a decided tile stays where
   // it is instead of moving the next one under the pointer.
   const [ids, setIds] = useState<string[] | null>(null);
-  if (ids == null && work) setIds(work.open.boundaries);
+  if (ids == null && work) setIds(limitTo(work.open.boundaries, only));
   const [page, setPage] = useState(0);
   const byId = useMemo(
     () => new Map(dealerships.map((d) => [d.id, d])),

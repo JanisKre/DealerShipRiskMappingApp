@@ -35,7 +35,12 @@ import { ProposalList } from "./ProposalList";
  */
 export function AddressDialog({
   onClose,
-}: Readonly<{ onClose: () => void }>): React.JSX.Element {
+  only,
+}: Readonly<{
+  onClose: () => void;
+  /** Only these rows (a goal); all of them without it. */
+  only?: readonly string[];
+}>): React.JSX.Element {
   const { t } = useTranslation();
   const k = "work.addresses";
   const run = useLocateRunStore();
@@ -48,21 +53,29 @@ export function AddressDialog({
   const hits = useRef(new Map<string, PlaceHit>());
 
   const addresses = useMemo(
-    () => proposals.filter((p) => p.change.kind === "address"),
-    [proposals],
+    () =>
+      proposals.filter(
+        (p) =>
+          p.change.kind === "address" && (!only || only.includes(p.siteId)),
+      ),
+    [proposals, only],
   );
   const proposed = new Set(
     addresses.filter((p) => p.status === "open").map((p) => p.siteId),
   );
   const left = all.flatMap(({ input, reason }) =>
-    reason === "notFound" && !proposed.has(input.id) ? [input] : [],
+    reason === "notFound" &&
+    !proposed.has(input.id) &&
+    (!only || only.includes(input.id))
+      ? [input]
+      : [],
   );
   const paused = pausedRun(runs, "locate");
   const searched = runs.some((r) => r.kind === "locate");
 
   async function search(): Promise<void> {
     try {
-      const found = await startLocateRun(paused ?? undefined);
+      const found = await startLocateRun(paused ?? undefined, undefined, only);
       if (found > 0) notify.success(t(`${k}.found`, { count: found }));
       else notify.info(t(`${k}.nothingFound`));
     } catch (error) {

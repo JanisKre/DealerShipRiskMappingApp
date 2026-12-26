@@ -91,8 +91,11 @@ export interface AppState {
    * yet. Saved with the session, so a restart can resume the batch.
    */
   pendingAnalysis: DealershipInput[];
-  /** Continues an interrupted batch analysis. */
-  resumeAnalysis: () => Promise<void>;
+  /**
+   * Continues an interrupted batch analysis; `only` limits it to these
+   * locations, the others keep waiting.
+   */
+  resumeAnalysis: (only?: readonly string[]) => Promise<void>;
   /** Drops an interrupted batch without analysing it. */
   discardPendingAnalysis: () => void;
   /**

@@ -2049,6 +2049,11 @@
         "what": "How many locations of the whole portfolio are ready for your decision, and what is still open at the others. Every location is counted once, under its first open step.",
         "how": "Ready means: a result exists and no review point is open, or you marked the location as reviewed. The order is address, analysis, boundary, other notices.",
         "limits": "Ready says nothing about whether the risk is a good one. Missing contract data is named, but does not hold a location back."
+      },
+      "workGoal": {
+        "what": "A part of the portfolio and the steps to do there. A step limited to the goal shows only these locations; closing it brings you back here.",
+        "how": "The AI only picks from the app's own steps and filters. The app counts the locations and shows what it understood before anything starts.",
+        "limits": "{{label}} translated {{right}} of {{cases}} invented test sentences correctly and refused everything that is left to you. Real sentences may do worse, so check the selection and the steps."
       }
     },
     "table": {
@@ -4470,6 +4475,55 @@
       "missing_other": "{{count}} locations were not in the file",
       "missingHint": "They stay in the portfolio with last year's contract data until you remove them.",
       "finish": "Finish"
+    },
+    "goal": {
+      "set": "Set a goal",
+      "continue": "Continue goal",
+      "title": "Work goal",
+      "description": "Pick a part of the portfolio. The app lists what is open there; you start every step yourself.",
+      "label": "Goal in one sentence",
+      "placeholder": "e.g. Get the new business in Munich ready for my review",
+      "sent": "Your sentence and the names of sales partners, sub-portfolios, groups and towns go to the AI provider. No locations and no amounts.",
+      "translate": "Suggest steps",
+      "none": "The app has no step for this. Deciding, sending, deleting and changing values stay with you; the AI assistant answers questions.",
+      "unmeasured": "Goals as a sentence are offered only with a tested model: {{measured}}. {{model}} has not been tested for this. The dashboard filter works without AI.",
+      "filterHint": "Without AI: use the dashboard filter as the goal.",
+      "filterNone": "Without AI: set a filter on the dashboard first, then use it as the goal here.",
+      "fromFilter_one": "Use {{count}} filtered location",
+      "fromFilter_other": "Use {{count}} filtered locations",
+      "filterChip": "Dashboard filter",
+      "matched_one": "{{matched}} of {{count}} location",
+      "matched_other": "{{matched}} of {{count}} locations",
+      "withoutZone_one": "{{count}} more location has no hail zone yet and is not included.",
+      "withoutZone_other": "{{count}} more locations have no hail zone yet and are not included.",
+      "noMatch": "No location matches this selection.",
+      "other": "Not in the goal, but open here",
+      "start": "Start",
+      "again": "New goal",
+      "step": {
+        "locate_one": "Clear {{count}} address",
+        "locate_other": "Clear {{count}} addresses",
+        "analyse_one": "Analyze {{count}} location",
+        "analyse_other": "Analyze {{count}} locations",
+        "boundaries_one": "Check {{count}} boundary",
+        "boundaries_other": "Check {{count}} boundaries",
+        "review_one": "Check notices at {{count}} location",
+        "review_other": "Check notices at {{count}} locations",
+        "dealers_one": "Handle dealer questions at {{count}} location",
+        "dealers_other": "Handle dealer questions at {{count}} locations",
+        "decisions_one": "Decide {{count}} location",
+        "decisions_other": "Decide {{count}} locations"
+      },
+      "stepDone": {
+        "locate": "All addresses found",
+        "analyse": "All locations analyzed",
+        "boundaries": "No boundary to check",
+        "review": "No open notices",
+        "dealers": "No dealer question open",
+        "decisions": "No location ready for a decision"
+      },
+      "quote": "“{{sentence}}”",
+      "useFilter": "Use the filter"
     }
   },
   "dealerCase": {

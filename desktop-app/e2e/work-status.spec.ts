@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { DrmApi } from "../src/preload";
 import { dismissModelWizard, launchApp, type LaunchedApp } from "./app";
+import { seriousViolations } from "./axe";
 import { analysedPortfolio } from "./portfolio";
 
 /**
@@ -171,4 +172,56 @@ test("a decision is the user's and leaves the list one shorter", async () => {
   const left = Number(/noch (\d+)/.exec(before)?.[1]);
   await expect(dialog.getByText(`noch ${left - 1} offen`)).toBeVisible();
   await page.keyboard.press("Escape");
+});
+
+test("a goal without AI limits every step to the filtered locations", async () => {
+  const { page } = launched;
+  const status = page.getByRole("button", { name: "Ziel festlegen" });
+  await status.click();
+  let dialog = page.getByRole("dialog", { name: /^Arbeitsziel/ });
+  // No provider is set up here, and no filter is active. The main process
+  // refuses a sentence too, whatever the window asks.
+  await expect(
+    page.evaluate(() =>
+      (window as unknown as { api: DrmApi }).api.translateGoal({
+        sentence: "Mach alles fertig",
+        context: {
+          locationCount: 0,
+          salesPartners: [],
+          subPortfolios: [],
+          groups: [],
+          towns: [],
+        },
+      }),
+    ),
+  ).rejects.toThrow(/not measured/);
+  await expect(
+    dialog.getByText("KI-Assistent noch nicht eingerichtet"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Filter übernehmen" }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("combobox", { name: "Vertriebspartner" }).click();
+  await page.getByRole("option", { name: "Agentur Süd" }).click();
+  await status.click();
+  dialog = page.getByRole("dialog", { name: /^Arbeitsziel/ });
+  await dialog.getByRole("button", { name: /gefilterten? Standort/ }).click();
+  await expect(dialog.getByText("Dashboard-Filter")).toBeVisible();
+  await expect(dialog.getByText(/^\d von 7 Standorten$/)).toBeVisible();
+  expect(await seriousViolations(page, "goal")).toEqual([]);
+
+  // The step opens with the locations of the goal (goal.test.tsx checks that
+  // others are left out).
+  await dialog.getByRole("button", { name: "Öffnen: 1 Grenze prüfen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Grenzen prüfen" });
+  await expect(sheet.getByText(/^Autohaus /)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  // Back at the goal, not at the dashboard.
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Ziel fortsetzen" }),
+  ).toBeVisible();
 });

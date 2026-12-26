@@ -2049,6 +2049,11 @@
         "what": "Wie viele Standorte des ganzen Bestands bereit für deine Entscheidung sind und was bei den anderen noch offen ist. Jeder Standort zählt einmal, beim ersten offenen Schritt.",
         "how": "Prüffertig heißt: Es gibt ein Ergebnis und kein Prüfpunkt ist offen, oder du hast den Standort als geprüft markiert. Die Reihenfolge ist Adresse, Analyse, Grenze, übrige Hinweise.",
         "limits": "Prüffertig sagt nichts darüber, ob das Risiko gut ist. Fehlende Vertragsdaten werden genannt, halten einen Standort aber nicht zurück."
+      },
+      "workGoal": {
+        "what": "Ein Teil des Bestands und die Schritte, die dort zu tun sind. Ein Schritt aus dem Ziel zeigt nur diese Standorte; beim Schließen kommst du hierher zurück.",
+        "how": "Die KI wählt nur aus den Schritten und Filtern der App. Die App zählt die Standorte und zeigt, was sie verstanden hat, bevor etwas startet.",
+        "limits": "{{label}} hat {{right}} von {{cases}} erfundenen Testsätzen richtig übersetzt und alles abgelehnt, was bei dir bleibt. Bei echten Sätzen kann es schlechter sein: Prüfe Auswahl und Schritte."
       }
     },
     "table": {
@@ -4470,6 +4475,55 @@
       "missing_other": "{{count}} Standorte fehlten in der Datei",
       "missingHint": "Sie bleiben mit den Vertragsdaten des Vorjahres im Bestand, bis du sie entfernst.",
       "finish": "Abschließen"
+    },
+    "goal": {
+      "set": "Ziel festlegen",
+      "continue": "Ziel fortsetzen",
+      "title": "Arbeitsziel",
+      "description": "Wähle einen Teil des Bestands. Die App zeigt, was dort offen ist; jeden Schritt startest du selbst.",
+      "label": "Ziel in einem Satz",
+      "placeholder": "z. B. Mach das Neugeschäft in München prüffertig",
+      "sent": "An den KI-Anbieter gehen dein Satz und die Namen von Vertriebspartnern, Teilportfolios, Gruppen und Orten. Keine Standorte und keine Beträge.",
+      "translate": "Schritte vorschlagen",
+      "none": "Dafür hat die App keinen Schritt. Entscheiden, Versenden, Löschen und das Ändern von Werten bleiben bei dir; Fragen beantwortet der KI-Assistent.",
+      "unmeasured": "Ein Ziel als Satz gibt es nur mit einem geprüften Modell: {{measured}}. {{model}} ist dafür nicht geprüft. Der Dashboard-Filter geht ohne KI.",
+      "filterHint": "Ohne KI: den Filter des Dashboards als Ziel nehmen.",
+      "filterNone": "Ohne KI: erst im Dashboard einen Filter setzen, dann hier als Ziel nehmen.",
+      "fromFilter_one": "{{count}} gefilterten Standort nehmen",
+      "fromFilter_other": "{{count}} gefilterte Standorte nehmen",
+      "filterChip": "Dashboard-Filter",
+      "matched_one": "{{matched}} von {{count}} Standort",
+      "matched_other": "{{matched}} von {{count}} Standorten",
+      "withoutZone_one": "{{count}} weiterer Standort hat noch keine Hagelzone und ist nicht dabei.",
+      "withoutZone_other": "{{count}} weitere Standorte haben noch keine Hagelzone und sind nicht dabei.",
+      "noMatch": "Kein Standort passt zu dieser Auswahl.",
+      "other": "Nicht im Ziel, aber hier offen",
+      "start": "Starten",
+      "again": "Neues Ziel",
+      "step": {
+        "locate_one": "{{count}} Adresse klären",
+        "locate_other": "{{count}} Adressen klären",
+        "analyse_one": "{{count}} Standort analysieren",
+        "analyse_other": "{{count}} Standorte analysieren",
+        "boundaries_one": "{{count}} Grenze prüfen",
+        "boundaries_other": "{{count}} Grenzen prüfen",
+        "review_one": "Hinweise an {{count}} Standort prüfen",
+        "review_other": "Hinweise an {{count}} Standorten prüfen",
+        "dealers_one": "Händler-Rückfragen an {{count}} Standort bearbeiten",
+        "dealers_other": "Händler-Rückfragen an {{count}} Standorten bearbeiten",
+        "decisions_one": "{{count}} Standort entscheiden",
+        "decisions_other": "{{count}} Standorte entscheiden"
+      },
+      "stepDone": {
+        "locate": "Alle Adressen gefunden",
+        "analyse": "Alle Standorte analysiert",
+        "boundaries": "Keine Grenze zu prüfen",
+        "review": "Keine offenen Hinweise",
+        "dealers": "Keine Händler-Rückfrage offen",
+        "decisions": "Kein Standort bereit zur Entscheidung"
+      },
+      "quote": "„{{sentence}}“",
+      "useFilter": "Filter übernehmen"
     }
   },
   "dealerCase": {

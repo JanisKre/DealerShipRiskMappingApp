@@ -163,8 +163,11 @@ export function addressProposal(
   };
 }
 
-/** Rows whose address was not found and that have no open proposal yet. */
-export function rowsToLocate(): DealershipInput[] {
+/**
+ * Rows whose address was not found and that have no open proposal yet;
+ * `only` limits them to these ids.
+ */
+export function rowsToLocate(only?: readonly string[]): DealershipInput[] {
   const s = useAppStore.getState();
   const proposed = new Set(
     s.proposals.filter((p) => p.status === "open").map((p) => p.siteId),
@@ -174,7 +177,11 @@ export function rowsToLocate(): DealershipInput[] {
     pendingAnalysis: s.pendingAnalysis,
     pendingErrors: s.analysisErrors,
   }).flatMap(({ input, reason }) =>
-    reason === "notFound" && !proposed.has(input.id) ? [input] : [],
+    reason === "notFound" &&
+    !proposed.has(input.id) &&
+    (!only || only.includes(input.id))
+      ? [input]
+      : [],
   );
 }
 
@@ -190,10 +197,11 @@ export function stopLocateRun(): void {
 export async function startLocateRun(
   resume?: RunRecord,
   find: FindPlaces = (query, name) => window.api.geocode(query, name),
+  only?: readonly string[],
 ): Promise<number> {
   const store = useLocateRunStore;
   if (store.getState().running) return 0;
-  const rows = rowsToLocate();
+  const rows = rowsToLocate(only);
   if (rows.length === 0) return 0;
   const generation = portfolioGeneration();
   const app = useAppStore.getState;

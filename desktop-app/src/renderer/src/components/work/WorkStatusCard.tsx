@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Play } from "lucide-react";
+import { Play, Target } from "lucide-react";
 import type { RunRecord } from "@shared/agent-runs";
 import { needsAction } from "@shared/dealer-case";
 import { decisionSites } from "@shared/decision-list";
@@ -20,6 +20,8 @@ import {
   useWorkDialogStore,
   type WorkDialog,
 } from "@renderer/store/workDialogStore";
+import { useGoalStore } from "@renderer/store/goalStore";
+import { GoalDialog } from "./GoalDialog";
 import { RenewalDialog } from "./RenewalDialog";
 
 /**
@@ -39,6 +41,9 @@ export function WorkStatusCard({
   const { t } = useTranslation();
   const work = usePortfolioWork();
   const show = useWorkDialogStore((s) => s.show);
+  const goalOpen = useWorkDialogStore((s) => s.open === "goal");
+  const closeDialog = useWorkDialogStore((s) => s.close);
+  const goal = useGoalStore((s) => s.goal);
   const proposals = useAppStore(
     (s) => s.proposals.filter((p) => p.status === "open").length,
   );
@@ -86,6 +91,15 @@ export function WorkStatusCard({
           className="h-1.5 min-w-24 max-w-64 flex-1"
           aria-label={t("work.status.title")}
         />
+        <Button
+          size="xs"
+          variant="ghost"
+          className="ml-auto"
+          onClick={() => show("goal")}
+        >
+          <Target />
+          {t(goal ? "work.goal.continue" : "work.goal.set")}
+        </Button>
       </div>
       {(steps.length > 0 || extra.some((e) => e.count > 0)) && (
         <div className="flex flex-wrap gap-2">
@@ -130,6 +144,9 @@ export function WorkStatusCard({
           onRenewal={() => setRenewalId(run.id)}
         />
       ))}
+      {goalOpen && (
+        <GoalDialog work={work} onReview={onReview} onClose={closeDialog} />
+      )}
       {renewal && (
         <RenewalDialog
           run={renewal}

@@ -237,8 +237,11 @@ export function analysisActions(
 
     attachAnalysisJob: () => attachAnalysisJob(set, get),
 
-    resumeAnalysis: async () => {
-      const inputs = unanalyzedInputs(get());
+    resumeAnalysis: async (only) => {
+      const wanted = only && new Set(only);
+      const inputs = unanalyzedInputs(get()).filter(
+        (input) => !wanted || wanted.has(input.id),
+      );
       if (inputs.length === 0 || get().analyzing) return;
       set({
         analyzing: true,

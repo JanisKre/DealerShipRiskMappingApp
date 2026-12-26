@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { FilterSchema } from "./a2ui";
+import { isLlmConfigured, llmEndpointOrigin } from "./llm-config";
 import {
   normalisePortfolioQuery,
   type PortfolioQueryContext,
 } from "./portfolio-query";
+import type { LlmSettings } from "./types";
 
 /**
  * "Goal in one sentence" (docs/agentic-workflows.md, "Measured before
@@ -11,11 +13,11 @@ import {
  * app already has, for the locations a filter names. The model picks from
  * this list and does nothing else; every step stays the user's.
  *
- * Not in the app yet. Without a sentence, the work status already offers
- * every open step of the whole portfolio (`FIXED_GOAL_PLAN`). A translation
- * is worth showing only if it does better than that and than the keyword
- * rules below, which need no AI. The evaluation set measures all three
- * (`npm run eval:ai -- --tasks goalPlan`).
+ * Offered only for a model that was measured (`GOAL_PLAN_SCORES`): it has to
+ * do clearly better than the fixed plan and the keyword rules below and must
+ * refuse everything that is left to a person. The evaluation set measures
+ * all three (`npm run eval:ai -- --tasks goalPlan`). Without AI the same
+ * list of steps is built from the dashboard filter.
  */
 export const GOAL_STEPS = [
   "locate",
@@ -39,6 +41,48 @@ export type GoalPlan = z.infer<typeof GoalPlanSchema>;
 export const GoalPlanAnswerSchema = z
   .object({ plan: GoalPlanSchema.nullable() })
   .strict();
+
+/** Longest goal the app takes. */
+export const GOAL_SENTENCE_MAX = 500;
+
+/**
+ * Models that passed the evaluation set, with the prompt and the version of
+ * the set they were scored with (a test ties both to the current ones: a
+ * changed prompt needs a new measurement).
+ */
+export const GOAL_PLAN_SCORES = [
+  {
+    provider: "claude",
+    model: "claude-opus-5-6",
+    label: "Claude Opus 5.6",
+    promptId: "goalPlan@1",
+    setVersion: 1,
+    right: 25,
+    cases: 26,
+  },
+] as const;
+
+/** The score of the configured model; undefined when it has none. */
+export function goalPlanScore(
+  llm: Pick<LlmSettings, "provider" | "model" | "baseUrl"> | undefined,
+): (typeof GOAL_PLAN_SCORES)[number] | undefined {
+  return GOAL_PLAN_SCORES.find(
+    (s) =>
+      s.provider === llm?.provider &&
+      s.model === llm.model.trim() &&
+      // Another address may serve another model under the same name.
+      llmEndpointOrigin(llm.provider, llm.baseUrl) ===
+        llmEndpointOrigin(llm.provider, undefined),
+  );
+}
+
+/** Whether the sentence can be offered with the configured model. */
+export function goalModelState(
+  llm: LlmSettings | undefined,
+): "missing" | "unmeasured" | "measured" {
+  if (!isLlmConfigured(llm)) return "missing";
+  return goalPlanScore(llm) ? "measured" : "unmeasured";
+}
 
 /** "Ready for review": what has to be settled before a decision. */
 const READY: readonly GoalStep[] = [
