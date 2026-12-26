@@ -169,6 +169,17 @@ describe("dashboard exports", () => {
           at: "2026-12-01T00:00:00Z",
         },
         history: [{ at: "2026-12-01T00:00:00Z", kind: "boundaryConfirmed" }],
+        dealerCases: [
+          {
+            id: "c",
+            topic: "questionnaire",
+            status: "answered",
+            createdAt: "2026-12-01T00:00:00Z",
+            createdBy: "person",
+            contact: "info@autohaus.example",
+            reply: "Hagelnetze vorhanden",
+          },
+        ],
       })),
       boundaryEdits: {
         A: { history: [], unsaved: false },
@@ -191,7 +202,9 @@ describe("dashboard exports", () => {
     );
     const raw = readFileSync(path, "utf-8");
     expect(raw).not.toContain("Autohaus A");
-    expect(raw).not.toMatch(/Interne Notiz|Makler|"JK"|boundaryConfirmed/);
+    expect(raw).not.toMatch(
+      /Interne Notiz|Makler|"JK"|boundaryConfirmed|autohaus\.example|Hagelnetze/,
+    );
     const imported = await importPortfolioFile();
     expect(imported?.dealerships.map((d) => d.id)).toEqual(["B"]);
     expect(imported?.dealerships[0].review).toEqual({

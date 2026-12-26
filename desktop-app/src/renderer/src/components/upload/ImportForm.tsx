@@ -41,6 +41,7 @@ import {
   skippedIssues,
   withAddressHints,
 } from "./importPreview";
+import { NO_USAGE } from "@shared/agent-runs";
 import { matchRenewalRows, missingSites } from "@shared/renewal";
 import { DeleteSelectedDialog } from "@renderer/components/map/DeleteSelectedDialog";
 import { MissingSites } from "./MissingSites";
@@ -283,7 +284,7 @@ export function ImportForm({
 
   async function runImport(mode: ImportBusinessMode): Promise<void> {
     const count = selected.length;
-    let snapshot: string | null = null;
+    let snapshot: { id: string; name: string } | null = null;
     if (renewing) {
       // The renewal overwrites last year's contract data and, with it, the
       // only basis for a comparison. Without a saved state nothing changes.
@@ -326,6 +327,30 @@ export function ImportForm({
         ...(assumptionsEditable ? { parameters: assumptions } : {}),
       });
       rememberColumns(report.columns ?? [], pending.overrides);
+      if (snapshot) {
+        const now = new Date().toISOString();
+        // The work that follows, on the dashboard's work status until the
+        // user ends it (components/work/RenewalDialog.tsx).
+        useAppStore.getState().recordRun({
+          id: crypto.randomUUID(),
+          kind: "renewal",
+          status: "paused",
+          startedAt: now,
+          updatedAt: now,
+          startedBy: "person",
+          ai: false,
+          done: 0,
+          total: 0,
+          usage: NO_USAGE,
+          renewal: {
+            baselineId: snapshot.id,
+            missing: missing
+              .filter((d) => !departed.has(d.id))
+              .map((d) => d.id),
+          },
+        });
+        await useAppStore.getState().saveSession();
+      }
       const state = useAppStore.getState();
       const shownName = portfolioName(state.sessionName, t);
       const renewed = renewing
@@ -350,7 +375,7 @@ export function ImportForm({
               ? t("workflow.renewal.removed", { count: leaving.length })
               : null,
             snapshot
-              ? t("workflow.renewal.snapshotSaved", { name: snapshot })
+              ? t("workflow.renewal.snapshotSaved", { name: snapshot.name })
               : null,
             state.analyzing ? t("portfolioImport.analysisRunning") : null,
           ]

@@ -6,7 +6,16 @@ import { z } from "zod";
  * by itself after a restart: it is shown as paused until the user resumes
  * it, and resuming looks at what is open now instead of at an old list.
  */
-export const RUN_KINDS = ["screening", "locate", "boundaries"] as const;
+export const RUN_KINDS = [
+  "screening",
+  "locate",
+  "boundaries",
+  /**
+   * The work after a renewal file: opened by the import, kept as paused
+   * until the user ends it. Its progress is read from the portfolio.
+   */
+  "renewal",
+] as const;
 export const RUN_STATUSES = [
   "running",
   "paused",
@@ -90,6 +99,14 @@ export const RunRecordSchema = z.object({
   failures: z.record(z.string().max(200), RunFailureSchema).optional(),
   /** Counts of the summary, by name; every number is counted by the app. */
   result: z.record(z.string().max(40), z.number()).optional(),
+  renewal: z
+    .object({
+      /** Last year's state, saved before the file was taken over. */
+      baselineId: z.string().max(200),
+      /** Locations the file did not name and the user kept. */
+      missing: z.array(z.string().max(200)).max(20_000),
+    })
+    .optional(),
   /** Why it ended, as a code of the run's own list. */
   stopReason: z.string().max(40).optional(),
 });

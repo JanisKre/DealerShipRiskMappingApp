@@ -55,6 +55,8 @@ export interface LocationDiff {
   accumulation: { from: number | null; to: number | null };
   /** The site is declined on that side: listed, but in none of its totals. */
   declined: { from: boolean; to: boolean };
+  /** Only for a location whose count, exposure or EAL changed. */
+  differences: DiffReason[];
 }
 
 /**
@@ -90,6 +92,44 @@ export interface PortfolioDiff {
   /** Portfolio totals of the baseline and of the current portfolio. */
   before: DiffSideTotals;
   after: DiffSideTotals;
+}
+
+/**
+ * What else differs between the two states of a location whose figures
+ * changed. Says what is different, not how much each part explains.
+ */
+export const DIFF_REASONS = [
+  "model",
+  "parameters",
+  "boundary",
+  "image",
+  "manualCount",
+  "vehicleValue",
+] as const;
+export type DiffReason = (typeof DIFF_REASONS)[number];
+
+function differences(
+  from: AnalyzedDealership,
+  to: AnalyzedDealership,
+): DiffReason[] {
+  const differs = <T>(
+    pick: (d: AnalyzedDealership) => T | undefined,
+  ): boolean => pick(from) !== pick(to);
+  const model = differs((d) => d.risk?.modelVersion);
+  const found: Record<DiffReason, boolean> = {
+    model,
+    // A new model version changes the parameters with it.
+    parameters: !model && differs((d) => d.risk?.parametersId),
+    boundary:
+      differs((d) => d.boundary?.source) ||
+      differs((d) => d.boundary && Math.round(d.boundary.areaSqm)),
+    image:
+      differs((d) => d.detection?.imagery?.chosen.capturedAt) ||
+      differs((d) => d.detection?.imagery?.chosen.id),
+    manualCount: differs((d) => d.detection?.manualVehicleCount),
+    vehicleValue: differs((d) => d.vehicleValueEur),
+  };
+  return DIFF_REASONS.filter((reason) => found[reason]);
 }
 
 /** Parameters of each side, for the accumulations (radius and values). */
@@ -224,6 +264,14 @@ export function diffPortfolios(
           isDeclined(base) !== isDeclined(d)
         ? "changed"
         : "unchanged";
+    const exposure = numberDiff(
+      base ? (base.risk?.exposureEur ?? null) : null,
+      d.risk?.exposureEur ?? null,
+    );
+    const figuresMoved =
+      vehicleDelta !== 0 ||
+      Math.abs(ealDelta) >= EAL_EPSILON ||
+      Math.abs(exposure.delta) >= EAL_EPSILON;
     return {
       id: d.id,
       name: d.name,
@@ -232,10 +280,7 @@ export function diffPortfolios(
       vehicles: { from: vFrom, to: vTo, delta: vehicleDelta },
       eal: { from: eFrom, to: eTo, delta: ealDelta },
       hailZone: { from: zFrom, to: zTo },
-      exposure: numberDiff(
-        base ? (base.risk?.exposureEur ?? null) : null,
-        d.risk?.exposureEur ?? null,
-      ),
+      exposure,
       assetValue,
       limit,
       deductible,
@@ -244,6 +289,7 @@ export function diffPortfolios(
         to: accOf(accCurrent, d),
       },
       declined: { from: base ? isDeclined(base) : false, to: isDeclined(d) },
+      differences: base && figuresMoved ? differences(base, d) : [],
     };
   });
 
@@ -265,6 +311,7 @@ export function diffPortfolios(
       deductible: numberDiff(base.deductibleEur ?? null, null),
       accumulation: { from: accOf(accBaseline, base), to: null },
       declined: { from: isDeclined(base), to: false },
+      differences: [],
     });
   }
 
@@ -324,7 +371,7 @@ export function portfolioDiffFacts(
     lines.push("Largest changes:");
     for (const r of notable) {
       lines.push(
-        `- ${r.name} (${r.status}): vehicles ${round(r.vehicles.from)} → ${round(r.vehicles.to)}, hail EAL ${round(r.eal.from)} → ${round(r.eal.to)} EUR, hail zone ${r.hailZone.from ?? "–"} → ${r.hailZone.to ?? "–"}`,
+        `- ${r.name} (${r.status}): vehicles ${round(r.vehicles.from)} → ${round(r.vehicles.to)}, hail EAL ${round(r.eal.from)} → ${round(r.eal.to)} EUR, hail zone ${r.hailZone.from ?? "–"} → ${r.hailZone.to ?? "–"}${r.differences.length > 0 ? `, also different: ${r.differences.join(", ")}` : ""}`,
       );
     }
   }

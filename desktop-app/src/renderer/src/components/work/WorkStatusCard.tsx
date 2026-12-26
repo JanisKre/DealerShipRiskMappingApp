@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Play } from "lucide-react";
 import type { RunRecord } from "@shared/agent-runs";
 import { needsAction } from "@shared/dealer-case";
+import { decisionSites } from "@shared/decision-list";
 import { localDay } from "@shared/event-notice";
 import { WORK_STEPS, type WorkStep } from "@shared/readiness";
 import { Button } from "@renderer/components/ui/button";
@@ -18,6 +20,7 @@ import {
   useWorkDialogStore,
   type WorkDialog,
 } from "@renderer/store/workDialogStore";
+import { RenewalDialog } from "./RenewalDialog";
 
 /**
  * Where the portfolio stands on its way to the underwriter's decision and
@@ -48,7 +51,10 @@ export function WorkStatusCard({
     );
   });
   const runs = useAppStore((s) => s.runs);
+  const dealerships = useAppStore((s) => s.dealerships);
+  const [renewalId, setRenewalId] = useState<string | null>(null);
   const paused = runs.filter((r) => r.status === "paused");
+  const renewal = paused.find((r) => r.id === renewalId);
   if (!work || work.total === 0) return null;
   const action: Record<WorkStep, () => void> = {
     locate: () => show("addresses"),
@@ -57,6 +63,10 @@ export function WorkStatusCard({
     review: () => onReview(work.open.review),
   };
   const extra: Array<{ dialog: WorkDialog; count: number }> = [
+    {
+      dialog: "decisions",
+      count: decisionSites(work.ready, dealerships).length,
+    },
     { dialog: "proposals", count: proposals },
     { dialog: "dealers", count: dealers },
   ];
@@ -114,19 +124,34 @@ export function WorkStatusCard({
         </p>
       )}
       {paused.map((run) => (
-        <PausedRun key={run.id} run={run} />
+        <PausedRun
+          key={run.id}
+          run={run}
+          onRenewal={() => setRenewalId(run.id)}
+        />
       ))}
+      {renewal && (
+        <RenewalDialog
+          run={renewal}
+          actions={action}
+          onClose={() => setRenewalId(null)}
+        />
+      )}
     </Card>
   );
 }
 
 /** A run that was stopped or cut off: resumed only when the user says so. */
-function PausedRun({ run }: Readonly<{ run: RunRecord }>): React.JSX.Element {
+function PausedRun({
+  run,
+  onRenewal,
+}: Readonly<{ run: RunRecord; onRenewal: () => void }>): React.JSX.Element {
   const { t } = useTranslation();
   const dismiss = useAppStore((s) => s.dismissRun);
   const show = useWorkDialogStore((s) => s.show);
   function resume(): void {
-    if (run.kind === "locate") {
+    if (run.kind === "renewal") onRenewal();
+    else if (run.kind === "locate") {
       show("addresses");
       void startLocateRun(run).catch((error: unknown) => notify.failed(error));
     } else if (!startScreeningRun({ ai: run.ai, resume: run }))
@@ -136,14 +161,20 @@ function PausedRun({ run }: Readonly<{ run: RunRecord }>): React.JSX.Element {
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="text-muted-foreground">
         {t(`work.paused.${run.kind}`, {
-          at: formatDateTime(run.updatedAt),
+          at: formatDateTime(
+            run.kind === "renewal" ? run.startedAt : run.updatedAt,
+          ),
         })}
         {run.usage.requests > 0 &&
           ` · ${t("work.paused.usage", { count: run.usage.requests })}`}
       </span>
       <Button size="xs" variant="outline" onClick={resume}>
         <Play />
-        {t("work.paused.resume")}
+        {t(
+          run.kind === "renewal"
+            ? "work.paused.showSteps"
+            : "work.paused.resume",
+        )}
       </Button>
       <Button
         size="xs"
@@ -154,7 +185,11 @@ function PausedRun({ run }: Readonly<{ run: RunRecord }>): React.JSX.Element {
           )
         }
       >
-        {t("work.paused.dismiss")}
+        {t(
+          run.kind === "renewal"
+            ? "work.renewal.finish"
+            : "work.paused.dismiss",
+        )}
       </Button>
     </div>
   );

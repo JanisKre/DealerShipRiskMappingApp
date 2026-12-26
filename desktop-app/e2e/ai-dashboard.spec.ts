@@ -493,7 +493,7 @@ test("the detail dialog lists questions for the dealership by rule", async () =>
   await expect(dialog.getByText(/liegt in Hagelzone 5/)).toBeVisible();
   await expect(dialog.getByText(/Unwetter- oder Hagelwarnung/)).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Als Text kopieren" }),
+    dialog.getByRole("button", { name: "Text kopieren" }),
   ).toBeVisible();
   // With an AI provider the optional rewording is offered.
   await expect(

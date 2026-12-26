@@ -79,7 +79,16 @@
         "largestAccumulation": "Plus grand cumul (exposition)",
         "declined": "Refusés (hors des totaux)"
       },
-      "declinedBefore": "refusé auparavant"
+      "declinedBefore": "refusé auparavant",
+      "differences": "Autres différences : {{list}}",
+      "difference": {
+        "model": "version du modèle de risque",
+        "parameters": "paramètres",
+        "boundary": "limite",
+        "image": "image aérienne",
+        "manualCount": "comptage manuel",
+        "vehicleValue": "valeur par véhicule"
+      }
     },
     "export": {
       "scope": "Étendue",
@@ -4341,7 +4350,9 @@
       "contractData_one": "{{count}} site prêt n'a pas de somme assurée ou de franchise.",
       "contractData_other": "{{count}} sites prêts n'ont pas de somme assurée ou de franchise.",
       "dealers_one": "{{count}} échange avec un concessionnaire à traiter",
-      "dealers_other": "{{count}} échanges avec des concessionnaires à traiter"
+      "dealers_other": "{{count}} échanges avec des concessionnaires à traiter",
+      "decisions_one": "Décider pour {{count}} site",
+      "decisions_other": "Décider pour {{count}} sites"
     },
     "paused": {
       "screening": "Contrôle interrompu le {{at}}",
@@ -4350,7 +4361,9 @@
       "usage_one": "{{count}} requête IA jusqu'ici",
       "usage_other": "{{count}} requêtes IA jusqu'ici",
       "resume": "Reprendre",
-      "dismiss": "Abandonner"
+      "dismiss": "Abandonner",
+      "renewal": "Renouvellement du {{at}} : travail en cours",
+      "showSteps": "Afficher les étapes"
     },
     "addresses": {
       "title": "Clarifier les adresses",
@@ -4430,6 +4443,33 @@
       "failedStale": "La valeur a changé depuis ; la plus récente est conservée.",
       "failedBusy": "Une analyse est en cours. Réessayez ensuite.",
       "failedOther": "Réessayez ; le site est inchangé."
+    },
+    "decisions": {
+      "title": "Décisions",
+      "description": "Sites prêts sans décision, ou décidés avant un renouvellement. L'application ne recommande rien.",
+      "none": "Aucun site n'attend de décision.",
+      "position": "{{index}} sur {{total}}, encore {{left}} à décider",
+      "waiting": "Un message à ce concessionnaire attend encore une réponse."
+    },
+    "renewal": {
+      "title": "Renouvellement",
+      "description": "Ce qui reste à faire après le nouveau fichier. L'état vient du portefeuille ; l'application ne supprime aucun site et ne renouvelle aucune décision.",
+      "imported_one": "Fichier du {{at}} repris, données contractuelles modifiées pour {{count}} site",
+      "imported_other": "Fichier du {{at}} repris, données contractuelles modifiées pour {{count}} sites",
+      "analysing": "Analyse en cours",
+      "stepDone": {
+        "locate": "Toutes les adresses trouvées",
+        "analyse": "Tous les sites analysés",
+        "boundaries": "Aucune limite à vérifier",
+        "review": "Aucun point ouvert",
+        "decisions": "Aucune décision en attente"
+      },
+      "compare": "Comparer avec l'état précédent",
+      "go": "Ouvrir",
+      "missing_one": "{{count}} site absent du fichier",
+      "missing_other": "{{count}} sites absents du fichier",
+      "missingHint": "Ils restent dans le portefeuille avec les données de l'année précédente jusqu'à ce que vous les supprimiez.",
+      "finish": "Terminer"
     }
   },
   "dealerCase": {
@@ -4481,6 +4521,7 @@
     "reminder": {
       "subject": "Relance : {{subject}}",
       "intro": "Nous n'avons pas encore reçu de réponse à notre message du {{date}}."
-    }
+    },
+    "message": "Message"
   }
 }

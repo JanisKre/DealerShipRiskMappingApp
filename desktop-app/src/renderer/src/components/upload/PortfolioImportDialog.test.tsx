@@ -86,7 +86,9 @@ function chooseFile(name: string, content = CSV): void {
 }
 
 const importPortfolio = vi.fn(async () => 0);
-const saveSnapshot = vi.hoisted(() => vi.fn(async () => "Bestand – Stand"));
+const saveSnapshot = vi.hoisted(() =>
+  vi.fn(async () => ({ id: "stand", name: "Bestand – Stand" })),
+);
 vi.mock("@renderer/lib/comparisonSnapshot", () => ({
   saveComparisonSnapshot: saveSnapshot,
 }));
@@ -179,6 +181,15 @@ describe("portfolio import dialog", () => {
     expect(saveSnapshot.mock.invocationCallOrder[0]).toBeLessThan(
       importPortfolio.mock.invocationCallOrder[0],
     );
+    // The work that follows stays on the list until the user ends it.
+    expect(useAppStore.getState().runs).toMatchObject([
+      {
+        kind: "renewal",
+        status: "paused",
+        ai: false,
+        renewal: { baselineId: "stand" },
+      },
+    ]);
   });
 
   it("renews nothing when the previous state cannot be saved", async () => {

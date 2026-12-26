@@ -11,6 +11,7 @@ import {
 } from "@shared/dealer-case";
 import { localDay } from "@shared/event-notice";
 import type { AnalyzedDealership } from "@shared/types";
+import { Disclosure } from "@renderer/components/common/Disclosure";
 import { Button } from "@renderer/components/ui/button";
 import { DatePicker } from "@renderer/components/ui/date-picker";
 import { Input } from "@renderer/components/ui/input";
@@ -81,6 +82,12 @@ export function DealerCaseEditor({
           }}
         />
       </div>
+      {/* What is about to be sent; the questions stand above in the detail. */}
+      {(c.topic === "hail" || c.sentAt) && (
+        <Disclosure title={t(`${k}.message`)} summary={subject}>
+          <p className="text-sm whitespace-pre-wrap">{body}</p>
+        </Disclosure>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {link ? (
           <Button asChild size="sm" variant="outline">

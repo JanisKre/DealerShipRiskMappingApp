@@ -79,7 +79,16 @@
         "largestAccumulation": "Größte Kumulation (Exposure)",
         "declined": "Abgelehnt (nicht in den Summen)"
       },
-      "declinedBefore": "vorher abgelehnt"
+      "declinedBefore": "vorher abgelehnt",
+      "differences": "Außerdem anders: {{list}}",
+      "difference": {
+        "model": "Version des Risikomodells",
+        "parameters": "Parameter",
+        "boundary": "Grenze",
+        "image": "Luftbild",
+        "manualCount": "Zählung von Hand",
+        "vehicleValue": "Wert je Fahrzeug"
+      }
     },
     "export": {
       "scope": "Umfang",
@@ -4341,7 +4350,9 @@
       "contractData_one": "Bei {{count}} prüffertigen Standort fehlt die Versicherungssumme oder der Selbstbehalt.",
       "contractData_other": "Bei {{count}} prüffertigen Standorten fehlt die Versicherungssumme oder der Selbstbehalt.",
       "dealers_one": "{{count}} Händlervorgang bearbeiten",
-      "dealers_other": "{{count}} Händlervorgänge bearbeiten"
+      "dealers_other": "{{count}} Händlervorgänge bearbeiten",
+      "decisions_one": "{{count}} Standort entscheiden",
+      "decisions_other": "{{count}} Standorte entscheiden"
     },
     "paused": {
       "screening": "Prüflauf angehalten am {{at}}",
@@ -4350,7 +4361,9 @@
       "usage_one": "bisher {{count}} KI-Anfrage",
       "usage_other": "bisher {{count}} KI-Anfragen",
       "resume": "Fortsetzen",
-      "dismiss": "Verwerfen"
+      "dismiss": "Verwerfen",
+      "renewal": "Bestandsaktualisierung vom {{at}}: noch in Arbeit",
+      "showSteps": "Schritte anzeigen"
     },
     "addresses": {
       "title": "Adressen klären",
@@ -4430,6 +4443,33 @@
       "failedStale": "Der Wert hat sich seitdem geändert, deshalb bleibt der neuere stehen.",
       "failedBusy": "Eine Analyse läuft. Versuche es danach noch einmal.",
       "failedOther": "Versuche es noch einmal; der Standort ist unverändert."
+    },
+    "decisions": {
+      "title": "Entscheidungen",
+      "description": "Prüffertige Standorte ohne Entscheidung oder mit einer Entscheidung aus der Zeit vor einer Bestandsaktualisierung. Die App empfiehlt nichts.",
+      "none": "Kein Standort wartet auf eine Entscheidung.",
+      "position": "{{index}} von {{total}}, noch {{left}} offen",
+      "waiting": "Eine Nachricht an diesen Händler wartet noch auf Antwort."
+    },
+    "renewal": {
+      "title": "Bestandsaktualisierung",
+      "description": "Was nach der neuen Datei noch zu tun ist. Der Stand kommt aus dem Bestand; die App entfernt keinen Standort und erneuert keine Entscheidung.",
+      "imported_one": "Datei vom {{at}} übernommen, Vertragsdaten bei {{count}} Standort geändert",
+      "imported_other": "Datei vom {{at}} übernommen, Vertragsdaten bei {{count}} Standorten geändert",
+      "analysing": "Analyse läuft",
+      "stepDone": {
+        "locate": "Alle Adressen gefunden",
+        "analyse": "Alle Standorte analysiert",
+        "boundaries": "Keine Grenze zu prüfen",
+        "review": "Keine offenen Hinweise",
+        "decisions": "Keine offene Entscheidung"
+      },
+      "compare": "Mit dem Stand davor vergleichen",
+      "go": "Öffnen",
+      "missing_one": "{{count}} Standort fehlte in der Datei",
+      "missing_other": "{{count}} Standorte fehlten in der Datei",
+      "missingHint": "Sie bleiben mit den Vertragsdaten des Vorjahres im Bestand, bis du sie entfernst.",
+      "finish": "Abschließen"
     }
   },
   "dealerCase": {
@@ -4481,6 +4521,7 @@
     "reminder": {
       "subject": "Erinnerung: {{subject}}",
       "intro": "Auf unsere Nachricht vom {{date}} haben wir noch keine Antwort erhalten."
-    }
+    },
+    "message": "Nachricht"
   }
 }

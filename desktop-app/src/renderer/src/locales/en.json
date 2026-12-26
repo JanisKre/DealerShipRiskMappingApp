@@ -79,7 +79,16 @@
         "largestAccumulation": "Largest accumulation (exposure)",
         "declined": "Declined (not in the totals)"
       },
-      "declinedBefore": "declined before"
+      "declinedBefore": "declined before",
+      "differences": "Also different: {{list}}",
+      "difference": {
+        "model": "risk model version",
+        "parameters": "parameters",
+        "boundary": "boundary",
+        "image": "aerial image",
+        "manualCount": "count by hand",
+        "vehicleValue": "value per vehicle"
+      }
     },
     "export": {
       "scope": "Scope",
@@ -4341,7 +4350,9 @@
       "contractData_one": "{{count}} ready location has no sum insured or no deductible.",
       "contractData_other": "{{count}} ready locations have no sum insured or no deductible.",
       "dealers_one": "{{count}} dealer message to handle",
-      "dealers_other": "{{count}} dealer messages to handle"
+      "dealers_other": "{{count}} dealer messages to handle",
+      "decisions_one": "Decide {{count}} location",
+      "decisions_other": "Decide {{count}} locations"
     },
     "paused": {
       "screening": "Screening run stopped on {{at}}",
@@ -4350,7 +4361,9 @@
       "usage_one": "{{count}} AI request so far",
       "usage_other": "{{count}} AI requests so far",
       "resume": "Resume",
-      "dismiss": "Discard"
+      "dismiss": "Discard",
+      "renewal": "Renewal of {{at}}: work still open",
+      "showSteps": "Show steps"
     },
     "addresses": {
       "title": "Clear addresses",
@@ -4430,6 +4443,33 @@
       "failedStale": "The value has changed since, so the newer one stays.",
       "failedBusy": "An analysis is running. Try again when it is done.",
       "failedOther": "Try again; the location is unchanged."
+    },
+    "decisions": {
+      "title": "Decisions",
+      "description": "Locations ready for review without a decision, or decided before a renewal. The app recommends nothing.",
+      "none": "No location is waiting for a decision.",
+      "position": "{{index}} of {{total}}, {{left}} still open",
+      "waiting": "A message to this dealer is still waiting for a reply."
+    },
+    "renewal": {
+      "title": "Renewal",
+      "description": "What is left to do after the new file. The state comes from the portfolio; the app removes no location and renews no decision.",
+      "imported_one": "File of {{at}} taken over, contract data changed at {{count}} location",
+      "imported_other": "File of {{at}} taken over, contract data changed at {{count}} locations",
+      "analysing": "Analysis is running",
+      "stepDone": {
+        "locate": "All addresses found",
+        "analyse": "All locations analysed",
+        "boundaries": "No boundary to check",
+        "review": "No open notices",
+        "decisions": "No open decision"
+      },
+      "compare": "Compare with the state before",
+      "go": "Open",
+      "missing_one": "{{count}} location was not in the file",
+      "missing_other": "{{count}} locations were not in the file",
+      "missingHint": "They stay in the portfolio with last year's contract data until you remove them.",
+      "finish": "Finish"
     }
   },
   "dealerCase": {
@@ -4481,6 +4521,7 @@
     "reminder": {
       "subject": "Reminder: {{subject}}",
       "intro": "We have not received a reply to our message of {{date}} yet."
-    }
+    },
+    "message": "Message"
   }
 }

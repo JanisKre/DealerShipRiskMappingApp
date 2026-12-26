@@ -8,9 +8,12 @@ import { portfolioName } from "./portfolioName";
  * 18:30") without switching to it: the comparison point for later changes.
  * Autosave keeps overwriting the active portfolio, so it can't be one.
  * Taken by hand ("Save state") and before every renewal, which overwrites
- * last year's contract data. Returns the snapshot's name.
+ * last year's contract data.
  */
-export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
+export async function saveComparisonSnapshot(
+  t: TFunction,
+): Promise<{ id: string; name: string }> {
+  const id = crypto.randomUUID();
   // A portfolio never saved has no id yet, and the state must name the
   // portfolio it was taken from.
   if (useAppStore.getState().sessionId == null)
@@ -22,7 +25,7 @@ export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
   });
   await window.api.saveSession({
     ...session,
-    id: crypto.randomUUID(),
+    id,
     name,
     // Nothing to resume, decide or undo in a snapshot.
     runs: undefined,
@@ -33,5 +36,5 @@ export async function saveComparisonSnapshot(t: TFunction): Promise<string> {
     // "Gespeicherte Stände" and never opened at start-up (UW-09).
     snapshotOf: session.snapshotOf ?? session.id,
   });
-  return name;
+  return { id, name };
 }

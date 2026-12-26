@@ -52,7 +52,7 @@ export function useSaveSnapshot(onSaved?: () => void): {
   async function save(): Promise<void> {
     setSaving(true);
     try {
-      const name = await saveComparisonSnapshot(t);
+      const { name } = await saveComparisonSnapshot(t);
       notify.success(t("ui.snapshotSaved", { name }), {
         description: t("ui.snapshotSavedHint"),
       });
@@ -76,9 +76,12 @@ export function useSaveSnapshot(onSaved?: () => void): {
 export function ComparisonView({
   open,
   onOpenChange,
+  baselineId,
 }: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Compared with this state right away (the one saved before a renewal). */
+  baselineId?: string;
 }>): React.JSX.Element {
   const { t } = useTranslation();
   const dealerships = useAppStore((s) => s.dealerships);
@@ -100,6 +103,21 @@ export function ComparisonView({
     // and a result without its baseline named cannot be read.
     else setBaseline(null);
   }, [open, loadSessions]);
+  useEffect(() => {
+    if (!open || !baselineId) return;
+    let cancelled = false;
+    void window.api
+      .loadSession(baselineId)
+      .then((session) => {
+        if (!cancelled) setBaseline(session);
+      })
+      .catch((err: unknown) => {
+        console.error("Loading the comparison state failed:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, baselineId]);
   const snapshot = useSaveSnapshot(() => void loadSessions());
 
   async function pick(id: string): Promise<void> {
@@ -289,6 +307,17 @@ function DiffResult({
                       })}
                     </Badge>
                   )}
+                {row.differences.length > 0 && (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {t("workflow.comparison.differences", {
+                      list: row.differences
+                        .map((key) =>
+                          t(`workflow.comparison.difference.${key}`),
+                        )
+                        .join(", "),
+                    })}
+                  </span>
+                )}
                 {row.status === "changed" && (
                   <ContractBadges
                     figures={[

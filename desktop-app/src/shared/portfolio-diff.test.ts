@@ -56,6 +56,28 @@ describe("portfolio diff", () => {
     });
   });
 
+  it("names what else differs where the figures changed", () => {
+    const before = site("1", "Autohaus Nord", 100, 5_000);
+    const now: AnalyzedDealership = {
+      ...site("1", "Autohaus Nord", 120, 6_000),
+      boundary: { source: "manual", areaSqm: 5_000 },
+      vehicleValueEur: 30_000,
+    } as AnalyzedDealership;
+    const again = site("2", "Autohaus Süd", 50, 2_000);
+    const diff = diffPortfolios(
+      [now, { ...again, vehicleValueEur: 30_000 }],
+      [before, again],
+    );
+    expect(diff.rows.map((r) => r.differences)).toEqual([
+      ["boundary", "vehicleValue"],
+      // Nothing moved here, so there is nothing to explain.
+      [],
+    ]);
+    expect(portfolioDiffFacts(diff, "Stand")).toContain(
+      "also different: boundary, vehicleValue",
+    );
+  });
+
   it("leaves declined sites out of the totals but lists them", () => {
     const declined = (d: AnalyzedDealership): AnalyzedDealership => ({
       ...d,

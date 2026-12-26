@@ -16,6 +16,7 @@ interface Site {
   name: string;
   deductibleEur?: number;
   boundary: Record<string, unknown>;
+  dealerCases?: unknown[];
 }
 
 function portfolio(): Site[] {
@@ -27,6 +28,21 @@ function portfolio(): Site[] {
     ];
   }
   sites[3].deductibleEur = 1_000;
+  sites[3].dealerCases = [
+    {
+      id: "case",
+      topic: "hail",
+      status: "draft",
+      createdAt: "2026-12-01T00:00:00Z",
+      createdBy: "rule",
+      event: {
+        id: "radar-x",
+        date: "2026-11-30",
+        hailClass: "hail",
+        distanceKm: 0.4,
+      },
+    },
+  ];
   return sites;
 }
 
@@ -122,4 +138,37 @@ test("the boundary sheet decides one outline at a time", async () => {
   await expect(
     page.getByRole("button", { name: "1 Grenze prüfen" }),
   ).toBeVisible();
+});
+
+test("a dealer message goes from draft to a due day without AI", async () => {
+  const { page } = launched;
+  await page
+    .getByRole("button", { name: "1 Händlervorgang bearbeiten" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Händlervorgänge" });
+  await dialog.getByText("Autohaus Hamburg 004").click();
+  await dialog
+    .getByLabel("E-Mail-Adresse des Händlers")
+    .fill("info@autohaus.example");
+  await expect(
+    dialog.getByRole("link", { name: "Als E-Mail öffnen" }),
+  ).toHaveAttribute("href", /^mailto:info@autohaus\.example\?subject=/);
+  await dialog.getByRole("button", { name: "Als gesendet markieren" }).click();
+  await expect(dialog.getByText("1 wartet auf Antwort")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /Händlervorg/ })).toBeHidden();
+});
+
+test("a decision is the user's and leaves the list one shorter", async () => {
+  const { page } = launched;
+  await page.getByRole("button", { name: /Standorte? entscheiden/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Entscheidungen" });
+  await expect(dialog.getByRole("radio", { name: "Offen" })).toBeChecked();
+  const before = await dialog
+    .getByText(/^1 von \d+, noch \d+ offen$/)
+    .innerText();
+  await dialog.getByRole("radio", { name: "Zeichnen" }).click();
+  const left = Number(/noch (\d+)/.exec(before)?.[1]);
+  await expect(dialog.getByText(`noch ${left - 1} offen`)).toBeVisible();
+  await page.keyboard.press("Escape");
 });
