@@ -33,7 +33,7 @@ def main() -> None:
         draw = ImageDraw.Draw(img)
         labels = read_obb_labels(label_path(tile))
         for cls, coords in labels:
-            pts = [(coords[i] * img.width, coords[i + 1] * img.height) for i in range(0, 8, 2)]
+            pts = [(coords[i] * img.width, coords[i + 1] * img.height) for i in range(0, len(coords), 2)]
             draw.polygon(pts, outline=COLOURS.get(cls, (255, 0, 255)), width=2)
         draw.text((6, 6), f"{len(labels)} vehicles", fill=(255, 255, 0))
         img.save(out / f"{tile.stem}.preview.jpg", quality=90)

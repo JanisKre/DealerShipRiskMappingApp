@@ -1,8 +1,11 @@
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { describe, expect, it } from "vitest";
 import {
   bootstrapMaeInterval,
   countMosaicLabels,
   evaluateDetectionBenchmark,
+  groupMosaicLabels,
   type TileLabel,
 } from "./detection-benchmark";
 
@@ -92,6 +95,84 @@ describe("ground truth of a tile mosaic", () => {
       ]),
     ).toBe(1);
   });
+
+  it("keeps the vehicles of a slanted row along a seam apart", () => {
+    // Three cars at 45 degrees across the seam. Every half also overlaps the
+    // next car's half along it; they used to chain into one vehicle.
+    const half = 0.021; // half a car's width along the seam
+    const slanted = [0.2, 0.25, 0.3].flatMap((y): TileLabel[] => [
+      {
+        row: 0,
+        col: 0,
+        corners: [1, y - half, 1, y + half, 0.97, y - 0.03 + half].concat([
+          0.97,
+          y - 0.03 - half,
+        ]),
+      },
+      {
+        row: 0,
+        col: 1,
+        corners: [0, y - half, 0.03, y + 0.03 - half].concat([
+          0.03,
+          y + 0.03 + half,
+          0,
+          y + half,
+        ]),
+      },
+    ]);
+    expect(countMosaicLabels(slanted)).toBe(3);
+  });
+
+  it("joins a half with the best fitting half, not with a whole neighbour", () => {
+    expect(
+      groupMosaicLabels([
+        box(0, 0, 0.95, 0.4, 1, 0.44),
+        box(0, 1, 0, 0.4, 0.02, 0.44),
+        // A car parked beside it that only touches the seam.
+        box(0, 1, 0, 0.42, 0.06, 0.47),
+      ]),
+    ).toEqual([[0, 1], [2]]);
+  });
+
+  it("does not join two whole cars parked bumper to bumper at a seam", () => {
+    expect(
+      countMosaicLabels([
+        box(0, 0, 0.92, 0.4, 0.992, 0.43),
+        box(0, 1, 0.008, 0.4, 0.08, 0.43),
+      ]),
+    ).toBe(2);
+  });
+
+  // The same made-up lots are checked in training/tests/test_geometry.py, so
+  // the training tools and this benchmark count alike.
+  const fixture = JSON.parse(
+    readFileSync(
+      resolve(
+        __dirname,
+        "../../../../../training/tests/fixtures/seam-cases.json",
+      ),
+      "utf8",
+    ),
+  ) as {
+    cases: Array<{
+      name: string;
+      vehicles: number;
+      groups: number[][];
+      labels: TileLabel[];
+    }>;
+  };
+
+  it.each(fixture.cases)(
+    "finds the same vehicles as the training tools: $name",
+    ({ vehicles, groups, labels }) => {
+      const sorted = (value: number[][]): number[][] =>
+        [...value].sort((a, b) => a[0] - b[0]);
+      const found = groupMosaicLabels(labels);
+      expect(sorted(found)).toEqual(sorted(groups));
+      // Only vehicles near a seam are in these cases, the hard ones.
+      expect(Math.abs(found.length - vehicles)).toBeLessThanOrEqual(2);
+    },
+  );
 });
 
 describe("bootstrap interval of the MAE", () => {

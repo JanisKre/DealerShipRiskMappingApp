@@ -57,7 +57,7 @@ def main() -> None:
                     ours = DOTA_TO_OURS.get(cls) if args.classes == "dota" else int(cls)
                     if ours is not None:
                         rows.append((ours, [tuple(p) for p in poly]))
-            write_obb_labels(label_path(path), rows, TILE_PX)
+            write_obb_labels(label_path(path), rows, TILE_PX, cut=False)
         print(f"  {min(i + 16, len(todo))}/{len(todo)}")
     if images:
         print(f"labels in {label_path(images[0]).parent}, classes file {write_classes_file(label_path(images[0]).parent)}")

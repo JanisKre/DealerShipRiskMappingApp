@@ -1,30 +1,34 @@
 /**
  * Threshold sweep of a vehicle model through the app's own window inference
- * (`inferWindow`: letterbox, decoding, per-class offsets, size filter, hard
- * NMS) on the held-out validation tiles of `training/`. This is the number
- * a manifest's `defaultConfidence` is chosen from (docs/detection-benchmark.md,
- * "Model default threshold"). It reads local, git-ignored training data and
- * is skipped unless DETECTION_SWEEP_MODEL is set:
+ * (`inferWindowSweep`: letterbox, decoding, per-class offsets, size filter,
+ * hard NMS) on the held-out validation tiles of `training/`. This is the
+ * number a manifest's `defaultConfidence` and the best seed are chosen from
+ * (docs/detection-benchmark.md, "Model default threshold"). The model runs
+ * once per window for all thresholds. It reads local, git-ignored training
+ * data and is skipped unless DETECTION_SWEEP_MODEL is set:
  *
  *   DETECTION_SWEEP_MODEL=../training/export/dealer_vehicles.onnx \
  *   DETECTION_SWEEP_TILES=../training/data/dataset \
  *   DETECTION_SWEEP_JSON=/tmp/sweep.json npm run benchmark:detection
  *
- * Two pipelines are scored. "tiles" runs each 640 px tile on its own, as the
- * model saw it in training. "mosaic" is the app's path: the n×n tiles of a
- * site are stitched into one image, cut into the detector's overlapping
- * windows (`planCrops`, `windowStride`) and merged with the mosaic NMS, so a
- * vehicle on a tile seam is counted once; its ground truth joins the two
- * clipped labels of such a vehicle (`countMosaicLabels`). The boundary clip
- * and roof mask are not applied in either, so the in-app count can be a
- * little lower. Every MAE comes with a seeded 90 % bootstrap interval over
- * sites.
+ * The number that counts is "mosaic", the app's path: the n×n tiles of a site
+ * are stitched into one image, cut into the detector's overlapping windows
+ * (`planCrops`, `windowStride`) and merged with the mosaic NMS, so a vehicle on
+ * a tile seam is counted once; its ground truth joins the clipped labels of
+ * such a vehicle (`countMosaicLabels`). The boundary clip and roof mask are not
+ * applied, so the in-app count can be a little lower. Every MAE comes with a
+ * seeded 90 % bootstrap interval over sites. In the JSON the top level and
+ * `mosaic` hold these numbers; `tiles` holds a diagnostic that runs each
+ * 640 px tile on its own, as the model saw it in training, and must not be
+ * compared with them.
  *
- * DETECTION_SWEEP_SPLIT picks the dataset split (`val`, default, or `test`);
- * DETECTION_SWEEP_THRESHOLDS a comma-separated list of base confidences. The
- * JSON carries the per-site counts of both pipelines (`perSite`), which
- * training/release_candidate.py turns into the relative metrics, intervals and
- * paired comparisons of the evaluation protocol (training/stats.py).
+ * DETECTION_SWEEP_SPLIT picks the dataset split (`val`, default, or `test`).
+ * The test sites are sealed: `test` also needs DETECTION_SWEEP_OPEN_TEST=1,
+ * which training/release_candidate.py sets after its own checks and records
+ * in the test ledger. DETECTION_SWEEP_THRESHOLDS is a comma-separated list of
+ * base confidences. The JSON carries the per-site counts (`perSite`), which
+ * training/app_benchmark.py turns into the relative metrics of the evaluation
+ * protocol (training/stats.py).
  */
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { join, resolve } from "path";
@@ -37,24 +41,26 @@ import {
   type TileLabel,
 } from "../detection-benchmark";
 import { parseVehicleModelManifest } from "@shared/model-manifest";
-import { inferWindow } from "./onnx-infer";
+import { inferWindowSweep } from "./onnx-infer";
 import {
-  nms,
+  keptAt,
   nmsOptionsFor,
+  nmsSweep,
   planCrops,
   resampleFactor,
   windowStride,
-  type VehicleCandidate,
+  type SweepCandidate,
 } from "./yolo";
 
 const modelPath = process.env.DETECTION_SWEEP_MODEL;
-const DEFAULT_THRESHOLDS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+const DEFAULT_THRESHOLDS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 const THRESHOLDS = (process.env.DETECTION_SWEEP_THRESHOLDS ?? "")
   .split(",")
   .map((t) => Number(t.trim()))
   .filter((t) => t > 0 && t < 1);
 if (THRESHOLDS.length === 0) THRESHOLDS.push(...DEFAULT_THRESHOLDS);
 const SPLIT = process.env.DETECTION_SWEEP_SPLIT === "test" ? "test" : "val";
+const TEST_OPENED = process.env.DETECTION_SWEEP_OPEN_TEST === "1";
 
 /** Ground resolution of the training tiles (`TARGET_GSD_M`, training/common.py). */
 const TILE_GSD_M = 0.1;
@@ -63,6 +69,11 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
   it(
     "counts vehicles per held-out site at each base confidence",
     async () => {
+      if (SPLIT === "test" && !TEST_OPENED) {
+        throw new Error(
+          "the test sites are sealed: score them with training/release_candidate.py",
+        );
+      }
       const ort = await import("onnxruntime-node");
       const sharp = (await import("sharp")).default;
       const model = resolve(modelPath!);
@@ -130,17 +141,24 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
           .ensureAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
-        for (const threshold of THRESHOLDS) {
-          const detections = await inferWindow(ort, session, manifest, {
+        const detections = await inferWindowSweep(
+          ort,
+          session,
+          manifest,
+          {
             pixels: new Uint8ClampedArray(data),
             width: info.width,
             height: info.height,
-            confidenceThreshold: threshold,
+            confidenceThreshold: 0, // unused in a sweep
             metersPerPixel,
-          });
+          },
+          THRESHOLDS,
+        );
+        THRESHOLDS.forEach((threshold, i) => {
           const counts = predicted.get(threshold)!;
-          counts.set(site, (counts.get(site) ?? 0) + detections.length);
-        }
+          const found = detections.filter((d) => keptAt(d, i)).length;
+          counts.set(site, (counts.get(site) ?? 0) + found);
+        });
       }
 
       // The app's path: one mosaic per site, sliced and merged like the
@@ -189,29 +207,36 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
           window,
           windowStride(window, metersPerPixel),
         );
-        for (const threshold of THRESHOLDS) {
-          const candidates: VehicleCandidate[] = [];
-          for (const c of crops) {
-            const crop = new Uint8ClampedArray(c.w * c.h * 4);
-            for (let y = 0; y < c.h; y++) {
-              const from = ((c.cropY + y) * width + c.cropX) * 4;
-              crop.set(mosaic.subarray(from, from + c.w * 4), y * c.w * 4);
-            }
-            const detections = await inferWindow(ort, session, manifest, {
+        const candidates: SweepCandidate[] = [];
+        for (const c of crops) {
+          const crop = new Uint8ClampedArray(c.w * c.h * 4);
+          for (let y = 0; y < c.h; y++) {
+            const from = ((c.cropY + y) * width + c.cropX) * 4;
+            crop.set(mosaic.subarray(from, from + c.w * 4), y * c.w * 4);
+          }
+          const detections = await inferWindowSweep(
+            ort,
+            session,
+            manifest,
+            {
               pixels: crop,
               width: c.w,
               height: c.h,
-              confidenceThreshold: threshold,
+              confidenceThreshold: 0, // unused in a sweep
               metersPerPixel,
-            });
-            for (const d of detections) {
-              candidates.push({ ...d, cx: d.cx + c.cropX, cy: d.cy + c.cropY });
-            }
+            },
+            THRESHOLDS,
+          );
+          for (const d of detections) {
+            candidates.push({ ...d, cx: d.cx + c.cropX, cy: d.cy + c.cropY });
           }
+        }
+        const kept = nmsSweep(candidates, nmsOptionsFor(manifest.task));
+        THRESHOLDS.forEach((threshold, i) => {
           mosaicPredicted
             .get(threshold)!
-            .set(site, nms(candidates, nmsOptionsFor(manifest.task)).length);
-        }
+            .set(site, kept.filter((d) => keptAt(d, i)).length);
+        });
       }
 
       const score = (
@@ -220,6 +245,7 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
       ): Array<{
         conf: number;
         mae: number;
+        wape: number;
         maeInterval: { low: number; high: number };
         bias: number;
         within10: number;
@@ -242,9 +268,14 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
               (s, x) => s + x.predictedCount - x.expectedCount,
               0,
             ) / (vehicles || 1);
+          const absolute = samples.reduce(
+            (s, x) => s + Math.abs(x.predictedCount - x.expectedCount),
+            0,
+          );
           return {
             conf: threshold,
             mae: result.countMae,
+            wape: Math.round((absolute / (vehicles || 1)) * 10_000) / 10_000,
             maeInterval: bootstrapMaeInterval(samples),
             bias: Math.round(bias * 10_000) / 10_000,
             within10: result.within10PctRate,
@@ -289,38 +320,47 @@ describe.skipIf(!modelPath)("detection threshold sweep (local data)", () => {
             conf: r.conf.toFixed(2),
             MAE: r.mae.toFixed(1),
             "90 % interval": `${r.maeInterval.low.toFixed(1)}–${r.maeInterval.high.toFixed(1)}`,
+            WAPE: `${(r.wape * 100).toFixed(1)} %`,
             bias: `${(r.bias * 100).toFixed(1)} %`,
             "within 10 %": `${Math.round(r.within10 * 100)} %`,
           })),
         );
       };
-      show(`tiles: ${sites.length} sites, ${total} labelled boxes`, rows);
       show(
         `mosaic (app pipeline): ${mosaicExpected.size} sites, ${mosaicVehicles} vehicles`,
         mosaicRows,
       );
+      show(
+        `single tiles (diagnostic only): ${sites.length} sites, ${total} labelled boxes`,
+        rows,
+      );
+      const mosaic = {
+        sites: mosaicExpected.size,
+        vehicles: mosaicVehicles,
+        thresholds: mosaicRows,
+        perSite: perSite(mosaicExpected, mosaicPredicted),
+      };
       if (process.env.DETECTION_SWEEP_JSON) {
         writeFileSync(
           process.env.DETECTION_SWEEP_JSON,
           JSON.stringify(
             {
               pipeline: "app-inferWindow",
+              metric: "app-mosaic",
               split: SPLIT,
               run: process.env.DETECTION_SWEEP_RUN ?? null,
               model: manifest.name,
               version: manifest.version,
               sha256: manifest.sha256 ?? null,
-              sites: sites.length,
-              vehicles: total,
               date: new Date().toISOString(),
-              thresholds: rows,
-              perSite: perSite(expected, predicted),
-              mosaic: {
-                pipeline: "app-mosaic-windows-nms",
-                sites: mosaicExpected.size,
-                vehicles: mosaicVehicles,
-                thresholds: mosaicRows,
-                perSite: perSite(mosaicExpected, mosaicPredicted),
+              ...mosaic,
+              mosaic: { pipeline: "app-mosaic-windows-nms", ...mosaic },
+              tiles: {
+                pipeline: "app-single-tiles",
+                sites: sites.length,
+                vehicles: total,
+                thresholds: rows,
+                perSite: perSite(expected, predicted),
               },
             },
             null,

@@ -99,35 +99,122 @@ function round(value: number): number {
 export interface TileLabel {
   row: number;
   col: number;
-  /** Corner points normalised to the tile: x1 y1 x2 y2 … (YOLO OBB order). */
+  /**
+   * Corner points normalised to the tile: x1 y1 x2 y2 … in drawing order. Four
+   * corners, or three to eight where the tile edge cuts the box.
+   */
   corners: number[];
 }
 
-/**
- * Vehicles in a grid of abutting tiles, counting a vehicle that a tile seam
- * cuts in two only once. Training labels are clipped to their tile, so such
- * a vehicle is two boxes, each touching the shared edge; the app's mosaic
- * sees it whole. Two boxes in neighbouring tiles are one vehicle when both
- * reach the seam (within `tolerance` of a tile edge) and overlap along it by
- * at least half of the shorter one.
- */
-export function countMosaicLabels(
-  labels: readonly TileLabel[],
-  tolerance = 0.01,
-): number {
-  const boxes = labels.map((label) => {
-    const xs = label.corners.filter((_, i) => i % 2 === 0);
-    const ys = label.corners.filter((_, i) => i % 2 === 1);
-    return {
-      row: label.row,
-      col: label.col,
-      x0: label.col + Math.min(...xs),
-      x1: label.col + Math.max(...xs),
-      y0: label.row + Math.min(...ys),
-      y1: label.row + Math.max(...ys),
-    };
+/** How far a box may end before the seam and still reach it (4 px of a 640 px tile). */
+const SEAM_TOLERANCE = 4 / 640;
+/** Where a box is measured: this far inside its end (1 px). */
+const SEAM_INSET = 1 / 640;
+/** Two boxes meet when their cuts share at least this much of the shorter one. */
+const SEAM_MIN_SHARED = 0.5;
+
+type Point = readonly [number, number];
+type Axis = 0 | 1;
+
+/** The stretch of the line `axis` = `at` inside a convex polygon. */
+function cutAt(
+  polygon: readonly Point[],
+  axis: Axis,
+  at: number,
+): [number, number] | null {
+  const other: Axis = axis === 0 ? 1 : 0;
+  const hits: number[] = [];
+  polygon.forEach((b, i) => {
+    const a = polygon[(i + polygon.length - 1) % polygon.length];
+    if ((a[axis] - at) * (b[axis] - at) <= 0 && a[axis] !== b[axis]) {
+      const share = (at - a[axis]) / (b[axis] - a[axis]);
+      hits.push(a[other] + share * (b[other] - a[other]));
+    }
   });
-  const parent = boxes.map((_, i) => i);
+  return hits.length > 1 ? [Math.min(...hits), Math.max(...hits)] : null;
+}
+
+/**
+ * Where a box meets the seam: its cut just inside the seam, or just inside its
+ * own end when it stops short of the seam by no more than SEAM_TOLERANCE.
+ */
+function seamCut(
+  polygon: readonly Point[],
+  axis: Axis,
+  seam: number,
+  before: boolean,
+): [number, number] | null {
+  const values = polygon.map((p) => p[axis]);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const end = before ? Math.min(hi, seam) : Math.max(lo, seam);
+  if (Math.abs(end - seam) > SEAM_TOLERANCE) return null;
+  const inset = Math.min(SEAM_INSET, (before ? end - lo : hi - end) / 2);
+  if (inset <= 0) return null;
+  return cutAt(polygon, axis, before ? end - inset : end + inset);
+}
+
+/**
+ * Which labels of a grid of abutting tiles are one vehicle: indices into
+ * `labels`, grouped per vehicle. Labels are clipped to their tile, so a
+ * vehicle on a seam is two boxes (four on a tile corner), while the app's
+ * mosaic sees it whole.
+ *
+ * Two boxes in neighbouring tiles are one vehicle when both cut the seam at
+ * the same place: the stretches where they meet it share at least half of the
+ * shorter one. A box joins at most one box across each seam, the best fitting
+ * pairs first. Comparing the boxes' whole extent instead, without that limit,
+ * chained slanted rows into one vehicle (docs/detection-benchmark.md, "Seam
+ * rule").
+ *
+ * training/geometry.py `seam_groups` is the same rule; both are tested on
+ * training/tests/fixtures/seam-cases.json.
+ */
+export function groupMosaicLabels(labels: readonly TileLabel[]): number[][] {
+  const ends = new Map<string, Array<{ i: number; cut: [number, number] }>>();
+  labels.forEach((label, i) => {
+    const polygon: Point[] = [];
+    for (let k = 0; k + 1 < label.corners.length; k += 2) {
+      polygon.push([
+        label.col + label.corners[k],
+        label.row + label.corners[k + 1],
+      ]);
+    }
+    for (const axis of [0, 1] as const) {
+      const cell = axis === 0 ? label.col : label.row;
+      for (const before of [true, false]) {
+        const cut = seamCut(polygon, axis, before ? cell + 1 : cell, before);
+        if (!cut) continue;
+        const key = `${label.row},${label.col},${axis},${before}`;
+        ends.set(key, [...(ends.get(key) ?? []), { i, cut }]);
+      }
+    }
+  });
+
+  const pairs: Array<{ i: number; j: number; axis: Axis; fit: number }> = [];
+  for (const [key, left] of ends) {
+    const [row, col, axisText, before] = key.split(",");
+    if (before !== "true") continue;
+    const axis: Axis = axisText === "0" ? 0 : 1;
+    const across =
+      axis === 0
+        ? `${row},${Number(col) + 1},0,false`
+        : `${Number(row) + 1},${col},1,false`;
+    for (const a of left) {
+      for (const b of ends.get(across) ?? []) {
+        const shared =
+          Math.min(a.cut[1], b.cut[1]) - Math.max(a.cut[0], b.cut[0]);
+        const shorter = Math.min(a.cut[1] - a.cut[0], b.cut[1] - b.cut[0]);
+        if (shared <= 0 || shared < SEAM_MIN_SHARED * shorter) continue;
+        const joint =
+          Math.max(a.cut[1], b.cut[1]) - Math.min(a.cut[0], b.cut[0]);
+        pairs.push({ i: a.i, j: b.i, axis, fit: shared / joint });
+      }
+    }
+  }
+  pairs.sort((p, q) => q.fit - p.fit || p.i - q.i || p.j - q.j);
+
+  const parent = labels.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) {
       parent[i] = parent[parent[i]];
@@ -135,27 +222,24 @@ export function countMosaicLabels(
     }
     return i;
   };
-  const overlap = (a0: number, a1: number, b0: number, b1: number): boolean =>
-    Math.min(a1, b1) - Math.max(a0, b0) >= 0.5 * Math.min(a1 - a0, b1 - b0);
-  for (let i = 0; i < boxes.length; i++) {
-    for (let j = 0; j < boxes.length; j++) {
-      const a = boxes[i];
-      const b = boxes[j];
-      const right = a.row === b.row && b.col === a.col + 1;
-      const below = a.col === b.col && b.row === a.row + 1;
-      const cut = right
-        ? a.x1 >= b.col - tolerance &&
-          b.x0 <= b.col + tolerance &&
-          overlap(a.y0, a.y1, b.y0, b.y1)
-        : below
-          ? a.y1 >= b.row - tolerance &&
-            b.y0 <= b.row + tolerance &&
-            overlap(a.x0, a.x1, b.x0, b.x1)
-          : false;
-      if (cut) parent[find(i)] = find(j);
-    }
+  const taken = new Set<string>();
+  for (const { i, j, axis } of pairs) {
+    const after = `${axis}>${i}`;
+    const before = `${axis}<${j}`;
+    if (taken.has(after) || taken.has(before)) continue;
+    taken.add(after).add(before);
+    parent[find(i)] = find(j);
   }
-  return new Set(boxes.map((_, i) => find(i))).size;
+  const groups = new Map<number, number[]>();
+  labels.forEach((_, i) => {
+    groups.set(find(i), [...(groups.get(find(i)) ?? []), i]);
+  });
+  return [...groups.values()];
+}
+
+/** Vehicles in a grid of abutting tiles; one that a seam cuts counts once. */
+export function countMosaicLabels(labels: readonly TileLabel[]): number {
+  return groupMosaicLabels(labels).length;
 }
 
 /**
