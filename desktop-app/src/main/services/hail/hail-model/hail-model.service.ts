@@ -16,7 +16,7 @@ import {
   type HailPortfolioSummary,
   type HailProgress,
 } from "@shared/hail-engine/contract";
-import { hailFrequency } from "@shared/hail-engine/frequency";
+import { hailFrequency, severityForLot } from "@shared/hail-engine/frequency";
 import type { HailGridModel } from "@shared/hail-engine/model";
 import { prepareSite, type HailSiteInput } from "@shared/hail-engine/sites";
 import {
@@ -123,17 +123,17 @@ export async function hailModelLookup(
   const g = await getGrid();
   if (!g) return null;
   if (!inGermany) return { modelVersion: g.manifest.modelVersion, site: null };
-  const site = prepareSite(
-    g,
-    { id: "lookup", lat, lon, outdoorVehicles: vehicles },
-    "new",
-  );
-  const f = hailFrequency(g, site);
+  const at = (n: number | null): HailModelLookup["site"] => {
+    const f = hailFrequency(
+      g,
+      prepareSite(g, { id: "lookup", lat, lon, outdoorVehicles: n }, "new"),
+    );
+    return f ? { ...f, severityEur: severityForLot(g.manifest, n) } : null;
+  };
   return {
     modelVersion: g.manifest.modelVersion,
-    site: f
-      ? { ...f, severityEur: g.manifest.severity_eur_per_car_and_event }
-      : null,
+    site: at(vehicles),
+    forVehicles: at,
   };
 }
 

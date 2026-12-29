@@ -115,7 +115,7 @@ describe("installing, replacing and removing the hail model", () => {
     expect((await service.hailModelStatus()).installed).toBe(false);
     expect(await service.installHailModel(null)).toMatchObject({
       installed: true,
-      modelVersion: "synthetic-fixture-1",
+      modelVersion: "synthetic-fixture-2",
     });
     electron.folder = otherModel("other-1");
     expect(await service.installHailModel(null)).toMatchObject({
@@ -145,7 +145,7 @@ describe("installing, replacing and removing the hail model", () => {
       "HAIL_MODEL_INVALID",
     );
     expect((await service.hailModelStatus()).modelVersion).toBe(
-      "synthetic-fixture-1",
+      "synthetic-fixture-2",
     );
     expect(existsSync(cached)).toBe(true);
   });
@@ -209,9 +209,13 @@ describe("the model's values for a location", () => {
     const [{ lat, lon }] = JSON.parse(
       readFileSync(join(FIXTURE, "../expected.json"), "utf8"),
     ).book;
-    const modelVersion = "synthetic-fixture-1";
+    const modelVersion = "synthetic-fixture-2";
     const inside = await service.hailModelLookup(lat, lon, 20, true);
     expect(inside?.site?.lambda).toBeGreaterThan(0);
+    // A larger lot is hit more often, but loses less per vehicle.
+    const larger = inside?.forVehicles?.(200);
+    expect(larger?.lambda).toBeGreaterThan(inside!.site!.lambda);
+    expect(larger?.severityEur.L).toBeLessThan(inside!.site!.severityEur.L);
     // The version stays: the result was computed with this model installed.
     expect(await service.hailModelLookup(lat, lon, 20, false)).toEqual({
       modelVersion,

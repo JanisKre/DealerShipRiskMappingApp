@@ -34,7 +34,12 @@ from Python to TypeScript; both implementations give the same numbers
 - **p_S, p_M, p_L per location**: the shares of the classes among the
   location's events (p_k = λ_k / λ).
 - **S per class**: the loss per vehicle and event, averaged over all vehicles
-  on the lot, from the model's manifest.
+  on the lot, from the model's manifest. A model may let it depend on the lot
+  size (`severity_lot_size`, see Method).
+- **N is always the app's own count** (`hailVehicleBasis`): a reviewed count,
+  otherwise the detected vehicles. The number of vehicles reported in an
+  import (`declaredVehicles`) and the declared value never enter N, neither in
+  the EAL nor in the accumulation.
 - **Storm-based accumulation** of the existing business (`insured: true`):
   loss levels of the portfolio and clusters of locations that the same
   storms hit.
@@ -150,6 +155,15 @@ added as class S, scaled with the hazard index. A damaged lot costs `min(max
 payout, max(0, N × S_class − deductible))`; the max payout is the product
 limit; defaults for a missing value are in the manifest.
 
+**Loss per vehicle and lot size** (format version 2). One hailstorm rarely
+damages every vehicle of a large lot, so the average loss per vehicle can fall
+with the number of vehicles. The manifest may hold `severity_lot_size`:
+`S_class(N) = S_class × (N / reference_vehicles) ^ exponent`, with N limited to
+`min_vehicles`…`max_vehicles`. The EAL, the accumulation and the range over
+archived counts use it (`severityForLot`); the net view uses the values stored
+with the result. Models of format version 1 keep one S for every lot. A
+version of the app that only knows format 1 refuses a format 2 model.
+
 **λ lookup** (main process, `shared/hail-engine/frequency.ts`):
 `λ_class(cell, lot) = f_class(lot) × storms per season with the cell in the
 class`, with `f(x) = E[1 − exp(−x·S·Z·U)]` tabulated in the manifest. No
@@ -214,6 +228,9 @@ simulate new or moved sites.
   - return levels, clusters and their classes;
   - every candidate assessment field.
 - `site-cache.test.ts`: the cache format round-trips exactly.
+- `frequency.test.ts`: the loss per vehicle by lot size, and models without it.
+- `renderer/src/lib/hailEngine.test.ts`: vehicles reported in the import never
+  reach the engine.
 - `e2e/hail-engine.spec.ts`: model in the profile, engine process, threads,
   disk cache across a restart, IPC; a corrupted file is rejected; the tile;
   installing a model, the recalculation it asks for and the resulting EAL;
@@ -239,9 +256,12 @@ simulate new or moved sites.
 - No trend: the model represents 2018–24 and the price level named in its
   manifest.
 - Classes are relative to the portfolio, not absolute EUR limits.
-- Unknown car counts: a new site gets the pooled lot factor, a portfolio
-  site the factor calibrated on portfolio sites without a count. Both give
-  events but no loss (N = 0).
+- Unknown car counts: a site gets the lot factor its model gives for a missing
+  count (`missing` for a new site, `unknown_book` for a portfolio site). Both
+  give events but no loss (N = 0).
+- Classes in a small portfolio: they compare a cluster with the portfolio that
+  is loaded. With a few dozen locations most clusters exceed 5 % and count as
+  high; the classes then say little.
 - The EAL lookup treats every location as a new site (pooled factor for an
   unknown count). The accumulation uses the portfolio factor for existing
   business.

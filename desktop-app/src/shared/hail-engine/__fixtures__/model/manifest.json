@@ -1,7 +1,7 @@
 {
  "format": "hail-model",
- "formatVersion": 1,
- "modelVersion": "synthetic-fixture-1",
+ "formatVersion": 2,
+ "modelVersion": "synthetic-fixture-2",
  "created": "2026-12-06",
  "provenance": "synthetic test fixture (invented storms and parameters)",
  "footprint": "synthetic",
@@ -95,6 +95,12 @@
   "L": 6000.0,
   "M": 2500.0,
   "S": 300.0
+ },
+ "severity_lot_size": {
+  "reference_vehicles": 80.0,
+  "exponent": -0.3,
+  "min_vehicles": 12.0,
+  "max_vehicles": 260.0
  },
  "severity_price_level": 2024,
  "field": {

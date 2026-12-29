@@ -73,7 +73,7 @@ test("simulates the portfolio and assesses candidates like the Python engine", a
     );
     expect(status).toMatchObject({
       installed: true,
-      modelVersion: "synthetic-fixture-1",
+      modelVersion: "synthetic-fixture-2",
       error: null,
     });
 
@@ -231,9 +231,20 @@ test("installing, replacing and removing a model asks for a recalculation each t
   const expected = JSON.parse(
     readFileSync(join(FIXTURE, "expected.json"), "utf8"),
   );
-  const { severity_eur_per_car_and_event: severity } = JSON.parse(
-    readFileSync(join(FIXTURE, "model", "manifest.json"), "utf8"),
-  );
+  const {
+    severity_eur_per_car_and_event: atReference,
+    severity_lot_size: lot,
+  } = JSON.parse(readFileSync(join(FIXTURE, "model", "manifest.json"), "utf8"));
+  // The loss per vehicle falls with the number of vehicles on the lot.
+  const severityAt = (vehicles: number): Record<"S" | "M" | "L", number> => {
+    const n = Math.min(lot.max_vehicles, Math.max(lot.min_vehicles, vehicles));
+    const scale = (n / lot.reference_vehicles) ** lot.exponent;
+    return {
+      S: atReference.S * scale,
+      M: atReference.M * scale,
+      L: atReference.L * scale,
+    };
+  };
   const book: Raw[] = expected.book.slice(0, 3);
   const base = analysedPortfolio(book.length) as Record<string, unknown>[];
   const dealerships = book.map((r, k) => ({
@@ -302,7 +313,9 @@ test("installing, replacing and removing a model asks for a recalculation each t
       const s = expected.sites[k];
       const detail = risk.ealBreakdown?.hailDetail;
       expect(detail?.frequencySource).toBe("hailModel");
-      expect(detail?.hailModel?.severityEur).toEqual(severity);
+      const severity = severityAt(r.outdoor_vehicles ?? 0);
+      for (const c of ["S", "M", "L"] as const)
+        expect(detail?.hailModel?.severityEur[c]).toBeCloseTo(severity[c], 6);
       const perCar =
         s.lookup_lambda_S * severity.S +
         s.lookup_lambda_M * severity.M +
@@ -318,7 +331,7 @@ test("installing, replacing and removing a model asks for a recalculation each t
       manifestFile,
       JSON.stringify({
         ...JSON.parse(readFileSync(manifestFile, "utf8")),
-        modelVersion: "synthetic-fixture-2",
+        modelVersion: "synthetic-fixture-3",
       }),
     );
     await app.evaluate(({ dialog }, dir) => {
@@ -328,14 +341,14 @@ test("installing, replacing and removing a model asks for a recalculation each t
     const menu = page.getByRole("button", { name: "Hagelmodell verwalten" });
     await menu.click();
     await page.getByRole("menuitem", { name: "Hagelmodell ersetzen" }).click();
-    await expect(prompt).toContainText("synthetic-fixture-2");
+    await expect(prompt).toContainText("synthetic-fixture-3");
 
     // Removed: results of a model that is gone ask for a recalculation too,
     // and then come from the app's own values.
     await menu.click();
     await page.getByRole("menuitem", { name: "Hagelmodell entfernen" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("synthetic-fixture-2");
+    await expect(dialog).toContainText("synthetic-fixture-3");
     await dialog.getByRole("button", { name: "Entfernen" }).click();
     await expect(install).toBeVisible();
     const removed = page

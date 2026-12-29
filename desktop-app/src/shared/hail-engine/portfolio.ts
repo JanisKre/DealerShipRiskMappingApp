@@ -1,3 +1,4 @@
+import { severityForLot } from "./frequency";
 import { coexposureClusters } from "./cluster";
 import type { HailModel } from "./model";
 import { prepareSite, type HailSiteInput, type PreparedSite } from "./sites";
@@ -381,7 +382,7 @@ export function assessCandidates(
     const lM = one.lambdaM[0];
     const lL = one.lambdaL[0];
     const l = lS + lM + lL;
-    const sev = model.manifest.severity_eur_per_car_and_event;
+    const sev = severityForLot(model.manifest, site.vehicles);
     out.push({
       id: input.id,
       onGrid: true,

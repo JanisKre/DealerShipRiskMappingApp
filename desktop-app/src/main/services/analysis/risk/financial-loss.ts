@@ -24,10 +24,17 @@ import type { HailFrequency } from "@shared/hail-engine/frequency";
  */
 export interface HailModelLookup {
   modelVersion: string;
-  site:
-    | (HailFrequency & { severityEur: { S: number; M: number; L: number } })
-    | null;
+  site: HailModelSite | null;
+  /**
+   * The same location with another number of vehicles: λ and S depend on the
+   * lot size, so a range of counts cannot be scaled from one result.
+   */
+  forVehicles?: (vehicles: number) => HailModelSite | null;
 }
+
+export type HailModelSite = HailFrequency & {
+  severityEur: { S: number; M: number; L: number };
+};
 
 export { RISK_MODEL_VERSION } from "@shared/constants";
 
@@ -123,7 +130,17 @@ export function computeEalBreakdown(
   const result = ealOf(vehicles);
   const hail = round(result.eal);
   const range = stockRangeVehicles(detection, vehicles, vehicleSource);
-  const ealFor = (n: number): number => round(ealOf(n).eal);
+  const ealFor = (n: number): number => {
+    const at = severity ? hailModel?.forVehicles?.(n) : null;
+    return round(
+      at
+        ? computeHailEal(
+            { vehicles: n, zone, frequency: at.lambda, severity: at },
+            parameters,
+          ).eal
+        : ealOf(n).eal,
+    );
+  };
   return {
     hail,
     total: hail,

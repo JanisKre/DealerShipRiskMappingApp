@@ -1,3 +1,4 @@
+import { severityForLot } from "./frequency";
 import { BIN_TO_CLASS, type HailModel } from "./model";
 import { normal, poissonInverse, uniform } from "./rng";
 import type { PreparedSite } from "./sites";
@@ -76,8 +77,10 @@ export function eventLossEur(
   model: HailModel,
   site: PreparedSite,
   cls: number,
-  severity: { S: number; M: number; L: number } = model.manifest
-    .severity_eur_per_car_and_event,
+  severity: { S: number; M: number; L: number } = severityForLot(
+    model.manifest,
+    site.vehicles,
+  ),
 ): number {
   const s = cls === 3 ? severity.L : cls === 2 ? severity.M : severity.S;
   return Math.min(

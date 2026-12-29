@@ -16,13 +16,17 @@ const LotTable = z.object({
   ">50": z.number(),
   /** A new site without a car count: the pooled factor. */
   missing: z.number(),
-  /** A portfolio site without a car count: calibrated on the book (D48). */
+  /** A portfolio site without a car count. */
   unknown_book: z.number(),
 });
 
 export const HailModelManifestSchema = z.object({
   format: z.literal("hail-model"),
-  formatVersion: z.literal(1),
+  /**
+   * 2: the model has `severity_lot_size`. A version of the app that only
+   * knows 1 refuses such a model instead of leaving the setting out.
+   */
+  formatVersion: z.union([z.literal(1), z.literal(2)]),
   modelVersion: z.string().max(80),
   created: z.string().max(40),
   provenance: z.string().max(2_000).nullable().optional(),
@@ -53,6 +57,21 @@ export const HailModelManifestSchema = z.object({
   }),
   f_table: z.object({ S: LotTable, M: LotTable, L: LotTable }),
   severity_eur_per_car_and_event: ClassMap,
+  /**
+   * How the loss per vehicle changes with the number of vehicles on the lot:
+   * × (N / reference_vehicles) ^ exponent, N limited to min..max. The
+   * severities above hold at `reference_vehicles`. Absent: the same loss per
+   * vehicle for every lot.
+   */
+  severity_lot_size: z
+    .object({
+      reference_vehicles: z.number().positive(),
+      exponent: z.number().min(-1).max(1),
+      min_vehicles: z.number().positive(),
+      max_vehicles: z.number().positive(),
+    })
+    .refine((v) => v.max_vehicles >= v.min_vehicles)
+    .optional(),
   field: z.object({
     sigma2: z.number().nonnegative(),
     range_km: z.number().positive(),
