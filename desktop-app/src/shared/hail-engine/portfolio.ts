@@ -276,7 +276,7 @@ export interface CandidateAssessment {
   pM: number;
   pL: number;
   pAnyEventPerYear: number;
-  /** N × Σ λ_k S_k with the model's severities (reference for the formula). */
+  /** N × Σ λ_k S_k with the model's severities, before contract terms. */
   ealReferenceEur: number;
   /** Members of the existing cluster the site joins; empty: a new single-site cluster. */
   joinedClusterMemberIds: string[];

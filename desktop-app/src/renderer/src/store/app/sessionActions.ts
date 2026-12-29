@@ -260,7 +260,7 @@ export function sessionActions(
             const risk = risks.get(d.id);
             const before = scored.get(d.id);
             // A site edited while the rescore ran keeps that edit's score.
-            return risk && before && sameScoringInputs(before, d)
+            return risk && before && sameScoringInputs(before, d, risk)
               ? { ...d, risk }
               : d;
           }),

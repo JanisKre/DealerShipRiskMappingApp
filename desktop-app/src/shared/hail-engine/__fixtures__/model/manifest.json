@@ -1,8 +1,8 @@
 {
  "format": "hail-model",
- "formatVersion": 2,
- "modelVersion": "synthetic-fixture-2",
- "created": "2026-12-06",
+ "formatVersion": 3,
+ "modelVersion": "synthetic-fixture-3",
+ "created": "2026-12-29",
  "provenance": "synthetic test fixture (invented storms and parameters)",
  "footprint": "synthetic",
  "grid": {
@@ -103,6 +103,27 @@
   "max_vehicles": 260.0
  },
  "severity_price_level": 2024,
+ "loss_scatter": {
+  "ratio": [
+   0.0,
+   0.2,
+   0.5,
+   1.0,
+   2.5,
+   8.8
+  ],
+  "weight": [
+   0.2,
+   0.3,
+   0.2,
+   0.15,
+   0.1,
+   0.05
+  ]
+ },
+ "outside_storms": {
+  "share": 0.3
+ },
  "field": {
   "sigma2": 1.1,
   "range_km": 32.0,
@@ -112,7 +133,9 @@
  "seeds": {
   "field": 20261205,
   "event": 9002,
-  "background": 9002
+  "background": 9002,
+  "scatter": 9004,
+  "outside_storm": 9005
  },
  "accumulation": {
   "exposed_min_bin": 5,
@@ -131,12 +154,13 @@
  },
  "files": {
   "cells.f32": "256dde121fdefc7742dea13ccd6763d019da41b27e09a96da01e5dc22754efde",
-  "templates.i8.gz": "9ffabbf8af86461fbce97feeb1e019710e9366a1d53221d57906153addd26c9e",
+  "templates.i8.gz": "921ad6e5f084f8302390ac5ad9cc5096ffc9021715bfd7bec38f59c941113858",
   "storm_template.u16": "b7121e5d37b698f98a3c8d32d5846d9ee6923ec6496e12c7019db09b275b047d",
   "storm_di.i16": "2db9ddba37fddb160a31d4f1c7f654a95a17ba1aafef50e53ed8cdde6ea00337",
   "storm_dj.i16": "d5ccefb2e9db09ae98727a6b5ccac396104c8f791bab32cc13f4e51a1a6365ad",
   "storm_season.u16": "12b439c8231b29774dba8578216d8a641e2aa4ea4ec23be631d7788ddca0bc8c",
   "storm_Z.f64": "7ec706591d81ead0904c52ca119df354deeb11826be9e3abce33b0a7b37d2925",
-  "season_S.f64": "bc2b62399a8abe273798727787f97738d9dfffe8e23b629fa6b9347e3c699281"
+  "season_S.f64": "bc2b62399a8abe273798727787f97738d9dfffe8e23b629fa6b9347e3c699281",
+  "storm_weight.f32": "4afd4fc35e5a05408c1abee5b423534276ac535f2e4602d2b30f2087cbf255ff"
  }
 }

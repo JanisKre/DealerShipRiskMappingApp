@@ -394,3 +394,86 @@ describe("DEV-5 / DEV-6: async writes keep only results of current inputs", () =
     expect(stored().risk?.eal).toBe(10 * 50_000);
   });
 });
+
+describe("deductible and maximum indemnity in a hail model with loss scatter", () => {
+  /** A result computed for the given deductible; the limit is the model's. */
+  function termsRisk(
+    deductibleEur: number,
+    eal = 100 - deductibleEur / 100,
+  ): NonNullable<AnalyzedDealership["risk"]> {
+    return {
+      ...fakeRisk(detection, P),
+      eal,
+      ealBreakdown: {
+        hail: eal,
+        total: eal,
+        hailDetail: {
+          hailModel: {
+            terms: { deductibleEur, limitEur: 100_000, ownLimit: false },
+          },
+        },
+      },
+    } as unknown as NonNullable<AnalyzedDealership["risk"]>;
+  }
+  const usedDeductible = (): number | undefined =>
+    stored().risk?.ealBreakdown?.hailDetail?.hailModel?.terms?.deductibleEur;
+
+  it("scores the site again when the deductible changes", async () => {
+    useAppStore.setState({
+      dealerships: [site("one", { risk: termsRisk(0) })],
+    });
+    api.scoreRisk.mockResolvedValueOnce(termsRisk(500));
+    useAppStore.getState().updateDealershipMeta("one", { deductibleEur: 500 });
+    expect(stored().deductibleEur).toBe(500);
+    await vi.waitFor(() => expect(usedDeductible()).toBe(500));
+    expect(api.scoreRisk.mock.calls[0].at(-1)).toEqual({
+      deductibleEur: 500,
+      maxPayoutEur: undefined,
+    });
+  });
+
+  it("does not score again for other fields or other models", async () => {
+    useAppStore.setState({
+      dealerships: [site("one", { risk: termsRisk(0) })],
+    });
+    useAppStore.getState().updateDealershipMeta("one", { group: "Nord" });
+    useAppStore.setState({ dealerships: [site("one")] });
+    useAppStore.getState().updateDealershipMeta("one", { deductibleEur: 500 });
+    await Promise.resolve();
+    expect(api.scoreRisk).not.toHaveBeenCalled();
+  });
+
+  it("scores once more when the deductible changes during the score", async () => {
+    useAppStore.setState({
+      dealerships: [site("one", { risk: termsRisk(0) })],
+    });
+    const first = deferred<NonNullable<AnalyzedDealership["risk"]>>();
+    api.scoreRisk
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(termsRisk(900));
+    const commit = scoreAndCommit(useAppStore.getState, "one", () => ({}));
+    useAppStore.setState({
+      dealerships: [{ ...stored(), deductibleEur: 900 }],
+    });
+    first.resolve(termsRisk(0));
+    await expect(commit).resolves.toMatchObject({ status: "committed" });
+    expect(api.scoreRisk).toHaveBeenCalledTimes(2);
+    expect(usedDeductible()).toBe(900);
+  });
+
+  it("drops a portfolio rescore for terms that changed meanwhile", async () => {
+    useAppStore.setState({
+      dealerships: [site("one", { risk: termsRisk(0) })],
+    });
+    api.scoreRisk.mockResolvedValue(termsRisk(500));
+    const bulk = deferred<{ results: SiteScore[] }>();
+    api.scoreSites.mockReturnValueOnce(bulk.promise);
+    const update = useAppStore.getState().updateParameters({});
+    await vi.waitFor(() => expect(api.scoreSites).toHaveBeenCalled());
+    useAppStore.getState().updateDealershipMeta("one", { deductibleEur: 500 });
+    await vi.waitFor(() => expect(usedDeductible()).toBe(500));
+    bulk.resolve({ results: [{ id: "one", risk: termsRisk(0) }] });
+    await update;
+    expect(usedDeductible()).toBe(500);
+  });
+});

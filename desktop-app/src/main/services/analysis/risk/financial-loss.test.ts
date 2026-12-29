@@ -121,6 +121,29 @@ describe("computeEalBreakdown", () => {
       });
     });
 
+    it("keeps the mean loss after the terms and the terms with the result", () => {
+      const limited = {
+        ...site,
+        severityNetEur: { S: 50, M: 900, L: 9_000 },
+        terms: { deductibleEur: 500, limitEur: 90_000, ownLimit: true },
+      };
+      const eb = computeEalBreakdown(
+        DETECTION,
+        perils(40),
+        6,
+        undefined,
+        undefined,
+        "01067",
+        { modelVersion: "test-model", site: limited },
+      );
+      // The EAL is the gross one.
+      expect(eb.hail).toBe(11_750);
+      expect(eb.hailDetail?.hailModel).toMatchObject({
+        severityNetEur: limited.severityNetEur,
+        terms: limited.terms,
+      });
+    });
+
     it("asks the model again for every count of a stock range", () => {
       const asked: number[] = [];
       const eb = computeEalBreakdown(

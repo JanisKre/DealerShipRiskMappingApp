@@ -73,7 +73,7 @@ test("simulates the portfolio and assesses candidates like the Python engine", a
     );
     expect(status).toMatchObject({
       installed: true,
-      modelVersion: "synthetic-fixture-2",
+      modelVersion: "synthetic-fixture-3",
       error: null,
     });
 
@@ -231,20 +231,6 @@ test("installing, replacing and removing a model asks for a recalculation each t
   const expected = JSON.parse(
     readFileSync(join(FIXTURE, "expected.json"), "utf8"),
   );
-  const {
-    severity_eur_per_car_and_event: atReference,
-    severity_lot_size: lot,
-  } = JSON.parse(readFileSync(join(FIXTURE, "model", "manifest.json"), "utf8"));
-  // The loss per vehicle falls with the number of vehicles on the lot.
-  const severityAt = (vehicles: number): Record<"S" | "M" | "L", number> => {
-    const n = Math.min(lot.max_vehicles, Math.max(lot.min_vehicles, vehicles));
-    const scale = (n / lot.reference_vehicles) ** lot.exponent;
-    return {
-      S: atReference.S * scale,
-      M: atReference.M * scale,
-      L: atReference.L * scale,
-    };
-  };
   const book: Raw[] = expected.book.slice(0, 3);
   const base = analysedPortfolio(book.length) as Record<string, unknown>[];
   const dealerships = book.map((r, k) => ({
@@ -258,6 +244,8 @@ test("installing, replacing and removing a model asks for a recalculation each t
       ...(base[k].detection as Record<string, unknown>),
       manualVehicleCount: r.outdoor_vehicles,
     },
+    deductibleEur: r.deductible ?? undefined,
+    productLimitEur: r.max_payout ?? undefined,
     // Scored by this version of the app, before a model was installed.
     risk: {
       ...(base[k].risk as Record<string, unknown>),
@@ -297,7 +285,7 @@ test("installing, replacing and removing a model asks for a recalculation each t
 
     for (const [k, r] of book.entries()) {
       const risk = await page.evaluate(
-        ({ lat, lon, detection }) =>
+        ({ lat, lon, detection, deductibleEur, productLimitEur }) =>
           (window as unknown as { api: DrmApi }).api.scoreRisk(
             lat,
             lon,
@@ -307,15 +295,25 @@ test("installing, replacing and removing a model asks for a recalculation each t
             undefined,
             undefined,
             3,
+            undefined,
+            { deductibleEur, maxPayoutEur: productLimitEur },
           ),
         dealerships[k],
       );
       const s = expected.sites[k];
       const detail = risk.ealBreakdown?.hailDetail;
       expect(detail?.frequencySource).toBe("hailModel");
-      const severity = severityAt(r.outdoor_vehicles ?? 0);
-      for (const c of ["S", "M", "L"] as const)
+      // Limited to the maximum payout (gross) and after the deductible (net),
+      // for the vehicles of the lot: computed by Python.
+      const [S, M, L] = s.severity_gross as number[];
+      const severity = { S, M, L };
+      (["S", "M", "L"] as const).forEach((c, q) => {
         expect(detail?.hailModel?.severityEur[c]).toBeCloseTo(severity[c], 6);
+        expect(detail?.hailModel?.severityNetEur?.[c]).toBeCloseTo(
+          s.severity_net[q],
+          6,
+        );
+      });
       const perCar =
         s.lookup_lambda_S * severity.S +
         s.lookup_lambda_M * severity.M +
@@ -331,7 +329,7 @@ test("installing, replacing and removing a model asks for a recalculation each t
       manifestFile,
       JSON.stringify({
         ...JSON.parse(readFileSync(manifestFile, "utf8")),
-        modelVersion: "synthetic-fixture-3",
+        modelVersion: "synthetic-other",
       }),
     );
     await app.evaluate(({ dialog }, dir) => {
@@ -341,14 +339,14 @@ test("installing, replacing and removing a model asks for a recalculation each t
     const menu = page.getByRole("button", { name: "Hagelmodell verwalten" });
     await menu.click();
     await page.getByRole("menuitem", { name: "Hagelmodell ersetzen" }).click();
-    await expect(prompt).toContainText("synthetic-fixture-3");
+    await expect(prompt).toContainText("synthetic-other");
 
     // Removed: results of a model that is gone ask for a recalculation too,
     // and then come from the app's own values.
     await menu.click();
     await page.getByRole("menuitem", { name: "Hagelmodell entfernen" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("synthetic-fixture-3");
+    await expect(dialog).toContainText("synthetic-other");
     await dialog.getByRole("button", { name: "Entfernen" }).click();
     await expect(install).toBeVisible();
     const removed = page

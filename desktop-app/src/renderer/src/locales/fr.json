@@ -1890,7 +1890,9 @@
       "hailModel_one": "{{count}} site a été évalué sans le modèle grêle installé ({{version}}). Recalculez pour l’utiliser.",
       "hailModel_other": "{{count}} sites ont été évalués sans le modèle grêle installé ({{version}}). Recalculez pour l’utiliser.",
       "hailModelRemoved_one": "{{count}} site a été évalué avec un modèle grêle qui n’est plus installé. Recalculez pour utiliser les valeurs de l’application.",
-      "hailModelRemoved_other": "{{count}} sites ont été évalués avec un modèle grêle qui n’est plus installé. Recalculez pour utiliser les valeurs de l’application."
+      "hailModelRemoved_other": "{{count}} sites ont été évalués avec un modèle grêle qui n’est plus installé. Recalculez pour utiliser les valeurs de l’application.",
+      "hailTerms_one": "{{count}} site a été évalué avec une autre franchise ou une autre indemnité maximale. Recalculez pour utiliser les valeurs actuelles.",
+      "hailTerms_other": "{{count}} sites ont été évalués avec une autre franchise ou une autre indemnité maximale. Recalculez pour utiliser les valeurs actuelles."
     },
     "staleParameters": {
       "title_one": "{{count}} site a été calculé avec d’autres paramètres que les paramètres actuels.",
@@ -1937,6 +1939,8 @@
       "screeningShortCalibrated": "Estimation de screening avec des valeurs calibrées – pas une décision de tarification ou de souscription.",
       "calibrationOwn": "La fréquence et le sinistre par véhicule sont des valeurs propres, non calibrées sur des données de sinistres.",
       "calibrationCalibrated": "La fréquence et le sinistre par véhicule sont calibrés : {{source}}.",
+      "limitOwn": "Le sinistre par événement de grêle est limité à l’indemnité maximale du site ({{limit}}), y compris dans l’EAL brute.",
+      "limitUsual": "Aucune indemnité maximale n’est saisie pour le site. Le sinistre par événement de grêle est limité à la valeur habituelle du modèle ({{limit}}), y compris dans l’EAL brute.",
       "net": {
         "both": "Net de franchise et d’indemnité maximale : ≈ {{net}} par an (brut {{gross}}).",
         "deductible": "Net de franchise : ≈ {{net}} par an (brut {{gross}}).",
@@ -1944,7 +1948,8 @@
         "noTerms": "Ni franchise ni indemnité maximale saisie sous forme de montant : le net est égal au brut.",
         "deductibleText": "La franchise « {{text}} » est un texte ; l’application ne calcule pas avec elle, elle n’est pas déduite.",
         "scenario": "Scénario de sinistre {{pct}} : brut {{gross}}, net {{net}}.",
-        "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode de grêle touche tous les véhicules du site : s’il n’en touche qu’une partie, la franchise déduit davantage en réalité."
+        "method": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale), pour chaque classe de sinistre. L’EAL nette est une approximation : l’EAL est une fréquence annuelle × un sinistre moyen par classe et ne connaît pas la distribution des sinistres par événement ; franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an. On suppose qu’un épisode de grêle touche tous les véhicules du site : s’il n’en touche qu’une partie, la franchise déduit davantage en réalité.",
+        "methodScatter": "Net par événement = min(max(sinistre − franchise, 0), indemnité maximale). Le modèle grêle connaît la dispersion des sinistres par événement : la plupart coûtent peu, quelques-uns plusieurs fois la moyenne. L’EAL nette est la moyenne sur cette dispersion. Franchise et indemnité maximale s’appliquent par événement, non par véhicule ni par an."
       },
       "declaredExposure": "L’exposition est la somme assurée ; aucune EAL ne couvre cette valeur.",
       "manualZero": "EAL grêle 0 € : vous avez saisi 0 véhicule. Ce nombre remplace le comptage.",
@@ -2048,7 +2053,7 @@
       },
       "hailEngine": {
         "what": "Quels sites existants les mêmes orages de grêle touchent, quel dommage un orage peut causer et ce que chaque site d’affaires nouvelles y ajoute.",
-        "how": "Les sites parcourent un catalogue d’orages de grêle simulés. Un orage endommage un parc avec une probabilité qui dépend de sa force sur le parc et de la taille du parc ; le dommage est véhicules × dommage moyen par véhicule, moins la franchise, jusqu’à l’indemnité maximale. Les sites que touchent surtout les mêmes orages forment un cluster. Classe : dommage moyen du cluster dans les {{tail}} pires années face à celui de tout le portefeuille (moyen dès {{mid}}, élevé dès {{high}}). Les affaires nouvelles sont vérifiées site par site : rouge = aléa grêle élevé et cumul élevé, orange = l’un des deux, vert = aucun. Les sites refusés ne comptent pas. {{model}}",
+        "how": "Les sites parcourent un catalogue d’orages de grêle simulés. Un orage endommage un parc avec une probabilité qui dépend de sa force sur le parc et de la taille du parc ; le dommage est véhicules × dommage moyen par véhicule, moins la franchise, jusqu’à l’indemnité maximale. Si le modèle contient une dispersion des dommages, elle est tirée pour chaque événement ; sans indemnité maximale saisie, la valeur habituelle du modèle s’applique alors. Les sites que touchent surtout les mêmes orages forment un cluster. Classe : dommage moyen du cluster dans les {{tail}} pires années face à celui de tout le portefeuille (moyen dès {{mid}}, élevé dès {{high}}). Les affaires nouvelles sont vérifiées site par site : rouge = aléa grêle élevé et cumul élevé, orange = l’un des deux, vert = aucun. Les sites refusés ne comptent pas. {{model}}",
         "limits": "Le modèle repose sur une série radar courte, les différences régionales sont donc incertaines. Les classes sont relatives à ce portefeuille, pas des limites fixes en euros. Indications de criblage, pas une décision de souscription ou de prix."
       },
       "workStatus": {

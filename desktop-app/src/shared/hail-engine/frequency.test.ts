@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadFixture } from "./__fixtures__/load-fixture";
 import { severityForLot } from "./frequency";
 import { HailModelManifestSchema } from "./model";
-import { eventLossEur } from "./simulate";
+import { eventLossEur } from "./loss";
 import { prepareSite } from "./sites";
 
 const { model } = loadFixture();
@@ -44,7 +44,12 @@ describe("loss per vehicle by lot size", () => {
   });
 
   it("is the same for every lot in a model without the setting", () => {
-    const { severity_lot_size: _lot, ...rest } = model.manifest;
+    const {
+      severity_lot_size: _lot,
+      loss_scatter: _scatter,
+      outside_storms: _outside,
+      ...rest
+    } = model.manifest;
     const old = HailModelManifestSchema.parse({ ...rest, formatVersion: 1 });
     expect(severityForLot(old, 3)).toEqual(base);
     expect(severityForLot(old, 3_000)).toEqual(base);
@@ -54,7 +59,7 @@ describe("loss per vehicle by lot size", () => {
     expect(
       HailModelManifestSchema.safeParse({
         ...model.manifest,
-        formatVersion: 3,
+        formatVersion: 4,
       }).success,
     ).toBe(false);
   });

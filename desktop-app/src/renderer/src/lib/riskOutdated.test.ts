@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { RISK_MODEL_VERSION } from "@shared/constants";
 import type { AnalyzedDealership } from "@shared/types";
-import { hasOldRiskModel, missesHailModel } from "./riskOutdated";
+import {
+  hasOldRiskModel,
+  isRiskOutdated,
+  missesHailModel,
+} from "./riskOutdated";
 
 const scored = (
   hailModelVersion?: string,
@@ -37,5 +41,18 @@ describe("outdated results", () => {
     expect(missesHailModel(unscored, null)).toBe(false);
     expect(missesHailModel(scored("m-1"), undefined)).toBe(false);
     expect(missesHailModel(scored(), undefined)).toBe(false);
+  });
+
+  it("asks for a recalculation when the deductible of a hail result changed", () => {
+    const d = scored("m-1");
+    Object.assign(d.risk!.ealBreakdown!.hailDetail!, {
+      hailModel: {
+        terms: { deductibleEur: 500, limitEur: 100_000, ownLimit: false },
+      },
+    });
+    expect(isRiskOutdated({ ...d, deductibleEur: 500 }, "m-1")).toBe(false);
+    expect(isRiskOutdated({ ...d, deductibleEur: 900 }, "m-1")).toBe(true);
+    expect(isRiskOutdated(scored("m-1"), "m-1")).toBe(false);
+    expect(isRiskOutdated(scored("m-0"), "m-1")).toBe(true);
   });
 });

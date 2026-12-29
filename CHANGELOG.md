@@ -123,7 +123,7 @@ the project follows [Semantic Versioning](https://semver.org/).
   the evaluation set (so far Claude Opus 5.6). The app shows what it understood
   and what is open there; every step is started by the user.
 - **AI evaluation with the key saved in the app:** `npm run eval:ai --
-  --from-app` (macOS, app started from the repository) scores the frozen cases
+--from-app` (macOS, app started from the repository) scores the frozen cases
   with the provider, model and key from the settings; the database is only
   read, and the program is in no release. First result for "goal in one
   sentence" in `docs/agentic-workflows.md`.
@@ -134,6 +134,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   average loss per vehicle falls with the number of vehicles on the lot (model
   format 2). The EAL, the accumulation and the range over archived counts use
   it. Installed models keep working unchanged.
+- **Hail model: scatter of the losses.** A model can hold how the losses of
+  single hits scatter around their mean, and which storms hits outside the
+  radar footprints belong to (model format 3). The gross EAL is then limited
+  to the maximum indemnity per event (the usual value of the model where none
+  is entered), and the net EAL is the mean over the scatter after deductible
+  and maximum indemnity. Changing one of the two scores the location again.
+  Installed models of formats 1 and 2 give the same results as before.
 - **Texts of the hail EAL name the hail model** when it was used for every
   location shown: the ⓘ of the EAL tile no longer describes the postcode table
   then, and a location says that its zone only sets the score. The number of

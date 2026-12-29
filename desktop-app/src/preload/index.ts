@@ -311,6 +311,7 @@ const api = {
     natCat?: IpcRequest["risk:score"]["natCat"],
     hailZone?: IpcRequest["risk:score"]["hailZone"],
     hailPostalCode?: IpcRequest["risk:score"]["hailPostalCode"],
+    terms?: IpcRequest["risk:score"]["terms"],
   ): Promise<IpcResponse["risk:score"]> =>
     ipcRenderer.invoke(IPC.scoreRisk, {
       lat,
@@ -322,6 +323,7 @@ const api = {
       natCat,
       hailZone,
       hailPostalCode,
+      terms,
     } satisfies IpcRequest["risk:score"]),
 
   /** Re-resolves the hail source chosen in the settings for one location. */

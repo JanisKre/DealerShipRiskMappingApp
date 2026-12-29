@@ -11,6 +11,7 @@ import {
   openMeteoProvider,
 } from "../hail/weather.service";
 import { hailVehicleBasis } from "@shared/risk-math";
+import type { SiteTerms } from "@shared/hail-engine/loss";
 import { knownInGermany } from "@shared/german-site";
 import { hailModelLookup } from "../hail/hail-model/hail-model.service";
 import { assessRisk } from "./risk/assess";
@@ -36,6 +37,8 @@ export async function scoreRisk(
   natCat?: NatCatAssessment,
   /** Postcode of the site, for the hail loss table. */
   postalCode?: string,
+  /** Deductible and maximum payout, for a hail model with loss scatter. */
+  terms: SiteTerms = {},
 ): Promise<RiskAssessment> {
   // The weather proxy only decides the hail score when neither a licensed
   // provider nor the postcode table delivers one. Otherwise no coordinates
@@ -64,6 +67,7 @@ export async function scoreRisk(
     lon,
     basis.source === "none" ? null : basis.vehicles,
     knownInGermany({ hailZone, hailPostalCode: postalCode }),
+    terms,
   ).catch((error: unknown) => {
     console.warn("Hail model lookup failed; scoring without it", error);
     return null;

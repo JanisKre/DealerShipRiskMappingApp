@@ -1890,7 +1890,9 @@
       "hailModel_one": "{{count}} location was scored without the installed hail model ({{version}}). Recalculate to use it.",
       "hailModel_other": "{{count}} locations were scored without the installed hail model ({{version}}). Recalculate to use it.",
       "hailModelRemoved_one": "{{count}} location was scored with a hail model that is no longer installed. Recalculate to use the app's own values.",
-      "hailModelRemoved_other": "{{count}} locations were scored with a hail model that is no longer installed. Recalculate to use the app's own values."
+      "hailModelRemoved_other": "{{count}} locations were scored with a hail model that is no longer installed. Recalculate to use the app's own values.",
+      "hailTerms_one": "{{count}} location was scored for another deductible or maximum indemnity. Recalculate to use the current values.",
+      "hailTerms_other": "{{count}} locations were scored for another deductible or maximum indemnity. Recalculate to use the current values."
     },
     "staleParameters": {
       "title_one": "{{count}} location was scored with other parameters than the current ones.",
@@ -1937,6 +1939,8 @@
       "screeningShortCalibrated": "Screening estimate with calibrated values – not a pricing or underwriting decision.",
       "calibrationOwn": "Frequency and loss per vehicle are own values, not calibrated against loss data.",
       "calibrationCalibrated": "Frequency and loss per vehicle are calibrated: {{source}}.",
+      "limitOwn": "The loss per hail event is limited to the maximum indemnity of the location ({{limit}}), in the gross EAL as well.",
+      "limitUsual": "No maximum indemnity is entered for the location. The loss per hail event is limited to the usual value of the model ({{limit}}), in the gross EAL as well.",
       "net": {
         "both": "Net of deductible and maximum indemnity: ≈ {{net}} per year (gross {{gross}}).",
         "deductible": "Net of deductible: ≈ {{net}} per year (gross {{gross}}).",
@@ -1944,7 +1948,8 @@
         "noTerms": "No deductible and no maximum indemnity entered as an amount: net equals gross.",
         "deductibleText": "The deductible “{{text}}” is text; the app does not calculate with it, so it is not taken off.",
         "scenario": "Loss scenario {{pct}}: gross {{gross}}, net {{net}}.",
-        "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. A hail event is assumed to hit every vehicle on the lot: if it hits only some of them, the deductible takes off more in reality."
+        "method": "Net per event = min(max(loss − deductible, 0), maximum indemnity), for each loss class. The net EAL is an approximation: the EAL is an annual frequency × a mean loss per class and knows no distribution of event losses; deductible and maximum indemnity apply per event, not per vehicle or per year. A hail event is assumed to hit every vehicle on the lot: if it hits only some of them, the deductible takes off more in reality.",
+        "methodScatter": "Net per event = min(max(loss − deductible, 0), maximum indemnity). The hail model knows how the losses per event scatter: most hits cost little, a few many times the average. The net EAL is the mean over this scatter. Deductible and maximum indemnity apply per event, not per vehicle or per year."
       },
       "declaredExposure": "The exposure is the sum insured; no EAL covers this value.",
       "manualZero": "Hail EAL €0: you entered 0 vehicles. This number applies instead of the count.",
@@ -2048,7 +2053,7 @@
       },
       "hailEngine": {
         "what": "Which existing locations the same hailstorms hit, how large the loss of one hailstorm can get, and what each location of new business adds to it.",
-        "how": "The locations run through a catalog of simulated hailstorms. A hailstorm damages a lot with a probability that depends on its strength at the lot and on the lot size; the loss is vehicles × average loss per vehicle, less the deductible, up to the maximum indemnity. Locations that mostly the same hailstorms hit form a cluster. Class: the cluster's average loss in the worst {{tail}} of years against the whole portfolio's (medium from {{mid}}, high from {{high}}). New business is checked one location at a time: red = high hail hazard and high accumulation, amber = one of the two, green = neither. Declined locations do not count. {{model}}",
+        "how": "The locations run through a catalog of simulated hailstorms. A hailstorm damages a lot with a probability that depends on its strength at the lot and on the lot size; the loss is vehicles × average loss per vehicle, less the deductible, up to the maximum indemnity. If the model has a scatter of the losses, it is drawn for each hit; without a maximum indemnity on record the usual value of the model then applies. Locations that mostly the same hailstorms hit form a cluster. Class: the cluster's average loss in the worst {{tail}} of years against the whole portfolio's (medium from {{mid}}, high from {{high}}). New business is checked one location at a time: red = high hail hazard and high accumulation, amber = one of the two, green = neither. Declined locations do not count. {{model}}",
         "limits": "The model rests on a short radar record, so regional differences are uncertain. The classes are relative to this portfolio, not fixed EUR limits. Screening notes, not an underwriting or pricing decision."
       },
       "workStatus": {

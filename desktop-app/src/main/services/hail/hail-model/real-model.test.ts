@@ -5,6 +5,7 @@ import {
   assessCandidates,
   buildPortfolio,
   clusterTable,
+  portfolioTail,
 } from "@shared/hail-engine/portfolio";
 import { prepareSite, type HailSiteInput } from "@shared/hail-engine/sites";
 import { loadHailGrid, loadHailModel } from "./load";
@@ -76,15 +77,42 @@ describe.skipIf(!dir || !samplePath)(
         s,
         ev.site[k],
         ev.cls[k],
-      ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        ev.eur[k],
+      ]).sort(
+        (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3],
+      );
+      let worstEur = 0;
+      got.forEach((g, k) => {
+        const e: number[] = sample.events[k] ?? [];
+        // Samples of an older export have no losses.
+        if (e.length > 3)
+          worstEur = Math.max(
+            worstEur,
+            Math.abs(g[3] - e[3]) / Math.max(1, e[3]),
+          );
+      });
       console.info(
         `E6: model load ${(tLoad / 1000).toFixed(1)} s; 300-site build ${(tBuild / 1000).toFixed(1)} s ` +
           `(Python ${sample.python_seconds.toFixed(1)} s); worst relative difference lookup ${worstLookup.toExponential(1)}, ` +
-          `simulated λ ${worstSim.toExponential(1)}; events ${got.length} vs ${sample.events.length}`,
+          `simulated λ ${worstSim.toExponential(1)}; events ${got.length} vs ${sample.events.length}, worst loss ${worstEur.toExponential(1)}`,
       );
       expect(worstLookup).toBeLessThanOrEqual(1e-9);
       expect(worstSim).toBeLessThanOrEqual(1e-9);
-      expect(got).toEqual(sample.events);
+      expect(worstEur).toBeLessThanOrEqual(1e-9);
+      expect(got.map((g) => g.slice(0, 3))).toEqual(
+        sample.events.map((e: number[]) => e.slice(0, 3)),
+      );
+      if (sample.portfolio_tail != null) {
+        expect(rel(portfolioTail(pf), sample.portfolio_tail)).toBeLessThan(
+          1e-9,
+        );
+        expect(
+          rel(
+            pf.sim.backgroundSeason.reduce((a, b) => a + b, 0),
+            sample.bg_season_total,
+          ),
+        ).toBeLessThan(1e-9);
+      }
     }, 600_000);
 
     it("E7: timing of one candidate against the book", async () => {

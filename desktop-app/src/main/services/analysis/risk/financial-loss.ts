@@ -32,9 +32,11 @@ export interface HailModelLookup {
   forVehicles?: (vehicles: number) => HailModelSite | null;
 }
 
-export type HailModelSite = HailFrequency & {
-  severityEur: { S: number; M: number; L: number };
-};
+export type HailModelSite = HailFrequency &
+  Pick<
+    NonNullable<HailEalDetail["hailModel"]>,
+    "severityEur" | "severityNetEur" | "terms"
+  >;
 
 export { RISK_MODEL_VERSION } from "@shared/constants";
 
@@ -163,6 +165,10 @@ export function computeEalBreakdown(
               pM: severity.pM,
               pL: severity.pL,
               severityEur: severity.severityEur,
+              ...(severity.severityNetEur
+                ? { severityNetEur: severity.severityNetEur }
+                : {}),
+              ...(severity.terms ? { terms: severity.terms } : {}),
             },
           }
         : {}),

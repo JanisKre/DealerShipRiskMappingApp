@@ -17,10 +17,11 @@ import {
   type HailProgress,
 } from "@shared/hail-engine/contract";
 import { hailFrequency, severityForLot } from "@shared/hail-engine/frequency";
+import { limitedSeverity, type SiteTerms } from "@shared/hail-engine/loss";
 import type { HailGridModel } from "@shared/hail-engine/model";
 import { prepareSite, type HailSiteInput } from "@shared/hail-engine/sites";
 import {
-  HAIL_MODEL_DISK_FILES,
+  hailModelDiskFiles,
   loadHailGrid,
   loadHailModel,
   readHailManifest,
@@ -112,13 +113,15 @@ export async function hailModelStatus(): Promise<HailModelStatus> {
  * `vehicles` cars (null: unknown). Null without an installed model. The model
  * holds for Germany only, but its grid is a rectangle that also covers
  * neighbouring countries: a site that is not known to be in Germany
- * (`knownInGermany`) gets no values from it.
+ * (`knownInGermany`) gets no values from it. `terms`: the site's deductible
+ * and maximum payout; only models with a scatter of the loss use them.
  */
 export async function hailModelLookup(
   lat: number,
   lon: number,
   vehicles: number | null,
   inGermany: boolean,
+  terms: SiteTerms = {},
 ): Promise<HailModelLookup | null> {
   const g = await getGrid();
   if (!g) return null;
@@ -128,7 +131,19 @@ export async function hailModelLookup(
       g,
       prepareSite(g, { id: "lookup", lat, lon, outdoorVehicles: n }, "new"),
     );
-    return f ? { ...f, severityEur: severityForLot(g.manifest, n) } : null;
+    if (!f) return null;
+    const limited = limitedSeverity(g.manifest, n, terms);
+    if (!limited) return { ...f, severityEur: severityForLot(g.manifest, n) };
+    return {
+      ...f,
+      severityEur: limited.gross,
+      severityNetEur: limited.net,
+      terms: {
+        deductibleEur: limited.deductibleEur,
+        limitEur: limited.limitEur,
+        ownLimit: (terms.maxPayoutEur ?? 0) > 0,
+      },
+    };
   };
   return {
     modelVersion: g.manifest.modelVersion,
@@ -153,7 +168,7 @@ export async function installHailModel(
     : await dialog.showOpenDialog(options);
   if (canceled || filePaths.length === 0) return null;
   const source = filePaths[0];
-  await loadHailModel(source).catch((err: unknown) => {
+  const { manifest } = await loadHailModel(source).catch((err: unknown) => {
     throw invalidModel(err);
   });
   const target = hailModelDir();
@@ -162,7 +177,7 @@ export async function installHailModel(
   await rm(staging, { recursive: true, force: true });
   try {
     await mkdir(staging, { recursive: true });
-    for (const name of HAIL_MODEL_DISK_FILES)
+    for (const name of hailModelDiskFiles(manifest))
       await copyFile(join(source, name), join(staging, name));
     // The copies are checked again before they replace the installed model.
     await loadHailModel(staging);
