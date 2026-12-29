@@ -239,6 +239,7 @@ function HailEalInputs({
               `dashboard.detailDialog.riskTier.${RISK_TIER_KEYS[d.hailRiskTier]}`,
             ),
           })}.`}
+        {detail.hailModel && ` ${t("dashboard.hailEalDetail.zoneNotUsed")}`}
       </li>
       {detail.hailModel ? (
         <li>

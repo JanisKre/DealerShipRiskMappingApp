@@ -1913,6 +1913,7 @@
         "assetValue": "Fahrzeugzahl aus dem angegebenen Wert aus dem Import abgeleitet.",
         "none": "Keine Fahrzeugzahl verfügbar."
       },
+      "zoneNotUsed": "Die Hagelzone bestimmt nur Hagel-Score und Gefährdungsstufe, nicht diese EAL.",
       "zoneSource": {
         "postcode": "Hagelzone aus dem eigenen PLZ-Zonierungsmodell (Stand {{date}}) – keine GDV- oder Tarifzone.",
         "provider": "Hagelzone aus dem NatCat-Anbieter-Score abgeleitet.",
@@ -1969,6 +1970,11 @@
         "what": "Wie sicher das Verfahren ist, dass diese Grenze das Autohaus-Gelände trifft – ein Vergleichswert zwischen den Vorschlägen, keine Wahrscheinlichkeit.",
         "how": "Jedes Verfahren der Grenzsuche (Flurstücke mit Fahrzeugen, Gebäude- und Landnutzungsflächen, Fahrzeughülle, Ersatzkreis) hat einen festen Ausgangswert. Er sinkt, wenn Fahrzeuge außerhalb liegen, der Adresspunkt nicht auf dem Gelände liegt oder die Katasterdaten unvollständig sind.",
         "limits": "Die Werte sind feste Annahmen je Verfahren, nicht an gemessenen Treffern kalibriert. 75 % heißt nicht, dass drei von vier Grenzen stimmen. Bei „zu prüfen“ entscheidet der Blick auf das Luftbild."
+      },
+      "hailEalModel": {
+        "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = in der App gezählte Fahrzeuge (Erkennungsmodell oder manuell eingetragen); eine im Import gemeldete Fahrzeugzahl geht nicht ein, ohne Zählung gibt es keine Hagel-EAL. λ = Hagelereignisse pro Jahr am Standort, p = Anteil leichter/mittlerer/schwerer Ereignisse, S = mittlerer Schaden je Fahrzeug auf dem Gelände. λ, p und S stammen für alle angezeigten Standorte aus dem installierten Hagelmodell, nicht aus der Hagelzone oder der Postleitzahl.",
+        "limits": "Die Hagelzone bestimmt nur Hagel-Score und Gefährdungsstufe. Die Summe umfasst nur Standorte mit Fahrzeugzahl (siehe „aus X von Y Standorten“). Modellschätzung, keine Tarif-, Zeichnungs- oder Versicherungsentscheidung."
       },
       "hailEal": {
         "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",

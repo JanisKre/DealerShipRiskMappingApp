@@ -1913,6 +1913,7 @@
         "assetValue": "Nombre de véhicules déduit de la valeur déclarée à l’import.",
         "none": "Aucun nombre de véhicules disponible."
       },
+      "zoneNotUsed": "La zone de grêle ne détermine que le score de grêle et le niveau d’aléa, pas cette EAL.",
       "zoneSource": {
         "postcode": "Zone de grêle issue du modèle de zonage propre par code postal (état {{date}}) – ni zone GDV ni zone tarifaire.",
         "provider": "Zone de grêle déduite du score du fournisseur NatCat.",
@@ -1969,6 +1970,11 @@
         "what": "Le degré de certitude de la méthode que ce contour couvre le terrain de la concession : une valeur pour comparer les propositions, pas une probabilité.",
         "how": "Chaque méthode de contour (parcelles avec véhicules, bâtiments et occupation du sol, enveloppe des véhicules, cercle de repli) part d’une valeur fixe. Elle baisse lorsque des véhicules se trouvent à l’extérieur, que le point d’adresse n’est pas sur le terrain ou que les données cadastrales sont incomplètes.",
         "limits": "Les valeurs sont des hypothèses fixes par méthode, non calibrées sur des résultats mesurés. 75 % ne signifie pas que trois contours sur quatre sont justes. Pour « à vérifier », l’image aérienne tranche."
+      },
+      "hailEalModel": {
+        "what": "Sinistre grêle annuel attendu (Expected Annual Loss, EAL) pour les sites affichés ; « EAL grêle » en abrégé.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = véhicules comptés dans l’application (modèle de détection ou saisie manuelle) ; un nombre de véhicules déclaré à l’import n’entre pas en compte, et sans comptage il n’y a pas d’EAL grêle. λ = événements de grêle par an sur le site, p = part des événements légers/moyens/graves, S = dommage moyen par véhicule présent sur le site. Pour tous les sites affichés, λ, p et S proviennent du modèle grêle installé, pas de la zone de grêle ni du code postal.",
+        "limits": "La zone de grêle ne détermine que le score de grêle et le niveau d’aléa. La somme ne couvre que les sites avec nombre de véhicules (voir « sur X des Y sites »). Estimation d’un modèle, pas une décision tarifaire, de souscription ou d’assurance."
       },
       "hailEal": {
         "what": "Sinistre grêle annuel attendu (Expected Annual Loss, EAL) pour les sites affichés ; « EAL grêle » en abrégé.",

@@ -130,6 +130,14 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Hail model: loss per vehicle by lot size.** A model can state that the
+  average loss per vehicle falls with the number of vehicles on the lot (model
+  format 2). The EAL, the accumulation and the range over archived counts use
+  it. Installed models keep working unchanged.
+- **Texts of the hail EAL name the hail model** when it was used for every
+  location shown: the ⓘ of the EAL tile no longer describes the postcode table
+  then, and a location says that its zone only sets the score. The number of
+  vehicles is always the app's own count, never the one reported in an import.
 - **Detection benchmark:** labels that a tile seam cuts are joined where they
   meet on the seam, so neighbouring cars in slanted rows no longer count as
   one; a self-test checks the rule against known counts. Second labels on one

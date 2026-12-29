@@ -1913,6 +1913,7 @@
         "assetValue": "Vehicle count derived from the declared value from the import.",
         "none": "No vehicle count available."
       },
+      "zoneNotUsed": "The hail zone only sets the hail score and the hazard level, not this EAL.",
       "zoneSource": {
         "postcode": "Hail zone from the own postcode zoning model (as of {{date}}) – not a GDV or tariff zone.",
         "provider": "Hail zone derived from the NatCat provider score.",
@@ -1969,6 +1970,11 @@
         "what": "How sure the method is that this outline covers the dealership lot: a value to compare the proposals, not a probability.",
         "how": "Each boundary method (parcels with vehicles, building and land-use areas, vehicle hull, fallback circle) starts from a fixed value. It drops when vehicles lie outside, the address point is not on the lot, or the cadastre data is incomplete.",
         "limits": "The values are fixed assumptions per method, not calibrated against measured hits. 75 % does not mean three of four outlines are right. For “to check”, the aerial image decides."
+      },
+      "hailEalModel": {
+        "what": "Expected hail loss per year (expected annual loss, EAL) for the locations shown; “hail EAL” for short.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = vehicles counted in the app (detection model or entered manually); a number of vehicles reported in the import does not enter, and without a count there is no hail EAL. λ = hail events per year at the location, p = share of light/medium/severe events, S = average loss per vehicle on the lot. For all locations shown λ, p and S come from the installed hail model, not from the hail zone or the postcode.",
+        "limits": "The hail zone only sets the hail score and the hazard level. The sum covers only sites with a vehicle count (see “from X of Y sites”). Model estimate, not a tariff, underwriting or insurance decision."
       },
       "hailEal": {
         "what": "Expected hail loss per year (expected annual loss, EAL) for the locations shown; “hail EAL” for short.",

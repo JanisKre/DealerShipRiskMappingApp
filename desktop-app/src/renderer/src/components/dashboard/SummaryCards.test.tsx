@@ -127,6 +127,33 @@ describe("SummaryCards", () => {
     expect(own).not.toContain("Standardwerte");
   });
 
+  it("names the hail model in the EAL ⓘ when it gave every value", async () => {
+    const withModel = portfolio.map((d) => ({
+      ...d,
+      risk: {
+        ...d.risk!,
+        ealBreakdown: {
+          hail: d.risk!.eal,
+          total: d.risk!.eal,
+          hailDetail: {
+            ...d.risk!.ealBreakdown?.hailDetail,
+            vehicles: 10,
+            vehicleSource: "detected",
+            frequencySource: "hailModel",
+          },
+        },
+      },
+    })) as AnalyzedDealership[];
+    renderWithProviders(<SummaryCards dealerships={withModel} />);
+    const button = screen
+      .getAllByRole("button")
+      .find((b) => /Hagel-EAL/.test(b.getAttribute("aria-label") ?? ""));
+    fireEvent.click(button!);
+    const text = (await screen.findByRole("dialog")).textContent ?? "";
+    expect(text).toContain("aus dem installierten Hagelmodell");
+    expect(text).not.toContain("PLZ-Schadentabelle");
+  });
+
   it("leaves out a site without a count and a real boundary, and says so", () => {
     const circle = site("c", 53, {
       boundary: { source: "synthetic" } as AnalyzedDealership["boundary"],
