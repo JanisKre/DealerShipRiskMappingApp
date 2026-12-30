@@ -7,6 +7,8 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] – 2026-12-30
+
 ### Security
 
 - **Updates have to be signed by the maintainer.** The app offers a new
@@ -3037,7 +3039,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.9.0
 [0.8.2]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.2
 [0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1
 [0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0
