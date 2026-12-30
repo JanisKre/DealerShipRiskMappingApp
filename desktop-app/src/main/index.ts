@@ -22,6 +22,7 @@ import { saveBeforeClose } from "./close-flush";
 import { startRadarHailBackgroundSync } from "./services/hail/hail-history/radar-hail.service";
 import { checkDealerDirectoryUpdate } from "./services/search/dealer-directory.service";
 import { warmUpDetector } from "./services/imagery/detection.service";
+import { serveStateTile } from "./services/imagery/state-tiles.service";
 import { pruneExpiredTiles } from "./services/imagery/tiles.service";
 import { configureCustomOverpass } from "./services/boundary/overpass-client";
 import { getSettings } from "./services/core/settings.service";
@@ -525,7 +526,12 @@ const PROXY_SIGNIN_DELAY_MS = 1_000;
 const DETECTOR_WARM_UP_DELAY_MS = 1_500;
 
 app.whenReady().then(() => {
-  serveRenderer(join(__dirname, "../renderer"));
+  serveRenderer(join(__dirname, "../renderer"), {
+    serveStateTile,
+    devRendererUrl: app.isPackaged
+      ? undefined
+      : process.env["ELECTRON_RENDERER_URL"],
+  });
   // Chromium's network stack: system proxy and OS certificate store. A
   // proxy that asks for a password gets a sign-in handshake, since
   // `net.fetch` itself never raises `login` (services/core/proxy-signin.service.ts).

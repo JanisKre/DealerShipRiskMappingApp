@@ -1,24 +1,34 @@
 import { describe, expect, it } from "vitest";
 import {
+  alternateEndpointLimitations,
+  bestCaptureIndex,
+  buildStateTileUrl,
   CUSTOM_IMAGERY_LABEL,
   customImageryCandidate,
   describeImagerySelection,
   fillTileTemplate,
-  parseStateFlightDate,
-  resolveStateService,
+  FLIGHT_INDEX_SILENT_NOTE,
+  flightIndexLimitations,
   GERMAN_STATES,
+  IMAGERY_TOLERANCE_DAYS,
+  type ImageryCandidate,
+  type ImagerySelection,
+  parseStateFlightDate,
+  rankImagery,
+  resolutionYield,
+  resolveStateService,
   selectImagery,
-  stateAttribution,
   STATE_DOP_SERVICES,
+  stateAttribution,
   stateImageryDrawableAt,
   stateTileTemplate,
   tileBboxEpsg3857,
   unstatedResolutionLimitations,
   wmtsGridOfTemplate,
-  wmtsTileParts,
-  type ImageryCandidate,
   type WmtsGridService,
+  wmtsTileParts,
 } from "./imagery-sources";
+import { provenanceText } from "./provenance-text";
 
 function candidate(
   id: string,
@@ -83,7 +93,7 @@ describe("selectImagery", () => {
   it("falls back when nothing is dated", () => {
     const fallback = candidate("esri:z19", null, 0.5);
     const result = selectImagery(
-      [fallback, candidate("dop:BE", null, 0.2)],
+      [fallback, candidate("esri:z20", null, 0.2)],
       fallback,
     );
     expect(result).toEqual({ chosen: fallback, reason: "no-dated-source" });
@@ -388,5 +398,176 @@ describe("custom imagery source", () => {
       unstatedResolutionLimitations(candidate("esri:z20", null, null)),
     ).toEqual([]);
     expect(unstatedResolutionLimitations(undefined)).toEqual([]);
+  });
+});
+
+describe("falling back from a source without an image", () => {
+  const dop = (state: "BW" | "NW", capturedAt: string): ImageryCandidate => ({
+    ...candidate(`dop:${state}`, capturedAt, 0.2),
+    kind: "state-dop",
+    state,
+  });
+  const selectionOf = (
+    chosen: ImageryCandidate,
+    candidates: ImageryCandidate[],
+    mode: ImagerySelection["mode"] = "auto",
+  ): ImagerySelection => ({
+    mode,
+    chosen,
+    reason: "newest",
+    candidates,
+    toleranceDays: IMAGERY_TOLERANCE_DAYS,
+    resolvedAt: "2026-12-29T00:00:00.000Z",
+  });
+
+  it("weighs the resolution by the measured share of vehicles found", () => {
+    expect(resolutionYield(0.1)).toBe(1);
+    expect(resolutionYield(0.25)).toBe(1);
+    expect(resolutionYield(0.285)).toBeCloseTo(0.725);
+    expect(resolutionYield(0.32)).toBeCloseTo(0.45);
+    expect(resolutionYield(0.41)).toBeCloseTo(0.35);
+    expect(resolutionYield(0.5)).toBeCloseTo(0.25);
+    expect(resolutionYield(null)).toBeCloseTo(0.25);
+    expect(resolutionYield(5)).toBe(0.1);
+  });
+
+  it("takes the first nearly complete image, else the best yield", () => {
+    const at = (
+      coverage: number,
+      resolutionM: number | null,
+    ): { coverage: number; resolutionM: number | null } => ({
+      coverage,
+      resolutionM,
+    });
+    expect(bestCaptureIndex([])).toBe(-1);
+    expect(bestCaptureIndex([at(0.2, 0.2), at(0.96, 0.5), at(1, 0.2)])).toBe(1);
+    // 0.6 of a sharp image shows more than most of a coarse one …
+    expect(bestCaptureIndex([at(0.6, 0.2), at(0.9, 0.5)])).toBe(0);
+    // … but less than half of the place is no image to count on.
+    expect(bestCaptureIndex([at(0.45, 0.2), at(0.9, 0.5)])).toBe(1);
+    expect(bestCaptureIndex([at(0.45, 0.2), at(0.4, 0.5)])).toBe(0);
+    expect(bestCaptureIndex([at(0.9, 0.2), at(0.9, 0.2)])).toBe(0);
+  });
+
+  it("tries the second endpoint directly after its state source", () => {
+    const bw = dop("BW", "2023-08-18");
+    const z20 = candidate("esri:z20", "2021-06-01", 0.2);
+    const z19 = candidate("esri:z19", "2025-06-01", 0.5);
+    const ranked = rankImagery(selectionOf(bw, [z20, z19, bw]));
+    expect(
+      ranked.map((r) => [r.candidate.id, r.candidate.endpoint, r.reason]),
+    ).toEqual([
+      ["dop:BW", undefined, "newest"],
+      ["dop:BW", "alternate", "newest"],
+      ["esri:z20", undefined, "only-option"],
+      ["esri:z19", undefined, "no-sharp-source"],
+    ]);
+  });
+
+  it("gives a state its endpoint also when Esri was chosen first", () => {
+    const bw = dop("BW", "2020-08-18");
+    const z20 = candidate("esri:z20", "2025-06-01", 0.2);
+    expect(
+      rankImagery(selectionOf(z20, [z20, bw])).map((r) => r.candidate.endpoint),
+    ).toEqual([undefined, undefined, "alternate"]);
+  });
+
+  it("has no second endpoint to offer elsewhere, and stays with Esri only", () => {
+    const nw = dop("NW", "2025-05-01");
+    expect(rankImagery(selectionOf(nw, [nw]))).toHaveLength(1);
+    const z20 = candidate("esri:z20", "2021-06-01", 0.2);
+    const z19 = candidate("esri:z19", "2025-06-01", 0.5);
+    const ranked = rankImagery(selectionOf(z20, [z20, z19], "esri"));
+    expect(ranked[1]).toMatchObject({
+      candidate: { id: "esri:z19" },
+      reason: "fixed-provider",
+    });
+  });
+
+  it("resolves the second endpoint to a plain tile service", () => {
+    const service = resolveStateService("BW", undefined, "alternate")!;
+    expect(service.kind).toBe("xyz");
+    expect(service.layer).toBeUndefined();
+    const url = buildStateTileUrl(service, 20, 550945, 362031);
+    expect(url).toContain("TILEMATRIX=GoogleMapsCompatible:20");
+    expect(url).toContain("TILEROW=362031&TILECOL=550945");
+    expect(resolveStateService("NW", undefined, "alternate")).toBeUndefined();
+  });
+
+  it("names what was tried first in the provenance line", () => {
+    const bw = dop("BW", "2023-08-18");
+    const line = describeImagerySelection({
+      ...selectionOf({ ...bw, endpoint: "alternate" }, [bw]),
+      unavailable: [
+        { id: "dop:BW", label: 'DOP20 "BW"', gap: "blank" },
+        {
+          id: "dop:BW",
+          label: "DOP20 BW",
+          endpoint: "alternate",
+          gap: "partial",
+        },
+      ],
+    });
+    expect(line).toMatch(
+      /; tried first: "DOP20 'BW'" \(blank tiles\), "DOP20 BW" second endpoint \(image incomplete here\)$/,
+    );
+  });
+
+  it("ranks undated state images after a dated sharp source, before a coarse one", () => {
+    const undated = (state: "BW" | "BY"): ImageryCandidate => ({
+      ...candidate(`dop:${state}`, null, 0.2),
+      state,
+      note: FLIGHT_INDEX_SILENT_NOTE,
+    });
+    const z20 = candidate("esri:z20", "2021-06-01", 0.2);
+    const z19 = candidate("esri:z19", "2025-06-01", 0.5);
+    const all = [z20, z19, undated("BW"), undated("BY")];
+    const limits = { maxResolutionM: 0.25 };
+    expect(selectImagery(all, z20, limits).chosen.id).toBe("esri:z20");
+    expect(selectImagery(all.slice(1), z19, limits)).toMatchObject({
+      chosen: { id: "dop:BW" },
+      reason: "undated-state",
+    });
+    const ranked = rankImagery(selectionOf(z20, all));
+    expect(ranked.map((r) => [r.candidate.id, r.candidate.endpoint])).toEqual([
+      ["esri:z20", undefined],
+      ["dop:BW", undefined],
+      ["dop:BW", "alternate"],
+      ["dop:BY", undefined],
+      ["esri:z19", undefined],
+    ]);
+  });
+
+  it("says that the date is unknown because the index did not answer", () => {
+    const bw = {
+      ...dop("BW", "2023-08-18"),
+      note: FLIGHT_INDEX_SILENT_NOTE,
+    };
+    const undated: ImageryCandidate = {
+      ...bw,
+      capturedAt: null,
+      endpoint: "alternate",
+    };
+    expect(flightIndexLimitations(undated)).toEqual([
+      expect.stringMatching(/^Capture date unknown: .* did not answer/),
+    ]);
+    // Nothing to say about the date the second endpoint does not have.
+    expect(alternateEndpointLimitations(undated)).toEqual([]);
+    // The state's own flight-date layer answered.
+    expect(flightIndexLimitations(bw)).toEqual([]);
+    expect(flightIndexLimitations({ ...undated, note: undefined })).toEqual([]);
+    for (const locale of ["de", "fr"] as const) {
+      const [line] = flightIndexLimitations(undated);
+      expect(provenanceText(line, locale)).not.toBe(line);
+    }
+  });
+
+  it("limits the date of an image from the second endpoint", () => {
+    const bw = dop("BW", "2023-08-18");
+    expect(alternateEndpointLimitations(bw)).toEqual([]);
+    expect(alternateEndpointLimitations(undefined)).toEqual([]);
+    expect(
+      alternateEndpointLimitations({ ...bw, endpoint: "alternate" }),
+    ).toEqual([expect.stringContaining("can differ")]);
   });
 });

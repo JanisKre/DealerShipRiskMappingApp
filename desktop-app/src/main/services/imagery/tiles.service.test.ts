@@ -56,6 +56,8 @@ vi.mock("../core/http.service", async (importOriginal) => ({
 }));
 
 import { TILE_SIZE } from "@shared/constants";
+import { forgetSourceFailures } from "./source-health";
+import { forgetBlankTiles } from "./tile-load";
 import type {
   ImageryCandidate,
   ImagerySelection,
@@ -95,6 +97,8 @@ const tileResponse = (): Response =>
 describe("aerial tile mosaics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetBlankTiles();
+    forgetSourceFailures();
     mocks.getSettings.mockReturnValue({ satelliteProvider: "esri" });
     mocks.selectImageryForDetection.mockResolvedValue(selectionOf({}));
     mocks.cacheGet.mockReturnValue(null);
@@ -155,10 +159,11 @@ describe("aerial tile mosaics", () => {
     expect(rgba[1]).toBe(128);
     expect(rgba[2]).toBe(128);
     expect(rgba[3]).toBe(255);
-    // A genuine outage retries down to the floor zoom (cheap, fast-failing
-    // requests) rather than getting stuck on a permanently blank mosaic —
-    // it still terminates and returns a sane gray-fallback result.
-    expect(capture.zoom).toBeLessThan(18);
+    // A service that does not answer has no lower zoom either: an outage
+    // stays "no image" after a handful of requests.
+    expect(capture.zoom).toBe(18);
+    expect(capture.requestedZoom).toBeUndefined();
+    expect(mocks.fetchWithResilience.mock.calls.length).toBeLessThanOrEqual(5);
   });
 
   it("retries one zoom level down when a region has no imagery at the requested zoom", async () => {
@@ -332,6 +337,8 @@ describe("aerial tile mosaics", () => {
 describe("aerialImageForContext", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetBlankTiles();
+    forgetSourceFailures();
     mocks.getSettings.mockReturnValue({ satelliteProvider: "esri" });
     mocks.selectImageryForDetection.mockResolvedValue(selectionOf({}));
     mocks.cacheGet.mockReturnValue(null);

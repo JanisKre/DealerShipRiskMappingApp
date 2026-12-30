@@ -8,7 +8,11 @@ import {
 import { isAreaEstimatedDetection, isImageMissing } from "@shared/risk-math";
 import { isoDate, num } from "@renderer/lib/format";
 import { cn } from "@renderer/lib/utils";
-import { imageryDisplayName } from "@renderer/lib/imageryFormat";
+import {
+  imageryDisplayName,
+  imageryGapLines,
+  lowCountReasons,
+} from "@renderer/lib/imageryFormat";
 
 /**
  * Which image the vehicle count was made on (or, for an area estimate, which
@@ -50,6 +54,7 @@ export function DetectionImageryNote({
     : t("map.legend.imageryUnknown");
   const ageYears = c.capturedAt ? imageryAgeYears(c.capturedAt) : null;
   const stale = ageYears != null && ageYears >= IMAGERY_STALE_AFTER_YEARS;
+  const areaEstimate = isAreaEstimatedDetection(detection);
   const resolution =
     c.resolutionM != null ? ` · ${num(c.resolutionM, 2)}\u00a0m` : "";
 
@@ -59,7 +64,7 @@ export function DetectionImageryNote({
       <div>
         <span className="text-muted-foreground">
           {/* An area estimate counted nothing on the image. */}
-          {isAreaEstimatedDetection(detection)
+          {areaEstimate
             ? t("dashboard.detailDialog.imageryOfLot")
             : t("dashboard.detailDialog.imageryCountedOn")}{" "}
         </span>
@@ -84,6 +89,21 @@ export function DetectionImageryNote({
             })}
           </span>
         )}
+        {imageryGapLines(
+          imagery,
+          t,
+          i18n.language,
+          areaEstimate ? "shown" : "counted",
+        ).map((line) => (
+          <p key={line} className="text-muted-foreground">
+            {line}
+          </p>
+        ))}
+        {lowCountReasons(detection, t).map((line) => (
+          <p key={line} className="text-warning-foreground">
+            {line}
+          </p>
+        ))}
       </div>
     </div>
   );

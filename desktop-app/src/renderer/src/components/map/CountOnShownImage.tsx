@@ -19,6 +19,7 @@ import {
 } from "@renderer/components/ui/dialog";
 import { DETECTION_MAX_RESOLUTION_M } from "@shared/imagery-sources";
 import { useMapStore } from "@renderer/store/mapStore";
+import { isOtherImage } from "./countedImage";
 import type { RecountImage } from "./useMapImagery";
 import { recountConcerns } from "./recountConcerns";
 import { notify } from "@renderer/lib/notify";
@@ -68,7 +69,10 @@ export function CountOnShownImage({
       // The new count belongs to the image in view: show its vehicles there.
       if (!detectionsShown) toggleLayer("detections");
       setUseCountedImage(true);
-      const resolutionM = target.candidate.resolutionM;
+      // The automatic choice is made again for the count.
+      const used = result.image ?? target.candidate;
+      const otherImage = isOtherImage(used, target.candidate);
+      const resolutionM = used.resolutionM;
       const notes = [
         result.ealBefore !== result.ealAfter
           ? t("map.layerPanel.countOnImageEal", {
@@ -96,11 +100,14 @@ export function CountOnShownImage({
             })
           : null,
       ].filter(Boolean);
-      notify.success(
-        t("map.layerPanel.countOnImageDone", {
-          from: n(result.from),
-          to: n(result.to),
-        }),
+      const counts = { from: n(result.from), to: n(result.to) };
+      (otherImage ? notify.warning : notify.success)(
+        otherImage
+          ? t("map.layerPanel.countOnImageDoneOther", {
+              ...counts,
+              image: imageryFullSummary(used, t, i18n.language),
+            })
+          : t("map.layerPanel.countOnImageDone", counts),
         {
           description: notes.length > 0 ? notes.join(" ") : undefined,
           action: {

@@ -28,6 +28,7 @@ async function bridge(): Promise<DrmApi> {
   if (recording) {
     const record = await import("./record");
     record.trackTileLayers();
+    (await import("./images")).loadServiceTiles();
     return record.createRecordApi();
   }
   const [{ createReplayApi }, { rewriteImageUrls }] = await Promise.all([

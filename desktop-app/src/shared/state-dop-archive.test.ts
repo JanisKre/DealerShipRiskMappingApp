@@ -172,5 +172,9 @@ describe("archive candidates", () => {
   it("leaves the current orthophoto with its own service", () => {
     const current = { ...candidate, archive: undefined, vintage: undefined };
     expect(candidateStateService(current)?.layer).toBe("nw_dop_rgb");
+    expect(
+      candidateStateService({ ...current, state: "BW", endpoint: "alternate" })
+        ?.url,
+    ).toContain("WMTS_LGL-BW");
   });
 });

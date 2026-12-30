@@ -57,7 +57,7 @@ const T: Localized<{
       },
       memo: {
         title: "AI underwriting memo",
-        text: "Memos, portfolio chat and dashboards are optional and work with a local model, OpenAI, Claude or a custom endpoint.",
+        text: "Memos, portfolio chat and dashboards are optional and work with a local model, OpenAI, Claude, Gemini or a custom endpoint.",
       },
       local: {
         title: "Local & private",
@@ -95,7 +95,7 @@ const T: Localized<{
       },
       memo: {
         title: "KI-Underwriting-Memo",
-        text: "Memos, Portfolio-Chat und Dashboards sind optional und laufen mit lokalem Modell, OpenAI, Claude oder eigenem Endpunkt.",
+        text: "Memos, Portfolio-Chat und Dashboards sind optional und laufen mit lokalem Modell, OpenAI, Claude, Gemini oder eigenem Endpunkt.",
       },
       local: {
         title: "Lokal & privat",
@@ -133,7 +133,7 @@ const T: Localized<{
       },
       memo: {
         title: "Note de souscription IA",
-        text: "Notes, chat et tableaux de bord sont optionnels et fonctionnent avec un modèle local, OpenAI, Claude ou un point d’accès personnalisé.",
+        text: "Notes, chat et tableaux de bord sont optionnels et fonctionnent avec un modèle local, OpenAI, Claude, Gemini ou un point d’accès personnalisé.",
       },
       local: {
         title: "Local & privé",

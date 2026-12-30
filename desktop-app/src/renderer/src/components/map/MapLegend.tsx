@@ -18,7 +18,10 @@ import {
   satelliteSensorName,
 } from "@shared/imagery-metadata";
 import type { ImagerySelection } from "@shared/imagery-sources";
-import { imageryDisplayName } from "@renderer/lib/imageryFormat";
+import {
+  imageryDisplayName,
+  imageryGapLines,
+} from "@renderer/lib/imageryFormat";
 import {
   CONFIDENCE_BANDS,
   detectionColor,
@@ -50,6 +53,7 @@ const CURRENT_SOURCES: BoundarySource[] = [
  */
 export function MapLegend({
   imagery,
+  otherLevelShown = false,
   showImagery = false,
   showClusterNote = false,
   buildings,
@@ -61,6 +65,8 @@ export function MapLegend({
 }: Readonly<{
   /** Metadata at the map centre; null while the first lookup is pending. */
   imagery?: ImagerySelection | null;
+  /** The vehicles were counted at a deeper zoom level than the one drawn. */
+  otherLevelShown?: boolean;
   /** Whether the satellite basemap is active (the section is hidden otherwise). */
   showImagery?: boolean;
   /** Accumulation clusters are shown: explain their opacity. */
@@ -269,7 +275,10 @@ export function MapLegend({
           )}
           {showImagery && (
             <div className="border-t pt-2.5">
-              <ImageryDetails selection={imagery ?? null} />
+              <ImageryDetails
+                selection={imagery ?? null}
+                otherLevelShown={otherLevelShown}
+              />
             </div>
           )}
         </>
@@ -295,7 +304,11 @@ function BuildingSources({
 /** Source, capture metadata and selection reason of the image at the map centre. */
 function ImageryDetails({
   selection,
-}: Readonly<{ selection: ImagerySelection | null }>): React.JSX.Element {
+  otherLevelShown,
+}: Readonly<{
+  selection: ImagerySelection | null;
+  otherLevelShown: boolean;
+}>): React.JSX.Element {
   const { t, i18n } = useTranslation();
   const title = (
     <div className="mb-1 flex items-center gap-1 font-semibold text-muted-foreground">
@@ -374,6 +387,16 @@ function ImageryDetails({
           {t("map.legend.imageryOwnSourceGap", {
             name: selection.fallbackFrom.label,
           })}
+        </p>
+      )}
+      {imageryGapLines(selection, t, i18n.language, "shown").map((line) => (
+        <p key={line} className="mt-1 text-muted-foreground">
+          {line}
+        </p>
+      ))}
+      {otherLevelShown && (
+        <p className="mt-1 text-muted-foreground">
+          {t("map.legend.imageryOtherLevel")}
         </p>
       )}
       <Disclosure

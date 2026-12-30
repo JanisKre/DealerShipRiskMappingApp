@@ -1,13 +1,18 @@
 import { buildTileUrl, DETECTION_ZOOM } from "@shared/constants";
 import {
+  alternateEndpoint,
   buildStateTileUrl,
   customImageryCandidate,
   DETECTION_MAX_RESOLUTION_M,
+  FLIGHT_INDEX_SILENT_NOTE,
   IMAGERY_MIN_SELECTION_ZOOM,
   IMAGERY_TOLERANCE_DAYS,
   isGermanState,
+  lat2tileExact,
+  lon2tileExact,
   ownSourceGapNote,
   parseStateFlightDate,
+  rankImagery,
   resolveStateService,
   selectImagery,
   stateAttribution,
@@ -15,11 +20,16 @@ import {
   STATE_DOP_SERVICES,
   type GermanState,
   type ImageryCandidate,
+  type ImageryGap,
   type ImagerySelection,
   type OwnSourceGap,
   wmtsTileParts,
   type WmtsTilePart,
 } from "@shared/imagery-sources";
+import {
+  STATE_CADASTRE_SERVICES,
+  type StateCadastreService,
+} from "@shared/cadastre-sources";
 import { buildWaybackTileUrl } from "@shared/imagery-wayback";
 import {
   archiveCandidate,
@@ -28,16 +38,22 @@ import {
   candidateStateService,
   parseArchiveFlights,
 } from "@shared/state-dop-archive";
+import { deeperLevels, MAX_COMPOSE_DEPTH } from "@shared/state-tile-route";
 import { isUsableTileTemplate } from "@shared/tile-template";
 import { cached, cacheKeyFragment, TTL } from "../core/cache.service";
 import { customImageryCoverage } from "./custom-imagery.service";
 import {
   fetchWithResilience,
+  type HttpRequestOptions,
   readJsonLimited,
   readTextLimited,
 } from "../core/http.service";
 import { getEsriImageryMetadata } from "./imagery-metadata.service";
+import { currentAbortSignal } from "../analysis/job-signal";
+import { statesForPoint } from "../geodata/alkis-endpoints";
 import { getSettings } from "../core/settings.service";
+import { isSourceDown } from "./source-health";
+import { loadTile } from "./tile-load";
 
 /**
  * Per-location choice of aerial imagery (Esri vs. state orthophoto) for the
@@ -47,6 +63,27 @@ import { getSettings } from "../core/settings.service";
 
 const BKG_INFO_URL = "https://sgx.geodatenzentrum.de/wms_info";
 const ESRI_ATTRIBUTION = "© Esri World Imagery";
+/** A lookup that ran out of time is not repeated: every site waits for it. */
+const LOOKUP_REQUEST = { retryTimeouts: false } as const;
+/**
+ * The flight index names the state, so it gets one quick repeat (13 s in
+ * all). For a minute after a failure it is asked once and briefly: a batch
+ * or a panned map does not wait for a dead index at every place.
+ */
+const INDEX_REQUEST = {
+  timeoutMs: 6_000,
+  bodyIdleTimeoutMs: 6_000,
+  retries: 1,
+} as const;
+const INDEX_REQUEST_AFTER_FAILURE = {
+  ...INDEX_REQUEST,
+  timeoutMs: 3_000,
+  retries: 0,
+} as const;
+const INDEX_FAILURE_MEMORY_MS = 60_000;
+let indexFailedAt: number | null = null;
+/** Flight dates asked of several possible states at once. */
+const DERIVED_DATE_REQUEST = { timeoutMs: 5_000, retries: 0 } as const;
 
 export interface BkgFlightInfo {
   state: GermanState;
@@ -57,12 +94,13 @@ export interface BkgFlightInfo {
 /**
  * Flight date and state of the official orthophoto at a point, from the
  * BKG's freely accessible DOP index (one ~1 km² record per image block).
- * Returns null outside Germany or when the index is unreachable.
+ * Null where it has no record (outside Germany), "unreachable" when it gave
+ * no answer: that says nothing about the place.
  */
 export async function getBkgFlightInfo(
   lat: number,
   lon: number,
-): Promise<BkgFlightInfo | null> {
+): Promise<BkgFlightInfo | null | "unreachable"> {
   const key = `bkg-dop-info:${lat.toFixed(3)},${lon.toFixed(3)}`;
   try {
     return await cached(key, TTL.imageryMetadata, async () => {
@@ -84,13 +122,86 @@ export async function getBkgFlightInfo(
         INFO_FORMAT: "application/json",
         FEATURE_COUNT: "1",
       });
-      const res = await fetchWithResilience(`${BKG_INFO_URL}?${params}`, {});
+      const res = await fetchWithResilience(
+        `${BKG_INFO_URL}?${params}`,
+        {},
+        indexFailedAt != null &&
+          Date.now() - indexFailedAt < INDEX_FAILURE_MEMORY_MS
+          ? INDEX_REQUEST_AFTER_FAILURE
+          : INDEX_REQUEST,
+      );
       if (!res.ok) throw new Error(`BKG DOP info ${res.status}`);
-      return parseBkgFlightInfo(await readJsonLimited(res));
+      const json = await readJsonLimited(res);
+      // An error report is no "no record", and must not be kept as one.
+      if (!Array.isArray((json as { features?: unknown } | null)?.features))
+        throw new Error("BKG DOP info without a feature list");
+      indexFailedAt = null;
+      return parseBkgFlightInfo(json);
     });
-  } catch {
-    return null;
+  } catch (error) {
+    // A cancelled job says nothing about the index.
+    if (!currentAbortSignal()?.aborted) {
+      indexFailedAt = Date.now();
+      console.warn(
+        "[imagery] The BKG flight index did not answer; the state is derived from the location:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+    return "unreachable";
   }
+}
+
+/**
+ * The states a point can lie in, from the rough boxes of the cadastre
+ * services: several near a border, the smallest box first (a city-state lies
+ * inside its neighbour's box). Saarland has no parcel map, so its box comes
+ * from the parcel services.
+ */
+export function possibleStates(lat: number, lon: number): GermanState[] {
+  const boxes = Object.values(STATE_CADASTRE_SERVICES).filter(
+    ({ bounds: [[south, west], [north, east]] }) =>
+      lat >= south && lat <= north && lon >= west && lon <= east,
+  );
+  const area = ({
+    bounds: [[south, west], [north, east]],
+  }: StateCadastreService): number => (north - south) * (east - west);
+  const states = boxes
+    .sort((a, b) => area(a) - area(b))
+    .map(({ state }) => state);
+  return statesForPoint(lat, lon).includes("Saarland")
+    ? ["SL", ...states]
+    : states;
+}
+
+/**
+ * The state orthophotos to consider at a point: the one the BKG index names
+ * or, when the index does not answer, those of every state the point can lie
+ * in. The latter are undated unless the state's own flight-date layer
+ * answers. A wrong neighbour's service answers blank there, and the capture
+ * and the map go on to the next.
+ */
+async function stateCandidates(
+  lat: number,
+  lon: number,
+  zoom: number,
+): Promise<ImageryCandidate[]> {
+  const info = await getBkgFlightInfo(lat, lon);
+  if (info === "unreachable") {
+    const found = await Promise.all(
+      possibleStates(lat, lon).map(async (state) =>
+        derivedStateCandidate(
+          state,
+          zoom,
+          await getStateFlightDate(state, lat, lon, DERIVED_DATE_REQUEST),
+        ),
+      ),
+    );
+    return found.filter((c): c is ImageryCandidate => c != null);
+  }
+  if (!info) return [];
+  const date = await getStateFlightDate(info.state, lat, lon);
+  const candidate = stateCandidate(info, zoom, date);
+  return candidate ? [candidate] : [];
 }
 
 export function parseBkgFlightInfo(json: unknown): BkgFlightInfo | null {
@@ -138,6 +249,7 @@ export async function getStateFlightDate(
   state: GermanState,
   lat: number,
   lon: number,
+  request: HttpRequestOptions = LOOKUP_REQUEST,
 ): Promise<string | null> {
   const info = STATE_DOP_SERVICES[state]?.flightInfo;
   if (!info) return null;
@@ -162,7 +274,11 @@ export async function getStateFlightDate(
         FEATURE_COUNT: "1",
       });
       const sep = info.url.includes("?") ? "&" : "?";
-      const res = await fetchWithResilience(`${info.url}${sep}${params}`);
+      const res = await fetchWithResilience(
+        `${info.url}${sep}${params}`,
+        {},
+        request,
+      );
       if (!res.ok) throw new Error(`${state} DOP info ${res.status}`);
       return parseStateFlightDate(await readTextLimited(res));
     });
@@ -251,6 +367,32 @@ export function stateCandidate(
   };
 }
 
+/**
+ * The current orthophoto of a state the point may lie in, for when the BKG
+ * index did not name the state. Its date is unknown unless the state's own
+ * flight-date layer gave one.
+ */
+function derivedStateCandidate(
+  state: GermanState,
+  zoom: number,
+  stateFlightDate: string | null,
+): ImageryCandidate | null {
+  const service = STATE_DOP_SERVICES[state];
+  if (!service) return null;
+  return {
+    id: `dop:${state}`,
+    kind: "state-dop",
+    label: service.label,
+    capturedAt: stateFlightDate,
+    dateSource: stateFlightDate ? "state-flight-index" : "none",
+    resolutionM: service.resolutionM,
+    zoom: Math.min(zoom, service.maxZoom ?? zoom),
+    attribution: stateAttribution(service),
+    state,
+    note: FLIGHT_INDEX_SILENT_NOTE,
+  };
+}
+
 function customCandidate(zoom: number): ImageryCandidate {
   return customImageryCandidate(getSettings().customImagery, zoom);
 }
@@ -316,11 +458,28 @@ export async function selectImageryForDetection(
   if (coverage === "ok") {
     return selection(mode, custom, "fixed-provider", [custom]);
   }
-  return insteadOfOwnSource(
-    await detectionSelection(lat, lon, "auto"),
-    custom,
-    coverage,
-  );
+  return automaticInsteadOfOwnSource(lat, lon, coverage);
+}
+
+/**
+ * The automatic choice for vehicle detection where the own source has no
+ * image. Without a `gap` the own source has part of it: a capture found too
+ * little, and records that itself (`unavailable`).
+ */
+export async function automaticInsteadOfOwnSource(
+  lat: number,
+  lon: number,
+  gap?: OwnSourceGap,
+): Promise<ImagerySelection> {
+  const automatic = await detectionSelection(lat, lon, "auto");
+  const custom = customCandidate(DETECTION_ZOOM);
+  return gap
+    ? insteadOfOwnSource(automatic, custom, gap)
+    : {
+        ...automatic,
+        mode: "wms",
+        candidates: [...automatic.candidates, custom],
+      };
 }
 
 /**
@@ -335,19 +494,17 @@ async function detectionSelection(
   lon: number,
   mode: "auto" | "esri",
 ): Promise<ImagerySelection> {
-  const [esriHigh, esriLow, bkg] = await Promise.all([
+  const [esriHigh, esriLow, states] = await Promise.all([
     esriCandidate(lat, lon, DETECTION_ZOOM),
     esriCandidate(lat, lon, DETECTION_ZOOM - 1),
-    mode === "auto" ? getBkgFlightInfo(lat, lon) : Promise.resolve(null),
+    mode === "auto" ? stateCandidates(lat, lon, DETECTION_ZOOM) : [],
   ]);
   // Esri answers z20 with placeholders where it has no z20 imagery; only a
   // published metadata record means real imagery exists at that level.
   const esri = [esriHigh.esri?.available ? esriHigh : null, esriLow].filter(
     (c): c is ImageryCandidate => c != null,
   );
-  const stateDate = bkg ? await getStateFlightDate(bkg.state, lat, lon) : null;
-  const state = bkg ? stateCandidate(bkg, DETECTION_ZOOM, stateDate) : null;
-  const candidates = state ? [...esri, state] : esri;
+  const candidates = [...esri, ...states];
   const fallback = esri[0];
 
   // Stricter than the map: coarse scenes are what the detector under-counts on.
@@ -364,7 +521,9 @@ async function detectionSelection(
  * Source for the map view centred at a point at the current map zoom. The
  * own source is drawn where it has an image for the tile at the map centre
  * (at the map zoom, so an overview asks for the area in view); elsewhere the
- * automatic choice is drawn.
+ * automatic choice is drawn. A state orthophoto is checked the same way, and
+ * gives way to its second endpoint and then to the next source
+ * (`unavailable`).
  */
 export async function selectImageryForView(
   lat: number,
@@ -401,16 +560,200 @@ async function viewSelection(
   // same sharpness limit), so "Automatic" shows the image a fresh analysis
   // counts on instead of a newer scene too coarse to count cars on.
   const detection = await detectionSelection(lat, lon, "auto");
-  const counted = detection.candidates.find((c) => c.kind === "state-dop");
-  const state = counted ? { ...counted, zoom } : null;
-  const candidates = state ? [esri, state] : [esri];
-  if (state && detection.chosen.kind === "state-dop") {
-    // A state service that does not draw at this zoom leaves Esri's mosaic.
-    return stateImageryDrawableAt(state.state, zoom)
-      ? selection(mode, state, detection.reason, candidates)
-      : selection(mode, esri, "overview-zoom", candidates);
+  const atZoom = (c: ImageryCandidate): ImageryCandidate => ({ ...c, zoom });
+  const candidates = [
+    esri,
+    ...detection.candidates.filter((c) => c.kind === "state-dop").map(atZoom),
+  ];
+  // The sources detection tries, up to the first Esri scene. Several states
+  // are only in question when the flight index did not name the one.
+  const ranked = rankImagery(detection);
+  const esriRank = ranked.findIndex((r) => r.candidate.kind === "esri");
+  const states = ranked
+    .slice(0, esriRank === -1 ? undefined : esriRank)
+    .filter((r) => r.candidate.kind === "state-dop" && !r.candidate.endpoint);
+  // A state service that does not draw at this zoom leaves Esri's mosaic.
+  const drawable = states.filter((r) =>
+    stateImageryDrawableAt(r.candidate.state, zoom),
+  );
+  if (states.length > 0 && drawable.length === 0)
+    return selection(mode, esri, "overview-zoom", candidates);
+  // Asked at once, so the map does not wait for one wrong state after another.
+  const views = await Promise.all(
+    drawable.map((r) => bestDrawOption(atZoom(r.candidate), lat, lon)),
+  );
+  const unavailable: NonNullable<ImagerySelection["unavailable"]> = [];
+  for (const [i, { reason }] of drawable.entries()) {
+    const { chosen, passedOver } = views[i];
+    unavailable.push(...passedOver);
+    if (!chosen) continue;
+    return {
+      ...selection(mode, chosen, reason, candidates),
+      ...(unavailable.length > 0 ? { unavailable } : {}),
+    };
   }
-  return selection(mode, esri, detection.reason, candidates);
+  return {
+    ...selection(
+      mode,
+      esri,
+      ranked[esriRank]?.reason ?? "only-option",
+      candidates,
+    ),
+    ...(unavailable.length > 0 ? { unavailable } : {}),
+  };
+}
+
+/** "Image" answers of the map check hold for a day, "blank" for an hour. */
+const VIEW_OK_TTL_MS = 24 * 60 * 60 * 1000;
+const VIEW_BLANK_TTL_MS = 60 * 60 * 1000;
+const VIEW_ERROR_TTL_MS = 5 * 60 * 1000;
+/** No answer at all is often the own network, which may be back at once. */
+const VIEW_UNREACHABLE_TTL_MS = 30 * 1000;
+/** The map waits for this answer. */
+const VIEW_REQUEST = { timeoutMs: 5_000, retries: 0 } as const;
+/** Where a view is looked at, in map pixels from its centre. */
+const VIEW_POINTS_PX = [
+  [0, 0],
+  [-330, -230],
+  [330, -230],
+  [-330, 230],
+  [330, 230],
+] as const;
+/** An endpoint with an image at fewer of these points leaves Esri's. */
+const VIEW_MIN_SHARE = 0.4;
+
+type TileCheck = "ok" | OwnSourceGap;
+
+/** What a source has at the points of a view, at the level it is drawn from. */
+async function imageInView(
+  candidate: ImageryCandidate,
+  lat: number,
+  lon: number,
+): Promise<TileCheck[]> {
+  const source = tileSourceForCandidate(candidate);
+  if (isSourceDown(source.cacheId, lat, lon))
+    return VIEW_POINTS_PX.map(() => "unreachable");
+  const service = candidateStateService(candidate);
+  const { wmts } = service ?? {};
+  const z = Math.min(
+    candidate.drawZoom ?? candidate.zoom,
+    service?.maxZoom ?? Infinity,
+    // Deeper levels are rendered on request, which takes seconds.
+    wmts?.seededMaxLevel != null
+      ? wmts.seededMaxLevel + wmts.zoomOffset
+      : Infinity,
+  );
+  // Several points can share a tile of a level above the map's.
+  const checks = new Map<string, Promise<TileCheck>>();
+  const check = (x: number, y: number): Promise<TileCheck> => {
+    const tile = `${z}/${y}/${x}`;
+    const found =
+      checks.get(tile) ??
+      cached<TileCheck>(
+        `tile-coverage:${source.cacheId}:${tile}`,
+        VIEW_OK_TTL_MS,
+        async () => {
+          // Kept for the map, which asks for the same tile next.
+          const answer = await loadTile(
+            source,
+            z,
+            y,
+            x,
+            undefined,
+            VIEW_REQUEST,
+          );
+          return answer.ok ? "ok" : answer.gap;
+        },
+        (code) =>
+          code === "ok"
+            ? VIEW_OK_TTL_MS
+            : code === "blank"
+              ? VIEW_BLANK_TTL_MS
+              : code === "unreachable"
+                ? VIEW_UNREACHABLE_TTL_MS
+                : VIEW_ERROR_TTL_MS,
+      );
+    checks.set(tile, found);
+    return found;
+  };
+  // Tiles of level z per pixel of the map.
+  const perPixel = 2 ** (z - candidate.zoom) / 256;
+  return Promise.all(
+    VIEW_POINTS_PX.map(([dx, dy]) =>
+      check(
+        Math.floor(lon2tileExact(lon, z) + dx * perPixel),
+        Math.floor(lat2tileExact(lat, z) + dy * perPixel),
+      ),
+    ),
+  );
+}
+
+/**
+ * How the map draws a state source in a view: from the endpoint with an
+ * image at the most points, the first one on a tie, and from the level of
+ * that endpoint that has the most. A tile of the drawn endpoint without an
+ * image leaves Esri's visible (state-tiles.service.ts), so a view need not be
+ * complete; `chosen` is null when no endpoint has enough of it.
+ */
+async function bestDrawOption(
+  state: ImageryCandidate,
+  lat: number,
+  lon: number,
+): Promise<{
+  chosen: ImageryCandidate | null;
+  passedOver: NonNullable<ImagerySelection["unavailable"]>;
+}> {
+  const share = (checks: readonly TileCheck[]): number =>
+    checks.filter((c) => c === "ok").length / checks.length;
+  const alternate = alternateEndpoint(state);
+  const endpoints: Array<{
+    option: ImageryCandidate;
+    share: number;
+    gap: ImageryGap;
+  }> = [];
+  for (const endpoint of alternate ? [state, alternate] : [state]) {
+    const options = [
+      endpoint,
+      ...deeperLevels(endpoint)
+        .filter((z) => z > state.zoom && z - state.zoom <= MAX_COMPOSE_DEPTH)
+        .map((drawZoom) => ({ ...endpoint, drawZoom })),
+    ];
+    const levels: Array<{ option: ImageryCandidate; checks: TileCheck[] }> = [];
+    for (const option of options) {
+      const checks = await imageInView(option, lat, lon);
+      levels.push({ option, checks });
+      if (share(checks) === 1) break;
+    }
+    const best = levels.reduce((a, b) =>
+      share(b.checks) > share(a.checks) ? b : a,
+    );
+    // A tile missing at one level is drawn from the other.
+    const together = VIEW_POINTS_PX.map((_point, i) =>
+      levels.some((l) => l.checks[i] === "ok") ? "ok" : levels[0].checks[i],
+    );
+    endpoints.push({
+      option: best.option,
+      share: share(together),
+      gap: together.includes("ok")
+        ? "partial"
+        : (together.find((c): c is OwnSourceGap => c === "blank") ??
+          (together[0] as OwnSourceGap)),
+    });
+    if (share(together) === 1) break;
+  }
+  const best = endpoints.reduce((a, b) => (b.share > a.share ? b : a));
+  const chosen = best.share >= VIEW_MIN_SHARE ? best : null;
+  return {
+    chosen: chosen?.option ?? null,
+    passedOver: endpoints
+      .slice(0, chosen ? endpoints.indexOf(chosen) : undefined)
+      .map(({ option: { id, label, endpoint }, gap }) => ({
+        id,
+        label,
+        ...(endpoint ? { endpoint } : {}),
+        gap,
+      })),
+  };
 }
 
 /** How the main process fetches tiles for a chosen candidate. */
@@ -437,7 +780,7 @@ export const ESRI_TILE_SOURCE: TileSource = {
 };
 
 export function tileSourceForCandidate(
-  candidate: ImageryCandidate,
+  candidate: Pick<ImageryCandidate, "kind"> & Partial<ImageryCandidate>,
 ): TileSource {
   if (candidate.kind === "state-dop" && candidate.state) {
     const service = candidateStateService(candidate);

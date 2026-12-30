@@ -80,7 +80,7 @@ vehicles on aerial imagery and scores the hail exposure.
   test.
 - A dashboard with KPIs, charts, a location table and portfolio comparison.
 - Optional AI memos and portfolio chat via Ollama, LM Studio, llama.cpp,
-  OpenAI, Claude or a custom endpoint.
+  OpenAI, Claude, Gemini or a custom endpoint.
 - Data stays in a local SQLite database. Export to PDF, Excel, CSV or a `.drm`
   portfolio file, which a colleague can open or merge into their own
   portfolio. The UI is available in German, English and French.

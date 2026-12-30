@@ -11,6 +11,7 @@ import type {
   DealershipChange,
   DetectionResult,
 } from "@shared/types";
+import type { ImageryCandidate } from "@shared/imagery-sources";
 import { type AppState, type StoreSet } from "./types";
 import { DETECTION_BOUNDARY_ATTEMPTS, saveBoundaryDraft } from "./runtime";
 import { withoutKey, withChange } from "./helpers";
@@ -56,7 +57,7 @@ function imageryRecountChange(
   const imageDate = countedImageDate(after);
   if (
     before.vehicleCount === after.vehicleCount &&
-    before.imagery?.chosen.id === after.imagery?.chosen.id &&
+    imageSource(before) === imageSource(after) &&
     countedImageDate(before) === imageDate
   )
     return null;
@@ -67,6 +68,32 @@ function imageryRecountChange(
     to: after.vehicleCount,
     ...(imageDate ? { imageDate } : {}),
   };
+}
+
+/** Which source an image comes from, whatever its zoom level. */
+function imageSource(detection: DetectionResult): string | undefined {
+  const chosen = detection.imagery?.chosen;
+  if (!chosen) return undefined;
+  if (chosen.kind === "esri") return chosen.kind;
+  return [chosen.id, chosen.vintage, chosen.endpoint].join("|");
+}
+
+/**
+ * The image of a new count when the one before was made on another: another
+ * source (also the second endpoint of the same) or another capture date.
+ * Null where either is not recorded.
+ */
+function changedImage(
+  before: DetectionResult | undefined,
+  after: DetectionResult | undefined,
+): ImageryCandidate | null {
+  if (!before?.imagery || !after?.imagery) return null;
+  if (isImageMissing(before) || isImageMissing(after)) return null;
+  const [from, to] = [countedImageDate(before), countedImageDate(after)];
+  return imageSource(before) !== imageSource(after) ||
+    (from != null && to != null && from !== to)
+    ? after.imagery.chosen
+    : null;
 }
 
 /** `site` with its new detection and risk, the recount logged when it changed. */
@@ -306,6 +333,7 @@ export function boundaryActions(
           ealBefore: hasEalBasis(before) ? (before.risk?.eal ?? null) : null,
           ealAfter: hasEalBasis(after) ? (after.risk?.eal ?? null) : null,
           roofRemoved: detected.roofMask?.removed ?? null,
+          image: detected.imagery?.chosen ?? null,
           previous: {
             detection: before.detection!,
             risk: before.risk,
@@ -396,6 +424,7 @@ export function boundaryActions(
       if (get().detectionUpdateIds.includes(id)) return;
       // Persist the edited boundary first so it survives a failing detection.
       await get().saveSession();
+      const counted = get().dealerships.find((d) => d.id === id)?.detection;
       await get().updateDetectionForBoundary(id);
       if (get().detectionUpdateErrors[id]) return;
       const saved = get().dealerships.find((d) => d.id === id);
@@ -404,6 +433,11 @@ export function boundaryActions(
         const before = [...(saved.history ?? [])]
           .reverse()
           .find((change) => change.to != null)?.to;
+        // Counted on another image as well: the outline alone does not
+        // explain the new count, neither in the message nor in the history.
+        const image = changedImage(counted, saved.detection);
+        const recount =
+          image && imageryRecountChange(counted!, saved.detection!);
         set({
           boundaryImpact: {
             id,
@@ -414,11 +448,12 @@ export function boundaryActions(
               : (saved.detection?.vehicleCount ?? null),
             manualCount: saved.detection?.manualVehicleCount ?? null,
             eal: hasEalBasis(saved) ? (saved.risk?.eal ?? null) : null,
+            changedImage: image,
             at: Date.now(),
           },
         });
         get().upsertDealership(
-          withChange(saved, {
+          withChange(recount ? withChange(saved, recount) : saved, {
             kind: "boundaryChanged",
             value: saved.boundary.provider ?? saved.boundary.source,
             area: Math.round(saved.boundary.areaSqm),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AnalyzedDealership,
+  DetectionResult,
   BoundaryPeriod,
   DealershipInput,
   RiskParameters,
@@ -720,6 +721,57 @@ describe("saving a boundary edit", () => {
     expect(state.dealerships[0].detection?.vehicleCount).toBe(9);
     expect(state.boundaryEditIds).toEqual([]);
     expect(state.pendingBoundaryDetectionIds).toEqual([]);
+  });
+
+  it("names a changed image, so its effect is not put on the outline", async () => {
+    const image = (kind: string, id: string, capturedAt: string): object => ({
+      chosen: { id, kind, label: id, capturedAt },
+    });
+    const count = (vehicleCount: number, imagery: object): DetectionResult =>
+      ({
+        vehicleCount,
+        confidence: 0.8,
+        model: "test",
+        imagery,
+      }) as unknown as DetectionResult;
+    const nrw = image("state-dop", "dop:NW", "2024-06-01");
+    const esri = image("esri", "esri:z19", "2022-03-01");
+    const save = async (
+      before: DetectionResult,
+      after: DetectionResult,
+    ): Promise<string[]> => {
+      useAppStore.setState({
+        dealerships: [{ ...edited, history: [], detection: before }],
+        boundaryEditIds: ["one"],
+      });
+      api.detectVehicles.mockResolvedValueOnce(after);
+      api.scoreRisk.mockResolvedValueOnce({ overallScore: 30 });
+      await useAppStore.getState().saveBoundaryEdit("one");
+      return (useAppStore.getState().dealerships[0].history ?? []).map(
+        (change) => change.kind,
+      );
+    };
+
+    // The state service was down: counted on Esri instead.
+    expect(await save(count(45, nrw), count(12, esri))).toEqual([
+      "vehicleCountChanged",
+      "boundaryChanged",
+    ]);
+    const { boundaryImpact, dealerships } = useAppStore.getState();
+    expect(boundaryImpact?.changedImage?.id).toBe("esri:z19");
+    expect(dealerships[0].history?.[0]).toMatchObject({
+      value: "imagery",
+      from: 45,
+      to: 12,
+      imageDate: "2022-03-01",
+    });
+
+    // The same image, also at another zoom level: the outline alone.
+    const esri18 = image("esri", "esri:z18", "2022-03-01");
+    expect(await save(count(45, esri), count(12, esri18))).toEqual([
+      "boundaryChanged",
+    ]);
+    expect(useAppStore.getState().boundaryImpact?.changedImage).toBeNull();
   });
 
   it("keeps the edit open and shows the error when the detection fails", async () => {

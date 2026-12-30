@@ -29,6 +29,7 @@ vi.mock("../imagery/detection.service", async (importOriginal) => {
   return {
     attachImageryProvenance: (d: DetectionResult) => d,
     filterDetectionToBoundary: actual.filterDetectionToBoundary,
+    isUnseenZero: actual.isUnseenZero,
     hasNoImagery: actual.hasNoImagery,
     detectVehicles: mocks.detectVehicles,
     detectVehiclesInContext: (...args: unknown[]) => {
@@ -475,6 +476,50 @@ describe("cascade v3 analysis steps", () => {
     ];
     expect(wideLat).toBeCloseTo(LAT, 4);
     expect(wideLon).toBeCloseTo(LON, 4);
+  });
+
+  it("keeps the first image where only a coarser source covers the wider one", async () => {
+    const bbox: [number, number, number, number] = [
+      LON - 0.0001,
+      LAT - 0.0001,
+      LON + 0.0001,
+      LAT + 0.0001,
+    ];
+    const on = (id: string, resolutionM: number): object => ({
+      bbox,
+      rgba: new Uint8Array(4),
+      width: 1,
+      height: 1,
+      imagery: { chosen: { id, resolutionM, capturedAt: "2025-01-01" } },
+    });
+    mocks.detectBoundary.mockResolvedValue(cascadeBoundary(1));
+    mocks.detectVehiclesInContext.mockResolvedValue({
+      vehicleCount: 3,
+      boxes: [0, 1, 2].map((i) => ({
+        x: 0,
+        y: 0,
+        w: 0.01,
+        h: 0.01,
+        score: 0.9,
+        lon: LON + 0.00009,
+        lat: LAT + i * 0.00002,
+      })),
+    });
+    const radiusAfter = async (wide: object): Promise<unknown> => {
+      mocks.detectVehiclesInContext.mockClear();
+      mocks.aerialImageForContext
+        .mockResolvedValueOnce(on("dop:BW", 0.2))
+        .mockResolvedValueOnce(wide);
+      return (await analyzeDealership(record)).detection?.capture?.radiusM;
+    };
+    expect(await radiusAfter(on("esri:z19", 0.34))).toBe(125);
+    // The coarser image is not even counted on.
+    expect(mocks.detectVehiclesInContext).toHaveBeenCalledTimes(1);
+    expect(await radiusAfter({ ...on("dop:BW", 0.2), rgba: undefined })).toBe(
+      125,
+    );
+    expect(await radiusAfter(on("dop:BW", 0.2))).toBe(190);
+    expect(await radiusAfter(on("esri:z20", 0.1))).toBe(190);
   });
 });
 

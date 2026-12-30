@@ -151,6 +151,27 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Hail EAL of 0 because the aerial image was empty.** Since December 2026 the
+  orthophoto service of Baden-Württemberg answers with white tiles at most
+  places (60 of 65 locations of the sample portfolio). The app took white for
+  an image, counted 0 vehicles and showed an EAL of 0.
+  - Empty tiles no longer count as an image. If a source has none, or does not
+    answer, the app takes the next one: the state's second service where there
+    is one, then Esri. The location's detail and the reports name the source
+    that had no image, and say when an image is incomplete.
+  - If no source has an image, the result is "not counted", never 0.
+  - The map no longer turns white when you zoom in: a state tile without an
+    image is left out, and Esri's image shows in the gap.
+  - Coarse Esri images (0.3–0.5 m) are now only the last resort: at 23
+    locations counted on both sources the model found 45 % (about 0.3 m) and
+    26 % (0.5 m) of the vehicles it found at 0.2 m. The location's detail says
+    when a count is likely too low for this reason.
+  - A failed lookup of the flight dates no longer drops the sharp state image.
+  - If the sharp source did not answer and the count uses a coarse image, the
+    dashboard offers the location for a new analysis.
+  - **Existing portfolios:** a zero counted by an earlier version may be wrong,
+    and so may a low count in Baden-Württemberg since December 2026. The
+    dashboard offers these locations for a new analysis with one button.
 - In portfolios with more than 200 open locations, the screening run reported
   too few locations as not asked by the AI.
 - **Vehicle stock over time:** coarse flights of the state archives (NRW until

@@ -17,6 +17,7 @@ import {
   detectVehiclesSweepInContext,
   filterDetectionToBoundary,
   hasNoImagery,
+  isUnseenZero,
   isModelAvailable,
 } from "../imagery/detection.service";
 import {
@@ -30,6 +31,7 @@ import { booleanPointInPolygon } from "@turf/boolean-point-in-polygon";
 import { outerRings } from "@shared/boundary-geometry-utils";
 import { boundaryNeedsReview } from "@shared/boundary-review";
 import { imageryAgeYears } from "@shared/imagery-metadata";
+import { resolutionYield } from "@shared/imagery-sources";
 import {
   GERMANY,
   prefetchParcelSources,
@@ -52,6 +54,7 @@ import {
   aerialImageForContext,
   CONTEXT_CAPTURE_RADIUS_M,
   WIDE_CONTEXT_CAPTURE_RADIUS_M,
+  type AerialCapture,
 } from "../imagery/tiles.service";
 import {
   onLotPerThreshold,
@@ -422,6 +425,8 @@ async function analyzeSite(
   const runContext = async (
     radiusM: number,
     centre: LonLat = [siteLon, siteLat],
+    /** Capture this one replaces: it must not be on a worse image. */
+    replaces?: AerialCapture,
   ): Promise<{
     image: Awaited<ReturnType<typeof aerialImageForContext>>;
     /** The vehicles found, before the roof mask. */
@@ -435,6 +440,8 @@ async function analyzeSite(
       aerialImageForContext(centre[1], centre[0], undefined, radiusM),
     );
     signal?.throwIfAborted();
+    if (replaces && isWorseImage(image, replaces))
+      throw new Error("The wider image is worse than the first.");
     const detected = await timer.time(
       "detection",
       detectVehiclesInContext(image, parameters, signal),
@@ -495,7 +502,8 @@ async function analyzeSite(
   // A site that reaches beyond the image (a parcel of it, or one in doubt at
   // its edge, lies partly outside), or a lot whose vehicles stand at the
   // image edge, may continue: capture once more, wider, and decide again on
-  // the vehicles that image shows.
+  // the vehicles that image shows. Where only a coarser source covers the
+  // wider frame, the first image stays: it shows more of the vehicles.
   const siteTask = (async () => {
     const normal = await runContext(CONTEXT_CAPTURE_RADIUS_M);
     if (
@@ -507,9 +515,11 @@ async function analyzeSite(
     // Centred on the site found so far, not on the point: a site whose
     // point lies at one end continues away from it.
     const frame = wideCaptureFrame(normal.boundary, [siteLon, siteLat]);
-    const wide = await runContext(frame.radiusM, frame.centre).catch(
-      () => null,
-    );
+    const wide = await runContext(
+      frame.radiusM,
+      frame.centre,
+      normal.image,
+    ).catch(() => null);
     return wide ?? normal;
   })();
   // Resolved on every analysis, so a changed hail source (or a reset to
@@ -550,6 +560,7 @@ async function analyzeSite(
           osmDeadline,
         )),
       contextImage.imagery,
+      contextImage,
     ),
     capture: site.capture,
   };
@@ -671,6 +682,24 @@ export function withCandidateCounts(
         : candidate;
     }),
   };
+}
+
+/**
+ * Whether a wider capture shows less of the vehicles than the one it would
+ * replace: it has no image, or it had to come from another, coarser source.
+ */
+export function isWorseImage(
+  wide: AerialCapture,
+  normal: AerialCapture,
+): boolean {
+  if (hasNoImagery(wide)) return !hasNoImagery(normal);
+  const [before, after] = [normal.imagery?.chosen, wide.imagery?.chosen];
+  return (
+    before != null &&
+    after != null &&
+    before.id !== after.id &&
+    resolutionYield(after.resolutionM) < resolutionYield(before.resolutionM)
+  );
 }
 
 /**
@@ -857,7 +886,7 @@ export async function recountVehicles(
       )))
     : masked;
   return {
-    ...attachImageryProvenance(counted, image.imagery),
+    ...attachImageryProvenance(counted, image.imagery, image),
     capture: frame,
   };
 }
@@ -895,6 +924,9 @@ export async function sweepVehiclesOnImage(
         undefined,
         frame.radiusM,
       );
+  // A preview of zeros would read as "no vehicles" where nothing was seen.
+  if (image.validTileCount === 0)
+    throw new Error("No aerial image is available for this location.");
   const sweep = await detectVehiclesSweepInContext(image, parameters);
   const footprints = await roofFootprintsAt(
     lat,
@@ -916,6 +948,11 @@ export async function sweepVehiclesOnImage(
       return clipped;
     },
   );
+  if (
+    perThreshold.every((d) => isUnseenZero(d.vehicleCount, image)) &&
+    perThreshold.length > 0
+  )
+    throw new Error("No aerial image is available for this location.");
   // Box objects are shared between the thresholds' detections, so a box is
   // one entry with the bit of every threshold it is counted at.
   const kept = new Map<DetectionBox, number[]>();

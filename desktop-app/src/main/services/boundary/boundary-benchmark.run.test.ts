@@ -58,6 +58,9 @@ vi.mock("../core/cache.service", async () => ({
   cacheGet: stubs.cacheGet,
   cacheSet: stubs.cacheSet,
   cached: stubs.cached,
+  tileCacheGet: stubs.cacheGet,
+  tileCacheSet: stubs.cacheSet,
+  tileCacheDelete: (key: string) => stubs.store.delete(key),
   cacheKeyFragment: (value: string) =>
     createHash("sha1").update(value).digest("hex").slice(0, 10),
   TTL: {

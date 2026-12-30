@@ -22,6 +22,7 @@ vi.mock("../imagery/detection.service", async (importOriginal) => {
   return {
     attachImageryProvenance: (d: DetectionResult) => d,
     filterDetectionToBoundary: actual.filterDetectionToBoundary,
+    isUnseenZero: actual.isUnseenZero,
     detectVehicles: vi.fn(),
     detectVehiclesInContext: mocks.detectVehiclesInContext,
     detectVehiclesSweepInContext: mocks.detectVehiclesSweepInContext,
@@ -195,6 +196,38 @@ describe("sweepVehiclesOnImage", () => {
 
     await sweepVehiclesOnImage(LAT, LON, boundary);
     expect(mocks.aerialImageForContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no zeros where no image was seen", async () => {
+    mocks.aerialImageForContext.mockResolvedValue({ validTileCount: 0 });
+    await expect(sweepVehiclesOnImage(LAT, LON, boundary)).rejects.toThrow(
+      /No aerial image/,
+    );
+  });
+
+  it("shows no zeros beside a hole in the middle of the image", async () => {
+    mocks.detectVehiclesSweepInContext.mockResolvedValue({
+      ...sweep,
+      detections: sweep.detections.map((d) => ({
+        ...d,
+        vehicleCount: 0,
+        boxes: [],
+      })),
+    });
+    const image = { validTileCount: 120, tileCount: 169 };
+    mocks.aerialImageForContext.mockResolvedValue({
+      ...image,
+      centreCoverage: 0.7,
+    });
+    await expect(sweepVehiclesOnImage(LAT, LON, boundary)).rejects.toThrow(
+      /No aerial image/,
+    );
+    mocks.aerialImageForContext.mockResolvedValue({
+      ...image,
+      centreCoverage: 1,
+    });
+    const seen = await sweepVehiclesOnImage(LAT, LON, boundary);
+    expect(seen.counts.every((n) => n === 0)).toBe(true);
   });
 
   it("refuses without a detection model", async () => {

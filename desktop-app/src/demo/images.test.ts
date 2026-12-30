@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import {
+  STATE_DOP_SERVICES,
+  buildStateTileUrl,
+  type ImageryCandidate,
+} from "@shared/imagery-sources";
+import { stateTileRoute } from "@shared/state-tile-route";
 import { tileKey } from "./hash";
-import { demoTileUrl, enlargedTile } from "./images";
+import { demoTileUrl, enlargedTile, serviceTileUrl } from "./images";
 
 vi.stubGlobal("location", { origin: "https://example.github.io" });
 
@@ -102,5 +108,27 @@ describe("enlargedTile", () => {
     expect(enlargedTile(esri(8, 1, 1), tiles)).toBeNull();
     expect(enlargedTile("https://www.wms.nrw.de/other", tiles)).toBeNull();
     expect(enlargedTile("data:image/png;base64,AAAA", tiles)).toBeNull();
+  });
+});
+
+describe("state orthophoto tiles", () => {
+  const route = stateTileRoute({
+    kind: "state-dop",
+    state: "NW",
+  } as ImageryCandidate)!
+    .replace("{z}", "18")
+    .replace("{x}", "136000")
+    .replace("{y}", "87000");
+  const service = buildStateTileUrl(STATE_DOP_SERVICES.NW!, 18, 136000, 87000);
+
+  it("come from the recorded tile of the service", () => {
+    expect(serviceTileUrl(route)).toBe(service);
+    expect(demoTileUrl(route, { [tileKey(service)]: "webp" })).toBe(
+      `/tiles/${tileKey(service)}.webp`,
+    );
+  });
+
+  it("are a hole where none was recorded", () => {
+    expect(demoTileUrl(route, {})).toBe("/tiles/missing.png");
   });
 });

@@ -105,7 +105,10 @@ export async function completeCapture(
   const image = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
   if (complete(image)) return image;
   const again = await aerialImageForContextFrom(candidate, lat, lon, radiusM);
+  // An outage at the second try leaves an empty capture at the full zoom.
+  if (again.validTileCount === 0) return image;
   const better =
+    image.validTileCount === 0 ||
     again.zoom > image.zoom ||
     (again.zoom === image.zoom && again.validTileCount > image.validTileCount);
   return better ? again : image;
@@ -184,6 +187,9 @@ export async function waybackContextCapture(
       mode: "auto",
       chosen: stepped ? { ...candidate, zoom: image.zoom } : candidate,
       ...(stepped ? { requestedZoom: image.requestedZoom } : {}),
+      ...(image.coverage != null
+        ? { coverage: Math.round(image.coverage * 1000) / 1000 }
+        : {}),
       reason: "pinned-version",
       candidates: [candidate],
       toleranceDays: IMAGERY_TOLERANCE_DAYS,

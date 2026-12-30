@@ -408,6 +408,11 @@ export class StockScanQueue {
       this.update(job, { current: scene.key });
       try {
         const image = await this.deps.capture(scene.image, lat, lon, radiusM);
+        // Nothing but missing or white tiles: "not seen", not a count of 0.
+        if (image.validTileCount === 0)
+          throw new Error(
+            "The archive has no image of the lot in this version.",
+          );
         const sweep = await this.deps.sweep(image, request.parameters);
         const stored = storedVehiclesOf(sweep, footprints);
         const smoothingM = blockSmoothingM(scene.image);

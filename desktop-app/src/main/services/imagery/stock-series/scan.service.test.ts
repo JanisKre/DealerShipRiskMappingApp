@@ -111,6 +111,8 @@ function queueWith(
   vehiclesByRelease: Record<number, number>,
   options: {
     failRelease?: number;
+    /** An archived version whose tiles are all white. */
+    blankRelease?: number;
     onCapture?: () => void;
     discover?: () => Promise<ImageryCandidate[]>;
     /** One cadastre building well west of the vehicles: a roof mask. */
@@ -160,7 +162,11 @@ function queueWith(
         lonSpan: 0,
         latSpan: 0,
         zoom: 20,
-        validTileCount: 4,
+        validTileCount:
+          options.blankRelease != null &&
+          img.wayback?.release === options.blankRelease
+            ? 0
+            : 4,
         tileCount: 4,
         // Which image: carried to the fake sweep below.
         // An archive flight by its year.
@@ -489,6 +495,20 @@ describe("image series scan", () => {
     // Only the failed image is counted again.
     expect(captures).toBe(1);
     expect(listScenes(site).every((s) => s.status === "done")).toBe(true);
+  });
+
+  it("keeps a white image as not seen, never as a count of 0", async () => {
+    const queue = queueWith(
+      IMAGES,
+      { 2024: 9, 2021: 0, 2018: 3 },
+      { blankRelease: 2021 },
+    );
+    run(queue);
+    await queue.idle();
+    expect(queue.progress(site)).toMatchObject({ state: "done", failed: 1 });
+    const blank = listScenes(site).find((s) => s.key.startsWith("2021"));
+    expect(blank?.status).toBe("failed");
+    expect(blank?.candidates).toBeUndefined();
   });
 
   it("stops after the image being counted and resumes from there", async () => {

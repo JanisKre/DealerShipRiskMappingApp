@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@renderer/store/appStore";
 import { eur, formatDateTime, formatTime, num } from "@renderer/lib/format";
+import { imageryFullSummary } from "@renderer/lib/imageryFormat";
 import { errorReason, notify } from "@renderer/lib/notify";
 import { Badge } from "@renderer/components/ui/badge";
 import { WIDE_WINDOW_PX, useMapStore } from "@renderer/store/mapStore";
@@ -137,12 +138,13 @@ function AutosaveController(): null {
  * the reviewer sees the effect of the decision without opening the site.
  */
 function BoundaryImpactToast(): null {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const impact = useAppStore((s) => s.boundaryImpact);
   const at = impact?.at;
   const showImpact = useEffectEvent(() => {
     if (!impact) return;
-    const { vehiclesBefore, vehiclesAfter, manualCount, eal } = impact;
+    const { vehiclesBefore, vehiclesAfter, manualCount, eal, changedImage } =
+      impact;
     const parts = [
       vehiclesAfter == null
         ? null
@@ -169,7 +171,16 @@ function BoundaryImpactToast(): null {
           }),
     ].filter(Boolean);
     notify.success(t("shell.boundaryImpact.title", { name: impact.name }), {
-      description: parts.join(" · "),
+      description: [
+        parts.join(" · "),
+        // The outline is not the only reason for the new count.
+        changedImage &&
+          t("shell.boundaryImpact.otherImage", {
+            image: imageryFullSummary(changedImage, t, i18n.language),
+          }),
+      ]
+        .filter(Boolean)
+        .join(". "),
     });
   });
   // Once per saved change.

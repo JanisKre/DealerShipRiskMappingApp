@@ -9,9 +9,11 @@ import {
   ThresholdSlider,
 } from "@renderer/components/dashboard/StockControls";
 import { num } from "@renderer/lib/format";
+import { imageryFullSummary } from "@renderer/lib/imageryFormat";
 import { notify } from "@renderer/lib/notify";
 import { useAppStore } from "@renderer/store/appStore";
 import { useMapStore } from "@renderer/store/mapStore";
+import { isOtherImage } from "./countedImage";
 import { PANEL_ACTION_CLASS, PANEL_HINT_CLASS } from "./panelStyles";
 import { thresholdPreviewKey, type RecountImage } from "./useMapImagery";
 
@@ -105,6 +107,9 @@ export function ThresholdPreviewControl({
   }
 
   const { sweep } = current;
+  // The automatic choice is made again for the preview.
+  const used = sweep.imagery?.chosen;
+  const otherImage = used && isOtherImage(used, target.candidate) ? used : null;
   const index = sweepIndex(sweep.thresholds, viewThreshold ?? sweep.threshold);
   const count = sweep.counts[index];
   const standardIndex = sweep.thresholds.indexOf(sweep.threshold);
@@ -123,10 +128,15 @@ export function ThresholdPreviewControl({
       />
       <p className="text-xs">
         <span className="font-medium tabular-nums">
-          {t("map.layerPanel.thresholdPreview.count", {
-            count,
-            vehicles: num(count),
-          })}
+          {otherImage
+            ? t("map.layerPanel.thresholdPreview.countOther", {
+                count,
+                vehicles: num(count),
+              })
+            : t("map.layerPanel.thresholdPreview.count", {
+                count,
+                vehicles: num(count),
+              })}
         </span>
         {index !== standardIndex && (
           <span className="text-muted-foreground">
@@ -138,6 +148,13 @@ export function ThresholdPreviewControl({
           </span>
         )}
       </p>
+      {otherImage && (
+        <p className="text-xs text-warning-foreground">
+          {t("map.layerPanel.thresholdPreview.otherImage", {
+            image: imageryFullSummary(otherImage, t, i18n.language),
+          })}
+        </p>
+      )}
       <p className={PANEL_HINT_CLASS}>
         {savedCount != null
           ? t("map.layerPanel.thresholdPreview.applies", {
