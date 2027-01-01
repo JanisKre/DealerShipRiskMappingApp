@@ -16,6 +16,9 @@ the project follows [Semantic Versioning](https://semver.org/).
 - **Coverage counts the end-to-end tests.** CI records which lines they run in
   the built app and adds them to those of the unit tests, with a limit of its
   own. Pages that only the end-to-end tests use no longer stand at 0 %.
+- **The training studio is tested.** Tests work the tile editor, the quick
+  check, the site tasks and every page as you would, with made-up sites: 99 %
+  of its lines run, before 19 %. The coverage limits rise with it.
 
 ## [0.9.1] – 2027-01-01
 

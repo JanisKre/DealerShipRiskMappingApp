@@ -23,6 +23,12 @@ description: Extend the repository's unit, coverage, smoke, and regression verif
   (`--shard`), and applies the coverage thresholds to all parts together in
   the job `verify`. `verify` and `platforms (…)` are the required checks: a
   new check job counts only once it stands in the `needs` of one of them.
+- Component tests opt in to jsdom per file. Renderer: `renderWithProviders`
+  (`src/renderer/src/test`), a fake `window.api`. Training studio:
+  `renderStudio` (`src/studio/test`), spies on `api`, made-up sites only; it
+  gives the canvases a size, `canvas().at(x, y)` says where an image point is
+  on screen, and `advance(ms)` lets time pass in steps, so that timers started
+  by an update run too.
 - Add an Electron smoke/E2E test when a user-visible workflow cannot be
   meaningfully verified by unit tests.
 - E2E tests start the app through `launchApp` in `e2e/app.ts`, which keeps

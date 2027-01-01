@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  * like the thresholds in vitest.config.ts: raise it when coverage rises, never
  * lower it to make a change pass.
  */
-export const MIN_LINES = 79.5;
+export const MIN_LINES = 83.5;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const posix = (path) => path.replaceAll("\\", "/");

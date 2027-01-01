@@ -4,6 +4,7 @@ import { cleanup, render, type RenderResult } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import i18n from "@renderer/i18n";
 import { TooltipProvider } from "@renderer/components/ui/tooltip";
+import { installBrowserPolyfills } from "./browserPolyfills";
 
 /**
  * Shared helper for component tests (jsdom, opt in per file with
@@ -51,48 +52,7 @@ export function installFakeApi(overrides: Partial<DrmApi> = {}): FakeApi {
   return api;
 }
 
-/** Radix and the map widgets expect browser APIs jsdom lacks. */
-function installBrowserPolyfills(): void {
-  const w = window as unknown as Record<string, unknown>;
-  if (!w.ResizeObserver) {
-    w.ResizeObserver = class {
-      observe(): void {
-        // no layout in jsdom
-      }
-      unobserve(): void {
-        // no layout in jsdom
-      }
-      disconnect(): void {
-        // no layout in jsdom
-      }
-    };
-  }
-  if (!window.matchMedia) {
-    window.matchMedia = ((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    })) as unknown as typeof window.matchMedia;
-  }
-  const proto = window.HTMLElement.prototype as unknown as Record<
-    string,
-    unknown
-  >;
-  proto.scrollIntoView ??= () => {};
-  proto.scrollTo ??= () => {};
-  proto.hasPointerCapture ??= () => false;
-  proto.setPointerCapture ??= () => {};
-  proto.releasePointerCapture ??= () => {};
-}
 installBrowserPolyfills();
-
-// Vitest runs without globals, so Testing Library cannot clean up by itself.
-afterEach(() => cleanup());
 
 // Vitest runs without globals, so Testing Library cannot clean up by itself.
 afterEach(() => cleanup());
