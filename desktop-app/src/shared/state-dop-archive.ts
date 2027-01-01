@@ -277,10 +277,14 @@ export function archiveCandidate(
 
 /**
  * The service that draws a state candidate: an archive year, a year of a
- * service published per year, or the state's current orthophoto.
+ * service published per year, or the state's current orthophoto (from its
+ * second endpoint where the candidate names it).
  */
 export function candidateStateService(
-  candidate: ImageryCandidate,
+  candidate: Pick<
+    ImageryCandidate,
+    "kind" | "state" | "vintage" | "archive" | "endpoint"
+  >,
 ): StateDopService | undefined {
   if (candidate.kind !== "state-dop" || !candidate.state) return undefined;
   if (candidate.archive) {
@@ -288,5 +292,9 @@ export function candidateStateService(
       ? archiveService(candidate.state, candidate.vintage)
       : undefined;
   }
-  return resolveStateService(candidate.state, candidate.vintage);
+  return resolveStateService(
+    candidate.state,
+    candidate.vintage,
+    candidate.endpoint,
+  );
 }

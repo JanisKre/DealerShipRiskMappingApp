@@ -5,6 +5,7 @@ import {
   HttpRequestError,
   fetchWithResilience,
   readBodyLimited,
+  type HttpRequestOptions,
 } from "../core/http.service";
 
 /**
@@ -42,7 +43,10 @@ export async function assertAllowedTileHost(
 /** One tile from the user's own server, checked, without redirects, capped. */
 export async function fetchCustomTile(
   url: string,
-  options: { timeoutMs?: number; retries?: number } = {},
+  options: Pick<
+    HttpRequestOptions,
+    "timeoutMs" | "retries" | "retryTimeouts"
+  > = {},
   resolve?: HostResolver,
 ): Promise<{
   status: number;

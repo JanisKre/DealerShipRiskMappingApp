@@ -13,6 +13,10 @@ import { ACCUMULATION_REINSURE_THRESHOLD_EUR } from "./constants";
 import { DEFAULT_RISK_PARAMETERS } from "./parameters";
 import type { RiskParameters } from "./types";
 import { EARTH_RADIUS_KM, haversineKm } from "./geo";
+import {
+  DETECTION_MAX_RESOLUTION_M,
+  STATE_DOP_SERVICES,
+} from "./imagery-sources";
 import { withoutDeclined } from "./review-scope";
 
 /** Returns the count used for underwriting, preferring a human adjustment. */
@@ -1217,6 +1221,67 @@ export function isCountUnavailable(
     Pick<DetectionResult, "evidence" | "manualVehicleCount"> | undefined,
 ): boolean {
   return isImageMissing(detection) && detection?.manualVehicleCount == null;
+}
+
+/** From this day on Baden-Württemberg's service answered with white tiles. */
+const BLANK_TILES_SINCE = "2026-12-01";
+
+/**
+ * Whether a stored count may come from a blank or partly blank image:
+ * versions up to 0.8.2 counted on whatever a state orthophoto service
+ * answered, also on plain white tiles. They stored no `imagery.coverage`;
+ * every later count has one, so blank tiles were told apart there. Doubted
+ * is every zero on such an image, and since December 2026 every count on a
+ * service known to have gaps (it has an `alternate` endpoint): a lot half
+ * white was counted too low. The count and the figures stay as stored; the
+ * site is only offered for a re-analysis.
+ */
+export function isDoubtfulImageCount(
+  detection: DetectionResult | undefined,
+): boolean {
+  const chosen = detection?.imagery?.chosen;
+  if (
+    !detection ||
+    chosen?.kind !== "state-dop" ||
+    detection.imagery?.coverage != null ||
+    detection.manualVehicleCount != null ||
+    isImageMissing(detection) ||
+    isAreaEstimatedDetection(detection)
+  )
+    return false;
+  if (detection.vehicleCount === 0) return true;
+  const hasGaps =
+    chosen.state != null &&
+    !chosen.archive &&
+    STATE_DOP_SERVICES[chosen.state]?.alternate != null;
+  return (
+    hasGaps && (detection.evidence?.retrievedAt ?? "") >= BLANK_TILES_SINCE
+  );
+}
+
+/**
+ * Whether a sharper image is probably to be had by asking again: the count was
+ * made on an image too coarse for the detector because the service of a better
+ * one did not answer. A place where that service has no image (`blank`,
+ * `partial`) is not meant; asking again changes nothing there.
+ */
+export function isOutageCount(detection: DetectionResult | undefined): boolean {
+  const imagery = detection?.imagery;
+  if (
+    !detection ||
+    !imagery ||
+    detection.manualVehicleCount != null ||
+    isImageMissing(detection) ||
+    isAreaEstimatedDetection(detection)
+  )
+    return false;
+  const { resolutionM } = imagery.chosen;
+  return (
+    (resolutionM == null || resolutionM > DETECTION_MAX_RESOLUTION_M) &&
+    (imagery.unavailable ?? []).some(
+      ({ gap }) => gap === "unreachable" || gap === "http-error",
+    )
+  );
 }
 
 /**

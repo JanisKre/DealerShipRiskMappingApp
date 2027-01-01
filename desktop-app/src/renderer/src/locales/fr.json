@@ -199,7 +199,8 @@
       "vehiclesSame_other": "{{formatted}} véhicules (inchangés)",
       "eal": "EAL grêle maintenant {{value}}",
       "noEal": "pas encore d’EAL grêle",
-      "manualKept": "Détection désormais {{detected}}, votre nombre {{manual}} reste valable"
+      "manualKept": "Détection désormais {{detected}}, votre nombre {{manual}} reste valable",
+      "otherImage": "L’image aérienne a aussi changé ({{image}}) : la différence ne vient pas seulement de la limite."
     },
     "autosavedAt": "Dernier enregistrement automatique : {{date}}"
   },
@@ -766,7 +767,7 @@
       "customShort": "Votre service d’imagerie, sinon automatique",
       "customNeedsConnect": "Connectez d’abord votre propre service d’imagerie sous Sources ci-dessous.",
       "modeHint": {
-        "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Les véhicules ne sont comptés que sur des images à 25 cm ou mieux, car sur des images plus grossières la détection en manque. Parmi elles, l’application prend la plus récente ; une image plus nette ayant au plus six mois de plus passe avant.",
+        "auto": "Dans {{count}} Länder, l’application utilise l’image aérienne officielle (orthophoto) à 10–20 cm par pixel au lieu de l’image satellite, le plus souvent à 30–50 cm. Les véhicules ne sont comptés que sur des images à 25 cm ou mieux, car sur des images plus grossières la détection en manque. Parmi elles, l’application prend la plus récente ; une image plus nette ayant au plus six mois de plus passe avant. Si une source n’a pas d’image d’un site, l’application prend la suivante, Esri en dernier.",
         "esri": "Utilise l’image d’Esri partout, même là où une image aérienne officielle est plus nette ou plus récente. En Allemagne, Esri n’a que 30–50 cm par pixel pour environ la moitié des concessionnaires ; la détection y compte environ 3 à 23 % de véhicules en moins selon la résolution.",
         "wms": "Utilise votre service d’imagerie partout où il fournit une image, sinon le choix automatique. La légende et chaque comptage indiquent la source utilisée."
       },
@@ -1155,7 +1156,7 @@
       },
       "imagery": {
         "what": "L’application compte les véhicules sur une image aérienne par site. « Automatique » prend l’image récente la plus nette : dans 15 Länder, l’image aérienne officielle à 10–20 cm par pixel. En Allemagne, Esri montre lui-même des images aériennes officielles pour environ la moitié des concessionnaires, le plus souvent de 2020/21, et seulement des images à 30–50 cm pour l’autre moitié (échantillon de 200 sites, novembre 2026).",
-        "when": "Presque jamais. « Esri World Imagery » pour comparer, ou brièvement si un service régional est en panne ; « Source personnelle » si vous disposez d’un service d’imagerie sous licence.",
+        "when": "Presque jamais. « Esri World Imagery » pour comparer ; si un service régional est en panne, « Automatique » change de source tout seul. « Source personnelle » si vous disposez d’un service d’imagerie sous licence.",
         "limits": "Plus l’image est grossière, moins la détection trouve de véhicules. Lors d’un test sur 20 terrains, par rapport aux images à 10 cm, l’application a compté environ 3 % de véhicules en moins à 30 cm, environ 10 % à 40 cm et environ 23 % à 50 cm. Les vraies images satellite sont en plus prises en oblique et peuvent s’écarter davantage."
       }
     }
@@ -1257,9 +1258,17 @@
       "imageryCountedOn": "Véhicules comptés sur",
       "imageryNotLoaded": "Aucune image aérienne n’a pu être chargée ; aucun véhicule n’a été compté.",
       "imageryNotLoadedFrom": "{{source}} n’a fourni aucune image aérienne ; aucun véhicule n’a été compté.",
+      "imageryCountedGap": "« {{name}} » n’a pas fourni d’image ici ; les véhicules ont été comptés sur « {{shown}} ».",
+      "imageryCountedPartial": "« {{name}} » n’a fourni ici qu’une partie de l’image ; les véhicules ont été comptés sur « {{shown}} ».",
+      "imageryIncomplete": "Image incomplète : seuls {{share}} de la zone ont une image. Le nombre de véhicules peut être trop bas.",
       "notCountedNoImage": "non compté, image indisponible",
       "attentionNoImageTitle": "Véhicules non comptés : image aérienne indisponible",
       "attentionNoImageDetail": "Aucune image aérienne n’a pu être chargée pendant l’analyse, la détection n’a donc pas été lancée. Ce n’est pas un comptage de 0. Relancez l’analyse du site ou saisissez le nombre de véhicules sous « Site & véhicules ».",
+      "attentionLowCountTitle": "Le nombre de véhicules est probablement trop bas",
+      "attentionLowCountDetail": "Le sinistre grêle attendu est alors trop bas aussi. Si vous connaissez le stock, saisissez le nombre à la main.",
+      "attentionLowCountOutage": "Le service de l’image plus nette n’a pas répondu pendant le comptage. Relancez l’analyse du site plus tard.",
+      "attentionDoubtfulImageTitle": "Le nombre de véhicules peut être trop bas : l’image aérienne était peut-être vide",
+      "attentionDoubtfulImageDetail": "Une version antérieure de l’application a compté ici sur l’image aérienne officielle. Certaines de ces images sont arrivées entièrement ou partiellement vides sans que l’application le remarque. Relancez l’analyse du site pour compter sur une image vérifiée.",
       "kpiVehiclesNoImage": "non compté, image indisponible",
       "imageryOfLot": "Image aérienne du terrain :",
       "imageryUnrecorded": "Source d'image du comptage non enregistrée (analyse antérieure à la sélection automatique) – relancer l'analyse pour obtenir la date de prise de vue.",
@@ -2112,7 +2121,13 @@
       "unlocatedHint": "Les lignes non localisées manquent dans tous les chiffres ci-dessous ; le rapport les mentionne à part. Elles figurent dans la liste des sites sur la carte.",
       "provisional_one": "Provisoire : {{count}} site sur {{total}} n’a pas encore de nombre de véhicules",
       "provisional_other": "Provisoire : {{count}} sites sur {{total}} n’ont pas encore de nombre de véhicules",
-      "provisionalHint": "L’EAL grêle ci-dessous n’additionne que les sites aux véhicules comptés et reste donc incomplète. L’exposition estimée d’après la surface est marquée ≈."
+      "provisionalHint": "L’EAL grêle ci-dessous n’additionne que les sites aux véhicules comptés et reste donc incomplète. L’exposition estimée d’après la surface est marquée ≈.",
+      "doubtfulImageTitle_one": "Veuillez réanalyser {{count}} site au nombre de véhicules douteux",
+      "doubtfulImageTitle_other": "Veuillez réanalyser {{count}} sites au nombre de véhicules douteux",
+      "outageHint_one": "Pour {{count}} site, le service de l’image aérienne plus nette n’a pas répondu et le comptage utilise une image plus grossière. Le nombre de véhicules est probablement trop bas.",
+      "outageHint_other": "Pour {{count}} sites, le service de l’image aérienne plus nette n’a pas répondu et le comptage utilise une image plus grossière. Le nombre de véhicules est probablement trop bas.",
+      "doubtfulImageHint_one": "Pour {{count}} site, une version antérieure de l’application a compté sur une image aérienne peut-être entièrement ou partiellement vide. Le nombre de véhicules peut être trop bas. Relancez son analyse.",
+      "doubtfulImageHint_other": "Pour {{count}} sites, une version antérieure de l’application a compté sur une image aérienne peut-être entièrement ou partiellement vide. Le nombre de véhicules peut être trop bas. Relancez leur analyse."
     },
     "exportPrecheck": {
       "unlocated_one": "{{count}} ligne non localisée",
@@ -2302,7 +2317,7 @@
       "imageryZoom": "Niveau de zoom",
       "imageryZoomRange": "{{zoom}} (source pour z{{min}}–{{max}})",
       "imageryRelease": "Version Esri",
-      "imageryHint": "Valable uniquement pour le centre de la carte à ce niveau de zoom. « Automatique » affiche l'image sur laquelle la détection de véhicules compte à cet endroit : la source la plus récente d'une résolution de 0,25 m ou plus fine ; une source plus nette l'emporte si elle a au plus 6 mois de plus. Les images Esri plus récentes mais moins nettes figurent dans l'archive Esri de la liste des versions d'image.",
+      "imageryHint": "Valable uniquement pour le centre de la carte à ce niveau de zoom. « Automatique » affiche l'image sur laquelle la détection de véhicules compte à cet endroit : la source la plus récente d'une résolution de 0,25 m ou plus fine ; une source plus nette l'emporte si elle a au plus 6 mois de plus. Une source sans image à cet endroit est ignorée. Les images Esri plus récentes mais moins nettes figurent dans l'archive Esri de la liste des versions d'image.",
       "imageryMoreDetails": "Plus de détails sur l’image",
       "imagerySourceLabel": "Source d'image",
       "imageryDateSource": "Source de la date",
@@ -2319,6 +2334,7 @@
         "newest": "source la plus récente assez nette pour compter les véhicules (0,25 m ou plus fin)",
         "sharper-within-tolerance": "plus nette, au plus 6 mois plus ancienne que la plus récente",
         "only-option": "seule source datée assez nette pour compter les véhicules",
+        "undated-state": "orthophoto officielle sans date connue, aucune source datée n’est assez nette",
         "no-dated-source": "aucune source datée – Esri par défaut",
         "no-sharp-source": "aucune source assez nette – Esri par défaut",
         "fixed-provider": "fixée dans les réglages",
@@ -2328,6 +2344,9 @@
       },
       "imageryAlternatives": "Alternatives vérifiées",
       "imageryOwnSourceGap": "La source personnelle « {{name}} » n'a pas d'image ici ; le choix automatique s'applique.",
+      "imagerySourceGap": "« {{name}} » ne fournit pas d’image ici ; « {{shown}} » est affichée.",
+      "imagerySourcePartial": "« {{name}} » ne fournit ici qu’une partie de l’image ; « {{shown}} » est affichée.",
+      "imageryOtherLevel": "Les véhicules ont été comptés à un niveau de zoom plus fin. D’autres niveaux de zoom peuvent montrer un autre vol.",
       "business": "Type d’affaire",
       "existingBusiness": "Portefeuille existant",
       "newBusiness": "Affaire nouvelle (+)",
@@ -2486,6 +2505,7 @@
       "countOnImageRunning": "Comptage des véhicules…",
       "countOnImageHint": "Recompte les véhicules sur l’image affichée. Le comptage enregistré ne change qu’après confirmation.",
       "countOnImageDone": "Compté sur cette image : {{to}} véhicules (avant {{from}})",
+      "countOnImageDoneOther": "Compté non pas sur l’image affichée mais sur {{image}} : {{to}} véhicules (avant {{from}})",
       "countOnImageCoarse": "L'image est plus grossière ({{resolution}} m) que ce que la détection compte de façon fiable (jusqu'à {{limit}} m) ; le nombre est probablement trop bas.",
       "countOnImageManualKept": "Votre comptage manuel ({{formatted}}) reste déterminant.",
       "countOnImageFailed": "Échec du comptage sur cette image",
@@ -2530,6 +2550,9 @@
         "hint": "Aperçu seulement : montre quels véhicules comptent avec un autre seuil de détection. Rien n’est enregistré.",
         "count_one": "{{vehicles}} véhicule sur cette image",
         "count_other": "{{vehicles}} véhicules sur cette image",
+        "countOther_one": "{{vehicles}} véhicule sur une autre image",
+        "countOther_other": "{{vehicles}} véhicules sur une autre image",
+        "otherImage": "Compté sur {{image}}. La carte montre une autre image : les points ne tombent pas forcément sur des véhicules.",
         "standard": "par défaut {{value}} : {{vehicles}}",
         "end": "Terminer l’aperçu",
         "failed": "L’aperçu du seuil a échoué",
@@ -2650,6 +2673,8 @@
       "reanalyzeEstimated_other": "Réanalyser {{count}} sites",
       "reanalyzeNoImage_one": "Réanalyser {{count}} site sans image",
       "reanalyzeNoImage_other": "Réanalyser {{count}} sites sans image",
+      "reanalyzeDoubtfulImage_one": "Réanalyser {{count}} site à l’image douteuse",
+      "reanalyzeDoubtfulImage_other": "Réanalyser {{count}} sites à l’image douteuse",
       "locatingTitle_one": "Localisation de {{count}} site…",
       "locatingTitle_other": "Localisation de {{count}} sites…",
       "locatingDescription": "Les adresses sont recherchées. Chaque site apparaît sur la carte dès qu’il est trouvé.",

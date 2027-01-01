@@ -1,6 +1,7 @@
 import { protocol } from "electron";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+import { isStateTileUrl } from "@shared/state-tile-route";
 
 /**
  * The renderer is served from its own `app://` scheme instead of `file://`
@@ -46,7 +47,9 @@ export const RENDERER_CSP = [
   "object-src 'none'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
+  // `app://bundle` by name for the state tiles of a dev run, whose page comes
+  // from http://localhost.
+  "img-src 'self' app://bundle data: https:",
   "connect-src 'self'",
 ].join("; ");
 
@@ -118,11 +121,44 @@ export function registerAppScheme(): void {
   ]);
 }
 
+export interface RendererServerOptions {
+  /** Answers the addresses below `/state-tile/` (state-tiles.service.ts). */
+  serveStateTile?: (rawUrl: string) => Promise<Response>;
+  /** The dev server's page, which loads its tiles from this scheme too. */
+  devRendererUrl?: string;
+}
+
+/**
+ * Whether a tile request comes from the app's own page. The scheme only
+ * exists in the app's own session; a page of another origin would name
+ * itself as the referrer. `app://bundle` pages send none.
+ */
+export function isOwnPageRequest(
+  referrer: string,
+  devRendererUrl?: string,
+): boolean {
+  return (
+    referrer === "" ||
+    referrer === "about:client" ||
+    isAppRendererUrl(referrer, devRendererUrl)
+  );
+}
+
 /** Serves the files of `rootDir` under `app://bundle/` (after ready). */
-export function serveRenderer(rootDir: string): void {
+export function serveRenderer(
+  rootDir: string,
+  { serveStateTile, devRendererUrl }: RendererServerOptions = {},
+): void {
   protocol.handle(APP_SCHEME, async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405 });
+    }
+    if (isStateTileUrl(request.url)) {
+      return serveStateTile &&
+        request.method === "GET" &&
+        isOwnPageRequest(request.referrer, devRendererUrl)
+        ? serveStateTile(request.url)
+        : new Response(null, { status: 404 });
     }
     const path = resolveAppPath(rootDir, request.url);
     if (!path) return new Response(null, { status: 404 });

@@ -2,7 +2,7 @@ import { isoDate } from "@renderer/lib/format";
 import { useEffect, useState } from "react";
 import type { TFunction } from "i18next";
 import type { AnalyzedDealership } from "@shared/types";
-import { haversineKm } from "@shared/risk-math";
+import { haversineKm, isDoubtfulImageCount } from "@shared/risk-math";
 import {
   useImagerySelection,
   type MapViewPoint,
@@ -16,8 +16,6 @@ import {
   CUSTOM_IMAGERY_LABEL,
   IMAGERY_MIN_SELECTION_ZOOM,
   IMAGERY_TOLERANCE_DAYS,
-  stateImageryDrawableAt,
-  stateTileTemplate,
   type ImageryCandidate,
   type ImagerySelection,
 } from "@shared/imagery-sources";
@@ -29,7 +27,13 @@ import {
   waybackCandidateForVersion,
   waybackTileTemplate,
 } from "@shared/imagery-wayback";
-import { candidateStateService } from "@shared/state-dop-archive";
+import {
+  countedImageAtView,
+  imageTiles,
+  isDrawableAt,
+  isFallbackDifference,
+  type ImageTiles,
+} from "./countedImage";
 import { useMapStore, type Basemap } from "@renderer/store/mapStore";
 import {
   SITE_IN_VIEW_PX,
@@ -43,8 +47,19 @@ export interface MapImagery {
   tileUrl: string;
   tileAttribution: string;
   tileMaxNativeZoom: number | undefined;
+  /**
+   * Credit of Esri's live mosaic while it belongs below the basemap: a state
+   * orthophoto has holes where its service has no image, and none may show
+   * the empty map. Null where the basemap stands alone.
+   */
+  underlayAttribution: string | null;
   /** The image the legend describes (counted, pinned or automatic). */
   shownImagery: ImagerySelection | null;
+  /**
+   * The selected site's vehicles were counted at a deeper zoom level of the
+   * shown image, and its levels can hold different flights.
+   */
+  otherLevelShown: boolean;
   /** Wayback versions at the map centre; null where no choice makes sense. */
   timeline: ImageryTimeline | null;
   timelineLoading: boolean;
@@ -79,7 +94,8 @@ export interface MapImagery {
   /**
    * The image the map shows, as a target for the threshold preview of the
    * selected site; null where it cannot be captured again (the own source,
-   * or a counted state orthophoto other than the automatic choice).
+   * or a counted state orthophoto other than the automatic choice). With
+   * `uncertain` it only names the image.
    */
   previewImage: RecountImage | null;
 }
@@ -100,6 +116,11 @@ export interface RecountImage {
   counted: ImageryCandidate | null;
   /** The area estimate used without a model cannot tell images apart. */
   modelMissing: boolean;
+  /**
+   * A new count could end on another image than this one, because a source
+   * is skipped where it has none: no preview "on this image" then.
+   */
+  uncertain?: boolean;
 }
 
 /**
@@ -131,8 +152,7 @@ export function useMapImagery({
   // answers with blank tiles there).
   const viewZoom = mapView?.zoom ?? 0;
   const imagery =
-    resolvedImagery?.chosen.kind === "state-dop" &&
-    !stateImageryDrawableAt(resolvedImagery.chosen.state, viewZoom)
+    resolvedImagery && !isDrawableAt(resolvedImagery.chosen, viewZoom)
       ? null
       : resolvedImagery;
   const pinnedWayback = useMapStore((s) => s.pinnedWayback);
@@ -266,13 +286,21 @@ export function useMapImagery({
     basemap === "satellite" && !customActive && detectionsShown && siteInView
       ? (selected?.detection?.imagery ?? null)
       : null;
-  const countedCandidate =
-    countedAvailable &&
-    ((countedAvailable.chosen.kind === "state-dop" &&
-      stateImageryDrawableAt(countedAvailable.chosen.state, viewZoom)) ||
-      countedAvailable.chosen.kind === "esri-wayback")
-      ? countedAvailable.chosen
-      : null;
+  // A zero that may come from a blank image has no dots to match and no image
+  // to compare with; the map then shows the automatic choice.
+  // Above zero the dots are drawn, also where the count may be too low.
+  const noDots =
+    selected?.detection?.vehicleCount === 0 &&
+    isDoubtfulImageCount(selected.detection);
+  const countedAtView = countedAvailable
+    ? countedImageAtView({
+        counted: countedAvailable,
+        noDots,
+        view: resolvedImagery,
+        viewZoom,
+      })
+    : null;
+  const countedCandidate = countedAtView?.image ?? null;
   // Shown instead of the automatic choice (unless the user pinned a version,
   // the own source is drawn or it is switched off in the version list), so the dots sit on the
   // cars they were counted from.
@@ -281,14 +309,26 @@ export function useMapImagery({
     useCountedImage &&
     !pinnedWayback &&
     !pinnedArchive;
-  const countedSelection = countedActive ? countedAvailable : null;
+  const countedSelection = countedActive
+    ? (countedAtView?.selection ?? null)
+    : null;
   const countedOn = countedActive ? countedCandidate : null;
-  const shownImagery = countedOn ? countedSelection : legendImagery;
+  // An own source without an image here concerns the map now, whatever image
+  // the vehicles were counted on.
+  const ownSourceGap = imageryLoading ? undefined : imagery?.fallbackFrom;
+  const shownImagery =
+    countedOn && countedSelection && ownSourceGap
+      ? { ...countedSelection, fallbackFrom: ownSourceGap }
+      : countedOn
+        ? countedSelection
+        : legendImagery;
 
   // Offered while the map shows another image of the selected site than the
   // one its vehicles were counted on (an archived version, or a newer
   // automatic choice); with the counted image shown there is nothing to do.
-  const countedImage = selected?.detection?.imagery?.chosen;
+  const countedImage = noDots
+    ? undefined
+    : selected?.detection?.imagery?.chosen;
   const shownCandidate = pinnedWayback
     ? pinnedCandidate
     : pinnedArchive
@@ -302,7 +342,7 @@ export function useMapImagery({
     ...pinnedWayback,
     zoom: Math.min(23, Math.round(pinnedCandidate?.zoom ?? mapView?.zoom ?? 0)),
   };
-  const recountImage: RecountImage | null =
+  const otherThanCounted: RecountImage | null =
     basemap === "satellite" &&
     !customActive &&
     siteInView &&
@@ -327,6 +367,17 @@ export function useMapImagery({
           modelMissing: selected.detection.model === "stub-area-heuristic",
         }
       : null;
+
+  // The automatic choice is made again for a new count, so the difference to
+  // the counted image must be more than a source that had no image once.
+  const uncertain =
+    pinnedWayback == null &&
+    pinnedArchive == null &&
+    imagery != null &&
+    !imageryLoading &&
+    selected?.detection?.imagery != null &&
+    isFallbackDifference(imagery, selected.detection.imagery);
+  const recountImage = uncertain ? null : otherThanCounted;
 
   // The threshold preview counts the image the map draws: a pinned version,
   // the counted image or the automatic choice. An archived version is asked
@@ -354,6 +405,7 @@ export function useMapImagery({
       wayback != null ||
       pinnedArchive != null ||
       countedOn == null ||
+      countedOn.kind === "esri" ||
       (autoCandidate != null && isSameImage(countedOn, autoCandidate));
     if (capturable) {
       previewImage = {
@@ -362,6 +414,8 @@ export function useMapImagery({
         candidate: drawnCandidate,
         counted: countedImage ?? null,
         modelMissing: selected.detection.model === "stub-area-heuristic",
+        // The counted image itself is what a new count ends on again.
+        ...(uncertain && countedOn == null ? { uncertain } : {}),
       };
     }
   }
@@ -386,7 +440,7 @@ export function useMapImagery({
       };
       if (selected && siteInView && !selectedMatches)
         selectedOffImage = countedImage ?? null;
-    } else if (recountImage) {
+    } else if (otherThanCounted) {
       offImageDetections = { all: false, except: null, only: selected!.id };
       selectedOffImage = countedImage ?? null;
     }
@@ -399,42 +453,27 @@ export function useMapImagery({
   // year, another provider's registration) land on roofs and empty stalls.
   let tileUrl = TILE_URLS[basemap];
   let tileAttribution = tileAttributions(t)[basemap];
-  // A state service without tiles above some zoom (Bayern: z19) is upscaled.
-  let stateMaxZoom: number | undefined;
+  let tiles: ImageTiles | null = null;
   if (basemap === "satellite") {
-    const chosen = imagery?.chosen;
-    const service = chosen ? candidateStateService(chosen) : undefined;
-    const countedService = countedOn
-      ? candidateStateService(countedOn)
-      : undefined;
-    const archiveService = pinnedArchive
-      ? candidateStateService(pinnedArchive)
-      : undefined;
+    const drawn = pinnedArchive ?? countedOn ?? imagery?.chosen;
     if (custom && customActive) {
       tileUrl = custom.url;
       tileAttribution = custom.attribution;
-    } else if (archiveService && pinnedArchive) {
-      tileUrl = stateTileTemplate(archiveService);
-      tileAttribution = escapeHtml(pinnedArchive.attribution);
-      stateMaxZoom = archiveService.maxZoom;
-    } else if (pinnedWayback) {
+    } else if (pinnedWayback && !pinnedArchive) {
       tileUrl = waybackTileTemplate(pinnedWayback.release);
       tileAttribution = esriCreditHtml(
         pinnedCandidate?.attribution ?? WAYBACK_ATTRIBUTION,
       );
-    } else if (countedService && countedOn) {
-      tileUrl = stateTileTemplate(countedService);
-      tileAttribution = escapeHtml(countedOn.attribution);
-      stateMaxZoom = countedService.maxZoom;
-    } else if (countedOn?.kind === "esri-wayback" && countedOn.wayback) {
-      tileUrl = waybackTileTemplate(countedOn.wayback.release);
-      tileAttribution = esriCreditHtml(countedOn.attribution);
-    } else if (service && chosen) {
-      tileUrl = stateTileTemplate(service);
-      tileAttribution = escapeHtml(chosen.attribution);
-      stateMaxZoom = service.maxZoom;
-    } else if (chosen?.kind === "esri") {
-      tileAttribution = esriCreditHtml(chosen.attribution);
+    } else if (drawn) {
+      tiles = imageTiles(drawn, viewZoom);
+      if (tiles) {
+        tileUrl = tiles.url;
+        tileAttribution = tiles.state
+          ? escapeHtml(drawn.attribution)
+          : esriCreditHtml(drawn.attribution);
+      } else if (drawn.kind === "esri") {
+        tileAttribution = esriCreditHtml(drawn.attribution);
+      }
     }
   }
 
@@ -444,8 +483,10 @@ export function useMapImagery({
     // OpenTopoMap publishes native tiles only through z17. Leaflet may still
     // zoom farther, but must upscale z17 instead of requesting the provider's
     // conspicuous "max zoom / layer = 17" error tiles.
-    tileMaxNativeZoom: basemap === "terrain" ? 17 : stateMaxZoom,
+    tileMaxNativeZoom: basemap === "terrain" ? 17 : tiles?.maxNativeZoom,
+    underlayAttribution: tiles?.state ? tileAttributions(t).satellite : null,
     shownImagery,
+    otherLevelShown: countedActive && countedAtView?.otherLevel === true,
     timeline: timelineEnabled ? imageryTimeline : null,
     timelineLoading: timelineEnabled && imageryTimelineLoading,
     timelineStale: timelineEnabled && imageryTimelineStale,

@@ -38,15 +38,15 @@ const AI: Section[] = [
     title: { en: "Providers", de: "Anbieter", fr: "Fournisseurs" },
     body: {
       en: [
-        "Under Settings → AI (optional) → “AI assistant” you choose OpenAI, Anthropic Claude, a local model (Ollama, LM Studio or llama.cpp on this computer) or your own server that speaks the OpenAI interface.",
+        "Under Settings → AI (optional) → “AI assistant” you choose OpenAI, Anthropic Claude, Google Gemini, a local model (Ollama, LM Studio or llama.cpp on this computer) or your own server that speaks the OpenAI interface.",
         "“Test connection” checks what the model can do: how much text it takes, whether it reads images and whether it answers in a structured form. Features a small local model cannot do are hidden instead of failing.",
       ],
       de: [
-        "Unter Einstellungen → KI (optional) → „KI-Assistent“ wählst du OpenAI, Anthropic Claude, ein lokales Modell (Ollama, LM Studio oder llama.cpp auf diesem Computer) oder einen eigenen Server mit OpenAI-Schnittstelle.",
+        "Unter Einstellungen → KI (optional) → „KI-Assistent“ wählst du OpenAI, Anthropic Claude, Google Gemini, ein lokales Modell (Ollama, LM Studio oder llama.cpp auf diesem Computer) oder einen eigenen Server mit OpenAI-Schnittstelle.",
         "„Verbindung testen“ prüft, was das Modell kann: wie viel Text es aufnimmt, ob es Bilder liest und ob es strukturiert antwortet. Funktionen, die ein kleines lokales Modell nicht beherrscht, werden ausgeblendet, statt zu scheitern.",
       ],
       fr: [
-        "Dans Réglages → IA (facultatif) → « Assistant IA », vous choisissez OpenAI, Anthropic Claude, un modèle local (Ollama, LM Studio ou llama.cpp sur cet ordinateur) ou votre propre serveur compatible avec l’interface d’OpenAI.",
+        "Dans Réglages → IA (facultatif) → « Assistant IA », vous choisissez OpenAI, Anthropic Claude, Google Gemini, un modèle local (Ollama, LM Studio ou llama.cpp sur cet ordinateur) ou votre propre serveur compatible avec l’interface d’OpenAI.",
         "« Tester la connexion » vérifie ce que sait faire le modèle : la quantité de texte acceptée, la lecture d’images et les réponses structurées. Les fonctions qu’un petit modèle local ne maîtrise pas sont masquées au lieu d’échouer.",
       ],
     },

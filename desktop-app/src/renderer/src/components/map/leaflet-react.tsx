@@ -305,6 +305,7 @@ export function TileLayer({
   url,
   opacity,
   attribution,
+  maxNativeZoom,
   ancestorFallback = false,
   eventHandlers,
   ...options
@@ -315,8 +316,8 @@ export function TileLayer({
   const layerRef = useRef<L.TileLayer | null>(null);
   // Layers of earlier URLs, kept under the current one until it has drawn.
   const retiredRef = useRef(new Set<L.TileLayer>());
-  // Options other than url, opacity and attribution are creation-time
-  // options; callers key the component when they change (see MapPage).
+  // Options other than url, maxNativeZoom, opacity and attribution are
+  // creation-time options; callers key the component when they change (see MapPage).
   const [initialOptions] = useState(() => options);
   const attributionRef = useRef(attribution);
   attributionRef.current = attribution;
@@ -326,6 +327,7 @@ export function TileLayer({
     const layerOptions = {
       ...initialOptions,
       attribution: attributionRef.current,
+      maxNativeZoom,
     };
     const grid = wmtsGridOfTemplate(url);
     const layer = grid
@@ -364,7 +366,7 @@ export function TileLayer({
       layerRef.current = null;
       retired.add(layer);
     };
-  }, [map, url, initialOptions, ancestorFallback]);
+  }, [map, url, maxNativeZoom, initialOptions, ancestorFallback]);
 
   // Unmount (declared after the effect above, so it runs after its cleanup).
   useEffect(() => {
@@ -390,7 +392,7 @@ export function TileLayer({
 
   useEffect(() => {
     layerRef.current?.setOpacity(opacity ?? 1);
-  }, [opacity, url]);
+  }, [opacity, url, maxNativeZoom]);
 
   return null;
 }

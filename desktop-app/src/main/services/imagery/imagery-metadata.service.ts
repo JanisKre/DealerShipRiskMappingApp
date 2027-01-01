@@ -26,6 +26,8 @@ export async function getEsriImageryMetadata(
       const res = await fetchWithResilience(
         buildEsriIdentifyUrl(lat, lon, zoom),
         {},
+        // Every site waits for this answer: not again after a time-out.
+        { retryTimeouts: false },
       );
       if (!res.ok) throw new Error(`Esri imagery metadata ${res.status}`);
       return parseEsriIdentify(await readJsonLimited(res), zoom);

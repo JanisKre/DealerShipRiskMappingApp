@@ -95,7 +95,10 @@ Relevant security properties already in place:
   server), but the main process lets window requests through only to the
   basemap, state orthophoto/cadastre and Wayback hosts and the configured
   tile server (`src/shared/renderer-image-hosts.ts`). Images the main
-  process downloads are decoded only if they are PNG, JPEG or WebP
+  process downloads are decoded only if they are PNG, JPEG or WebP.
+  State orthophoto tiles reach the map through the main process
+  (`app://bundle/state-tile/…`): the address names a registered state
+  service, year and tile, never a URL, and anything else is a 404
 - Imported spreadsheets are read in a separate `utilityProcess` with a 1 GB
   heap limit and a timeout; an archive may unpack to at most 256 MB and hold
   5,000 files. Portfolio files, hail models and stored vehicle data have

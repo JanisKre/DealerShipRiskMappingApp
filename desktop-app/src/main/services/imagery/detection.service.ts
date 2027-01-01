@@ -14,7 +14,10 @@ import type {
 } from "@shared/types";
 import { DomainError, type DomainErrorCode } from "@shared/domain-errors";
 import {
+  alternateEndpointLimitations,
+  flightIndexLimitations,
   describeImagerySelection,
+  IMAGERY_FULL_COVERAGE,
   unstatedResolutionLimitations,
   type ImageryCandidate,
   type ImagerySelection,
@@ -40,6 +43,7 @@ import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import {
   AREA_ESTIMATE_DETECTOR,
   COUNTED_ON_PREFIX,
+  isAreaEstimatedDetection,
   isImageMissing,
   NO_IMAGE_METHOD,
 } from "@shared/risk-math";
@@ -685,7 +689,9 @@ export class OnnxYoloDetector implements VehicleDetector {
    * but grey fallback tiles (`hasNoImagery`).
    */
   private noImage(
-    tiles: Partial<Pick<AerialCapture, "validTileCount" | "tileCount">> = {},
+    tiles: Partial<
+      Pick<AerialCapture, "validTileCount" | "tileCount" | "coverage">
+    > = {},
   ): DetectionResult {
     return {
       vehicleCount: 0,
@@ -700,7 +706,9 @@ export class OnnxYoloDetector implements VehicleDetector {
         fallbackUsed: true,
         limitations: [
           "No aerial image was available for inference",
-          ...coverageLimitations(tiles, { failedWindows: 0, windows: 0 }),
+          ...(tiles.coverage
+            ? tooLittleImageLimitations(tiles.coverage)
+            : coverageLimitations(tiles, { failedWindows: 0, windows: 0 })),
         ],
       },
     };
@@ -1019,6 +1027,8 @@ export class OnnxYoloDetector implements VehicleDetector {
         limitations: [
           ...coarseImageryLimitations(sourceResolutionM),
           ...unstatedResolutionLimitations(capturedImage(image)),
+          ...alternateEndpointLimitations(capturedImage(image)),
+          ...flightIndexLimitations(capturedImage(image)),
           ...coverageLimitations(image, windows),
           ...captureZoomLimitations(image),
           "Accuracy depends on imagery resolution and capture date",
@@ -1054,9 +1064,9 @@ function withBoxes(
 }
 
 /**
- * Whether an image has no pixels to count on: none at all, or a mosaic in
- * which not one tile loaded (every tile the grey fallback, as in an imagery
- * outage). Counting on grey would report "no vehicles" where the truth is
+ * Whether an image has no pixels to count on: none at all, or a mosaic
+ * without a tile (an imagery outage, or an image that shows less than half of
+ * the place, which the capture passes on empty, `seenOrGrey`). Counting on grey would report "no vehicles" where the truth is
  * "not seen".
  */
 export function hasNoImagery(image: AerialImage): boolean {
@@ -1066,6 +1076,49 @@ export function hasNoImagery(image: AerialImage): boolean {
     image.height === 0 ||
     (image as Partial<AerialCapture>).validTileCount === 0
   );
+}
+
+/** There was some image, but not enough to count on. */
+function tooLittleImageLimitations(coverage: number): string[] {
+  return [
+    `Only ${Math.round(coverage * 100)} % of the place has an image, too little to count vehicles on`,
+  ];
+}
+
+/**
+ * Whether "0 vehicles" on an image is not a finding: part of its middle is
+ * missing, and that is where the lot is. A gap further out leaves the zero
+ * standing, and vehicles that were found stay a count, with the missing tiles
+ * among its limitations.
+ */
+export function isUnseenZero(
+  vehicleCount: number,
+  image: Partial<Pick<AerialCapture, "centreCoverage">>,
+): boolean {
+  return (
+    vehicleCount === 0 && (image.centreCoverage ?? 1) < IMAGERY_FULL_COVERAGE
+  );
+}
+
+/** `detection` as "not seen" instead of a count of 0. */
+function asUnseen(detection: DetectionResult): DetectionResult {
+  if (!detection.evidence) return detection;
+  return {
+    ...detection,
+    vehicleCount: 0,
+    confidence: 0,
+    boxes: undefined,
+    evidence: {
+      ...detection.evidence,
+      method: NO_IMAGE_METHOD,
+      confidence: 0,
+      fallbackUsed: true,
+      limitations: [
+        "No vehicles found, but part of the image around the site is missing; not a count of 0",
+        ...detection.evidence.limitations,
+      ],
+    },
+  };
 }
 
 /**
@@ -1100,7 +1153,9 @@ export function coverageLimitations(
   const valid = image.validTileCount ?? tiles;
   if (tiles > 0 && valid < tiles) {
     out.push(
-      `${tiles - valid} of ${tiles} image tiles missing (filled grey); vehicles there are not counted`,
+      `${tiles - valid} of ${tiles} image tiles missing ` +
+        `(${Math.max(1, Math.round((1 - valid / tiles) * 100))} % of the image); ` +
+        "the vehicle count is likely too low where the image is missing",
     );
   }
   if (windows.failedWindows > 0) {
@@ -1238,11 +1293,21 @@ export function isModelAvailable(): boolean {
  * Records which image a detection was made on. The selection goes onto the
  * result for the UI, and a one-line summary onto the evidence limitations so
  * reports and memos that only read `evidence` still carry the capture date.
+ * With `image`, a count of 0 beside a hole in its middle becomes "not seen"
+ * (`isUnseenZero`); it is decided here because only the count inside the
+ * boundary is the site's.
  */
 export function attachImageryProvenance(
-  detection: DetectionResult,
+  counted: DetectionResult,
   imagery: ImagerySelection | undefined,
+  image: Partial<Pick<AerialCapture, "centreCoverage">> = {},
 ): DetectionResult {
+  const detection =
+    isUnseenZero(counted.vehicleCount, image) &&
+    !isImageMissing(counted) &&
+    !isAreaEstimatedDetection(counted)
+      ? asUnseen(counted)
+      : counted;
   if (!imagery) return detection;
   // Nothing was counted on an image that did not load.
   const line = isImageMissing(detection)

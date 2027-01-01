@@ -2,7 +2,8 @@ import { join, resolve, sep } from "node:path";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({ protocol: {} }));
+const mocks = vi.hoisted(() => ({ handle: vi.fn() }));
+vi.mock("electron", () => ({ protocol: { handle: mocks.handle } }));
 
 import {
   APP_ENTRY_URL,
@@ -10,6 +11,7 @@ import {
   isAppRendererUrl,
   RENDERER_CSP,
   resolveAppPath,
+  serveRenderer,
 } from "./app-protocol";
 
 const root = resolve("/opt/app/out/renderer");
@@ -25,6 +27,47 @@ describe("app renderer origin (IPC sender check)", () => {
     expect(isAppRendererUrl("app://other/index.html")).toBe(false);
     expect(isAppRendererUrl("file:///etc/passwd")).toBe(false);
     expect(isAppRendererUrl("not a url")).toBe(false);
+  });
+});
+
+describe("state tiles", () => {
+  const TILE = "app://bundle/state-tile/BW/primary/0/0/0/18/1/1";
+  const serveStateTile = vi.fn(async () => new Response("tile"));
+  /** What the scheme answers a request, from a page of `referrer`. */
+  const ask = async (
+    url: string,
+    { method = "GET", referrer = "" } = {},
+  ): Promise<number> => {
+    mocks.handle.mockClear();
+    serveStateTile.mockClear();
+    serveRenderer(root, {
+      serveStateTile,
+      devRendererUrl: "http://localhost:5173",
+    });
+    const handler = mocks.handle.mock.calls[0][1] as (
+      request: object,
+    ) => Promise<Response>;
+    return (await handler({ url, method, referrer })).status;
+  };
+
+  it("go to their handler, everything else to the files", async () => {
+    expect(await ask(TILE)).toBe(200);
+    expect(serveStateTile).toHaveBeenCalledWith(TILE);
+    await ask("app://bundle/assets/missing.js");
+    expect(serveStateTile).not.toHaveBeenCalled();
+  });
+
+  it("are for the app's own page, in dev runs as well", async () => {
+    expect(await ask(TILE, { referrer: "app://bundle/index.html" })).toBe(200);
+    expect(await ask(TILE, { referrer: "http://localhost:5173/" })).toBe(200);
+    expect(await ask(TILE, { referrer: "https://evil.example/" })).toBe(404);
+    expect(serveStateTile).not.toHaveBeenCalled();
+    expect(await ask(TILE, { method: "POST" })).toBe(405);
+    expect(await ask(TILE, { method: "HEAD" })).toBe(404);
+  });
+
+  it("are allowed by name, since a dev page is not of this origin", () => {
+    expect(RENDERER_CSP).toMatch(/img-src [^;]*app:\/\/bundle/);
   });
 });
 

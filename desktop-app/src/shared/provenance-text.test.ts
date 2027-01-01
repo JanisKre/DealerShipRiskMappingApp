@@ -45,6 +45,38 @@ describe("provenanceText", () => {
     );
   });
 
+  it("names the sources tried before the one counted on", () => {
+    const stored =
+      "Vehicles counted on Esri World Imagery (Vivid Advanced) (2025-06-18, 0.5 m, z19; selection: no-sharp-source)" +
+      '; own source "Amt "A"" has no image at this location (not reachable)' +
+      '; tried first: "DOP20 Baden-Württemberg" (blank tile, outside its coverage), "DOP20 Baden-Württemberg" second endpoint (image incomplete here)';
+    expect(provenanceText(stored, "de")).toBe(
+      "Fahrzeuge gezählt auf Esri World Imagery (Vivid Advanced) (Aufnahme 18.06.2025, Auflösung 0,5 m, keine ausreichend scharfe Quelle)" +
+        '; die eigene Quelle „Amt "A"“ hat hier kein Bild (nicht erreichbar)' +
+        "; zuerst versucht: DOP20 Baden-Württemberg (leeres Bild, außerhalb der Abdeckung), DOP20 Baden-Württemberg, zweiter Zugang (Bild hier unvollständig)",
+    );
+    expect(provenanceText(stored, "fr")).toMatch(
+      / ; essayé d’abord : DOP20 Baden-Württemberg \(image vide, hors de la couverture\), DOP20 Baden-Württemberg, second accès \(image incomplète ici\)$/,
+    );
+  });
+
+  it("names blank tiles of a state service and a missing part of the image", () => {
+    const stored =
+      "Vehicles counted on DOP20 Bayern (unknown capture date, 0.2 m, z19; selection: undated-state)" +
+      '; tried first: "DOP20 Baden-Württemberg" (blank tiles)';
+    expect(provenanceText(stored, "de")).toBe(
+      "Fahrzeuge gezählt auf DOP20 Bayern (Aufnahmedatum unbekannt, Auflösung 0,2 m, amtliches Luftbild ohne bekanntes Datum, keine datierte Quelle ist scharf genug)" +
+        "; zuerst versucht: DOP20 Baden-Württemberg (leere Kacheln)",
+    );
+    expect(provenanceText(stored, "fr")).toContain("(tuiles vides)");
+    const missing =
+      "48 of 120 image tiles missing (40 % of the image); the vehicle count is likely too low where the image is missing";
+    expect(provenanceText(missing, "de")).toBe(
+      "40 % des Bildes fehlen (48 von 120 Kacheln); wo das Bild fehlt, ist die Fahrzeugzahl wahrscheinlich zu niedrig",
+    );
+    expect(provenanceText(missing, "fr")).toMatch(/^40 % de l’image manquent/);
+  });
+
   it("names sources in words, not by code (UW-10)", () => {
     expect(provenanceText("MANUAL", "de")).toBe("Manuell gezeichnet");
     expect(provenanceText("Postcode hail zones", "de")).toBe("PLZ-Hagelzonen");

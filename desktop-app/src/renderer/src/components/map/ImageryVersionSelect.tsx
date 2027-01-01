@@ -392,11 +392,13 @@ export function ImageryVersionSelect({
         />
       )}
       {recountImage && <CountOnShownImage target={recountImage} />}
-      {previewImage && !previewImage.candidate.archive && (
-        // An archive flight shows its stored count; a live preview would
-        // count the automatic image instead.
-        <ThresholdPreviewControl target={previewImage} />
-      )}
+      {previewImage &&
+        !previewImage.candidate.archive &&
+        !previewImage.uncertain && (
+          // An archive flight shows its stored count; a live preview would
+          // count the automatic image instead.
+          <ThresholdPreviewControl target={previewImage} />
+        )}
     </div>
   );
 }

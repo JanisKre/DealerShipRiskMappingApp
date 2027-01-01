@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FLIGHT_INDEX_SILENT_NOTE, lon2tile } from "@shared/imagery-sources";
 import {
   emptyImageryMetadata,
   type ImageryMetadata,
@@ -9,8 +10,10 @@ const mocks = vi.hoisted(() => ({
   fetchWithResilience: vi.fn(),
   getEsriImageryMetadata: vi.fn(),
   customImageryCoverage: vi.fn(),
+  loadTile: vi.fn(),
 }));
 
+vi.mock("./tile-load", () => ({ loadTile: mocks.loadTile }));
 vi.mock("../core/settings.service", () => ({ getSettings: mocks.getSettings }));
 vi.mock("../core/http.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../core/http.service")>()),
@@ -31,11 +34,14 @@ vi.mock("../core/cache.service", () => ({
 
 import {
   parseBkgFlightInfo,
+  possibleStates,
   stateCandidate,
   selectImageryForDetection,
   selectImageryForView,
   tileSourceForCandidate,
+  type TileSource,
 } from "./imagery-source.service";
+import { forgetSourceFailures, recordSourceDown } from "./source-health";
 
 function esriMeta(
   zoom: number,
@@ -150,7 +156,10 @@ describe("selectImageryForDetection", () => {
           ? emptyImageryMetadata("esri", 20)
           : esriMeta(19, "2025-06-22", 0.5),
     );
-    mocks.fetchWithResilience.mockResolvedValue({ ok: false, status: 503 });
+    // The index answers, without a record at the point.
+    mocks.fetchWithResilience.mockResolvedValue(
+      Response.json({ type: "FeatureCollection", features: [] }),
+    );
 
     const selection = await selectImageryForDetection(48.137, 11.575);
 
@@ -184,6 +193,111 @@ describe("selectImageryForDetection", () => {
     mocks.fetchWithResilience.mockRejectedValue(new Error("offline"));
     const selection = await selectImageryForDetection(51.2277, 6.7735);
     expect(selection.chosen.kind).toBe("esri");
+  });
+
+  describe("when the BKG index does not answer", () => {
+    const coarseEsri = (): void => {
+      mocks.getEsriImageryMetadata.mockImplementation(
+        async (_lat: number, _lon: number, zoom: number) =>
+          zoom === 20
+            ? emptyImageryMetadata("esri", 20)
+            : esriMeta(19, "2025-06-22", 0.34),
+      );
+    };
+    let warn: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      coarseEsri();
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      return () => warn.mockRestore();
+    });
+
+    it("offers the state orthophoto undated, and logs the failure", async () => {
+      mocks.fetchWithResilience.mockResolvedValue({ ok: false, status: 503 });
+      const { chosen, reason, candidates } = await selectImageryForDetection(
+        48.6774815,
+        9.195263,
+      );
+      expect(chosen).toMatchObject({
+        id: "dop:BW",
+        capturedAt: null,
+        dateSource: "none",
+        note: FLIGHT_INDEX_SILENT_NOTE,
+      });
+      expect(reason).toBe("undated-state");
+      expect(candidates.map((c) => c.id)).toEqual([
+        "esri:z19",
+        "dop:BW",
+        "dop:BY",
+      ]);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("flight index did not answer"),
+        expect.stringContaining("503"),
+      );
+    });
+
+    it("takes an error report for no answer, and no record for an answer", async () => {
+      mocks.fetchWithResilience.mockResolvedValue(
+        Response.json({ error: "overloaded" }),
+      );
+      const failed = await selectImageryForDetection(48.6774815, 9.195263);
+      expect(failed.chosen.id).toBe("dop:BW");
+      mocks.fetchWithResilience.mockResolvedValue(
+        Response.json({ features: [] }),
+      );
+      const empty = await selectImageryForDetection(48.6774815, 9.195263);
+      expect(empty.candidates.map((c) => c.kind)).toEqual(["esri"]);
+    });
+
+    it("dates it from the state's own flight-date layer", async () => {
+      mocks.fetchWithResilience.mockImplementation(async (url: string) => {
+        if (url.includes("geodatenzentrum")) throw new Error("timed out");
+        return new Response("Bildflugdatum = '11.05.2025'");
+      });
+      const { chosen } = await selectImageryForDetection(51.2277, 6.7735);
+      expect(chosen).toMatchObject({
+        id: "dop:NW",
+        capturedAt: "2025-05-11",
+        dateSource: "state-flight-index",
+      });
+    });
+
+    it("prefers a sharp dated Esri image", async () => {
+      mocks.fetchWithResilience.mockRejectedValue(new Error("timed out"));
+      mocks.getEsriImageryMetadata.mockResolvedValue(
+        esriMeta(20, "2023-06-01", 0.15),
+      );
+      const { chosen } = await selectImageryForDetection(48.6774815, 9.195263);
+      expect(chosen.kind).toBe("esri");
+    });
+
+    it("repeats the lookup once, and asks only briefly after a failure", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        mocks.fetchWithResilience.mockRejectedValue(new Error("timed out"));
+        await selectImageryForDetection(48.6774815, 9.195263);
+        await selectImageryForDetection(48.6774815, 9.195263);
+        vi.setSystemTime(Date.now() + 2 * 60_000);
+        await selectImageryForDetection(48.6774815, 9.195263);
+        const asked = mocks.fetchWithResilience.mock.calls
+          .filter(([url]) => String(url).includes("geodatenzentrum"))
+          .map(([, , options]) => [options.timeoutMs, options.retries]);
+        expect(asked).toEqual([
+          [6000, 1],
+          [3000, 0],
+          [6000, 1],
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("finds every state a point can lie in, the smallest box first", () => {
+      expect(possibleStates(52.52, 13.41)).toEqual(["BE", "BB"]);
+      expect(possibleStates(49.24, 6.99)).toEqual(["SL", "RP"]);
+      expect(possibleStates(48.137, 11.575)).toEqual(["BY"]);
+      expect(possibleStates(48.86, 2.35)).toEqual([]);
+    });
   });
 
   it("never consults state services in fixed Esri mode", async () => {
@@ -270,6 +384,8 @@ describe("selectImageryForDetection", () => {
 describe("selectImageryForView", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetSourceFailures();
+    mocks.loadTile.mockResolvedValue({ ok: true });
     mocks.getSettings.mockReturnValue({ satelliteProvider: "auto" });
     mocks.getEsriImageryMetadata.mockResolvedValue(
       esriMeta(17, "2025-06-18", 0.34),
@@ -356,7 +472,203 @@ describe("selectImageryForView", () => {
   });
 });
 
+describe("selectImageryForView where a state source has no image", () => {
+  const LAT = 48.4974718;
+  const LON = 9.1524614;
+  /** The tiles with an image: endpoint, zoom, column offset to the centre. */
+  let hasImage: (
+    endpoint: "wms" | "wmts",
+    z: number,
+    offset: number,
+  ) => boolean;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forgetSourceFailures();
+    mocks.getSettings.mockReturnValue({ satelliteProvider: "auto" });
+    mocks.getEsriImageryMetadata.mockResolvedValue(
+      esriMeta(19, "2025-06-18", 0.5),
+    );
+    mocks.fetchWithResilience.mockImplementation(async () =>
+      bkgResponse("BW", "2023-08-18"),
+    );
+    mocks.loadTile.mockImplementation(
+      async (source: TileSource, z: number, y: number, x: number) =>
+        hasImage(
+          source.url(z, y, x).includes("WMTS_LGL-BW") ? "wmts" : "wms",
+          z,
+          x - lon2tile(LON, z),
+        )
+          ? { ok: true }
+          : { ok: false, gap: "blank", down: false },
+    );
+  });
+
+  it("asks for five tiles of a source that has them all", async () => {
+    hasImage = () => true;
+    const view = await selectImageryForView(LAT, LON, 18);
+    expect(view.chosen).toMatchObject({ id: "dop:BW", zoom: 18 });
+    expect(view.chosen.endpoint).toBeUndefined();
+    expect(view.unavailable).toBeUndefined();
+    expect(mocks.loadTile).toHaveBeenCalledTimes(5);
+    const columns = mocks.loadTile.mock.calls.map((c) => c[3] as number);
+    // Spread over the view, about 660 pixels wide.
+    expect(Math.max(...columns) - Math.min(...columns)).toBeGreaterThan(1);
+  });
+
+  it("draws the second endpoint, under the same id, and says so", async () => {
+    hasImage = (endpoint) => endpoint === "wmts";
+    const view = await selectImageryForView(LAT, LON, 19);
+    expect(view.chosen).toMatchObject({
+      id: "dop:BW",
+      endpoint: "alternate",
+      zoom: 19,
+    });
+    expect(view.chosen.drawZoom).toBeUndefined();
+    expect(view.unavailable).toEqual([
+      { id: "dop:BW", label: "DOP20 Baden-Württemberg", gap: "blank" },
+    ]);
+  });
+
+  it.each([18, 19])(
+    "draws its z20 tiles at z%i, and keeps the view's zoom",
+    async (zoom) => {
+      hasImage = (endpoint, z) => endpoint === "wmts" && z === 20;
+      const view = await selectImageryForView(LAT, LON, zoom);
+      expect(view.chosen).toMatchObject({
+        id: "dop:BW",
+        endpoint: "alternate",
+        drawZoom: 20,
+        zoom,
+      });
+      expect(view.unavailable?.map((u) => u.endpoint)).toEqual([undefined]);
+    },
+  );
+
+  it.each([15, 16, 17])(
+    "falls to Esri at z%i, three or more levels above its tiles",
+    async (zoom) => {
+      hasImage = (endpoint, z) => endpoint === "wmts" && z === 20;
+      const view = await selectImageryForView(LAT, LON, zoom);
+      expect(view.chosen).toMatchObject({ kind: "esri", zoom });
+      expect(view.chosen.drawZoom).toBeUndefined();
+      expect(mocks.loadTile.mock.calls.every((c) => c[1] === zoom)).toBe(true);
+    },
+  );
+
+  it("names both endpoints when Esri is drawn instead", async () => {
+    hasImage = () => false;
+    const view = await selectImageryForView(LAT, LON, 18);
+    expect(view.chosen.kind).toBe("esri");
+    // Esri's 0.5 m scene is all that is left, and it is not sharp enough.
+    expect(view.reason).toBe("no-sharp-source");
+    const label = "DOP20 Baden-Württemberg";
+    expect(view.unavailable).toEqual([
+      { id: "dop:BW", label, gap: "blank" },
+      { id: "dop:BW", label, endpoint: "alternate", gap: "blank" },
+    ]);
+  });
+
+  it("is not put off by a single white tile, a roof for instance", async () => {
+    hasImage = (_endpoint, _z, offset) => offset !== 0;
+    const roof = await selectImageryForView(LAT, LON, 20);
+    expect(roof.chosen.endpoint).toBeUndefined();
+    expect(roof.chosen.kind).toBe("state-dop");
+    // At the edge of a white block the tile on one side is blank as well.
+    hasImage = (endpoint, _z, offset) => endpoint === "wmts" || offset > 0;
+    const edge = await selectImageryForView(LAT, LON, 20);
+    expect(edge.chosen.endpoint).toBe("alternate");
+  });
+
+  it("draws the endpoint with the most of the view", async () => {
+    // The first one has the centre and the west only (site 181, z19).
+    hasImage = (endpoint, _z, offset) => endpoint === "wmts" || offset <= 0;
+    const view = await selectImageryForView(LAT, LON, 19);
+    expect(view.chosen.endpoint).toBe("alternate");
+    expect(view.unavailable).toEqual([
+      expect.objectContaining({ id: "dop:BW", gap: "partial" }),
+    ]);
+    // The same part from both: the first one stays.
+    hasImage = (_endpoint, _z, offset) => offset <= 0;
+    const tie = await selectImageryForView(LAT, LON, 19);
+    expect(tie.chosen.endpoint).toBeUndefined();
+    expect(tie.unavailable).toBeUndefined();
+  });
+
+  it("leaves Esri where only the centre has an image", async () => {
+    hasImage = (_endpoint, _z, offset) => offset === 0;
+    const view = await selectImageryForView(LAT, LON, 19);
+    expect(view.chosen.kind).toBe("esri");
+    expect(view.unavailable?.map((u) => u.gap)).toEqual(["partial", "partial"]);
+  });
+
+  it("does not wait for a service that is known to be down", async () => {
+    hasImage = () => true;
+    const primary = (await selectImageryForView(LAT, LON, 18)).chosen;
+    recordSourceDown(tileSourceForCandidate(primary).cacheId, LAT, LON);
+    mocks.loadTile.mockClear();
+    const view = await selectImageryForView(LAT, LON, 18);
+    expect(view.chosen.endpoint).toBe("alternate");
+    expect(view.unavailable?.[0].gap).toBe("unreachable");
+    expect(mocks.loadTile).toHaveBeenCalledTimes(5);
+  });
+
+  it("goes on to the next possible state when the index does not answer", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.fetchWithResilience.mockRejectedValue(new Error("timed out"));
+    mocks.loadTile.mockImplementation(
+      async (source: TileSource, z: number, y: number, x: number) =>
+        source.url(z, y, x).includes("lgl-bw")
+          ? { ok: false, gap: "blank", down: false }
+          : { ok: true },
+    );
+    // Neu-Ulm: in the boxes of both states.
+    const view = await selectImageryForView(48.39, 10.01, 18);
+    expect(view.chosen).toMatchObject({
+      id: "dop:BY",
+      zoom: 18,
+      note: FLIGHT_INDEX_SILENT_NOTE,
+    });
+    expect(view.reason).toBe("undated-state");
+    expect(view.unavailable?.map((u) => [u.id, u.endpoint])).toEqual([
+      ["dop:BW", undefined],
+      ["dop:BW", "alternate"],
+    ]);
+    const counted = await selectImageryForDetection(48.39, 10.01);
+    expect(counted.reason).toBe(view.reason);
+    warn.mockRestore();
+  });
+
+  it("checks Sachsen at the deepest level its server keeps ready", async () => {
+    mocks.fetchWithResilience.mockImplementation(async (url: string) =>
+      url.includes("geosn")
+        ? new Response("Datum: 07.04.2024")
+        : bkgResponse("SN", "2024-04-07"),
+    );
+    hasImage = () => true;
+    const view = await selectImageryForView(51.05, 13.74, 20);
+    expect(view.chosen).toMatchObject({ id: "dop:SN", zoom: 20 });
+    expect(mocks.loadTile.mock.calls[0][1]).toBe(18);
+  });
+});
+
 describe("tileSourceForCandidate", () => {
+  it("gives the second endpoint a cache of its own", () => {
+    mocks.getSettings.mockReturnValue({});
+    const primary = stateCandidate(
+      { state: "BW", flightDate: "2023-08-18" },
+      20,
+    )!;
+    const alternate = tileSourceForCandidate({
+      ...primary,
+      endpoint: "alternate",
+    });
+    expect(alternate.cacheId).not.toBe(tileSourceForCandidate(primary).cacheId);
+    expect(alternate.url(20, 3, 7)).toMatch(
+      /WMTS_LGL-BW.*:20&TILEROW=3&TILECOL=7$/,
+    );
+  });
+
   it("routes state candidates to the state service with a distinct cache id", () => {
     mocks.getSettings.mockReturnValue({});
     const source = tileSourceForCandidate({

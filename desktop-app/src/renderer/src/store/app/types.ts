@@ -20,6 +20,7 @@ import type { RunRecord } from "@shared/agent-runs";
 import type { DealerCase } from "@shared/dealer-case";
 import type { Proposal } from "@shared/proposals";
 import type { RenewalMatchBy } from "@shared/renewal";
+import type { ImageryCandidate } from "@shared/imagery-sources";
 import type { WaybackImage } from "@shared/imagery-wayback";
 import type { HandCount } from "@shared/hand-count";
 import type { AiCommentary } from "@shared/ai-commentary";
@@ -39,6 +40,11 @@ export interface VehicleRecount {
   ealAfter: number | null;
   /** Detections the roof mask dropped on the new image (null: no mask). */
   roofRemoved: number | null;
+  /**
+   * The image counted on: the automatic choice is made again for a count
+   * and can end on another image than the one in view.
+   */
+  image: ImageryCandidate | null;
   previous: {
     detection: DetectionResult;
     risk: AnalyzedDealership["risk"];
@@ -148,6 +154,8 @@ export interface AppState {
     /** A count entered by hand: it stays in force over the new detection. */
     manualCount: number | null;
     eal: number | null;
+    /** The image of the new count, when the count before used another one. */
+    changedImage: ImageryCandidate | null;
     at: number;
   } | null;
   /** Previous manual boundary states, newest state last. */

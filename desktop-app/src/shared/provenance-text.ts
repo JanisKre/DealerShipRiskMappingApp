@@ -236,6 +236,11 @@ const IMAGE_CHOICE: Record<string, Texts & { en: string }> = {
     en: "no source that is sharp enough",
     fr: "aucune source assez nette",
   },
+  "undated-state": {
+    de: "amtliches Luftbild ohne bekanntes Datum, keine datierte Quelle ist scharf genug",
+    en: "official orthophoto without a known date, no dated source is sharp enough",
+    fr: "orthophoto officielle sans date connue, aucune source datée n’est assez nette",
+  },
   "fixed-provider": {
     de: "in den Einstellungen festgelegte Quelle",
     en: "source fixed in the settings",
@@ -264,6 +269,11 @@ const OWN_SOURCE_GAP: Record<string, Texts & { en: string }> = {
     en: "blank image, outside its coverage",
     fr: "image vide, hors de la couverture",
   },
+  "blank tiles": {
+    de: "leere Kacheln",
+    en: "blank tiles",
+    fr: "tuiles vides",
+  },
   "not reachable": {
     de: "nicht erreichbar",
     en: "not reachable",
@@ -278,6 +288,11 @@ const OWN_SOURCE_GAP: Record<string, Texts & { en: string }> = {
     de: "Antwort ist kein Bild",
     en: "answer is not an image",
     fr: "la réponse n’est pas une image",
+  },
+  "image incomplete here": {
+    de: "Bild hier unvollständig",
+    en: "image incomplete here",
+    fr: "image incomplète ici",
   },
 };
 
@@ -1171,6 +1186,22 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    /^Only (\d+) % of the place has an image, too little to count vehicles on$/,
+    {
+      de: "Nur für {1:n} % des Ortes gibt es ein Bild; das reicht nicht, um Fahrzeuge zu zählen",
+      en: "Only {1:n}% of the place has an image; that is too little to count vehicles on",
+      fr: "Une image n’existe que pour {1:n} % du lieu ; c’est trop peu pour compter les véhicules",
+    },
+  ],
+  [
+    "No vehicles found, but part of the image around the site is missing; not a count of 0",
+    {
+      de: "Keine Fahrzeuge gefunden, aber ein Teil des Bildes um den Standort fehlt; das ist keine Zählung mit dem Ergebnis 0",
+      en: "No vehicles found, but part of the image around the site is missing; this is not a count of 0",
+      fr: "Aucun véhicule trouvé, mais une partie de l’image autour du site manque ; ce n’est pas un comptage égal à 0",
+    },
+  ],
+  [
     "Accuracy depends on imagery resolution and capture date",
     {
       de: "Die Genauigkeit hängt von Bildauflösung und Aufnahmedatum ab",
@@ -1216,6 +1247,22 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
+    "Image from the state service's second endpoint; its capture date comes from the flight index and can differ from the image shown",
+    {
+      de: "Das Bild kommt vom zweiten Zugang des Landesdienstes; das Aufnahmedatum stammt aus dem Verzeichnis der amtlichen Bildflüge und kann vom gezeigten Bild abweichen",
+      en: "The image comes from the second endpoint of the state service; its capture date is taken from the index of official survey flights and can differ from the image shown",
+      fr: "L’image vient du second accès du service du Land ; la date de prise de vue provient de l’index des vols officiels et peut différer de l’image affichée",
+    },
+  ],
+  [
+    "Capture date unknown: the index of official survey flights did not answer; the state service was chosen by location",
+    {
+      de: "Aufnahmedatum unbekannt: Das Verzeichnis der amtlichen Bildflüge hat nicht geantwortet; der Landesdienst wurde nach der Lage gewählt",
+      en: "Capture date unknown: the index of official survey flights did not answer; the state service was chosen by location",
+      fr: "Date de prise de vue inconnue : l’index des vols officiels n’a pas répondu ; le service du Land a été choisi d’après l’emplacement",
+    },
+  ],
+  [
     /^Image captured at z(\d+) instead of the chosen z(\d+) \(fewer than half its tiles loaded\); vehicles are harder to recognise and the count may be too low$/,
     {
       de: "Das Bild wurde gröber geladen als gewählt, weil weniger als die Hälfte der Kacheln ankam; Fahrzeuge sind schwerer zu erkennen, die Zahl kann zu niedrig sein",
@@ -1223,6 +1270,15 @@ const LIMITATIONS: Rule[] = [
       fr: "L’image a été chargée moins finement que prévu, car moins de la moitié des tuiles est arrivée ; les véhicules sont plus difficiles à reconnaître et le nombre peut être trop bas",
     },
   ],
+  [
+    /^(\d+) of (\d+) image tiles missing \((\d+) % of the image\); the vehicle count is likely too low where the image is missing$/,
+    {
+      de: "{3:n} % des Bildes fehlen ({1:n} von {2:n} Kacheln); wo das Bild fehlt, ist die Fahrzeugzahl wahrscheinlich zu niedrig",
+      en: "{3:n} % of the image is missing ({1:n} of {2:n} tiles); the vehicle count is likely too low where the image is missing",
+      fr: "{3:n} % de l’image manquent ({1:n} tuiles sur {2:n}) ; là où l’image manque, le nombre de véhicules est probablement trop bas",
+    },
+  ],
+  // Stored by versions up to 0.8.2.
   [
     /^(\d+) of (\d+) image tiles missing \(filled grey\); vehicles there are not counted$/,
     {
@@ -1264,7 +1320,7 @@ const LIMITATIONS: Rule[] = [
     },
   ],
   [
-    /^Vehicles counted on (.+) \(([^,;()]+)(?:, ([\d.]+) m)?, z(\d+)(, stepped down from z\d+)?; selection: ([\w-]+)\)(?:; own source "(.+)" has no image at this location \((.+)\))?$/,
+    /^Vehicles counted on (.+) \(([^,;()]+)(?:, ([\d.]+) m)?, z(\d+)(, stepped down from z\d+)?; selection: ([\w-]+)\)(?:; own source "(.+?)" has no image at this location \(([^()]+)\))?(?:; tried first: (.+))?$/,
     (g, locale) => {
       const taken = /^\d/.test(g[2] ?? "")
         ? say(
@@ -1309,16 +1365,41 @@ const LIMITATIONS: Rule[] = [
         `Vehicles counted on ${g[1]} (${facts})`,
         `Véhicules comptés sur ${g[1]} (${facts})`,
       );
-      if (!g[7]) return line;
       const gap = word(OWN_SOURCE_GAP, g[8], locale);
+      const own = g[7]
+        ? say(
+            locale,
+            `; die eigene Quelle „${g[7]}“ hat hier kein Bild (${gap})`,
+            `; the own source “${g[7]}” has no image here (${gap})`,
+            ` ; la source propre « ${g[7]} » n’a pas d’image ici (${gap})`,
+          )
+        : "";
+      const tried = [
+        ...(g[9] ?? "").matchAll(/"([^"]+)"( second endpoint)? \(([^()]+)\)/g),
+      ]
+        .map(([, label, second, why]) => {
+          const endpoint = second
+            ? say(
+                locale,
+                ", zweiter Zugang",
+                ", second endpoint",
+                ", second accès",
+              )
+            : "";
+          return `${label}${endpoint} (${word(OWN_SOURCE_GAP, why, locale)})`;
+        })
+        .join(", ");
       return (
         line +
-        say(
-          locale,
-          `; die eigene Quelle „${g[7]}“ hat hier kein Bild (${gap})`,
-          `; the own source “${g[7]}” has no image here (${gap})`,
-          ` ; la source propre « ${g[7]} » n’a pas d’image ici (${gap})`,
-        )
+        own +
+        (tried
+          ? say(
+              locale,
+              `; zuerst versucht: ${tried}`,
+              `; tried first: ${tried}`,
+              ` ; essayé d’abord : ${tried}`,
+            )
+          : "")
       );
     },
   ],

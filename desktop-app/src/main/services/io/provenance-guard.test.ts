@@ -6,6 +6,7 @@ import { hasProvenanceText, provenanceText } from "@shared/provenance-text";
 import { sourceLabel } from "@shared/natcat-catalog";
 import {
   describeImagerySelection,
+  ImageryGapSchema,
   ImagerySelectionReasonSchema,
   OwnSourceGapSchema,
   type ImagerySelection,
@@ -274,6 +275,29 @@ describe("provenance texts built from lists", () => {
         expect(de).toContain("23.05.2026");
         expect(de).not.toContain(reason);
         expect(de).not.toMatch(/own source|not reachable|HTTP error|image/);
+      }
+  });
+
+  it("cover every gap of a source tried first, on both endpoints", () => {
+    for (const gap of ImageryGapSchema.options)
+      for (const endpoint of [undefined, "alternate"] as const) {
+        const line = describeImagerySelection({
+          mode: "auto",
+          chosen: {
+            label: "Esri World Imagery",
+            capturedAt: "2025-06-18",
+            resolutionM: 0.5,
+            zoom: 19,
+          },
+          reason: "no-sharp-source",
+          candidates: [],
+          unavailable: [{ id: "dop:BW", label: "DOP20 BW", endpoint, gap }],
+        } as unknown as ImagerySelection);
+        const de = provenanceText(line, "de");
+        expect(de).toContain("zuerst versucht: DOP20 BW");
+        expect(de).not.toMatch(
+          /tried first|endpoint|reachable|HTTP|image|undefined/,
+        );
       }
   });
 

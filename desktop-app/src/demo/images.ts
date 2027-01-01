@@ -2,6 +2,9 @@ import {
   ancestorTile,
   type TileCoords,
 } from "../renderer/src/components/map/tileFallback";
+import { buildStateTileUrl } from "@shared/imagery-sources";
+import { candidateStateService } from "@shared/state-dop-archive";
+import { parseStateTileUrl } from "@shared/state-tile-route";
 import { tileKey } from "./hash";
 
 /**
@@ -89,10 +92,25 @@ export function enlargedTile(
   return null;
 }
 
+/**
+ * The app asks its own main process for state orthophoto tiles
+ * (`app://bundle/state-tile/…`); a browser has none, and the recording holds
+ * the services' tiles. This is the service's address of such a tile, and any
+ * other address as it is.
+ */
+export function serviceTileUrl(url: string): string {
+  const request = parseStateTileUrl(url);
+  const service = request && candidateStateService(request.candidate);
+  return service
+    ? buildStateTileUrl(service, request.z, request.x, request.y)
+    : url;
+}
+
 export function demoTileUrl(
-  original: string,
+  address: string,
   tiles: Readonly<Record<string, string>>,
 ): string {
+  const original = serviceTileUrl(address);
   if (!/^https?:\/\//i.test(original)) return original;
   let parsed: URL;
   try {
@@ -108,18 +126,14 @@ export function demoTileUrl(
   return (tile && basemapTile(tile, tiles)) ?? MISSING;
 }
 
+type SetSrc = (this: HTMLImageElement, value: string) => void;
+
 /** Points every image the page loads at the recorded tiles. */
 export async function rewriteImageUrls(): Promise<void> {
   const response = await fetch(`${import.meta.env.BASE_URL}tiles.json`);
   const tiles = (await response.json()) as Record<string, string>;
-  const src = Object.getOwnPropertyDescriptor(
-    HTMLImageElement.prototype,
-    "src",
-  );
-  if (!src?.set || !src.get) return;
-  const setSrc = src.set;
   const latest = new WeakMap<HTMLImageElement, string>();
-  const show = (image: HTMLImageElement, value: string): void => {
+  onImageSrc((image, value, setSrc) => {
     latest.set(image, value);
     const part = enlargedTile(value, tiles);
     if (!part) {
@@ -141,11 +155,30 @@ export async function rewriteImageUrls(): Promise<void> {
     };
     parent.onerror = () => setSrc.call(image, MISSING);
     setSrc.call(parent, part.url);
-  };
+  });
+}
+
+/** While recording, state tiles load from the services themselves. */
+export function loadServiceTiles(): void {
+  onImageSrc((image, value, setSrc) => {
+    setSrc.call(image, serviceTileUrl(value));
+  });
+}
+
+/** Hands every image address the page sets to `show` instead. */
+function onImageSrc(
+  show: (image: HTMLImageElement, value: string, setSrc: SetSrc) => void,
+): void {
+  const src = Object.getOwnPropertyDescriptor(
+    HTMLImageElement.prototype,
+    "src",
+  );
+  if (!src?.set || !src.get) return;
+  const setSrc: SetSrc = src.set;
   Object.defineProperty(HTMLImageElement.prototype, "src", {
     ...src,
     set(this: HTMLImageElement, value: string) {
-      show(this, String(value));
+      show(this, String(value), setSrc);
     },
   });
   const setAttribute = Element.prototype.setAttribute;
@@ -155,7 +188,7 @@ export async function rewriteImageUrls(): Promise<void> {
     value: string,
   ) {
     if (this instanceof HTMLImageElement && name.toLowerCase() === "src") {
-      show(this, String(value));
+      show(this, String(value), setSrc);
       return;
     }
     setAttribute.call(this, name, value);

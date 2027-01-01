@@ -728,7 +728,7 @@ describe("OnnxYoloDetector without imagery", () => {
     expect(result.boxes).toBeUndefined();
     expect(result.evidence?.fallbackUsed).toBe(true);
     expect(result.evidence?.limitations).toContain(
-      "9 of 9 image tiles missing (filled grey); vehicles there are not counted",
+      "9 of 9 image tiles missing (100 % of the image); the vehicle count is likely too low where the image is missing",
     );
 
     const sweep = await detector.detectSweep(grey);
@@ -830,7 +830,7 @@ describe("coverageLimitations", () => {
         { failedWindows: 1, windows: 9 },
       ),
     ).toEqual([
-      "2 of 20 image tiles missing (filled grey); vehicles there are not counted",
+      "2 of 20 image tiles missing (10 % of the image); the vehicle count is likely too low where the image is missing",
       "1 of 9 detection windows failed; vehicles there are not counted",
     ]);
   });

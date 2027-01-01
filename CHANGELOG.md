@@ -9,6 +9,31 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
+  (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
+
+### Changed
+
+- **Hail model: loss per vehicle by lot size.** A model can state that the
+  average loss per vehicle falls with the number of vehicles on the lot (model
+  format 2). The EAL, the accumulation and the range over archived counts use
+  it. Installed models keep working unchanged.
+- **Hail model: scatter of the losses.** A model can hold how the losses of
+  single hits scatter around their mean, and which storms hits outside the
+  radar footprints belong to (model format 3). The gross EAL is then limited
+  to the maximum indemnity per event (the usual value of the model where none
+  is entered), and the net EAL is the mean over the scatter after deductible
+  and maximum indemnity. Changing one of the two scores the location again.
+  Installed models of formats 1 and 2 give the same results as before.
+- **Texts of the hail EAL name the hail model** when it was used for every
+  location shown: the ⓘ of the EAL tile no longer describes the postcode table
+  then, and a location says that its zone only sets the score. The number of
+  vehicles is always the app's own count, never the one reported in an import.
+
+## [0.9.0] – 2026-12-30
+
+### Security
+
 - **Updates have to be signed by the maintainer.** The app offers a new
   version only with a valid signature made with a key that is not on GitHub,
   and compares the downloaded installer with it before it runs. While a
@@ -123,28 +148,13 @@ the project follows [Semantic Versioning](https://semver.org/).
   the evaluation set (so far Claude Opus 5.6). The app shows what it understood
   and what is open there; every step is started by the user.
 - **AI evaluation with the key saved in the app:** `npm run eval:ai --
---from-app` (macOS, app started from the repository) scores the frozen cases
+  --from-app` (macOS, app started from the repository) scores the frozen cases
   with the provider, model and key from the settings; the database is only
   read, and the program is in no release. First result for "goal in one
   sentence" in `docs/agentic-workflows.md`.
 
 ### Changed
 
-- **Hail model: loss per vehicle by lot size.** A model can state that the
-  average loss per vehicle falls with the number of vehicles on the lot (model
-  format 2). The EAL, the accumulation and the range over archived counts use
-  it. Installed models keep working unchanged.
-- **Hail model: scatter of the losses.** A model can hold how the losses of
-  single hits scatter around their mean, and which storms hits outside the
-  radar footprints belong to (model format 3). The gross EAL is then limited
-  to the maximum indemnity per event (the usual value of the model where none
-  is entered), and the net EAL is the mean over the scatter after deductible
-  and maximum indemnity. Changing one of the two scores the location again.
-  Installed models of formats 1 and 2 give the same results as before.
-- **Texts of the hail EAL name the hail model** when it was used for every
-  location shown: the ⓘ of the EAL tile no longer describes the postcode table
-  then, and a location says that its zone only sets the score. The number of
-  vehicles is always the app's own count, never the one reported in an import.
 - **Detection benchmark:** labels that a tile seam cuts are joined where they
   meet on the seam, so neighbouring cars in slanted rows no longer count as
   one; a self-test checks the rule against known counts. Second labels on one
@@ -166,6 +176,27 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Hail EAL of 0 because the aerial image was empty.** Since December 2026 the
+  orthophoto service of Baden-Württemberg answers with white tiles at most
+  places (60 of 65 locations of the sample portfolio). The app took white for
+  an image, counted 0 vehicles and showed an EAL of 0.
+  - Empty tiles no longer count as an image. If a source has none, or does not
+    answer, the app takes the next one: the state's second service where there
+    is one, then Esri. The location's detail and the reports name the source
+    that had no image, and say when an image is incomplete.
+  - If no source has an image, the result is "not counted", never 0.
+  - The map no longer turns white when you zoom in: a state tile without an
+    image is left out, and Esri's image shows in the gap.
+  - Coarse Esri images (0.3–0.5 m) are now only the last resort: at 23
+    locations counted on both sources the model found 45 % (about 0.3 m) and
+    26 % (0.5 m) of the vehicles it found at 0.2 m. The location's detail says
+    when a count is likely too low for this reason.
+  - A failed lookup of the flight dates no longer drops the sharp state image.
+  - If the sharp source did not answer and the count uses a coarse image, the
+    dashboard offers the location for a new analysis.
+  - **Existing portfolios:** a zero counted by an earlier version may be wrong,
+    and so may a low count in Baden-Württemberg since December 2026. The
+    dashboard offers these locations for a new analysis with one button.
 - In portfolios with more than 200 open locations, the screening run reported
   too few locations as not asked by the AI.
 - **Vehicle stock over time:** coarse flights of the state archives (NRW until
@@ -3031,7 +3062,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.9.0
 [0.8.2]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.2
 [0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1
 [0.8.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.0

@@ -83,6 +83,23 @@ describe("completeCapture", () => {
     expect(image.validTileCount).toBe(8);
   });
 
+  it("keeps a good coarser image over an empty one at the full zoom", async () => {
+    // The second try fell into an outage: z20, and not a single tile.
+    const good = { zoom: 19, validTileCount: 9, tileCount: 9 };
+    const empty = { zoom: 20, validTileCount: 0, tileCount: 9 };
+    const capture = (): ReturnType<typeof completeCapture> =>
+      completeCapture(candidate(63124, "2024-06-01", 0.15), 51, 13.7, 125);
+    mocks.aerialImageForContextFrom
+      .mockResolvedValueOnce(good)
+      .mockResolvedValueOnce(empty);
+    expect(await capture()).toBe(good);
+    // And the other way round.
+    mocks.aerialImageForContextFrom
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce(good);
+    expect(await capture()).toBe(good);
+  });
+
   it("asks again when the capture fell back to a coarser zoom", async () => {
     // Too many tiles failed at z20 the first time: the capture is z19.
     mocks.aerialImageForContextFrom

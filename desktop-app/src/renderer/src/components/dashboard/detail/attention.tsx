@@ -8,6 +8,7 @@ import {
 } from "@renderer/components/ui/alert";
 import { Button } from "@renderer/components/ui/button";
 import { isoDate } from "@renderer/lib/format";
+import { lowCountReasons } from "@renderer/lib/imageryFormat";
 import {
   IMAGERY_STALE_AFTER_YEARS,
   imageryAgeYears,
@@ -16,6 +17,8 @@ import {
   countedImageDate,
   isAreaEstimatedDetection,
   isCountUnavailable,
+  isDoubtfulImageCount,
+  isOutageCount,
 } from "@shared/risk-math";
 import { hasEalBasis } from "@shared/estimates";
 import { sharedLots } from "@shared/shared-lots";
@@ -145,6 +148,35 @@ export function buildAttention(
       title: t("dashboard.detailDialog.attentionNoImageTitle"),
       detail: t("dashboard.detailDialog.attentionNoImageDetail"),
       ...(reanalyze
+        ? { action: { label: t("review.reanalyze"), run: reanalyze } }
+        : {}),
+    });
+  }
+  // Counted before blank images were told apart (up to 0.8.2).
+  if (isDoubtfulImageCount(d.detection)) {
+    items.push({
+      key: "doubtfulImage",
+      tone: "warning",
+      title: t("dashboard.detailDialog.attentionDoubtfulImageTitle"),
+      detail: t("dashboard.detailDialog.attentionDoubtfulImageDetail"),
+      ...(reanalyze
+        ? { action: { label: t("review.reanalyze"), run: reanalyze } }
+        : {}),
+    });
+  }
+  const lowCount = lowCountReasons(d.detection, t);
+  const outage = isOutageCount(d.detection);
+  if (lowCount.length > 0) {
+    items.push({
+      key: "lowCount",
+      tone: "warning",
+      title: t("dashboard.detailDialog.attentionLowCountTitle"),
+      detail: `${lowCount.join(" ")} ${t(
+        outage
+          ? "dashboard.detailDialog.attentionLowCountOutage"
+          : "dashboard.detailDialog.attentionLowCountDetail",
+      )}`,
+      ...(outage && reanalyze
         ? { action: { label: t("review.reanalyze"), run: reanalyze } }
         : {}),
     });

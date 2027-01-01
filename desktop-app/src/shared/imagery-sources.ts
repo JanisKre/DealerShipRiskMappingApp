@@ -128,6 +128,17 @@ export interface StateDopService {
     label: string;
     resolutionM?: number;
   }>;
+  /**
+   * A second official endpoint of the same product, asked where the first
+   * one has no image. A capture uses one endpoint, never tiles of both: they
+   * can hold different flights. `drawZooms` are deeper levels the map may
+   * draw scaled down where the endpoint has no tile at the map's own zoom.
+   */
+  alternate?: {
+    kind: "xyz";
+    url: string;
+    drawZooms?: readonly number[];
+  };
 }
 
 /**
@@ -147,6 +158,14 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
       resolutionM: 0.2,
       attribution: "© LGL-BW ({year}), dl-de/by-2-0",
       license: "dl-de/by-2-0",
+      // In December 2026 the WMS answered plain white (HTTP 200) at 60 of 65
+      // sample sites. The WMTS had the image at z20 for 62 of them, but
+      // mostly white tiles at z18 and z19.
+      alternate: {
+        kind: "xyz",
+        url: "https://owsproxy.lgl-bw.de/owsproxy/ows/WMTS_LGL-BW_ATKIS_DOP_20_C?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=DOP_20_C&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&FORMAT=image/jpeg&TILEMATRIX=GoogleMapsCompatible:{z}&TILEROW={y}&TILECOL={x}",
+        drawZooms: [20],
+      },
     },
     BY: {
       state: "BY",
@@ -360,13 +379,21 @@ export const STATE_DOP_SERVICES: Partial<Record<GermanState, StateDopService>> =
 
 /**
  * The service of a state as it serves one flight year: the matching entry of
- * `vintages` (layer, URL, label), else the service as registered.
+ * `vintages` (layer, URL, label), else the service as registered. With
+ * `endpoint: "alternate"` the same product from its second endpoint, or
+ * undefined where the state has none.
  */
 export function resolveStateService(
   state: GermanState,
   vintage?: number,
+  endpoint?: "alternate",
 ): StateDopService | undefined {
   const service = STATE_DOP_SERVICES[state];
+  if (endpoint === "alternate") {
+    if (!service?.alternate) return undefined;
+    const { kind, url } = service.alternate;
+    return { ...service, kind, url, layer: undefined, wmts: undefined };
+  }
   if (!service || vintage == null || !service.vintages) return service;
   const match = service.vintages.find((v) => v.year === vintage);
   if (!match) return service;
@@ -424,21 +451,31 @@ export function stateAttribution(
 
 const EARTH_HALF_CIRCUMFERENCE = Math.PI * 6378137;
 
+/** Position of a longitude in XYZ (Web Mercator) tile columns. */
+export function lon2tileExact(lon: number, zoom: number): number {
+  return ((lon + 180) / 360) * 2 ** zoom;
+}
+
 /** XYZ (Web Mercator) tile column containing a longitude. */
 export function lon2tile(lon: number, zoom: number): number {
-  return Math.floor(((lon + 180) / 360) * 2 ** zoom);
+  return Math.floor(lon2tileExact(lon, zoom));
 }
 
 /** XYZ (Web Mercator) tile row containing a latitude (row 0 is north). */
 export function lat2tile(lat: number, zoom: number): number {
-  return Math.floor(
+  return Math.floor(lat2tileExact(lat, zoom));
+}
+
+/** Position of a latitude in XYZ (Web Mercator) tile rows. */
+export function lat2tileExact(lat: number, zoom: number): number {
+  return (
     ((1 -
       Math.log(
         Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180),
       ) /
         Math.PI) /
       2) *
-      2 ** zoom,
+    2 ** zoom
   );
 }
 
@@ -636,6 +673,13 @@ export const ImageryCandidateSchema = z.object({
    * site's own count.
    */
   archive: z.literal(true).optional(),
+  /** Served by the state service's second endpoint (`alternate`). */
+  endpoint: z.literal("alternate").optional(),
+  /**
+   * Map view only: the level whose tiles have the image here, when it is not
+   * the map's own zoom (drawn scaled down).
+   */
+  drawZoom: z.number().int().optional(),
   /** Full Esri record for Esri candidates. */
   esri: ImageryMetadataSchema.optional(),
   /** Archived World Imagery version, for `esri-wayback` candidates. */
@@ -696,6 +740,8 @@ export const ImagerySelectionReasonSchema = z.enum([
   "only-option",
   "no-dated-source",
   "no-sharp-source",
+  /** A state orthophoto without a date: no dated source is sharp enough. */
+  "undated-state",
   "fixed-provider",
   "overview-zoom",
   /** A Wayback version chosen by the user for display. */
@@ -724,6 +770,16 @@ const OWN_SOURCE_GAP_TEXT: Record<OwnSourceGap, string> = {
   "not-an-image": "answer is not an image",
 };
 
+/**
+ * Why a source that was ranked first was not used: as for the own source,
+ * or its image left out too much of the place ("partial").
+ */
+export const ImageryGapSchema = z.enum([
+  ...OwnSourceGapSchema.options,
+  "partial",
+]);
+export type ImageryGap = z.infer<typeof ImageryGapSchema>;
+
 /** Note on the own source as a candidate that was not used. */
 export function ownSourceGapNote(gap: OwnSourceGap): string {
   return `no image at this location (${OWN_SOURCE_GAP_TEXT[gap]})`;
@@ -743,6 +799,26 @@ export const ImagerySelectionSchema = z.object({
     .object({ label: z.string(), gap: OwnSourceGapSchema })
     .optional(),
   /**
+   * Sources that ranked before `chosen` but had no (or too little) image
+   * here, in the order they were tried.
+   */
+  unavailable: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        endpoint: z.literal("alternate").optional(),
+        gap: ImageryGapSchema,
+      }),
+    )
+    .optional(),
+  /**
+   * Share (0 to 1) of the captured image with real imagery. Its presence says
+   * that blank tiles were told apart; counts stored by versions up to 0.8.2
+   * lack it, and a zero among them can be a count on a white image.
+   */
+  coverage: z.number().min(0).max(1).optional(),
+  /**
    * Set when fewer than half the tiles loaded at the chosen zoom and the
    * capture stepped down: the zoom first asked for. `chosen.zoom` is then
    * the zoom the image was captured at.
@@ -759,6 +835,19 @@ export const ImageryViewRequestSchema = z.object({
   zoom: z.number().int().min(0).max(23),
 });
 
+/**
+ * Note on a state orthophoto offered while the BKG flight index did not
+ * answer: the state is derived from its rough outline, so a neighbour's
+ * service can be meant (it answers blank and the next source is tried).
+ */
+export const FLIGHT_INDEX_SILENT_NOTE =
+  "flight index did not answer; state derived from the location";
+
+/** Whether a candidate's state is derived, not named by the flight index. */
+export function isDerivedState(candidate: ImageryCandidate): boolean {
+  return candidate.note === FLIGHT_INDEX_SILENT_NOTE;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysBetween(newer: string, older: string): number {
@@ -771,7 +860,9 @@ function daysBetween(newer: string, older: string): number {
  * 1. Only dated sources no coarser than `maxResolutionM` compete.
  * 2. Among those within `toleranceDays` of the newest, the sharpest wins
  *    (ties go to the newer one).
- * 3. Without any dated source, `fallback` is used.
+ * 3. Without one, the first state orthophoto that is sharp enough but has no
+ *    known date is used, before anything too coarse.
+ * 4. Else `fallback` is used.
  */
 export function selectImagery(
   candidates: ImageryCandidate[],
@@ -788,6 +879,14 @@ export function selectImagery(
     .filter((c) => c.resolutionM == null || c.resolutionM <= maxResolutionM)
     .sort((a, b) => b.capturedAt!.localeCompare(a.capturedAt!));
   if (usable.length === 0) {
+    const undated = candidates.find(
+      (c) =>
+        c.kind === "state-dop" &&
+        !dated.includes(c) &&
+        c.resolutionM != null &&
+        c.resolutionM <= maxResolutionM,
+    );
+    if (undated) return { chosen: undated, reason: "undated-state" };
     return {
       chosen: fallback,
       reason: dated.length > 0 ? "no-sharp-source" : "no-dated-source",
@@ -808,6 +907,164 @@ export function selectImagery(
     : { chosen: sharpest, reason: "sharper-within-tolerance" };
 }
 
+// --- Falling back from a source without an image ----------------------------
+
+/** From this share of real imagery on, a capture is used without a second look. */
+export const IMAGERY_FULL_COVERAGE = 0.95;
+/** Below this share an image is only used when no source has a better one. */
+export const IMAGERY_MIN_COVERAGE = 0.5;
+
+/**
+ * Share of the vehicles found on real Esri scenes, relative to the 0.20 m
+ * orthophoto of the same site: 23 sites in Baden-Württemberg, December 2026
+ * (docs/imagery-sources.md, "Where the chosen source has no image"). A
+ * weight for ranking images, not a correction of counts.
+ */
+const RESOLUTION_YIELD: ReadonlyArray<readonly [number, number]> = [
+  [0.25, 1],
+  [0.32, 0.45],
+  [0.5, 0.25],
+];
+/** An image without a stated resolution is taken for Esri's coarsest. */
+const UNKNOWN_RESOLUTION_M = 0.5;
+/** The table ends at 0.5 m; its last slope goes on, but not to zero. */
+const MIN_RESOLUTION_YIELD = 0.1;
+
+/** How much of the stock a resolution lets the detector see (0.1 to 1). */
+export function resolutionYield(resolutionM: number | null): number {
+  const r = resolutionM ?? UNKNOWN_RESOLUTION_M;
+  if (r <= RESOLUTION_YIELD[0][0]) return RESOLUTION_YIELD[0][1];
+  const next = RESOLUTION_YIELD.findIndex(([limit]) => r <= limit);
+  const i = next === -1 ? RESOLUTION_YIELD.length - 1 : next;
+  const [r0, y0] = RESOLUTION_YIELD[i - 1];
+  const [r1, y1] = RESOLUTION_YIELD[i];
+  const y = y0 + ((r - r0) / (r1 - r0)) * (y1 - y0);
+  return Math.max(MIN_RESOLUTION_YIELD, y);
+}
+
+/** What a count on an image can be expected to see: coverage × resolution. */
+export function expectedYield(
+  coverage: number,
+  resolutionM: number | null,
+): number {
+  return coverage * resolutionYield(resolutionM);
+}
+
+/**
+ * The capture to count on, from attempts in the order of their rank: the
+ * first (nearly) complete one, else the one with the best expected yield,
+ * the earlier rank on a tie. One that shows less than half of the place is
+ * no image to count on, so it only wins among its like. -1 without any
+ * attempt.
+ */
+export function bestCaptureIndex(
+  attempts: ReadonlyArray<{ coverage: number; resolutionM: number | null }>,
+): number {
+  const full = attempts.findIndex((a) => a.coverage >= IMAGERY_FULL_COVERAGE);
+  if (full !== -1) return full;
+  const anyUsable = attempts.some((a) => a.coverage >= IMAGERY_MIN_COVERAGE);
+  let best = -1;
+  let bestYield = -1;
+  attempts.forEach((a, index) => {
+    if (anyUsable && a.coverage < IMAGERY_MIN_COVERAGE) return;
+    const value = expectedYield(a.coverage, a.resolutionM);
+    if (value > bestYield + 1e-9) {
+      best = index;
+      bestYield = value;
+    }
+  });
+  return best;
+}
+
+/** One source in the order they are tried, with the reason it is next. */
+export interface RankedImagery {
+  candidate: ImageryCandidate;
+  reason: ImagerySelectionReason;
+}
+
+/** The second endpoint of a state source as a candidate; null without one. */
+export function alternateEndpoint(
+  candidate: ImageryCandidate,
+): ImageryCandidate | null {
+  if (
+    candidate.kind !== "state-dop" ||
+    !candidate.state ||
+    candidate.archive ||
+    candidate.endpoint
+  )
+    return null;
+  return STATE_DOP_SERVICES[candidate.state]?.alternate
+    ? { ...candidate, endpoint: "alternate" }
+    : null;
+}
+
+/**
+ * The order in which the sources of a selection are tried: the chosen one,
+ * a state source's second endpoint directly after it, then what
+ * `selectImagery` picks from the rest, and so on. In "Esri only" mode the
+ * reason stays the fixed provider. The own source is not among them.
+ */
+export function rankImagery(selection: ImagerySelection): RankedImagery[] {
+  const ranked: RankedImagery[] = [];
+  const add = ({ candidate, reason }: RankedImagery): void => {
+    ranked.push({ candidate, reason });
+    const alternate = alternateEndpoint(candidate);
+    if (alternate) ranked.push({ candidate: alternate, reason });
+  };
+  const { chosen, reason } = selection;
+  if (chosen.kind !== "custom") add({ candidate: chosen, reason });
+  let left = selection.candidates.filter(
+    (c) => c.kind !== "custom" && c.id !== chosen.id,
+  );
+  while (left.length > 0) {
+    const next = selectImagery(
+      left,
+      left.find((c) => c.kind === "esri") ?? left[0],
+      { maxResolutionM: DETECTION_MAX_RESOLUTION_M },
+    );
+    add({
+      candidate: next.chosen,
+      reason: selection.mode === "esri" ? "fixed-provider" : next.reason,
+    });
+    left = left.filter((c) => c.id !== next.chosen.id);
+  }
+  return ranked;
+}
+
+/**
+ * Limitation for an image from a state's second endpoint: the flight index
+ * dates the product, and the two endpoints can hold different flights.
+ */
+export function alternateEndpointLimitations(
+  chosen: ImageryCandidate | undefined,
+): string[] {
+  // Without a date there is none to qualify.
+  if (chosen?.endpoint !== "alternate" || chosen.capturedAt == null) return [];
+  return [
+    "Image from the state service's second endpoint; its capture date comes " +
+      "from the flight index and can differ from the image shown",
+  ];
+}
+
+/** Limitation for an image whose date the flight index was not there to give. */
+export function flightIndexLimitations(
+  chosen: ImageryCandidate | undefined,
+): string[] {
+  if (!chosen || !isDerivedState(chosen) || chosen.capturedAt != null)
+    return [];
+  return [
+    "Capture date unknown: the index of official survey flights did not " +
+      "answer; the state service was chosen by location",
+  ];
+}
+
+const IMAGERY_GAP_TEXT: Record<ImageryGap, string> = {
+  ...OWN_SOURCE_GAP_TEXT,
+  // A state service can answer white inside its own area as well.
+  blank: "blank tiles",
+  partial: "image incomplete here",
+};
+
 /** Short English provenance line for evidence/limitations and reports. */
 export function describeImagerySelection(selection: ImagerySelection): string {
   const c = selection.chosen;
@@ -820,7 +1077,12 @@ export function describeImagerySelection(selection: ImagerySelection): string {
       : `z${c.zoom}`;
   const line = `Vehicles counted on ${c.label} (${date}${res}, ${zoom}; selection: ${selection.reason})`;
   const from = selection.fallbackFrom;
-  return from
-    ? `${line}; own source "${from.label}" has ${ownSourceGapNote(from.gap)}`
-    : line;
+  const own = from
+    ? `; own source "${from.label}" has ${ownSourceGapNote(from.gap)}`
+    : "";
+  const tried = (selection.unavailable ?? []).map(
+    ({ label, endpoint, gap }) =>
+      `"${label.replaceAll('"', "'")}"${endpoint ? " second endpoint" : ""} (${IMAGERY_GAP_TEXT[gap]})`,
+  );
+  return `${line}${own}${tried.length > 0 ? `; tried first: ${tried.join(", ")}` : ""}`;
 }

@@ -7,6 +7,8 @@ import { unlocatedSumInsured, type UnlocatedRow } from "@shared/unlocated-rows";
 import {
   isAreaEstimatedDetection,
   isCountUnavailable,
+  isDoubtfulImageCount,
+  isOutageCount,
 } from "@shared/risk-math";
 import {
   Alert,
@@ -24,8 +26,9 @@ import { useAppStore } from "@renderer/store/appStore";
  * EAL sums only the locations with a vehicle count, so a portfolio with
  * estimated counts or open boundaries shows a provisional total. Reported
  * rows without a location are in no figure at all and are named with their
- * sum insured. Names the gap and the step that closes it (reanalyze, set up
- * detection). What else is open stands in the work status above
+ * sum insured. Counts of an earlier version that may have been made on a
+ * blank image are named as well. Names the gap and the step that closes it
+ * (reanalyze, set up detection). What else is open stands in the work status above
  * (components/work/WorkStatusCard.tsx).
  */
 export function DataCompletenessBanner({
@@ -49,8 +52,19 @@ export function DataCompletenessBanner({
   const noImageIds = dealerships
     .filter((d) => isCountUnavailable(d.detection))
     .map((d) => d.id);
+  // Counts of an earlier version that may have been made on a blank image.
+  const doubtfulIds = dealerships
+    .filter((d) => isDoubtfulImageCount(d.detection))
+    .map((d) => d.id);
+  // Counted on a coarse image while the service of a sharper one was away.
+  const outageIds = dealerships
+    .filter((d) => isOutageCount(d.detection))
+    .map((d) => d.id);
+  const questionable = doubtfulIds.length + outageIds.length;
+  const recountIds = [...noImageIds, ...doubtfulIds, ...outageIds];
   const missing = analyzed - withBasis;
-  if (unlocated.length === 0 && (analyzed === 0 || missing === 0)) return null;
+  if (unlocated.length === 0 && missing === 0 && questionable === 0)
+    return null;
   const sum = unlocatedSumInsured(unlocated);
   const unlocatedText =
     unlocated.length === 0
@@ -69,28 +83,49 @@ export function DataCompletenessBanner({
               count: missing,
               total: analyzed,
             })
-          : unlocatedText}
+          : (unlocatedText ??
+            t("dashboard.completeness.doubtfulImageTitle", {
+              count: questionable,
+            }))}
       </AlertTitle>
       <AlertDescription>
         {missing > 0
           ? t("dashboard.completeness.provisionalHint")
-          : t("dashboard.completeness.unlocatedHint")}
+          : unlocatedText && t("dashboard.completeness.unlocatedHint")}
         {unlocatedText && missing > 0 && (
           <span className="block">
             {unlocatedText}. {t("dashboard.completeness.unlocatedHint")}
           </span>
         )}
+        {doubtfulIds.length > 0 && (
+          <span className="block">
+            {t("dashboard.completeness.doubtfulImageHint", {
+              count: doubtfulIds.length,
+            })}
+          </span>
+        )}
+        {outageIds.length > 0 && (
+          <span className="block">
+            {t("dashboard.completeness.outageHint", {
+              count: outageIds.length,
+            })}
+          </span>
+        )}
       </AlertDescription>
-      {(estimatedIds.length > 0 || noImageIds.length > 0) && (
+      {(estimatedIds.length > 0 || recountIds.length > 0) && (
         <AlertActions>
-          {noImageIds.length > 0 && (
+          {recountIds.length > 0 && (
             <Button
               size="xs"
               disabled={analyzing}
-              onClick={() => void reanalyze(noImageIds)}
+              onClick={() => void reanalyze(recountIds)}
             >
               <RefreshCw />
-              {t("map.page.reanalyzeNoImage", { count: noImageIds.length })}
+              {questionable > 0
+                ? t("map.page.reanalyzeDoubtfulImage", {
+                    count: recountIds.length,
+                  })
+                : t("map.page.reanalyzeNoImage", { count: noImageIds.length })}
             </Button>
           )}
           {estimatedIds.length === 0 ? null : modelAvailable ? (

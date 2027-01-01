@@ -65,7 +65,11 @@ import {
   isUndoShortcut,
   undoShortcutTarget,
 } from "@renderer/lib/boundaryUndo";
-import { BASEMAP_MAX_ZOOM, TILE_TEMPLATE_OPTIONS } from "./basemapTiles";
+import {
+  BASEMAP_MAX_ZOOM,
+  TILE_TEMPLATE_OPTIONS,
+  TILE_URLS,
+} from "./basemapTiles";
 import {
   FitBounds,
   GeomanLanguage,
@@ -735,6 +739,17 @@ export function MapPage(): React.JSX.Element {
         pmIgnore={false}
         className="h-full w-full"
       >
+        {imagery.underlayAttribution != null && (
+          // Below a state orthophoto, which has holes and loads slowly.
+          <TileLayer
+            key="underlay"
+            attribution={imagery.underlayAttribution}
+            url={TILE_URLS.satellite}
+            maxZoom={BASEMAP_MAX_ZOOM}
+            zIndex={0}
+            ancestorFallback
+          />
+        )}
         <TileLayer
           // Only the basemap kind remounts the layer; a new imagery source
           // or attribution is handed over inside it without blanking the map.
@@ -948,6 +963,7 @@ export function MapPage(): React.JSX.Element {
               buildings={layers.buildings ? buildings : undefined}
               roofMask={selectedDealership?.detection?.roofMask}
               imagery={imagery.shownImagery}
+              otherLevelShown={imagery.otherLevelShown}
               showImagery={basemap === "satellite"}
               narrow={narrowMap}
               foldWhen={layersOpen}
