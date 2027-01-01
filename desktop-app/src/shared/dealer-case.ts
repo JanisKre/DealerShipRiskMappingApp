@@ -133,7 +133,11 @@ export function mailLink(
   subject: string,
   body: string,
 ): { href: string; complete: boolean } {
-  const head = `mailto:${contact}?subject=${encodeURIComponent(subject)}`;
+  // Each part encoded (RFC 6068): a "#" or "/" is valid in an address, but
+  // would end or split the link.
+  const at = contact.lastIndexOf("@");
+  const to = `${encodeURIComponent(contact.slice(0, at))}@${encodeURIComponent(contact.slice(at + 1))}`;
+  const head = `mailto:${to}?subject=${encodeURIComponent(subject)}`;
   const href = `${head}&body=${encodeURIComponent(body.replace(/\r?\n/g, "\r\n"))}`;
   return href.length <= MAIL_LINK_MAX_CHARS
     ? { href, complete: true }

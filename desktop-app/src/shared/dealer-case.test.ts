@@ -79,6 +79,13 @@ describe("dealer cases", () => {
       expect(isMailAddress(bad)).toBe(false);
   });
 
+  it("escapes the address, so that it cannot end or split the link", () => {
+    expect(isMailAddress("a#b/c+d@b.example")).toBe(true);
+    expect(mailLink("a#b/c+d@b.example", "S", "B").href).toBe(
+      "mailto:a%23b%2Fc%2Bd@b.example?subject=S&body=B",
+    );
+  });
+
   it("escapes the text and leaves a too long one out", () => {
     const link = mailLink(
       "a@b.example",
