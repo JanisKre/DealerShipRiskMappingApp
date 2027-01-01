@@ -11,9 +11,15 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 - js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
   (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
+- glob 15.0.14, minimatch 11.0.26 and tar 8.2.2 close eleven advisories:
+  ignore rules that could be bypassed, patterns that used up processor time or
+  memory, and archives that could write outside their folder. They serve the
+  build and the Excel library; the app passes no outside patterns to them.
 
 ### Fixed
 
+- **Mail to a dealership with an unusual address.** A "#" in the address cut
+  off the subject and the text; the address is now escaped in the mail link.
 - **The same site gives the same boundary again.** A second analysis could
   draw another outline and count other vehicles, because OpenStreetMap's
   buildings had arrived in the meantime (one site went from 77 to 326
