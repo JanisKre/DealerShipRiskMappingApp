@@ -7,8 +7,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] – 2027-01-01
+
 ### Security
 
+- Electron 45.8.3 with the latest fixes from Chromium.
 - js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
   (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
 - glob 15.0.14, minimatch 11.0.26 and tar 8.2.2 close eleven advisories:
@@ -3080,7 +3083,8 @@ without any of the protocols switched on.
 - Export as PDF, Excel, CSV, plus portfolio file (`.drm`).
 - i18n (de / en / fr).
 
-[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/JanisKre/DealerShipRiskMappingApp/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.9.1
 [0.9.0]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.9.0
 [0.8.2]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.2
 [0.8.1]: https://github.com/JanisKre/DealerShipRiskMappingApp/releases/tag/v0.8.1

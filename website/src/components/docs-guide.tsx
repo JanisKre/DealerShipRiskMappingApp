@@ -206,9 +206,9 @@ const SETTINGS: Section[] = [
     id: "openstreetmap",
     title: { en: "OpenStreetMap data", de: "OpenStreetMap-Daten", fr: "Données OpenStreetMap" },
     body: {
-      en: ["Buildings, land areas and dealer entries come from OpenStreetMap, the free world map, through public servers (Overpass). Leave the field empty. Your IT can enter its own Overpass server if the public ones are often busy."],
-      de: ["Gebäude, Grundstücksflächen und Händler-Einträge kommen aus OpenStreetMap, der freien Weltkarte, über öffentliche Server (Overpass). Das Feld leer lassen. Die IT kann einen eigenen Overpass-Server eintragen, wenn die öffentlichen oft ausgelastet sind."],
-      fr: ["Les bâtiments, surfaces et concessionnaires proviennent d’OpenStreetMap, la carte libre du monde, via des serveurs publics (Overpass). Laissez le champ vide. Le service informatique peut indiquer son propre serveur Overpass si les serveurs publics sont souvent saturés."],
+      en: ["Dealer areas and websites of dealers come from OpenStreetMap, the free world map, through public servers (Overpass). Its buildings are used only where there are no official ones. Leave the field empty. Your IT can enter its own Overpass server if the public ones are often busy."],
+      de: ["Händlerflächen und Websites der Händler kommen aus OpenStreetMap, der freien Weltkarte, über öffentliche Server (Overpass). Gebäude daraus nutzt die App nur, wo es keine amtlichen gibt. Das Feld leer lassen. Die IT kann einen eigenen Overpass-Server eintragen, wenn die öffentlichen oft ausgelastet sind."],
+      fr: ["Les zones et les sites web des concessionnaires proviennent d’OpenStreetMap, la carte libre du monde, via des serveurs publics (Overpass). Ses bâtiments ne servent que là où il n’y en a pas d’officiels. Laissez le champ vide. Le service informatique peut indiquer son propre serveur Overpass si les serveurs publics sont souvent saturés."],
     },
   },
   {

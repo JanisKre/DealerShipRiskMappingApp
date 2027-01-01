@@ -20,9 +20,9 @@ shasum -a 256 -c SHA256SUMS-windows-2022.txt --ignore-missing
 gh attestation verify dealership-risk-desktop-win-x64.msi \
   --repo JanisKre/DealerShipRiskMappingApp \
   --signer-workflow JanisKre/DealerShipRiskMappingApp/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.9.0 \
+  --source-ref refs/tags/v0.9.1 \
   --deny-self-hosted-runners
-gh release verify-asset v0.9.0 dealership-risk-desktop-win-x64.msi \
+gh release verify-asset v0.9.1 dealership-risk-desktop-win-x64.msi \
   --repo JanisKre/DealerShipRiskMappingApp
 ```
 
