@@ -42,6 +42,7 @@ import {
   excludeRoofDetections,
   mergeOfficialBuildings,
   officialRoofRings,
+  osmWithoutOfficial,
   roofOverlay,
   roofRings,
   ROOF_INSET_M,
@@ -322,8 +323,9 @@ export async function buildingOverlayAt({
 }: BuildingOverlayRequest): Promise<BuildingOverlay> {
   const answers = await overlaySources(lat, lon, radiusM, have, waitMs);
   const official = officialFootprints(answers);
+  const hasOfficial = official.buildings.length > 0;
   const { buildings: all, vehiclesOnRoofs } = roofOverlay(
-    answers.evidence,
+    osmWithoutOfficial(answers.evidence, official.buildings.length),
     official.buildings,
     vehicles,
   );
@@ -338,7 +340,13 @@ export async function buildingOverlayAt({
     sources: {
       tiles: sourceStatus(answers.tiles, answers.tiles?.answered ?? false),
       state: sourceStatus(answers.state, answers.state?.state != null),
-      osm: answers.osmStatus === "unreachable" ? "missing" : answers.osmStatus,
+      // The mask does without OSM beside official footprints: whatever it
+      // answers, nothing is missing.
+      osm: hasOfficial
+        ? "answered"
+        : answers.osmStatus === "unreachable"
+          ? "missing"
+          : answers.osmStatus,
       heights: answers.heights?.status ?? "pending",
     },
     stateName: official.state,
@@ -400,9 +408,9 @@ export interface RoofFootprintSources {
 }
 
 /**
- * The site's footprints for the roof mask: OSM buildings, the nationwide
- * building tiles and, where the state publishes them, its own ALKIS
- * footprints, each skipped if it has not answered by its deadline (epoch
+ * The site's footprints for the roof mask: the nationwide building tiles,
+ * the state's own ALKIS footprints where it publishes them, and OSM
+ * buildings where neither has any, each skipped if it has not answered by its deadline (epoch
  * ms). `radiusM` is the half side of the detection image. Fetched once,
  * they mask several images alike.
  */
@@ -454,8 +462,10 @@ export function roofMaskFootprints({
   roofs: RoofFootprint[];
   sources: string | null;
 } {
-  const osm = roofRings(evidence);
-  const cadastre = officialRoofRings(official.buildings, evidence);
+  const osm = roofRings(
+    osmWithoutOfficial(evidence, official.buildings.length),
+  );
+  const cadastre = officialRoofRings(official.buildings, null);
   const fromTiles = official.buildings.some((b) => b.origin === "bkg");
   const fromState = official.buildings.some((b) => b.origin !== "bkg");
   const sources = [

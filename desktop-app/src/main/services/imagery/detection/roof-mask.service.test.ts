@@ -202,6 +202,34 @@ describe("maskRoofDetections", () => {
     expect(masked.roofMask).toEqual({ sources: "OSM buildings", removed: 1 });
   });
 
+  it("masks alike with and without cached OSM where official footprints exist", async () => {
+    mocks.fetchOfficialBuildings.mockResolvedValue({
+      buildings: [{ ring: roof, parkingRoof: false, functionKnown: false }],
+      state: "Sachsen",
+      truncated: false,
+    });
+    const onRoof: [number, number] = [13.0001, 52.0001];
+    const onShed: [number, number] = [13.0011, 52.0001];
+    const mask = (): Promise<DetectionResult> =>
+      maskRoofDetections(detection([onRoof, onShed]), 52, 13);
+    mocks.osmEvidenceBy.mockResolvedValue({ evidence: null });
+    const first = await mask();
+    // A shed only OSM has, and OSM's tag that the hall is a car park.
+    const shed = roof.map(([lon, lat]) => [lon + 0.001, lat]);
+    mocks.osmEvidenceBy.mockResolvedValue({
+      evidence: {
+        areas: [
+          { ring: shed, tags: { building: "retail" } },
+          { ring: roof, tags: { building: "parking" } },
+        ],
+      },
+    });
+    const second = await mask();
+    expect(first.vehicleCount).toBe(1);
+    expect(second.vehicleCount).toBe(1);
+    expect(second.roofMask).toEqual(first.roofMask);
+  });
+
   it("records a mask that removed nothing, so it can be told from no mask", async () => {
     mocks.osmEvidenceBy.mockResolvedValue({
       evidence: { areas: [{ ring: roof, tags: { building: "retail" } }] },
@@ -290,7 +318,8 @@ describe("buildingOverlayAt", () => {
       sources: {
         tiles: "answered",
         state: "pending",
-        osm: "pending",
+        // Not needed beside official footprints, so nothing is missing.
+        osm: "answered",
         heights: "answered",
       },
       stateName: null,
@@ -346,7 +375,7 @@ describe("buildingOverlayAt", () => {
       expect(overlay.sources).toEqual({
         tiles: "answered",
         state: "answered",
-        osm: "pending",
+        osm: "answered",
         heights: "answered",
       });
       expect(overlay.buildings.map((b) => b.source)).toEqual(["bkg", "state"]);
@@ -384,7 +413,44 @@ describe("buildingOverlayAt", () => {
     }
   });
 
-  it("reports an unreachable OpenStreetMap as missing and counts vehicles on roofs", async () => {
+  it("draws OpenStreetMap's buildings only where there are no official ones", async () => {
+    const shed: [number, number][] = roof.map(([lon, lat]) => [
+      lon + 0.001,
+      lat,
+    ]);
+    mocks.fetchOfficialBuildings.mockResolvedValue({
+      buildings: [],
+      state: null,
+      truncated: false,
+    });
+    mocks.osmEvidenceBy.mockResolvedValue({
+      evidence: { areas: [{ ring: shed, tags: { building: "retail" } }] },
+      status: "answered",
+    });
+    mocks.fetchBkgBuildings.mockResolvedValue(tiles);
+    const official = await buildingOverlayAt(request);
+    expect(official.buildings.map((b) => b.source)).toEqual(["bkg"]);
+    mocks.fetchBkgBuildings.mockResolvedValue(NO_TILES);
+    const without = await buildingOverlayAt(request);
+    expect(without.buildings.map((b) => b.source)).toEqual(["osm"]);
+  });
+
+  it("reports an unreachable OpenStreetMap as missing without official footprints", async () => {
+    mocks.fetchBkgBuildings.mockResolvedValue(NO_TILES);
+    mocks.fetchOfficialBuildings.mockResolvedValue({
+      buildings: [],
+      state: null,
+      truncated: false,
+    });
+    mocks.osmEvidenceBy.mockResolvedValue({
+      evidence: null,
+      status: "unreachable",
+    });
+    const overlay = await buildingOverlayAt(request);
+    expect(overlay.sources.osm).toBe("missing");
+  });
+
+  it("counts stored vehicles that stand on a roof", async () => {
     mocks.fetchBkgBuildings.mockResolvedValue(tiles);
     mocks.fetchOfficialBuildings.mockResolvedValue({
       buildings: [],
@@ -402,7 +468,7 @@ describe("buildingOverlayAt", () => {
         [13.001, 52.001], // on the lot
       ],
     });
-    expect(overlay.sources.osm).toBe("missing");
+    expect(overlay.sources.osm).toBe("answered");
     expect(overlay.vehiclesOnRoofs).toBe(1);
   });
 

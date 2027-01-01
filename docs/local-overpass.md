@@ -1,7 +1,7 @@
 # Own Overpass server (optional)
 
-OpenStreetMap data (buildings for the roof mask, the website lookup and OSM
-dealer areas) comes from Overpass. The public servers are mostly at capacity,
+OpenStreetMap data (the website lookup, OSM dealer areas, and buildings where
+there are no official ones) comes from Overpass. The public servers are mostly at capacity,
 so by default the app uses OSM only when it is already cached and never waits
 for it.
 

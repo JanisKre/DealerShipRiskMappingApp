@@ -51,9 +51,9 @@ export function hasCustomOverpass(): boolean {
 
 /**
  * How long one analysis waits for OpenStreetMap. With only the public
- * Overpass servers: not at all — they are mostly at capacity, and the
- * boundary does not depend on OSM; cached OSM is used and the request fills
- * the cache in the background. With an own server (settings), which answers
+ * Overpass servers: not at all — they are mostly at capacity. Cached OSM is
+ * used only where nothing else decides, a result it could still change says
+ * so (`osmMissing`), and the request fills the cache in the background. With an own server (settings), which answers
  * in well under a second, the analysis waits briefly so roof mask, website
  * and the cached-OSM stage get fresh data.
  */

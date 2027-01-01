@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   fetchParcelsNear: vi.fn(),
   osmEvidenceBy: vi.fn(),
   bavariaParcelsNear: vi.fn(),
+  siteBuildingsBy: vi.fn(),
 }));
 
 vi.mock("../geodata/alkis.service", () => ({
@@ -23,8 +24,15 @@ vi.mock("./osm-evidence.service", () => ({
   osmEvidenceBy: mocks.osmEvidenceBy,
 }));
 vi.mock("../imagery/detection/roof-mask.service", () => ({
-  siteBuildingsBy: async () => ({ rings: [], source: "state" }),
+  siteBuildingsBy: mocks.siteBuildingsBy,
 }));
+
+const runCascade = vi.hoisted(() => vi.fn());
+vi.mock("./cascade", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./cascade")>();
+  runCascade.mockImplementation(original.runCascade);
+  return { ...original, runCascade };
+});
 
 import {
   detectBoundary,
@@ -92,6 +100,10 @@ beforeEach(() => {
   mocks.fetchParcelsNear.mockResolvedValue(parcels());
   mocks.bavariaParcelsNear.mockResolvedValue(null);
   mocks.osmEvidenceBy.mockResolvedValue({ evidence: null, status: "pending" });
+  mocks.siteBuildingsBy.mockResolvedValue({
+    rings: [rect(-10, -10, -2, -2)],
+    source: "state",
+  });
 });
 
 describe("detectBoundary", () => {
@@ -143,6 +155,85 @@ describe("detectBoundary", () => {
     expect(mocks.osmEvidenceBy).toHaveBeenCalledWith(LAT, LON, 123);
   });
 
+  describe("with OpenStreetMap cached or not", () => {
+    const pending = { evidence: null, status: "pending" };
+    const cached = (...areas: object[]): object => ({
+      evidence: { areas, lines: [], addressNodes: [] },
+      status: "answered",
+    });
+    const lot = [...cars(-50, -10, -14, 10), at(0, 5), at(5, 5), at(-5, 5)];
+    const detect = (
+      vehicles: LonLat[] | null = lot,
+    ): ReturnType<typeof detectBoundary> =>
+      detectBoundary(LAT, LON, "Autopark", undefined, undefined, vehicles);
+    // A hall across the line to the yard behind: it would join the two.
+    const hall = {
+      kind: "building",
+      ring: rect(-8, 2, 8, 30),
+      tags: { building: "retail" },
+    };
+    const dealer = {
+      kind: "dealerArea",
+      ring: rect(-30, -30, 30, 30),
+      tags: { shop: "car" },
+    };
+    const passedBuildings = (): LonLat[][][] =>
+      runCascade.mock.calls.map(([input]) => input.buildings);
+
+    beforeEach(() => {
+      runCascade.mockClear();
+      mocks.fetchParcelsNear.mockResolvedValue(
+        parcels(
+          rect(-12, -12, 12, 12),
+          rect(-52, -12, -12, 12),
+          rect(-12, 12, 12, 40),
+        ),
+      );
+    });
+
+    it("gives the same outline where official buildings exist", async () => {
+      mocks.osmEvidenceBy.mockResolvedValue(pending);
+      const first = await detect();
+      mocks.osmEvidenceBy.mockResolvedValue(cached(hall, dealer));
+      const second = await detect();
+      expect(second.polygon).toEqual(first.polygon);
+      const [before, after] = passedBuildings();
+      expect(after).toEqual(before);
+      expect(first.quality?.reviewFlags ?? []).not.toContain("osmMissing");
+    });
+
+    it("uses OSM's buildings without official ones, and says when they are out", async () => {
+      mocks.siteBuildingsBy.mockResolvedValue({ rings: [], source: "tiles" });
+      mocks.osmEvidenceBy.mockResolvedValue(pending);
+      const first = await detect();
+      expect(first.quality?.reviewFlags).toContain("osmMissing");
+      expect(first.quality?.reasons).toContain(
+        "OpenStreetMap had not answered — re-analysing may change the boundary",
+      );
+      expect(first.reviewRequired).toBe(true);
+      mocks.osmEvidenceBy.mockResolvedValue(cached(hall));
+      const second = await detect();
+      expect(passedBuildings()[1]).toEqual([hall.ring]);
+      expect(second.quality?.reviewFlags ?? []).not.toContain("osmMissing");
+    });
+
+    it("says so where only OSM's dealer area could still give a lot", async () => {
+      mocks.osmEvidenceBy.mockResolvedValue(pending);
+      const first = await detect([]);
+      expect(first.quality?.cascadeStage).toBe(4);
+      expect(first.quality?.reviewFlags).toContain("osmMissing");
+      mocks.osmEvidenceBy.mockResolvedValue(cached(dealer));
+      const second = await detect([]);
+      expect(second.provider).toBe("osm-dealer-area");
+      expect(second.quality?.reviewFlags ?? []).not.toContain("osmMissing");
+      // Answered, and no dealer there: nothing is open any more.
+      mocks.osmEvidenceBy.mockResolvedValue(cached());
+      const third = await detect([]);
+      expect(third.polygon).toEqual(first.polygon);
+      expect(third.quality?.reviewFlags ?? []).not.toContain("osmMissing");
+    });
+  });
+
   it("falls back to the circle and says why", async () => {
     mocks.fetchParcelsNear.mockRejectedValue(new Error("offline"));
     const result = await detectBoundary(LAT, LON);
@@ -182,6 +273,7 @@ describe("detectBoundary", () => {
   });
 
   it("draws only a small marker at a point in a wood", async () => {
+    mocks.siteBuildingsBy.mockResolvedValue({ rings: [], source: "state" });
     mocks.fetchParcelsNear.mockRejectedValue(new Error("offline"));
     const r = 0.01;
     const forest = {
@@ -204,6 +296,7 @@ describe("detectBoundary", () => {
     );
     expect(result.source).toBe("synthetic");
     expect(result.quality?.reviewFlags).toContain("pointOffSite");
+    expect(result.quality?.reviewFlags).not.toContain("osmMissing");
     const full = syntheticFallbackBoundary(LAT, LON).areaSqm;
     expect(result.areaSqm).toBeLessThan(full / 20);
     expect(result.quality?.reasons).toContain(

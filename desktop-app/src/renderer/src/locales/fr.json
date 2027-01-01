@@ -1554,6 +1554,7 @@
         "roofVehicles": "de nombreux véhicules se trouvent sur un bâtiment selon le cadastre et ne sont pas comptés – vérifiez s’il s’agit d’un parking en toiture, d’un auvent ou d’un bâtiment démoli",
         "sourcesMissing": "bâtiments, adresses ou utilisation du sol non disponibles – relancez l’analyse plus tard",
         "cadastreUnavailable": "le cadastre n’était pas joignable – relancez l’analyse plus tard",
+        "osmMissing": "OpenStreetMap n’avait pas encore répondu – une nouvelle analyse peut donner une autre limite",
         "addressAmbiguous": "deux lieux correspondent presque aussi bien à cette adresse – vérifiez que le bon a été choisi",
         "addressElsewhere": "la parcelle portant le numéro indiqué se trouve à l’extérieur et compte plus de véhicules – comparez avec la proposition à l’adresse"
       },

@@ -261,7 +261,7 @@ v17) are clustered by single
 linkage with gaps of at most 12 m: a parking row links across an aisle, a lot
 across a road does not. A cluster belongs to the site when it has at least
 3 vehicles and comes within 25 m of the point or stands on the parcel at the
-point. Roofs are masked first when OSM buildings are cached.
+point. Detections on roofs are masked first (docs/official-buildings.md).
 
 **Parcels (stage 1).** Street-like parcels (narrower than 20 m and more than
 six times as long as wide) never join, so a site never jumps a road. Growth
@@ -276,9 +276,10 @@ outline of a few cars would be far too small, so the stage declines.
 
 **OSM is never waited for.** The analysis uses OSM only when it is already
 cached (`OSM_WAIT_MS` 0). The request runs in the background for up to 60 s
-(`OSM_EVIDENCE_BUDGET_MS`) and fills the cache for the roof mask, the website
-lookup and stage 3 of a later analysis. The roof mask also uses official
-ALKIS footprints where a state publishes them (`docs/official-buildings.md`).
+(`OSM_EVIDENCE_BUDGET_MS`) and fills the cache for the website lookup and
+stage 3 of a later analysis. Since v20 its buildings count only where no
+official footprint is at hand, and a result that OSM could still change says
+so ("Cascade v20").
 
 **Review.** The confidence values are fixed priors per stage, not calibrated
 probabilities. Only stage 1 with good vehicle coverage clears the default
@@ -2000,6 +2001,63 @@ is as good as v18.
 - Bayern's parcel map colours mixed use and public buildings like housing.
 - Parcels are units of the land survey. They say neither who owns a plot nor
   who uses it.
+
+## Cascade v20 (January 2027)
+
+`CASCADE_VERSION` 20. The rules of the cascade are those of v19; what changed
+is which buildings it is given, and what it says about OpenStreetMap.
+
+### What was wrong
+
+The same site got another outline on its second analysis. The analysis does
+not wait for the public Overpass servers, so the first run has no OSM data
+and a later one finds it in the cache. OSM's buildings were then added to the
+official ones, for the outline and for the roof mask. On one image, site 412
+of the sample portfolio went from 77 to 326 vehicles and its hail EAL from
+€ 325 to € 1,375, without a word to the user.
+
+### Measured
+
+Frozen inputs with today's official footprints and OSM data of 1 January
+2027; OSM answered for 75 of the labelled sites. "Fine" means at most 25 %
+missing and 25 % too much.
+
+| Buildings given to the cascade | Fine (68 reference lots) | Missing | Fine (7 blind sites) | Outlines changed (of 75) |
+| ------------------------------ | ------------------------ | ------- | -------------------- | ------------------------ |
+| Official only (v20)            | 43                       | 13.1 %  | 5                    | –                        |
+| Official + OSM (v19, cached)   | 44                       | 10.1 %  | 6                    | 12                       |
+| Official, each listed twice    | 42                       | 11.8 %  | 6                    | 7                        |
+
+- With OSM four sites became fine and two stopped being so. That is too few
+  to call either better. At site 412 neither outline fits the lot.
+- **Part of the effect is not information.** Listing every official building
+  twice moves 19 of 210 outlines: a building mapped by both sources counted
+  twice in the built area of its parcel.
+- In the roof mask OSM removed 7 of 13,225 vehicles inside the reference
+  lots that the official footprints had left.
+
+### What changed
+
+- **OSM's buildings stand in only where there are no official ones**
+  (`osmWithoutOfficial`), for the outline, the roof mask and the map overlay.
+  In Germany the official footprints answer within the analysis.
+- **New review reason `osmMissing`:** OSM had not answered, and it could have
+  decided: no official building at the site, or neither parcels nor vehicles
+  gave a lot, so that OSM's dealer area (stage 3) might. On the 332 directory
+  sites of December 2026, analysed without OSM, the second case is at most 17.
+- No waiting was added. Waiting for OSM was the alternative: a healthy server
+  takes 20 to 30 seconds per site, and on the day of the measurement two of
+  three refused the connection.
+
+### Limitations of v20
+
+- Where `osmMissing` is shown, a second analysis can still give another
+  outline. It is announced, not prevented.
+- A result that had OSM buildings in it changes once when it is recomputed.
+- The outline still depends on the other sources: when a state's building
+  service is too slow, the nationwide tiles are used instead.
+- The references are OSM dealer areas, so stage 3 cannot be judged on them;
+  on the 7 blind sites it changed nothing.
 
 ## Earlier engines (removed)
 

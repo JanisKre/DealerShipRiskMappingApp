@@ -1554,6 +1554,7 @@
         "roofVehicles": "viele Fahrzeuge stehen laut Kataster auf einem Gebäude und zählen nicht mit – Parkdeck, Vordach oder Abriss prüfen",
         "sourcesMissing": "Gebäude, Adressen oder Nutzungsarten waren nicht abrufbar – später neu analysieren",
         "cadastreUnavailable": "das Kataster war nicht erreichbar – später neu analysieren",
+        "osmMissing": "OpenStreetMap hatte noch nicht geantwortet – eine neue Analyse kann eine andere Grenze ergeben",
         "addressAmbiguous": "zu dieser Adresse gibt es zwei ähnlich gute Treffer – prüfen, ob der richtige Ort gewählt ist",
         "addressElsewhere": "das Flurstück mit der angegebenen Hausnummer liegt außerhalb und trägt mehr Fahrzeuge – mit dem Vorschlag an der Adresse vergleichen"
       },

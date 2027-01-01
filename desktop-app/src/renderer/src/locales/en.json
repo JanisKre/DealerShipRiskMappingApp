@@ -1554,6 +1554,7 @@
         "roofVehicles": "many vehicles stand on a building according to the cadastre and are not counted – check for a parking deck, a canopy or a demolished building",
         "sourcesMissing": "buildings, addresses or land use could not be loaded – reanalyze later",
         "cadastreUnavailable": "the cadastre could not be reached – reanalyze later",
+        "osmMissing": "OpenStreetMap had not answered yet – reanalyzing may give a different boundary",
         "addressAmbiguous": "two places match this address about equally well – check that the right one was chosen",
         "addressElsewhere": "the parcel with the given house number lies outside and holds more vehicles – compare with the suggestion at the address"
       },

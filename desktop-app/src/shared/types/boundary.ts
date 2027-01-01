@@ -120,6 +120,9 @@ export type BoundaryGrowthStop = z.infer<typeof BoundaryGrowthStopSchema>;
  *   address about as well.
  * - addressElsewhere: a parcel with the dealership's house number lies
  *   outside the outline and holds a clearly larger vehicle lot.
+ * Since cascade v20:
+ * - osmMissing: OpenStreetMap had not answered where only its buildings or
+ *   its dealer area could decide; a later analysis may differ.
  */
 export const BoundaryReviewFlagSchema = z.enum([
   "cadastreIncomplete",
@@ -136,6 +139,7 @@ export const BoundaryReviewFlagSchema = z.enum([
   "cadastreUnavailable",
   "addressAmbiguous",
   "addressElsewhere",
+  "osmMissing",
 ]);
 export type BoundaryReviewFlag = z.infer<typeof BoundaryReviewFlagSchema>;
 
