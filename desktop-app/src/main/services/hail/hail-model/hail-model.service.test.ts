@@ -115,7 +115,7 @@ describe("installing, replacing and removing the hail model", () => {
     expect((await service.hailModelStatus()).installed).toBe(false);
     expect(await service.installHailModel(null)).toMatchObject({
       installed: true,
-      modelVersion: "synthetic-fixture-1",
+      modelVersion: "synthetic-fixture-3",
     });
     electron.folder = otherModel("other-1");
     expect(await service.installHailModel(null)).toMatchObject({
@@ -145,7 +145,7 @@ describe("installing, replacing and removing the hail model", () => {
       "HAIL_MODEL_INVALID",
     );
     expect((await service.hailModelStatus()).modelVersion).toBe(
-      "synthetic-fixture-1",
+      "synthetic-fixture-3",
     );
     expect(existsSync(cached)).toBe(true);
   });
@@ -203,15 +203,92 @@ describe("installing, replacing and removing the hail model", () => {
   });
 });
 
+/** The fixture as a model of format 2: no scatter, no storm weights. */
+function formatTwoModel(): string {
+  const dir = otherModel("format-2");
+  const file = join(dir, "manifest.json");
+  const {
+    loss_scatter: _scatter,
+    outside_storms: _outside,
+    ...rest
+  } = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify({ ...rest, formatVersion: 2 }));
+  rmSync(join(dir, "storm_weight.f32"));
+  return dir;
+}
+
+describe("the files of a model", () => {
+  const weights = (): string =>
+    join(electron.userData, "hail-model", "storm_weight.f32");
+
+  it("copies the storm weights only for a model that has them", async () => {
+    await service.installHailModel(null);
+    expect(existsSync(weights())).toBe(true);
+    electron.folder = formatTwoModel();
+    expect(await service.installHailModel(null)).toMatchObject({
+      installed: true,
+      modelVersion: "format-2",
+    });
+    expect(existsSync(weights())).toBe(false);
+  });
+
+  it("refuses a model whose storm weights are missing", async () => {
+    electron.folder = otherModel("no-weights");
+    rmSync(join(electron.folder, "storm_weight.f32"));
+    await expect(service.installHailModel(null)).rejects.toThrow(
+      "HAIL_MODEL_INVALID",
+    );
+  });
+});
+
 describe("the model's values for a location", () => {
+  it("limit the loss to the contract in a model with loss scatter", async () => {
+    await service.installHailModel(null);
+    const [{ lat, lon }] = JSON.parse(
+      readFileSync(join(FIXTURE, "../expected.json"), "utf8"),
+    ).book;
+    const usual = await service.hailModelLookup(lat, lon, 80, true);
+    expect(usual?.site?.terms).toEqual({
+      deductibleEur: 0,
+      limitEur: 400_000,
+      ownLimit: false,
+    });
+    expect(usual?.site?.severityNetEur).toEqual(usual?.site?.severityEur);
+    const own = await service.hailModelLookup(lat, lon, 80, true, {
+      deductibleEur: 1_000,
+      maxPayoutEur: 100_000,
+    });
+    expect(own?.site?.terms).toEqual({
+      deductibleEur: 1_000,
+      limitEur: 100_000,
+      ownLimit: true,
+    });
+    expect(own!.site!.lambda).toBe(usual!.site!.lambda);
+    expect(own!.site!.severityEur.L).toBeLessThan(usual!.site!.severityEur.L);
+    expect(own!.site!.severityNetEur!.L).toBeLessThan(own!.site!.severityEur.L);
+    // Without scatter the severities need no limit and carry no terms.
+    electron.folder = formatTwoModel();
+    await service.installHailModel(null);
+    const plain = await service.hailModelLookup(lat, lon, 80, true, {
+      maxPayoutEur: 100_000,
+    });
+    expect(plain?.site?.terms).toBeUndefined();
+    expect(plain?.site?.severityNetEur).toBeUndefined();
+    expect(plain?.site?.severityEur).toEqual({ S: 300, M: 2_500, L: 6_000 });
+  });
+
   it("are given in Germany only, also where the grid reaches further", async () => {
     await service.installHailModel(null);
     const [{ lat, lon }] = JSON.parse(
       readFileSync(join(FIXTURE, "../expected.json"), "utf8"),
     ).book;
-    const modelVersion = "synthetic-fixture-1";
+    const modelVersion = "synthetic-fixture-3";
     const inside = await service.hailModelLookup(lat, lon, 20, true);
     expect(inside?.site?.lambda).toBeGreaterThan(0);
+    // A larger lot is hit more often, but loses less per vehicle.
+    const larger = inside?.forVehicles?.(200);
+    expect(larger?.lambda).toBeGreaterThan(inside!.site!.lambda);
+    expect(larger?.severityEur.L).toBeLessThan(inside!.site!.severityEur.L);
     // The version stays: the result was computed with this model installed.
     expect(await service.hailModelLookup(lat, lon, 20, false)).toEqual({
       modelVersion,

@@ -490,7 +490,7 @@ async function rescoreRenewedSites(
       dealerships: s.dealerships.map((x) => {
         const risk = risks.get(x.id);
         const before = scored.get(x.id);
-        return risk && before && sameScoringInputs(before, x)
+        return risk && before && sameScoringInputs(before, x, risk)
           ? { ...x, risk }
           : x;
       }),

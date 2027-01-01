@@ -196,6 +196,18 @@ describe("calibration status in exports", () => {
       // The status of the parameters still follows, for the other sites.
       expect(facts([scored, plain])).toContain(facts([plain]));
       expect(facts([plain])).not.toContain("model-x");
+      // A model with loss scatter: how gross and net were limited.
+      const before = siteCalibrationText(scored, locale)!;
+      detail.hailModel = {
+        ...{ lambdaS: 0.05, lambdaM: 0.03, lambdaL: 0.02 },
+        ...{ pS: 0.5, pM: 0.3, pL: 0.2 },
+        severityEur: { S: 1, M: 2, L: 3 },
+        severityNetEur: { S: 1, M: 2, L: 3 },
+        terms: { deductibleEur: 0, limitEur: 250_000, ownLimit: false },
+      };
+      const after = siteCalibrationText(scored, locale)!;
+      expect(after.startsWith(`${before} `)).toBe(true);
+      expect(facts([scored, plain])).toContain(after.slice(before.length + 1));
     },
   );
 

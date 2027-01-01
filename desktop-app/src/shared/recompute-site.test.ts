@@ -64,6 +64,14 @@ describe("recompute site", () => {
     );
   });
 
+  it("passes the deductible and the maximum indemnity where they are set", () => {
+    expect(riskInputsOf(site)).not.toHaveProperty("deductibleEur");
+    expect(riskInputsOf(site)).not.toHaveProperty("productLimitEur");
+    expect(
+      riskInputsOf({ ...site, deductibleEur: 500, productLimitEur: 90_000 }),
+    ).toMatchObject({ deductibleEur: 500, productLimitEur: 90_000 });
+  });
+
   it("passes the postcode: the stored one, else the German address's", () => {
     const address = "Hauptstraße 12345, 72764 Reutlingen";
     expect(riskInputsOf({ ...site, address }).hailPostalCode).toBe("72764");

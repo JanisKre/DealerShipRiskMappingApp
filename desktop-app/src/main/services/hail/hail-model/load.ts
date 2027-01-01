@@ -3,7 +3,7 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
-  HAIL_MODEL_FILES,
+  hailModelFiles,
   HailModelManifestSchema,
   hailGridFromBuffers,
   hailModelFromBuffers,
@@ -14,7 +14,7 @@ import {
 } from "@shared/hail-engine/model";
 
 /**
- * Reads a hail model directory (format "hail-model", version 1). Every file
+ * Reads a hail model directory (format "hail-model"). Every file
  * is checked against the SHA-256 in the manifest before it is used; the
  * templates are gzip-compressed on disk and decompressed to exactly the size
  * the manifest declares, which has a fixed upper limit of its own. No Electron imports: used by the main process, the
@@ -37,11 +37,13 @@ export function hailModelDiskName(file: HailModelFile): string {
   return file === "templates.i8" ? "templates.i8.gz" : file;
 }
 
-/** Every file of a model directory, manifest included. */
-export const HAIL_MODEL_DISK_FILES = [
-  HAIL_MODEL_MANIFEST,
-  ...HAIL_MODEL_FILES.map(hailModelDiskName),
-];
+/** Every file of this model's directory, manifest included. */
+export function hailModelDiskFiles(manifest: HailModelManifest): string[] {
+  return [
+    HAIL_MODEL_MANIFEST,
+    ...hailModelFiles(manifest).map(hailModelDiskName),
+  ];
+}
 
 /**
  * Text of the manifest. Size and content come from the same open file, so
@@ -112,7 +114,7 @@ export async function loadHailModel(dir: string): Promise<HailModel> {
   if (templateBytes > HAIL_MODEL_FILE_MAX_BYTES)
     throw new Error("hail model: the manifest declares too many templates");
   const files = {} as Record<HailModelFile, Uint8Array>;
-  for (const file of HAIL_MODEL_FILES)
+  for (const file of hailModelFiles(manifest))
     files[file] = await readVerified(dir, manifest, hailModelDiskName(file));
   // Unpacked last, once every file matched its checksum; the declared size
   // bounds the decompression (no unbounded inflate).

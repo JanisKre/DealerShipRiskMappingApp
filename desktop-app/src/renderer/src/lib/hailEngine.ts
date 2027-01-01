@@ -1,15 +1,19 @@
 import { HAIL_MAX_CANDIDATES } from "@shared/hail-engine/contract";
 import type { HailSiteInput } from "@shared/hail-engine/sites";
 import { withoutDeclined } from "@shared/review-scope";
-import { hailVehicleBasis, isAssumedLotEstimate } from "@shared/risk-math";
+import {
+  contractTerms,
+  hailVehicleBasis,
+  isAssumedLotEstimate,
+} from "@shared/risk-math";
 import { knownInGermany } from "@shared/german-site";
 import type { AnalyzedDealership } from "@shared/types";
 
 /**
  * A location as the hail engine takes it: vehicles counted on the lot (none
  * counted: unknown, and so is what was detected in a fallback circle, which
- * enters no sum), deductible and maximum indemnity per event. Null without
- * coordinates.
+ * enters no sum), deductible and maximum indemnity per event (0 is none, as
+ * in the net view). Null without coordinates.
  */
 export function hailSiteInput(d: AnalyzedDealership): HailSiteInput | null {
   if (d.lat == null || d.lon == null) return null;
@@ -23,7 +27,7 @@ export function hailSiteInput(d: AnalyzedDealership): HailSiteInput | null {
         ? null
         : basis.vehicles,
     deductibleEur: d.deductibleEur ?? null,
-    maxPayoutEur: d.productLimitEur ?? null,
+    maxPayoutEur: contractTerms(d).limitEur,
   };
 }
 

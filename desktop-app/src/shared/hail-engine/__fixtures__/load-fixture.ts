@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
-  HAIL_MODEL_FILES,
+  hailModelFiles,
   HailModelManifestSchema,
   hailModelFromBuffers,
   type HailModel,
@@ -26,7 +26,7 @@ export function loadFixture(): {
     JSON.parse(readFileSync(join(dir, "model", "manifest.json"), "utf8")),
   );
   const files = Object.fromEntries(
-    HAIL_MODEL_FILES.map((name) => [
+    hailModelFiles(manifest).map((name) => [
       name,
       name === "templates.i8"
         ? new Uint8Array(

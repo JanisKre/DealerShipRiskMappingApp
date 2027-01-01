@@ -7,6 +7,7 @@ import {
   computeHailEal,
   declaredVsCounted,
   hailCalibration,
+  hailTermsChanged,
   netEventLossEur,
   productLimitBreach,
   siteNetHail,
@@ -105,6 +106,53 @@ describe("net view with the hail model", () => {
       ROUND,
     );
     expect(net.ealNetEur).toBeCloseTo(3_700, 6);
+  });
+
+  // A model with a scatter of the loss: means after the terms are stored.
+  const withScatter = (
+    over: Partial<AnalyzedDealership> = {},
+    terms = { deductibleEur: 20_000, limitEur: 250_000, ownLimit: true },
+  ): AnalyzedDealership => {
+    const d = withModel(over);
+    Object.assign(d.risk!.ealBreakdown!.hailDetail!.hailModel!, {
+      severityEur: { S: 100, M: 900, L: 2_000 },
+      severityNetEur: { S: 40, M: 700, L: 1_900 },
+      terms,
+    });
+    return d;
+  };
+
+  it("takes the stored means of a model with loss scatter", () => {
+    const net = siteNetHail(
+      withScatter({ deductibleEur: 20_000, productLimitEur: 250_000 }),
+      ROUND,
+    );
+    // 0.05 × 100 × (0.5·100 + 0.3·900 + 0.2·2,000) = 3,600
+    expect(net.ealGrossEur).toBeCloseTo(3_600, 6);
+    // 0.05 × 100 × (0.5·40 + 0.3·700 + 0.2·1,900) = 3,050; the terms on
+    // the class means would give 0.05 × (0.3·70,000 + 0.2·180,000) = 2,850.
+    expect(net.ealNetEur).toBeCloseTo(3_050, 6);
+  });
+
+  it("knows when a result was computed for other terms", () => {
+    const own = { deductibleEur: 20_000, productLimitEur: 250_000 };
+    expect(hailTermsChanged(withScatter(own))).toBe(false);
+    expect(hailTermsChanged(withScatter({ ...own, deductibleEur: 1 }))).toBe(
+      true,
+    );
+    expect(hailTermsChanged(withScatter({ ...own, productLimitEur: 1 }))).toBe(
+      true,
+    );
+    // Removed, although the model's usual limit is the same amount.
+    expect(hailTermsChanged(withScatter({ deductibleEur: 20_000 }))).toBe(true);
+    const usual = { deductibleEur: 0, limitEur: 250_000, ownLimit: false };
+    expect(hailTermsChanged(withScatter({}, usual))).toBe(false);
+    expect(
+      hailTermsChanged(withScatter({ productLimitEur: 250_000 }, usual)),
+    ).toBe(true);
+    // Results without stored terms do not depend on them.
+    expect(hailTermsChanged(withModel(own))).toBe(false);
+    expect(hailTermsChanged(site(own))).toBe(false);
   });
 });
 

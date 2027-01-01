@@ -148,6 +148,26 @@ export const HailEalDetailSchema = z.object({
         M: z.number().nonnegative(),
         L: z.number().nonnegative(),
       }),
+      /**
+       * Only from a model with a scatter of the loss: `severityEur` is then
+       * limited to the maximum payout per event, this one is after the
+       * deductible as well, and `terms` says what both were computed with.
+       */
+      severityNetEur: z
+        .object({
+          S: z.number().nonnegative(),
+          M: z.number().nonnegative(),
+          L: z.number().nonnegative(),
+        })
+        .optional(),
+      terms: z
+        .object({
+          deductibleEur: z.number().nonnegative(),
+          limitEur: z.number().positive(),
+          /** The site's own maximum indemnity, else the model's usual one. */
+          ownLimit: z.boolean(),
+        })
+        .optional(),
     })
     .optional(),
   /** Σ p_k·S_k: expected loss per exposed vehicle and event (EUR). */

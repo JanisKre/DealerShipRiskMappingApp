@@ -764,25 +764,37 @@ const HAIL_MODEL_TEXT: Record<
   {
     site: (version: string) => string;
     portfolio: (sites: number, analyzed: number, versions: string) => string;
+    /** Added for a model with a scatter of the loss. */
+    scatter: string;
+    others: string;
   }
 > = {
   de: {
     site: (v) =>
       `Häufigkeit, Klassenanteile und Schadenhöhen stammen aus dem installierten Hagelmodell (${v}): Hagelereignisse am Standort pro Jahr und mittlerer Schaden je Fahrzeug auf dem Gelände.`,
     portfolio: (n, of, v) =>
-      `Für ${n} von ${of} analysierten Standorten stammen Häufigkeit, Klassenanteile und Schadenhöhen aus dem installierten Hagelmodell (${v}): Hagelereignisse am Standort pro Jahr und mittlerer Schaden je Fahrzeug auf dem Gelände. Für alle übrigen Standorte gilt:`,
+      `Für ${n} von ${of} analysierten Standorten stammen Häufigkeit, Klassenanteile und Schadenhöhen aus dem installierten Hagelmodell (${v}): Hagelereignisse am Standort pro Jahr und mittlerer Schaden je Fahrzeug auf dem Gelände.`,
+    scatter:
+      "Das Modell kennt die Streuung der Schäden je Ereignis. Der Schaden je Ereignis ist auf die Höchstentschädigung begrenzt, ohne Angabe auf den üblichen Wert des Modells; die Netto-EAL ist der Mittelwert über die Streuung nach Selbstbehalt und Höchstentschädigung.",
+    others: "Für alle übrigen Standorte gilt:",
   },
   en: {
     site: (v) =>
       `Frequency, class shares and loss amounts come from the installed hail model (${v}): hail events at the lot per year and the average loss per vehicle on it.`,
     portfolio: (n, of, v) =>
-      `For ${n} of ${of} analysed sites, frequency, class shares and loss amounts come from the installed hail model (${v}): hail events at the lot per year and the average loss per vehicle on it. For all other sites:`,
+      `For ${n} of ${of} analysed sites, frequency, class shares and loss amounts come from the installed hail model (${v}): hail events at the lot per year and the average loss per vehicle on it.`,
+    scatter:
+      "The model knows how the losses per event scatter. The loss per event is limited to the maximum indemnity, or to the usual value of the model where none is entered; the net EAL is the mean over this scatter after deductible and maximum indemnity.",
+    others: "For all other sites:",
   },
   fr: {
     site: (v) =>
       `La fréquence, les parts de classes et les dommages proviennent du modèle grêle installé (${v}) : événements de grêle sur le site par an et dommage moyen par véhicule du parc.`,
     portfolio: (n, of, v) =>
-      `Pour ${n} des ${of} sites analysés, la fréquence, les parts de classes et les dommages proviennent du modèle grêle installé (${v}) : événements de grêle sur le site par an et dommage moyen par véhicule du parc. Pour tous les autres sites :`,
+      `Pour ${n} des ${of} sites analysés, la fréquence, les parts de classes et les dommages proviennent du modèle grêle installé (${v}) : événements de grêle sur le site par an et dommage moyen par véhicule du parc.`,
+    scatter:
+      "Le modèle connaît la dispersion des sinistres par événement. Le sinistre par événement est limité à l’indemnité maximale, ou à la valeur habituelle du modèle si aucune n’est saisie ; l’EAL nette est la moyenne sur cette dispersion après franchise et indemnité maximale.",
+    others: "Pour tous les autres sites :",
   },
 };
 
@@ -792,15 +804,19 @@ function hailModelSentence(
   analyzed: number,
   locale: ExportLocale,
 ): string {
-  const versions = counted.flatMap((d) => {
+  const details = counted.flatMap((d) => {
     const detail = d.risk?.ealBreakdown?.hailDetail;
-    return detail?.frequencySource === "hailModel"
-      ? [detail.hailModelVersion ?? "–"]
-      : [];
+    return detail?.frequencySource === "hailModel" ? [detail] : [];
   });
-  return versions.length
-    ? `${HAIL_MODEL_TEXT[locale].portfolio(versions.length, analyzed, [...new Set(versions)].sort().join(", "))} `
-    : "";
+  if (details.length === 0) return "";
+  const T = HAIL_MODEL_TEXT[locale];
+  const versions = new Set(details.map((d) => d.hailModelVersion ?? "–"));
+  return [
+    T.portfolio(details.length, analyzed, [...versions].sort().join(", ")),
+    ...(details.some((d) => d.hailModel?.terms) ? [T.scatter] : []),
+    T.others,
+    "",
+  ].join(" ");
 }
 
 /** The figures quoted in the methodology block, from the session itself. */
@@ -885,7 +901,10 @@ export function siteCalibrationText(
 ): string | null {
   const detail = d.risk?.ealBreakdown?.hailDetail;
   if (detail?.frequencySource === "hailModel")
-    return HAIL_MODEL_TEXT[locale].site(detail.hailModelVersion ?? "–");
+    return [
+      HAIL_MODEL_TEXT[locale].site(detail.hailModelVersion ?? "–"),
+      ...(detail.hailModel?.terms ? [HAIL_MODEL_TEXT[locale].scatter] : []),
+    ].join(" ");
   const T = DEFAULT_PART_TEXT[locale];
   const stored = d.risk?.limitations ?? [];
   const defaults = [

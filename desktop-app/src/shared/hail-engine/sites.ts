@@ -100,7 +100,7 @@ export function prepareSite(
     maxPayoutEur:
       input.maxPayoutEur != null && Number.isFinite(input.maxPayoutEur)
         ? input.maxPayoutEur
-        : mode === "book"
+        : mode === "book" && !m.loss_scatter
           ? Number.POSITIVE_INFINITY
           : m.defaults.max_payout_eur,
     hazardIndex,

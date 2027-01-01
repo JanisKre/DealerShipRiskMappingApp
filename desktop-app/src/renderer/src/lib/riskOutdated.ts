@@ -1,4 +1,5 @@
 import { RISK_MODEL_VERSION } from "@shared/constants";
+import { hailTermsChanged } from "@shared/risk-math";
 import type { AnalyzedDealership } from "@shared/types";
 
 /** Scored with an older version of the app's risk model. */
@@ -19,4 +20,18 @@ export function missesHailModel(
   if (installed === undefined || d.risk == null) return false;
   const used = d.risk.ealBreakdown?.hailDetail?.hailModelVersion ?? null;
   return used !== installed;
+}
+
+/**
+ * Whether a result has to be computed again: an older risk model, another
+ * hail model than the installed one, or a hail result for another
+ * deductible or maximum indemnity than the site has now.
+ */
+export function isRiskOutdated(
+  d: AnalyzedDealership,
+  installed: string | null | undefined,
+): boolean {
+  return (
+    hasOldRiskModel(d) || missesHailModel(d, installed) || hailTermsChanged(d)
+  );
 }

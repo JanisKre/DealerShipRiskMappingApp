@@ -24,6 +24,10 @@ export const rendererRecompute: RecomputeDeps = {
       inputs.natCat,
       inputs.hailZone,
       inputs.hailPostalCode,
+      {
+        deductibleEur: inputs.deductibleEur,
+        maxPayoutEur: inputs.productLimitEur,
+      },
     ),
   recount: (site, boundary, parameters) =>
     window.api.detectVehicles(

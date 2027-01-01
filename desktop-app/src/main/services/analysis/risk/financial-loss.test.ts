@@ -121,6 +121,68 @@ describe("computeEalBreakdown", () => {
       });
     });
 
+    it("keeps the mean loss after the terms and the terms with the result", () => {
+      const limited = {
+        ...site,
+        severityNetEur: { S: 50, M: 900, L: 9_000 },
+        terms: { deductibleEur: 500, limitEur: 90_000, ownLimit: true },
+      };
+      const eb = computeEalBreakdown(
+        DETECTION,
+        perils(40),
+        6,
+        undefined,
+        undefined,
+        "01067",
+        { modelVersion: "test-model", site: limited },
+      );
+      // The EAL is the gross one.
+      expect(eb.hail).toBe(11_750);
+      expect(eb.hailDetail?.hailModel).toMatchObject({
+        severityNetEur: limited.severityNetEur,
+        terms: limited.terms,
+      });
+    });
+
+    it("asks the model again for every count of a stock range", () => {
+      const asked: number[] = [];
+      const eb = computeEalBreakdown(
+        {
+          ...DETECTION,
+          timeline: {
+            counts: [50, 100, 200].map((vehicleCount, i) => ({
+              vehicleCount,
+              capturedAt: `202${i}-06-01`,
+            })),
+            min: 50,
+            median: 100,
+            max: 200,
+          },
+        } as unknown as typeof DETECTION,
+        perils(40),
+        6,
+        undefined,
+        undefined,
+        "01067",
+        {
+          modelVersion: "test-model",
+          site,
+          forVehicles: (n) => {
+            asked.push(n);
+            // Twice the vehicles, half the loss per vehicle: the same EAL.
+            const k = 100 / n;
+            const { S, M, L } = site.severityEur;
+            return { ...site, severityEur: { S: S * k, M: M * k, L: L * k } };
+          },
+        },
+      );
+      const range = eb.hailDetail?.stockRange;
+      expect(range).toBeDefined();
+      expect(asked).toEqual([50, 100, 200]);
+      expect(range?.ealLow).toBeCloseTo(eb.hail, 2);
+      expect(range?.ealHigh).toBeCloseTo(eb.hail, 2);
+    });
+
     it("scores as without it outside its area, but records its version", () => {
       const outside = { modelVersion: "test-model", site: null };
       const args = [DETECTION, perils(0), 6, undefined, undefined] as const;

@@ -62,6 +62,9 @@ export const SiteRiskInputsSchema = z.object({
   hailZone: HailZoneSchema.optional(),
   /** German postcode of the site; finds its value in the hail loss table. */
   hailPostalCode: HailPostalCodeSchema.optional(),
+  /** Contract terms per event; a hail model with loss scatter needs them. */
+  deductibleEur: z.number().nonnegative().optional(),
+  productLimitEur: z.number().nonnegative().optional(),
 });
 export type SiteRiskInputs = z.infer<typeof SiteRiskInputsSchema>;
 
@@ -85,6 +88,8 @@ export interface RecomputableSite {
   hailZone?: HailZone;
   hailPostalCode?: string;
   address?: string;
+  deductibleEur?: number;
+  productLimitEur?: number;
 }
 
 /** Inputs that replace the stored ones for this computation. */
@@ -124,6 +129,12 @@ export function riskInputsOf(
     ...(natCat ? { natCat } : {}),
     ...(hailZone != null ? { hailZone } : {}),
     ...(hailPostalCode ? { hailPostalCode } : {}),
+    ...(site.deductibleEur != null
+      ? { deductibleEur: site.deductibleEur }
+      : {}),
+    ...(site.productLimitEur != null
+      ? { productLimitEur: site.productLimitEur }
+      : {}),
   };
 }
 

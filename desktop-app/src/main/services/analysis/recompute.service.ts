@@ -22,6 +22,10 @@ export const mainScoreDeps: Pick<RecomputeDeps, "score"> = {
       parameters,
       inputs.natCat,
       inputs.hailPostalCode,
+      {
+        deductibleEur: inputs.deductibleEur,
+        maxPayoutEur: inputs.productLimitEur,
+      },
     ),
 };
 

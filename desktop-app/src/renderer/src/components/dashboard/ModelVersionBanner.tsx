@@ -17,13 +17,18 @@ import {
   selectHailModelVersion,
   useHailModelStore,
 } from "@renderer/store/hailModelStore";
-import { hasOldRiskModel, missesHailModel } from "@renderer/lib/riskOutdated";
+import {
+  hasOldRiskModel,
+  isRiskOutdated,
+  missesHailModel,
+} from "@renderer/lib/riskOutdated";
 
 /**
  * Shown when locations were scored with an older risk model (e.g. the
  * multi-peril scores before screening-0.5.0), before the hail model that is
- * installed now, or with one that was removed since. Recalculating reuses the parameter rescore path, so
- * boundaries and vehicle counts are kept.
+ * installed now, with one that was removed since, or for other contract
+ * terms. Recalculating reuses the parameter rescore path, so boundaries and
+ * vehicle counts are kept.
  */
 export function ModelVersionBanner({
   dealerships,
@@ -35,6 +40,7 @@ export function ModelVersionBanner({
   const refresh = useHailModelStore((s) => s.refresh);
   useEffect(() => void refresh(), [refresh]);
   const old = dealerships.some(hasOldRiskModel);
+  const otherModel = dealerships.some((d) => missesHailModel(d, hailModel));
   const outdated = countOutdated(dealerships, hailModel);
   if (outdated === 0) return null;
 
@@ -58,14 +64,16 @@ export function ModelVersionBanner({
               count: outdated,
               version: RISK_MODEL_VERSION,
             })
-          : hailModel
-            ? t("dashboard.modelVersion.hailModel", {
-                count: outdated,
-                version: hailModel,
-              })
-            : t("dashboard.modelVersion.hailModelRemoved", {
-                count: outdated,
-              })}
+          : !otherModel
+            ? t("dashboard.modelVersion.hailTerms", { count: outdated })
+            : hailModel
+              ? t("dashboard.modelVersion.hailModel", {
+                  count: outdated,
+                  version: hailModel,
+                })
+              : t("dashboard.modelVersion.hailModelRemoved", {
+                  count: outdated,
+                })}
       </AlertTitle>
       <AlertActions>
         <Button
@@ -85,9 +93,7 @@ function countOutdated(
   dealerships: AnalyzedDealership[],
   hailModel: string | null | undefined,
 ): number {
-  return dealerships.filter(
-    (d) => hasOldRiskModel(d) || missesHailModel(d, hailModel),
-  ).length;
+  return dealerships.filter((d) => isRiskOutdated(d, hailModel)).length;
 }
 
 /**

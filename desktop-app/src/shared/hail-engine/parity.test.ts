@@ -49,7 +49,7 @@ describe("hail engine parity with the Python reference (synthetic fixture)", () 
       ev.site[k],
       ev.cls[k],
       ev.eur[k],
-    ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    ]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
     expect(got.length).toBe(expected.events.length);
     got.forEach((g, k) => {
       expect(g.slice(0, 3)).toEqual(expected.events[k].slice(0, 3));

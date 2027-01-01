@@ -12,6 +12,24 @@ the project follows [Semantic Versioning](https://semver.org/).
 - js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
   (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
 
+### Changed
+
+- **Hail model: loss per vehicle by lot size.** A model can state that the
+  average loss per vehicle falls with the number of vehicles on the lot (model
+  format 2). The EAL, the accumulation and the range over archived counts use
+  it. Installed models keep working unchanged.
+- **Hail model: scatter of the losses.** A model can hold how the losses of
+  single hits scatter around their mean, and which storms hits outside the
+  radar footprints belong to (model format 3). The gross EAL is then limited
+  to the maximum indemnity per event (the usual value of the model where none
+  is entered), and the net EAL is the mean over the scatter after deductible
+  and maximum indemnity. Changing one of the two scores the location again.
+  Installed models of formats 1 and 2 give the same results as before.
+- **Texts of the hail EAL name the hail model** when it was used for every
+  location shown: the ⓘ of the EAL tile no longer describes the postcode table
+  then, and a location says that its zone only sets the score. The number of
+  vehicles is always the app's own count, never the one reported in an import.
+
 ## [0.9.0] – 2026-12-30
 
 ### Security
