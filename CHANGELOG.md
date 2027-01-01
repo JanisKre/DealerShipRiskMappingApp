@@ -7,6 +7,11 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
+  (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
+
 ## [0.9.0] – 2026-12-30
 
 ### Security
