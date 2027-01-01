@@ -14,6 +14,11 @@ description: Extend the repository's unit, coverage, smoke, and regression verif
   (`coverage.include` in `vitest.config.ts`), also those no test loads; the
   thresholds sit just below the measured figures. Raise them when coverage
   rises, never lower them to make a change pass.
+- The end-to-end tests count too: on Linux, CI records the lines they run and
+  adds them to those of the unit tests (`scripts/e2e-coverage.mjs`, its
+  `MIN_LINES` is a ratchet as well). The table in the summary of the CI run
+  shows where lines are left; look there before writing a unit test for a page
+  the end-to-end tests already use.
 - CI runs the unit and end-to-end tests in parts, each in its own job
   (`--shard`), and applies the coverage thresholds to all parts together in
   the job `verify`. `verify` and `platforms (…)` are the required checks: a

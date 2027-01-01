@@ -7,6 +7,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { coverageEnv, saveCoverage, startCoverage } from "./coverage";
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -40,6 +41,7 @@ export async function launchApp(
       ...process.env,
       DRM_E2E_USER_DATA: userData,
       ...(hidden ? { DRM_E2E_HIDDEN: "1" } : {}),
+      ...coverageEnv(),
     }).filter(
       (entry): entry is [string, string] =>
         entry[1] !== undefined &&
@@ -50,10 +52,12 @@ export async function launchApp(
   const app = await electron.launch({ args, env });
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
+  await startCoverage(page);
   return {
     app,
     page,
     close: async () => {
+      await saveCoverage(app, page);
       await app.close();
       if (!keepProfile) rmSync(userData, { recursive: true, force: true });
     },

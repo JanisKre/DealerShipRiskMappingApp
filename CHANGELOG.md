@@ -13,6 +13,9 @@ the project follows [Semantic Versioning](https://semver.org/).
   the unit and end-to-end tests in parts; the coverage limits still apply to
   all parts together. `npm ci` no longer waits for an audit report that failed
   nothing; the audit gate is a step of its own, as before.
+- **Coverage counts the end-to-end tests.** CI records which lines they run in
+  the built app and adds them to those of the unit tests, with a limit of its
+  own. Pages that only the end-to-end tests use no longer stand at 0 %.
 
 ## [0.9.1] – 2027-01-01
 

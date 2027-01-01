@@ -212,7 +212,9 @@ jobs:
           overwrite: true
           retention-days: 1
 
-  # Two parts, each with its own build and its own screen.
+  # Two parts, each with its own build and its own screen. Here, and not on
+  # macOS and Windows, the tests also record which lines of the app they run
+  # (e2e/coverage.ts); `verify` adds them to those of the unit tests.
   e2e:
     strategy:
       fail-fast: false
@@ -231,13 +233,23 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit
       - name: Install the Electron binary
         run: node node_modules/electron/install.js
-      - run: npm run build
+      - run: npm run build:coverage
       - if: matrix.part == 1
         run: xvfb-run --auto-servernum npm run smoke
       # Playwright drives the built Electron app (no browser download
       # needed): page navigation, translations, renderer isolation and the
       # import preview, on a throw-away profile.
       - run: xvfb-run --auto-servernum npm run test:e2e -- --shard=${{ matrix.part }}/2
+        env:
+          DRM_E2E_COVERAGE: coverage/e2e
+      - run: node scripts/e2e-coverage.mjs convert coverage/e2e e2e-results/part-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-results-${{ matrix.part }}
+          path: desktop-app/e2e-results/part-${{ matrix.part }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
 
   # The app ships for macOS and Windows: unit tests, build and the end-to-end
   # suite run there too (paths, native modules, file dialogs, keychain).
@@ -298,15 +310,21 @@ jobs:
           node-version: 22
       # Install scripts off, no audit (see packages).
       - run: npm ci --ignore-scripts --no-audit
-      - name: Fetch the results of the unit tests
+      - name: Fetch the results of the unit and end-to-end tests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           for part in 1 2 3; do
             gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "unit-results-$part" --dir unit-results
           done
+          for part in 1 2; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "e2e-results-$part" --dir e2e-results
+          done
       # All parts together, with the coverage ratchet.
       - run: npm run test:coverage -- --merge-reports=unit-results
+      # Lines covered by unit and end-to-end tests together, with its own
+      # ratchet; the table also stands in the summary of the run.
+      - run: node scripts/e2e-coverage.mjs combine coverage/lcov.info e2e-results/part-1.json e2e-results/part-2.json
 
   # Required checks, one per system; see verify for `always()`. Both wait for
   # both systems: the result of a matrix is known only as a whole.

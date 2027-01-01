@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build && node scripts/generate-third-party-notices.mjs",
+    "build:coverage": "electron-vite build --sourcemap && node scripts/generate-third-party-notices.mjs",
     "build:studio": "vite build --config vite.studio.config.ts",
     "build:space": "vite build --config vite.space.config.ts",
     "build:demo": "vite build --config vite.demo.config.ts",
@@ -119,6 +120,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "@vitest/coverage-v8": "5.1.2",
+    "ast-v8-to-istanbul": "1.0.8",
     "axe-core": "4.14.1",
     "electron": "45.8.3",
     "electron-builder": "26.18.1",
