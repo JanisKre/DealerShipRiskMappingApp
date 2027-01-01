@@ -1,3 +1,9 @@
+import {
+  eventLossEur,
+  outsideHitScatter,
+  stormHitScatter,
+  stormOfOutsideHit,
+} from "./loss";
 import { BIN_TO_CLASS, type HailModel } from "./model";
 import { normal, poissonInverse, uniform } from "./rng";
 import type { PreparedSite } from "./sites";
@@ -7,9 +13,10 @@ import type { PreparedSite } from "./sites";
  * catalogue (the engine's simulation; identical draws to the Python
  * reference). In a storm a site's lot is damaged with probability
  * 1 − exp(−rate_class × S_season × Z_storm × U_local × lot factor); a hit
- * costs N × S_class − deductible, capped at the maximum payout. Events
- * outside every storm footprint ("background", class S) are drawn per
- * season and site. Methodology: docs/risk-model.md, "Hail engine".
+ * costs N × S_class × W − deductible, capped at the maximum payout (W: the
+ * scatter of the loss, loss.ts). Events outside every storm footprint
+ * ("background", class S) are drawn per season and site; a model may assign
+ * a share of them to the storms of the season. Methodology: docs/risk-model.md, "Hail engine".
  */
 export interface SimulationResult {
   /** Expected events per year by class (simulated; background in S). */
@@ -70,20 +77,6 @@ export function fieldMultiplier(
   for (let m = 0; m < feat.b.length; m++)
     s += Math.cos(xKm * feat.ox[m] + yKm * feat.oy[m] + feat.b[m]);
   return Math.exp(Math.sqrt((f.sigma2 * 2) / f.features) * s - f.log_norm);
-}
-
-export function eventLossEur(
-  model: HailModel,
-  site: PreparedSite,
-  cls: number,
-  severity: { S: number; M: number; L: number } = model.manifest
-    .severity_eur_per_car_and_event,
-): number {
-  const s = cls === 3 ? severity.L : cls === 2 ? severity.M : severity.S;
-  return Math.min(
-    site.maxPayoutEur,
-    Math.max(0, site.vehicles * s - site.deductibleEur),
-  );
 }
 
 /**
@@ -223,8 +216,8 @@ export function combineSites(
   const lambdaL = new Float64Array(n);
   const pAny = new Float64Array(n);
   const nExposed = new Float64Array(n);
-  const backgroundSeason = new Float64Array(nSeasons);
-  let nEvents = 0;
+  const outside = outsideHits(model, sites, perSite);
+  let nEvents = outside.storm.length;
   for (const r of perSite) nEvents += r.eventStorm.length;
   const events = {
     storm: new Int32Array(nEvents),
@@ -248,18 +241,26 @@ export function combineSites(
       events.storm[k] = e;
       events.site[k] = s;
       events.cls[k] = r.eventCls[q];
-      events.eur[k] = eventLossEur(model, site, r.eventCls[q]);
+      events.eur[k] = eventLossEur(
+        model,
+        site,
+        r.eventCls[q],
+        stormHitScatter(m, e, site.uid),
+      );
       hit[model.stormSeason[e]] = 1;
       k++;
     }
-    const loss = eventLossEur(model, site, 1);
-    for (let q = 0; q < r.backgroundSeason.length; q++) {
-      backgroundSeason[r.backgroundSeason[q]] += r.backgroundCount[q] * loss;
-      hit[r.backgroundSeason[q]] = 1;
-    }
+    for (const season of r.backgroundSeason) hit[season] = 1;
     let c = 0;
     for (let q = 0; q < nSeasons; q++) c += hit[q];
     pAny[s] = c / nSeasons;
+  }
+  // Hits outside the footprints that belong to a storm count as its events.
+  for (let q = 0; q < outside.storm.length; q++, k++) {
+    events.storm[k] = outside.storm[q];
+    events.site[k] = outside.site[q];
+    events.cls[k] = 1;
+    events.eur[k] = outside.eur[q];
   }
   return {
     lambdaS,
@@ -268,10 +269,56 @@ export function combineSites(
     pAnyEventPerYear: pAny,
     nExposed,
     events,
-    backgroundSeason,
+    backgroundSeason: outside.season,
     exposedStorms: perSite.map((r) => r.exposedStorms),
     pairs: opts.coexposure ? coexposurePairs(model, sites, perSite) : undefined,
   };
+}
+
+/**
+ * Losses of the hits outside every footprint: those that belong to a storm
+ * one by one, the others summed per season.
+ */
+function outsideHits(
+  model: HailModel,
+  sites: PreparedSite[],
+  perSite: SiteSimulation[],
+): { storm: number[]; site: number[]; eur: number[]; season: Float64Array } {
+  const out = {
+    storm: [] as number[],
+    site: [] as number[],
+    eur: [] as number[],
+    season: new Float64Array(model.seasonS.length),
+  };
+  const m = model.manifest;
+  sites.forEach((site, s) => {
+    const { backgroundSeason, backgroundCount } = perSite[s];
+    const mean = eventLossEur(model, site, 1);
+    for (let q = 0; q < backgroundSeason.length; q++) {
+      const season = backgroundSeason[q];
+      if (!m.loss_scatter) {
+        out.season[season] += backgroundCount[q] * mean;
+        continue;
+      }
+      for (let j = 0; j < backgroundCount[q]; j++) {
+        const index = season * 64 + j;
+        const eur = eventLossEur(
+          model,
+          site,
+          1,
+          outsideHitScatter(m, index, site.uid),
+        );
+        const storm = stormOfOutsideHit(model, season, index, site.uid);
+        if (storm < 0) out.season[season] += eur;
+        else {
+          out.storm.push(storm);
+          out.site.push(s);
+          out.eur.push(eur);
+        }
+      }
+    }
+  });
+  return out;
 }
 
 /**

@@ -12,6 +12,36 @@ the project follows [Semantic Versioning](https://semver.org/).
 - js-yaml 4.3.3: a crafted YAML file can no longer exhaust the memory
   (GHSA-2xrw-5p2q-h55j). The app reads update information with it.
 
+### Fixed
+
+- **The same site gives the same boundary again.** A second analysis could
+  draw another outline and count other vehicles, because OpenStreetMap's
+  buildings had arrived in the meantime (one site went from 77 to 326
+  vehicles). They are now used only where there are no official buildings.
+- **The app says when OpenStreetMap is still missing** and a new analysis may
+  give a different boundary: a new review reason, shown only where
+  OpenStreetMap could decide.
+
+### Changed
+
+- **Hail model: loss per vehicle by lot size.** A model can state that the
+  average loss per vehicle falls with the number of vehicles on the lot (model
+  format 2). The EAL, the accumulation and the range over archived counts use
+  it. Installed models keep working unchanged.
+- **Hail model: scatter of the losses.** A model can hold how the losses of
+  single hits scatter around their mean, and which storms hits outside the
+  radar footprints belong to (model format 3). The gross EAL is then limited
+  to the maximum indemnity per event (the usual value of the model where none
+  is entered), and the net EAL is the mean over the scatter after deductible
+  and maximum indemnity. Changing one of the two scores the location again.
+  Installed models of formats 1 and 2 give the same results as before.
+- **Texts of the hail EAL name the hail model** when it was used for every
+  location shown: the ⓘ of the EAL tile no longer describes the postcode table
+  then, and a location says that its zone only sets the score. The number of
+  vehicles is always the app's own count, never the one reported in an import.
+- Automatic boundaries from before this version are offered for recomputing.
+  Most stay as they are.
+
 ## [0.9.0] – 2026-12-30
 
 ### Security
@@ -130,7 +160,7 @@ the project follows [Semantic Versioning](https://semver.org/).
   the evaluation set (so far Claude Opus 5.6). The app shows what it understood
   and what is open there; every step is started by the user.
 - **AI evaluation with the key saved in the app:** `npm run eval:ai --
-  --from-app` (macOS, app started from the repository) scores the frozen cases
+--from-app` (macOS, app started from the repository) scores the frozen cases
   with the provider, model and key from the settings; the database is only
   read, and the program is in no release. First result for "goal in one
   sentence" in `docs/agentic-workflows.md`.

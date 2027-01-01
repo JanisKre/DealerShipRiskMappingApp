@@ -1,3 +1,4 @@
+import { severityForLot } from "./frequency";
 import { coexposureClusters } from "./cluster";
 import type { HailModel } from "./model";
 import { prepareSite, type HailSiteInput, type PreparedSite } from "./sites";
@@ -275,7 +276,7 @@ export interface CandidateAssessment {
   pM: number;
   pL: number;
   pAnyEventPerYear: number;
-  /** N × Σ λ_k S_k with the model's severities (reference for the formula). */
+  /** N × Σ λ_k S_k with the model's severities, before contract terms. */
   ealReferenceEur: number;
   /** Members of the existing cluster the site joins; empty: a new single-site cluster. */
   joinedClusterMemberIds: string[];
@@ -381,7 +382,7 @@ export function assessCandidates(
     const lM = one.lambdaM[0];
     const lL = one.lambdaL[0];
     const l = lS + lM + lL;
-    const sev = model.manifest.severity_eur_per_car_and_event;
+    const sev = severityForLot(model.manifest, site.vehicles);
     out.push({
       id: input.id,
       onGrid: true,

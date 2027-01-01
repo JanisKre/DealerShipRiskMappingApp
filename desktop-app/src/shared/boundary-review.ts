@@ -29,6 +29,7 @@ export const BOUNDARY_REVIEW_REASONS = [
   "cadastreUnavailable",
   "addressAmbiguous",
   "addressElsewhere",
+  "osmMissing",
   /** A result of the removed fusion/legacy engines failed one of their checks. */
   "legacyEngine",
 ] as const;

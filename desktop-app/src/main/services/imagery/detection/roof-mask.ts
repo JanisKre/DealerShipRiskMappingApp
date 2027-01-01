@@ -22,8 +22,8 @@ import {
  * solar panel rows, roof vents and parked-car-sized roof fixtures as vehicles,
  * and those false positives inflate exposure directly. Detections whose
  * centre lies on a mapped building footprint are therefore dropped.
- * Footprints come from OSM and, where a state publishes them, from the
- * official cadastre (ALKIS), which also records buildings OSM lacks.
+ * Footprints come from the official cadastre, and from OSM only where no
+ * official footprint is at hand (`osmWithoutOfficial`).
  *
  * Kept deliberately conservative:
  * - A detection is only removed when it sits at least `ROOF_INSET_M` inside
@@ -69,6 +69,23 @@ export function roofRings(evidence: OsmEvidence | null): LonLat[][] {
       return area.ring.length >= 4;
     })
     .map((area) => area.ring);
+}
+
+/**
+ * OSM's buildings where no official footprint is at hand, otherwise none.
+ *
+ * The analysis never waits for OSM: the first run of a site has to do
+ * without, and a later one finds the answer in the cache. As long as OSM was
+ * added to the official footprints, the same site got another outline and
+ * another count the second time (docs/boundary-model.md, "Cascade v20").
+ * Every use of OSM buildings (roof mask, boundary, map overlay) goes through
+ * here.
+ */
+export function osmWithoutOfficial(
+  evidence: OsmEvidence | null,
+  officialCount: number,
+): OsmEvidence | null {
+  return officialCount > 0 ? null : evidence;
 }
 
 function isOsmParkingArea(tags: Record<string, string>): boolean {

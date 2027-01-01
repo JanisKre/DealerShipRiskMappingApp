@@ -7,6 +7,7 @@ import type {
 } from "@shared/types";
 import { DEFAULT_RISK_PARAMETERS } from "@shared/parameters";
 import { riskInputsOf } from "@shared/recompute-site";
+import { hailTermsChanged } from "@shared/risk-math";
 import { forgetDeletedPortfolio, leaveAnalysisJob } from "./analysisJob";
 import { type AppState } from "./types";
 import { EMPTY_FILTERS, DEFAULT_PORTFOLIO_NAME } from "./helpers";
@@ -252,13 +253,17 @@ export async function rescoreSites(
 /**
  * Whether a site still has the inputs it was scored on: a rescore that
  * returns after the boundary, count, value or hazard changed is dropped
- * for that site (the change rescored it already).
+ * for that site (the change rescored it already). `risk`: the result; one
+ * that depends on the deductible or the maximum indemnity has to fit the
+ * site's current ones as well.
  */
 export function sameScoringInputs(
   before: AnalyzedDealership,
   now: AnalyzedDealership,
+  risk?: AnalyzedDealership["risk"],
 ): boolean {
   return (
+    !(risk && hailTermsChanged({ ...now, risk })) &&
     before.detection === now.detection &&
     before.boundary === now.boundary &&
     before.assetValue === now.assetValue &&

@@ -65,6 +65,7 @@ export function registerSiteHandlers(): void {
       natCat,
       hailZone,
       hailPostalCode,
+      terms,
     }) =>
       scoreRisk(
         lat,
@@ -76,6 +77,7 @@ export function registerSiteHandlers(): void {
         parameters,
         natCat,
         hailPostalCode,
+        terms,
       ),
   );
   handle(

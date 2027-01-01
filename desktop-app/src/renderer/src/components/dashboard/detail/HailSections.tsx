@@ -239,6 +239,7 @@ function HailEalInputs({
               `dashboard.detailDialog.riskTier.${RISK_TIER_KEYS[d.hailRiskTier]}`,
             ),
           })}.`}
+        {detail.hailModel && ` ${t("dashboard.hailEalDetail.zoneNotUsed")}`}
       </li>
       {detail.hailModel ? (
         <li>
@@ -269,7 +270,21 @@ function HailEalInputs({
           </li>
         </>
       )}
-      <li>{t("dashboard.hailEalDetail.net.method")}</li>
+      {detail.hailModel?.terms ? (
+        <>
+          <li>
+            {t(
+              detail.hailModel.terms.ownLimit
+                ? "dashboard.hailEalDetail.limitOwn"
+                : "dashboard.hailEalDetail.limitUsual",
+              { limit: eur(detail.hailModel.terms.limitEur) },
+            )}
+          </li>
+          <li>{t("dashboard.hailEalDetail.net.methodScatter")}</li>
+        </>
+      ) : (
+        <li>{t("dashboard.hailEalDetail.net.method")}</li>
+      )}
       {!detail.stockRange && (
         <li>{t("dashboard.hailEalDetail.stockRangeMissing")}</li>
       )}

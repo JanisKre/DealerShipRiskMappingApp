@@ -310,6 +310,13 @@ export const ipcRequest = {
     hailZone: HailZoneSchema.optional(),
     /** Postcode of the site; its λ in the hail loss table. */
     hailPostalCode: HailPostalCodeSchema.optional(),
+    /** Contract terms per event, for a hail model with loss scatter. */
+    terms: z
+      .object({
+        deductibleEur: z.number().nonnegative().optional(),
+        maxPayoutEur: z.number().nonnegative().optional(),
+      })
+      .optional(),
   }),
   /** One rescore of many sites (a parameter change): counts, no geometry. */
   "risk:scoreSites": z.object({

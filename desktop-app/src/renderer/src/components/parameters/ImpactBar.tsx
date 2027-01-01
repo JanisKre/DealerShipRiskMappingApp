@@ -10,7 +10,7 @@ import {
   selectHailModelVersion,
   useHailModelStore,
 } from "@renderer/store/hailModelStore";
-import { hasOldRiskModel, missesHailModel } from "@renderer/lib/riskOutdated";
+import { isRiskOutdated } from "@renderer/lib/riskOutdated";
 
 /** What the edited parameters change in the portfolio's totals. */
 
@@ -58,9 +58,7 @@ export function ImpactBar(): React.JSX.Element | null {
   const hailModel = useHailModelStore(selectHailModelVersion);
   const refresh = useHailModelStore((s) => s.refresh);
   useEffect(() => void refresh(), [refresh]);
-  const stale = dealerships.some(
-    (d) => hasOldRiskModel(d) || missesHailModel(d, hailModel),
-  );
+  const stale = dealerships.some((d) => isRiskOutdated(d, hailModel));
   const [baseline, setBaseline] = useState({ totals, stale });
   useEffect(() => {
     if (baseline.stale && !stale && !updating)

@@ -1855,6 +1855,14 @@ const BOUNDARY_NOTES: Rule[] = [
     },
   ],
   [
+    "OpenStreetMap had not answered — re-analysing may change the boundary",
+    {
+      de: "OpenStreetMap hatte noch nicht geantwortet; eine neue Analyse kann eine andere Grenze ergeben",
+      en: "OpenStreetMap had not answered yet; a new analysis may give a different boundary",
+      fr: "OpenStreetMap n’avait pas encore répondu ; une nouvelle analyse peut donner une autre limite",
+    },
+  ],
+  [
     "aerial image did not load — re-analyse later",
     {
       de: "Das Luftbild ließ sich nicht laden, deshalb keine Fahrzeugerkennung; später neu analysieren",

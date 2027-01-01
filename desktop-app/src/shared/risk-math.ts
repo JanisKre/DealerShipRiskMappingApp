@@ -1056,6 +1056,24 @@ export function contractTerms(
 }
 
 /**
+ * Whether a result was computed with another deductible or maximum indemnity
+ * than the site has now. Only results of a hail model with a scatter of the
+ * loss depend on them; they have to be computed again.
+ */
+export function hailTermsChanged(
+  d: Pick<AnalyzedDealership, "risk" | "deductibleEur" | "productLimitEur">,
+): boolean {
+  const used = d.risk?.ealBreakdown?.hailDetail?.hailModel?.terms;
+  if (!used) return false;
+  const now = contractTerms(d);
+  return (
+    now.deductibleEur !== used.deductibleEur ||
+    (now.limitEur == null) === used.ownLimit ||
+    (now.limitEur != null && now.limitEur !== used.limitEur)
+  );
+}
+
+/**
  * Which terms the net view really applies: a deductible kept as text
  * (`deductibleText`) is none, so no text may claim it was taken off.
  */
@@ -1103,7 +1121,9 @@ export interface SiteNetHail {
  * Net EAL ≈ λ × Σ_k w_k × min(max(N·S_k − D, 0), L)
  *
  * The terms are applied per event to each severity class, not to the mean
- * loss: a deductible takes more from small events than from large ones.
+ * loss: a deductible takes more from small events than from large ones. A
+ * hail model with a scatter of the loss gives the mean after the terms
+ * itself (`severityNetEur`); its gross is limited to the maximum indemnity.
  * It stays an approximation: the classes stand for a spread of losses, the
  * deductible is taken per event (not per vehicle) and the limit per event
  * (not per year).
@@ -1131,12 +1151,20 @@ export function siteNetHail(
     ealGrossEur =
       detail.frequency *
       classes.reduce((sum, c) => sum + c.weight * n * c.lossEur, 0);
+    // A model with a scatter of the loss gives the mean after the terms:
+    // applying them to the mean loss would leave the scatter out.
+    const netEur = detail.hailModel?.severityNetEur;
     ealNetEur =
       detail.frequency *
-      classes.reduce(
-        (sum, c) => sum + c.weight * netEventLossEur(n * c.lossEur, terms),
-        0,
-      );
+      (netEur && detail.hailModel
+        ? hailSeverityClasses(siteRiskParameters(d, parameters), {
+            ...detail.hailModel,
+            severityEur: netEur,
+          }).reduce((sum, c) => sum + c.weight * n * c.lossEur, 0)
+        : classes.reduce(
+            (sum, c) => sum + c.weight * netEventLossEur(n * c.lossEur, terms),
+            0,
+          ));
   }
   return {
     terms,

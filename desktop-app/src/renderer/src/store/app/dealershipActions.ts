@@ -10,6 +10,7 @@ import { currentEditor } from "@renderer/lib/editorShortName";
 import { clearAnswer, mergeAnswers } from "@shared/site-questions";
 import { withCase } from "@shared/dealer-case";
 import { sameHandCounts } from "@shared/review-signals";
+import { hailTermsChanged } from "@shared/risk-math";
 import type { AnalyzedDealership, DealershipChange } from "@shared/types";
 
 /**
@@ -87,7 +88,7 @@ export function dealershipActions(
         return { dealerships: copy, analysisErrors };
       }),
 
-    updateDealershipMeta: (id, patch) =>
+    updateDealershipMeta: (id, patch) => {
       set((s) => {
         const copy = s.dealerships.map((d) => {
           if (d.id !== id) return d;
@@ -102,7 +103,20 @@ export function dealershipActions(
             : next;
         });
         return { dealerships: copy };
-      }),
+      });
+      // A hail model with loss scatter gives the EAL for the deductible and
+      // the maximum indemnity: a change of either is scored again. A failed
+      // rescore keeps the old result, which then counts as outdated.
+      const site = get().dealerships.find((d) => d.id === id);
+      if (site && hailTermsChanged(site))
+        void scoreAndCommit(get, id, (latest) =>
+          hailTermsChanged(latest) ? {} : null,
+        )
+          .then(() => get().saveSession())
+          .catch((err: unknown) =>
+            console.error(`Rescoring after new terms failed (${id}):`, err),
+          );
+    },
 
     updateDealershipValues: async (id, patch) => {
       const current = get().dealerships.find((d) => d.id === id);

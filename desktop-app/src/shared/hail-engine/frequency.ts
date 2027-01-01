@@ -1,4 +1,4 @@
-import type { HailGridModel } from "./model";
+import type { HailGridModel, HailModelManifest } from "./model";
 import type { PreparedSite } from "./sites";
 
 /** Hail events per year at a lot, by severity class, and the severity mix. */
@@ -50,6 +50,22 @@ export function hailFrequency(
     pM: lambda > 0 ? lambdaM / lambda : 0,
     pL: lambda > 0 ? lambdaL / lambda : 0,
   };
+}
+
+/**
+ * S by class in EUR per vehicle and event for a lot with `vehicles` vehicles
+ * (null: unknown, the values at the reference size).
+ */
+export function severityForLot(
+  manifest: HailModelManifest,
+  vehicles: number | null,
+): { S: number; M: number; L: number } {
+  const base = manifest.severity_eur_per_car_and_event;
+  const lot = manifest.severity_lot_size;
+  if (!lot || vehicles == null) return base;
+  const n = Math.min(lot.max_vehicles, Math.max(lot.min_vehicles, vehicles));
+  const scale = Math.pow(n / lot.reference_vehicles, lot.exponent);
+  return { S: base.S * scale, M: base.M * scale, L: base.L * scale };
 }
 
 /** Σ p_k·S_k with the model's (or edited) severities in EUR per car and event. */

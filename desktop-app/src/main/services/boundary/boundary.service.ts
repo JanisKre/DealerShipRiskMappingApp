@@ -200,10 +200,11 @@ export async function detectBoundary(
   const isVegetationAt = vegetation
     ? (point: LonLat): boolean | null => vegetationAt(vegetation, point)
     : undefined;
-  // Footprints from both sources; a building mapped twice only weighs once
-  // where it matters (containment), and twice in the unbuilt area, which is
-  // floored at a share of the parcel anyway.
-  const buildings = [...official.rings, ...roofRings(osmLookup.evidence)];
+  // OSM's buildings only where there are no official ones: beside them they
+  // moved the outline as soon as they were cached, in part by counting a
+  // building twice (cascade v20).
+  const buildings =
+    official.rings.length > 0 ? official.rings : roofRings(osmLookup.evidence);
 
   const cascade = runCascade({
     anchor,
@@ -286,6 +287,20 @@ export async function detectBoundary(
     );
   }
 
+  // The two places where OSM still decides: the buildings of a site without
+  // official ones, and the dealer area (stage 3) where parcels and vehicles
+  // gave no lot. Without its answer the next analysis may draw another
+  // outline, so the user is told. A point in a wood has no lot either way.
+  const osmMissing =
+    osmLookup.status !== "answered" &&
+    !cascade.pointOffSite &&
+    (official.rings.length === 0 || chosen.stage >= 4);
+  if (osmMissing) {
+    trace.push(
+      "OpenStreetMap had not answered — re-analysing may change the boundary",
+    );
+  }
+
   const result = finalizeCascadeResult(
     chosen.result,
     chosen.stage,
@@ -298,9 +313,11 @@ export async function detectBoundary(
     {
       parcels,
       lotVehicles: cascade.lotVehicles,
-      flags: cadastreUnavailable
-        ? [...cascade.flags, "cadastreUnavailable"]
-        : cascade.flags,
+      flags: [
+        ...cascade.flags,
+        ...(cadastreUnavailable ? (["cadastreUnavailable"] as const) : []),
+        ...(osmMissing ? (["osmMissing"] as const) : []),
+      ],
       ...(isStreetAt ? { isStreetAt } : {}),
       ...(cascade.imageTooSmall ? { imageTooSmall: true } : {}),
     },

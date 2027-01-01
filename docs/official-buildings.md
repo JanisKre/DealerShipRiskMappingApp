@@ -34,7 +34,9 @@ building from several tiles and sources),
 in parallel to imagery and detection: the nationwide building tiles (next
 section) and the state's building WFS, each for the footprints within 190 m
 (the half side of the wide detection image; the tiles with 10 m more). The
-roof mask then takes the union of the OSM footprints and the official ones. Rules unchanged from the OSM mask: a
+roof mask takes the official footprints, and OSM's only where there are none
+(since boundary cascade v20; before, the union, which made a count depend on
+whether OSM was cached). Rules unchanged from the OSM mask: a
 detection is removed only when it lies at least 2 m inside a footprint, and
 car parks are never masked.
 
@@ -43,11 +45,10 @@ car parks are never masked.
 are left out of the mask, as are structures recorded below ground (Lage zur
 Erdoberfläche 1200). Garages (2463) and vehicle halls (2464) keep their cars
 inside, so their roofs are masked. INSPIRE building services carry no
-function, so there an official footprint overlapping an OSM car park
-(`building=parking`, `parking=multi-storey|rooftop`) is left out too.
+function; there only the building tiles and the deck rule tell a car park.
 
 **Provenance.** The detection's method names the sources, for example
-`roof mask (OSM buildings + BKG buildings + ALKIS buildings NRW)`, and its
+`roof mask (BKG buildings + ALKIS buildings NRW)`, and its
 limitations count the removed detections.
 
 **Waiting.** The analysis never waits for OSM (`OSM_WAIT_MS` 0) and uses the
@@ -153,8 +154,7 @@ overlapping halves.
 **Car parks.** `klasse` Gebäude zum Parken, Parkhaus, Parkdeck and Tiefgarage
 and anything with `lage` "Unter der Erdoberfläche" are not masked, the same
 functions as above. "Nach Quellenlage nicht zu spezifizieren" counts as
-function unknown, so such a footprint overlapping an OSM car park is left
-out too. Because the tiles carry the function in every state, a car park in
+function unknown and is masked unless the deck rule keeps it. Because the tiles carry the function in every state, a car park in
 an INSPIRE state is now recognised without OSM.
 
 **Merging with the state service.** `mergeOfficialBuildings` keeps every
@@ -216,7 +216,8 @@ the mask does not use them ("Canopies from height data" below).
 **One outline per roof.** The sources overlap: the same building comes
 from the tiles, the state service and OSM, and the cadastre records building
 parts on top of their building. `dissolveOutlines` draws each roof once,
-taking the sources in the order tiles, state service, OSM:
+taking the sources in the order tiles, state service, OSM (since cascade v20
+OSM is drawn only where there are no official footprints, like in the mask):
 
 - A footprint that shares less than 1 m² with the outlines so far is drawn
   as it is.
@@ -243,8 +244,7 @@ of overlapping roofs (9,854 m² drawn twice) without OSM, and as many
 overlaps by 1 m². The outlines for 822 official and 397 OSM footprints
 (Frankfurt, the densest site) take 65 ms.
 
-The mask itself still tests a detection against every footprint, so an OSM
-outline traced a few metres off masks a strip the drawing does not show.
+The mask itself still tests a detection against every footprint.
 A car park under a masking outline (at least half of it) is drawn as a
 roof, because the mask removes the detections there all the same.
 The tooltip names the building function where the tiles have it. The area
@@ -280,7 +280,7 @@ are added from height data (next section); elsewhere the legend says that
 the outlines are footprints. The footprints are fetched now. A count made
 earlier, or on an archived image, may have used other footprints. Only the
 selected location is drawn. Buildings newer than both official sources
-appear only when OSM has them and answers.
+do not appear.
 
 ## Canopies from height data
 
@@ -423,13 +423,13 @@ Rheinland-Pfalz, Sachsen-Anhalt, Bremen and Bayern.
   that.
 - New buildings appear in the cadastre with a delay of weeks to months;
   demolished ones may linger.
-- Where only INSPIRE footprints exist, a car park that OSM does not tag as
-  one is masked: vehicles on its roof are then removed. This was already
-  the behaviour with untagged OSM footprints.
+- Where only INSPIRE footprints exist, a car park too sparsely filled for the
+  deck rule is masked: vehicles on its roof are then removed.
 - A wrong postcode or street spelling in the import prevents the house
   coordinate match; the Nominatim anchor is used then.
 - Services change URLs without notice. A failing service is skipped and
   retried on the next analysis; failures are never cached.
 - The building tiles lag the cadastre by up to half a year and hold no
   canopies. Where the state service is slow or missing, a canopy or a new
-  building is masked only if OSM has it and answers.
+  building is not masked. OSM is no longer asked for them: it removed 7 of
+  13,225 vehicles in the check of January 2027, and only on a later run.

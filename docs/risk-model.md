@@ -34,7 +34,12 @@ from Python to TypeScript; both implementations give the same numbers
 - **p_S, p_M, p_L per location**: the shares of the classes among the
   location's events (p_k = λ_k / λ).
 - **S per class**: the loss per vehicle and event, averaged over all vehicles
-  on the lot, from the model's manifest.
+  on the lot, from the model's manifest. A model may let it depend on the lot
+  size (`severity_lot_size`, see Method).
+- **N is always the app's own count** (`hailVehicleBasis`): a reviewed count,
+  otherwise the detected vehicles. The number of vehicles reported in an
+  import (`declaredVehicles`) and the declared value never enter N, neither in
+  the EAL nor in the accumulation.
 - **Storm-based accumulation** of the existing business (`insured: true`):
   loss levels of the portfolio and clusters of locations that the same
   storms hit.
@@ -103,7 +108,7 @@ are marked as calibrated.
 
 ### Model files and installation
 
-The model is a folder (format `hail-model`, version 1):
+The model is a folder (format `hail-model`):
 
 | File                    | Content                                                                                            |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
@@ -112,6 +117,7 @@ The model is a folder (format `hail-model`, version 1):
 | `templates.i8.gz`       | hazard bin 0–6 of each historic 72 h storm footprint (gzip)                                        |
 | `storm_*.{u16,i16,f64}` | per simulated storm: template, shift in cells, season, storm factor Z                              |
 | `season_S.f64`          | season factor per simulated season                                                                 |
+| `storm_weight.f32`      | relative size of each storm (only models with `outside_storms`)                                    |
 
 Model files are **never committed** and not shipped with the app: a model can
 be calibrated on confidential claims. The model for public use is the
@@ -149,6 +155,43 @@ site, calibrated for a portfolio site). Events outside every footprint are
 added as class S, scaled with the hazard index. A damaged lot costs `min(max
 payout, max(0, N × S_class − deductible))`; the max payout is the product
 limit; defaults for a missing value are in the manifest.
+
+**Loss per vehicle and lot size** (format version 2). One hailstorm rarely
+damages every vehicle of a large lot, so the average loss per vehicle can fall
+with the number of vehicles. The manifest may hold `severity_lot_size`:
+`S_class(N) = S_class × (N / reference_vehicles) ^ exponent`, with N limited to
+`min_vehicles`…`max_vehicles`. The EAL, the accumulation and the range over
+archived counts use it (`severityForLot`); the net view uses the values stored
+with the result. Models of format version 1 keep one S for every lot. A
+version of the app that only knows format 1 refuses a format 2 model.
+
+**Scatter of the loss** (format version 3, `shared/hail-engine/loss.ts`). Most
+hits cost far less than the mean, a few many times as much. `loss_scatter`
+holds factors W with their probabilities (mean 1). Each hit draws its own W,
+and a damaged lot costs `min(max payout, max(0, N × S_class(N) × W −
+deductible))`. In this format S_class holds **before** deductible and maximum
+payout.
+
+- _EAL._ The app needs the mean over W, not one draw. Gross is `λ × Σ p_k ×
+E[min(L, N·S_k·W)]`, net is `λ × Σ p_k × E[min(L, max(0, N·S_k·W − D))]`, both
+  as exact sums over the factors (`limitedSeverity`). The result stores the
+  loss per vehicle for both, with D and L.
+- _Limit in the gross EAL._ L is the site's maximum indemnity, or the model's
+  default where none is entered. Without a limit the few largest factors
+  would extrapolate the loss of large lots far beyond the claims a model can
+  be fitted on. For the same reason a missing maximum payout of existing
+  business is this default in the accumulation, and not "no limit" as in
+  formats 1 and 2.
+- _Changed terms._ The EAL now depends on D and L. Changing one of them scores
+  the site again; a result for other terms (after an import, or when the
+  scoring failed) counts as outdated and the dashboard offers a
+  recalculation.
+
+**Hits outside the footprints** (format version 3, `outside_storms`). A share
+of them belongs to the hailstorms of the season: the storm is drawn in
+proportion to `storm_weight.f32` and the loss counts for that storm. The rest
+stay single events of the season. This changes storm losses, not λ or the
+EAL.
 
 **λ lookup** (main process, `shared/hail-engine/frequency.ts`):
 `λ_class(cell, lot) = f_class(lot) × storms per season with the cell in the
@@ -214,6 +257,13 @@ simulate new or moved sites.
   - return levels, clusters and their classes;
   - every candidate assessment field.
 - `site-cache.test.ts`: the cache format round-trips exactly.
+- `frequency.test.ts`: the loss per vehicle by lot size, and models without it.
+- `loss.test.ts`: the scatter follows its probabilities and keeps the mean;
+  the limited gross and net loss equal the Python reference and the mean of
+  simulated losses; hits outside the footprints go to storms of their season
+  by weight; the rules of format 3; formats 1 and 2 without any of it.
+- `renderer/src/lib/hailEngine.test.ts`: vehicles reported in the import never
+  reach the engine.
 - `e2e/hail-engine.spec.ts`: model in the profile, engine process, threads,
   disk cache across a restart, IPC; a corrupted file is rejected; the tile;
   installing a model, the recalculation it asks for and the resulting EAL;
@@ -224,7 +274,7 @@ simulate new or moved sites.
   come from one source, gross and net.
 - Local only, with the real model (environment variables, nothing
   committed):
-  - `main/services/hail/hail-model/real-model.test.ts` (λ within 1e-9, identical events);
+  - `main/services/hail/hail-model/real-model.test.ts` (λ and losses within 1e-9, identical events);
   - the E7 part of the e2e test (full book, assessment time per candidate).
 - The λ table was checked against the simulation in the thesis (not part of
   this repository).
@@ -239,9 +289,12 @@ simulate new or moved sites.
 - No trend: the model represents 2018–24 and the price level named in its
   manifest.
 - Classes are relative to the portfolio, not absolute EUR limits.
-- Unknown car counts: a new site gets the pooled lot factor, a portfolio
-  site the factor calibrated on portfolio sites without a count. Both give
-  events but no loss (N = 0).
+- Unknown car counts: a site gets the lot factor its model gives for a missing
+  count (`missing` for a new site, `unknown_book` for a portfolio site). Both
+  give events but no loss (N = 0).
+- Classes in a small portfolio: they compare a cluster with the portfolio that
+  is loaded. With a few dozen locations most clusters exceed 5 % and count as
+  high; the classes then say little.
 - The EAL lookup treats every location as a new site (pooled factor for an
   unknown count). The accumulation uses the portfolio factor for existing
   business.
@@ -371,6 +424,11 @@ deductible takes a larger share of small events than of large ones, and
 min/max of a mean is not the mean of min/max. Without D and L, net equals
 gross. A cluster's net scenario (`natCatKpiNetEur`) sums each member's net
 scenario with its own terms.
+
+A result of a hail model with a scatter of the loss (format version 3) already
+holds the mean loss after D and L; the net EAL then uses it instead of the
+three class means, and the first point below does not apply. The loss scenario
+is unchanged.
 
 **Why the net EAL is an approximation.** The EAL is an annual frequency ×
 a mean loss per class. It has no distribution of event losses, so:

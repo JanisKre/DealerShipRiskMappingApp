@@ -55,7 +55,10 @@ export async function scoreAndCommit(
     if (generation !== portfolioGeneration()) return { status: "removed" };
     const now = get().dealerships.find((d) => d.id === id);
     if (!now) return { status: "removed" };
-    if (!sameScoringInputs(latest, now) || get().parameters !== parameters)
+    if (
+      !sameScoringInputs(latest, now, risk) ||
+      get().parameters !== parameters
+    )
       continue;
     const site = finish({ ...now, ...patch, risk }, latest);
     get().upsertDealership(site);

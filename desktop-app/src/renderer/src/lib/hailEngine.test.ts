@@ -38,6 +38,25 @@ describe("hail engine inputs", () => {
     });
   });
 
+  it("takes a maximum indemnity of 0 for none, as the net EAL does", () => {
+    expect(
+      hailSiteInput(site("a", { productLimitEur: 0 }))?.maxPayoutEur,
+    ).toBeNull();
+  });
+
+  it("never takes the vehicles reported in the import, only counted ones", () => {
+    const reported = { declaredVehicles: 500, assetValue: 9_000_000 };
+    const detection = {
+      vehicleCount: 40,
+      confidence: 0.9,
+      model: "m",
+    } as AnalyzedDealership["detection"];
+    expect(
+      hailSiteInput(site("a", { ...reported, detection }))?.outdoorVehicles,
+    ).toBe(40);
+    expect(hailSiteInput(site("a", reported))?.outdoorVehicles).toBeNull();
+  });
+
   it("treats a missing count as unknown, not as an empty lot", () => {
     expect(hailSiteInput(site("a"))?.outdoorVehicles).toBeNull();
   });

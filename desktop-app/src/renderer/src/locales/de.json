@@ -1554,6 +1554,7 @@
         "roofVehicles": "viele Fahrzeuge stehen laut Kataster auf einem Gebäude und zählen nicht mit – Parkdeck, Vordach oder Abriss prüfen",
         "sourcesMissing": "Gebäude, Adressen oder Nutzungsarten waren nicht abrufbar – später neu analysieren",
         "cadastreUnavailable": "das Kataster war nicht erreichbar – später neu analysieren",
+        "osmMissing": "OpenStreetMap hatte noch nicht geantwortet – eine neue Analyse kann eine andere Grenze ergeben",
         "addressAmbiguous": "zu dieser Adresse gibt es zwei ähnlich gute Treffer – prüfen, ob der richtige Ort gewählt ist",
         "addressElsewhere": "das Flurstück mit der angegebenen Hausnummer liegt außerhalb und trägt mehr Fahrzeuge – mit dem Vorschlag an der Adresse vergleichen"
       },
@@ -1899,7 +1900,9 @@
       "hailModel_one": "{{count}} Standort wurde ohne das installierte Hagelmodell ({{version}}) berechnet. Neu berechnen, um es zu verwenden.",
       "hailModel_other": "{{count}} Standorte wurden ohne das installierte Hagelmodell ({{version}}) berechnet. Neu berechnen, um es zu verwenden.",
       "hailModelRemoved_one": "{{count}} Standort wurde mit einem Hagelmodell berechnet, das nicht mehr installiert ist. Neu berechnen, um die Werte der App zu verwenden.",
-      "hailModelRemoved_other": "{{count}} Standorte wurden mit einem Hagelmodell berechnet, das nicht mehr installiert ist. Neu berechnen, um die Werte der App zu verwenden."
+      "hailModelRemoved_other": "{{count}} Standorte wurden mit einem Hagelmodell berechnet, das nicht mehr installiert ist. Neu berechnen, um die Werte der App zu verwenden.",
+      "hailTerms_one": "{{count}} Standort wurde für einen anderen Selbstbehalt oder eine andere Höchstentschädigung berechnet. Neu berechnen, um die aktuellen Werte zu verwenden.",
+      "hailTerms_other": "{{count}} Standorte wurden für einen anderen Selbstbehalt oder eine andere Höchstentschädigung berechnet. Neu berechnen, um die aktuellen Werte zu verwenden."
     },
     "staleParameters": {
       "title_one": "{{count}} Standort wurde mit anderen Parametern berechnet als den aktuellen.",
@@ -1922,6 +1925,7 @@
         "assetValue": "Fahrzeugzahl aus dem angegebenen Wert aus dem Import abgeleitet.",
         "none": "Keine Fahrzeugzahl verfügbar."
       },
+      "zoneNotUsed": "Die Hagelzone bestimmt nur Hagel-Score und Gefährdungsstufe, nicht diese EAL.",
       "zoneSource": {
         "postcode": "Hagelzone aus dem eigenen PLZ-Zonierungsmodell (Stand {{date}}) – keine GDV- oder Tarifzone.",
         "provider": "Hagelzone aus dem NatCat-Anbieter-Score abgeleitet.",
@@ -1945,6 +1949,8 @@
       "screeningShortCalibrated": "Screening-Schätzung mit kalibrierten Werten – keine Tarif- oder Zeichnungsentscheidung.",
       "calibrationOwn": "Häufigkeit und Schaden je Fahrzeug sind eigene Werte, nicht an Schadendaten kalibriert.",
       "calibrationCalibrated": "Häufigkeit und Schaden je Fahrzeug sind kalibriert: {{source}}.",
+      "limitOwn": "Der Schaden je Hagelereignis ist auf die Höchstentschädigung des Standorts begrenzt ({{limit}}), auch in der Brutto-EAL.",
+      "limitUsual": "Für den Standort ist keine Höchstentschädigung erfasst. Der Schaden je Hagelereignis ist auf den üblichen Wert des Modells begrenzt ({{limit}}), auch in der Brutto-EAL.",
       "net": {
         "both": "Netto nach Selbstbehalt und Höchstentschädigung: ≈ {{net}} pro Jahr (brutto {{gross}}).",
         "deductible": "Netto nach Selbstbehalt: ≈ {{net}} pro Jahr (brutto {{gross}}).",
@@ -1952,7 +1958,8 @@
         "noTerms": "Kein Selbstbehalt und keine Höchstentschädigung als Betrag erfasst: netto gleich brutto.",
         "deductibleText": "Der Selbstbehalt „{{text}}“ ist ein Text; damit rechnet die App nicht, er ist nicht abgezogen.",
         "scenario": "Schadenszenario {{pct}}: brutto {{gross}}, netto {{net}}.",
-        "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Hagelereignis alle Fahrzeuge auf dem Gelände trifft: Trifft es nur einen Teil, ist der Abzug durch den Selbstbehalt in Wirklichkeit größer."
+        "method": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung), für jede Schadenklasse. Die Netto-EAL ist eine Näherung: Die EAL ist Jahresfrequenz × mittlerer Schaden je Klasse und kennt keine Verteilung der Ereignisschäden; Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr. Angenommen ist, dass ein Hagelereignis alle Fahrzeuge auf dem Gelände trifft: Trifft es nur einen Teil, ist der Abzug durch den Selbstbehalt in Wirklichkeit größer.",
+        "methodScatter": "Netto je Ereignis = min(max(Schaden − Selbstbehalt, 0), Höchstentschädigung). Das Hagelmodell kennt die Streuung der Schäden je Ereignis: Die meisten Treffer kosten wenig, einzelne ein Vielfaches des Mittelwerts. Die Netto-EAL ist der Mittelwert über diese Streuung. Selbstbehalt und Höchstentschädigung gelten je Ereignis, nicht je Fahrzeug oder Jahr."
       },
       "declaredExposure": "Das Exposure ist die Versicherungssumme; dieser Wert ist in keiner EAL enthalten.",
       "manualZero": "Hagel-EAL 0 €: Du hast 0 Fahrzeuge eingetragen. Diese Zahl gilt statt der Zählung.",
@@ -1978,6 +1985,11 @@
         "what": "Wie sicher das Verfahren ist, dass diese Grenze das Autohaus-Gelände trifft – ein Vergleichswert zwischen den Vorschlägen, keine Wahrscheinlichkeit.",
         "how": "Jedes Verfahren der Grenzsuche (Flurstücke mit Fahrzeugen, Gebäude- und Landnutzungsflächen, Fahrzeughülle, Ersatzkreis) hat einen festen Ausgangswert. Er sinkt, wenn Fahrzeuge außerhalb liegen, der Adresspunkt nicht auf dem Gelände liegt oder die Katasterdaten unvollständig sind.",
         "limits": "Die Werte sind feste Annahmen je Verfahren, nicht an gemessenen Treffern kalibriert. 75 % heißt nicht, dass drei von vier Grenzen stimmen. Bei „zu prüfen“ entscheidet der Blick auf das Luftbild."
+      },
+      "hailEalModel": {
+        "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",
+        "how": "EAL = N × λ × (pₛ·Sₛ + pₘ·Sₘ + pₗ·Sₗ). N = in der App gezählte Fahrzeuge (Erkennungsmodell oder manuell eingetragen); eine im Import gemeldete Fahrzeugzahl geht nicht ein, ohne Zählung gibt es keine Hagel-EAL. λ = Hagelereignisse pro Jahr am Standort, p = Anteil leichter/mittlerer/schwerer Ereignisse, S = mittlerer Schaden je Fahrzeug auf dem Gelände. λ, p und S stammen für alle angezeigten Standorte aus dem installierten Hagelmodell, nicht aus der Hagelzone oder der Postleitzahl.",
+        "limits": "Die Hagelzone bestimmt nur Hagel-Score und Gefährdungsstufe. Die Summe umfasst nur Standorte mit Fahrzeugzahl (siehe „aus X von Y Standorten“). Modellschätzung, keine Tarif-, Zeichnungs- oder Versicherungsentscheidung."
       },
       "hailEal": {
         "what": "Erwarteter Hagelschaden pro Jahr (Expected Annual Loss, EAL) für die angezeigten Standorte; kurz „Hagel-EAL“.",
@@ -2051,7 +2063,7 @@
       },
       "hailEngine": {
         "what": "Welche Bestandsstandorte dieselben Hagelunwetter treffen, wie groß der Schaden eines Hagelunwetters werden kann und was jeder Standort im Neugeschäft dazu beiträgt.",
-        "how": "Die Standorte durchlaufen einen Katalog simulierter Hagelunwetter. Ein Hagelunwetter beschädigt ein Gelände mit einer Wahrscheinlichkeit, die von seiner Stärke am Gelände und von der Platzgröße abhängt; der Schaden ist Fahrzeuge × mittlerer Schaden je Fahrzeug, abzüglich Selbstbehalt, bis zur Höchstentschädigung. Standorte, die überwiegend dieselben Hagelunwetter treffen, bilden ein Cluster. Klasse: mittlerer Schaden des Clusters in den schlechtesten {{tail}} der Jahre gegen den des ganzen Portfolios (mittel ab {{mid}}, hoch ab {{high}}). Neugeschäft wird Standort für Standort geprüft: rot = hohe Hagelgefährdung und hohe Kumulation, gelb = eines von beiden, grün = keines. Abgelehnte Standorte zählen nicht. {{model}}",
+        "how": "Die Standorte durchlaufen einen Katalog simulierter Hagelunwetter. Ein Hagelunwetter beschädigt ein Gelände mit einer Wahrscheinlichkeit, die von seiner Stärke am Gelände und von der Platzgröße abhängt; der Schaden ist Fahrzeuge × mittlerer Schaden je Fahrzeug, abzüglich Selbstbehalt, bis zur Höchstentschädigung. Enthält das Modell eine Streuung der Schäden, wird sie je Treffer gezogen; ohne erfasste Höchstentschädigung gilt dann der übliche Wert des Modells. Standorte, die überwiegend dieselben Hagelunwetter treffen, bilden ein Cluster. Klasse: mittlerer Schaden des Clusters in den schlechtesten {{tail}} der Jahre gegen den des ganzen Portfolios (mittel ab {{mid}}, hoch ab {{high}}). Neugeschäft wird Standort für Standort geprüft: rot = hohe Hagelgefährdung und hohe Kumulation, gelb = eines von beiden, grün = keines. Abgelehnte Standorte zählen nicht. {{model}}",
         "limits": "Das Modell beruht auf einer kurzen Radarreihe, regionale Unterschiede sind daher unsicher. Die Klassen sind relativ zu diesem Portfolio, keine festen Euro-Grenzen. Screening-Hinweise, keine Zeichnungs- oder Preisentscheidung."
       },
       "workStatus": {

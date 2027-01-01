@@ -53,6 +53,31 @@ describe("scoreRisk with an installed hail model", () => {
       9.5,
       null,
       inGermany,
+      {},
+    );
+  });
+
+  it("passes the contract terms on", async () => {
+    mocks.fetchWeather.mockRejectedValue(new Error("offline"));
+    const terms = { deductibleEur: 1_000, maxPayoutEur: 200_000 };
+    await scoreRisk(
+      48.5,
+      9.5,
+      0,
+      undefined,
+      undefined,
+      3,
+      undefined,
+      undefined,
+      undefined,
+      terms,
+    );
+    expect(mocks.hailModelLookup).toHaveBeenLastCalledWith(
+      48.5,
+      9.5,
+      null,
+      true,
+      terms,
     );
   });
 });

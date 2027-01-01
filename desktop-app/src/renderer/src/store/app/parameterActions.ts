@@ -106,9 +106,10 @@ export function parameterActions(
                 ? { ...d.boundary, reviewRequired }
                 : d.boundary;
             const before = scored.get(d.id);
+            const scoredRisk = risks.get(d.id);
             const risk =
-              before && sameScoringInputs(before, d)
-                ? risks.get(d.id)
+              before && sameScoringInputs(before, d, scoredRisk)
+                ? scoredRisk
                 : undefined;
             if (!risk && boundary === d.boundary) return d;
             return risk ? { ...d, boundary, risk } : { ...d, boundary };
