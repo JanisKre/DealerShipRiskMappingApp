@@ -30,7 +30,7 @@ description: Review npm and GitHub Actions dependency changes and Dependabot upd
   (`training/requirements-publish.in` → `requirements-publish.txt`, compiled
   with pip-compile as that file describes).
 - Dependabot raises single pins of the training locks without resolving them.
-  When `training/check_locks.sh` fails on its PR (CI, job `verify`), do not
+  When `training/check_locks.sh` fails on its PR (CI, job `training`), do not
   merge it: recompile the locks as their headers describe.
 - Keep dependency-review checks on incoming PRs.
 - GitHub Actions are referenced by full version tag and locked to a commit in

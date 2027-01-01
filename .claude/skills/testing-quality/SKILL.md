@@ -14,6 +14,10 @@ description: Extend the repository's unit, coverage, smoke, and regression verif
   (`coverage.include` in `vitest.config.ts`), also those no test loads; the
   thresholds sit just below the measured figures. Raise them when coverage
   rises, never lower them to make a change pass.
+- CI runs the unit and end-to-end tests in parts, each in its own job
+  (`--shard`), and applies the coverage thresholds to all parts together in
+  the job `verify`. `verify` and `platforms (…)` are the required checks: a
+  new check job counts only once it stands in the `needs` of one of them.
 - Add an Electron smoke/E2E test when a user-visible workflow cannot be
   meaningfully verified by unit tests.
 - E2E tests start the app through `launchApp` in `e2e/app.ts`, which keeps

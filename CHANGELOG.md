@@ -7,6 +7,13 @@ the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **CI takes less time and runs the same checks.** They run side by side, and
+  the unit and end-to-end tests in parts; the coverage limits still apply to
+  all parts together. `npm ci` no longer waits for an audit report that failed
+  nothing; the audit gate is a step of its own, as before.
+
 ## [0.9.1] – 2027-01-01
 
 ### Security

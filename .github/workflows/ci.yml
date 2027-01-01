@@ -67,9 +67,13 @@ jobs:
           persist-credentials: false
       - uses: github/gh-actions-lock@verify/v0.5.1
 
-  verify:
+  # The checks run side by side, each in its own job; `verify` and `platforms`
+  # at the end are the required checks of the ruleset and pass only when all
+  # of them did. No job uses the npm cache: restoring it took as long as the
+  # downloads it saves.
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -77,8 +81,22 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: desktop-app/package-lock.json
+      # Install scripts off, no audit (see packages).
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
       # The lockfiles name where every package comes from; an entry with another
       # address would be installed from there.
       - name: Check that packages come from the npm registry only
@@ -93,6 +111,33 @@ jobs:
               process.exit(foreign.length ? 1 : 0);
             ' "./$lock"
           done
+      # Dependency install scripts stay off. CI's npm 10 does not read the
+      # allowScripts list in package.json, so every script in the tree would
+      # run here, with this job's token. None is needed: better-sqlite3 loads
+      # its bundled N-API prebuild, sharp and Electron fetch nothing at
+      # install, and onnxruntime-node's script only fetches GPU providers.
+      # `--no-audit`: the report npm prints after an install fails nothing, and
+      # took one to two and a half minutes whenever it had something to list.
+      # The audit that counts is the last step of this job.
+      - run: npm ci --ignore-scripts --no-audit
+      # Every installed package must carry a valid npm registry signature,
+      # and packages published with provenance must match their
+      # attestation: a tampered tarball or mirror fails here. npm 10 (Node
+      # 22) lacks the registry's newer attestation keys, so a pinned npm 11
+      # runs the check; bump it by hand, Dependabot does not track it.
+      - run: npx --yes npm@11.21.3 audit signatures
+      # The gate covers what ships in the app. Build tools (electron-builder,
+      # node-gyp) are watched by Dependabot alerts and fixed through
+      # overrides in package.json where upstream lags.
+      - run: npm audit --omit=dev --audit-level=high
+
+  training:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       # The sample datasets (datasets/) stay reproducible: the committed
       # subsets must match what the script derives from the 500-record file.
       - name: Verify sample dataset subsets
@@ -126,44 +171,17 @@ jobs:
           echo "uv==$UV_VERSION --hash=sha256:$UV_SHA256" > "$RUNNER_TEMP/uv.txt"
           "$RUNNER_TEMP/training-venv/bin/pip" install --disable-pip-version-check -q --require-hashes --only-binary :all: -r "$RUNNER_TEMP/uv.txt"
           PATH="$RUNNER_TEMP/training-venv/bin:$PATH" ./check_locks.sh
-      # Dependency install scripts stay off. CI's npm 10 does not read the
-      # allowScripts list in package.json, so every script in the tree would
-      # run here, with this job's token. None is needed: better-sqlite3 loads
-      # its bundled N-API prebuild, sharp and Electron fetch nothing at
-      # install, and onnxruntime-node's script only fetches GPU providers.
-      - run: npm ci --ignore-scripts
-      # Every installed package must carry a valid npm registry signature,
-      # and packages published with provenance must match their
-      # attestation: a tampered tarball or mirror fails here. npm 10 (Node
-      # 22) lacks the registry's newer attestation keys, so a pinned npm 11
-      # runs the check; bump it by hand, Dependabot does not track it.
-      - run: npx --yes npm@11.21.3 audit signatures
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      # One run of the unit tests, with the coverage ratchet.
-      - run: npm run test:coverage
-      - run: npm run build
-      - run: xvfb-run --auto-servernum npm run smoke
-      # Playwright drives the built Electron app (no browser download
-      # needed): page navigation, translations, renderer isolation and the
-      # import preview, on a throw-away profile.
-      - run: xvfb-run --auto-servernum npm run test:e2e
-      # The gate covers what ships in the app. Build tools (electron-builder,
-      # node-gyp) are watched by Dependabot alerts and fixed through
-      # overrides in package.json where upstream lags.
-      - run: npm audit --omit=dev --audit-level=high
 
-  # The app ships for macOS and Windows: unit tests, build and the end-to-end
-  # suite run there too (paths, native modules, file dialogs, keychain).
-  platforms:
+  # The unit tests in three parts. Each part hands over its results and its
+  # coverage; `verify` puts them together and applies the coverage ratchet to
+  # the whole, so the limits are off here.
+  unit:
     strategy:
       fail-fast: false
       matrix:
-        # windows-2022 for a node-gyp-compatible toolchain (see release.yml).
-        os: [macos-latest, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -171,15 +189,139 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: desktop-app/package-lock.json
-      # Install scripts off (see verify).
-      - run: npm ci --ignore-scripts
+      # Install scripts off, no audit (see packages).
+      - run: npm ci --ignore-scripts --no-audit
+      # See platform-tests.
+      - name: Install the Electron binary
+        run: node node_modules/electron/install.js
+      - name: Unit tests, part ${{ matrix.part }} of 3
+        run: >-
+          npm run test:coverage --
+          --shard=${{ matrix.part }}/3
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=unit-results/part-${{ matrix.part }}.json
+          --coverage.reporter=text-summary
+          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: unit-results-${{ matrix.part }}
+          path: desktop-app/unit-results/part-${{ matrix.part }}.json
+          if-no-files-found: error
+          # A job that is run again replaces the file of its first attempt.
+          overwrite: true
+          retention-days: 1
+
+  # Two parts, each with its own build and its own screen.
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      # Install scripts off, no audit (see packages).
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Install the Electron binary
+        run: node node_modules/electron/install.js
+      - run: npm run build
+      - if: matrix.part == 1
+        run: xvfb-run --auto-servernum npm run smoke
+      # Playwright drives the built Electron app (no browser download
+      # needed): page navigation, translations, renderer isolation and the
+      # import preview, on a throw-away profile.
+      - run: xvfb-run --auto-servernum npm run test:e2e -- --shard=${{ matrix.part }}/2
+
+  # The app ships for macOS and Windows: unit tests, build and the end-to-end
+  # suite run there too (paths, native modules, file dialogs, keychain).
+  platform-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-2022 for a node-gyp-compatible toolchain (see release.yml).
+        os: [macos-latest, windows-2022]
+        suite: [unit, e2e]
+        part: [1, 2]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      # Install scripts off, no audit (see packages).
+      - run: npm ci --ignore-scripts --no-audit
       # Electron fetches its binary on first use, not during `npm ci`. The
       # parallel test workers would each start that download and collide on
       # Windows ("Electron failed to install correctly"), so it is done once.
       - name: Install the Electron binary
         run: node node_modules/electron/install.js
-      - run: npm run test
-      - run: npm run build
-      - run: npm run test:e2e
+      - if: matrix.suite == 'unit'
+        run: npm run test -- --shard=${{ matrix.part }}/2
+      - if: matrix.suite == 'e2e'
+        run: npm run build
+      - if: matrix.suite == 'e2e'
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/2
+
+  # Required check. `always()`: a skipped job would count as passed, so it
+  # runs whatever happened before and fails unless every job succeeded.
+  verify:
+    needs: [static, packages, training, unit, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check that every job passed
+        working-directory: .
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+      # Install scripts off, no audit (see packages).
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Fetch the results of the unit tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for part in 1 2 3; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "unit-results-$part" --dir unit-results
+          done
+      # All parts together, with the coverage ratchet.
+      - run: npm run test:coverage -- --merge-reports=unit-results
+
+  # Required checks, one per system; see verify for `always()`. Both wait for
+  # both systems: the result of a matrix is known only as a whole.
+  platforms:
+    needs: platform-tests
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-2022]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that the tests on macOS and Windows passed
+        working-directory: .
+        env:
+          RESULT: ${{ needs.platform-tests.result }}
+        run: test "$RESULT" = success

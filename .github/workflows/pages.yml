@@ -56,8 +56,8 @@ jobs:
             desktop-app/package-lock.json
       # No dependency needs an install script for the site build, and the
       # demo builds only the renderer: no Electron binary, no native module.
-      - run: npm ci --ignore-scripts
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm ci --ignore-scripts --no-audit
         working-directory: desktop-app
       # Registry signatures of both trees (see ci.yml).
       - run: npx --yes npm@11.21.3 audit signatures

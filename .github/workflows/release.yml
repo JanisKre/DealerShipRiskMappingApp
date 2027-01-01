@@ -55,7 +55,7 @@ jobs:
       # run here, with this job's token. None is needed: better-sqlite3 loads
       # its bundled N-API prebuild, sharp and Electron fetch nothing at
       # install, and onnxruntime-node's script only fetches GPU providers.
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
       # Every installed package must carry a valid npm registry signature,
       # and packages published with provenance must match their
       # attestation: a tampered tarball or mirror fails here. Pinned npm 11:
@@ -99,7 +99,7 @@ jobs:
           node-version: 22
       # Install scripts off (see verify); electron-rebuild builds the native
       # modules for Electron.
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
       # Registry signatures of what goes into the installer (see verify).
       - run: npx --yes npm@11.21.3 audit signatures
       - run: npm run rebuild
