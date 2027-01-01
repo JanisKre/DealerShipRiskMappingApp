@@ -1,0 +1,4 @@
+{
+  "manifest": "{\"version\":\"0.9.0\",\"files\":[{\"name\":\"dealership-risk-desktop-mac-arm64.dmg\",\"size\":261461414,\"sha256\":\"a560937411747d7bbd152952149222c8bf180bd37148a82dfb87a99e68c7c89b\"},{\"name\":\"dealership-risk-desktop-win-x64.exe\",\"size\":272824007,\"sha256\":\"9000669b4398eae617a7b9c0bd54f2c212fb3e8cb316914c8165ca802264b67f\"}]}",
+  "signature": "MIgXgcqKSNSr+FFlaImo7HTsx2jfigWbG5pw70W52jRhMdvuRjCMvgDHEtdzeygvdfXdcIaameuHuLfenm4fCA=="
+}
