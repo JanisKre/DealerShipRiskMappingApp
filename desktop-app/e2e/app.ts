@@ -31,11 +31,15 @@ export async function launchApp(
   if (process.platform === "linux" && process.env.CI) args.push("--no-sandbox");
   // ELECTRON_RUN_AS_NODE would start Node instead of the app; the renderer
   // URL would point the build at a dev server.
-  // Locally the window stays hidden unless DRM_E2E_SHOW=1, so a run does
-  // not jump in front of other work (see DRM_E2E_HIDDEN in the main
-  // process). CI keeps it shown: nobody sits at a runner, and under xvfb a
-  // hidden window kept light-theme text colours in the dark-mode axe checks.
-  const hidden = process.env["DRM_E2E_SHOW"] !== "1" && !process.env.CI;
+  // The window stays hidden unless DRM_E2E_SHOW=1, so a run does not jump in
+  // front of other work (see DRM_E2E_HIDDEN in the main process). GitHub's
+  // Linux and Windows runners show it, on a screen nobody looks at: Chromium
+  // slows a window down there that was never shown, and the tests took five
+  // times as long (measured 2 Jan 2027). Asked by GITHUB_ACTIONS, not CI,
+  // which may also be set on a desk.
+  const unattended =
+    process.env.GITHUB_ACTIONS === "true" && process.platform !== "darwin";
+  const hidden = process.env["DRM_E2E_SHOW"] !== "1" && !unattended;
   const env = Object.fromEntries(
     Object.entries({
       ...process.env,

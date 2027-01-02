@@ -25,11 +25,11 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
- * Lines that unit and end-to-end tests cover together, in percent. A ratchet
- * like the thresholds in vitest.config.ts: raise it when coverage rises, never
- * lower it to make a change pass.
+ * Lines that unit and end-to-end tests cover together, in percent: what CI
+ * asks of every change. The owner set it to 80, below what is measured; the
+ * limits of the unit tests alone are in vitest.config.ts.
  */
-export const MIN_LINES = 83.5;
+export const MIN_LINES = 80;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const posix = (path) => path.replaceAll("\\", "/");

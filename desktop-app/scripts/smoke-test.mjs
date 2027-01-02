@@ -1,5 +1,7 @@
-import { access } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import electronPath from "electron";
 
 await access("out/main/index.cjs");
@@ -24,9 +26,17 @@ if (process.platform === "linux" && process.env.CI) {
   electronArgs.push("--no-sandbox");
 }
 
+// Without a visible window, and on a throw-away profile: on the real one a
+// running app would end this start at once, and the test would pass unseen.
+const userData = await mkdtemp(join(tmpdir(), "drm-smoke-"));
 const child = spawn(electronPath, electronArgs, {
   cwd: process.cwd(),
-  env: { ...process.env, ELECTRON_ENABLE_SECURITY_WARNINGS: "1" },
+  env: {
+    ...process.env,
+    ELECTRON_ENABLE_SECURITY_WARNINGS: "1",
+    DRM_E2E_USER_DATA: userData,
+    DRM_E2E_HIDDEN: "1",
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 
@@ -35,20 +45,25 @@ child.stderr.on("data", (chunk) => {
   output += chunk.toString();
 });
 
-const exitCode = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => {
-    child.kill("SIGTERM");
-    resolve(0);
-  }, 2500);
+const exited = new Promise((resolve, reject) => {
   child.once("error", reject);
-  child.once("exit", (code) => {
-    clearTimeout(timer);
-    resolve(code ?? 1);
-  });
+  child.once("exit", (code) => resolve(code ?? 1));
 });
+const running = Symbol("still running");
+const exitCode = await Promise.race([
+  exited,
+  new Promise((resolve) => setTimeout(resolve, 2500, running)),
+]);
+if (exitCode === running) {
+  child.kill("SIGTERM");
+  const force = setTimeout(() => child.kill("SIGKILL"), 5000);
+  await exited;
+  clearTimeout(force);
+}
+await rm(userData, { recursive: true, force: true, maxRetries: 5 });
 
-if (exitCode !== 0) {
-  throw new Error(`Electron smoke test exited with ${exitCode}: ${output}`);
+if (exitCode !== running) {
+  throw new Error(`The app ended by itself (${exitCode}): ${output}`);
 }
 
 console.log("Electron smoke test passed: main, preload, and renderer started.");

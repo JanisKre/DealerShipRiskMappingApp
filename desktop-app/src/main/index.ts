@@ -94,6 +94,11 @@ if (!app.isPackaged && e2eUserData) {
 // take the screen and keyboard focus from whoever works on the machine
 // (DRM_E2E_SHOW=1 in the tests shows it). Unpackaged runs only.
 const e2eHidden = !app.isPackaged && process.env["DRM_E2E_HIDDEN"] === "1";
+// No Dock icon and never the active app, from the first moment on: set only
+// once the app was ready, the icon appeared in the Dock at every test start.
+if (e2eHidden && process.platform === "darwin") {
+  app.setActivationPolicy("accessory");
+}
 
 // The renderer's own scheme must be known before the app is ready.
 registerAppScheme();
@@ -564,10 +569,8 @@ app.whenReady().then(() => {
   if (process.platform === "win32") {
     app.setAppUserModelId("io.github.janiskre.dealership-risk-mapping");
   }
-  if (process.platform === "darwin" && !app.isPackaged) {
-    // A hidden test run gets no Dock icon and never becomes the active app.
-    if (e2eHidden) app.setActivationPolicy("accessory");
-    else app.dock?.setIcon(appIcon);
+  if (process.platform === "darwin" && !app.isPackaged && !e2eHidden) {
+    app.dock?.setIcon(appIcon);
   }
 
   // No page may embed a <webview> (a frame with its own preferences).

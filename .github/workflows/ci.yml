@@ -173,7 +173,7 @@ jobs:
           PATH="$RUNNER_TEMP/training-venv/bin:$PATH" ./check_locks.sh
 
   # The unit tests in three parts. Each part hands over its results and its
-  # coverage; `verify` puts them together and applies the coverage ratchet to
+  # coverage; `verify` puts them together and applies the coverage limits to
   # the whole, so the limits are off here.
   unit:
     strategy:
@@ -261,6 +261,10 @@ jobs:
         os: [macos-latest, windows-2022]
         suite: [unit, e2e]
         part: [1, 2]
+        # The unit tests in three parts, they take longest.
+        include:
+          - { os: macos-latest, suite: unit, part: 3 }
+          - { os: windows-2022, suite: unit, part: 3 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -278,7 +282,7 @@ jobs:
       - name: Install the Electron binary
         run: node node_modules/electron/install.js
       - if: matrix.suite == 'unit'
-        run: npm run test -- --shard=${{ matrix.part }}/2
+        run: npm run test -- --shard=${{ matrix.part }}/3
       - if: matrix.suite == 'e2e'
         run: npm run build
       - if: matrix.suite == 'e2e'
@@ -320,10 +324,11 @@ jobs:
           for part in 1 2; do
             gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "e2e-results-$part" --dir e2e-results
           done
-      # All parts together, with the coverage ratchet.
+      # All parts together, with the coverage limits.
       - run: npm run test:coverage -- --merge-reports=unit-results
-      # Lines covered by unit and end-to-end tests together, with its own
-      # ratchet; the table also stands in the summary of the run.
+      # Lines covered by unit and end-to-end tests together: at
+      # least 80 % (MIN_LINES in the script). The table also stands in the
+      # summary of the run.
       - run: node scripts/e2e-coverage.mjs combine coverage/lcov.info e2e-results/part-1.json e2e-results/part-2.json
 
   # Required checks, one per system; see verify for `always()`. Both wait for

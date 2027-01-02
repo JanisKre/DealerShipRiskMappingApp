@@ -26,6 +26,10 @@ export default defineConfig({
       exclude: [
         "src/**/*.d.ts",
         "src/**/*.{test,spec}.{ts,tsx}",
+        // Helpers of the tests, not part of the app.
+        "src/{renderer/src,studio}/test/**",
+        "src/**/*.{test-setup,fixture}.ts",
+        "src/**/__fixtures__/**",
         "src/renderer/src/components/ui/**",
         "src/renderer/src/main.tsx",
         "src/studio/main.tsx",
@@ -35,14 +39,13 @@ export default defineConfig({
         // Browser demo of the model: start-up, and the worker around count.ts.
         "src/space/{main.tsx,worker.ts}",
       ],
-      // A ratchet against regression, set just below what was measured over
-      // all source files (see the CHANGELOG entry that set them): raise them
-      // when coverage rises, never lower them to make a change pass.
+      // What CI asks of every change, over all source files: 80 %, set by the
+      // owner below what is measured. Never lower it to make a change pass.
       thresholds: {
-        lines: 75.5,
-        functions: 66.5,
-        statements: 73.5,
-        branches: 66,
+        lines: 80,
+        functions: 80,
+        statements: 80,
+        branches: 80,
       },
     },
   },

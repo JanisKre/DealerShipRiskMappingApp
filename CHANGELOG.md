@@ -18,7 +18,14 @@ the project follows [Semantic Versioning](https://semver.org/).
   own. Pages that only the end-to-end tests use no longer stand at 0 %.
 - **The training studio is tested.** Tests work the tile editor, the quick
   check, the site tasks and every page as you would, with made-up sites: 99 %
-  of its lines run, before 19 %. The coverage limits rise with it.
+  of its lines run, before 19 %.
+- **The app's pages are tested.** Tests work the map, dashboard, settings,
+  chat and import as you would: 95 % of all lines run in a test, before 84 %.
+  CI asks for at least 80 %.
+- **The app stays out of sight in every test.** The end-to-end tests no longer
+  show a window when `CI` is set, the smoke test hides it too and uses a
+  throw-away profile, and the Dock icon is gone as soon as the app starts.
+  `DRM_E2E_SHOW=1` shows the window.
 
 ## [0.9.1] – 2027-01-01
 
